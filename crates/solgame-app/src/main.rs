@@ -21,6 +21,7 @@ use foundation_motion::FoundationMotion;
 use freecell_table::{FreeTable, Spot as FreeSpot};
 use macroquad::prelude::*;
 use solgame_app::history::{History, Variant, Win};
+use solgame_app::pyramid_board::{self, PyramidTable, Spot as PyramidSpot};
 use solgame_app::resume::{Resumed, Store};
 use solgame_core::{Card, DrawProfile, Game, Suit};
 use spider_table::{SpiderTable, Spot as SpiderSpot};
@@ -736,16 +737,102 @@ fn render(
     words(msg, 30., 651., 21., rgb(0xf0cd91));
     words("Tab/arrows: navigate    Enter: move    D: draw    Q: foundation    F5: history    F6: rules    F7: auto    F8: finish    U: undo    Esc: stop",30.,674.,17.,rgb(0xc3d4c2));
 }
+fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, look: Appearance) {
+    shell(look, "Pyramid");
+    let (x, y) = mouse_position();
+    let scale = (screen_width() / W).min(screen_height() / H).max(0.01);
+    let offset = (vec2(screen_width(), screen_height()) / scale - vec2(W, H)) / 2.;
+    let mouse = vec2(x, y) / scale - offset;
+    shortcut_button(catalog::BUTTON, "Games (F10)", 16., mouse);
+    shortcut_button(HELP_RECT, "Shortcuts (F1)", 16., mouse);
+    words(
+        &format!("Deal {}", active.game().seed()),
+        220.,
+        81.,
+        16.,
+        rgb(0xbed0ba),
+    );
+    for (action, label, x, w) in BTNS {
+        if matches!(action, Action::Undo | Action::Restart | Action::New) {
+            shortcut_button(
+                button_rect(x, w),
+                if confirm == Some(action) {
+                    "Confirm?"
+                } else {
+                    label
+                },
+                21.,
+                mouse,
+            );
+        }
+    }
+    let view = active.game().view();
+    for tile in pyramid_board::tiles(&view) {
+        if let Some(card) = tile.card {
+            face_themed(tile.rect, card, look.face);
+            if !tile.interactive {
+                draw_rectangle(
+                    tile.rect.x,
+                    tile.rect.y,
+                    tile.rect.w,
+                    tile.rect.h,
+                    Color::new(0.09, 0.21, 0.17, 0.21),
+                );
+            }
+        } else if tile.spot == PyramidSpot::Stock && tile.interactive {
+            card_back_themed(tile.rect, look.back);
+        } else {
+            empty(tile.rect, None);
+        }
+        if tile.interactive {
+            let selected = active
+                .selection()
+                .is_some_and(|source| tile.spot == PyramidSpot::Card(source));
+            if selected || (keys && active.focus() == Some(tile.spot)) {
+                frame(tile.rect, rgb(if selected { 0xffc967 } else { 0xa6e7dc }));
+            }
+        }
+    }
+    words(
+        &format!("Stock: {}", view.stock_count),
+        30.,
+        213.,
+        17.,
+        rgb(0xc3d4c2),
+    );
+    words(
+        &format!("Waste: {}", view.waste_count),
+        105.,
+        213.,
+        17.,
+        rgb(0xc3d4c2),
+    );
+    draw_rectangle(0., 626., W, H - 626., rgb(0x15382f));
+    words(
+        if confirm.is_some() {
+            "Repeat the command to confirm or Esc to cancel."
+        } else {
+            active.status()
+        },
+        30.,
+        651.,
+        21.,
+        rgb(0xf0cd91),
+    );
+    words("Enter: select/move    D: draw    F1: shortcuts    F10: games    Saving and win history unavailable in Pyramid", 30., 674., 17., rgb(0xc3d4c2));
+}
+
 fn render_shortcuts(variant: shortcut_help::Variant, mouse: Vec2) {
     draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
     plate(Rect::new(152., 85., 696., 525.), 12., rgb(0x15382f));
     words("Keyboard shortcuts", 183., 132., 36., rgb(0xf0cd91));
     words(variant.title(), 184., 162., 21., rgb(0xc3d4c2));
-    for (index, &(key, action)) in shortcut_help::COMMON
-        .iter()
-        .chain(variant.specific())
-        .enumerate()
-    {
+    let common = if matches!(variant, shortcut_help::Variant::Pyramid) {
+        shortcut_help::PYRAMID_COMMON
+    } else {
+        shortcut_help::COMMON
+    };
+    for (index, &(key, action)) in common.iter().chain(variant.specific()).enumerate() {
         let y = 201. + index as f32 * 25.;
         words(key, 184., y, 18., rgb(0xf0cd91));
         words(action, 374., y, 18., rgb(0xfbf5e4));
@@ -981,17 +1068,21 @@ fn replace_catalog_deal(
     table: &mut Table,
     free: &mut Option<FreeTable>,
     spider: &mut Option<SpiderTable>,
+    pyramid: &mut Option<PyramidTable>,
     variant: CatalogVariant,
 ) {
-    let seed = spider
+    let seed = pyramid
         .as_ref()
-        .map(|active| active.game.seed())
+        .map(|active| active.game().seed())
+        .or_else(|| spider.as_ref().map(|active| active.game.seed()))
         .or_else(|| free.as_ref().map(|active| active.game.seed()))
         .unwrap_or_else(|| table.game.seed())
         .wrapping_add(1);
     *free = None;
     *spider = None;
+    *pyramid = None;
     match variant {
+        CatalogVariant::Pyramid => *pyramid = Some(PyramidTable::new(seed)),
         CatalogVariant::FreeCell => *free = Some(FreeTable::new(seed)),
         CatalogVariant::SpiderOneSuit => *spider = Some(SpiderTable::new(seed)),
         CatalogVariant::DrawOne => *table = Table::with_draw_profile(seed, DrawProfile::One),
@@ -1007,18 +1098,32 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
     let original = table.checkpoint().unwrap();
     let mut free = None;
     let mut spider = None;
+    let mut pyramid = None;
     replace_catalog_deal(
         &mut table,
         &mut free,
         &mut spider,
+        &mut pyramid,
         CatalogVariant::SpiderOneSuit,
     );
     assert_eq!(spider.as_ref().map(|active| active.game.seed()), Some(0));
     assert!(free.is_none());
-    replace_catalog_deal(&mut table, &mut free, &mut spider, CatalogVariant::FreeCell);
+    replace_catalog_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        CatalogVariant::FreeCell,
+    );
     assert_eq!(free.as_ref().map(|active| active.game.seed()), Some(1));
     assert!(spider.is_none());
-    replace_catalog_deal(&mut table, &mut free, &mut spider, CatalogVariant::DrawOne);
+    replace_catalog_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        CatalogVariant::DrawOne,
+    );
     assert_eq!(table.game.seed(), 2);
     assert_eq!(table.game.draw_profile(), DrawProfile::One);
     assert!(free.is_none() && spider.is_none());
@@ -1026,6 +1131,7 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
         &mut table,
         &mut free,
         &mut spider,
+        &mut pyramid,
         CatalogVariant::DrawThree,
     );
     assert_eq!(table.game.seed(), 3);
@@ -1034,6 +1140,24 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
     assert_ne!(original.attempt, new_attempt.attempt);
     assert_eq!(original.actions.len(), 1);
     assert!(new_attempt.actions.is_empty());
+    replace_catalog_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        CatalogVariant::Pyramid,
+    );
+    assert_eq!(pyramid.as_ref().map(|active| active.game().seed()), Some(4));
+    assert!(free.is_none() && spider.is_none());
+    replace_catalog_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        CatalogVariant::SpiderOneSuit,
+    );
+    assert_eq!(spider.as_ref().map(|active| active.game.seed()), Some(5));
+    assert!(pyramid.is_none());
 }
 
 #[macroquad::main(settings)]
@@ -1041,6 +1165,7 @@ async fn main() {
     let mut table = Table::new(start_seed());
     let mut free = None::<FreeTable>;
     let mut spider = None::<SpiderTable>;
+    let mut pyramid = None::<PyramidTable>;
     let mut spider_down = None::<(SpiderSpot, Vec2)>;
     let mut switching = false;
     let mut catalog = None::<Catalog>;
@@ -1106,7 +1231,10 @@ async fn main() {
             spider_down = None;
             help = if help { !(help_key || escape) } else { true };
             next_auto = get_time() + 0.22;
-            let variant = if let Some(active) = &spider {
+            let variant = if let Some(active) = &pyramid {
+                render_pyramid(active, keys, confirm, look);
+                shortcut_help::Variant::Pyramid
+            } else if let Some(active) = &spider {
                 render_spider(active, keys, confirm, false, look, DealMotion::default());
                 shortcut_help::Variant::Spider
             } else if let Some(active) = &free {
@@ -1138,6 +1266,7 @@ async fn main() {
             None
         };
         if catalog.is_none()
+            && pyramid.is_none()
             && !switching
             && recent.is_none()
             && (pending_checkpoint.is_some()
@@ -1258,7 +1387,7 @@ async fn main() {
             checkpoint_status = None;
         }
         let catalog_key = shortcut(
-            is_key_pressed(KeyCode::F10),
+            is_key_pressed(KeyCode::F10) || (pyramid.is_some() && is_key_pressed(KeyCode::F9)),
             left_pressed,
             mouse,
             catalog::BUTTON,
@@ -1271,9 +1400,9 @@ async fn main() {
                 }
                 CatalogAction::KeepOpen => {}
                 CatalogAction::Replace(variant) => {
-                    replace_catalog_deal(&mut table, &mut free, &mut spider, variant);
+                    replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, variant);
                     foundation_motion.clear();
-                    deal_motion.begin(reduced_motion);
+                    deal_motion.begin(reduced_motion || variant == CatalogVariant::Pyramid);
                     confirm = None;
                     victory = Victory::default();
                     history_save_failed = false;
@@ -1281,7 +1410,9 @@ async fn main() {
                     catalog = None;
                 }
             }
-            if let Some(spider) = &spider {
+            if let Some(active) = &pyramid {
+                render_pyramid(active, keys, confirm, look);
+            } else if let Some(spider) = &spider {
                 render_spider(spider, keys, confirm, false, look, deal_motion);
             } else if let Some(free) = &free {
                 render_free(free, keys, confirm, false, look, deal_motion);
@@ -1301,7 +1432,9 @@ async fn main() {
             && !switching
             && !is_key_pressed(KeyCode::Escape)
         {
-            let mode = if spider.is_some() {
+            let mode = if pyramid.is_some() {
+                CatalogVariant::Pyramid
+            } else if spider.is_some() {
                 CatalogVariant::SpiderOneSuit
             } else if free.is_some() {
                 CatalogVariant::FreeCell
@@ -1313,7 +1446,9 @@ async fn main() {
             down = None;
             free_down = None;
             spider_down = None;
-            if let Some(spider) = &spider {
+            if let Some(active) = &pyramid {
+                render_pyramid(active, keys, confirm, look);
+            } else if let Some(spider) = &spider {
                 render_spider(spider, keys, confirm, false, look, DealMotion::default());
             } else if let Some(free) = &free {
                 render_free(free, keys, confirm, false, look, DealMotion::default());
@@ -1332,6 +1467,81 @@ async fn main() {
             let picker = Catalog::new(mode);
             picker.draw();
             catalog = Some(picker);
+            next_frame().await;
+            continue;
+        }
+        if let Some(active) = &mut pyramid {
+            use KeyCode::*;
+            for (index, key) in [F2, F3, F4].into_iter().enumerate() {
+                if is_key_pressed(key) {
+                    cycle_appearance(&mut look, index);
+                }
+            }
+            let pressed = is_key_pressed;
+            let undo = pressed(U)
+                || ((is_key_down(LeftControl) || is_key_down(RightControl)) && pressed(Z));
+            let clicked_action = || {
+                BTNS.iter()
+                    .find(|(action, _, x, w)| {
+                        left_pressed
+                            && matches!(action, Action::Undo | Action::Restart | Action::New)
+                            && button_rect(*x, *w).contains(mouse)
+                    })
+                    .map(|button| button.0)
+            };
+            let action = if undo {
+                Some(Action::Undo)
+            } else if pressed(R) {
+                Some(Action::Restart)
+            } else if pressed(N) {
+                Some(Action::New)
+            } else {
+                clicked_action()
+            };
+            if pressed(Escape) {
+                confirm = None;
+                active.cancel();
+            } else if let Some(action) = action {
+                if action == Action::Undo {
+                    active.undo();
+                    confirm = None;
+                } else if confirm == Some(action) {
+                    if action == Action::Restart {
+                        active.replay();
+                    } else {
+                        active.new_deal();
+                    }
+                    confirm = None;
+                } else {
+                    confirm = Some(action);
+                }
+            } else if confirm.is_none() {
+                if pressed(Tab) || pressed(Left) || pressed(Right) {
+                    keys = true;
+                    active.step(
+                        if pressed(Left)
+                            || (pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift)))
+                        {
+                            -1
+                        } else {
+                            1
+                        },
+                    );
+                } else if pressed(D) {
+                    active.activate(PyramidSpot::Stock);
+                } else if pressed(Enter) || pressed(Space) {
+                    keys = true;
+                    if let Some(spot) = active.focus() {
+                        active.activate(spot);
+                    }
+                } else if left_pressed {
+                    keys = false;
+                    if let Some(spot) = pyramid_board::hit(&active.game().view(), mouse) {
+                        active.activate(spot);
+                    }
+                }
+            }
+            render_pyramid(active, keys, confirm, look);
             next_frame().await;
             continue;
         }

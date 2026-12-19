@@ -9,6 +9,7 @@ pub enum Variant {
     DrawThree,
     FreeCell,
     SpiderOneSuit,
+    Pyramid,
 }
 
 impl Variant {
@@ -18,6 +19,7 @@ impl Variant {
             Self::DrawThree => "Klondike · Draw 3",
             Self::FreeCell => "FreeCell",
             Self::SpiderOneSuit => "Spider · One Suit",
+            Self::Pyramid => "Pyramid",
         }
     }
 
@@ -27,26 +29,34 @@ impl Variant {
             Self::DrawThree => "Turn over three stock cards at a time and play the top one.",
             Self::FreeCell => "All cards are visible. Use four temporary cells to open up moves.",
             Self::SpiderOneSuit => "Build same-suit runs from king to ace to clear them.",
+            Self::Pyramid => "Pair exposed cards to make 13. Remove kings alone.",
         }
     }
 }
 
-const VARIANTS: [Variant; 4] = [
+const VARIANTS: [Variant; 5] = [
     Variant::DrawOne,
     Variant::DrawThree,
     Variant::FreeCell,
     Variant::SpiderOneSuit,
+    Variant::Pyramid,
 ];
-const IDS: [&str; 4] = ["klondike-one", "klondike-three", "freecell", "spider-one"];
+const IDS: [&str; 5] = [
+    "klondike-one",
+    "klondike-three",
+    "freecell",
+    "spider-one",
+    "pyramid",
+];
 const FILTER: Rect = Rect::new(236., 183., 306., 33.);
 const ONLY: Rect = Rect::new(550., 183., 214., 33.);
 const MAX_QUERY: usize = 32;
 
-fn read_favorites(path: &std::path::Path) -> io::Result<[bool; 4]> {
+fn read_favorites(path: &std::path::Path) -> io::Result<[bool; 5]> {
     let invalid = || io::Error::new(io::ErrorKind::InvalidData, "Invalid catalog favorites");
     let metadata = match std::fs::symlink_metadata(path) {
         Ok(metadata) => metadata,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok([false; 4]),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok([false; 5]),
         Err(error) => return Err(error),
     };
     if !metadata.is_file() || metadata.len() > 256 {
@@ -63,7 +73,7 @@ fn read_favorites(path: &std::path::Path) -> io::Result<[bool; 4]> {
     if lines.next() != Some("solgame-favorites-v1") {
         return Err(invalid());
     }
-    let mut output = [false; 4];
+    let mut output = [false; 5];
     for line in lines {
         let index = IDS.iter().position(|&id| id == line).ok_or_else(invalid)?;
         if std::mem::replace(&mut output[index], true) {
@@ -73,7 +83,7 @@ fn read_favorites(path: &std::path::Path) -> io::Result<[bool; 4]> {
     Ok(output)
 }
 
-fn save_favorites(path: &std::path::Path, value: [bool; 4]) -> io::Result<()> {
+fn save_favorites(path: &std::path::Path, value: [bool; 5]) -> io::Result<()> {
     // Refuse a known malformed or unreadable destination. The rename publishes
     // atomically, but does not serialize independently racing writers.
     read_favorites(path)?;
@@ -95,7 +105,7 @@ const START: Rect = Rect::new(514., 553., 250., 42.);
 const BACK: Rect = Rect::new(236., 553., 153., 42.);
 
 fn row(index: usize) -> Rect {
-    Rect::new(236., 226. + index as f32 * 73., 528., 63.)
+    Rect::new(236., 226. + index as f32 * 62., 528., 56.)
 }
 
 fn favorite_button(row: Rect) -> Rect {
@@ -108,7 +118,7 @@ pub struct Catalog {
     armed: bool,
     matches: Vec<usize>,
     query: String,
-    favorites: [bool; 4],
+    favorites: [bool; 5],
     favorites_only: bool,
     search_focused: bool,
     save_failed: bool,
@@ -117,7 +127,7 @@ pub struct Catalog {
 impl Catalog {
     pub fn new(current: Variant) -> Self {
         let result =
-            user_config("favorites.conf").map_or(Ok([false; 4]), |path| read_favorites(&path));
+            user_config("favorites.conf").map_or(Ok([false; 5]), |path| read_favorites(&path));
         Self {
             current,
             selected: VARIANTS.iter().position(|v| *v == current).unwrap_or(0),
@@ -427,8 +437,8 @@ mod tests {
         std::fs::create_dir(&dir)?;
         let result = (|| {
             let path = dir.join("favorites.conf");
-            assert_eq!(read_favorites(&path)?, [false; 4]);
-            let favorites = [true, false, false, true];
+            assert_eq!(read_favorites(&path)?, [false; 5]);
+            let favorites = [true, false, false, true, false];
             save_favorites(&path, favorites)?;
             assert_eq!(read_favorites(&path)?, favorites);
             for corrupt in [b"invalid".to_vec(), vec![b'x'; 257]] {
@@ -497,6 +507,9 @@ mod tests {
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::SpiderOneSuit));
+        catalog.step(true);
+        assert!(catalog.start().is_none());
+        assert_eq!(catalog.start(), Some(Variant::Pyramid));
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::DrawOne));

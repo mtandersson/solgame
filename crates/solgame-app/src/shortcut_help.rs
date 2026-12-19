@@ -3,6 +3,7 @@ pub enum Variant {
     Klondike,
     FreeCell,
     Spider,
+    Pyramid,
 }
 
 impl Variant {
@@ -11,6 +12,7 @@ impl Variant {
             Self::Klondike => "Klondike",
             Self::FreeCell => "FreeCell",
             Self::Spider => "Spider · One suit",
+            Self::Pyramid => "Pyramid",
         }
     }
 
@@ -23,11 +25,27 @@ impl Variant {
                 ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
             ],
             Self::FreeCell => &[],
+            Self::Pyramid => &[("D", "Draw one card from the stock; no redeal")],
             Self::Spider => &[("Enter on stock", "Deal a row when allowed")],
         }
     }
 }
 
+pub const PYRAMID_COMMON: &[(&str, &str)] = &[
+    (
+        "Tab / Shift+Tab / ← →",
+        "Focus the next or previous exposed card or stock",
+    ),
+    (
+        "Enter / Space",
+        "Select an exposed card, remove a king, or draw",
+    ),
+    ("U / Ctrl+Z", "Undo the last move"),
+    ("R / N", "Replay this deal / start a new deal"),
+    ("F2 / F3 / F4", "Change table, card fronts, or card backs"),
+    ("F9 / F10", "Open the game catalog"),
+    ("Esc", "Cancel a selection, confirmation, or overlay"),
+];
 pub const COMMON: &[(&str, &str)] = &[
     ("Tab / Shift+Tab / ← →", "Move focus between piles"),
     ("↑ / ↓", "Move focus within a pile"),

@@ -17,6 +17,7 @@ mod table_theme;
 mod variant;
 mod victory;
 mod viewport;
+mod window_size;
 
 use appearance::Appearance;
 use appearance_panel::Panel;
@@ -582,7 +583,7 @@ fn spider_command(table: &mut SpiderTable, action: Action, confirm: &mut Option<
 
 fn shell(look: Appearance, _title: &str) {
     clear_background(look.table.margin());
-    look.table.draw(Rect::new(0., 0., W, H));
+    look.table.draw(viewport::visible());
     chrome::header();
 }
 fn render(
@@ -723,7 +724,8 @@ fn render(
                 0x15382f
             }),
         );
-        centered(label, r.x + r.w / 2., r.y + 21., 17., rgb(0xfff9e9));
+        let size = (17. * (r.w - 12.) / art::text_width(label, 17.)).min(17.);
+        centered(label, r.x + r.w / 2., r.y + 21., size, rgb(0xfff9e9));
     }
     for card in victory.cards() {
         let suit = Suit::ALL[card.foundation];
@@ -1393,10 +1395,11 @@ fn board_enabled(confirm: Option<Action>, celebration_active: bool) -> bool {
 }
 
 fn settings() -> Conf {
+    let (window_width, window_height) = window_size::initial_size();
     Conf {
         window_title: "Solgame".to_owned(),
-        window_width: 1000,
-        window_height: 685,
+        window_width,
+        window_height,
         window_resizable: true,
         high_dpi: true,
         ..Default::default()

@@ -1,4 +1,15 @@
 use macroquad::prelude::*;
+use std::cell::Cell;
+
+thread_local! {
+    static VISIBLE: Cell<Rect> = const { Cell::new(Rect { x: 0., y: 0., w: 1000., h: 685. }) };
+}
+
+/// The part of board space currently on screen: the board plus any bands the
+/// window shows beyond it. Chrome and backgrounds paint across this rect.
+pub fn visible() -> Rect {
+    VISIBLE.with(Cell::get)
+}
 
 /// Letterbox a top-left-origin board onto the default framebuffer.
 #[derive(Clone, Copy)]
@@ -12,6 +23,14 @@ impl Viewport {
     pub fn new(screen: Vec2, board: Vec2) -> Self {
         let scale = (screen.x / board.x).min(screen.y / board.y).max(0.01);
         let full = screen / scale;
+        VISIBLE.with(|v| {
+            v.set(Rect::new(
+                -(full.x - board.x) / 2.,
+                -(full.y - board.y) / 2.,
+                full.x,
+                full.y,
+            ))
+        });
         Self {
             scale,
             full,

@@ -83,8 +83,9 @@ impl Tool {
 
 /// Paint the header band behind the toolbar.
 pub fn header() {
-    draw_rectangle(0., 0., 1000., HEADER, rgb(BAR));
-    draw_line(0., HEADER, 1000., HEADER, 1., rgb(BORDER));
+    let v = crate::viewport::visible();
+    draw_rectangle(v.x, v.y, v.w, HEADER - v.y, rgb(BAR));
+    draw_line(v.x, HEADER, v.x + v.w, HEADER, 1., rgb(BORDER));
 }
 
 /// One toolbar button. `label` replaces the default caption (for toggles and
@@ -192,8 +193,9 @@ fn glyph(tool: Tool, cx: f32, cy: f32) {
 
 /// Bottom status bar: the game and deal on the left, a pointer to help on the right.
 pub fn status(lead: &str) {
-    draw_rectangle(0., STATUS_TOP, 1000., 685. - STATUS_TOP, rgb(BAR));
-    draw_line(0., STATUS_TOP, 1000., STATUS_TOP, 1., rgb(BORDER));
+    let v = crate::viewport::visible();
+    draw_rectangle(v.x, STATUS_TOP, v.w, v.y + v.h - STATUS_TOP, rgb(BAR));
+    draw_line(v.x, STATUS_TOP, v.x + v.w, STATUS_TOP, 1., rgb(BORDER));
     words(lead, 14., STATUS_TOP + 14., 14., rgb(INK));
     let hint = "F1 Shortcuts";
     words(

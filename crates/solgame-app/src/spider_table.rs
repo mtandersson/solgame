@@ -272,7 +272,7 @@ impl SpiderTable {
 pub const COMPLETED_LABEL: (f32, f32) = (215., 170.);
 
 /// Where swept runs glide to: just after the counter text, mid-height.
-fn completed_runs_dest() -> Rect {
+pub fn completed_runs_dest() -> Rect {
     let width = crate::art::text_width("COMPLETED RUNS: 0 / 8", 24.);
     Rect::new(
         COMPLETED_LABEL.0 + width + 16.,

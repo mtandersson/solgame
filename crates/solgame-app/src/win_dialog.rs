@@ -15,6 +15,7 @@ pub enum Choice {
 
 struct State {
     win: Win,
+    focus: usize,
     /// False when the history already held this attempt, so no best applies.
     recorded: bool,
     best_time: bool,
@@ -25,7 +26,7 @@ struct State {
 
 thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
-    /// Enter picks New a frame late, so the key does not also reach the fresh deal.
+    /// Dispatch on the next frame so the activation key cannot play a card.
     static PENDING: RefCell<Option<Choice>> = const { RefCell::new(None) };
     static CELEBRATING: RefCell<bool> = const { RefCell::new(false) };
 }
@@ -66,6 +67,7 @@ pub fn open(win: Win, before: Option<WinStats>, saved: bool, recorded: bool) {
     STATE.with(|s| {
         *s.borrow_mut() = Some(State {
             win,
+            focus: 0,
             recorded,
             best_time,
             best_moves,
@@ -84,19 +86,12 @@ pub fn is_open() -> bool {
     STATE.with(|s| s.borrow().is_some()) && !CELEBRATING.with(|c| *c.borrow())
 }
 
-fn is_modifier(key: KeyCode) -> bool {
-    use KeyCode::*;
-    matches!(
-        key,
-        LeftShift
-            | RightShift
-            | LeftControl
-            | RightControl
-            | LeftAlt
-            | RightAlt
-            | LeftSuper
-            | RightSuper
-    )
+pub fn pending() -> bool {
+    STATE.with(|s| s.borrow().is_some())
+}
+
+fn navigate(index: usize, backwards: bool) -> usize {
+    (index + if backwards { BUTTONS.len() - 1 } else { 1 }) % BUTTONS.len()
 }
 
 fn clock(ms: u64) -> String {
@@ -104,41 +99,42 @@ fn clock(ms: u64) -> String {
     format!("{}:{:02}", s / 60, s % 60)
 }
 
-/// Returns whether the panel consumed the click, and a chosen button.
-/// A click elsewhere, or any key but Enter and Esc, closes it and passes through.
-pub fn input(mouse: Vec2, pressed: bool) -> (bool, Option<Choice>) {
-    if let Some(choice) = PENDING.with(|p| p.borrow_mut().take()) {
-        return (false, Some(choice));
-    }
-    if !is_open() {
-        return (false, None);
-    }
-    let mut chosen = None;
-    let mut consumed = false;
-    if is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::KpEnter) {
-        STATE.with(|s| *s.borrow_mut() = None);
-        PENDING.with(|p| *p.borrow_mut() = Some(Choice::New));
-        return (false, None);
-    } else if is_key_pressed(KeyCode::Escape) {
-        chosen = Some(Choice::Close);
-    } else if pressed {
-        if PANEL.contains(mouse) {
-            consumed = true;
-            chosen = BUTTONS
+pub fn take_choice() -> Option<Choice> {
+    PENDING.with(|p| p.borrow_mut().take())
+}
+
+pub fn input(mouse: Vec2, pressed: bool) {
+    use KeyCode::*;
+    STATE.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        let Some(state) = slot.as_mut() else { return };
+        let choice = if is_key_pressed(Escape) {
+            Some(Choice::Close)
+        } else if is_key_pressed(F5) {
+            Some(Choice::Statistics)
+        } else if is_key_pressed(Enter) || is_key_pressed(KpEnter) || is_key_pressed(Space) {
+            Some(BUTTONS[state.focus].0)
+        } else if pressed {
+            BUTTONS
                 .iter()
                 .enumerate()
                 .find(|&(i, _)| button(i).contains(mouse))
-                .map(|(_, &(choice, _))| choice);
+                .map(|(_, b)| b.0)
         } else {
-            chosen = Some(Choice::Close);
+            let tab = is_key_pressed(Tab);
+            let back = is_key_pressed(Left)
+                || is_key_pressed(Up)
+                || tab && (is_key_down(LeftShift) || is_key_down(RightShift));
+            if back || tab || is_key_pressed(Right) || is_key_pressed(Down) {
+                state.focus = navigate(state.focus, back);
+            }
+            None
+        };
+        if let Some(choice) = choice {
+            *slot = None;
+            PENDING.with(|p| *p.borrow_mut() = Some(choice));
         }
-    } else if get_keys_pressed().iter().any(|key| !is_modifier(*key)) {
-        chosen = Some(Choice::Close);
-    }
-    if chosen.is_some() {
-        STATE.with(|s| *s.borrow_mut() = None);
-    }
-    (consumed, chosen)
+    });
 }
 
 pub fn draw(mouse: Vec2) {
@@ -231,9 +227,9 @@ pub fn draw(mouse: Vec2) {
         if let Some((text, color)) = note {
             centered(text, cx, PANEL.y + 182., 15., color);
         }
-        for (i, &(choice, label)) in BUTTONS.iter().enumerate() {
+        for (i, &(_, label)) in BUTTONS.iter().enumerate() {
             let r = button(i);
-            let primary = choice == Choice::New;
+            let primary = i == state.focus;
             let hover = r.contains(mouse);
             let (fill, text) = if primary {
                 (if hover { 0x1f5fbf } else { 0x2a6fd6 }, 0xffffff)
@@ -267,6 +263,22 @@ mod tests {
             moves,
             ..attempt.won(moves)
         }
+    }
+
+    #[test]
+    fn keyboard_focus_cycles_through_all_choices() {
+        assert_eq!(BUTTONS[0].0, Choice::New);
+        let mut focus = 0;
+        for expected in [
+            Choice::Replay,
+            Choice::Statistics,
+            Choice::Close,
+            Choice::New,
+        ] {
+            focus = navigate(focus, false);
+            assert_eq!(BUTTONS[focus].0, expected);
+        }
+        assert_eq!(navigate(0, true), 3);
     }
 
     #[test]

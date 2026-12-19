@@ -7,9 +7,10 @@ use super::{
     forty_thieves::{
         copper_gate, forty_thieves, glass_arcade, harbor_lights, high_meadow, kingfisher,
         lantern_walk, mirror_hall, moon_ladder, painted_steps, pocket_parade, silk_road,
-        snow_bridge, switchback, three_keys, tidal_ring, COPPER_GATE, FORTY_THIEVES, GLASS_ARCADE,
-        HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER, LANTERN_WALK, MIRROR_HALL, MOON_LADDER,
-        PAINTED_STEPS, POCKET_PARADE, SILK_ROAD, SNOW_BRIDGE, SWITCHBACK, THREE_KEYS, TIDAL_RING,
+        silver_spire, snow_bridge, switchback, three_keys, tidal_ring, COPPER_GATE, FORTY_THIEVES,
+        GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER, LANTERN_WALK, MIRROR_HALL,
+        MOON_LADDER, PAINTED_STEPS, POCKET_PARADE, SILK_ROAD, SILVER_SPIRE, SNOW_BRIDGE,
+        SWITCHBACK, THREE_KEYS, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -106,7 +107,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 34] = [
+const DEFINITIONS: [Definition; 35] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -577,6 +578,30 @@ const DEFINITIONS: [Definition; 34] = [
         },
     },
     Definition {
+        id: SILVER_SPIRE,
+        factory: silver_spire,
+        metadata: Metadata {
+            name: "Silver Spire",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down (King on Ace allowed) in suit. Move single cards.",
+                layout: "2 holding cells. Deal across ten columns (1, 1, 2, 2, 3, 3, 4, 4, 5, 5 cards). Expose up to 1 per column.",
+                stock: "Draw 1 at a time from 22 cards. Two redeals.",
+                tip: "A King can sit on an Ace of its suit. Use the cells to separate them later.",
+                objective: "Build four suited foundations from Ace up to King.",
+                moves: &[
+                    "Build down (King on Ace allowed) in suit.",
+                    "Move single cards. Any card can lead into a space.",
+                    "Park a column or waste card in a free cell. Draw 1 at a time from 22 cards. Two redeals.",
+                    "Build foundations by suit from Ace up to King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "in suit", "single card", "draw 1"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
         id: THREE_KEYS,
         factory: three_keys,
         metadata: Metadata {
@@ -1015,6 +1040,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "silver-spire",
                 "three-keys",
                 "lantern-walk",
                 "glass-arcade",
@@ -1078,6 +1104,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            silver_spire(),
             three_keys(),
             lantern_walk(),
             glass_arcade(),

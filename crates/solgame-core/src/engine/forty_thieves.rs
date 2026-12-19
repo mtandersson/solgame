@@ -524,3 +524,26 @@ pub fn three_keys() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const SILVER_SPIRE: &str = "silver-spire";
+pub fn silver_spire() -> Arc<GameSpec> {
+    build_table(
+        SILVER_SPIRE,
+        "Silver Spire",
+        TableRules {
+            build: Link {
+                rank: RankStep::DescendingWrap,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            cells: 2,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5],
+            visible: 1,
+            draw: 1,
+            redeals: 2,
+            reverse: false,
+        },
+    )
+}

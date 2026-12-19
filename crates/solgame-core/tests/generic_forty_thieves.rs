@@ -420,3 +420,16 @@ fn three_keys_opening_and_replay() {
         |a, b| a.rank.value() + 1 == b.rank.value(),
     );
 }
+
+#[test]
+fn silver_spire_opening_and_replay() {
+    check_cells("silver-spire", 2);
+    check_table(
+        "silver-spire",
+        [1, 1, 2, 2, 3, 3, 4, 4, 5, 5],
+        1,
+        1,
+        3,
+        |a, b| a.rank.value() % 13 + 1 == b.rank.value() && a.suit == b.suit,
+    );
+}

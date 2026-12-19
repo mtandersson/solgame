@@ -87,6 +87,7 @@ pub fn forty_thieves() -> Arc<GameSpec> {
         flip_exposed: false,
         refill: None,
         reach: None,
+        clock: None,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
     spec.validate()

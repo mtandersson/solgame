@@ -6,8 +6,8 @@ use super::model::{
     Action, CardInstanceId, CardState, Event, Events, Game, IllegalMove, Outcome, View, ZoneView,
 };
 use super::spec::{
-    DealId, DealStep, EmptyAccepts, GameSpec, MaxRun, MoveRule, Redeals, SpecError, WinRule,
-    ZoneId, ZoneRole,
+    ClockRule, DealId, DealStep, EmptyAccepts, GameSpec, MaxRun, MoveRule, Redeals, SpecError,
+    WinRule, ZoneId, ZoneRole,
 };
 use crate::{Card, DealRng, Rank, Suit};
 
@@ -15,6 +15,8 @@ use crate::{Card, DealRng, Rank, Suit};
 struct Snapshot {
     zones: Vec<Vec<CardState>>,
     redeals_used: u8,
+    /// The zone whose top card a clock-style game plays next.
+    active: Option<ZoneId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,12 +32,16 @@ impl RuleGame {
     pub fn new(spec: Arc<GameSpec>, seed: u64) -> Result<Self, SpecError> {
         spec.validate()?;
         let zones = deal(&spec, seed)?;
+        let active = spec
+            .clock
+            .and_then(|clock| spec.zones_of(clock.role).last().copied());
         Ok(Self {
             spec,
             seed,
             state: Snapshot {
                 zones,
                 redeals_used: 0,
+                active,
             },
             history: crate::History::new(),
         })
@@ -257,7 +263,39 @@ impl RuleGame {
         }
     }
 
+    /// Clock play: the active zone's face-down top card goes under its rank's zone.
+    fn check_clock(
+        &self,
+        clock: ClockRule,
+        from: ZoneId,
+        count: u8,
+        to: ZoneId,
+    ) -> Result<(), IllegalMove> {
+        let zones = self.spec.zones_of(clock.role);
+        if !zones.contains(&from) || !zones.contains(&to) {
+            return Err(IllegalMove::NoRule);
+        }
+        if count != 1 {
+            return Err(IllegalMove::RunTooLong);
+        }
+        if self.state.active != Some(from) {
+            return Err(IllegalMove::NotPlayable);
+        }
+        let top = self.zone(from).last().ok_or(IllegalMove::Empty)?;
+        if top.face_up {
+            return Err(IllegalMove::NotPlayable);
+        }
+        if zones.get(usize::from(top.card.rank.value()) - 1) == Some(&to) {
+            Ok(())
+        } else {
+            Err(IllegalMove::DoesNotFit)
+        }
+    }
+
     fn check_move(&self, from: ZoneId, count: u8, to: ZoneId) -> Result<(), IllegalMove> {
+        if let Some(clock) = self.spec.clock {
+            return self.check_clock(clock, from, count, to);
+        }
         let from_role = self.role(from).ok_or(IllegalMove::UnknownZone)?;
         if self.spec.zones[from.index()]
             .blocked_by
@@ -439,6 +477,7 @@ impl RuleGame {
                 .iter()
                 .zip(&self.state.zones)
                 .all(|(z, cards)| z.role != role || cards.is_empty()),
+            WinRule::AllFaceUp => self.state.zones.iter().flatten().all(|c| c.face_up),
             WinRule::OnePile(role) => {
                 let filled = self
                     .spec
@@ -511,6 +550,16 @@ impl Game for RuleGame {
             out.push(Action::DealRow);
         }
         let n = self.spec.zones.len() as u16;
+        if self.spec.clock.is_some() {
+            if let Some(from) = self.state.active {
+                for to in (0..n).map(ZoneId) {
+                    if self.check_move(from, 1, to).is_ok() {
+                        out.push(Action::Move { from, count: 1, to });
+                    }
+                }
+            }
+            return out;
+        }
         for from in (0..n).map(ZoneId) {
             let pile = self.zone(from);
             for count in 1..=pile.len().min(u8::MAX as usize) {
@@ -575,6 +624,13 @@ impl Game for RuleGame {
                         count: n as u8,
                     });
                 }
+            }
+            Action::Move { from, count, to } if self.spec.clock.is_some() => {
+                let mut card = self.state.zones[from.index()].pop().expect("checked");
+                card.face_up = true;
+                self.state.zones[to.index()].insert(0, card);
+                self.state.active = Some(to);
+                events.push(Event::CardsMoved { from, to, count });
             }
             Action::Move { from, count, to } => {
                 let zones = &mut self.state.zones;

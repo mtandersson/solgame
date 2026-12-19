@@ -305,12 +305,23 @@ pub struct Reach {
     pub offsets: Vec<u8>,
 }
 
+/// Clock-style play: the only legal move takes the top card of the active zone,
+/// turns it face up and slips it under the zone of its rank (zone `rank - 1` of
+/// the role, so the last zone is the kings). That zone becomes active; the first
+/// active zone is the last of the role.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClockRule {
+    pub role: ZoneRole,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WinRule {
     /// Every zone of this role is empty.
     ZonesEmpty(ZoneRole),
     /// Every card is in a zone of this role.
     AllCardsIn(ZoneRole),
+    /// Every card is face up.
+    AllFaceUp,
     /// Exactly one zone of this role holds cards (all of them).
     OnePile(ZoneRole),
 }
@@ -337,6 +348,8 @@ pub struct GameSpec {
     pub refill: Option<RefillRule>,
     /// Restrict which same-role zones a move may reach.
     pub reach: Option<Reach>,
+    /// Clock-style forced play.
+    pub clock: Option<ClockRule>,
     /// Turn a face-down card face up when a move exposes it, including covered zones
     /// (`blocked_by`) whose covering zones have just emptied.
     pub flip_exposed: bool,

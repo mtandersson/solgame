@@ -1,5 +1,7 @@
+use crate::appearance::{atomic_save, user_config};
 use crate::art::{centered, plate, rgb, words};
 use macroquad::prelude::*;
+use std::io::{self, Read};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Variant {
@@ -35,6 +37,59 @@ const VARIANTS: [Variant; 4] = [
     Variant::FreeCell,
     Variant::SpiderOneSuit,
 ];
+const IDS: [&str; 4] = ["klondike-one", "klondike-three", "freecell", "spider-one"];
+const FILTER: Rect = Rect::new(236., 183., 306., 33.);
+const ONLY: Rect = Rect::new(550., 183., 214., 33.);
+const MAX_QUERY: usize = 32;
+
+fn read_favorites(path: &std::path::Path) -> io::Result<[bool; 4]> {
+    let invalid = || io::Error::new(io::ErrorKind::InvalidData, "Invalid catalog favorites");
+    let metadata = match std::fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok([false; 4]),
+        Err(error) => return Err(error),
+    };
+    if !metadata.is_file() || metadata.len() > 256 {
+        return Err(invalid());
+    }
+    let mut input = String::new();
+    std::fs::File::open(path)?
+        .take(257)
+        .read_to_string(&mut input)?;
+    if input.len() > 256 || !input.ends_with('\n') {
+        return Err(invalid());
+    }
+    let mut lines = input.lines();
+    if lines.next() != Some("solgame-favorites-v1") {
+        return Err(invalid());
+    }
+    let mut output = [false; 4];
+    for line in lines {
+        let index = IDS.iter().position(|&id| id == line).ok_or_else(invalid)?;
+        if std::mem::replace(&mut output[index], true) {
+            return Err(invalid());
+        }
+    }
+    Ok(output)
+}
+
+fn save_favorites(path: &std::path::Path, value: [bool; 4]) -> io::Result<()> {
+    // Refuse a known malformed or unreadable destination. The rename publishes
+    // atomically, but does not serialize independently racing writers.
+    read_favorites(path)?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let mut text = String::from("solgame-favorites-v1\n");
+    for (id, on) in IDS.into_iter().zip(value) {
+        if on {
+            text.push_str(id);
+            text.push('\n');
+        }
+    }
+    atomic_save(path, text.as_bytes())
+}
+
 pub const BUTTON: Rect = Rect::new(192., 5., 118., 19.);
 const START: Rect = Rect::new(514., 553., 250., 42.);
 const BACK: Rect = Rect::new(236., 553., 153., 42.);
@@ -43,18 +98,36 @@ fn row(index: usize) -> Rect {
     Rect::new(236., 226. + index as f32 * 73., 528., 63.)
 }
 
+fn favorite_button(row: Rect) -> Rect {
+    Rect::new(row.x + row.w - 70., row.y + 9., 62., 32.)
+}
+
 pub struct Catalog {
     current: Variant,
     selected: usize,
     armed: bool,
+    matches: Vec<usize>,
+    query: String,
+    favorites: [bool; 4],
+    favorites_only: bool,
+    search_focused: bool,
+    save_failed: bool,
 }
 
 impl Catalog {
     pub fn new(current: Variant) -> Self {
+        let result =
+            user_config("favorites.conf").map_or(Ok([false; 4]), |path| read_favorites(&path));
         Self {
             current,
             selected: VARIANTS.iter().position(|v| *v == current).unwrap_or(0),
             armed: false,
+            matches: (0..VARIANTS.len()).collect(),
+            query: String::new(),
+            favorites: result.unwrap_or_default(),
+            favorites_only: false,
+            search_focused: true,
+            save_failed: false,
         }
     }
 
@@ -63,13 +136,40 @@ impl Catalog {
         self.armed = false;
     }
 
+    fn rebuild(&mut self) {
+        let query = self.query.to_ascii_lowercase();
+        self.matches = VARIANTS
+            .iter()
+            .enumerate()
+            .filter(|(index, variant)| {
+                (!self.favorites_only || self.favorites[*index])
+                    && query
+                        .split_whitespace()
+                        .all(|word| variant.title().to_ascii_lowercase().contains(word))
+            })
+            .map(|(index, _)| index)
+            .collect();
+        if !self.matches.contains(&self.selected) {
+            self.selected = self.matches.first().copied().unwrap_or(0);
+        }
+        self.armed = false;
+    }
+
     fn step(&mut self, forward: bool) {
-        self.select(
-            (self.selected + if forward { 1 } else { VARIANTS.len() - 1 }) % VARIANTS.len(),
-        );
+        if let Some(index) = self
+            .matches
+            .iter()
+            .position(|&index| index == self.selected)
+        {
+            let count = self.matches.len();
+            self.select(self.matches[(index + if forward { 1 } else { count - 1 }) % count]);
+        }
     }
 
     fn start(&mut self) -> Option<Variant> {
+        if !self.matches.contains(&self.selected) {
+            return None;
+        }
         if self.armed {
             Some(VARIANTS[self.selected])
         } else {
@@ -78,10 +178,83 @@ impl Catalog {
         }
     }
 
+    fn toggle_favorite(&mut self, index: usize) {
+        self.favorites[index] = !self.favorites[index];
+        self.rebuild();
+        self.save_failed = user_config("favorites.conf")
+            .is_none_or(|path| save_favorites(&path, self.favorites).is_err());
+    }
+
     pub fn input(&mut self, mouse: Vec2) -> CatalogAction {
         use KeyCode::*;
+        // Macroquad keeps unconsumed characters across frames; drain even on control actions.
+        let mut typed = [0_u8; MAX_QUERY];
+        let mut typed_len = 0;
+        while let Some(character) = get_char_pressed() {
+            if typed_len < typed.len()
+                && (character.is_ascii_alphanumeric() || character == ' ' || character == '-')
+            {
+                typed[typed_len] = character as u8;
+                typed_len += 1;
+            }
+        }
+
         if is_key_pressed(Escape) || is_key_pressed(F10) {
             return CatalogAction::Close;
+        }
+        let click = is_mouse_button_pressed(MouseButton::Left);
+        if click && BACK.contains(mouse) {
+            return CatalogAction::Close;
+        }
+        if is_key_pressed(F5) || (click && ONLY.contains(mouse)) {
+            self.favorites_only = !self.favorites_only;
+            self.rebuild();
+            return CatalogAction::KeepOpen;
+        }
+        if is_key_pressed(F1) && self.matches.contains(&self.selected) {
+            self.toggle_favorite(self.selected);
+            return CatalogAction::KeepOpen;
+        }
+        if click {
+            self.search_focused = FILTER.contains(mouse);
+            if self.search_focused {
+                self.armed = false;
+                return CatalogAction::KeepOpen;
+            }
+            if let Some((visible, &index)) = self
+                .matches
+                .iter()
+                .enumerate()
+                .find(|(visible, _)| row(*visible).contains(mouse))
+            {
+                let r = row(visible);
+                if favorite_button(r).contains(mouse) {
+                    self.toggle_favorite(index);
+                } else {
+                    self.select(index);
+                }
+                return CatalogAction::KeepOpen;
+            }
+        }
+        if is_key_pressed(F3) {
+            self.search_focused = true;
+            self.armed = false;
+            return CatalogAction::KeepOpen;
+        }
+        let mut edited =
+            self.search_focused && is_key_pressed(Backspace) && self.query.pop().is_some();
+        if self.search_focused {
+            for &byte in typed
+                .iter()
+                .take(typed_len.min(MAX_QUERY - self.query.len()))
+            {
+                self.query.push(char::from(byte));
+                edited = true;
+            }
+        }
+        if edited {
+            self.rebuild();
+            return CatalogAction::KeepOpen;
         }
         if is_key_pressed(Down) || is_key_pressed(Tab) {
             self.step(
@@ -93,16 +266,6 @@ impl Catalog {
             self.step(false);
             return CatalogAction::KeepOpen;
         }
-        let click = is_mouse_button_pressed(MouseButton::Left);
-        if click && BACK.contains(mouse) {
-            return CatalogAction::Close;
-        }
-        if click {
-            if let Some(index) = (0..VARIANTS.len()).find(|&index| row(index).contains(mouse)) {
-                self.select(index);
-                return CatalogAction::KeepOpen;
-            }
-        }
         if is_key_pressed(Enter) || (click && START.contains(mouse)) {
             if let Some(variant) = self.start() {
                 return CatalogAction::Replace(variant);
@@ -113,18 +276,66 @@ impl Catalog {
 
     pub fn draw(&self) {
         draw_rectangle(0., 0., 1000., 685., Color::new(0.03, 0.06, 0.05, 0.78));
-        plate(Rect::new(200., 126., 600., 515.), 14., rgb(0x15382f));
-        words("Choose a game", 236., 176., 36., rgb(0xfff9e9));
+        plate(Rect::new(200., 81., 600., 573.), 14., rgb(0x15382f));
+        words("Choose a game", 236., 132., 36., rgb(0xfff9e9));
         words(
             &format!("Current attempt: {}", self.current.title()),
             236.,
-            205.,
+            160.,
             21.,
             rgb(0xbed0ba),
         );
 
-        for (index, variant) in VARIANTS.into_iter().enumerate() {
-            let r = row(index);
+        plate(
+            FILTER,
+            5.,
+            rgb(if self.search_focused {
+                0x426c5c
+            } else {
+                0x224b3f
+            }),
+        );
+        let mut query = self.query.as_str();
+        while measure_text(query, None, 18, 1.).width > FILTER.w - 20. {
+            query = &query[1..]; // Query input is deliberately ASCII-only.
+        }
+        words(
+            if query.is_empty() {
+                "Filter games (F3)"
+            } else {
+                query
+            },
+            246.,
+            205.,
+            18.,
+            rgb(0xfff9e9),
+        );
+        plate(
+            ONLY,
+            5.,
+            rgb(if self.favorites_only {
+                0x426c5c
+            } else {
+                0x224b3f
+            }),
+        );
+        centered(
+            if self.favorites_only {
+                "Favorites only (F5)"
+            } else {
+                "All games (F5)"
+            },
+            657.,
+            205.,
+            18.,
+            rgb(0xfff9e9),
+        );
+        if self.matches.is_empty() {
+            words("No games match this filter", 245., 258., 23., rgb(0xfff9e9));
+        }
+        for (visible, &index) in self.matches.iter().enumerate() {
+            let variant = VARIANTS[index];
+            let r = row(visible);
             plate(
                 r,
                 7.,
@@ -136,6 +347,19 @@ impl Catalog {
             );
             words(variant.title(), r.x + 14., r.y + 26., 24., rgb(0xfff9e9));
             words(variant.details(), r.x + 14., r.y + 49., 17., rgb(0xfff9e9));
+            let star = favorite_button(r);
+            plate(star, 5., rgb(0x15382f));
+            centered(
+                if self.favorites[index] {
+                    "Saved"
+                } else {
+                    "Star"
+                },
+                star.x + star.w / 2.,
+                star.y + 22.,
+                16.,
+                rgb(0xf0cd91),
+            );
         }
 
         plate(BACK, 6., rgb(0x224b3f));
@@ -146,7 +370,17 @@ impl Catalog {
             21.,
             rgb(0xfff9e9),
         );
-        plate(START, 6., rgb(if self.armed { 0x876634 } else { 0x426c5c }));
+        plate(
+            START,
+            6.,
+            rgb(if self.matches.is_empty() {
+                0x224b3f
+            } else if self.armed {
+                0x876634
+            } else {
+                0x426c5c
+            }),
+        );
         centered(
             if self.armed {
                 "Replace current attempt"
@@ -161,8 +395,10 @@ impl Catalog {
         words(
             if self.armed {
                 "This replaces your current attempt. Enter confirms; Esc cancels."
+            } else if self.save_failed {
+                "Favorites changed for now, but could not be saved."
             } else {
-                "Up / Down or Tab: choose    Enter: start    Esc: keep playing"
+                "Up / Down or Tab: choose    F1: star    Enter: start    Esc: close"
             },
             236.,
             620.,
@@ -181,6 +417,76 @@ pub enum CatalogAction {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn favorites_round_trip_without_overwriting_bad_data() -> std::io::Result<()> {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::SystemTime::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let dir =
+            std::env::temp_dir().join(format!("solgame-favorites-{}-{nonce}", std::process::id()));
+        std::fs::create_dir(&dir)?;
+        let result = (|| {
+            let path = dir.join("favorites.conf");
+            assert_eq!(read_favorites(&path)?, [false; 4]);
+            let favorites = [true, false, false, true];
+            save_favorites(&path, favorites)?;
+            assert_eq!(read_favorites(&path)?, favorites);
+            for corrupt in [b"invalid".to_vec(), vec![b'x'; 257]] {
+                std::fs::write(&path, &corrupt)?;
+                assert_eq!(
+                    save_favorites(&path, favorites).unwrap_err().kind(),
+                    io::ErrorKind::InvalidData
+                );
+                assert_eq!(std::fs::read(&path)?, corrupt);
+            }
+            let nonregular = dir.join("not-a-file");
+            std::fs::create_dir(&nonregular)?;
+            assert_eq!(
+                read_favorites(&nonregular).unwrap_err().kind(),
+                io::ErrorKind::InvalidData
+            );
+            assert_eq!(
+                save_favorites(&nonregular, favorites).unwrap_err().kind(),
+                io::ErrorKind::InvalidData
+            );
+            assert!(nonregular.is_dir());
+            #[cfg(unix)]
+            {
+                save_favorites(&dir.join("regular.conf"), favorites)?;
+                let link = dir.join("symlink.conf");
+                std::os::unix::fs::symlink(dir.join("regular.conf"), &link)?;
+                assert_eq!(
+                    read_favorites(&link).unwrap_err().kind(),
+                    io::ErrorKind::InvalidData
+                );
+                assert_eq!(
+                    save_favorites(&link, favorites).unwrap_err().kind(),
+                    io::ErrorKind::InvalidData
+                );
+                assert!(std::fs::symlink_metadata(&link)?.is_symlink());
+            }
+            Ok(())
+        })();
+        result.and(std::fs::remove_dir_all(dir))
+    }
+
+    #[test]
+    fn filter_disarms_confirmation_and_cannot_start_empty_results() {
+        let mut picker = Catalog::new(Variant::DrawOne);
+        assert!(picker.start().is_none());
+        picker.query = "sPiDer suit".into();
+        picker.rebuild();
+        assert_eq!(picker.matches, vec![3]);
+        assert!(picker.start().is_none());
+        assert_eq!(picker.start(), Some(Variant::SpiderOneSuit));
+        picker.query = "missing".into();
+        picker.rebuild();
+        assert!(picker.matches.is_empty());
+        assert!(picker.start().is_none());
+        assert_eq!(picker.current, Variant::DrawOne);
+    }
+
     #[test]
     fn current_attempt_selected_and_replacement_requires_confirmation() {
         let mut catalog = Catalog::new(Variant::DrawThree);

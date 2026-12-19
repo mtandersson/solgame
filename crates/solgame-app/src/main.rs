@@ -961,6 +961,7 @@ async fn main() {
             } else {
                 render(&table, keys, confirm, mouse, look, &victory);
             }
+            while get_char_pressed().is_some() {}
             let picker = Catalog::new(mode);
             picker.draw();
             catalog = Some(picker);

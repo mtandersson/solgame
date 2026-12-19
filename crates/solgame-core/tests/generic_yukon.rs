@@ -1,5 +1,5 @@
 use solgame_core::engine::{
-    klondike::{klondike, yukon, YUKON},
+    klondike::{klondike, russian, yukon, RUSSIAN, YUKON},
     Action, Game as _, IllegalMove, RuleGame, ZoneRole,
 };
 use solgame_core::{Destination, Game, Move, MoveError, Source, Suit, TableauCard};
@@ -179,4 +179,92 @@ fn classic_klondike_still_requires_a_descending_alternating_run() {
         }),
         Err(IllegalMove::BrokenRun),
     );
+}
+
+#[test]
+fn russian_is_the_same_seeded_game_except_for_the_same_suit_landing_rule() {
+    let seed = 8;
+    let russian_spec = russian();
+    let yukon_spec = yukon();
+    assert_eq!(russian_spec.id.as_str(), RUSSIAN);
+    assert_eq!(russian_spec.zones, yukon_spec.zones);
+    assert_eq!(russian_spec.deal, yukon_spec.deal);
+    let mut rules = russian_spec.rules.clone();
+    let to_tableau = |r: &solgame_core::engine::MoveRule| r.to == ZoneRole::Tableau;
+    for (r, y) in rules
+        .iter_mut()
+        .zip(&yukon_spec.rules)
+        .filter(|(r, _)| to_tableau(r))
+    {
+        assert_ne!(r.onto, y.onto);
+        r.onto = y.onto;
+    }
+    assert_eq!(rules, yukon_spec.rules);
+    let mut generic = RuleGame::new(russian_spec, seed).unwrap();
+    let yukon_generic = RuleGame::new(yukon_spec, seed).unwrap();
+    let mut native = Game::russian(seed);
+    let yukon_native = Game::yukon(seed);
+    let initial = generic.clone();
+    let native_initial = native.clone();
+    parity(&generic, &native);
+    let columns = generic.spec().zones_of(ZoneRole::Tableau);
+    for (column, &id) in columns.iter().enumerate() {
+        assert_eq!(generic.zone(id), yukon_generic.zone(id));
+        assert_eq!(native.column(column), yukon_native.column(column));
+    }
+
+    // Yukon: Q♦ can carry its unordered tail to K♣; Russian forbids that.
+    let alternate = Action::Move {
+        from: columns[2],
+        to: columns[5],
+        count: 5,
+    };
+    assert!(yukon_generic.legal_actions().contains(&alternate));
+    assert!(yukon_native.can_apply(native_move(2, 2, 5)));
+    assert_eq!(generic.apply(alternate), Err(IllegalMove::DoesNotFit));
+    assert_eq!(
+        native.apply(native_move(2, 2, 5)),
+        Err(MoveError::CannotBuild)
+    );
+    // Russian: 7♦ can carry the K♦ behind it to 8♦. Yukon forbids this landing.
+    let suited = Action::Move {
+        from: columns[2],
+        to: columns[6],
+        count: 2,
+    };
+    assert!(generic.legal_actions().contains(&suited));
+    assert!(native.can_apply(native_move(2, 5, 6)));
+    assert!(!yukon_generic.legal_actions().contains(&suited));
+    assert!(!yukon_native.can_apply(native_move(2, 5, 6)));
+    // A hidden anchor remains unplayable even though the inside of a face-up group is unrestricted.
+    let hidden = Action::Move {
+        from: columns[2],
+        to: columns[6],
+        count: 6,
+    };
+    assert_eq!(generic.apply(hidden), Err(IllegalMove::FaceDown));
+    assert_eq!(native.apply(native_move(2, 1, 6)), Err(MoveError::FaceDown));
+    assert_eq!(generic, initial);
+    assert_eq!(native, native_initial);
+
+    for (from, index, to) in [(2, 5, 6), (6, 9, 1), (4, 8, 3)] {
+        let tail = native.column(from)[index..].to_vec();
+        let mv = Action::Move {
+            from: columns[from],
+            to: columns[to],
+            count: tail.len() as u8,
+        };
+        assert!(generic.legal_actions().contains(&mv));
+        assert!(native.is_movable_run(from, index));
+        generic.apply(mv).unwrap();
+        native.apply(native_move(from, index, to)).unwrap();
+        assert!(native.column(to).ends_with(&tail));
+        parity(&generic, &native);
+    }
+    while native.undo() {
+        assert!(generic.undo());
+        parity(&generic, &native);
+    }
+    assert_eq!(generic, initial);
+    assert_eq!(native, native_initial);
 }

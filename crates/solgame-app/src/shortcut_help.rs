@@ -25,7 +25,7 @@ impl Variant {
                 ("Q", "Move the selected or focused card to a foundation"),
                 ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
             ],
-            Some(Profile::Yukon) => &[
+            Some(Profile::Yukon | Profile::Russian) => &[
                 ("Q", "Move the selected or focused card to a foundation"),
                 ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
             ],

@@ -7,8 +7,8 @@ use super::{
     freecell::{freecell, FREECELL},
     golf::{golf, GOLF_NON_WRAPPING},
     klondike::{
-        easthaven, klondike, thoughtful, whitehead, yukon, EASTHAVEN, KLONDIKE_DRAW1,
-        KLONDIKE_DRAW3, THOUGHTFUL, WHITEHEAD, YUKON,
+        easthaven, klondike, russian, thoughtful, whitehead, yukon, EASTHAVEN, KLONDIKE_DRAW1,
+        KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
     },
     pyramid::{pyramid, PYRAMID},
     spider::{
@@ -94,7 +94,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 12] = [
+const DEFINITIONS: [Definition; 13] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -348,6 +348,27 @@ const DEFINITIONS: [Definition; 12] = [
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: RUSSIAN,
+        factory: russian,
+        metadata: Metadata {
+            name: "Russian Solitaire",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Carry exposed groups together and build down within a suit.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "All cards start on the tableau. There is no stock or waste.",
+                    "Lift a face-up card with all cards above it, as they are.",
+                    "The lead card lands one rank lower, in the same suit.",
+                    "Only Kings or King-led groups can fill empty columns.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["foundations", "unordered groups", "same suit", "no stock"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -429,6 +450,7 @@ mod tests {
                 "whitehead",
                 "easthaven",
                 "yukon",
+                "russian",
             ]
         );
         for entry in entries() {
@@ -470,6 +492,7 @@ mod tests {
             whitehead(),
             easthaven(),
             yukon(),
+            russian(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

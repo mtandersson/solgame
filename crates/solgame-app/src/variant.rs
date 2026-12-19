@@ -37,9 +37,10 @@ pub enum Variant {
     Spiderette,
     FortyThieves,
     CopperGate,
+    SilkRoad,
 }
 
-pub const VARIANTS: [Variant; 19] = [
+pub const VARIANTS: [Variant; 20] = [
     Variant::DrawOne,
     Variant::DrawThree,
     Variant::FreeCell,
@@ -59,6 +60,7 @@ pub const VARIANTS: [Variant; 19] = [
     Variant::Spiderette,
     Variant::FortyThieves,
     Variant::CopperGate,
+    Variant::SilkRoad,
 ];
 
 impl Variant {
@@ -83,6 +85,7 @@ impl Variant {
             Self::Spiderette => SPIDERETTE,
             Self::FortyThieves => solgame_core::engine::forty_thieves::FORTY_THIEVES,
             Self::CopperGate => solgame_core::engine::forty_thieves::COPPER_GATE,
+            Self::SilkRoad => solgame_core::engine::forty_thieves::SILK_ROAD,
         }
     }
 
@@ -125,6 +128,7 @@ impl Variant {
             Self::Spiderette => "spiderette",
             Self::FortyThieves => "forty-thieves",
             Self::CopperGate => "copper-gate",
+            Self::SilkRoad => "silk-road",
             Self::Pyramid => "pyramid",
             Self::Golf => "golf",
         }
@@ -149,6 +153,7 @@ impl Variant {
             Self::Spiderette => Some(Profile::Spiderette),
             Self::FortyThieves => Some(Profile::FortyThieves),
             Self::CopperGate => Some(Profile::CopperGate),
+            Self::SilkRoad => Some(Profile::SilkRoad),
             Self::Pyramid => Some(Profile::PyramidSinglePass),
             Self::Golf => Some(Profile::GolfNonWrapping),
         }
@@ -176,6 +181,7 @@ impl Variant {
             Self::Spiderette => Native::Spiderette,
             Self::FortyThieves => Native::FortyThieves,
             Self::CopperGate => Native::CopperGate,
+            Self::SilkRoad => Native::SilkRoad,
         }
     }
 
@@ -246,6 +252,7 @@ mod tests {
             ("spiderette", "Spiderette", Navigation::Piles),
             ("forty-thieves", "Forty Thieves", Navigation::Piles),
             ("copper-gate", "Copper Gate", Navigation::Piles),
+            ("silk-road", "Silk Road", Navigation::Piles),
         ];
         assert_eq!(
             VARIANTS.map(|v| (v.registry_key(), v.title(), v.navigation())),
@@ -277,6 +284,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "silk-road",
             ]
         );
         assert_eq!(
@@ -301,6 +309,7 @@ mod tests {
                 Some(Profile::Spiderette),
                 Some(Profile::FortyThieves),
                 Some(Profile::CopperGate),
+                Some(Profile::SilkRoad),
             ]
         );
         for draw in [DrawProfile::One, DrawProfile::Three] {

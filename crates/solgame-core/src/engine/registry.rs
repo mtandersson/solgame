@@ -4,7 +4,7 @@
 use std::sync::{Arc, LazyLock};
 
 use super::{
-    forty_thieves::{copper_gate, forty_thieves, COPPER_GATE, FORTY_THIEVES},
+    forty_thieves::{copper_gate, forty_thieves, silk_road, COPPER_GATE, FORTY_THIEVES, SILK_ROAD},
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
     klondike::{
@@ -100,7 +100,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 20] = [
+const DEFINITIONS: [Definition; 21] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -570,6 +570,30 @@ const DEFINITIONS: [Definition; 20] = [
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: SILK_ROAD,
+        factory: silk_road,
+        metadata: Metadata {
+            name: "Silk Road",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down in suit. Move ordered runs.",
+                layout: "Deal across ten columns (4, 4, 4, 4, 4, 4, 4, 4, 4, 4 cards). All face up.",
+                stock: "Draw 1 at a time from 64 cards. No redeals.",
+                tip: "Save a space to separate two runs of different suits.",
+                objective: "Build eight suited foundations from Ace up to King.",
+                moves: &[
+"Build down in suit.",
+"Move ordered runs. Any card can lead into a space.",
+"Draw 1 at a time from 64 cards. No redeals.",
+"Build foundations by suit from Ace up to King.",
+],
+},
+difficulty: Difficulty::Hard,
+tags: &["two decks", "in suit", "runs", "draw 1"],
+navigation: Navigation::Piles,
+},
+},
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -673,6 +697,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "silk-road",
             ]
         );
         for entry in entries() {
@@ -722,6 +747,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            silk_road(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

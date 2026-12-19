@@ -240,6 +240,11 @@ skips the replacement prompt, while overwriting a manual save still asks.
 
 In the game picker search for **Copper Gate**. Build descending runs of alternating colours across ten columns. Move a whole ordered run or any suffix. Only a King can lead into an empty column. Draw one card at a time without recycling and build eight foundations by suit from Ace to King.
 
+### Silk Road
+
+Build down in suit. Move ordered runs. Any card can lead into a space. Draw 1 at a time from 64 cards. No redeals.
+Build eight suited foundations from Ace up to King.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

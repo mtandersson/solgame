@@ -162,3 +162,34 @@ fn copper_gate_moves_alternating_runs_and_replays_its_own_deal() {
     );
     assert_full_deck(&game);
 }
+
+#[test]
+fn silk_road_opening_and_replay() {
+    let mut game = registry::lookup_str("silk-road")
+        .unwrap()
+        .start(33)
+        .unwrap();
+    let columns = game.spec().zones_of(ZoneRole::Tableau);
+    assert_eq!(
+        columns
+            .iter()
+            .map(|&z| game.zone(z).len())
+            .collect::<Vec<_>>(),
+        [4, 4, 4, 4, 4, 4, 4, 4, 4, 4]
+    );
+    let waste = game.spec().first_of(ZoneRole::Waste).unwrap();
+    let mut save = SaveGame::new(game.deal_id());
+    game.apply(Action::Draw).unwrap();
+    save.actions.push(Action::Draw);
+    assert_eq!(game.zone(waste).len(), 1);
+    let transfer = Action::Move {
+        from: columns[2],
+        to: columns[7],
+        count: 1,
+    };
+    game.apply(transfer).unwrap();
+    save.actions.push(transfer);
+    assert!(game.can_lift(columns[7], 2));
+    assert_eq!(save.replay().unwrap(), game);
+    assert_full_deck(&game);
+}

@@ -574,23 +574,72 @@ fn court(r: Rect, rank: u8, suit: Suit, ink: Color, large: bool) {
     draw_line(panel.x, cy, panel.x + panel.w, cy, 1. * u, ink);
 }
 
+/// Draw `draw` squeezed horizontally about the vertical centre line of `r`.
+fn squeezed(r: Rect, scale: f32, draw: impl FnOnce()) {
+    let cx = r.x + r.w / 2.;
+    let matrix = Mat4::from_translation(vec3(cx, 0., 0.))
+        * Mat4::from_scale(vec3(scale, 1., 1.))
+        * Mat4::from_translation(vec3(-cx, 0., 0.));
+    let gl = unsafe { get_internal_gl() };
+    gl.quad_gl.push_model_matrix(matrix);
+    draw();
+    unsafe { get_internal_gl() }.quad_gl.pop_model_matrix();
+}
+
+/// Horizontal scale of a card turning over: 1 -> 0 -> 1 as `phase` runs 0..1,
+/// and whether the face (second half) is the side showing.
+pub fn flip_shape(phase: f32) -> (f32, bool) {
+    let phase = phase.clamp(0., 1.);
+    (
+        (phase * std::f32::consts::PI).cos().abs().max(0.02),
+        phase >= 0.5,
+    )
+}
+
+/// A card mid-turn: back for the first half, face for the second, squeezed
+/// through an edge-on moment in the middle.
+fn flipped(r: Rect, phase: f32, back: BackTheme, face: impl FnOnce()) {
+    let (scale, face_up) = flip_shape(phase);
+    squeezed(r, scale, || {
+        if face_up {
+            face();
+        } else {
+            card_back_themed(r, back);
+        }
+    });
+}
+
 /// Board-pass card drawing: reports the card to the shared glide queue and
 /// skips it here when it is gliding (it is drawn on top by `draw_flights`).
 pub fn board_face(r: Rect, c: Card, theme: FaceTheme) {
-    if !crate::card_flight::with(|f| f.observe(c, r, false)) {
-        face_themed(r, c, theme);
+    if crate::card_flight::with(|f| f.observe(c, r, false)) {
+        return;
     }
+    face_turning(r, |r| face_themed(r, c, theme));
 }
 
 pub fn board_band(r: Rect, c: Card, theme: FaceTheme) {
-    if !crate::card_flight::with(|f| f.observe(c, r, true)) {
-        face_band(r, c, theme);
+    if crate::card_flight::with(|f| f.observe(c, r, true)) {
+        return;
+    }
+    face_turning(r, |r| face_band(r, c, theme));
+}
+
+/// Draw a face-up card, as a turn when its slot just held a back.
+pub fn face_turning(r: Rect, face: impl FnOnce(Rect)) {
+    match crate::card_flight::with(|f| f.flip_phase(r).map(|p| (p, f.back()))) {
+        Some((phase, back)) => flipped(r, phase, back, || face(r)),
+        None => face(r),
     }
 }
 
 pub fn draw_flights(theme: FaceTheme) {
-    for (card, rect) in crate::card_flight::with(|f| f.finish()) {
-        face_themed(rect, card, theme);
+    let back = crate::card_flight::with(|f| f.back());
+    for (card, rect, flip) in crate::card_flight::with(|f| f.finish()) {
+        match flip {
+            Some(phase) => flipped(rect, phase, back, || face_themed(rect, card, theme)),
+            None => face_themed(rect, card, theme),
+        }
     }
 }
 
@@ -613,6 +662,16 @@ mod tests {
             }
         }
         assert_eq!(rank_label(10), "10");
+    }
+
+    #[test]
+    fn a_turn_narrows_to_an_edge_and_swaps_sides_at_the_midpoint() {
+        assert_eq!(flip_shape(0.0), (1.0, false));
+        let (edge, _) = flip_shape(0.5);
+        assert!(edge <= 0.03);
+        assert!(!flip_shape(0.49).1 && flip_shape(0.5).1);
+        let (end, face) = flip_shape(1.0);
+        assert!((end - 1.0).abs() < 1e-5 && face);
     }
 
     #[test]

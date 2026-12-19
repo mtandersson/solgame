@@ -1,17 +1,43 @@
-//! One-suit Spider. Piles are bottom-to-top. All eight copies of a rank
-//! are interchangeable in this profile. A move into an empty column may
-//! start at any rank; dealing stock requires all ten columns to be occupied.
+//! One- and two-suit Spider. Piles are bottom-to-top. Placement uses rank;
+//! moving a sequence and collecting king-to-ace both require one suit.
+//! Empty columns accept any legal run. Dealing requires all ten columns occupied.
 
-use crate::{DealRng, Rank};
+use crate::{Card, DealRng, Rank, Suit};
 use std::array;
 
 pub const COLUMN_COUNT: usize = 10;
 const RUN_LENGTH: usize = Rank::ALL.len();
 const RUN_COUNT: u8 = 8;
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Profile {
+    #[default]
+    OneSuit,
+    TwoSuit,
+}
+
+impl Profile {
+    fn suits(self) -> [Suit; RUN_COUNT as usize] {
+        match self {
+            Self::OneSuit => [Suit::Spades; RUN_COUNT as usize],
+            Self::TwoSuit => [
+                Suit::Hearts,
+                Suit::Hearts,
+                Suit::Hearts,
+                Suit::Hearts,
+                Suit::Spades,
+                Suit::Spades,
+                Suit::Spades,
+                Suit::Spades,
+            ],
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TableauCard {
     pub rank: Rank,
+    pub suit: Suit,
     pub face_up: bool,
 }
 
@@ -39,13 +65,14 @@ pub enum MoveError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Board {
     tableau: [Vec<TableauCard>; COLUMN_COUNT],
-    stock: Vec<Rank>,
+    stock: Vec<Card>,
     completed: u8,
 }
 
 #[derive(Debug, Clone)]
 pub struct Game {
     seed: u64,
+    profile: Profile,
     board: Board,
     undo: Vec<Board>,
 }
@@ -59,14 +86,23 @@ fn is_run(cards: &[TableauCard]) -> bool {
         && cards.iter().all(|card| card.face_up)
         && cards
             .windows(2)
-            .all(|pair| descends(pair[0].rank, pair[1].rank))
+            .all(|pair| pair[0].suit == pair[1].suit && descends(pair[0].rank, pair[1].rank))
 }
 
 impl Game {
     pub const SHUFFLE_VERSION: u8 = 1;
 
+    /// Original Spider deal: the single suit is spades.
     pub fn new(seed: u64) -> Self {
-        let mut stock: Vec<_> = (0..RUN_COUNT).flat_map(|_| Rank::ALL).collect();
+        Self::with_profile(seed, Profile::OneSuit)
+    }
+
+    pub fn with_profile(seed: u64, profile: Profile) -> Self {
+        let mut stock: Vec<_> = profile
+            .suits()
+            .into_iter()
+            .flat_map(|suit| Rank::ALL.map(|rank| Card { suit, rank }))
+            .collect();
         let mut rng = DealRng(seed);
         for i in (1..stock.len()).rev() {
             let j = rng.below((i + 1) as u64);
@@ -77,8 +113,10 @@ impl Game {
             for (col, pile) in tableau.iter_mut().enumerate() {
                 let height = if col < 4 { 6 } else { 5 };
                 if row < height {
+                    let Card { rank, suit } = stock.pop().expect("stock covers opening deal");
                     pile.push(TableauCard {
-                        rank: stock.pop().expect("stock covers opening deal"),
+                        rank,
+                        suit,
                         face_up: row + 1 == height,
                     });
                 }
@@ -86,6 +124,7 @@ impl Game {
         }
         Self {
             seed,
+            profile,
             board: Board {
                 tableau,
                 stock,
@@ -97,6 +136,10 @@ impl Game {
 
     pub fn seed(&self) -> u64 {
         self.seed
+    }
+
+    pub const fn profile(&self) -> Profile {
+        self.profile
     }
 
     pub fn columns(&self) -> &[Vec<TableauCard>; COLUMN_COUNT] {
@@ -170,8 +213,11 @@ impl Game {
         match action {
             Action::DealRow => {
                 for pile in &mut self.board.tableau {
+                    let Card { rank, suit } =
+                        self.board.stock.pop().expect("stock holds full rows");
                     pile.push(TableauCard {
-                        rank: self.board.stock.pop().expect("stock holds full rows"),
+                        rank,
+                        suit,
                         face_up: true,
                     });
                 }
@@ -214,8 +260,8 @@ mod tests {
 
     fn assert_invariants(game: &Game) {
         let mut counts = [game.completed_runs(); RUN_LENGTH];
-        for &rank in &game.board.stock {
-            counts[usize::from(rank.value() - 1)] += 1;
+        for card in &game.board.stock {
+            counts[usize::from(card.rank.value() - 1)] += 1;
         }
         for pile in game.columns() {
             for card in pile {
@@ -235,8 +281,142 @@ mod tests {
     fn up(rank: Rank) -> TableauCard {
         TableauCard {
             rank,
+            suit: Suit::Spades,
             face_up: true,
         }
+    }
+
+    #[test]
+    fn one_suit_v1_seed_42_matches_the_published_rank_trace() {
+        let one = Game::new(42);
+        assert_eq!(one.profile(), Profile::OneSuit);
+        assert_eq!(one.board, Game::with_profile(42, Profile::OneSuit).board);
+        let mut deal = Vec::new();
+        for row in 0..6 {
+            for pile in one.columns() {
+                if let Some(card) = pile.get(row) {
+                    assert_eq!(card.suit, Suit::Spades);
+                    deal.push(card.rank);
+                }
+            }
+        }
+        deal.extend(one.board.stock.iter().rev().map(|card| {
+            assert_eq!(card.suit, Suit::Spades);
+            card.rank
+        }));
+        let ranks: Vec<_> = deal
+            .into_iter()
+            .map(|rank| b"A23456789TJQK"[rank.value() as usize - 1])
+            .collect();
+        assert_eq!(&ranks[..], b"T776Q4KA8QQ3A9647AT6TJ9K7645AJ2258K5T3293864J5QAK926472K22K7K3T83J2T73Q9J68J4459AT39KJ75QAQ8J38548TA596Q");
+    }
+
+    #[test]
+    fn two_suit_deals_four_of_each_rank_and_preserves_suits_on_stock_and_undo() {
+        let mut game = Game::with_profile(42, Profile::TwoSuit);
+        assert_eq!(game.profile(), Profile::TwoSuit);
+        let initial = game.board.clone();
+        assert_eq!(initial, Game::with_profile(42, Profile::TwoSuit).board);
+        assert_ne!(initial, Game::new(42).board);
+        assert_ne!(initial, Game::with_profile(43, Profile::TwoSuit).board);
+        for suit in [Suit::Hearts, Suit::Spades] {
+            for rank in Rank::ALL {
+                let stock = initial
+                    .stock
+                    .iter()
+                    .filter(|card| card.suit == suit && card.rank == rank)
+                    .count();
+                let tableau = initial
+                    .tableau
+                    .iter()
+                    .flatten()
+                    .filter(|card| card.suit == suit && card.rank == rank)
+                    .count();
+                assert_eq!(stock + tableau, 4);
+            }
+        }
+        let one = Game::new(42);
+        assert!(game.columns().iter().zip(one.columns()).all(|(two, one)| {
+            two.iter()
+                .map(|c| (c.rank, c.face_up))
+                .eq(one.iter().map(|c| (c.rank, c.face_up)))
+        }));
+        game.apply(Action::DealRow).unwrap();
+        for (index, pile) in game.columns().iter().enumerate() {
+            let card = initial.stock[49 - index];
+            assert_eq!(
+                pile.last(),
+                Some(&TableauCard {
+                    rank: card.rank,
+                    suit: card.suit,
+                    face_up: true
+                })
+            );
+        }
+        assert_invariants(&game);
+        assert!(game.undo());
+        assert_eq!(game.board, initial);
+    }
+
+    #[test]
+    fn mixed_placement_can_neither_move_as_a_run_nor_collect() {
+        let mut game = Game::with_profile(42, Profile::TwoSuit);
+        let hearts = |rank| TableauCard {
+            rank,
+            suit: Suit::Hearts,
+            face_up: true,
+        };
+        let mut tableau: [Vec<_>; COLUMN_COUNT] = array::from_fn(|_| Vec::new());
+        tableau[0] = Rank::ALL[1..].iter().rev().copied().map(hearts).collect();
+        tableau[1].push(up(Rank::Ace));
+        tableau[2].push(hearts(Rank::Ace));
+        game.board = Board {
+            tableau,
+            stock: Vec::new(),
+            completed: 0,
+        };
+        let mixed = Action::Move {
+            from: 1,
+            index: 0,
+            to: 0,
+        };
+        assert!(game.legal_actions().any(|a| a == mixed));
+        game.apply(mixed).unwrap();
+        assert_eq!(game.completed_runs(), 0);
+        assert_eq!(game.columns()[0].len(), RUN_LENGTH);
+        let before_invalid = game.board.clone();
+        let immovable = Action::Move {
+            from: 0,
+            index: 0,
+            to: 3,
+        };
+        assert!(!game.legal_actions().any(|a| a == immovable));
+        assert_eq!(game.apply(immovable), Err(MoveError::InvalidRun));
+        assert_eq!(game.board, before_invalid);
+        game.apply(Action::Move {
+            from: 0,
+            index: 12,
+            to: 1,
+        })
+        .unwrap();
+        let before_gather = game.board.clone();
+        game.apply(Action::Move {
+            from: 0,
+            index: 0,
+            to: 3,
+        })
+        .unwrap(); // same-suit sequence
+        game.apply(Action::Move {
+            from: 2,
+            index: 0,
+            to: 3,
+        })
+        .unwrap(); // completes hearts K-A
+        assert_eq!(game.completed_runs(), 1);
+        assert!(game.columns()[3].is_empty());
+        assert!(game.undo());
+        assert!(game.undo());
+        assert_eq!(game.board, before_gather);
     }
 
     #[test]
@@ -259,7 +439,7 @@ mod tests {
             for (column, pile) in game.columns().iter().enumerate() {
                 assert_eq!(
                     pile.last().unwrap().rank,
-                    initial.stock[49 - row * 10 - column]
+                    initial.stock[49 - row * 10 - column].rank
                 );
             }
             assert_invariants(&game);
@@ -338,6 +518,7 @@ mod tests {
         tableau[0] = Rank::ALL[..2].iter().rev().copied().map(up).collect();
         tableau[1].push(TableauCard {
             rank: Rank::Jack,
+            suit: Suit::Spades,
             face_up: false,
         });
         tableau[1].extend(Rank::ALL[2..].iter().rev().copied().map(up));

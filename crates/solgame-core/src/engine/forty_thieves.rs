@@ -841,3 +841,27 @@ pub fn spiral_court() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const SLATE_QUARRY: &str = "slate-quarry";
+pub fn slate_quarry() -> Arc<GameSpec> {
+    build_table(
+        SLATE_QUARRY,
+        "Slate Quarry",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            cells: 4,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::None,
+            heights: [4, 4, 4, 4, 2, 2, 4, 4, 4, 4],
+            visible: 1,
+            supply: Supply::Rows {
+                fill_gaps_first: false,
+            },
+            reverse: false,
+        },
+    )
+}

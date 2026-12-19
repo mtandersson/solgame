@@ -365,6 +365,11 @@ Holding cells: 2. Build four suited foundations from King down to Ace.
 Build down (King on Ace allowed) in suit. Move ordered runs. Any card can lead into a space. Deal 28 stock cards in rows of ten, left to right. Fill gaps before dealing.
 Holding cells: 3. Build four suited foundations from Ace up to King.
 
+### Slate Quarry
+
+Build down in suit. Move single cards. Empty columns stay closed. Deal 16 stock cards in rows of ten, left to right. Gaps allowed.
+Holding cells: 4. Build four suited foundations from Ace up to King.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

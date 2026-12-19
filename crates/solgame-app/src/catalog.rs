@@ -7,10 +7,10 @@ use std::collections::HashSet;
 use std::hash::{BuildHasher, Hasher};
 use std::io::{self, Read};
 
-const SURPRISE: Rect = Rect::new(545., 101., 219., 33.);
-const FILTER: Rect = Rect::new(236., 183., 214., 33.);
-const ONLY: Rect = Rect::new(458., 183., 171., 33.);
-const RECENT: Rect = Rect::new(637., 183., 127., 33.);
+mod gallery;
+use gallery::*;
+use solgame_app::history::Summary;
+use solgame_core::engine::registry::Family;
 const MAX_QUERY: usize = 32;
 
 fn read_favorites(path: &std::path::Path) -> io::Result<[bool; VARIANTS.len()]> {
@@ -65,20 +65,7 @@ fn save_favorites(path: &std::path::Path, value: [bool; VARIANTS.len()]) -> io::
 }
 
 pub const BUTTON: Rect = crate::chrome::Tool::Games.rect();
-const START: Rect = Rect::new(514., 553., 250., 42.);
-const BACK: Rect = Rect::new(236., 553., 153., 42.);
-
-const RULES_BUTTON: Rect = Rect::new(397., 553., 109., 42.);
-const VISIBLE_ROWS: usize = 13;
 const RULES_CLOSE: Rect = Rect::new(622., 482., 172., 41.);
-
-fn row(index: usize) -> Rect {
-    Rect::new(236., 226. + index as f32 * 25., 528., 24.)
-}
-
-fn favorite_button(row: Rect) -> Rect {
-    Rect::new(row.x + row.w - 70., row.y + 2., 62., 20.)
-}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Surprise {
@@ -131,7 +118,12 @@ pub struct Catalog {
     favorites_only: bool,
     recent: Vec<Variant>,
     recent_only: bool,
-    search_focused: bool,
+    focus: Focus,
+    family: Option<Family>,
+    families: Vec<Family>,
+    rail_index: usize,
+    sort: Sort,
+    stats: Option<Result<Summary, ()>>,
     save_failed: bool,
     surprise: Option<Surprise>,
 }
@@ -152,7 +144,12 @@ impl Catalog {
             favorites_only: false,
             recent: crate::recent_games::load(),
             recent_only: false,
-            search_focused: true,
+            focus: Focus::Search,
+            family: None,
+            families: families(),
+            rail_index: 0,
+            sort: Sort::Catalog,
+            stats: None,
             save_failed: false,
             surprise: None,
         };
@@ -164,7 +161,7 @@ impl Catalog {
         self.matches
             .iter()
             .skip(self.first_visible)
-            .take(VISIBLE_ROWS)
+            .take(capacity())
             .enumerate()
     }
 
@@ -176,7 +173,7 @@ impl Catalog {
     fn follow_selection(&mut self) {
         self.first_visible = self
             .first_visible
-            .min(self.matches.len().saturating_sub(VISIBLE_ROWS));
+            .min(self.matches.len().saturating_sub(capacity()));
         if let Some(selected) = self
             .matches
             .iter()
@@ -184,20 +181,15 @@ impl Catalog {
         {
             if selected < self.first_visible {
                 self.first_visible = selected;
-            } else if selected >= self.first_visible + VISIBLE_ROWS {
-                self.first_visible = selected + 1 - VISIBLE_ROWS;
+            } else if selected >= self.first_visible + capacity() {
+                self.first_visible = selected + 1 - capacity();
             }
         }
     }
 
     fn scroll(&mut self, mouse: Vec2, wheel_y: f32) -> bool {
-        let board = Rect::new(
-            row(0).x,
-            row(0).y,
-            row(0).w,
-            row(VISIBLE_ROWS - 1).bottom() - row(0).y,
-        );
-        if self.matches.len() <= VISIBLE_ROWS
+        let board = control(GALLERY);
+        if self.matches.len() <= capacity()
             || !board.contains(mouse)
             || !wheel_y.is_finite()
             || wheel_y == 0.
@@ -211,13 +203,13 @@ impl Catalog {
         else {
             return false;
         };
-        let last = self.matches.len() - VISIBLE_ROWS;
+        let last = self.matches.len() - capacity();
         self.first_visible = if wheel_y < 0. {
             (self.first_visible + 1).min(last)
         } else {
             self.first_visible.saturating_sub(1)
         };
-        let selected = selected.clamp(self.first_visible, self.first_visible + VISIBLE_ROWS - 1);
+        let selected = selected.clamp(self.first_visible, self.first_visible + capacity() - 1);
         self.select(self.matches[selected]);
         true
     }
@@ -231,24 +223,44 @@ impl Catalog {
 
     fn rebuild(&mut self) {
         let query = self.query.to_ascii_lowercase().replace(['’', '\''], "");
-        let order = if self.recent_only {
-            &self.recent[..]
-        } else {
-            &VARIANTS[..]
-        };
-        self.matches = order
-            .iter()
-            .filter_map(|variant| {
-                let index = VARIANTS.iter().position(|v| v == variant)?;
-                let title = variant
-                    .title()
-                    .to_ascii_lowercase()
-                    .replace(['’', '\''], "");
-                ((!self.favorites_only || self.favorites[index])
-                    && query.split_whitespace().all(|word| title.contains(word)))
-                .then_some(index)
-            })
-            .collect();
+        self.matches = match_indices(
+            VARIANTS.iter().enumerate().map(|(i, v)| {
+                (
+                    i,
+                    v.title(),
+                    self.family.is_none_or(|f| f == v.metadata().family)
+                        && (!self.favorites_only || self.favorites[i])
+                        && (!self.recent_only || self.recent.contains(v)),
+                )
+            }),
+            &query,
+        );
+        match self.sort {
+            Sort::Catalog if !self.recent_only => (),
+            Sort::Recent | Sort::Catalog => self.matches.sort_by_key(|i| {
+                self.recent
+                    .iter()
+                    .position(|v| *v == VARIANTS[*i])
+                    .unwrap_or(usize::MAX)
+            }),
+            Sort::Name => self.matches.sort_by_key(|i| VARIANTS[*i].title()),
+            Sort::Family => self.matches.sort_by_key(|i| {
+                (
+                    family_name(VARIANTS[*i].metadata().family),
+                    VARIANTS[*i].title(),
+                )
+            }),
+            Sort::Played => self.matches.sort_by_key(|i| {
+                std::cmp::Reverse(
+                    self.stats
+                        .as_ref()
+                        .and_then(|s| s.as_ref().ok())
+                        .map_or(0, |s| {
+                            s.for_variant(VARIANTS[*i].history_variant()).played()
+                        }),
+                )
+            }),
+        }
         if !self.matches.contains(&self.selected) {
             self.selected = self.matches.first().copied().unwrap_or(0);
         }
@@ -265,6 +277,59 @@ impl Catalog {
         {
             let count = self.matches.len();
             self.select(self.matches[(index + if forward { 1 } else { count - 1 }) % count]);
+        }
+    }
+
+    fn choose_filter(&mut self, pos: usize) {
+        self.rail_index = pos;
+        self.family = self.families.get(pos.wrapping_sub(3)).copied();
+        self.favorites_only = pos == 1;
+        self.recent_only = pos == 2;
+        self.rebuild();
+    }
+
+    fn active(&self, i: usize) -> bool {
+        match i {
+            0 => !self.favorites_only && !self.recent_only && self.family.is_none(),
+            1 => self.favorites_only,
+            2 => self.recent_only,
+            _ => self
+                .families
+                .get(i - 3)
+                .is_some_and(|f| Some(*f) == self.family),
+        }
+    }
+    fn toggle_scope(&mut self, recent: bool) {
+        if recent {
+            self.recent_only = !self.recent_only;
+            self.rail_index = 2;
+        } else {
+            self.favorites_only = !self.favorites_only;
+            self.rail_index = 1;
+        }
+        self.rebuild();
+    }
+    fn page(&mut self, next: bool) {
+        if self.matches.is_empty() {
+            return;
+        }
+        let relative = self
+            .matches
+            .iter()
+            .position(|&i| i == self.selected)
+            .unwrap_or_default()
+            .saturating_sub(self.first_visible);
+        self.first_visible = if next {
+            (self.first_visible + capacity()).min(self.matches.len().saturating_sub(capacity()))
+        } else {
+            self.first_visible.saturating_sub(capacity())
+        };
+        self.select(self.matches[(self.first_visible + relative).min(self.matches.len() - 1)]);
+    }
+    fn direction(&mut self, delta: isize) {
+        if let Some(i) = self.matches.iter().position(|&id| id == self.selected) {
+            let at = i.saturating_add_signed(delta).min(self.matches.len() - 1);
+            self.select(self.matches[at]);
         }
     }
 
@@ -342,6 +407,17 @@ impl Catalog {
         history: &io::Result<History>,
     ) -> CatalogAction {
         use KeyCode::*;
+        if sync_size(screen_width(), screen_height()) {
+            self.follow_selection();
+        }
+        if self.stats.is_none() {
+            self.stats = Some(
+                history
+                    .as_ref()
+                    .map_err(|_| ())
+                    .and_then(|h| h.summary().map_err(|_| ())),
+            );
+        }
         // Macroquad keeps unconsumed characters across frames; drain even on control actions.
         let mut typed = [0_u8; MAX_QUERY];
         let mut typed_len = 0;
@@ -356,7 +432,7 @@ impl Catalog {
 
         let rules_key = is_key_pressed(F2);
         if self.preview_input(
-            rules_key || (click && RULES_BUTTON.contains(mouse)),
+            rules_key || (click && control(RULES_BUTTON).contains(mouse)),
             rules_key
                 || is_key_pressed(Escape)
                 || is_key_pressed(F10)
@@ -368,10 +444,10 @@ impl Catalog {
         if is_key_pressed(Escape) || is_key_pressed(F10) {
             return CatalogAction::Close;
         }
-        if click && BACK.contains(mouse) {
+        if click && control(BACK).contains(mouse) {
             return CatalogAction::Close;
         }
-        if is_key_pressed(F6) || (click && SURPRISE.contains(mouse)) {
+        if is_key_pressed(F6) || (click && control(SURPRISE).contains(mouse)) {
             let wins = history
                 .as_ref()
                 .map_err(|error| io::Error::new(error.kind(), error.to_string()))
@@ -384,34 +460,45 @@ impl Catalog {
             self.arm_surprise(wins, || random.rand());
             return CatalogAction::KeepOpen;
         }
-        if is_key_pressed(F4) || (click && RECENT.contains(mouse)) {
-            self.recent_only = !self.recent_only;
-            self.rebuild();
+        if is_key_pressed(F4) {
+            self.toggle_scope(true);
             return CatalogAction::KeepOpen;
         }
-        if is_key_pressed(F5) || (click && ONLY.contains(mouse)) {
-            self.favorites_only = !self.favorites_only;
-            self.rebuild();
+        if is_key_pressed(F5) {
+            self.toggle_scope(false);
             return CatalogAction::KeepOpen;
         }
-        if is_key_pressed(F1) && self.matches.contains(&self.selected) {
+        if (is_key_pressed(F1) || (click && control(STAR).contains(mouse)))
+            && self.matches.contains(&self.selected)
+        {
             self.toggle_favorite(self.selected);
             return CatalogAction::KeepOpen;
         }
+        if is_key_pressed(F7) || (click && control(SORT).contains(mouse)) {
+            self.sort = self.sort.next();
+            self.rebuild();
+            return CatalogAction::KeepOpen;
+        }
+        if click && (control(PREV).contains(mouse) || control(NEXT).contains(mouse)) {
+            self.focus = Focus::Gallery;
+            self.page(control(NEXT).contains(mouse));
+            return CatalogAction::KeepOpen;
+        }
         if click {
-            self.search_focused = FILTER.contains(mouse);
-            if self.search_focused {
+            if control(FILTER).contains(mouse) {
+                self.focus = Focus::Search;
                 self.armed = false;
                 self.surprise = None;
                 return CatalogAction::KeepOpen;
             }
-            if let Some((visible, index)) = self.row_under_pointer(mouse) {
-                let r = row(visible);
-                if favorite_button(r).contains(mouse) {
-                    self.toggle_favorite(index);
-                } else {
-                    self.select(index);
-                }
+            if let Some(pos) = (0..3 + self.families.len()).find(|&i| rail(i).contains(mouse)) {
+                self.focus = Focus::Rail;
+                self.choose_filter(pos);
+                return CatalogAction::KeepOpen;
+            }
+            if let Some((_, index)) = self.row_under_pointer(mouse) {
+                self.focus = Focus::Gallery;
+                self.select(index);
                 return CatalogAction::KeepOpen;
             }
         }
@@ -419,14 +506,14 @@ impl Catalog {
             return CatalogAction::KeepOpen;
         }
         if is_key_pressed(F3) {
-            self.search_focused = true;
+            self.focus = Focus::Search;
             self.armed = false;
             self.surprise = None;
             return CatalogAction::KeepOpen;
         }
         let mut edited =
-            self.search_focused && is_key_pressed(Backspace) && self.query.pop().is_some();
-        if self.search_focused {
+            self.focus == Focus::Search && is_key_pressed(Backspace) && self.query.pop().is_some();
+        if self.focus == Focus::Search {
             for &byte in typed
                 .iter()
                 .take(typed_len.min(MAX_QUERY - self.query.len()))
@@ -439,17 +526,53 @@ impl Catalog {
             self.rebuild();
             return CatalogAction::KeepOpen;
         }
-        if is_key_pressed(Down) || is_key_pressed(Tab) {
-            self.step(
-                !(is_key_pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift))),
-            );
+        if is_key_pressed(Tab) {
+            self.focus = self
+                .focus
+                .next(is_key_down(LeftShift) || is_key_down(RightShift));
+            self.armed = false;
             return CatalogAction::KeepOpen;
         }
-        if is_key_pressed(Up) {
-            self.step(false);
+        let arrows = [
+            (Down, columns() as isize),
+            (Up, -(columns() as isize)),
+            (Right, 1),
+            (Left, -1),
+        ];
+        for (key, delta) in arrows {
+            if is_key_pressed(key) {
+                if self.focus == Focus::Rail {
+                    let pos = self
+                        .rail_index
+                        .saturating_add_signed(delta.signum())
+                        .min(2 + self.families.len());
+                    self.choose_filter(pos);
+                } else {
+                    self.focus = Focus::Gallery;
+                    if delta.abs() == 1 {
+                        self.step(delta > 0)
+                    } else {
+                        self.direction(delta);
+                    }
+                }
+                return CatalogAction::KeepOpen;
+            }
+        }
+        for (key, delta) in [
+            (PageDown, capacity() as isize),
+            (PageUp, -(capacity() as isize)),
+        ] {
+            if is_key_pressed(key) {
+                self.focus = Focus::Gallery;
+                self.page(delta > 0);
+                return CatalogAction::KeepOpen;
+            }
+        }
+        if is_key_pressed(Enter) && self.focus == Focus::Rail {
+            self.focus = Focus::Gallery;
             return CatalogAction::KeepOpen;
         }
-        if is_key_pressed(Enter) || (click && START.contains(mouse)) {
+        if is_key_pressed(Enter) || (click && control(START).contains(mouse)) {
             if let Some(variant) = self.start() {
                 return CatalogAction::Replace(variant);
             }
@@ -458,205 +581,7 @@ impl Catalog {
     }
 
     pub fn draw(&self) {
-        draw_rectangle(0., 0., 1000., 685., Color::new(0.03, 0.06, 0.05, 0.78));
-        plate(Rect::new(200., 81., 600., 573.), 14., rgb(0x15382f));
-        words("Choose a game", 236., 132., 36., rgb(0xfff9e9));
-        words(
-            &format!("Current attempt: {}", self.current.title()),
-            236.,
-            160.,
-            21.,
-            rgb(0xbed0ba),
-        );
-
-        plate(SURPRISE, 5., rgb(0x224b3f));
-        centered(
-            "Surprise me: unwon (F6)",
-            SURPRISE.center().x,
-            123.,
-            17.,
-            rgb(0xfff9e9),
-        );
-        plate(
-            FILTER,
-            5.,
-            rgb(if self.search_focused {
-                0x426c5c
-            } else {
-                0x224b3f
-            }),
-        );
-        let mut query = self.query.as_str();
-        while crate::art::text_width(query, 18.) > FILTER.w - 20. {
-            query = &query[1..]; // Query input is deliberately ASCII-only.
-        }
-        words(
-            if query.is_empty() {
-                "Filter games (F3)"
-            } else {
-                query
-            },
-            246.,
-            205.,
-            18.,
-            rgb(0xfff9e9),
-        );
-        plate(
-            ONLY,
-            5.,
-            rgb(if self.favorites_only {
-                0x426c5c
-            } else {
-                0x224b3f
-            }),
-        );
-        centered(
-            if self.favorites_only {
-                "Favorites: on (F5)"
-            } else {
-                "Favorites: off (F5)"
-            },
-            ONLY.x + ONLY.w / 2.,
-            205.,
-            16.,
-            rgb(0xfff9e9),
-        );
-        plate(
-            RECENT,
-            5.,
-            rgb(if self.recent_only { 0x426c5c } else { 0x224b3f }),
-        );
-        centered(
-            "Recent (F4)",
-            RECENT.x + RECENT.w / 2.,
-            205.,
-            16.,
-            rgb(0xfff9e9),
-        );
-        if self.matches.is_empty() {
-            words(
-                if self.recent_only && self.recent.is_empty() {
-                    "No recently played games"
-                } else {
-                    "No games match this filter"
-                },
-                245.,
-                258.,
-                23.,
-                rgb(0xfff9e9),
-            );
-        }
-        for (visible, &index) in self.visible() {
-            let variant = VARIANTS[index];
-            let r = row(visible);
-            plate(
-                r,
-                7.,
-                rgb(if index == self.selected {
-                    0x426c5c
-                } else {
-                    0x224b3f
-                }),
-            );
-            words(variant.title(), r.x + 14., r.y + 12., 15., rgb(0xfff9e9));
-            words(variant.details(), r.x + 14., r.y + 22., 11., rgb(0xfff9e9));
-            let star = favorite_button(r);
-            plate(star, 5., rgb(0x15382f));
-            centered(
-                if self.favorites[index] {
-                    "Saved"
-                } else {
-                    "Star"
-                },
-                star.x + star.w / 2.,
-                star.y + 15.,
-                14.,
-                rgb(0xf0cd91),
-            );
-        }
-
-        plate(BACK, 6., rgb(0x224b3f));
-        centered(
-            "Keep playing",
-            BACK.x + BACK.w / 2.,
-            BACK.y + 28.,
-            21.,
-            rgb(0xfff9e9),
-        );
-        plate(
-            RULES_BUTTON,
-            6.,
-            rgb(if self.matches.is_empty() {
-                0x224b3f
-            } else {
-                0x426c5c
-            }),
-        );
-        centered(
-            "Rules (F2)",
-            RULES_BUTTON.x + RULES_BUTTON.w / 2.,
-            RULES_BUTTON.y + 28.,
-            18.,
-            rgb(0xfff9e9),
-        );
-        plate(
-            START,
-            6.,
-            rgb(if self.matches.is_empty() {
-                0x224b3f
-            } else if self.armed {
-                0x876634
-            } else {
-                0x426c5c
-            }),
-        );
-        centered(
-            if self.armed {
-                "Replace current attempt"
-            } else {
-                "Start new deal"
-            },
-            START.x + START.w / 2.,
-            START.y + 28.,
-            21.,
-            rgb(0xfff9e9),
-        );
-        words(
-            if let Some(surprise) = self.surprise {
-                surprise.message()
-            } else if self.armed {
-                "This replaces your current attempt. Enter confirms; Esc cancels."
-            } else if self.save_failed {
-                "Favorites changed for now, but could not be saved."
-            } else {
-                "Up / Down or Tab: choose    F1: star    Enter: start    Esc: close"
-            },
-            236.,
-            620.,
-            18.,
-            rgb(0xf0cd91),
-        );
-        words(
-            "F6: pick a random game with no native win",
-            236.,
-            641.,
-            15.,
-            rgb(0xc3d4c2),
-        );
-        if self.matches.len() > VISIBLE_ROWS {
-            words(
-                &format!(
-                    "{}–{} / {} · wheel to scroll",
-                    self.first_visible + 1,
-                    self.first_visible + VISIBLE_ROWS,
-                    self.matches.len()
-                ),
-                559.,
-                641.,
-                14.,
-                rgb(0xc3d4c2),
-            );
-        }
+        gallery::draw(self);
         if let Some(variant) = self.preview {
             draw_rectangle(0., 0., 1000., 685., Color::new(0.03, 0.06, 0.05, 0.85));
             plate(Rect::new(178., 143., 644., 407.), 14., rgb(0x15382f));
@@ -747,7 +672,7 @@ mod tests {
         assert!(!picker.armed);
         assert_ne!(Surprise::Empty.message(), Surprise::Unreadable.message());
 
-        for rect in [FILTER, ONLY, RECENT, START, BACK, RULES_BUTTON] {
+        for rect in [FILTER, rail(1), rail(2), START, BACK, RULES_BUTTON] {
             assert!(!rect.overlaps(&SURPRISE));
         }
     }
@@ -761,12 +686,102 @@ mod tests {
     }
 
     #[test]
+    fn library_scopes_search_and_keeps_real_selection_on_sort() {
+        let mut picker = Catalog::new(Variant::DrawOne);
+        let spider = 3 + picker
+            .families
+            .iter()
+            .position(|&f| f == Family::Spider)
+            .unwrap();
+        picker.choose_filter(spider);
+        assert!(picker
+            .matches
+            .iter()
+            .all(|i| VARIANTS[*i].metadata().family == Family::Spider));
+        picker.query = "four".into();
+        picker.rebuild();
+        assert_eq!(
+            picker
+                .matches
+                .iter()
+                .map(|&i| VARIANTS[i])
+                .collect::<Vec<_>>(),
+            [Variant::SpiderFourSuit]
+        );
+        picker.query.clear();
+        picker.sort = Sort::Name;
+        picker.rebuild();
+        assert_eq!(VARIANTS[picker.selected], Variant::SpiderFourSuit);
+        assert!(picker
+            .matches
+            .windows(2)
+            .all(|pair| VARIANTS[pair[0]].title() <= VARIANTS[pair[1]].title()));
+        picker.choose_filter(0);
+        assert_eq!(picker.matches.len(), VARIANTS.len());
+        assert!(!picker.armed);
+    }
+
+    #[test]
+    fn narrow_gallery_keeps_selection_reachable_and_hit_targets_disjoint() {
+        let mut picker = Catalog::new(Variant::Spiderette);
+        for width in [640., 1000.] {
+            sync_size(width, if width == 640. { 360. } else { 685. });
+            picker.follow_selection();
+            assert!(picker.visible().any(|(_, &index)| index == picker.selected));
+            assert_eq!(columns(), if width < 820. { 2 } else { 3 });
+            for i in 0..capacity() {
+                let r = row(i);
+                assert!(control(GALLERY).contains(r.center()));
+                assert!(picker.row_under_pointer(r.center()).is_some());
+                for hit in [
+                    STAR,
+                    RULES_BUTTON,
+                    FILTER,
+                    BACK,
+                    START,
+                    SORT,
+                    SURPRISE,
+                    PREV,
+                    NEXT,
+                ] {
+                    assert!(!r.overlaps(&control(hit)));
+                    if compact() {
+                        assert!(control(hit).h * (360. / 685.) >= 23.);
+                    }
+                }
+            }
+        }
+        let mut focus = Focus::Search;
+        for _ in 0..3 {
+            focus = focus.next(false);
+        }
+        assert!(matches!(focus, Focus::Search));
+        assert!(matches!(focus.next(true), Focus::Gallery));
+    }
+
+    #[test]
+    fn keyboard_filter_commands_combine_and_page_moves_entire_view() {
+        let mut c = Catalog::new(Variant::Spiderette);
+        c.choose_filter(0);
+        c.selected = c.matches[0];
+        c.follow_selection();
+        c.page(true);
+        assert!(c.first_visible > 1);
+        c.page(false);
+        assert_eq!(c.first_visible, 0);
+        c.toggle_scope(false);
+        c.toggle_scope(true);
+        assert!(c.favorites_only && c.recent_only);
+        c.toggle_scope(false);
+        assert!(!c.favorites_only && c.recent_only);
+    }
+    #[test]
     fn visible_variant_rows_fit_before_catalog_controls() {
-        for index in 0..VISIBLE_ROWS {
+        for index in 0..capacity() {
             let item = row(index);
             assert!(item.bottom() < START.y);
-            assert!(item.bottom() < RULES_BUTTON.y);
-            if index + 1 < VISIBLE_ROWS {
+            assert!(!item.overlaps(&RULES_BUTTON));
+            if index + 1 < capacity() {
                 assert!(!item.overlaps(&row(index + 1)));
             }
         }
@@ -776,31 +791,25 @@ mod tests {
     fn catalog_scroll_hit_window_follows_selection_and_clamps_after_filtering() {
         let mut catalog = Catalog::new(Variant::DrawOne);
         let last = VARIANTS.len() - 1;
-        let bottom = row(VISIBLE_ROWS - 1);
+        let bottom = row(capacity() - 1);
         let hit = vec2(bottom.x + 5., bottom.y + 5.);
         assert_eq!(
             catalog.row_under_pointer(hit),
-            Some((VISIBLE_ROWS - 1, VISIBLE_ROWS - 1))
+            Some((capacity() - 1, capacity() - 1))
         );
         assert!(!catalog.scroll(vec2(0., 0.), -1.));
         for _ in 0..VARIANTS.len() {
             assert!(catalog.scroll(hit, -1.));
         }
-        assert_eq!(catalog.first_visible, VARIANTS.len() - VISIBLE_ROWS);
-        assert_eq!(
-            catalog.row_under_pointer(hit),
-            Some((VISIBLE_ROWS - 1, last))
-        );
+        assert_eq!(catalog.first_visible, VARIANTS.len() - capacity());
+        assert_eq!(catalog.row_under_pointer(hit), Some((capacity() - 1, last)));
         let (_, selected) = catalog.row_under_pointer(hit).unwrap();
         catalog.select(selected);
         catalog.step(true);
         assert_eq!(catalog.first_visible, 0);
         assert_eq!(catalog.selected, 0);
         catalog.step(false);
-        assert_eq!(
-            catalog.row_under_pointer(hit),
-            Some((VISIBLE_ROWS - 1, last))
-        );
+        assert_eq!(catalog.row_under_pointer(hit), Some((capacity() - 1, last)));
         let baker = VARIANTS.iter().position(|v| *v == Variant::Bakers).unwrap();
         catalog.query = "Baker's".into();
         catalog.rebuild();
@@ -899,8 +908,8 @@ mod tests {
             catalog.recent,
             [Variant::Pyramid, Variant::DrawThree, Variant::DrawOne]
         );
-        for rect in [FILTER, ONLY] {
-            assert!(!rect.overlaps(&RECENT));
+        for rect in [FILTER, rail(1)] {
+            assert!(!rect.overlaps(&rail(2)));
         }
     }
 

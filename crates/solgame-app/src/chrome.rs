@@ -2,14 +2,16 @@
 //! Every button is a fixed slot, so hit testing is the same for every game.
 use crate::art::{centered, rgb, words};
 use macroquad::prelude::*;
+use std::cell::RefCell;
 
 const X0: f32 = 14.;
 const PITCH: f32 = 74.;
-const Y: f32 = 12.;
+const Y: f32 = 28.;
 pub const HEIGHT: f32 = 62.;
 const WIDTH: f32 = 70.;
 /// Header band height; game boards start below it.
-pub const HEADER: f32 = 87.;
+pub const HEADER: f32 = 96.;
+const MENU_H: f32 = 24.;
 pub const STATUS_TOP: f32 = 665.;
 
 const BAR: u32 = 0xeef3f9;
@@ -88,6 +90,164 @@ pub fn header() {
     let v = crate::viewport::visible();
     draw_rectangle(v.x, v.y, v.w, HEADER - v.y, rgb(BAR));
     draw_line(v.x, HEADER, v.x + v.w, HEADER, 1., rgb(BORDER));
+    draw_line(v.x, MENU_H, v.x + v.w, MENU_H, 1., rgb(BORDER));
+    let open = MENU.with(|m| m.borrow().open);
+    for (i, (name, _)) in MENUS.iter().enumerate() {
+        let r = title_rect(i);
+        if open == Some(i) {
+            draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.24, 0.47, 0.82, 0.22));
+        }
+        words(name, r.x + 10., r.y + 17., 14., rgb(INK));
+    }
+}
+
+/// Drop-down menus. Every item is an existing toolbar action, so choosing one
+/// behaves exactly like clicking that toolbar button.
+const MENUS: [(&str, &[Tool]); 5] = [
+    (
+        "Game",
+        &[
+            Tool::New,
+            Tool::Replay,
+            Tool::Games,
+            Tool::Change,
+            Tool::Save,
+            Tool::Resume,
+        ],
+    ),
+    ("Edit", &[Tool::Undo, Tool::Finish, Tool::Auto, Tool::Draw]),
+    ("View", &[Tool::History]),
+    ("Options", &[Tool::Look]),
+    ("Help", &[Tool::Help]),
+];
+
+#[derive(Default)]
+struct MenuState {
+    open: Option<usize>,
+    /// Tools the current game shows; the rest are greyed out in the menus.
+    shown: Vec<Tool>,
+    drawn: Vec<Tool>,
+}
+
+thread_local! {
+    static MENU: RefCell<MenuState> = RefCell::new(MenuState::default());
+}
+
+fn title_rect(index: usize) -> Rect {
+    let mut x = crate::viewport::visible().x + 6.;
+    for (i, (name, _)) in MENUS.iter().enumerate() {
+        let w = crate::art::text_width(name, 14.) + 20.;
+        if i == index {
+            return Rect::new(x, 0., w, MENU_H);
+        }
+        x += w;
+    }
+    Rect::new(0., 0., 0., 0.)
+}
+
+const ITEM_H: f32 = 26.;
+const MENU_W: f32 = 210.;
+
+fn dropdown_rect(index: usize) -> Rect {
+    let t = title_rect(index);
+    Rect::new(
+        t.x,
+        MENU_H,
+        MENU_W,
+        ITEM_H * MENUS[index].1.len() as f32 + 8.,
+    )
+}
+
+fn item_rect(menu: usize, item: usize) -> Rect {
+    let d = dropdown_rect(menu);
+    Rect::new(d.x, d.y + 4. + ITEM_H * item as f32, d.w, ITEM_H)
+}
+
+/// Note that the toolbar drew `tool` this frame.
+pub fn note_shown(tool: Tool) {
+    MENU.with(|m| m.borrow_mut().drawn.push(tool));
+}
+
+fn item_label(tool: Tool) -> &'static str {
+    match tool {
+        Tool::Games => "Choose game…",
+        Tool::Change => "Change game",
+        Tool::Resume => "Continue saved game",
+        Tool::Look => "Appearance…",
+        Tool::Help => "Keyboard shortcuts",
+        Tool::Auto => "Auto-play",
+        Tool::Draw => "Draw 1 / Draw 3",
+        other => other.label(),
+    }
+}
+
+/// Handle a primary-button press and the Escape key. Returns whether the menu
+/// took the click and, when an item was chosen, the tool it stands for.
+pub fn menu_input(mouse: Vec2, pressed: bool) -> (bool, Option<Tool>) {
+    MENU.with(|m| {
+        let mut m = m.borrow_mut();
+        m.shown = std::mem::take(&mut m.drawn);
+        if is_key_pressed(KeyCode::Escape) && m.open.is_some() {
+            m.open = None;
+            return (false, None);
+        }
+        let title = (0..MENUS.len()).find(|&i| title_rect(i).contains(mouse));
+        if let Some(open) = m.open {
+            // Hovering another title while a menu is open switches to it.
+            let current = title.unwrap_or(open);
+            m.open = Some(current);
+            if !pressed {
+                return (false, None);
+            }
+            m.open = None;
+            if title == Some(current) {
+                return (true, None);
+            }
+            for (i, &tool) in MENUS[current].1.iter().enumerate() {
+                if item_rect(current, i).contains(mouse) {
+                    let chosen = m.shown.contains(&tool).then_some(tool);
+                    return (true, chosen);
+                }
+            }
+            return (true, None);
+        }
+        if let (true, Some(i)) = (pressed, title) {
+            m.open = Some(i);
+            return (true, None);
+        }
+        (false, None)
+    })
+}
+
+/// Draw the open drop-down above everything else.
+pub fn draw_menu(mouse: Vec2) {
+    MENU.with(|m| {
+        let m = m.borrow();
+        let Some(open) = m.open else { return };
+        let d = dropdown_rect(open);
+        draw_rectangle(d.x + 2., d.y + 2., d.w, d.h, Color::new(0., 0., 0., 0.25));
+        draw_rectangle(d.x, d.y, d.w, d.h, rgb(0xf7f9fc));
+        draw_rectangle_lines(d.x, d.y, d.w, d.h, 1., rgb(BORDER));
+        for (i, &tool) in MENUS[open].1.iter().enumerate() {
+            let r = item_rect(open, i);
+            let enabled = m.shown.contains(&tool);
+            let hot = enabled && r.contains(mouse);
+            if hot {
+                draw_rectangle(r.x + 2., r.y, r.w - 4., r.h, rgb(0x2a6fd6));
+            }
+            let ink = if hot {
+                rgb(0xffffff)
+            } else if enabled {
+                rgb(INK)
+            } else {
+                rgb(0x9aa4b1)
+            };
+            words(item_label(tool), r.x + 12., r.y + 18., 14., ink);
+            let key = tool.key();
+            let key_x = r.x + r.w - 12. - crate::art::text_width(key, 12.);
+            words(key, key_x, r.y + 18., 12., ink);
+        }
+    });
 }
 
 /// One toolbar button. `label` replaces the default caption (for toggles and

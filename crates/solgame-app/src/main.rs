@@ -291,6 +291,11 @@ const RULES_BUTTON: (Action, &str, f32, f32) = (
 fn button_rect(x: f32, w: f32) -> Rect {
     Rect::new(x, chrome::Tool::New.rect().y, w, chrome::HEIGHT)
 }
+/// End a frame, drawing any open menu above the game first.
+async fn present() {
+    chrome::draw_menu(pointer());
+    next_frame().await
+}
 fn pointer() -> Vec2 {
     let (x, y) = mouse_position();
     Viewport::new(vec2(screen_width(), screen_height()), vec2(W, H)).pointer(vec2(x, y))
@@ -328,6 +333,7 @@ fn toolbar(
                 _ => None,
             }
         };
+        chrome::note_shown(tool);
         chrome::button(
             tool,
             label,
@@ -507,6 +513,7 @@ fn mode_button_with_persistence(supported: bool) {
         Tool::Resume,
     ] {
         if supported || !matches!(tool, Tool::History | Tool::Save | Tool::Resume) {
+            chrome::note_shown(tool);
             chrome::button(tool, None, false, mouse);
         }
     }
@@ -2261,6 +2268,14 @@ async fn main() {
             is_mouse_button_down(MouseButton::Left),
             is_mouse_button_released(MouseButton::Left),
         );
+        // The menu bar sits above the game: it consumes its own clicks, and a chosen
+        // item acts as a click on the matching toolbar button.
+        let (menu_used, menu_tool) = chrome::menu_input(mouse, raw_press);
+        let left_pressed = left_pressed && !menu_used;
+        let (mouse, left_pressed) = match menu_tool {
+            Some(tool) => (tool.rect().center(), true),
+            None => (mouse, left_pressed),
+        };
         let prev_held = held::take();
         let double_click = left_pressed
             && last_click.is_some_and(|(at, p)| get_time() - at < 0.35 && p.distance(mouse) < 8.);
@@ -2394,7 +2409,7 @@ async fn main() {
                 }
                 None => {}
             }
-            next_frame().await;
+            present().await;
             continue;
         }
         let (checkpoint_key, checkpoint_cancelled) = checkpoint_input(
@@ -2494,7 +2509,7 @@ async fn main() {
                 checkpoint_message(status);
             }
             next_auto = get_time() + 0.22;
-            next_frame().await;
+            present().await;
             continue;
         }
         if get_last_key_pressed().is_some() || left_pressed {
@@ -2547,7 +2562,7 @@ async fn main() {
             if let Some(picker) = &catalog {
                 picker.draw();
             }
-            next_frame().await;
+            present().await;
             continue;
         }
         if catalog_key
@@ -2584,7 +2599,7 @@ async fn main() {
             let picker = Catalog::new(mode);
             picker.draw();
             catalog = Some(picker);
-            next_frame().await;
+            present().await;
             continue;
         }
         let history_key = shortcut(
@@ -2715,7 +2730,7 @@ async fn main() {
             if let Some(loaded) = &recent {
                 render_history(loaded, history_summary.as_ref(), &history_selection, mouse);
             }
-            next_frame().await;
+            present().await;
             continue;
         }
         if let Some(active) = &mut golf {
@@ -2786,7 +2801,7 @@ async fn main() {
             if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
-            next_frame().await;
+            present().await;
             continue;
         }
         if let Some(active) = &mut pyramid {
@@ -2881,7 +2896,7 @@ async fn main() {
             if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
-            next_frame().await;
+            present().await;
             continue;
         }
         let mode_key = is_key_pressed(KeyCode::F9) || (left_pressed && MODE_RECT.contains(mouse));
@@ -2907,7 +2922,7 @@ async fn main() {
                 switching = false;
                 deal_motion.begin(reduced_motion);
                 card_flight::with(|f| f.reset());
-                next_frame().await;
+                present().await;
                 continue;
             }
             switching = true;
@@ -2954,7 +2969,7 @@ async fn main() {
                     );
                 }
             }
-            next_frame().await;
+            present().await;
             continue;
         }
         if let Some(free) = &mut free {
@@ -3086,7 +3101,7 @@ async fn main() {
             if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
-            next_frame().await;
+            present().await;
             continue;
         }
         if let Some(spider) = &mut spider {
@@ -3193,7 +3208,7 @@ async fn main() {
             if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
-            next_frame().await;
+            present().await;
             continue;
         }
         for (index, key) in [KeyCode::F2, KeyCode::F3, KeyCode::F4]
@@ -3387,7 +3402,7 @@ async fn main() {
                 rgb(0xf0cd91),
             );
         }
-        next_frame().await;
+        present().await;
     }
 }
 

@@ -273,3 +273,25 @@ pub fn tidal_ring() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const HIGH_MEADOW: &str = "high-meadow";
+pub fn high_meadow() -> Arc<GameSpec> {
+    build_table(
+        HIGH_MEADOW,
+        "High Meadow",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [7, 6, 5, 4, 3, 2, 3, 4, 5, 6],
+            visible: 1,
+            draw: 1,
+            redeals: 1,
+            reverse: true,
+        },
+    )
+}

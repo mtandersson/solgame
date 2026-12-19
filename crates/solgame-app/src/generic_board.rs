@@ -6,7 +6,7 @@
 
 use crate::board::{BoardLayout, TableauView, Zone};
 use macroquad::prelude::{Rect, Vec2};
-use solgame_core::engine::{Game as _, RuleGame, ZoneId, ZoneRole};
+use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
 
 /// What a point on the table is over: a zone and the card index within it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

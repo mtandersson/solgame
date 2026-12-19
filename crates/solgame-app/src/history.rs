@@ -59,16 +59,18 @@ pub enum Variant {
     SpiderOne,
     PyramidSinglePass,
     GolfNonWrapping,
+    SpiderTwo,
 }
 
 impl Variant {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
         Self::SpiderOne,
         Self::PyramidSinglePass,
         Self::GolfNonWrapping,
+        Self::SpiderTwo,
     ];
 
     pub const fn title(self) -> &'static str {
@@ -77,6 +79,7 @@ impl Variant {
             Self::KlondikeDrawThree => "Klondike · Draw three",
             Self::FreeCell => "FreeCell",
             Self::SpiderOne => "Spider · One suit",
+            Self::SpiderTwo => "Spider · Two suits",
             Self::PyramidSinglePass => "Pyramid",
             Self::GolfNonWrapping => "Golf",
         }
@@ -410,6 +413,7 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::KlondikeDrawThree => "klondike-3",
         Variant::FreeCell => "freecell",
         Variant::SpiderOne => "spider-1",
+        Variant::SpiderTwo => "spider-2",
         Variant::PyramidSinglePass => "pyramid-1",
         Variant::GolfNonWrapping => "golf-1",
     };
@@ -442,6 +446,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("klondike-3") => Variant::KlondikeDrawThree,
         Some("freecell") => Variant::FreeCell,
         Some("spider-1") => Variant::SpiderOne,
+        Some("spider-2") => Variant::SpiderTwo,
         Some("pyramid-1") => Variant::PyramidSinglePass,
         Some("golf-1") => Variant::GolfNonWrapping,
         _ => return Err(bad_record()),
@@ -592,6 +597,42 @@ mod tests {
         fs::remove_file(path.join(other.attempt.key()))?;
         fs::remove_file(path.join(win.attempt.key()))?;
         fs::remove_dir(path)
+    }
+
+    #[test]
+    fn spider_profiles_keep_distinct_history_wire_ids_and_statistics() -> io::Result<()> {
+        let id = AttemptId::new();
+        let data = format!("SOLGAME-WIN-1\n{}\nspider-1\n1\n5\n1234\n42\n", id.key());
+        let old = decode(id, data.as_bytes(), WIN_MAGIC)?;
+        assert_eq!(old.deal.variant, Variant::SpiderOne);
+        assert_eq!(encode(old, WIN_MAGIC), data);
+        let mut two = Attempt::start(Deal {
+            variant: Variant::SpiderTwo,
+            ..old.deal
+        });
+        let abandoned = two.progress(9);
+        let path = std::env::temp_dir().join(format!("solgame-history-suits-{}", id.key()));
+        let history = History::new(path.clone());
+        assert!(history.record(old)?);
+        assert!(history.record_abandoned(abandoned)?);
+        let summary = history.summary()?;
+        assert_eq!(summary.for_variant(Variant::SpiderOne).wins, 1);
+        assert_eq!(summary.for_variant(Variant::SpiderOne).abandoned, 0);
+        assert_eq!(summary.for_variant(Variant::SpiderTwo).wins, 0);
+        assert_eq!(summary.for_variant(Variant::SpiderTwo).abandoned, 1);
+
+        let won = two.won(40);
+        assert!(encode(won, WIN_MAGIC)
+            .lines()
+            .any(|line| line == "spider-2"));
+        assert!(history.record(won)?);
+        assert!(!history.record(two.won(41))?);
+        assert_eq!(history.get(won.attempt)?, Some(won));
+        let summary = history.summary()?;
+        assert_eq!(summary.for_variant(Variant::SpiderOne).played(), 1);
+        let row = summary.for_variant(Variant::SpiderTwo);
+        assert_eq!((row.wins, row.abandoned, row.played()), (1, 0, 1));
+        std::fs::remove_dir_all(path)
     }
 
     #[test]

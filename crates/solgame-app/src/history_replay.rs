@@ -21,6 +21,7 @@ pub fn replay_profile(deal: Deal) -> Option<Profile> {
         Variant::KlondikeDrawThree => Profile::Klondike(DrawProfile::Three),
         Variant::FreeCell => Profile::FreeCell,
         Variant::SpiderOne => Profile::SpiderOne,
+        Variant::SpiderTwo => Profile::SpiderTwo,
         Variant::PyramidSinglePass => Profile::PyramidSinglePass,
         Variant::GolfNonWrapping => Profile::GolfNonWrapping,
     };

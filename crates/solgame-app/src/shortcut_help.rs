@@ -3,9 +3,6 @@ use solgame_app::resume::Profile;
 
 impl Variant {
     pub const fn common_shortcuts(self) -> &'static [(&'static str, &'static str)] {
-        if matches!(self, Self::SpiderTwoSuit) {
-            return SPIDER_TWO_COMMON;
-        }
         if matches!(self, Self::Golf) {
             return GOLF_COMMON;
         }
@@ -75,11 +72,6 @@ const GOLF_COMMON: &[(&str, &str)] = &[
     ("F11 / F12", "Save the current deal / resume the saved deal"),
     ("Esc", "Cancel a confirmation or overlay"),
 ];
-const SPIDER_TWO_COMMON: &[(&str, &str)] = &[
-    COMMON[0], COMMON[1], COMMON[2], COMMON[3], COMMON[4], COMMON[5], COMMON[7], COMMON[8],
-    COMMON[9],
-];
-
 pub const COMMON: &[(&str, &str)] = &[
     ("Tab / Shift+Tab / ← →", "Move focus between piles"),
     ("↑ / ↓", "Move focus within a pile"),
@@ -118,10 +110,7 @@ mod tests {
         for variant in crate::variant::VARIANTS {
             let common = variant.common_shortcuts();
             assert!(common.iter().any(|(key, _)| *key == "F11 / F12"));
-            assert_eq!(
-                common.iter().any(|(key, _)| *key == "F5"),
-                variant != Variant::SpiderTwoSuit
-            );
+            assert!(common.iter().any(|(key, _)| *key == "F5"));
             assert!(common.len() + variant.specific().len() <= 14);
         }
         assert!(Variant::Pyramid

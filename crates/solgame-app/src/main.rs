@@ -1516,7 +1516,7 @@ fn two_suit_catalog_and_new_replay_keep_profile_and_seed() {
         active.game.columns(),
         Game::with_profile(1, Profile::TwoSuit).columns()
     );
-    assert!(active.attempt_state().is_none());
+    assert_eq!(active.attempt_state().1, None);
     replace_catalog_deal(
         &mut table,
         &mut free,
@@ -1529,7 +1529,7 @@ fn two_suit_catalog_and_new_replay_keep_profile_and_seed() {
     assert_eq!(active.game.seed(), 2);
     assert_eq!(active.game.profile(), Profile::OneSuit);
     assert_eq!(active.game.columns(), Game::new(2).columns());
-    assert!(active.attempt_state().is_some());
+    assert_eq!(active.attempt_state().1, None);
 }
 
 #[cfg(test)]
@@ -1570,6 +1570,60 @@ fn history_replay_launches_exact_historical_profile_seed_and_fresh_attempt() {
     assert_ne!(checkpoint.attempt, previous.attempt);
     assert!(checkpoint.actions.is_empty());
     assert_eq!(original.moves, 51);
+}
+
+#[cfg(test)]
+#[test]
+fn two_suit_history_replay_starts_fresh_attempt_and_abandons_only_the_old_one() {
+    use solgame_app::history::{Attempt, Deal};
+    use solgame_core::spider::{Game, Profile};
+
+    let mut table = Table::with_draw_profile(42, DrawProfile::Three);
+    let mut free = None;
+    let mut spider = Some(SpiderTable::with_profile(73, Profile::TwoSuit));
+    let mut pyramid = None;
+    let mut golf = None;
+    let active = spider.as_mut().unwrap();
+    let untouched = active.attempt_state();
+    assert!(untouched.1.is_none());
+    active.activate(SpiderSpot(Zone::Stock, 0));
+    let played = active.attempt_state();
+    assert_eq!(played.0, untouched.0);
+    assert_eq!(played.1.unwrap().deal.variant, Variant::SpiderTwo);
+    assert!(abandoned_on_replacement(Some(played), Some(played)).is_none());
+
+    let recorded = Attempt::start(Deal {
+        variant: Variant::SpiderTwo,
+        shuffle_version: CheckpointProfile::SpiderTwo.shuffle_version(),
+        seed: 777,
+    })
+    .won(66);
+    let mut replay = history_replay::Selection::default();
+    assert!(replay.request(&[recorded]).is_none());
+    let (profile, seed) = replay.request(&[recorded]).unwrap();
+    launch_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        &mut golf,
+        profile,
+        seed,
+    );
+    let active = spider.unwrap();
+    assert_eq!(active.game.profile(), Profile::TwoSuit);
+    assert_eq!(active.game.seed(), recorded.deal.seed);
+    assert_eq!(
+        active.game.columns(),
+        Game::with_profile(777, Profile::TwoSuit).columns()
+    );
+    let fresh = active.attempt_state();
+    assert_ne!(fresh.0, recorded.attempt);
+    assert!(fresh.1.is_none());
+    let abandoned = abandoned_on_replacement(Some(played), Some(fresh)).unwrap();
+    assert_eq!(abandoned.attempt, played.0);
+    assert_eq!(abandoned.deal.seed, 73);
+    assert_eq!(abandoned.moves, 1);
 }
 
 #[cfg(test)]
@@ -1726,7 +1780,7 @@ async fn main() {
         } else if let Some(active) = &pyramid {
             Some(active.attempt_state())
         } else if let Some(active) = &spider {
-            active.attempt_state()
+            Some(active.attempt_state())
         } else if let Some(active) = &free {
             Some(active.attempt_state())
         } else {
@@ -2959,7 +3013,13 @@ mod shortcut_tests {
         assert_eq!(active.game.stock_len(), 40);
         assert_eq!(active.checkpoint()?.attempt, checkpoint.attempt);
         assert!(active.checkpoint()?.elapsed_ms >= checkpoint.elapsed_ms);
-        assert!(active.attempt_state().is_none());
+        let (attempt, open) = active.attempt_state();
+        assert_eq!(attempt, checkpoint.attempt);
+        let open = open.unwrap();
+        assert_eq!(open.deal.variant, Variant::SpiderTwo);
+        assert_eq!(open.moves, 2);
+        assert!(open.elapsed_ms >= checkpoint.elapsed_ms);
+
         active.undo();
         assert_eq!(active.game.columns(), &mixed_columns);
         active.undo();

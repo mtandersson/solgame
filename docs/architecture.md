@@ -109,6 +109,11 @@ solgame-tools     CLI: validate specs, run solver/random-playout smoke tests, pr
 | #9 variants epic | This document is the plan for it |
 | #5 polish epic, #1 first playable epic | Largely delivered; keep open only for their remaining boxes |
 
+## Progress
+
+- Shared types (`Game` trait, `Action`, `Event`, `View`, `GameId`/`DealId`), the declarative spec vocabulary and the generic `RuleGame` interpreter live in `solgame_core::engine`. Klondike (draw 1 and 3) is ported as `engine::klondike::klondike(draw)` and verified against the legacy engine by deal, per-position legality, state and undo equivalence tests plus the seed-5 replay (`crates/solgame-core/tests/generic_klondike.rs`). The app still uses the legacy engines.
+- Next: port FreeCell, Spider and Pyramid specs (new predicates as needed), then generic save format and renderer.
+
 ## Order of work
 
 Independent, can start now: #62 merge, #63, #16 measurement.

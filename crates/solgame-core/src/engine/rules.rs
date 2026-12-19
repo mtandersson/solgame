@@ -1,0 +1,330 @@
+//! The generic engine: interprets a [`GameSpec`] over zones of cards.
+
+use std::sync::Arc;
+
+use super::model::{Action, CardState, Event, Events, Game, IllegalMove, Outcome, View, ZoneView};
+use super::spec::{
+    DealId, DealStep, EmptyAccepts, GameSpec, MaxRun, MoveRule, Redeals, SpecError, WinRule,
+    ZoneId, ZoneRole,
+};
+use crate::{Card, DealRng, Rank, Suit};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Snapshot {
+    zones: Vec<Vec<CardState>>,
+    redeals_used: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuleGame {
+    spec: Arc<GameSpec>,
+    seed: u64,
+    state: Snapshot,
+    /// Full snapshots make undo atomic, including flips and recycling.
+    history: Vec<Snapshot>,
+}
+
+impl RuleGame {
+    pub fn new(spec: Arc<GameSpec>, seed: u64) -> Result<Self, SpecError> {
+        spec.validate()?;
+        let zones = deal(&spec, seed);
+        Ok(Self {
+            spec,
+            seed,
+            state: Snapshot {
+                zones,
+                redeals_used: 0,
+            },
+            history: Vec::new(),
+        })
+    }
+
+    pub fn spec(&self) -> &GameSpec {
+        &self.spec
+    }
+    pub fn seed(&self) -> u64 {
+        self.seed
+    }
+    pub fn deal_id(&self) -> DealId {
+        self.spec.deal_id(self.seed)
+    }
+    pub fn zone(&self, id: ZoneId) -> &[CardState] {
+        self.state.zones.get(id.index()).map_or(&[], Vec::as_slice)
+    }
+    pub fn redeals_used(&self) -> u8 {
+        self.state.redeals_used
+    }
+
+    fn role(&self, id: ZoneId) -> Option<ZoneRole> {
+        self.spec.zones.get(id.index()).map(|z| z.role)
+    }
+
+    fn rule_for(&self, from: ZoneRole, to: ZoneRole) -> Option<&MoveRule> {
+        self.spec
+            .rules
+            .iter()
+            .find(|r| r.from == from && r.to == to)
+    }
+
+    fn check_draw(&self) -> Result<(), IllegalMove> {
+        let policy = self.spec.stock.ok_or(IllegalMove::NoStock)?;
+        let stock = self
+            .spec
+            .first_of(ZoneRole::Stock)
+            .ok_or(IllegalMove::NoStock)?;
+        let waste = self
+            .spec
+            .first_of(ZoneRole::Waste)
+            .ok_or(IllegalMove::NoStock)?;
+        if !self.zone(stock).is_empty() {
+            return Ok(());
+        }
+        if self.zone(waste).is_empty() {
+            return Err(IllegalMove::Empty);
+        }
+        match policy.redeals {
+            Redeals::Limited(n) if self.state.redeals_used >= n => Err(IllegalMove::NoRedeals),
+            _ => Ok(()),
+        }
+    }
+
+    fn check_move(&self, from: ZoneId, count: u8, to: ZoneId) -> Result<(), IllegalMove> {
+        let from_role = self.role(from).ok_or(IllegalMove::UnknownZone)?;
+        let to_role = self.role(to).ok_or(IllegalMove::UnknownZone)?;
+        if from == to {
+            return Err(IllegalMove::SameZone);
+        }
+        let pile = self.zone(from);
+        if pile.is_empty() {
+            return Err(IllegalMove::Empty);
+        }
+        let count = count as usize;
+        if count == 0 || count > pile.len() {
+            return Err(IllegalMove::CountOutOfRange);
+        }
+        let run = &pile[pile.len() - count..];
+        if run.iter().any(|c| !c.face_up) {
+            return Err(IllegalMove::FaceDown);
+        }
+        let rule = self
+            .rule_for(from_role, to_role)
+            .ok_or(IllegalMove::NoRule)?;
+        if rule.max_run == MaxRun::One && count != 1 {
+            return Err(IllegalMove::RunTooLong);
+        }
+        if !run.windows(2).all(|p| rule.run.holds(p[1].card, p[0].card)) {
+            return Err(IllegalMove::BrokenRun);
+        }
+        let base = run[0].card;
+        if let Some(suit) = self.spec.zones[to.index()].fixed_suit {
+            if base.suit != suit {
+                return Err(IllegalMove::DoesNotFit);
+            }
+        }
+        let fits = match self.zone(to).last() {
+            None => match rule.empty {
+                EmptyAccepts::Rank(r) => base.rank == r,
+                EmptyAccepts::Any => true,
+                EmptyAccepts::None => false,
+            },
+            Some(top) => top.face_up && rule.onto.holds(base, top.card),
+        };
+        if fits {
+            Ok(())
+        } else {
+            Err(IllegalMove::DoesNotFit)
+        }
+    }
+
+    fn is_won(&self) -> bool {
+        match self.spec.win {
+            WinRule::AllCardsIn(role) => {
+                let total: usize = self.state.zones.iter().map(Vec::len).sum();
+                let home: usize = self
+                    .spec
+                    .zones
+                    .iter()
+                    .zip(&self.state.zones)
+                    .filter(|(z, _)| z.role == role)
+                    .map(|(_, cards)| cards.len())
+                    .sum();
+                total > 0 && home == total
+            }
+        }
+    }
+}
+
+impl Game for RuleGame {
+    fn view(&self) -> View<'_> {
+        View {
+            zones: self
+                .spec
+                .zones
+                .iter()
+                .zip(&self.state.zones)
+                .enumerate()
+                .map(|(i, (z, cards))| ZoneView {
+                    id: ZoneId(i as u16),
+                    name: &z.name,
+                    role: z.role,
+                    layout: z.layout,
+                    grid: z.grid,
+                    cards,
+                })
+                .collect(),
+        }
+    }
+
+    fn legal_actions(&self) -> Vec<Action> {
+        let mut out = Vec::new();
+        if self.check_draw().is_ok() {
+            out.push(Action::Draw);
+        }
+        let n = self.spec.zones.len() as u16;
+        for from in (0..n).map(ZoneId) {
+            let pile = self.zone(from);
+            for count in 1..=pile.len().min(u8::MAX as usize) {
+                if !pile[pile.len() - count].face_up {
+                    break;
+                }
+                for to in (0..n).map(ZoneId) {
+                    if self.check_move(from, count as u8, to).is_ok() {
+                        out.push(Action::Move {
+                            from,
+                            count: count as u8,
+                            to,
+                        });
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    fn check(&self, action: Action) -> Result<(), IllegalMove> {
+        match action {
+            Action::Draw => self.check_draw(),
+            Action::Move { from, count, to } => self.check_move(from, count, to),
+        }
+    }
+
+    fn apply(&mut self, action: Action) -> Result<Events, IllegalMove> {
+        self.check(action)?;
+        let before = self.state.clone();
+        let mut events = Events::new();
+        match action {
+            Action::Draw => {
+                let policy = self.spec.stock.expect("checked");
+                let stock = self.spec.first_of(ZoneRole::Stock).expect("checked");
+                let waste = self.spec.first_of(ZoneRole::Waste).expect("checked");
+                let zones = &mut self.state.zones;
+                if zones[stock.index()].is_empty() {
+                    let cards: Vec<_> = zones[waste.index()].drain(..).rev().collect();
+                    zones[stock.index()].extend(cards.into_iter().map(|c| CardState {
+                        face_up: false,
+                        ..c
+                    }));
+                    self.state.redeals_used += 1;
+                    events.push(Event::StockRecycled);
+                } else {
+                    let n = zones[stock.index()].len().min(policy.draw as usize);
+                    for _ in 0..n {
+                        let mut c = zones[stock.index()].pop().expect("bounded by stock size");
+                        c.face_up = true;
+                        zones[waste.index()].push(c);
+                    }
+                    events.push(Event::CardsMoved {
+                        from: stock,
+                        to: waste,
+                        count: n as u8,
+                    });
+                }
+            }
+            Action::Move { from, count, to } => {
+                let zones = &mut self.state.zones;
+                let at = zones[from.index()].len() - count as usize;
+                let run: Vec<_> = zones[from.index()].drain(at..).collect();
+                zones[to.index()].extend(run);
+                events.push(Event::CardsMoved { from, to, count });
+                if self.spec.flip_exposed {
+                    if let Some(top) = zones[from.index()].last_mut() {
+                        if !top.face_up {
+                            top.face_up = true;
+                            events.push(Event::CardFlipped {
+                                zone: from,
+                                index: (zones[from.index()].len() - 1) as u16,
+                                face_up: true,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        self.history.push(before);
+        if self.is_won() {
+            events.push(Event::Won);
+        }
+        Ok(events)
+    }
+
+    fn undo(&mut self) -> bool {
+        match self.history.pop() {
+            Some(s) => {
+                self.state = s;
+                true
+            }
+            None => false,
+        }
+    }
+
+    fn move_count(&self) -> usize {
+        self.history.len()
+    }
+
+    fn outcome(&self) -> Outcome {
+        if self.is_won() {
+            Outcome::Won
+        } else if self.legal_actions().is_empty() {
+            Outcome::Stuck
+        } else {
+            Outcome::Playing
+        }
+    }
+}
+
+/// Shuffle revision 1: suit-major deck(s), Fisher-Yates from the end with SplitMix64.
+fn deal(spec: &GameSpec, seed: u64) -> Vec<Vec<CardState>> {
+    let mut deck: Vec<Card> = (0..spec.decks)
+        .flat_map(|_| {
+            Suit::ALL
+                .into_iter()
+                .flat_map(|suit| Rank::ALL.map(|rank| Card { suit, rank }))
+        })
+        .collect();
+    let mut rng = DealRng(seed);
+    for i in (1..deck.len()).rev() {
+        let j = rng.below((i + 1) as u64);
+        deck.swap(i, j);
+    }
+    let mut zones: Vec<Vec<CardState>> = vec![Vec::new(); spec.zones.len()];
+    for step in &spec.deal {
+        match *step {
+            DealStep::Staircase(role) => {
+                let ids = spec.zones_of(role);
+                for row in 0..ids.len() {
+                    for (col, id) in ids.iter().enumerate().skip(row) {
+                        zones[id.index()].push(CardState {
+                            card: deck.pop().expect("deck covers the staircase"),
+                            face_up: row == col,
+                        });
+                    }
+                }
+            }
+            DealStep::Rest { role, face_up } => {
+                let id = spec.first_of(role).expect("validated");
+                zones[id.index()].extend(deck.drain(..).map(|card| CardState { card, face_up }));
+            }
+        }
+    }
+    zones
+}

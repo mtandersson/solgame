@@ -1,0 +1,289 @@
+//! Declarative rule specs: the closed vocabulary the generic engine interprets.
+//!
+//! A [`GameSpec`] is plain data. Adding a game means building a new spec (and
+//! fixtures); adding a predicate means extending the enums here with tests.
+
+use std::fmt;
+
+use crate::{Card, Rank, Suit};
+
+/// Stable string identity of a game, e.g. `klondike-draw3`. Never an enum discriminant.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct GameId(String);
+
+impl GameId {
+    pub fn new(id: impl Into<String>) -> Self {
+        Self(id.into())
+    }
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for GameId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// Everything needed to reproduce a deal: game, revisions that affect behaviour, seed.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct DealId {
+    pub game: GameId,
+    pub rules_revision: u16,
+    pub shuffle_revision: u8,
+    pub seed: u64,
+}
+
+/// Index of a zone within its spec. Zone order is fixed by the spec.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ZoneId(pub u16);
+
+impl ZoneId {
+    pub const fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ZoneRole {
+    Stock,
+    Waste,
+    Tableau,
+    Foundation,
+    Reserve,
+    Cell,
+    Discard,
+}
+
+/// How a renderer should draw the zone's cards.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layout {
+    Pile,
+    FanDown,
+    FanRight,
+    Row,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ZoneSpec {
+    pub name: String,
+    pub role: ZoneRole,
+    pub layout: Layout,
+    /// Position hint on a (column, row) grid; the renderer decides the metrics.
+    pub grid: (u8, u8),
+    /// If set, only cards of this suit may be placed here (fixed-suit foundations).
+    pub fixed_suit: Option<Suit>,
+}
+
+impl ZoneSpec {
+    pub fn new(name: impl Into<String>, role: ZoneRole, layout: Layout, grid: (u8, u8)) -> Self {
+        Self {
+            name: name.into(),
+            role,
+            layout,
+            grid,
+            fixed_suit: None,
+        }
+    }
+    pub fn fixed_suit(mut self, suit: Suit) -> Self {
+        self.fixed_suit = Some(suit);
+        self
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RankStep {
+    /// The placed card is one rank below the card it lands on.
+    Descending,
+    /// The placed card is one rank above the card it lands on.
+    Ascending,
+    Any,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColourRule {
+    Alternating,
+    Same,
+    Any,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SuitRule {
+    Same,
+    Any,
+}
+
+/// Relation between a card and the card it lies on (in a run, or at a destination).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Link {
+    pub rank: RankStep,
+    pub colour: ColourRule,
+    pub suit: SuitRule,
+}
+
+impl Link {
+    /// Whether `upper` may lie on `lower`.
+    pub fn holds(self, upper: Card, lower: Card) -> bool {
+        let (u, l) = (upper.rank.value(), lower.rank.value());
+        let rank_ok = match self.rank {
+            RankStep::Descending => u + 1 == l,
+            RankStep::Ascending => u == l + 1,
+            RankStep::Any => true,
+        };
+        let colour_ok = match self.colour {
+            ColourRule::Alternating => upper.suit.is_red() != lower.suit.is_red(),
+            ColourRule::Same => upper.suit.is_red() == lower.suit.is_red(),
+            ColourRule::Any => true,
+        };
+        let suit_ok = match self.suit {
+            SuitRule::Same => upper.suit == lower.suit,
+            SuitRule::Any => true,
+        };
+        rank_ok && colour_ok && suit_ok
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EmptyAccepts {
+    Rank(Rank),
+    Any,
+    None,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MaxRun {
+    One,
+    Unlimited,
+}
+
+/// Moves from any zone of role `from` to any zone of role `to`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MoveRule {
+    pub from: ZoneRole,
+    pub to: ZoneRole,
+    pub max_run: MaxRun,
+    /// Validity of a moved run of more than one card (each card on the one before).
+    pub run: Link,
+    /// Relation of the run's first card to the destination's top card.
+    pub onto: Link,
+    pub empty: EmptyAccepts,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Redeals {
+    Unlimited,
+    Limited(u8),
+}
+
+/// Stock-to-waste policy. Drawing from an empty stock recycles the waste.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StockPolicy {
+    pub draw: u8,
+    pub redeals: Redeals,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DealStep {
+    /// Zone `i` of the role gets `i + 1` cards, dealt row by row, last one face up.
+    Staircase(ZoneRole),
+    /// All remaining cards, in deck order, to the first zone of the role.
+    Rest { role: ZoneRole, face_up: bool },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WinRule {
+    /// Every card is in a zone of this role.
+    AllCardsIn(ZoneRole),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GameSpec {
+    pub id: GameId,
+    pub title: String,
+    /// Bumped whenever a rule change alters behaviour; old specs stay loadable.
+    pub rules_revision: u16,
+    /// Bumped whenever the shuffle changes.
+    pub shuffle_revision: u8,
+    pub decks: u8,
+    pub zones: Vec<ZoneSpec>,
+    pub deal: Vec<DealStep>,
+    pub rules: Vec<MoveRule>,
+    pub stock: Option<StockPolicy>,
+    /// Turn a face-down card face up when a move exposes it.
+    pub flip_exposed: bool,
+    pub win: WinRule,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpecError(pub String);
+
+impl fmt::Display for SpecError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "invalid game spec: {}", self.0)
+    }
+}
+impl std::error::Error for SpecError {}
+
+impl GameSpec {
+    pub fn deal_id(&self, seed: u64) -> DealId {
+        DealId {
+            game: self.id.clone(),
+            rules_revision: self.rules_revision,
+            shuffle_revision: self.shuffle_revision,
+            seed,
+        }
+    }
+
+    /// Zones of a role, in spec order.
+    pub fn zones_of(&self, role: ZoneRole) -> Vec<ZoneId> {
+        self.zones
+            .iter()
+            .enumerate()
+            .filter(|(_, z)| z.role == role)
+            .map(|(i, _)| ZoneId(i as u16))
+            .collect()
+    }
+
+    pub fn first_of(&self, role: ZoneRole) -> Option<ZoneId> {
+        self.zones_of(role).first().copied()
+    }
+
+    pub fn zone_by_name(&self, name: &str) -> Option<ZoneId> {
+        self.zones
+            .iter()
+            .position(|z| z.name == name)
+            .map(|i| ZoneId(i as u16))
+    }
+
+    /// Structural checks; run once when a spec is built or loaded.
+    pub fn validate(&self) -> Result<(), SpecError> {
+        let err = |m: &str| Err(SpecError(format!("{}: {m}", self.id)));
+        if self.decks == 0 {
+            return err("needs at least one deck");
+        }
+        for (i, z) in self.zones.iter().enumerate() {
+            if self.zones[..i].iter().any(|o| o.name == z.name) {
+                return err("duplicate zone name");
+            }
+        }
+        if let Some(policy) = self.stock {
+            if policy.draw == 0 {
+                return err("stock draw count must be positive");
+            }
+            if self.first_of(ZoneRole::Stock).is_none() || self.first_of(ZoneRole::Waste).is_none()
+            {
+                return err("a stock policy needs a stock zone and a waste zone");
+            }
+        }
+        for step in &self.deal {
+            let role = match step {
+                DealStep::Staircase(r) | DealStep::Rest { role: r, .. } => *r,
+            };
+            if self.first_of(role).is_none() {
+                return err("deal step names a role with no zone");
+            }
+        }
+        Ok(())
+    }
+}

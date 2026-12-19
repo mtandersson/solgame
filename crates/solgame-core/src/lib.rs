@@ -6,6 +6,7 @@
 //! drawing the first card. Redeals are unlimited. Reveals are automatic and
 //! undo together with the move that caused them.
 
+pub mod engine;
 mod finish;
 pub mod freecell;
 pub mod golf;
@@ -171,7 +172,7 @@ pub struct Game {
 }
 
 /// SplitMix64 for deterministic deals (not for security applications).
-struct DealRng(u64);
+pub(crate) struct DealRng(pub(crate) u64);
 impl DealRng {
     fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9e3779b97f4a7c15);
@@ -180,7 +181,7 @@ impl DealRng {
         x = (x ^ (x >> 27)).wrapping_mul(0x94d049bb133111eb);
         x ^ (x >> 31)
     }
-    fn below(&mut self, n: u64) -> usize {
+    pub(crate) fn below(&mut self, n: u64) -> usize {
         let threshold = n.wrapping_neg() % n;
         loop {
             let v = self.next();

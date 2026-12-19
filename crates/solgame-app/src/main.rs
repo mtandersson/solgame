@@ -6,6 +6,7 @@ mod catalog;
 mod deal_motion;
 mod foundation_motion;
 mod freecell_table;
+mod recent_games;
 mod shortcut_help;
 mod spider_table;
 mod table;
@@ -1342,7 +1343,18 @@ async fn main() {
     let mut confirm = None;
     let mut next_auto = 0.;
     let mut down: Option<(Spot, Vec2)> = None;
+    let mut last_played = None;
     loop {
+        let active_variant = if pyramid.is_some() {
+            CatalogVariant::Pyramid
+        } else if spider.is_some() {
+            CatalogVariant::SpiderOneSuit
+        } else if free.is_some() {
+            CatalogVariant::FreeCell
+        } else {
+            CatalogVariant::from_klondike(table.game.draw_profile())
+        };
+        recent_games::observe_launch(&mut last_played, active_variant);
         // A deal replaced after at least one move, unwon, is recorded as abandoned.
         let state = if let Some(active) = &pyramid {
             active.attempt_state()

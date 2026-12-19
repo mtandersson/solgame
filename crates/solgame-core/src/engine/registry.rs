@@ -5,8 +5,8 @@ use std::sync::{Arc, LazyLock};
 
 use super::{
     forty_thieves::{
-        copper_gate, forty_thieves, silk_road, switchback, COPPER_GATE, FORTY_THIEVES, SILK_ROAD,
-        SWITCHBACK,
+        copper_gate, forty_thieves, moon_ladder, silk_road, switchback, COPPER_GATE, FORTY_THIEVES,
+        MOON_LADDER, SILK_ROAD, SWITCHBACK,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -103,7 +103,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 22] = [
+const DEFINITIONS: [Definition; 23] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -574,6 +574,30 @@ const DEFINITIONS: [Definition; 22] = [
         },
     },
     Definition {
+        id: MOON_LADDER,
+        factory: moon_ladder,
+        metadata: Metadata {
+            name: "Moon Ladder",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build up by matching colour. Move ordered runs.",
+                layout: "Deal across ten columns (5, 4, 3, 2, 2, 3, 4, 5, 6, 6 cards). Expose up to 2 per column.",
+                stock: "Draw 2 at a time from 64 cards. One redeal.",
+                tip: "Reserve an Ace for the first space. Reveal the deepest stacks early.",
+                objective: "Build eight suited foundations from King down to Ace.",
+                moves: &[
+                    "Build up by matching colour.",
+                    "Move ordered runs. Aces lead into spaces.",
+                    "Draw 2 at a time from 64 cards. One redeal.",
+                    "Build foundations by suit from King down to Ace.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["two decks", "by matching colour", "runs", "draw 2"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
         id: SWITCHBACK,
         factory: switchback,
         metadata: Metadata {
@@ -586,17 +610,17 @@ const DEFINITIONS: [Definition; 22] = [
                 tip: "Use a higher card as a bridge to uncover a lower one.",
                 objective: "Build eight suited foundations from Ace up to King.",
                 moves: &[
-"Build up or down by alternating colour.",
-"Move single cards. Any card can lead into a space.",
-"Draw 1 at a time from 64 cards. No redeals.",
-"Build foundations by suit from Ace up to King.",
-],
-},
-difficulty: Difficulty::Hard,
-tags: &["two decks", "by alternating colour", "single card", "draw 1"],
-navigation: Navigation::Piles,
-},
-},
+                    "Build up or down by alternating colour.",
+                    "Move single cards. Any card can lead into a space.",
+                    "Draw 1 at a time from 64 cards. No redeals.",
+                    "Build foundations by suit from Ace up to King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["two decks", "by alternating colour", "single card", "draw 1"],
+            navigation: Navigation::Piles,
+        },
+    },
     Definition {
         id: SILK_ROAD,
         factory: silk_road,
@@ -610,17 +634,17 @@ navigation: Navigation::Piles,
                 tip: "Save a space to separate two runs of different suits.",
                 objective: "Build eight suited foundations from Ace up to King.",
                 moves: &[
-"Build down in suit.",
-"Move ordered runs. Any card can lead into a space.",
-"Draw 1 at a time from 64 cards. No redeals.",
-"Build foundations by suit from Ace up to King.",
-],
-},
-difficulty: Difficulty::Hard,
-tags: &["two decks", "in suit", "runs", "draw 1"],
-navigation: Navigation::Piles,
-},
-},
+                    "Build down in suit.",
+                    "Move ordered runs. Any card can lead into a space.",
+                    "Draw 1 at a time from 64 cards. No redeals.",
+                    "Build foundations by suit from Ace up to King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["two decks", "in suit", "runs", "draw 1"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -724,6 +748,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "moon-ladder",
                 "switchback",
                 "silk-road",
             ]
@@ -775,6 +800,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            moon_ladder(),
             switchback(),
             silk_road(),
         ];

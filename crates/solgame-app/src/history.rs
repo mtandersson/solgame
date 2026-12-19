@@ -91,6 +91,7 @@ pub enum Variant {
     Spiderette,
     FortyThieves,
     CopperGate,
+    MoonLadder,
     Switchback,
     SilkRoad,
 }
@@ -109,6 +110,7 @@ impl Variant {
         Some(match id {
             solgame_core::engine::forty_thieves::FORTY_THIEVES => Self::FortyThieves,
             solgame_core::engine::forty_thieves::COPPER_GATE => Self::CopperGate,
+            solgame_core::engine::forty_thieves::MOON_LADDER => Self::MoonLadder,
             solgame_core::engine::forty_thieves::SWITCHBACK => Self::Switchback,
             solgame_core::engine::forty_thieves::SILK_ROAD => Self::SilkRoad,
             KLONDIKE_DRAW1 | VEGAS_DRAW1 => Self::KlondikeDrawOne,
@@ -127,7 +129,7 @@ impl Variant {
         })
     }
 
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
@@ -147,6 +149,7 @@ impl Variant {
         Self::Spiderette,
         Self::FortyThieves,
         Self::CopperGate,
+        Self::MoonLadder,
         Self::Switchback,
         Self::SilkRoad,
     ];
@@ -170,6 +173,7 @@ impl Variant {
             Self::Spiderette => "Spiderette",
             Self::FortyThieves => "Forty Thieves",
             Self::CopperGate => "Copper Gate",
+            Self::MoonLadder => "Moon Ladder",
             Self::Switchback => "Switchback",
             Self::SilkRoad => "Silk Road",
             Self::PyramidSinglePass => "Pyramid",
@@ -706,6 +710,7 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::Spiderette => "spiderette",
         Variant::FortyThieves => "forty-thieves",
         Variant::CopperGate => "copper-gate",
+        Variant::MoonLadder => "moon-ladder",
         Variant::Switchback => "switchback",
         Variant::SilkRoad => "silk-road",
         Variant::PyramidSinglePass => "pyramid-1",
@@ -773,6 +778,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("spiderette") => Variant::Spiderette,
         Some("forty-thieves") => Variant::FortyThieves,
         Some("copper-gate") => Variant::CopperGate,
+        Some("moon-ladder") => Variant::MoonLadder,
         Some("switchback") => Variant::Switchback,
         Some("silk-road") => Variant::SilkRoad,
         Some("pyramid-1") => Variant::PyramidSinglePass,

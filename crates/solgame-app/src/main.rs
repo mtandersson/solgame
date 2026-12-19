@@ -36,7 +36,7 @@ use appearance::Appearance;
 use appearance_panel::{FacePicker, FacePickerAction, Panel};
 use art::{
     board_band, board_face, card_back_themed, centered, draw_flights, face_band, face_themed,
-    frame, pip, plate, rgb, words, BackTheme,
+    focus_frame, frame, pip, plate, rgb, words, BackTheme,
 };
 use catalog::{Catalog, CatalogAction};
 use deal_motion::{DealMotion, DealPointer, Dealt};
@@ -254,7 +254,7 @@ fn outline(table: &Table, s: Spot, r: Rect, keys: bool) {
     if table.selected == Some(s) {
         frame(r, rgb(0xffc967));
     } else if keys && s == table.focus {
-        frame(r, rgb(0xa6e7dc));
+        focus_frame(r, rgb(0xa6e7dc));
     }
 }
 fn empty(r: Rect, caption: Option<&str>) {
@@ -639,7 +639,7 @@ fn free_outline(table: &FreeTable, spot: FreeSpot, rect: Rect, keys: bool) {
     if table.selected == Some(spot) {
         frame(rect, rgb(0xffc967));
     } else if keys && table.focus == spot {
-        frame(rect, rgb(0xa6e7dc));
+        focus_frame(rect, rgb(0xa6e7dc));
     }
 }
 fn freecell_cell_rank(
@@ -881,7 +881,7 @@ fn spider_outline(table: &SpiderTable, spot: SpiderSpot, rect: Rect, keys: bool)
     if table.selected == Some(spot) {
         frame(rect, rgb(0xffc967));
     } else if keys && table.focus == spot {
-        frame(rect, rgb(0xa6e7dc));
+        focus_frame(rect, rgb(0xa6e7dc));
     }
 }
 fn spider_stock_rect(table: &SpiderTable) -> Rect {
@@ -1416,17 +1416,21 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                 face_themed(*r, card.card, look.face);
             }
         }
-        for spot in [active.selected, keys.then_some(active.focus)]
+        for (spot, selected) in [(active.selected, true), (keys.then_some(active.focus), false)]
             .into_iter()
-            .flatten()
-            .filter(|s| s.zone == z.id)
+            .filter_map(|(spot, selected)| spot.map(|spot| (spot, selected)))
+            .filter(|(s, _)| s.zone == z.id)
         {
             let r = if role == ZoneRole::Tableau {
                 spots.get(spot.index).copied().unwrap_or(slot)
             } else {
                 slot
             };
-            frame(r, rgb(0xa6e7dc));
+            if selected {
+                frame(r, rgb(0xffc967));
+            } else if active.selected != Some(spot) {
+                focus_frame(r, rgb(0xa6e7dc));
+            }
         }
     }
     chrome::message(if confirm.is_some() {
@@ -1625,7 +1629,11 @@ fn render_pyramid(
                 .selection()
                 .is_some_and(|source| tile.spot == PyramidSpot::Card(source));
             if selected || (keys && active.focus() == Some(tile.spot)) {
-                frame(tile.rect, rgb(if selected { 0xffc967 } else { 0xa6e7dc }));
+                if selected {
+                    frame(tile.rect, rgb(0xffc967));
+                } else {
+                    focus_frame(tile.rect, rgb(0xa6e7dc));
+                }
             }
         }
     }

@@ -1292,6 +1292,7 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
 
 #[macroquad::main(settings)]
 async fn main() {
+    art::load_fonts();
     let mut table = Table::new(start_seed());
     let mut free = None::<FreeTable>;
     let mut spider = None::<SpiderTable>;

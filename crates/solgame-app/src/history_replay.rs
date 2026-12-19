@@ -1,9 +1,9 @@
 use macroquad::prelude::{Rect, Vec2};
 use solgame_app::{
-    history::{AttemptId, Deal, RecordedScore, Variant, Win},
+    history::{AttemptId, Deal, RecordedScore, Win},
     resume::Profile,
 };
-use solgame_core::{scoring::Mode as ScoringMode, DrawProfile};
+use solgame_core::scoring::Mode as ScoringMode;
 
 pub const BUTTON: Rect = Rect::new(495., 528., 200., 35.);
 
@@ -16,26 +16,10 @@ pub fn row_at(wins: &[Win], mouse: Vec2) -> Option<usize> {
 }
 
 pub fn replay_profile(deal: Deal) -> Option<Profile> {
-    let profile = match deal.variant {
-        Variant::KlondikeDrawOne => Profile::Klondike(DrawProfile::One),
-        Variant::KlondikeDrawThree => Profile::Klondike(DrawProfile::Three),
-        Variant::FreeCell => Profile::FreeCell,
-        Variant::SpiderOne => Profile::SpiderOne,
-        Variant::SpiderTwo => Profile::SpiderTwo,
-        Variant::SpiderFour => Profile::SpiderFour,
-        Variant::Thoughtful => Profile::Thoughtful,
-        Variant::Whitehead => Profile::Whitehead,
-        Variant::Easthaven => Profile::Easthaven,
-        Variant::Yukon => Profile::Yukon,
-        Variant::Russian => Profile::Russian,
-        Variant::Bakers => Profile::Bakers,
-        Variant::EightOff => Profile::EightOff,
-        Variant::Seahaven => Profile::Seahaven,
-        Variant::Spiderette => Profile::Spiderette,
-        Variant::FortyThieves => Profile::FortyThieves,
-        Variant::PyramidSinglePass => Profile::PyramidSinglePass,
-        Variant::GolfNonWrapping => Profile::GolfNonWrapping,
-    };
+    let profile = crate::variant::VARIANTS
+        .into_iter()
+        .find(|v| v.history_variant() == deal.variant)?
+        .checkpoint_profile()?;
     (profile.shuffle_version() == deal.shuffle_version).then_some(profile)
 }
 
@@ -94,7 +78,8 @@ impl Selection {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solgame_app::history::Attempt;
+    use solgame_app::history::{Attempt, Variant};
+    use solgame_core::DrawProfile;
 
     fn win(variant: Variant, seed: u64) -> Win {
         Attempt::start(Deal {
@@ -181,4 +166,72 @@ fn page_navigation_reaches_every_win() {
     assert_eq!(selection.index(), 18);
     selection.page(19, false);
     assert_eq!(selection.start(), 8);
+}
+
+#[test]
+fn every_catalog_game_resumes_exactly_and_replays_with_a_fresh_attempt() -> std::io::Result<()> {
+    use crate::{
+        active_attempt_state, current_save, launch_deal, live_rules, PreparedCheckpoint, Table,
+    };
+    use solgame_app::{
+        history::{Attempt, History},
+        resume::Store,
+    };
+    use solgame_core::engine::Game as _;
+    let dir = std::env::temp_dir().join(format!("solgame-library-replay-{}", std::process::id()));
+    let history = Ok(History::new(dir.join("history")));
+    let store = Store::new(dir.join("manual"));
+    let mut table = Table::new(0);
+    let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+    for game in crate::variant::VARIANTS {
+        let profile = game.checkpoint_profile().unwrap();
+        launch_deal(
+            &mut table,
+            &mut free,
+            &mut spider,
+            &mut pyramid,
+            &mut golf,
+            profile,
+            5,
+        );
+        let opening = live_rules(&table, &free, &spider, &pyramid, &golf).clone();
+        assert_eq!(opening.spec().id, game.spec().id);
+        let mut snapshot = current_save(&table, &free, &spider, &pyramid, &golf).unwrap();
+        snapshot.actions.push(opening.legal_actions()[0]);
+        snapshot.elapsed_ms = 42_000;
+        store.save_generic(&snapshot)?;
+        let saved = PreparedCheckpoint::load(&store, &history, false).unwrap();
+        saved.install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+        let restored = live_rules(&table, &free, &spider, &pyramid, &golf);
+        assert_eq!(restored, &snapshot.replay().unwrap(), "{game:?}");
+        let resumed = current_save(&table, &free, &spider, &pyramid, &golf).unwrap();
+        assert_eq!(resumed.attempt, snapshot.attempt);
+        assert_eq!(resumed.actions, snapshot.actions);
+        assert!(resumed.elapsed_ms >= snapshot.elapsed_ms);
+        let (old_id, progress) = active_attempt_state(&table, &free, &spider, &pyramid, &golf);
+        let deal = progress.unwrap().deal;
+        assert_eq!(deal.variant, game.history_variant());
+        let win = Attempt::start(deal).won(70);
+        let records = history.as_ref().unwrap();
+        assert!(records.record(win)?);
+        let replay = replay_profile(win.deal).unwrap();
+        launch_deal(
+            &mut table,
+            &mut free,
+            &mut spider,
+            &mut pyramid,
+            &mut golf,
+            replay,
+            win.deal.seed,
+        );
+        assert_eq!(
+            live_rules(&table, &free, &spider, &pyramid, &golf),
+            &opening
+        );
+        let (fresh, _) = active_attempt_state(&table, &free, &spider, &pyramid, &golf);
+        assert_ne!(fresh, old_id);
+        assert_ne!(fresh, win.attempt);
+        assert_eq!(records.get(win.attempt)?, Some(win));
+    }
+    std::fs::remove_dir_all(dir)
 }

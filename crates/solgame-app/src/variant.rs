@@ -37,11 +37,12 @@ pub enum Variant {
     Spiderette,
     FortyThieves,
     CopperGate,
+    MoonLadder,
     Switchback,
     SilkRoad,
 }
 
-pub const VARIANTS: [Variant; 21] = [
+pub const VARIANTS: [Variant; 22] = [
     Variant::DrawOne,
     Variant::DrawThree,
     Variant::FreeCell,
@@ -61,6 +62,7 @@ pub const VARIANTS: [Variant; 21] = [
     Variant::Spiderette,
     Variant::FortyThieves,
     Variant::CopperGate,
+    Variant::MoonLadder,
     Variant::Switchback,
     Variant::SilkRoad,
 ];
@@ -87,6 +89,7 @@ impl Variant {
             Self::Spiderette => SPIDERETTE,
             Self::FortyThieves => solgame_core::engine::forty_thieves::FORTY_THIEVES,
             Self::CopperGate => solgame_core::engine::forty_thieves::COPPER_GATE,
+            Self::MoonLadder => solgame_core::engine::forty_thieves::MOON_LADDER,
             Self::Switchback => solgame_core::engine::forty_thieves::SWITCHBACK,
             Self::SilkRoad => solgame_core::engine::forty_thieves::SILK_ROAD,
         }
@@ -131,6 +134,7 @@ impl Variant {
             Self::Spiderette => "spiderette",
             Self::FortyThieves => "forty-thieves",
             Self::CopperGate => "copper-gate",
+            Self::MoonLadder => "moon-ladder",
             Self::Switchback => "switchback",
             Self::SilkRoad => "silk-road",
             Self::Pyramid => "pyramid",
@@ -157,6 +161,7 @@ impl Variant {
             Self::Spiderette => Some(Profile::Spiderette),
             Self::FortyThieves => Some(Profile::FortyThieves),
             Self::CopperGate => Some(Profile::CopperGate),
+            Self::MoonLadder => Some(Profile::MoonLadder),
             Self::Switchback => Some(Profile::Switchback),
             Self::SilkRoad => Some(Profile::SilkRoad),
             Self::Pyramid => Some(Profile::PyramidSinglePass),
@@ -186,6 +191,7 @@ impl Variant {
             Self::Spiderette => Native::Spiderette,
             Self::FortyThieves => Native::FortyThieves,
             Self::CopperGate => Native::CopperGate,
+            Self::MoonLadder => Native::MoonLadder,
             Self::Switchback => Native::Switchback,
             Self::SilkRoad => Native::SilkRoad,
         }
@@ -258,6 +264,7 @@ mod tests {
             ("spiderette", "Spiderette", Navigation::Piles),
             ("forty-thieves", "Forty Thieves", Navigation::Piles),
             ("copper-gate", "Copper Gate", Navigation::Piles),
+            ("moon-ladder", "Moon Ladder", Navigation::Piles),
             ("switchback", "Switchback", Navigation::Piles),
             ("silk-road", "Silk Road", Navigation::Piles),
         ];
@@ -291,6 +298,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "moon-ladder",
                 "switchback",
                 "silk-road",
             ]
@@ -317,6 +325,7 @@ mod tests {
                 Some(Profile::Spiderette),
                 Some(Profile::FortyThieves),
                 Some(Profile::CopperGate),
+                Some(Profile::MoonLadder),
                 Some(Profile::Switchback),
                 Some(Profile::SilkRoad),
             ]

@@ -207,3 +207,25 @@ pub fn switchback() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const MOON_LADDER: &str = "moon-ladder";
+pub fn moon_ladder() -> Arc<GameSpec> {
+    build_table(
+        MOON_LADDER,
+        "Moon Ladder",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [5, 4, 3, 2, 2, 3, 4, 5, 6, 6],
+            visible: 2,
+            draw: 2,
+            redeals: 1,
+            reverse: true,
+        },
+    )
+}

@@ -17,6 +17,7 @@ mod table_theme;
 mod variant;
 mod victory;
 mod viewport;
+mod window_size;
 
 use appearance::Appearance;
 use appearance_panel::Panel;
@@ -1393,10 +1394,11 @@ fn board_enabled(confirm: Option<Action>, celebration_active: bool) -> bool {
 }
 
 fn settings() -> Conf {
+    let (window_width, window_height) = window_size::initial_size();
     Conf {
         window_title: "Solgame".to_owned(),
-        window_width: 1000,
-        window_height: 685,
+        window_width,
+        window_height,
         window_resizable: true,
         high_dpi: true,
         ..Default::default()

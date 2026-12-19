@@ -459,3 +459,16 @@ fn redwood_trail_opening_and_replay() {
         |a, b| a.rank.value() + 1 == b.rank.value() && a.suit.is_red() == b.suit.is_red(),
     );
 }
+
+#[test]
+fn north_wind_opening_and_replay() {
+    check_cells("north-wind", 4);
+    check_table(
+        "north-wind",
+        [6, 5, 4, 3, 2, 1, 1, 2, 3, 4],
+        3,
+        2,
+        2,
+        |a, b| a.rank.value() == b.rank.value() + 1 && a.suit.is_red() != b.suit.is_red(),
+    );
+}

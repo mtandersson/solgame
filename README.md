@@ -325,6 +325,11 @@ Holding cells: 2. Build four suited foundations from King down to Ace.
 Build down by matching colour. Move single cards. Empty columns stay closed. Draw 2 at a time from 24 cards. Two redeals.
 Holding cells: 3. Build four suited foundations from Ace up to King.
 
+### North Wind
+
+Build up by alternating colour. Move single cards. Any card can lead into a space. Draw 2 at a time from 21 cards. One redeal.
+Holding cells: 4. Build four suited foundations from King down to Ace.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

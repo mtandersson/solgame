@@ -655,7 +655,7 @@ impl Store {
         if klondike_game_id(checkpoint.profile).is_some() {
             return legacy_klondike_to_generic(&checkpoint).map(|s| Some(Saved::Generic(s)));
         }
-        Ok(Some(Saved::Legacy(checkpoint, resumed)))
+        Ok(Some(Saved::Legacy(checkpoint, Box::new(resumed))))
     }
 
     /// Cooperating writers serialize with an exclusive sibling lock. A stale
@@ -672,7 +672,11 @@ impl Store {
         // Refuse anything the registry cannot replay, as the legacy writer does.
         save.replay()
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-        let label: String = save.attempt.iter().map(|b| format!("{b:02x}")).collect();
+        use std::fmt::Write as _;
+        let mut label = String::with_capacity(save.attempt.len() * 2);
+        for b in &save.attempt {
+            write!(&mut label, "{b:02x}").expect("writing to a String cannot fail");
+        }
         self.write_atomic(&bytes, &label)
     }
 
@@ -716,7 +720,7 @@ impl Store {
 /// What a checkpoint file holds.
 #[derive(Debug)]
 pub enum Saved {
-    Legacy(Checkpoint, Resumed),
+    Legacy(Checkpoint, Box<Resumed>),
     Generic(SaveGame),
 }
 

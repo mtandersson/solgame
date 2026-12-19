@@ -174,17 +174,41 @@ fn tableau_card(
 
 const FREE_LAYOUT: solgame_app::board::BoardLayout = solgame_app::board::BoardLayout::FREECELL;
 const MODE_RECT: Rect = Rect::new(30., 5., 147., 19.);
-fn mode_button() {
+const HISTORY_RECT: Rect = Rect::new(322., 5., 118., 19.);
+const HISTORY_CLOSE: Rect = Rect::new(707., 528., 102., 35.);
+
+fn shortcut_button(rect: Rect, label: &str, size: f32, mouse: Vec2) {
+    plate(
+        rect,
+        3.,
+        rgb(if rect.contains(mouse) {
+            0x426c5c
+        } else {
+            0x224b3f
+        }),
+    );
     centered(
-        "Change game (F9)",
-        MODE_RECT.x + MODE_RECT.w / 2.,
-        19.,
-        16.,
+        label,
+        rect.x + rect.w / 2.,
+        rect.y + rect.h / 2. + size * 0.28,
+        size,
         rgb(0xf0cd91),
     );
-    let r = catalog::BUTTON;
-    plate(r, 3., rgb(0x224b3f));
-    centered("Games (F10)", r.x + r.w / 2., 19., 16., rgb(0xf0cd91));
+}
+
+fn mode_button() {
+    // All variants share the same top strip and logical viewport.
+    let (x, y) = mouse_position();
+    let scale = (screen_width() / W).min(screen_height() / H).max(0.01);
+    let offset = (vec2(screen_width(), screen_height()) / scale - vec2(W, H)) / 2.;
+    let mouse = vec2(x, y) / scale - offset;
+    shortcut_button(MODE_RECT, "Change game (F9)", 16., mouse);
+    shortcut_button(catalog::BUTTON, "Games (F10)", 16., mouse);
+    shortcut_button(HISTORY_RECT, "History (F5)", 16., mouse);
+}
+
+fn shortcut(pressed: bool, filtered_click: bool, mouse: Vec2, rect: Rect) -> bool {
+    pressed || (filtered_click && rect.contains(mouse))
 }
 fn free_hit(table: &FreeTable, point: Vec2) -> Option<FreeSpot> {
     FREE_LAYOUT
@@ -689,7 +713,7 @@ fn render(
     words(msg, 30., 651., 21., rgb(0xf0cd91));
     words("Tab/arrows: navigate    Enter: move    D: draw    Q: foundation    F5: history    F6: rules    F7: auto    F8: finish    U: undo    Esc: stop",30.,674.,17.,rgb(0xc3d4c2));
 }
-fn render_history(recent: &Result<Vec<Win>, String>) {
+fn render_history(recent: &Result<Vec<Win>, String>, mouse: Vec2) {
     draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
     plate(Rect::new(152., 94., 696., 492.), 12., rgb(0x15382f));
     words("Recent wins", 183., 148., 36., rgb(0xf0cd91));
@@ -747,6 +771,7 @@ fn render_history(recent: &Result<Vec<Win>, String>) {
             );
         }
     }
+    shortcut_button(HISTORY_CLOSE, "Close", 20., mouse);
     words(
         "F5 or Esc: return to the deal",
         184.,
@@ -1139,8 +1164,12 @@ async fn main() {
         if get_last_key_pressed().is_some() || left_pressed {
             checkpoint_status = None;
         }
-        let catalog_key =
-            is_key_pressed(KeyCode::F10) || (left_pressed && catalog::BUTTON.contains(mouse));
+        let catalog_key = shortcut(
+            is_key_pressed(KeyCode::F10),
+            left_pressed,
+            mouse,
+            catalog::BUTTON,
+        );
         if let Some(picker) = &mut catalog {
             match picker.input(mouse, left_pressed) {
                 CatalogAction::Close => {
@@ -1277,7 +1306,16 @@ async fn main() {
             next_frame().await;
             continue;
         }
-        let history_key = is_key_pressed(KeyCode::F5);
+        let history_key = shortcut(
+            is_key_pressed(KeyCode::F5),
+            left_pressed,
+            mouse,
+            if recent.is_some() {
+                HISTORY_CLOSE
+            } else {
+                HISTORY_RECT
+            },
+        );
         let escape = is_key_pressed(KeyCode::Escape);
         if recent.is_some() || (history_key && !escape && confirm.is_none() && !victory.active()) {
             down = None;
@@ -1312,7 +1350,7 @@ async fn main() {
                 );
             }
             if let Some(loaded) = &recent {
-                render_history(loaded);
+                render_history(loaded, mouse);
             }
             next_frame().await;
             continue;
@@ -1680,5 +1718,33 @@ mod tests {
         assert!(!board_enabled(None, true));
         assert!(!board_enabled(Some(Action::Restart), false));
         assert!(!board_enabled(Some(Action::Restart), true));
+    }
+}
+
+#[cfg(test)]
+mod shortcut_tests {
+    use super::*;
+    #[test]
+    fn header_targets_never_overlap_toolbar_or_each_other() {
+        let header = [MODE_RECT, catalog::BUTTON, HISTORY_RECT];
+        for (index, rect) in header.iter().enumerate() {
+            assert!(rect.y + rect.h < button_rect(0., 1.).y);
+            assert!(rect.x + rect.w < W);
+            for other in header.iter().skip(index + 1) {
+                assert!(rect.x + rect.w < other.x);
+            }
+        }
+    }
+
+    #[test]
+    fn key_and_filtered_mouse_share_route_and_modal_close_only() {
+        let center = |r: Rect| vec2(r.x + r.w / 2., r.y + r.h / 2.);
+        for rect in [catalog::BUTTON, HISTORY_RECT, HISTORY_CLOSE] {
+            assert!(shortcut(true, false, Vec2::ZERO, rect));
+            assert!(shortcut(false, true, center(rect), rect));
+            assert!(!shortcut(false, false, center(rect), rect));
+        }
+        assert!(!shortcut(false, true, center(HISTORY_RECT), HISTORY_CLOSE));
+        assert!(!shortcut(false, true, center(HISTORY_CLOSE), HISTORY_RECT));
     }
 }

@@ -94,3 +94,32 @@ mod tests {
         }
     }
 }
+
+#[test]
+fn klondike_slots_align_with_tableau_across_window_shapes() {
+    use solgame_app::board::{BoardLayout, Zone};
+    use solgame_core::Suit;
+    let board = BoardLayout::KLONDIKE;
+    for screen in [vec2(1920., 1080.), vec2(1280., 800.), vec2(800., 550.)] {
+        let v = Viewport::new(screen, vec2(crate::W, crate::H));
+        let stock = board.slot(Zone::Stock).unwrap();
+        let waste = board.slot(Zone::Waste).unwrap();
+        let fraction = stock.w * v.scale / screen.x;
+        assert!((0.095..=0.118).contains(&fraction));
+        let gutter = (waste.x - stock.right()) / stock.w;
+        assert!((0.17..=0.49).contains(&gutter));
+        for (zone, col) in [(Zone::Stock, 0), (Zone::Waste, 1)].into_iter().chain(
+            Suit::ALL
+                .into_iter()
+                .enumerate()
+                .map(|(i, s)| (Zone::Foundation(s), i + 3)),
+        ) {
+            let slot = board.slot(zone).unwrap();
+            let below = board.slot(Zone::Column(col)).unwrap();
+            assert_eq!(slot.x, below.x);
+            assert!(slot.bottom() < below.y);
+            assert!(visible().contains(slot.center()));
+        }
+    }
+    Viewport::new(vec2(crate::W, crate::H), vec2(crate::W, crate::H));
+}

@@ -1047,3 +1047,28 @@ pub fn echo_chamber() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const GARDEN_MAZE: &str = "garden-maze";
+pub fn garden_maze() -> Arc<GameSpec> {
+    refill_table(
+        GARDEN_MAZE,
+        "Garden Maze",
+        TableRules {
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Any,
+                suit: SuitRule::Any,
+            },
+            cells: 2,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::None,
+            heights: [3, 3, 1, 1, 3, 3, 1, 1, 3, 3],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 3,
+                redeals: 0,
+            },
+            reverse: true,
+        },
+    )
+}

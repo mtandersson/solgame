@@ -258,3 +258,15 @@ fn moon_ladder_opening_and_replay() {
         |a, b| a.rank.value() == b.rank.value() + 1 && a.suit.is_red() == b.suit.is_red(),
     );
 }
+
+#[test]
+fn painted_steps_opening_and_replay() {
+    check_table(
+        "painted-steps",
+        [1, 2, 3, 4, 5, 6, 7, 6, 5, 4],
+        2,
+        3,
+        3,
+        |a, b| a.rank.value() + 1 == b.rank.value() && a.suit.is_red() == b.suit.is_red(),
+    );
+}

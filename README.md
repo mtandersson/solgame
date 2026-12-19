@@ -255,6 +255,11 @@ Build eight suited foundations from Ace up to King.
 Build up by matching colour. Move ordered runs. Aces lead into spaces. Draw 2 at a time from 64 cards. One redeal.
 Build eight suited foundations from King down to Ace.
 
+### Painted Steps
+
+Build down by matching colour. Move ordered runs. Any card can lead into a space. Draw 3 at a time from 61 cards. Two redeals.
+Build eight suited foundations from Ace up to King.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

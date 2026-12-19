@@ -21,11 +21,6 @@ pub struct AttemptId {
 }
 
 impl AttemptId {
-    /// A native attempt can exist without recording a history row.
-    pub fn fresh() -> Self {
-        Self::new()
-    }
-
     pub(crate) fn new() -> Self {
         Self {
             nanos: SystemTime::now()
@@ -61,6 +56,7 @@ pub enum Variant {
     KlondikeDrawThree,
     FreeCell,
     SpiderOne,
+    PyramidSinglePass,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -257,6 +253,7 @@ fn encode(win: Win) -> String {
         Variant::KlondikeDrawThree => "klondike-3",
         Variant::FreeCell => "freecell",
         Variant::SpiderOne => "spider-1",
+        Variant::PyramidSinglePass => "pyramid-1",
     };
     format!(
         "SOLGAME-WIN-1\n{}\n{variant}\n{}\n{}\n{}\n{}\n",
@@ -287,6 +284,7 @@ fn decode(id: AttemptId, bytes: &[u8]) -> io::Result<Win> {
         Some("klondike-3") => Variant::KlondikeDrawThree,
         Some("freecell") => Variant::FreeCell,
         Some("spider-1") => Variant::SpiderOne,
+        Some("pyramid-1") => Variant::PyramidSinglePass,
         _ => return Err(bad_record()),
     };
     fn number<T: std::str::FromStr>(lines: &mut std::str::Lines<'_>) -> io::Result<T> {

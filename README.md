@@ -87,7 +87,7 @@ Keyboard shortcuts work immediately. Resuming a checkpoint shows the saved
 board directly. Use `--reduced-motion` to skip deal and win animations.
 
 **F5** shows recent locally recorded wins from both Klondike modes, FreeCell,
-and one-suit Spider. Undoing and winning again keeps the first result for the
+one-suit Spider, and Pyramid. Undoing and winning again keeps the first result for the
 same attempt; replay starts a distinct attempt.
 
 In Klondike, a brief outline confirms a card reaching a foundation, including

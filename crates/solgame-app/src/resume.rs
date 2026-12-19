@@ -86,6 +86,7 @@ pub struct Checkpoint {
 pub enum HistoryProfile {
     FreeCell,
     SpiderOne,
+    PyramidSinglePass,
 }
 
 impl From<HistoryProfile> for Profile {
@@ -93,6 +94,7 @@ impl From<HistoryProfile> for Profile {
         match profile {
             HistoryProfile::FreeCell => Self::FreeCell,
             HistoryProfile::SpiderOne => Self::SpiderOne,
+            HistoryProfile::PyramidSinglePass => Self::PyramidSinglePass,
         }
     }
 }
@@ -111,6 +113,7 @@ impl Timeline {
         let variant = match profile {
             HistoryProfile::FreeCell => Variant::FreeCell,
             HistoryProfile::SpiderOne => Variant::SpiderOne,
+            HistoryProfile::PyramidSinglePass => Variant::PyramidSinglePass,
         };
         Deal {
             variant,

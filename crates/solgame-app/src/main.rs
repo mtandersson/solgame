@@ -744,6 +744,7 @@ fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, lo
     let offset = (vec2(screen_width(), screen_height()) / scale - vec2(W, H)) / 2.;
     let mouse = vec2(x, y) / scale - offset;
     shortcut_button(catalog::BUTTON, "Games (F10)", 16., mouse);
+    shortcut_button(HISTORY_RECT, "History (F5)", 16., mouse);
     shortcut_button(HELP_RECT, "Shortcuts (F1)", 16., mouse);
     words(
         &format!("Deal {}", active.game().seed()),
@@ -874,6 +875,7 @@ fn render_history(recent: &Result<Vec<Win>, String>, mouse: Vec2) {
                     Variant::KlondikeDrawThree => "Klondike · Draw three",
                     Variant::FreeCell => "FreeCell",
                     Variant::SpiderOne => "Spider · One suit",
+                    Variant::PyramidSinglePass => "Pyramid",
                 };
                 let seconds = win.elapsed_ms / 1000;
                 words(name, 184., y, 18., rgb(0xfbf5e4));
@@ -1304,28 +1306,21 @@ async fn main() {
                                     .load()
                                     .map_err(|e| e.to_string())?
                                     .ok_or("No local checkpoint found")?;
-                                if !matches!(&restored, Resumed::Pyramid(_)) {
-                                    if unrecorded_win {
-                                        return Err(
-                                            "A win could not be recorded this session".into()
-                                        );
-                                    }
-                                    let history = history.as_ref().map_err(ToString::to_string)?;
-                                    if history
-                                        .get(checkpoint.attempt)
-                                        .map_err(|e| e.to_string())?
-                                        .is_some()
-                                    {
-                                        return Err(
-                                            "This saved attempt already won; start a fresh deal"
-                                                .into(),
-                                        );
-                                    }
+                                if unrecorded_win {
+                                    return Err("A win could not be recorded this session".into());
+                                }
+                                let history = history.as_ref().map_err(ToString::to_string)?;
+                                if history
+                                    .get(checkpoint.attempt)
+                                    .map_err(|e| e.to_string())?
+                                    .is_some()
+                                {
+                                    return Err(
+                                        "This saved attempt already won; start a fresh deal".into(),
+                                    );
                                 }
                                 match restored {
                                     Resumed::Klondike(game) => {
-                                        let history =
-                                            history.as_ref().map_err(ToString::to_string)?;
                                         table = Table::from_checkpoint(checkpoint, game, history)
                                             .map_err(|e| e.to_string())?;
                                         free = None;
@@ -1350,8 +1345,10 @@ async fn main() {
                                     }
                                     Resumed::Pyramid(game) => {
                                         pyramid = Some(
-                                            PyramidTable::from_checkpoint(checkpoint, game)
-                                                .map_err(|e| e.to_string())?,
+                                            PyramidTable::from_checkpoint(
+                                                checkpoint, game, history,
+                                            )
+                                            .map_err(|e| e.to_string())?,
                                         );
                                         free = None;
                                         spider = None;
@@ -1491,6 +1488,57 @@ async fn main() {
             next_frame().await;
             continue;
         }
+        let history_key = shortcut(
+            is_key_pressed(KeyCode::F5),
+            left_pressed,
+            mouse,
+            if recent.is_some() {
+                HISTORY_CLOSE
+            } else {
+                HISTORY_RECT
+            },
+        );
+        let escape = is_key_pressed(KeyCode::Escape);
+        if recent.is_some() || (history_key && !escape && confirm.is_none() && !victory.active()) {
+            down = None;
+            free_down = None;
+            spider_down = None;
+            if recent.is_some() && (history_key || escape) {
+                recent = None;
+                next_auto = get_time() + 0.22;
+            } else if recent.is_none() {
+                let loaded = history
+                    .as_ref()
+                    .map_err(ToString::to_string)
+                    .and_then(|store| store.recent().map_err(|error| error.to_string()));
+                if let Err(error) = &loaded {
+                    eprintln!("Could not read local game history: {error}");
+                }
+                recent = Some(loaded);
+            }
+            if let Some(active) = &pyramid {
+                render_pyramid(active, keys, confirm, look);
+            } else if let Some(active) = &spider {
+                render_spider(active, keys, confirm, false, look, DealMotion::default());
+            } else if let Some(active) = &free {
+                render_free(active, keys, confirm, false, look, DealMotion::default());
+            } else {
+                render(
+                    &table,
+                    keys,
+                    confirm,
+                    mouse,
+                    look,
+                    &victory,
+                    DealMotion::default(),
+                );
+            }
+            if let Some(loaded) = &recent {
+                render_history(loaded, mouse);
+            }
+            next_frame().await;
+            continue;
+        }
         if let Some(active) = &mut pyramid {
             use KeyCode::*;
             for (index, key) in [F2, F3, F4].into_iter().enumerate() {
@@ -1533,6 +1581,7 @@ async fn main() {
                         active.new_deal();
                     }
                     confirm = None;
+                    history_save_failed = false;
                 } else {
                     confirm = Some(action);
                 }
@@ -1562,7 +1611,17 @@ async fn main() {
                     }
                 }
             }
+            if let Some(win) = active.observe_win() {
+                history_save_failed = !save_win(&history, win);
+                unrecorded_win |= history_save_failed;
+            }
             render_pyramid(active, keys, confirm, look);
+            if history_save_failed && active.game().outcome() == solgame_core::pyramid::Outcome::Won
+            {
+                checkpoint_message(
+                    "You won! Could not save local history. Your deal is unchanged.",
+                );
+            }
             if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
@@ -1631,55 +1690,6 @@ async fn main() {
                         rgb(0xf0cd91),
                     );
                 }
-            }
-            next_frame().await;
-            continue;
-        }
-        let history_key = shortcut(
-            is_key_pressed(KeyCode::F5),
-            left_pressed,
-            mouse,
-            if recent.is_some() {
-                HISTORY_CLOSE
-            } else {
-                HISTORY_RECT
-            },
-        );
-        let escape = is_key_pressed(KeyCode::Escape);
-        if recent.is_some() || (history_key && !escape && confirm.is_none() && !victory.active()) {
-            down = None;
-            free_down = None;
-            spider_down = None;
-            if recent.is_some() && (history_key || escape) {
-                recent = None;
-                next_auto = get_time() + 0.22;
-            } else if recent.is_none() {
-                let loaded = history
-                    .as_ref()
-                    .map_err(ToString::to_string)
-                    .and_then(|store| store.recent().map_err(|error| error.to_string()));
-                if let Err(error) = &loaded {
-                    eprintln!("Could not read local game history: {error}");
-                }
-                recent = Some(loaded);
-            }
-            if let Some(active) = &spider {
-                render_spider(active, keys, confirm, false, look, DealMotion::default());
-            } else if let Some(active) = &free {
-                render_free(active, keys, confirm, false, look, DealMotion::default());
-            } else {
-                render(
-                    &table,
-                    keys,
-                    confirm,
-                    mouse,
-                    look,
-                    &victory,
-                    DealMotion::default(),
-                );
-            }
-            if let Some(loaded) = &recent {
-                render_history(loaded, mouse);
             }
             next_frame().await;
             continue;

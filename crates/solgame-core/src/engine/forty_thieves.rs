@@ -24,11 +24,18 @@ pub fn copper_gate() -> Arc<GameSpec> {
             empty: EmptyAccepts::Rank(Rank::King),
             heights: [4; 10],
             visible: 4,
-            draw: 1,
-            redeals: 0,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
             reverse: false,
         },
     )
+}
+
+enum Supply {
+    Waste { draw: u8, redeals: u8 },
+    Rows { fill_gaps_first: bool },
 }
 
 struct TableRules {
@@ -38,8 +45,7 @@ struct TableRules {
     empty: EmptyAccepts,
     heights: [u8; 10],
     visible: u8,
-    draw: u8,
-    redeals: u8,
+    supply: Supply,
     reverse: bool,
 }
 
@@ -53,10 +59,6 @@ fn build_table(id: &str, title: &str, table: TableRules) -> Arc<GameSpec> {
         heights: table.heights.to_vec(),
         face_up_tail: table.visible,
     };
-    spec.stock = Some(StockPolicy {
-        draw: table.draw,
-        redeals: Redeals::Limited(table.redeals),
-    });
     for rule in &mut spec.rules {
         if rule.to == ZoneRole::Tableau {
             rule.onto = table.build;
@@ -104,6 +106,24 @@ fn build_table(id: &str, title: &str, table: TableRules) -> Arc<GameSpec> {
                 run: table.build,
                 onto: table.build,
                 empty: EmptyAccepts::Any,
+            });
+        }
+    }
+    match table.supply {
+        Supply::Waste { draw, redeals } => {
+            spec.stock = Some(StockPolicy {
+                draw,
+                redeals: Redeals::Limited(redeals),
+            })
+        }
+        Supply::Rows { fill_gaps_first } => {
+            spec.stock = None;
+            spec.zones.retain(|z| z.role != ZoneRole::Waste);
+            spec.rules.retain(|rule| rule.from != ZoneRole::Waste);
+            spec.deal_row = Some(DealRowRule {
+                to: ZoneRole::Tableau,
+                require_no_empty: fill_gaps_first,
+                width: DealRowWidth::AllowFinalPartial,
             });
         }
     }
@@ -219,8 +239,10 @@ pub fn silk_road() -> Arc<GameSpec> {
             empty: EmptyAccepts::Any,
             heights: [4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
             visible: 4,
-            draw: 1,
-            redeals: 0,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
             reverse: false,
         },
     )
@@ -242,8 +264,10 @@ pub fn switchback() -> Arc<GameSpec> {
             empty: EmptyAccepts::Any,
             heights: [2, 3, 4, 5, 6, 6, 5, 4, 3, 2],
             visible: 6,
-            draw: 1,
-            redeals: 0,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
             reverse: false,
         },
     )
@@ -265,8 +289,10 @@ pub fn moon_ladder() -> Arc<GameSpec> {
             empty: EmptyAccepts::Rank(Rank::Ace),
             heights: [5, 4, 3, 2, 2, 3, 4, 5, 6, 6],
             visible: 2,
-            draw: 2,
-            redeals: 1,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 1,
+            },
             reverse: true,
         },
     )
@@ -288,8 +314,10 @@ pub fn painted_steps() -> Arc<GameSpec> {
             empty: EmptyAccepts::Any,
             heights: [1, 2, 3, 4, 5, 6, 7, 6, 5, 4],
             visible: 2,
-            draw: 3,
-            redeals: 2,
+            supply: Supply::Waste {
+                draw: 3,
+                redeals: 2,
+            },
             reverse: false,
         },
     )
@@ -311,8 +339,10 @@ pub fn tidal_ring() -> Arc<GameSpec> {
             empty: EmptyAccepts::Rank(Rank::King),
             heights: [5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
             visible: 5,
-            draw: 1,
-            redeals: 0,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
             reverse: false,
         },
     )
@@ -334,8 +364,10 @@ pub fn high_meadow() -> Arc<GameSpec> {
             empty: EmptyAccepts::Any,
             heights: [7, 6, 5, 4, 3, 2, 3, 4, 5, 6],
             visible: 1,
-            draw: 1,
-            redeals: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 1,
+            },
             reverse: true,
         },
     )
@@ -357,8 +389,10 @@ pub fn harbor_lights() -> Arc<GameSpec> {
             empty: EmptyAccepts::Any,
             heights: [3, 5, 3, 5, 3, 5, 3, 5, 3, 5],
             visible: 3,
-            draw: 2,
-            redeals: 2,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 2,
+            },
             reverse: false,
         },
     )
@@ -380,8 +414,10 @@ pub fn snow_bridge() -> Arc<GameSpec> {
             empty: EmptyAccepts::None,
             heights: [6, 5, 4, 3, 2, 1, 2, 3, 4, 5],
             visible: 1,
-            draw: 1,
-            redeals: 2,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 2,
+            },
             reverse: false,
         },
     )
@@ -403,8 +439,10 @@ pub fn mirror_hall() -> Arc<GameSpec> {
             empty: EmptyAccepts::Rank(Rank::Ace),
             heights: [6, 6, 6, 4, 4, 4, 4, 6, 6, 6],
             visible: 3,
-            draw: 3,
-            redeals: 1,
+            supply: Supply::Waste {
+                draw: 3,
+                redeals: 1,
+            },
             reverse: true,
         },
     )
@@ -426,8 +464,10 @@ pub fn pocket_parade() -> Arc<GameSpec> {
             empty: EmptyAccepts::Any,
             heights: [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
             visible: 3,
-            draw: 1,
-            redeals: 0,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
             reverse: false,
         },
     )
@@ -449,8 +489,10 @@ pub fn kingfisher() -> Arc<GameSpec> {
             empty: EmptyAccepts::Rank(Rank::Ace),
             heights: [4, 3, 2, 1, 2, 2, 1, 2, 3, 4],
             visible: 1,
-            draw: 1,
-            redeals: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 1,
+            },
             reverse: true,
         },
     )
@@ -472,8 +514,10 @@ pub fn glass_arcade() -> Arc<GameSpec> {
             empty: EmptyAccepts::None,
             heights: [4, 2, 4, 2, 4, 2, 4, 2, 4, 2],
             visible: 4,
-            draw: 2,
-            redeals: 1,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 1,
+            },
             reverse: false,
         },
     )
@@ -495,8 +539,10 @@ pub fn lantern_walk() -> Arc<GameSpec> {
             empty: EmptyAccepts::Any,
             heights: [1, 2, 3, 4, 5, 5, 4, 3, 2, 1],
             visible: 1,
-            draw: 3,
-            redeals: 1,
+            supply: Supply::Waste {
+                draw: 3,
+                redeals: 1,
+            },
             reverse: false,
         },
     )
@@ -518,8 +564,10 @@ pub fn three_keys() -> Arc<GameSpec> {
             empty: EmptyAccepts::Rank(Rank::King),
             heights: [5, 4, 3, 2, 1, 2, 3, 4, 5, 4],
             visible: 2,
-            draw: 1,
-            redeals: 0,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
             reverse: false,
         },
     )
@@ -541,8 +589,10 @@ pub fn silver_spire() -> Arc<GameSpec> {
             empty: EmptyAccepts::Any,
             heights: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5],
             visible: 1,
-            draw: 1,
-            redeals: 2,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 2,
+            },
             reverse: false,
         },
     )
@@ -564,8 +614,10 @@ pub fn crown_relay() -> Arc<GameSpec> {
             empty: EmptyAccepts::Rank(Rank::Ace),
             heights: [5, 4, 3, 2, 1, 2, 3, 4, 5, 6],
             visible: 2,
-            draw: 3,
-            redeals: 0,
+            supply: Supply::Waste {
+                draw: 3,
+                redeals: 0,
+            },
             reverse: true,
         },
     )
@@ -587,8 +639,10 @@ pub fn redwood_trail() -> Arc<GameSpec> {
             empty: EmptyAccepts::None,
             heights: [2, 2, 2, 4, 4, 4, 4, 2, 2, 2],
             visible: 1,
-            draw: 2,
-            redeals: 2,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 2,
+            },
             reverse: false,
         },
     )
@@ -610,8 +664,10 @@ pub fn north_wind() -> Arc<GameSpec> {
             empty: EmptyAccepts::Any,
             heights: [6, 5, 4, 3, 2, 1, 1, 2, 3, 4],
             visible: 3,
-            draw: 2,
-            redeals: 1,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 1,
+            },
             reverse: true,
         },
     )
@@ -633,8 +689,34 @@ pub fn amber_lock() -> Arc<GameSpec> {
             empty: EmptyAccepts::Rank(Rank::King),
             heights: [4, 1, 4, 1, 4, 1, 4, 1, 4, 1],
             visible: 1,
-            draw: 1,
-            redeals: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 1,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const RAINFALL: &str = "rainfall";
+pub fn rainfall() -> Arc<GameSpec> {
+    build_table(
+        RAINFALL,
+        "Rainfall",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            cells: 2,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+            visible: 1,
+            supply: Supply::Rows {
+                fill_gaps_first: false,
+            },
             reverse: false,
         },
     )

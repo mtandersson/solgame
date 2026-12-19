@@ -478,6 +478,23 @@ mod tests {
     }
 
     #[test]
+    fn rainfall_draws_a_partial_final_row_and_restores_it() -> io::Result<()> {
+        let mut table = GenericTable::new("rainfall", 33)?;
+        for _ in 0..4 {
+            table.draw();
+        }
+        let columns = table.game.spec().zones_of(ZoneRole::Tableau);
+        assert_eq!(table.game.zone(columns[1]).len(), 6);
+        assert_eq!(table.game.zone(columns[2]).len(), 5);
+        let path = std::env::temp_dir().join(format!("rainfall-{}", std::process::id()));
+        let mut resumed = GenericTable::from_save(table.save()?, &History::new(path))?;
+        assert_eq!(resumed.game.view(), table.game.view());
+        resumed.undo();
+        assert_eq!(resumed.game.zone(columns[1]).len(), 5);
+        Ok(())
+    }
+
+    #[test]
     fn keyboard_stock_undo_and_cancel() {
         let mut t = table(10);
         t.activate(t.focus);

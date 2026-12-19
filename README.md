@@ -82,6 +82,7 @@ autoplay; **F8** finishes a deal only when the visible board can be completed
 without drawing from the stock or revealing hidden cards. **Q** moves the
 selected card to its foundation, and **D** plays the stock.
 
+The win panel shows time, moves and the score recorded for that deal when available.
 Pass `--reduced-motion` to skip win animations, or press Escape during a celebration.
 
 Press **F5** for up to eight recent wins stored locally. Replaying a deal

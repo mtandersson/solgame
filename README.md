@@ -252,3 +252,16 @@ Run `legal` again after any move, undo, redo, or restart. `show` prints
 public zone IDs, counts and visible cards; the stock is count-only and
 face-down cards elsewhere appear as `##`. This path tests rules and game
 state, not graphics or desktop input.
+
+## Accessibility controls
+
+Use **View** to toggle high contrast (**Ctrl+K**) or zoom from 100% to
+200% in 25% steps (**Ctrl+=**, **Ctrl+-**, **Ctrl+0** to reset). Pan with
+**Ctrl+arrow keys** or drag with the middle mouse button. The camera scales
+cards and controls together. Zoom and contrast persist between launches.
+
+In **Appearance**, choose four-colour suits for green clubs and blue
+diamonds. Illustrated decks keep the original court art and show the suit
+colour in both corner indices. Keyboard focus is dashed, selection has a
+solid inset border, and available drop positions have corner brackets.
+See the [screen reader assessment](docs/accessibility-screen-reader.md).

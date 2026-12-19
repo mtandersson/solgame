@@ -13,6 +13,18 @@ pub fn mark(r: Rect) {
     frame(Rect::new(r.x + 3., r.y + 3., r.w - 6., r.h - 6.), YELLOW);
 }
 
+/// Four corner brackets mark a possible landing during a drag.
+fn landing(r: Rect) {
+    for (x, dx) in [(r.x, 1.), (r.right(), -1.)] {
+        for (y, dy) in [(r.y, 1.), (r.bottom(), -1.)] {
+            for (width, colour) in [(8., BLACK), (4., YELLOW)] {
+                draw_line(x, y, x + dx * 18., y, width, colour);
+                draw_line(x, y, x, y + dy * 18., width, colour);
+            }
+        }
+    }
+}
+
 fn klondike_targets(table: &Table, source: Source) -> Vec<Spot> {
     let from = match source {
         Source::Column(column, index) => solgame_core::Source::Tableau { column, index },
@@ -49,7 +61,7 @@ pub fn klondike(table: &Table) {
                 .unwrap_or_else(|| slot(spot)),
             _ => slot(spot),
         };
-        mark(r);
+        landing(r);
     }
 }
 
@@ -81,7 +93,7 @@ pub fn free(table: &FreeTable) {
             _ => None,
         };
         if let Some(rect) = top.or_else(|| layout.slot(zone)) {
-            mark(rect);
+            landing(rect);
         }
     }
 }
@@ -98,7 +110,7 @@ pub fn spider(table: &SpiderTable) {
                 .copied()
                 .or_else(|| layout.slot(Zone::Column(to)))
             {
-                mark(rect);
+                landing(rect);
             }
         }
     }

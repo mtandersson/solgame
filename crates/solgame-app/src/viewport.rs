@@ -11,6 +11,39 @@ pub fn visible() -> Rect {
     VISIBLE.with(Cell::get)
 }
 
+thread_local! {
+    static PAN:Cell<Vec2>=const{Cell::new(Vec2::ZERO)};
+    static DRAG:Cell<Option<Vec2>>=const{Cell::new(None)};
+}
+
+/// Pan the magnified camera while keeping the logical pile locations stable.
+pub fn scroll() {
+    let view = crate::view_options::current();
+    if view.zoom == 100 {
+        PAN.set(Vec2::ZERO);
+        DRAG.set(None);
+        return;
+    }
+    let mouse = Vec2::from(mouse_position());
+    if let (Some(last), true) = (
+        DRAG.replace(is_mouse_button_down(MouseButton::Middle).then_some(mouse)),
+        is_mouse_button_down(MouseButton::Middle),
+    ) {
+        PAN.set(PAN.get() + (last - mouse) / vec2(screen_width(), screen_height()));
+    }
+    if is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl) {
+        let dir = |key| if is_key_down(key) { 1. } else { 0. };
+        let delta = vec2(
+            dir(KeyCode::Right) - dir(KeyCode::Left),
+            dir(KeyCode::Down) - dir(KeyCode::Up),
+        );
+        if delta != Vec2::ZERO {
+            PAN.set(PAN.get() + delta * get_frame_time() * 1.6);
+            macroquad::input::clear_input_queue();
+        }
+    }
+}
+
 /// Letterbox a top-left-origin board onto the default framebuffer.
 #[derive(Clone, Copy)]
 pub struct Viewport {
@@ -39,10 +72,14 @@ impl Viewport {
         );
         VISIBLE.with(|v| v.set(visible));
         solgame_app::board::set_visible_span(visible.x, visible.w);
+        let zoom = f32::from(view.zoom) / 100.;
+        let full = full / zoom;
+        let pan = PAN.get().clamp(Vec2::ZERO, Vec2::splat(zoom - 1.));
+        PAN.set(pan);
         Self {
-            scale,
+            scale: scale * zoom,
             full,
-            offset: (full - board) / 2. - vec2(0., top),
+            offset: -visible.point() - pan * full,
         }
     }
 
@@ -81,6 +118,30 @@ mod tests {
     }
 
     #[test]
+    fn double_zoom_reaches_all_corners_and_preserves_input_coordinates() {
+        let board = vec2(crate::W, crate::H);
+        for screen in [vec2(800., 550.), vec2(1920., 1080.)] {
+            let fit = Viewport::new(screen, board);
+            for corner in [Vec2::ZERO, Vec2::X, Vec2::Y, Vec2::ONE] {
+                PAN.set(corner * 2.);
+                let zoom = Viewport::with_view(
+                    screen,
+                    board,
+                    crate::view_options::View {
+                        zoom: 200,
+                        ..Default::default()
+                    },
+                );
+                assert_eq!(zoom.scale, fit.scale * 2.);
+                let point = screen * corner;
+                assert_close(zoom.pointer(point), fit.pointer(point));
+                assert_close(projected(zoom.camera(), screen, zoom.pointer(point)), point);
+            }
+            Viewport::new(screen, board);
+        }
+    }
+
+    #[test]
     fn hiding_bars_reclaims_height_and_keeps_pointer_aligned() {
         let screen = vec2(1920., 1080.);
         let board = vec2(crate::W, crate::H);
@@ -92,6 +153,7 @@ mod tests {
                 toolbar: false,
                 status: false,
                 fullscreen: false,
+                ..Default::default()
             },
         );
         assert!(compact.scale > full.scale);

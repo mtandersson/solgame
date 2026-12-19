@@ -29,8 +29,6 @@ pub struct GenericTable {
     pub focus: Spot,
     pub selected: Option<Spot>,
     pub message: &'static str,
-    /// Ranked hint candidates and the one now shown. Cleared by any change to the deal.
-    hint: Option<(Vec<Action>, usize)>,
     variant: Variant,
     /// Zones that keyboard focus visits, in order.
     piles: Vec<ZoneId>,
@@ -84,7 +82,6 @@ impl GenericTable {
             },
             selected: None,
             message: "Ready to play.",
-            hint: None,
             variant,
             piles,
             game,
@@ -163,7 +160,6 @@ impl GenericTable {
     /// used by the desktop controller. Invalid actions leave it untouched.
     pub fn execute(&mut self, action: Action) -> Result<(), solgame_core::engine::IllegalMove> {
         self.game.apply(action)?;
-        self.hint = None;
         if self.game.move_count() == 1 {
             self.attempt.set_clock_paused(false);
         }
@@ -334,36 +330,7 @@ impl GenericTable {
         }
     }
 
-    /// The hint now shown, if any.
-    pub fn hint(&self) -> Option<Action> {
-        self.hint.as_ref().map(|(list, at)| list[*at])
-    }
-
-    /// Show the best-ranked move, or the next one when a hint is already showing.
-    /// Never changes the deal and is not recorded as a move.
-    pub fn show_hint(&mut self) {
-        self.stop_finish();
-        let next = match self.hint.take() {
-            Some((list, at)) => {
-                Some((list.clone(), (at + 1) % list.len())).filter(|_| !list.is_empty())
-            }
-            None => {
-                let list = assist::hints(&self.game);
-                (!list.is_empty()).then_some((list, 0))
-            }
-        };
-        self.message = match &next {
-            None => "No moves left.",
-            Some((list, _)) if list.len() == 1 && list[0] == Action::Draw => {
-                "Hint: only the stock can help."
-            }
-            Some(_) => "Hint: press H again for another move.",
-        };
-        self.hint = next;
-    }
-
     pub fn cancel(&mut self) {
-        self.hint = None;
         self.stop_finish();
         self.selected = None;
         self.message = "Selection cleared.";
@@ -388,7 +355,6 @@ impl GenericTable {
     }
 
     pub fn undo(&mut self) {
-        self.hint = None;
         self.stop_finish();
         self.autoplay = false;
         self.selected = None;
@@ -400,7 +366,6 @@ impl GenericTable {
         self.focus = self.at(self.ordinal(self.focus));
     }
     pub fn redo(&mut self) {
-        self.hint = None;
         self.stop_finish();
         self.autoplay = false;
         self.selected = None;
@@ -420,7 +385,6 @@ impl GenericTable {
             return;
         }
         self.stop_finish();
-        self.hint = None;
         self.focus = spot;
         if self.role(spot.zone) == ZoneRole::Stock {
             self.draw();
@@ -474,34 +438,6 @@ mod tests {
         t.game
             .zone(t.game.spec().zones_of(ZoneRole::Foundation)[n])
             .len()
-    }
-
-    #[test]
-    fn hint_shows_cycles_and_clears_without_touching_the_deal() {
-        let mut t = table(5);
-        let before = t.game.clone();
-        t.show_hint();
-        let first = t.hint().expect("a fresh deal has legal moves");
-        assert_eq!(t.game, before);
-        assert_eq!(t.game.move_count(), 0);
-        t.show_hint();
-        let count = assist::hints(&t.game).len();
-        assert!(count > 1, "seed 5 opens with several hints");
-        assert_ne!(t.hint(), Some(first));
-        for _ in 2..=count {
-            t.show_hint();
-        }
-        assert_eq!(t.hint(), Some(first), "cycling wraps around");
-        t.cancel();
-        assert!(t.hint().is_none());
-        t.show_hint();
-        assert!(t.hint().is_some());
-        t.draw();
-        assert!(t.hint().is_none(), "any move clears the hint");
-        assert_eq!(t.game.move_count(), 1);
-        t.show_hint();
-        t.undo();
-        assert!(t.hint().is_none());
     }
 
     #[test]

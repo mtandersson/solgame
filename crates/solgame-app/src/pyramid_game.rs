@@ -20,6 +20,9 @@ pub struct PyramidGame {
 }
 
 impl PyramidGame {
+    pub fn rules(&self) -> &RuleGame {
+        &self.rules
+    }
     pub const SHUFFLE_VERSION: u8 = 1;
 
     pub fn new(seed: u64, profile: Profile) -> Self {

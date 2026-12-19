@@ -4,7 +4,7 @@
 use std::sync::{Arc, LazyLock};
 
 use super::{
-    freecell::{freecell, FREECELL},
+    freecell::{bakers, freecell, BAKERS, FREECELL},
     golf::{golf, GOLF_NON_WRAPPING},
     klondike::{
         easthaven, klondike, russian, thoughtful, whitehead, yukon, EASTHAVEN, KLONDIKE_DRAW1,
@@ -94,7 +94,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 13] = [
+const DEFINITIONS: [Definition; 14] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -369,6 +369,27 @@ const DEFINITIONS: [Definition; 13] = [
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: BAKERS,
+        factory: bakers,
+        metadata: Metadata {
+            name: "Baker’s Game",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build same-suit runs and use four cells to make room.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "All cards start face up across eight columns.",
+                    "Build downward within one suit; any rank can fill a vacancy.",
+                    "Each free cell holds just one card.",
+                    "Empty cells and spare columns limit how many cards can move together.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["free cells", "foundations", "same suit"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -451,6 +472,7 @@ mod tests {
                 "easthaven",
                 "yukon",
                 "russian",
+                "bakers",
             ]
         );
         for entry in entries() {
@@ -493,6 +515,7 @@ mod tests {
             easthaven(),
             yukon(),
             russian(),
+            bakers(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

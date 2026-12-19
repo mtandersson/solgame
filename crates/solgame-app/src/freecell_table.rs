@@ -1,7 +1,7 @@
 use solgame_app::board::{BoardLayout, Zone};
 use solgame_app::history::{AttemptId, Win};
 use solgame_app::resume::{Action as SavedAction, Checkpoint, HistoryProfile, Profile, Timeline};
-use solgame_core::freecell::{Game, Move, Pile};
+use solgame_core::freecell::{Game, Move, Pile, Profile as RulesProfile};
 use std::io;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,13 +29,24 @@ fn pile(zone: Zone) -> Option<Pile> {
 
 impl FreeTable {
     pub fn new(seed: u64) -> Self {
+        Self::with_profile(seed, RulesProfile::Classic)
+    }
+
+    pub fn with_profile(seed: u64, profile: RulesProfile) -> Self {
         Self {
-            game: Game::new(seed),
-            timeline: Timeline::new(HistoryProfile::FreeCell, seed),
+            game: Game::with_profile(seed, profile),
+            timeline: Timeline::new(Self::history_profile(profile), seed),
             autoplay_due: None,
             focus: Spot(Zone::Column(0), 6),
             selected: None,
             message: "Ready to play.",
+        }
+    }
+
+    fn history_profile(profile: RulesProfile) -> HistoryProfile {
+        match profile {
+            RulesProfile::Classic => HistoryProfile::FreeCell,
+            RulesProfile::Bakers => HistoryProfile::Bakers,
         }
     }
 
@@ -52,7 +63,8 @@ impl FreeTable {
     }
 
     pub fn from_checkpoint(checkpoint: Checkpoint, game: Game) -> io::Result<Self> {
-        if checkpoint.profile != Profile::FreeCell || checkpoint.seed != game.seed() {
+        let profile = Self::history_profile(game.profile());
+        if checkpoint.profile != Profile::from(profile) || checkpoint.seed != game.seed() {
             return Err(io::Error::other(
                 "Checkpoint does not match the resumed game",
             ));
@@ -60,9 +72,9 @@ impl FreeTable {
         if game.is_won() {
             return Err(io::Error::other("Only unfinished attempts can be resumed"));
         }
-        let mut table = Self::new(game.seed());
+        let mut table = Self::with_profile(game.seed(), game.profile());
         table.game = game;
-        table.timeline = Timeline::from_checkpoint(HistoryProfile::FreeCell, checkpoint)?;
+        table.timeline = Timeline::from_checkpoint(profile, checkpoint)?;
         table.message = "Saved deal resumed.";
         table.depth(0);
         Ok(table)

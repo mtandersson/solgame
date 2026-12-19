@@ -121,23 +121,18 @@ fn klondike_held(table: &Table, spot: Spot, press: Vec2) -> Option<held::Held> {
     }
 }
 
-/// Alternating colours, descending (FreeCell) or one suit, descending (Spider).
-fn is_run(cards: &[solgame_core::Card], same_suit: bool) -> bool {
-    cards.windows(2).all(|w| {
-        w[0].rank.value() == w[1].rank.value() + 1
-            && if same_suit {
-                w[0].suit == w[1].suit
-            } else {
-                w[0].suit.is_red() != w[1].suit.is_red()
-            }
-    })
+/// The legacy Spider profiles lift only same-suit descending runs.
+fn is_suited_run(cards: &[solgame_core::Card]) -> bool {
+    cards
+        .windows(2)
+        .all(|w| w[0].rank.value() == w[1].rank.value() + 1 && w[0].suit == w[1].suit)
 }
 
 fn free_held(table: &FreeTable, spot: FreeSpot, press: Vec2) -> Option<held::Held> {
     match spot.0 {
         Zone::Column(c) => {
             let cards = table.game.columns().get(c)?.get(spot.1..)?;
-            if cards.is_empty() || !is_run(cards, false) {
+            if !table.game.is_ordered_run(cards) {
                 return None;
             }
             let rects = FREE_LAYOUT.column(&table.game, c);
@@ -164,7 +159,7 @@ fn spider_held(table: &SpiderTable, spot: SpiderSpot, press: Vec2) -> Option<hel
     let tail = table.game.columns().get(c)?.get(spot.1..)?;
     let faces: Vec<_> = tail.iter().map(|&t| spider_table::card_face(t)).collect();
     let liftable = table.game.generic_can_lift(c, spot.1).unwrap_or_else(|| {
-        !faces.is_empty() && tail.iter().all(|t| t.face_up) && is_run(&faces, true)
+        !faces.is_empty() && tail.iter().all(|t| t.face_up) && is_suited_run(&faces)
     });
     if !liftable {
         return None;
@@ -547,7 +542,8 @@ fn render_free(
     look: Appearance,
     motion: DealMotion,
 ) {
-    shell(look, "FreeCell");
+    let title = CatalogVariant::from_freecell(table.game.profile()).title();
+    shell(look, title);
     mode_button();
     toolbar(
         &[
@@ -651,7 +647,7 @@ fn render_free(
         21.,
         rgb(0xf0cd91),
     );
-    chrome::status(&format!("FreeCell · Deal #{}", table.game.seed()));
+    chrome::status(&format!("{title} · Deal #{}", table.game.seed()));
     held::draw(look);
 }
 fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Action>) -> bool {
@@ -666,7 +662,7 @@ fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Acti
             } else {
                 table.game.seed().wrapping_add(1)
             };
-            *table = FreeTable::new(seed);
+            *table = FreeTable::with_profile(seed, table.game.profile());
             *confirm = None;
             return true;
         } else {
@@ -1891,6 +1887,12 @@ fn launch_deal(
         CheckpointProfile::GolfNonWrapping => *golf = Some(GolfTable::new(seed)),
         CheckpointProfile::PyramidSinglePass => *pyramid = Some(PyramidTable::new(seed)),
         CheckpointProfile::FreeCell => *free = Some(FreeTable::new(seed)),
+        CheckpointProfile::Bakers => {
+            *free = Some(FreeTable::with_profile(
+                seed,
+                solgame_core::freecell::Profile::Bakers,
+            ))
+        }
         CheckpointProfile::SpiderOne => *spider = Some(SpiderTable::new(seed)),
         CheckpointProfile::Klondike(profile) => *table = Table::with_draw_profile(seed, profile),
         CheckpointProfile::Thoughtful => *table = Table::thoughtful(seed),
@@ -2221,8 +2223,8 @@ async fn main() {
             CatalogVariant::Pyramid
         } else if let Some(active) = &spider {
             CatalogVariant::from_spider(active.game.profile())
-        } else if free.is_some() {
-            CatalogVariant::FreeCell
+        } else if let Some(active) = &free {
+            CatalogVariant::from_freecell(active.game.profile())
         } else {
             CatalogVariant::from_klondike_game(&table.game)
         };
@@ -2372,7 +2374,7 @@ async fn main() {
                 CatalogVariant::from_spider(active.game.profile())
             } else if let Some(active) = &free {
                 render_free(active, keys, confirm, false, look, DealMotion::default());
-                CatalogVariant::FreeCell
+                CatalogVariant::from_freecell(active.game.profile())
             } else {
                 render(
                     &table,

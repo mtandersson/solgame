@@ -4,11 +4,20 @@
 use std::sync::Arc;
 
 use super::spec::*;
-use crate::{Rank, Suit};
+use crate::{freecell::Profile, Rank, Suit};
 
 pub const FREECELL: &str = "freecell";
+pub const BAKERS: &str = "bakers";
 
 pub fn freecell() -> Arc<GameSpec> {
+    build(Profile::Classic, FREECELL, "FreeCell")
+}
+
+pub fn bakers() -> Arc<GameSpec> {
+    build(Profile::Bakers, BAKERS, "Baker’s Game")
+}
+
+fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
     let mut zones = Vec::new();
     for i in 0..4u8 {
         zones.push(
@@ -45,11 +54,7 @@ pub fn freecell() -> Arc<GameSpec> {
         colour: ColourRule::Any,
         suit: SuitRule::Any,
     };
-    let build_down = Link {
-        rank: RankStep::Descending,
-        colour: ColourRule::Alternating,
-        suit: SuitRule::Any,
-    };
+    let build_down = profile.tableau_link();
     let build_up = Link {
         rank: RankStep::Ascending,
         colour: ColourRule::Any,
@@ -72,8 +77,8 @@ pub fn freecell() -> Arc<GameSpec> {
         empty: EmptyAccepts::Rank(Rank::Ace),
     };
     let spec = GameSpec {
-        id: GameId::new(FREECELL),
-        title: "FreeCell".into(),
+        id: GameId::new(id),
+        title: title.into(),
         rules_revision: 1,
         shuffle_revision: 1,
         decks: 1,

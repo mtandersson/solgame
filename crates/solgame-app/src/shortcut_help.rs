@@ -25,6 +25,7 @@ impl Variant {
                     "Q",
                     "Move the selected or focused card to a legal foundation",
                 ),
+                ("H", "Show a hint; press again for the next move"),
             ],
             Some(Profile::Klondike(_)) => &[
                 ("D", "Draw or recycle the stock"),

@@ -94,9 +94,9 @@ pub fn finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
 
 /// Legal actions that make progress, best first, for a Hint command. Foundation
 /// moves and removals lead, then moves that turn up a face-down card, empty a pile,
-/// or play from the waste or a cell, then other tableau moves, free-cell parking,
-/// a row deal and finally the stock draw. A move that only shifts a whole pile onto
-/// an empty one, or takes a card back off a foundation, is never suggested. Equal
+/// or play from the waste or a cell, then other tableau moves, free-cell parking
+/// (unless it reveals a card), a row deal and finally the stock draw. A move that only shifts a whole pile onto
+/// an empty one is never suggested, and taking a card back off a foundation comes last. Equal
 /// scores keep the engine's action order, so the list is deterministic. Never
 /// changes the position.
 pub fn hints(game: &RuleGame) -> Vec<Action> {
@@ -114,16 +114,15 @@ pub fn hints(game: &RuleGame) -> Vec<Action> {
                 let count = usize::from(count);
                 let empties = count == pile.len();
                 let reveals = pile.len() > count && !pile[pile.len() - count - 1].face_up;
-                if role(from) == ZoneRole::Foundation {
-                    continue;
-                }
                 if empties && game.zone(to).is_empty() && role(from) == role(to) {
                     continue;
                 }
                 match role(to) {
+                    // Pulling a card back off a foundation is a last resort.
+                    _ if role(from) == ZoneRole::Foundation => 1,
                     ZoneRole::Foundation => 100,
-                    ZoneRole::Cell => 10,
                     _ if reveals => 70,
+                    ZoneRole::Cell => 10,
                     ZoneRole::Waste => 60,
                     _ if empties && role(from) == ZoneRole::Tableau => 50,
                     _ if matches!(role(from), ZoneRole::Waste | ZoneRole::Cell) => 40,

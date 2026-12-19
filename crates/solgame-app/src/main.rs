@@ -1,6 +1,8 @@
 use solgame_app::generic_board::GenericBoard;
 use solgame_app::generic_table::{GenericTable, Spot as GenericSpot};
-use solgame_core::engine::{Game as _, Outcome as GenericOutcome, ZoneRole};
+use solgame_core::engine::{
+    Action as EngineAction, Game as _, Outcome as GenericOutcome, RuleGame, ZoneId, ZoneRole,
+};
 mod appearance;
 mod appearance_panel;
 mod art;
@@ -1353,6 +1355,25 @@ fn generic_layout() -> solgame_app::board::BoardLayout {
     solgame_app::board::BoardLayout::FORTY_THIEVES
 }
 
+/// Rectangles that show a hint: the cards to move and the pile they go to.
+fn hint_rects(game: &RuleGame, board: &GenericBoard, hint: EngineAction) -> Vec<Rect> {
+    let top = |zone: ZoneId| {
+        let spots = board.card_rects(game, zone);
+        spots.last().copied().or_else(|| board.slot(zone))
+    };
+    let stock = || game.spec().first_of(ZoneRole::Stock).and_then(top);
+    match hint {
+        EngineAction::Move { from, count, to } => {
+            let spots = board.card_rects(game, from);
+            let at = spots.len().saturating_sub(usize::from(count));
+            spots[at..].iter().copied().chain(top(to)).collect()
+        }
+        EngineAction::Draw | EngineAction::DealRow => stock().into_iter().collect(),
+        EngineAction::Remove(z) => top(z).into_iter().collect(),
+        EngineAction::Pair(a, b) => top(a).into_iter().chain(top(b)).collect(),
+    }
+}
+
 fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, look: Appearance) {
     shell(look, active.variant().title());
     toolbar(
@@ -1423,6 +1444,11 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                 slot
             };
             frame(r, rgb(0xa6e7dc));
+        }
+    }
+    if let Some(hint) = active.hint() {
+        for r in hint_rects(&active.game, &b, hint) {
+            frame(r, rgb(0xf2c94c));
         }
     }
     chrome::message(if confirm.is_some() {
@@ -3093,7 +3119,9 @@ async fn main() {
                 if let Some(index) = [F2, F3, F4, M].into_iter().position(pressed) {
                     appearance_focus = index;
                     preview_choice(&mut look, index, false);
-                } else if (pressed(Left) || pressed(Right)) && matches!(appearance_focus, 9 | 10 | 14) {
+                } else if (pressed(Left) || pressed(Right))
+                    && matches!(appearance_focus, 9 | 10 | 14)
+                {
                     preview_choice(&mut look, appearance_focus, pressed(Left));
                 } else if pressed(Tab)
                     || pressed(Left)
@@ -3704,6 +3732,9 @@ async fn main() {
                 Some(Action::Restart)
             } else if pressed(N) {
                 Some(Action::New)
+            } else if pressed(H) {
+                active.show_hint();
+                None
             } else {
                 BTNS.iter()
                     .find(|(action, _, x, w)| {

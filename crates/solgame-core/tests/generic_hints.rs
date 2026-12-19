@@ -37,6 +37,16 @@ fn foundation_and_reveal_moves_lead_and_the_draw_comes_last() {
         game.apply(first).unwrap();
     }
     assert!(game.move_count() > 0);
+    // Some deal in the first seeds opens with a foundation or reveal move at the top.
+    let leads = (0..20u64).any(|seed| {
+        let g = RuleGame::new(klondike(1), seed).unwrap();
+        let spec = g.spec();
+        matches!(hints(&g).first(), Some(Action::Move { from, count, to })
+            if spec.zones[to.index()].role == ZoneRole::Foundation
+                || g.zone(*from).len() > usize::from(*count)
+                    && !g.zone(*from)[g.zone(*from).len() - usize::from(*count) - 1].face_up)
+    });
+    assert!(leads);
     // The first hint of the opening deal never parks on foundations before moving there.
     let fresh = RuleGame::new(klondike(1), 5).unwrap();
     let list = hints(&fresh);

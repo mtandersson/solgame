@@ -8,6 +8,7 @@ pub enum TableTheme {
     Felt,
     Midnight,
     Walnut,
+    ClassicGreen,
 }
 
 impl TableTheme {
@@ -15,7 +16,8 @@ impl TableTheme {
         match self {
             Self::Felt => Self::Midnight,
             Self::Midnight => Self::Walnut,
-            Self::Walnut => Self::Felt,
+            Self::Walnut => Self::ClassicGreen,
+            Self::ClassicGreen => Self::Felt,
         }
     }
 
@@ -24,6 +26,7 @@ impl TableTheme {
             Self::Felt => "Classic felt",
             Self::Midnight => "Quiet midnight",
             Self::Walnut => "Walnut",
+            Self::ClassicGreen => "Classic green",
         }
     }
 
@@ -32,6 +35,7 @@ impl TableTheme {
             Self::Felt => 0x173b33,
             Self::Midnight => 0x141c26,
             Self::Walnut => 0x352923,
+            Self::ClassicGreen => 0x0f5a2b,
         })
     }
 
@@ -40,10 +44,11 @@ impl TableTheme {
             Self::Felt => 0x214c41,
             Self::Midnight => 0x202c38,
             Self::Walnut => 0x47372f,
+            Self::ClassicGreen => 0x1b7a3e,
         };
         draw_rectangle(rect.x, rect.y, rect.w, rect.h, rgb(color));
         match self {
-            Self::Midnight => {} // Intentionally texture-free.
+            Self::Midnight | Self::ClassicGreen => {} // Intentionally texture-free.
             Self::Felt => {
                 // Very faint, offset threads; normalized positions remain within the board.
                 for row in 0..15 {
@@ -93,13 +98,14 @@ impl TableTheme {
 mod tests {
     use super::*;
     #[test]
-    fn cycles_three_distinct_tables() {
+    fn cycles_four_distinct_tables() {
         let a = TableTheme::default();
         let b = a.next();
         let c = b.next();
-        assert_ne!(a.label(), b.label());
-        assert_ne!(a.label(), c.label());
-        assert_ne!(b.label(), c.label());
-        assert_eq!(a, c.next());
+        let d = c.next();
+        for (x, y) in [(a, b), (a, c), (a, d), (b, c), (b, d), (c, d)] {
+            assert_ne!(x.label(), y.label());
+        }
+        assert_eq!(a, d.next());
     }
 }

@@ -21,10 +21,16 @@ impl Appearance {
                 "table=felt" => result.table = TableTheme::Felt,
                 "table=midnight" => result.table = TableTheme::Midnight,
                 "table=walnut" => result.table = TableTheme::Walnut,
+                "table=classic-green" => result.table = TableTheme::ClassicGreen,
                 "face=classic" => result.face = FaceTheme::Classic,
                 "face=large-index" => result.face = FaceTheme::LargeIndex,
+                "face=traditional" => result.face = FaceTheme::Traditional,
                 "back=lattice" => result.back = BackTheme::Lattice,
                 "back=beacon" => result.back = BackTheme::Beacon,
+                "back=blue-diagonal" => result.back = BackTheme::BlueDiagonal,
+                "back=red-diagonal" => result.back = BackTheme::RedDiagonal,
+                "back=green-dots" => result.back = BackTheme::GreenDots,
+                "back=violet-plaid" => result.back = BackTheme::VioletPlaid,
                 "motion=reduced" => result.reduced_motion = true,
                 _ => {}
             }
@@ -37,14 +43,20 @@ impl Appearance {
             TableTheme::Felt => "felt",
             TableTheme::Midnight => "midnight",
             TableTheme::Walnut => "walnut",
+            TableTheme::ClassicGreen => "classic-green",
         };
         let face = match self.face {
             FaceTheme::Classic => "classic",
             FaceTheme::LargeIndex => "large-index",
+            FaceTheme::Traditional => "traditional",
         };
         let back = match self.back {
             BackTheme::Lattice => "lattice",
             BackTheme::Beacon => "beacon",
+            BackTheme::BlueDiagonal => "blue-diagonal",
+            BackTheme::RedDiagonal => "red-diagonal",
+            BackTheme::GreenDots => "green-dots",
+            BackTheme::VioletPlaid => "violet-plaid",
         };
         let motion = if self.reduced_motion {
             "reduced"
@@ -151,6 +163,13 @@ mod tests {
             reduced_motion: true,
         };
         assert_eq!(Appearance::parse(&appearance.encode()), appearance);
+        let all = Appearance {
+            table: TableTheme::ClassicGreen,
+            face: FaceTheme::Traditional,
+            back: BackTheme::VioletPlaid,
+            reduced_motion: false,
+        };
+        assert_eq!(Appearance::parse(&all.encode()), all);
         assert_eq!(
             Appearance::parse("table=invalid\nface=unknown"),
             Appearance::default()

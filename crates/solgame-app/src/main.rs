@@ -705,10 +705,15 @@ fn render(
         match look.face {
             FaceTheme::Classic => "Classic face · F3",
             FaceTheme::LargeIndex => "Large index · F3",
+            FaceTheme::Traditional => "Traditional face · F3",
         },
         match look.back {
             BackTheme::Lattice => "Lattice back · F4",
             BackTheme::Beacon => "Beacon back · F4",
+            BackTheme::BlueDiagonal => "Blue diagonal back · F4",
+            BackTheme::RedDiagonal => "Red diagonal back · F4",
+            BackTheme::GreenDots => "Green dots back · F4",
+            BackTheme::VioletPlaid => "Violet plaid back · F4",
         },
     ]
     .into_iter()

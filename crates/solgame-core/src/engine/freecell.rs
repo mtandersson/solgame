@@ -77,6 +77,7 @@ pub fn freecell() -> Arc<GameSpec> {
         rules_revision: 1,
         shuffle_revision: 1,
         decks: 1,
+        run_suits: None,
         zones,
         deal: vec![DealStep::RoundRobin {
             role: ZoneRole::Tableau,
@@ -97,6 +98,8 @@ pub fn freecell() -> Arc<GameSpec> {
             to_foundation(ZoneRole::Cell),
         ],
         stock: None,
+        deal_row: None,
+        collect: None,
         flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };

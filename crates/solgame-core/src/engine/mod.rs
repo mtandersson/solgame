@@ -9,6 +9,7 @@ pub mod klondike;
 mod model;
 mod rules;
 mod spec;
+pub mod spider;
 
 pub use model::*;
 pub use rules::RuleGame;

@@ -19,6 +19,8 @@ pub enum Action {
     Move { from: ZoneId, count: u8, to: ZoneId },
     /// Stock to waste, or recycle the waste when the stock is empty.
     Draw,
+    /// Deal one stock card onto every zone the game's deal-row rule names.
+    DealRow,
 }
 
 /// What happened, for animation, sound and statistics. Never decides rules.
@@ -61,6 +63,7 @@ pub enum IllegalMove {
     DoesNotFit,
     NoStock,
     NoRedeals,
+    BlockedByEmptyZone,
 }
 
 impl fmt::Display for IllegalMove {
@@ -77,6 +80,7 @@ impl fmt::Display for IllegalMove {
             Self::DoesNotFit => "cards do not fit the destination",
             Self::NoStock => "this game has no stock",
             Self::NoRedeals => "no redeals remain",
+            Self::BlockedByEmptyZone => "fill every empty zone first",
         })
     }
 }

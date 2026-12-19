@@ -88,6 +88,82 @@ impl RuleGame {
         }
     }
 
+    fn check_deal_row(&self) -> Result<(), IllegalMove> {
+        let rule = self.spec.deal_row.ok_or(IllegalMove::NoStock)?;
+        let stock = self
+            .spec
+            .first_of(ZoneRole::Stock)
+            .ok_or(IllegalMove::NoStock)?;
+        if self.zone(stock).is_empty() {
+            return Err(IllegalMove::Empty);
+        }
+        let targets = self.spec.zones_of(rule.to);
+        if self.zone(stock).len() < targets.len() {
+            return Err(IllegalMove::Empty);
+        }
+        if rule.require_no_empty && targets.iter().any(|&t| self.zone(t).is_empty()) {
+            return Err(IllegalMove::BlockedByEmptyZone);
+        }
+        Ok(())
+    }
+
+    /// Collect finished runs and expose the cards beneath them, to a fixpoint.
+    fn settle(&mut self, events: &mut Events) {
+        let Some(rule) = self.spec.collect else {
+            return;
+        };
+        let len = rule.len as usize;
+        for from in self.spec.zones_of(rule.from) {
+            loop {
+                let pile = &self.state.zones[from.index()];
+                let Some(start) = pile.len().checked_sub(len) else {
+                    break;
+                };
+                let run = &pile[start..];
+                if !run.iter().all(|c| c.face_up)
+                    || !run
+                        .windows(2)
+                        .all(|p| rule.link.holds(p[1].card, p[0].card))
+                {
+                    break;
+                }
+                let Some(to) = self
+                    .spec
+                    .zones_of(rule.to)
+                    .into_iter()
+                    .find(|&t| self.state.zones[t.index()].is_empty())
+                else {
+                    break;
+                };
+                let run: Vec<_> = self.state.zones[from.index()].drain(start..).collect();
+                self.state.zones[to.index()].extend(run);
+                events.push(Event::CardsMoved {
+                    from,
+                    to,
+                    count: rule.len,
+                });
+                self.flip_top(from, events);
+            }
+        }
+    }
+
+    fn flip_top(&mut self, zone: ZoneId, events: &mut Events) {
+        if !self.spec.flip_exposed {
+            return;
+        }
+        let pile = &mut self.state.zones[zone.index()];
+        if let Some(top) = pile.last_mut() {
+            if !top.face_up {
+                top.face_up = true;
+                events.push(Event::CardFlipped {
+                    zone,
+                    index: (pile.len() - 1) as u16,
+                    face_up: true,
+                });
+            }
+        }
+    }
+
     fn check_move(&self, from: ZoneId, count: u8, to: ZoneId) -> Result<(), IllegalMove> {
         let from_role = self.role(from).ok_or(IllegalMove::UnknownZone)?;
         let to_role = self.role(to).ok_or(IllegalMove::UnknownZone)?;
@@ -208,6 +284,9 @@ impl Game for RuleGame {
         if self.check_draw().is_ok() {
             out.push(Action::Draw);
         }
+        if self.check_deal_row().is_ok() {
+            out.push(Action::DealRow);
+        }
         let n = self.spec.zones.len() as u16;
         for from in (0..n).map(ZoneId) {
             let pile = self.zone(from);
@@ -232,6 +311,7 @@ impl Game for RuleGame {
     fn check(&self, action: Action) -> Result<(), IllegalMove> {
         match action {
             Action::Draw => self.check_draw(),
+            Action::DealRow => self.check_deal_row(),
             Action::Move { from, count, to } => self.check_move(from, count, to),
         }
     }
@@ -274,20 +354,24 @@ impl Game for RuleGame {
                 let run: Vec<_> = zones[from.index()].drain(at..).collect();
                 zones[to.index()].extend(run);
                 events.push(Event::CardsMoved { from, to, count });
-                if self.spec.flip_exposed {
-                    if let Some(top) = zones[from.index()].last_mut() {
-                        if !top.face_up {
-                            top.face_up = true;
-                            events.push(Event::CardFlipped {
-                                zone: from,
-                                index: (zones[from.index()].len() - 1) as u16,
-                                face_up: true,
-                            });
-                        }
-                    }
+                self.flip_top(from, &mut events);
+            }
+            Action::DealRow => {
+                let rule = self.spec.deal_row.expect("checked");
+                let stock = self.spec.first_of(ZoneRole::Stock).expect("checked");
+                for to in self.spec.zones_of(rule.to) {
+                    let mut c = self.state.zones[stock.index()].pop().expect("checked");
+                    c.face_up = true;
+                    self.state.zones[to.index()].push(c);
+                    events.push(Event::CardsMoved {
+                        from: stock,
+                        to,
+                        count: 1,
+                    });
                 }
             }
         }
+        self.settle(&mut events);
         self.history.push(before);
         if self.is_won() {
             events.push(Event::Won);
@@ -322,12 +406,13 @@ impl Game for RuleGame {
 
 /// Shuffle revision 1: suit-major deck(s), Fisher-Yates from the end with SplitMix64.
 fn deal(spec: &GameSpec, seed: u64) -> Vec<Vec<CardState>> {
-    let mut deck: Vec<Card> = (0..spec.decks)
-        .flat_map(|_| {
-            Suit::ALL
-                .into_iter()
-                .flat_map(|suit| Rank::ALL.map(|rank| Card { suit, rank }))
-        })
+    let run_suits: Vec<Suit> = spec
+        .run_suits
+        .clone()
+        .unwrap_or_else(|| (0..spec.decks).flat_map(|_| Suit::ALL).collect());
+    let mut deck: Vec<Card> = run_suits
+        .into_iter()
+        .flat_map(|suit| Rank::ALL.map(|rank| Card { suit, rank }))
         .collect();
     let mut rng = DealRng(seed);
     for i in (1..deck.len()).rev() {
@@ -336,9 +421,9 @@ fn deal(spec: &GameSpec, seed: u64) -> Vec<Vec<CardState>> {
     }
     let mut zones: Vec<Vec<CardState>> = vec![Vec::new(); spec.zones.len()];
     for step in &spec.deal {
-        match *step {
+        match step {
             DealStep::Staircase(role) => {
-                let ids = spec.zones_of(role);
+                let ids = spec.zones_of(*role);
                 for row in 0..ids.len() {
                     for (col, id) in ids.iter().enumerate().skip(row) {
                         zones[id.index()].push(CardState {
@@ -348,15 +433,34 @@ fn deal(spec: &GameSpec, seed: u64) -> Vec<Vec<CardState>> {
                     }
                 }
             }
+            DealStep::Heights { role, heights } => {
+                let ids = spec.zones_of(*role);
+                for row in 0..heights.iter().copied().max().unwrap_or(0) {
+                    for (id, &h) in ids.iter().zip(heights) {
+                        if row < h {
+                            zones[id.index()].push(CardState {
+                                card: deck.pop().expect("deck covers the deal"),
+                                face_up: row + 1 == h,
+                            });
+                        }
+                    }
+                }
+            }
             DealStep::RoundRobin { role, face_up } => {
-                let ids = spec.zones_of(role);
+                let ids = spec.zones_of(*role);
                 for (i, card) in deck.drain(..).rev().enumerate() {
-                    zones[ids[i % ids.len()].index()].push(CardState { card, face_up });
+                    zones[ids[i % ids.len()].index()].push(CardState {
+                        card,
+                        face_up: *face_up,
+                    });
                 }
             }
             DealStep::Rest { role, face_up } => {
-                let id = spec.first_of(role).expect("validated");
-                zones[id.index()].extend(deck.drain(..).map(|card| CardState { card, face_up }));
+                let id = spec.first_of(*role).expect("validated");
+                zones[id.index()].extend(deck.drain(..).map(|card| CardState {
+                    card,
+                    face_up: *face_up,
+                }));
             }
         }
     }

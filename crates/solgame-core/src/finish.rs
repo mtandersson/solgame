@@ -16,7 +16,7 @@ impl Game {
             draw_profile: self.draw_profile,
             layout: self.layout,
             board: self.board.clone(),
-            history: Vec::new(),
+            history: crate::History::new(),
         };
         let mut plan = Vec::new();
         // Every transfer adds exactly one card to a foundation.
@@ -40,7 +40,7 @@ impl Game {
                 })
                 .find(|&mv| sim.can_apply(mv))?;
             sim.apply(mv).ok()?;
-            sim.history.clear();
+            sim.history.past.clear();
             plan.push(mv);
             if sim.is_won() {
                 return Some(plan);

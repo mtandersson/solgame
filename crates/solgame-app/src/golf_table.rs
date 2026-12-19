@@ -156,6 +156,17 @@ impl GolfTable {
             "Nothing to undo."
         };
     }
+    pub fn redo(&mut self) {
+        self.message = if self.game.redo() {
+            self.timeline.redone();
+            "Move redone."
+        } else {
+            "Nothing to redo."
+        };
+    }
+    pub fn can_redo(&self) -> bool {
+        self.game.can_redo()
+    }
 
     pub fn replay(&mut self) {
         *self = Self::new(self.game.seed());

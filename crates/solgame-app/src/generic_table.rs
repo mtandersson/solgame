@@ -156,6 +156,7 @@ impl GenericTable {
         if self.game.apply(action).is_err() {
             return false;
         }
+        self.timeline.truncate(self.game.move_count() - 1);
         if self.timeline.len() < MAX_ACTIONS {
             self.timeline.push(action);
         }
@@ -167,14 +168,14 @@ impl GenericTable {
         if self.attempt.has_won() || self.game.is_won() {
             return Err(other("Only unfinished attempts can be saved"));
         }
-        if self.timeline.len() != self.game.move_count() {
+        if self.timeline.len() < self.game.move_count() {
             return Err(other("This deal exceeds the checkpoint move limit"));
         }
         Ok(SaveGame {
             deal: self.game.deal_id(),
             attempt: self.attempt.id().to_bytes(),
             elapsed_ms: self.attempt.elapsed_ms(),
-            actions: self.timeline.clone(),
+            actions: self.timeline[..self.game.move_count()].to_vec(),
         })
     }
 
@@ -342,12 +343,25 @@ impl GenericTable {
         self.autoplay = false;
         self.selected = None;
         self.message = if self.game.undo() {
-            self.timeline.truncate(self.game.move_count());
             "Move undone."
         } else {
             "Nothing to undo."
         };
         self.focus = self.at(self.ordinal(self.focus));
+    }
+    pub fn redo(&mut self) {
+        self.stop_finish();
+        self.autoplay = false;
+        self.selected = None;
+        self.message = if self.game.redo() {
+            "Move redone."
+        } else {
+            "Nothing to redo."
+        };
+        self.focus = self.at(self.ordinal(self.focus));
+    }
+    pub fn can_redo(&self) -> bool {
+        self.game.can_redo()
     }
 
     pub fn activate(&mut self, spot: Spot) {

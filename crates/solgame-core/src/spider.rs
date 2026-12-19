@@ -74,7 +74,7 @@ pub struct Game {
     seed: u64,
     profile: Profile,
     board: Board,
-    undo: Vec<Board>,
+    history: crate::History<Board>,
 }
 
 fn descends(lower: Rank, upper: Rank) -> bool {
@@ -130,7 +130,7 @@ impl Game {
                 stock,
                 completed: 0,
             },
-            undo: Vec::new(),
+            history: crate::History::new(),
         }
     }
 
@@ -159,7 +159,7 @@ impl Game {
     }
 
     pub fn can_undo(&self) -> bool {
-        !self.undo.is_empty()
+        !self.history.past.is_empty()
     }
 
     fn validate(&self, action: Action) -> Result<(), MoveError> {
@@ -209,7 +209,8 @@ impl Game {
     /// Moving/dealing, exposure, and collection are one undo transaction.
     pub fn apply(&mut self, action: Action) -> Result<(), MoveError> {
         self.validate(action)?;
-        self.undo.push(self.board.clone());
+
+        self.history.push(self.board.clone());
         match action {
             Action::DealRow => {
                 for pile in &mut self.board.tableau {
@@ -246,11 +247,13 @@ impl Game {
     }
 
     pub fn undo(&mut self) -> bool {
-        let Some(previous) = self.undo.pop() else {
-            return false;
-        };
-        self.board = previous;
-        true
+        self.history.undo(&mut self.board)
+    }
+    pub fn can_redo(&self) -> bool {
+        !self.history.future.is_empty()
+    }
+    pub fn redo(&mut self) -> bool {
+        self.history.redo(&mut self.board)
     }
 }
 
@@ -507,6 +510,9 @@ mod tests {
         assert!(game.undo());
         assert_eq!(game.board, before);
         assert!(!game.is_won());
+        assert!(game.redo());
+        assert!(game.is_won());
+        assert!(game.undo());
         game.apply(finish).unwrap();
         assert!(game.is_won());
     }

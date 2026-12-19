@@ -128,6 +128,8 @@ pub trait Game {
     /// Apply an action; an illegal one changes nothing and consumes no undo step.
     fn apply(&mut self, action: Action) -> Result<Events, IllegalMove>;
     fn undo(&mut self) -> bool;
+    fn can_redo(&self) -> bool;
+    fn redo(&mut self) -> bool;
     fn move_count(&self) -> usize;
     fn outcome(&self) -> Outcome;
 }

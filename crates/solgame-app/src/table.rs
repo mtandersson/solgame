@@ -170,6 +170,7 @@ impl Table {
         if self.game.apply(mv).is_err() {
             return false;
         }
+        self.timeline.truncate(self.game.move_count() - 1);
         if self.timeline.len() < MAX_ACTIONS {
             self.timeline.push(SavedAction::Klondike(mv));
         }
@@ -180,7 +181,7 @@ impl Table {
         if self.attempt.has_won() || self.game.is_won() {
             return Err(io::Error::other("Only unfinished attempts can be saved"));
         }
-        if self.timeline.len() != self.game.move_count() {
+        if self.timeline.len() < self.game.move_count() {
             return Err(io::Error::other(
                 "This deal exceeds the checkpoint move limit",
             ));
@@ -191,7 +192,7 @@ impl Table {
             shuffle_version: Game::SHUFFLE_VERSION,
             seed: self.game.seed(),
             elapsed_ms: self.attempt.elapsed_ms(),
-            actions: self.timeline.clone(),
+            actions: self.timeline[..self.game.move_count()].to_vec(),
         })
     }
 
@@ -395,12 +396,25 @@ impl Table {
         self.autoplay = false;
         self.selected = None;
         self.message = if self.game.undo() {
-            self.timeline.truncate(self.game.move_count());
             "Move undone."
         } else {
             "Nothing to undo."
         };
         self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
+    }
+    pub fn redo(&mut self) {
+        self.stop_finish();
+        self.autoplay = false;
+        self.selected = None;
+        self.message = if self.game.redo() {
+            "Move redone."
+        } else {
+            "Nothing to redo."
+        };
+        self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
+    }
+    pub fn can_redo(&self) -> bool {
+        self.game.can_redo()
     }
 
     pub fn activate(&mut self, spot: Spot) {
@@ -589,6 +603,11 @@ mod tests {
         };
         let mut resumed = Table::from_checkpoint(checkpoint_disk, game, &history)?;
         assert_eq!(resumed.game, table.game);
+        assert!(!resumed.can_redo());
+        assert!(table.can_redo());
+        table.redo();
+        assert_eq!(table.checkpoint()?.actions.len(), 2);
+        table.undo();
         assert_eq!(resumed.checkpoint()?.attempt, checkpoint.attempt);
         assert!(resumed.checkpoint()?.elapsed_ms >= checkpoint.elapsed_ms);
         resumed.undo();

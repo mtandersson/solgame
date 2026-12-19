@@ -211,6 +211,24 @@ impl SpiderGame {
             }
         }
     }
+    pub fn redo(&mut self) -> bool {
+        match &mut self.0 {
+            Backend::Native(game) => game.redo(),
+            Backend::Generic(four) => {
+                let redone = four.game.redo();
+                if redone {
+                    four.refresh();
+                }
+                redone
+            }
+        }
+    }
+    pub fn can_redo(&self) -> bool {
+        match &self.0 {
+            Backend::Native(game) => game.can_redo(),
+            Backend::Generic(four) => four.game.can_redo(),
+        }
+    }
 
     /// The generic drag-shape check, independent of the target column.
     /// Existing Native variants keep their established UI helper.

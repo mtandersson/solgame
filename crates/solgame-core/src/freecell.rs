@@ -104,7 +104,7 @@ pub struct Game {
     seed: u64,
     profile: Profile,
     board: Board,
-    history: Vec<Board>,
+    history: crate::History<Board>,
 }
 
 impl Game {
@@ -137,7 +137,7 @@ impl Game {
             seed,
             profile,
             board,
-            history: Vec::new(),
+            history: crate::History::new(),
         }
     }
 
@@ -268,6 +268,7 @@ impl Game {
         if !self.can_apply(mv) {
             return Err(IllegalMove);
         }
+
         self.history.push(self.board.clone());
         let cards = match mv.from {
             Pile::Column(column) => {
@@ -286,12 +287,13 @@ impl Game {
     }
 
     pub fn undo(&mut self) -> bool {
-        if let Some(board) = self.history.pop() {
-            self.board = board;
-            true
-        } else {
-            false
-        }
+        self.history.undo(&mut self.board)
+    }
+    pub fn can_redo(&self) -> bool {
+        !self.history.future.is_empty()
+    }
+    pub fn redo(&mut self) -> bool {
+        self.history.redo(&mut self.board)
     }
 }
 
@@ -313,7 +315,7 @@ mod tests {
             seed: 0,
             profile: Profile::Classic,
             board: Board::default(),
-            history: Vec::new(),
+            history: crate::History::new(),
         }
     }
 

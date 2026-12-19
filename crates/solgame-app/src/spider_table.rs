@@ -124,6 +124,22 @@ impl SpiderTable {
         self.cancel();
         self.focus = Spot(Zone::Stock, 0);
     }
+    /// Return whether the restored move should animate a full stock row.
+    pub fn redo(&mut self) -> bool {
+        let before = StockShape::capture(&self.game);
+        self.message = if self.game.redo() {
+            self.timeline.redone();
+            "Move redone."
+        } else {
+            "Nothing to redo."
+        };
+        self.cancel();
+        self.focus = Spot(Zone::Stock, 0);
+        before.ordinary_row_to(StockShape::capture(&self.game))
+    }
+    pub fn can_redo(&self) -> bool {
+        self.game.can_redo()
+    }
     fn top(&self, col: usize) -> usize {
         self.game.columns()[col].len().saturating_sub(1)
     }
@@ -329,5 +345,8 @@ mod tests {
         assert_eq!(table.game.stock_len(), 40);
         table.undo();
         assert_eq!(table.game.stock_len(), 50);
+        assert!(table.redo());
+        assert_eq!(table.game.stock_len(), 40);
+        assert!(!table.can_redo());
     }
 }

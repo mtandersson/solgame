@@ -122,7 +122,7 @@ pub struct Game {
     seed: u64,
     profile: Profile,
     board: Board,
-    undo: Vec<Board>,
+    history: crate::History<Board>,
 }
 
 // Do not accidentally include the stock or buried waste cards in logs.
@@ -158,7 +158,7 @@ impl Game {
                 waste: Vec::new(),
                 removed: Vec::new(),
             },
-            undo: Vec::new(),
+            history: crate::History::new(),
         }
     }
 
@@ -169,7 +169,7 @@ impl Game {
         self.profile
     }
     pub fn move_count(&self) -> usize {
-        self.undo.len()
+        self.history.past.len()
     }
 
     pub fn view(&self) -> View {
@@ -243,7 +243,8 @@ impl Game {
                 }
             }
         }
-        self.undo.push(self.board.clone());
+
+        self.history.push(self.board.clone());
         match action {
             Action::Draw => self
                 .board
@@ -269,12 +270,13 @@ impl Game {
     }
 
     pub fn undo(&mut self) -> bool {
-        if let Some(board) = self.undo.pop() {
-            self.board = board;
-            true
-        } else {
-            false
-        }
+        self.history.undo(&mut self.board)
+    }
+    pub fn can_redo(&self) -> bool {
+        !self.history.future.is_empty()
+    }
+    pub fn redo(&mut self) -> bool {
+        self.history.redo(&mut self.board)
     }
 }
 

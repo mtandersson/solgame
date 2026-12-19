@@ -613,7 +613,7 @@ pub(super) fn draw(c: &Catalog) {
     let msg = if let Some(s) = c.surprise {
         s.message()
     } else if c.armed {
-        "Replace current attempt? Press Enter or click Replace."
+        "Switch game? Another game's deal is kept for later; this game's deal is replaced. Enter or click Replace."
     } else if c.save_failed {
         "Favorites changed for now but could not be saved."
     } else {

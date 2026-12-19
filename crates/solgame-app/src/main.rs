@@ -2185,6 +2185,7 @@ impl PreparedCheckpoint {
                         | "slate-quarry"
                         | "river-junction"
                         | "dawn-chorus"
+                        | "autumn-loop"
                         | "copper-gate"
                 ) =>
             {
@@ -3054,6 +3055,7 @@ fn launch_deal(
         | CheckpointProfile::SlateQuarry
         | CheckpointProfile::RiverJunction
         | CheckpointProfile::DawnChorus
+        | CheckpointProfile::AutumnLoop
         | CheckpointProfile::CopperGate => {
             let id = crate::variant::VARIANTS
                 .into_iter()

@@ -380,6 +380,11 @@ Holding cells: 1. Build four suited foundations from King down to Ace.
 Build up by matching colour. Move single cards. Any card can lead into a space. Deal 27 stock cards in rows of ten, left to right. Gaps allowed.
 Holding cells: 3. Build four suited foundations from King down to Ace.
 
+### Autumn Loop
+
+Build down (King on Ace allowed) by alternating colour. Move single cards. Any card can lead into a space. Deal 14 stock cards in rows of ten, left to right. Fill gaps before dealing.
+Holding cells: 2. Build four suited foundations from Ace up to King.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

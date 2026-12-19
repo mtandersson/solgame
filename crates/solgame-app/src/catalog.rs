@@ -1008,6 +1008,9 @@ mod tests {
         assert_eq!(catalog.start(), Some(Variant::EightOff));
         catalog.step(true);
         assert!(catalog.start().is_none());
+        assert_eq!(catalog.start(), Some(Variant::Seahaven));
+        catalog.step(true);
+        assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::DrawOne));
         assert_eq!(catalog.current, Variant::DrawThree);
     }
@@ -2125,6 +2128,176 @@ mod tests {
             );
             let active = free.as_ref().unwrap();
             assert_eq!(active.game, Game::with_profile(810, RulesProfile::EightOff));
+            assert_ne!(active.checkpoint()?.attempt, checkpoint.attempt);
+            Ok(())
+        })();
+        result.and(std::fs::remove_dir_all(dir))
+    }
+
+    #[test]
+    fn seahaven_routes_ten_columns_and_persists_a_real_win() -> io::Result<()> {
+        use crate::{
+            free_held, free_hit, freecell_cell_rank, launch_deal, replace_catalog_deal, DealMotion,
+            FreeSpot, PreparedCheckpoint, Table, Zone,
+        };
+        use macroquad::prelude::Vec2;
+        use solgame_app::{
+            history::{History, Variant as NativeVariant},
+            resume::{Profile, Store},
+        };
+        use solgame_core::{
+            freecell::{Game, Profile as RulesProfile},
+            Suit,
+        };
+
+        let mut picker = Catalog::new(Variant::FreeCell);
+        picker.recent_only = false;
+        picker.query = "seahaven".into();
+        picker.rebuild();
+        assert_eq!(picker.matches.len(), 1);
+        assert!(picker.preview_input(true, false));
+        assert_eq!(picker.preview, Some(Variant::Seahaven));
+        picker.preview_input(false, true);
+        assert!(picker.start().is_none());
+        let chosen = picker.start().unwrap();
+
+        let mut table = Table::new(2);
+        let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+        replace_catalog_deal(
+            &mut table,
+            &mut free,
+            &mut spider,
+            &mut pyramid,
+            &mut golf,
+            chosen,
+        );
+        let active = free.as_mut().unwrap();
+        let initial = Game::with_profile(3, RulesProfile::Seahaven);
+        assert_eq!(active.game, initial);
+        assert_eq!(active.focus, FreeSpot(Zone::Column(0), 4));
+        active.step(-1);
+        // From the first column through the top strip to the last column.
+        for _ in 0..8 {
+            active.step(-1);
+        }
+        assert_eq!(active.focus, FreeSpot(Zone::Column(9), 4));
+        active.step(1);
+        assert_eq!(active.focus, FreeSpot(Zone::Cell(0), 0));
+
+        let layout = active.layout();
+        let top = layout.top_zones();
+        assert_eq!(top.len(), 8);
+        for (x, width) in [(0., 1000.), (-250., 1500.)] {
+            solgame_app::board::set_visible_span(x, width);
+            let mut last_right = x;
+            for c in 0..10 {
+                let r = layout.slot(Zone::Column(c)).unwrap();
+                assert!(r.x >= last_right && r.right() <= x + width);
+                assert!(layout.slot(top[0]).unwrap().bottom() < r.y);
+                last_right = r.right();
+                let card = layout.column(&active.game, c)[4];
+                assert_eq!(
+                    free_hit(active, card.center()),
+                    Some(FreeSpot(Zone::Column(c), 4))
+                );
+                assert!(free_held(active, FreeSpot(Zone::Column(c), 4), Vec2::ZERO).is_some());
+                assert!(free_held(active, FreeSpot(Zone::Column(c), 3), Vec2::ZERO).is_none());
+            }
+        }
+        solgame_app::board::set_visible_span(0., 1000.);
+        assert_eq!(DealMotion::rank(&[5; 10], 9, 4), 49);
+        for i in 0..4 {
+            assert_eq!(
+                freecell_cell_rank(&active.game, 50, i),
+                (i < 2).then_some(50 + i)
+            );
+        }
+
+        let timeline: Vec<(usize, usize)> =
+            include_str!("../../solgame-core/tests/fixtures/seahaven-seed-3.moves")
+                .split_whitespace()
+                .map(|pair| {
+                    let (from, to) = pair.split_once(':').unwrap();
+                    (from.parse().unwrap(), to.parse().unwrap())
+                })
+                .collect();
+        let spot = |g: &Game, n| match n {
+            0..=9 => FreeSpot(Zone::Column(n), g.columns()[n].len().saturating_sub(1)),
+            10..=13 => FreeSpot(Zone::Cell(n - 10), 0),
+            14..=17 => FreeSpot(Zone::Foundation(Suit::ALL[n - 14]), 0),
+            _ => panic!("bad fixture pile"),
+        };
+        let apply = |active: &mut crate::FreeTable, (from, to)| {
+            active.transfer(spot(&active.game, from), spot(&active.game, to));
+            assert_eq!(active.focus.0, spot(&active.game, to).0);
+        };
+        for &mv in &timeline[..13] {
+            apply(active, mv);
+        }
+        let board = active.game.clone();
+        let checkpoint = active.checkpoint()?;
+        assert_eq!(checkpoint.profile, Profile::Seahaven);
+        assert_eq!(checkpoint.actions.len(), 13);
+        let dir =
+            std::env::temp_dir().join(format!("solgame-seahaven-route-{:?}", checkpoint.attempt));
+        let store = Store::new(dir.join("checkpoint"));
+        let history = Ok(History::new(dir.join("history")));
+        let result = (|| {
+            store.save(&checkpoint)?;
+            let bytes = std::fs::read(dir.join("checkpoint"))?;
+            // These exact new codes cannot silently become Eight Off reserve cells.
+            assert!(bytes.windows(4).any(|record| record == [1, 20, 1, 1]));
+            assert!(bytes.windows(4).any(|record| record == [1, 20, 1, 21]));
+            launch_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                Profile::EightOff,
+                3,
+            );
+            PreparedCheckpoint::load(&store, &history, false)
+                .unwrap()
+                .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+            let active = free.as_mut().unwrap();
+            assert_eq!(active.game, board);
+            assert_eq!(active.checkpoint()?.attempt, checkpoint.attempt);
+            active.undo();
+            assert_eq!(active.checkpoint()?.actions.len(), 12);
+            for &mv in &timeline[12..] {
+                apply(active, mv);
+            }
+            assert!(active.game.is_won());
+
+            let history_ref = history.as_ref().unwrap();
+            let win = active.observe_win().unwrap();
+            assert_eq!(win.deal.variant, NativeVariant::Seahaven);
+            assert_eq!(win.attempt, checkpoint.attempt);
+            assert_eq!(win.moves, timeline.len() as u64);
+            assert!(history_ref.record(win)?);
+            active.undo();
+            assert!(!active.game.is_won());
+            apply(active, *timeline.last().unwrap());
+            assert!(active.observe_win().is_none());
+            let stats = history_ref.summary()?;
+            assert_eq!(stats.for_variant(NativeVariant::Seahaven).wins, 1);
+            assert_eq!(stats.for_variant(NativeVariant::EightOff).wins, 0);
+            let wins = history_ref.recent()?;
+            let mut replay = crate::history_replay::Selection::default();
+            assert!(replay.request(&wins).is_none());
+            let (profile, seed) = replay.request(&wins).unwrap();
+            launch_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                profile,
+                seed,
+            );
+            let active = free.as_ref().unwrap();
+            assert_eq!(active.game, initial);
             assert_ne!(active.checkpoint()?.attempt, checkpoint.attempt);
             Ok(())
         })();

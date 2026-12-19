@@ -1922,6 +1922,12 @@ fn launch_deal(
         CheckpointProfile::GolfNonWrapping => *golf = Some(GolfTable::new(seed)),
         CheckpointProfile::PyramidSinglePass => *pyramid = Some(PyramidTable::new(seed)),
         CheckpointProfile::FreeCell => *free = Some(FreeTable::new(seed)),
+        CheckpointProfile::Seahaven => {
+            *free = Some(FreeTable::with_profile(
+                seed,
+                solgame_core::freecell::Profile::Seahaven,
+            ))
+        }
         CheckpointProfile::EightOff => {
             *free = Some(FreeTable::with_profile(
                 seed,

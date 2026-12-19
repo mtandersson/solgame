@@ -50,6 +50,7 @@ impl FreeTable {
             RulesProfile::Classic => HistoryProfile::FreeCell,
             RulesProfile::Bakers => HistoryProfile::Bakers,
             RulesProfile::EightOff => HistoryProfile::EightOff,
+            RulesProfile::Seahaven => HistoryProfile::Seahaven,
         }
     }
 
@@ -87,6 +88,7 @@ impl FreeTable {
         match self.game.profile() {
             RulesProfile::Classic | RulesProfile::Bakers => BoardLayout::FREECELL,
             RulesProfile::EightOff => BoardLayout::EIGHT_OFF,
+            RulesProfile::Seahaven => BoardLayout::SEAHAVEN,
         }
     }
 

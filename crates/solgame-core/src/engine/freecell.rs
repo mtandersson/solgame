@@ -9,6 +9,7 @@ use crate::{freecell::Profile, Rank, Suit};
 pub const FREECELL: &str = "freecell";
 pub const BAKERS: &str = "bakers";
 pub const EIGHT_OFF: &str = "eight-off";
+pub const SEAHAVEN: &str = "seahaven-towers";
 
 pub fn freecell() -> Arc<GameSpec> {
     build(Profile::Classic, FREECELL, "FreeCell")
@@ -20,6 +21,10 @@ pub fn bakers() -> Arc<GameSpec> {
 
 pub fn eight_off() -> Arc<GameSpec> {
     build(Profile::EightOff, EIGHT_OFF, "Eight Off")
+}
+
+pub fn seahaven() -> Arc<GameSpec> {
+    build(Profile::Seahaven, SEAHAVEN, "Seahaven Towers")
 }
 
 fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
@@ -46,7 +51,7 @@ fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
             .fixed_suit(suit),
         );
     }
-    for i in 0..8u8 {
+    for i in 0..profile.column_count() as u8 {
         zones.push(ZoneSpec::new(
             format!("tableau{}", i + 1),
             ZoneRole::Tableau,
@@ -81,6 +86,24 @@ fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
         onto: build_up,
         empty: EmptyAccepts::Rank(Rank::Ace),
     };
+    let to_cell = |from| MoveRule {
+        from,
+        to: ZoneRole::Cell,
+        max_run: MaxRun::One,
+        run: any,
+        onto: any,
+        empty: EmptyAccepts::Any,
+    };
+    let mut rules = vec![
+        to_tableau(ZoneRole::Tableau, profile.max_tableau_run()),
+        to_tableau(ZoneRole::Cell, MaxRun::One),
+        to_cell(ZoneRole::Tableau),
+        to_foundation(ZoneRole::Tableau),
+        to_foundation(ZoneRole::Cell),
+    ];
+    if profile == Profile::Seahaven {
+        rules.push(to_cell(ZoneRole::Cell));
+    }
     let spec = GameSpec {
         id: GameId::new(id),
         title: title.into(),
@@ -89,12 +112,12 @@ fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
         decks: 1,
         run_suits: None,
         zones,
-        deal: if profile == Profile::EightOff {
+        deal: if let Some(height) = profile.opening_height() {
             vec![
                 DealStep::Heights {
                     role: ZoneRole::Tableau,
-                    heights: vec![Profile::EIGHT_OFF_HEIGHT as u8; 8],
-                    face_up_tail: Profile::EIGHT_OFF_HEIGHT as u8,
+                    heights: vec![height as u8; profile.column_count()],
+                    face_up_tail: height as u8,
                 },
                 DealStep::RoundRobin {
                     role: ZoneRole::Cell,
@@ -107,20 +130,7 @@ fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
                 face_up: true,
             }]
         },
-        rules: vec![
-            to_tableau(ZoneRole::Tableau, profile.max_tableau_run()),
-            to_tableau(ZoneRole::Cell, MaxRun::One),
-            MoveRule {
-                from: ZoneRole::Tableau,
-                to: ZoneRole::Cell,
-                max_run: MaxRun::One,
-                run: any,
-                onto: any,
-                empty: EmptyAccepts::Any,
-            },
-            to_foundation(ZoneRole::Tableau),
-            to_foundation(ZoneRole::Cell),
-        ],
+        rules,
         stock: None,
         deal_row: None,
         collect: None,

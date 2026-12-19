@@ -95,6 +95,12 @@ impl Flights {
         self.flips.clear();
     }
 
+    /// A card released at `rect` (dragged, then dropped or refused): the next
+    /// pass glides it from there to wherever the board puts it.
+    pub fn launch(&mut self, card: Card, rect: Rect) {
+        self.seen.insert(card, rect);
+    }
+
     /// The theme shown on the back half of a turning card.
     pub fn set_back(&mut self, back: BackTheme) {
         self.back = back;
@@ -351,5 +357,22 @@ mod tests {
         g.begin(0.0, true);
         g.spawn_from(Some(stock));
         assert!(!g.observe(card(), waste, false));
+    }
+
+    #[test]
+    fn a_released_card_glides_from_the_pointer_to_where_it_rests() {
+        let mut f = Flights::default();
+        let (dropped, home) = (Rect::new(300., 300., 10., 14.), Rect::new(0., 0., 10., 14.));
+        f.begin(0.0, true);
+        f.launch(card(), dropped);
+        f.finish();
+        f.begin(0.1, true);
+        assert!(
+            f.observe(card(), home, false),
+            "glides back instead of snapping"
+        );
+        let frame = f.finish();
+        assert_eq!(frame.len(), 1);
+        assert!(frame[0].1.x > home.x);
     }
 }

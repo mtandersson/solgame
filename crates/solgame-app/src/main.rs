@@ -20,40 +20,26 @@ const H: f32 = 685.;
 const CW: f32 = 117.;
 const CH: f32 = 145.;
 const TOP: f32 = 108.;
-const ROW: f32 = 297.;
-const BOTTOM: f32 = 617.;
-const SIDE: f32 = 30.;
-const GAP: f32 = 137.;
+
+const LAYOUT: solgame_app::board::BoardLayout = solgame_app::board::BoardLayout::KLONDIKE;
+use solgame_app::board::Zone;
 
 fn card_rect(col: usize, y: f32) -> Rect {
-    Rect::new(SIDE + col as f32 * GAP, y, CW, CH)
+    LAYOUT.card_rect(col, y)
 }
-fn slot(s: Spot) -> Rect {
-    match s {
-        Spot::Stock => card_rect(0, TOP),
-        Spot::Waste => card_rect(1, TOP),
-        Spot::Base(suit) => card_rect(3 + Suit::ALL.iter().position(|v| *v == suit).unwrap(), TOP),
-        Spot::Column(c, _) => card_rect(c, ROW),
-    }
+fn slot(spot: Spot) -> Rect {
+    let zone = match spot {
+        Spot::Stock => Zone::Stock,
+        Spot::Waste => Zone::Waste,
+        Spot::Base(suit) => Zone::Foundation(suit),
+        Spot::Column(column, _) => Zone::Column(column),
+    };
+    LAYOUT
+        .slot(zone)
+        .expect("Klondike spot appears on the board")
 }
-/// Shrink the exposed bands of long columns rather than clipping the bottom card.
-fn column_layout(game: &Game, col: usize) -> Vec<Rect> {
-    let cards = game.column(col);
-    let mut y = ROW;
-    let desired: f32 = cards
-        .iter()
-        .take(cards.len().saturating_sub(1))
-        .map(|c| if c.face_up { 25. } else { 13. })
-        .sum();
-    let scale = ((BOTTOM - ROW - CH) / desired.max(1.)).min(1.);
-    cards
-        .iter()
-        .map(|card| {
-            let r = card_rect(col, y);
-            y += scale * if card.face_up { 25. } else { 13. };
-            r
-        })
-        .collect()
+fn column_layout(game: &Game, column: usize) -> Vec<Rect> {
+    LAYOUT.column(game, column)
 }
 fn waste_rect(game: &Game, index: usize) -> Rect {
     let mut r = slot(Spot::Waste);
@@ -93,18 +79,9 @@ fn hit(table: &Table, p: Vec2) -> Option<Spot> {
             return Some(s);
         }
     }
-    for c in 0..7 {
-        let rects = column_layout(&table.game, c);
-        if rects.is_empty() && slot(Spot::Column(c, 0)).contains(p) {
-            return Some(Spot::Column(c, 0));
-        }
-        for (i, r) in rects.iter().enumerate().rev() {
-            if r.contains(p) {
-                return Some(Spot::Column(c, i));
-            }
-        }
-    }
-    None
+    LAYOUT
+        .hit_tableau(&table.game, p)
+        .map(|(col, card)| Spot::Column(col, card))
 }
 fn outline(table: &Table, s: Spot, r: Rect, keys: bool) {
     if table.selected == Some(s) {

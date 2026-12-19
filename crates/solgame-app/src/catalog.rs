@@ -860,30 +860,41 @@ mod tests {
 
     #[test]
     fn previews_cover_each_variant_and_its_distinctive_rule() {
-        for (variant, distinctive) in VARIANTS.into_iter().zip([
-            "Draw one",
-            "Draw up to three",
-            "free cells",
-            "ten columns",
-            "no redeal",
-            "do not wrap",
-            "Hearts and spades",
-            "All four suits",
-            "All 28 tableau cards",
-            "shares a suit",
-            "The last row has three cards",
-            "no stock or waste",
-            "same suit",
-            "spare columns",
-            "The first four cells",
-        ]) {
+        let cases = [
+            (Variant::DrawOne, "turn one card"),
+            (Variant::DrawThree, "turn up to three"),
+            (Variant::FreeCell, "reserve cells start empty"),
+            (Variant::SpiderOneSuit, "both decks use one suit"),
+            (Variant::Pyramid, "remove an exposed king"),
+            (Variant::Golf, "ace and king cannot follow each other"),
+            (Variant::SpiderTwoSuit, "hearts and spades each appear"),
+            (Variant::SpiderFourSuit, "two decks are split"),
+            (Variant::Thoughtful, "stock remains hidden"),
+            (Variant::Whitehead, "same-suit descending groups"),
+            (Variant::Easthaven, "final row of three"),
+            (Variant::Yukon, "opposite colour"),
+            (Variant::Russian, "lower in the same suit"),
+            (Variant::Bakers, "build down in one suit"),
+            (Variant::EightOff, "four of eight reserve"),
+            (Variant::Seahaven, "first two of four reserve"),
+            (Variant::Spiderette, "final three cards"),
+        ];
+        assert_eq!(cases.map(|(variant, _)| variant), VARIANTS);
+        for (variant, distinctive) in cases {
+            let mut catalog = Catalog::new(variant);
+            assert!(catalog.preview_input(true, false));
+            assert_eq!(catalog.preview, Some(variant));
             let rules = variant.metadata().rules;
-            assert!(!rules.objective.is_empty());
-            assert_eq!(
-                rules.moves.len(),
-                if variant == Variant::Whitehead { 5 } else { 4 }
+            let chapters = [rules.layout, rules.objective, rules.stock, rules.tip];
+            assert!(chapters.iter().all(|chapter| !chapter.is_empty()));
+            assert!(
+                chapters
+                    .into_iter()
+                    .chain(rules.moves.iter().copied())
+                    .any(|rule| rule.to_lowercase().contains(distinctive)),
+                "{}: no rule mentions {distinctive}",
+                variant.title(),
             );
-            assert!(rules.moves.iter().any(|rule| rule.contains(distinctive)));
         }
         let mut catalog = Catalog::new(Variant::Pyramid);
         catalog.query = "unmatched".to_owned();

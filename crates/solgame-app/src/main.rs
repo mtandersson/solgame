@@ -1,5 +1,6 @@
 mod appearance;
 mod art;
+mod catalog;
 mod freecell_table;
 mod spider_table;
 mod table;
@@ -11,6 +12,7 @@ use art::{
     card_back_themed, centered, face_band, face_themed, frame, pip, plate, rgb, words, BackTheme,
     FaceTheme,
 };
+use catalog::{Catalog, CatalogAction, Variant as CatalogVariant};
 use freecell_table::{FreeTable, Spot as FreeSpot};
 use macroquad::prelude::*;
 use solgame_app::history::{History, Variant, Win};
@@ -170,6 +172,9 @@ fn mode_button() {
         16.,
         rgb(0xf0cd91),
     );
+    let r = catalog::BUTTON;
+    plate(r, 3., rgb(0x224b3f));
+    centered("Games (F10)", r.x + r.w / 2., 19., 16., rgb(0xf0cd91));
 }
 fn free_hit(table: &FreeTable, point: Vec2) -> Option<FreeSpot> {
     FREE_LAYOUT
@@ -846,6 +851,65 @@ fn start_seed() -> u64 {
         .unwrap_or_default()
         .as_secs()
 }
+fn replace_catalog_deal(
+    table: &mut Table,
+    free: &mut Option<FreeTable>,
+    spider: &mut Option<SpiderTable>,
+    variant: CatalogVariant,
+) {
+    let seed = spider
+        .as_ref()
+        .map(|active| active.game.seed())
+        .or_else(|| free.as_ref().map(|active| active.game.seed()))
+        .unwrap_or_else(|| table.game.seed())
+        .wrapping_add(1);
+    *free = None;
+    *spider = None;
+    match variant {
+        CatalogVariant::FreeCell => *free = Some(FreeTable::new(seed)),
+        CatalogVariant::SpiderOneSuit => *spider = Some(SpiderTable::new(seed)),
+        CatalogVariant::DrawOne => *table = Table::with_draw_profile(seed, DrawProfile::One),
+        CatalogVariant::DrawThree => *table = Table::with_draw_profile(seed, DrawProfile::Three),
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
+    let mut table = Table::with_draw_profile(u64::MAX, DrawProfile::Three);
+    table.draw();
+    let original = table.checkpoint().unwrap();
+    let mut free = None;
+    let mut spider = None;
+    replace_catalog_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        CatalogVariant::SpiderOneSuit,
+    );
+    assert_eq!(spider.as_ref().map(|active| active.game.seed()), Some(0));
+    assert!(free.is_none());
+    replace_catalog_deal(&mut table, &mut free, &mut spider, CatalogVariant::FreeCell);
+    assert_eq!(free.as_ref().map(|active| active.game.seed()), Some(1));
+    assert!(spider.is_none());
+    replace_catalog_deal(&mut table, &mut free, &mut spider, CatalogVariant::DrawOne);
+    assert_eq!(table.game.seed(), 2);
+    assert_eq!(table.game.draw_profile(), DrawProfile::One);
+    assert!(free.is_none() && spider.is_none());
+    replace_catalog_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        CatalogVariant::DrawThree,
+    );
+    assert_eq!(table.game.seed(), 3);
+    assert_eq!(table.game.draw_profile(), DrawProfile::Three);
+    let new_attempt = table.checkpoint().unwrap();
+    assert_ne!(original.attempt, new_attempt.attempt);
+    assert_eq!(original.actions.len(), 1);
+    assert!(new_attempt.actions.is_empty());
+}
+
 #[macroquad::main(settings)]
 async fn main() {
     let mut table = Table::new(start_seed());
@@ -853,6 +917,7 @@ async fn main() {
     let mut spider = None::<SpiderTable>;
     let mut spider_down = None::<(SpiderSpot, Vec2)>;
     let mut switching = false;
+    let mut catalog = None::<Catalog>;
     let mut free_down = None::<(FreeSpot, Vec2)>;
     let reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
     let mut victory = Victory::default();
@@ -884,7 +949,8 @@ async fn main() {
         } else {
             None
         };
-        if free.is_none()
+        if catalog.is_none()
+            && free.is_none()
             && spider.is_none()
             && !switching
             && recent.is_none()
@@ -949,6 +1015,70 @@ async fn main() {
         }
         if get_last_key_pressed().is_some() || is_mouse_button_pressed(MouseButton::Left) {
             checkpoint_status = None;
+        }
+        let catalog_key = is_key_pressed(KeyCode::F10)
+            || (is_mouse_button_pressed(MouseButton::Left) && catalog::BUTTON.contains(mouse));
+        if let Some(picker) = &mut catalog {
+            match picker.input(mouse) {
+                CatalogAction::Close => {
+                    catalog = None;
+                    next_auto = get_time() + 0.22;
+                }
+                CatalogAction::KeepOpen => {}
+                CatalogAction::Replace(variant) => {
+                    replace_catalog_deal(&mut table, &mut free, &mut spider, variant);
+                    confirm = None;
+                    victory = Victory::default();
+                    history_save_failed = false;
+                    next_auto = get_time() + 0.22;
+                    catalog = None;
+                }
+            }
+            if let Some(spider) = &spider {
+                render_spider(spider, keys, confirm, false, look);
+            } else if let Some(free) = &free {
+                render_free(free, keys, confirm, false, look);
+            } else {
+                render(&table, keys, confirm, mouse, look, &victory);
+            }
+            if let Some(picker) = &catalog {
+                picker.draw();
+            }
+            next_frame().await;
+            continue;
+        }
+        if catalog_key
+            && recent.is_none()
+            && pending_checkpoint.is_none()
+            && confirm.is_none()
+            && !switching
+            && !is_key_pressed(KeyCode::Escape)
+        {
+            let mode = if spider.is_some() {
+                CatalogVariant::SpiderOneSuit
+            } else if free.is_some() {
+                CatalogVariant::FreeCell
+            } else if table.game.draw_profile() == DrawProfile::One {
+                CatalogVariant::DrawOne
+            } else {
+                CatalogVariant::DrawThree
+            };
+            down = None;
+            free_down = None;
+            spider_down = None;
+            if let Some(spider) = &spider {
+                render_spider(spider, keys, confirm, false, look);
+            } else if let Some(free) = &free {
+                render_free(free, keys, confirm, false, look);
+            } else {
+                render(&table, keys, confirm, mouse, look, &victory);
+            }
+            while get_char_pressed().is_some() {}
+            let picker = Catalog::new(mode);
+            picker.draw();
+            catalog = Some(picker);
+            next_frame().await;
+            continue;
         }
         let mode_key = is_key_pressed(KeyCode::F9)
             || (is_mouse_button_pressed(MouseButton::Left) && MODE_RECT.contains(mouse));
@@ -1325,44 +1455,400 @@ mod tests {
         let original = table.game.clone();
         command(&mut table, Action::Rules, &mut confirm);
         assert!(confirm == Some(Action::Rules));
-        assert_eq!(table.game, original);
-        command(&mut table, Action::Rules, &mut confirm);
-        assert!(confirm.is_none());
-        assert_eq!(table.game.draw_profile(), DrawProfile::Three);
-        assert_eq!(table.history_deal().variant, Variant::KlondikeDrawThree);
-        assert_eq!(table.history_deal().seed, table.game.seed());
-        assert_eq!(table.game.seed(), 43);
-        table.activate(Spot::Stock);
-        assert_eq!(table.game.waste().len(), 3);
-        command(&mut table, Action::Restart, &mut confirm);
-        command(&mut table, Action::Restart, &mut confirm);
-        assert_eq!(table.game.draw_profile(), DrawProfile::Three);
-        assert_eq!(table.history_deal().variant, Variant::KlondikeDrawThree);
-        assert_eq!(table.history_deal().seed, table.game.seed());
-        assert_eq!(table.game.seed(), 43);
-        assert!(table.game.waste().is_empty());
-    }
-
-    #[test]
-    fn only_waste_top_is_interactive() {
-        let mut table = Table::with_draw_profile(42, DrawProfile::Three);
-        table.activate(Spot::Stock);
-        table.activate(Spot::Stock);
-        assert_eq!(table.game.waste().len(), 6);
-        assert_eq!(waste_count(&table.game), 3);
-        for i in [0, 1] {
-            let r = waste_rect(&table.game, i);
-            assert_eq!(hit(&table, vec2(r.x + 10., r.y + 10.)), None);
+        assert_eq!(table.g…1669 tokens truncated…   ));
         }
-        let r = waste_top(&table.game);
-        assert_eq!(hit(&table, vec2(r.x + 10., r.y + 10.)), Some(Spot::Waste));
+        let mut table = Self::with_draw_profile(game.seed(), game.draw_profile());
+        table.attempt = Attempt::resume_unwon(
+            checkpoint.attempt,
+            table.attempt.deal(),
+            checkpoint.elapsed_ms,
+        );
+        table.game = game;
+        table.timeline = checkpoint.actions;
+        table.message = "Saved deal resumed.";
+        Ok(table)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn history_deal(&self) -> Deal {
+        self.attempt.deal()
+    }
+
+    /// Poll after applying frame input and automatic moves. Undo resets only
+    /// the transition detector, not the identity or original statistics.
+    pub fn observe_win(&mut self) -> Option<Win> {
+        let won = self.game.is_won();
+        let was_won = std::mem::replace(&mut self.observed_win, won);
+        (won && !was_won).then(|| self.attempt.won(self.game.move_count() as u64))
+    }
+
+    pub fn is_finishing(&self) -> bool {
+        self.finish_remaining() != 0
+    }
+
+    pub fn finish_remaining(&self) -> usize {
+        self.finish.len()
+    }
+
+    pub fn stop_finish(&mut self) {
+        if self.is_finishing() {
+            self.finish.clear();
+            self.message = "Finish stopped.";
+        }
+    }
+
+    pub fn toggle_finish(&mut self) {
+        if self.is_finishing() {
+            self.stop_finish();
+        } else if let Some(plan) = self.game.finish_plan() {
+            self.finish = plan.into();
+            self.autoplay = false;
+            self.selected = None;
+            self.message = "Finishing. Press Esc or click to stop.";
+        } else {
+            self.message = "No complete finish available.";
+        }
+    }
+
+    pub fn tick_finish(&mut self) {
+        if let Some(mv) = self.finish.pop_front() {
+            if self.apply(mv) {
+                self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
+            } else {
+                self.finish.clear();
+                self.message = "Finish stopped: the board has changed.";
+            }
+        }
+    }
+
+    pub fn change_pile(&mut self, step: i32) {
+        let n = (self.focus.ordinal() as i32 + step).rem_euclid(13) as usize;
+        self.focus = Spot::numbered(n, &self.game);
+    }
+
+    pub fn change_depth(&mut self, step: i32) {
+        if let Spot::Column(c, i) = self.focus {
+            let cards = self.game.column(c);
+            if let Some(first) = cards.iter().position(|t| t.face_up) {
+                let last = cards.len() - 1;
+                self.focus = Spot::Column(
+                    c,
+                    (i as i32 + step).clamp(first as i32, last as i32) as usize,
+                );
+            }
+        }
+    }
+
+    pub fn toggle_autoplay(&mut self) {
+        self.stop_finish();
+        self.autoplay = !self.autoplay;
+        self.selected = None;
+        self.message = if self.autoplay {
+            "Safe autoplay on."
+        } else {
+            "Safe autoplay off."
+        };
+    }
+
+    pub fn tick_autoplay(&mut self) {
+        if self.is_finishing() || !self.autoplay || self.selected.is_some() {
+            return;
+        }
+        if let Some(mv) = self.game.safe_foundation_move() {
+            if self.apply(mv) {
+                self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
+                self.message = "Safe card moved to foundation.";
+            }
+        }
+    }
+
+    pub fn quick_move(&mut self) {
+        self.stop_finish();
+        let spot = self.selected.unwrap_or(self.focus);
+        if let Some(mv) = spot
+            .source(&self.game)
+            .and_then(|src| self.game.foundation_move(src))
+        {
+            if self.apply(mv) {
+                self.selected = None;
+                self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
+                self.message = "Card moved to foundation.";
+            }
+        }
+    }
+
+    pub fn cancel(&mut self) {
+        self.stop_finish();
+        self.selected = None;
+        self.message = "Selection cleared.";
+    }
+
+    pub fn draw(&mut self) {
+        self.stop_finish();
+        self.selected = None;
+        self.message = if self.apply(Move::Draw) {
+            "Stock played."
+        } else {
+            "No cards to draw."
+        };
+    }
+
+    pub fn undo(&mut self) {
+        self.stop_finish();
+        self.autoplay = false;
+        self.selected = None;
+        self.message = if self.game.undo() {
+            self.timeline.truncate(self.game.move_count());
+            "Move undone."
+        } else {
+            "Nothing to undo."
+        };
+        self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
+    }
+
+    pub fn activate(&mut self, spot: Spot) {
+        self.stop_finish();
+        self.focus = spot;
+        if spot == Spot::Stock {
+            self.draw();
+            return;
+        }
+        let Some(picked) = self.selected else {
+            if spot.source(&self.game).is_some() {
+                self.selected = Some(spot);
+                self.message = "Choose a destination.";
+            } else {
+                self.message = "No face-up card here.";
+            }
+            return;
+        };
+        if picked.same_pile(spot) {
+            self.cancel();
+            return;
+        }
+        if let (Some(from), Some(to)) = (picked.source(&self.game), spot.destination()) {
+            if self.apply(Move::Transfer { from, to }) {
+                self.selected = None;
+                self.focus = Spot::numbered(spot.ordinal(), &self.game);
+                self.message = "Card moved.";
+                return;
+            }
+        }
+        self.message = "Not a legal move. Choose another pile or press Esc.";
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn opt_in_undo_and_quick_move() {
+        let mut t = Table::new(5);
+        t.tick_autoplay();
+        t.quick_move(); // Stock focus is never a foundation transfer.
+        assert_eq!(t.game.move_count(), 0);
+        t.toggle_autoplay();
+        t.tick_autoplay();
+        assert_eq!(t.game.move_count(), 1);
+        t.undo();
+        t.tick_autoplay();
+        assert_eq!(t.game.move_count(), 0);
+        t.activate(Spot::Column(2, 2)); // seed 5: exposed heart ace
+        t.change_pile(1);
+        t.quick_move();
+        assert_eq!(t.game.foundation(Suit::Hearts).len(), 1);
+        assert!(t.selected.is_none());
+    }
+    #[test]
+    fn traverses_all_piles_both_ways() {
+        let mut t = Table::new(10);
+        let mut seen = [false; 13];
+        for _ in 0..13 {
+            seen[t.focus.ordinal()] = true;
+            t.change_pile(1);
+        }
+        assert!(seen.into_iter().all(|v| v));
+        assert_eq!(t.focus, Spot::Stock);
+        t.change_pile(-1);
+        assert!(matches!(t.focus, Spot::Column(6, _)));
+    }
+    #[test]
+    fn keyboard_stock_undo_and_cancel() {
+        let mut t = Table::new(10);
+        t.activate(t.focus);
+        assert_eq!(t.game.waste().len(), 1);
+        t.change_pile(1);
+        t.activate(t.focus);
+        assert_eq!(t.selected, Some(Spot::Waste));
+        t.undo();
+        assert_eq!(t.selected, None);
+        assert!(t.game.waste().is_empty());
+    }
+    #[test]
+    fn transfer_uses_engine_then_undo_restores_board() {
+        for seed in 0..100 {
+            let mut t = Table::new(seed);
+            for src in 0..7 {
+                let i = t.game.column(src).len() - 1;
+                for dst in 0..7 {
+                    if !t.game.can_apply(Move::Transfer {
+                        from: Source::Tableau {
+                            column: src,
+                            index: i,
+                        },
+                        to: Destination::Tableau(dst),
+                    }) {
+                        continue;
+                    }
+                    let card = t.game.column(src)[i].card;
+                    t.activate(Spot::Column(src, i));
+                    t.activate(Spot::Column(dst, 0));
+                    assert_eq!(t.selected, None);
+                    assert_eq!(t.game.column(dst).last().unwrap().card, card);
+                    t.undo();
+                    assert_eq!(t.game.column(src)[i].card, card);
+                    return;
+                }
+            }
+        }
+        panic!("no move on any test deal");
+    }
+
+    fn replay_known_deal(stop_when_finishable: bool) -> Table {
+        let mut table = Table::new(5);
+        // Replay the shared winning deal using only actions exposed in the keyboard UI.
+        for token in
+            include_str!("../../solgame-core/tests/fixtures/seed-5.replay").split_whitespace()
+        {
+            if stop_when_finishable && table.game.finish_plan().is_some_and(|p| p.len() >= 2) {
+                return table;
+            }
+            if token == "D" {
+                table.draw();
+                continue;
+            }
+            let (src, dst) = token.split_once('>').unwrap();
+            let position = |name: &str| -> usize {
+                match name {
+                    "W" => 1,
+                    "C" => 2,
+                    "D" => 3,
+                    "H" => 4,
+                    "S" => 5,
+                    column => 5 + column.parse::<usize>().unwrap(),
+                }
+            };
+            let (pile, index) = src.split_once('.').map_or((src, None), |(p, i)| {
+                (p, Some(i.parse::<usize>().unwrap() - 1))
+            });
+            while table.focus.ordinal() != position(pile) {
+                table.change_pile(1);
+            }
+            if let Spot::Column(c, _) = table.focus {
+                let top = table.game.column(c).len() - 1;
+                // Down and up on an active column are the only way to choose the substack.
+                for _ in 0..top {
+                    table.change_depth(1);
+                }
+                for _ in index.unwrap_or(top)..top {
+                    table.change_depth(-1);
+                }
+            }
+            table.activate(table.focus);
+            assert!(table.selected.is_some(), "unselectable source at {token}");
+            while table.focus.ordinal() != position(dst) {
+                table.change_pile(1);
+            }
+            table.activate(table.focus);
+            assert_eq!(table.selected, None, "transfer rejected at {token}");
+        }
+        assert!(!stop_when_finishable, "no finishable position found");
+        table
     }
 
     #[test]
-    fn board_actions_are_blocked_during_win_animation_or_confirmation() {
-        assert!(board_enabled(None, false));
-        assert!(!board_enabled(None, true));
-        assert!(!board_enabled(Some(Action::Restart), false));
-        assert!(!board_enabled(Some(Action::Restart), true));
+    fn draw_three_save_resume_keeps_board_undo_time_and_attempt_id() -> io::Result<()> {
+        let mut table = Table::with_draw_profile(42, DrawProfile::Three);
+        table.draw();
+        table.draw();
+        table.undo();
+        let checkpoint = table.checkpoint()?;
+        assert_eq!(checkpoint.actions, vec![SavedAction::Klondike(Move::Draw)]);
+        let dir = std::env::temp_dir().join(format!(
+            "solgame-checkpoint-table-{}-{:?}",
+            std::process::id(),
+            checkpoint.attempt
+        ));
+        let path = dir.join("checkpoint");
+        let store = Store::new(path.clone());
+        let history = History::new(dir.join("history"));
+        store.save(&checkpoint)?;
+        let mut resumed = Table::resume(&store, &history)?;
+        assert_eq!(resumed.game, table.game);
+        assert_eq!(resumed.checkpoint()?.attempt, checkpoint.attempt);
+        assert!(resumed.checkpoint()?.elapsed_ms >= checkpoint.elapsed_ms);
+        resumed.undo();
+        assert_eq!(
+            resumed.game,
+            Game::with_draw_profile(42, DrawProfile::Three)
+        );
+        assert!(resumed.checkpoint()?.actions.is_empty());
+        assert_ne!(
+            Table::with_draw_profile(42, DrawProfile::Three)
+                .checkpoint()?
+                .attempt,
+            checkpoint.attempt
+        );
+        std::fs::remove_file(path)?;
+        std::fs::remove_dir(dir)
+    }
+
+    #[test]
+    fn complete_known_deal_via_keyboard_controls() {
+        let mut table = replay_known_deal(false);
+        assert!(table.game.is_won());
+        let win = table.observe_win().unwrap();
+        assert_eq!(win.deal.seed, 5);
+        assert_eq!(win.deal.variant, Variant::KlondikeDrawOne);
+        assert_eq!(win.moves, table.game.move_count() as u64);
+        assert_eq!(table.observe_win(), None);
+        assert!(table.checkpoint().is_err());
+        table.undo();
+        assert!(table.checkpoint().is_err());
+        assert_eq!(table.observe_win(), None);
+        table.toggle_finish();
+        table.tick_finish();
+        assert_eq!(table.observe_win(), Some(win));
+        let mut replay = replay_known_deal(false);
+        assert_ne!(replay.observe_win().unwrap().attempt, win.attempt);
+    }
+
+    #[test]
+    fn finish_is_explicit_steps_once_and_stays_stopped_after_manual_input() {
+        let mut table = replay_known_deal(true);
+        let before = table.game.clone();
+        let moves = before.move_count();
+        table.tick_finish();
+        assert_eq!(table.game, before);
+        table.toggle_autoplay();
+        table.toggle_finish();
+        assert!(!table.autoplay);
+        assert!(table.is_finishing());
+        assert_eq!(table.game, before);
+        table.tick_finish();
+        assert_eq!(table.game.move_count(), moves + 1);
+        table.cancel();
+        table.tick_finish();
+        assert_eq!(table.game.move_count(), moves + 1);
+        table.toggle_finish();
+        table.undo();
+        table.tick_finish();
+        assert!(!table.is_finishing());
+        assert_eq!(table.game, before);
+        table.toggle_finish();
+        while table.is_finishing() {
+            table.tick_finish();
+        }
+        assert!(table.game.is_won());
     }
 }

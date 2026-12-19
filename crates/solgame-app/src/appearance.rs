@@ -68,7 +68,7 @@ impl Appearance {
     }
 }
 
-fn atomic_save(path: &std::path::Path, contents: &[u8]) -> std::io::Result<()> {
+pub(crate) fn atomic_save(path: &std::path::Path, contents: &[u8]) -> std::io::Result<()> {
     use std::{fs, io::Write, time::SystemTime};
 
     let nonce = SystemTime::now()
@@ -96,6 +96,10 @@ fn absolute_env(key: &str) -> Option<PathBuf> {
 }
 
 fn path() -> Option<PathBuf> {
+    user_config("appearance.conf")
+}
+
+pub(crate) fn user_config(name: &str) -> Option<PathBuf> {
     let dir = if cfg!(target_os = "windows") {
         absolute_env("APPDATA")
     } else if cfg!(target_os = "macos") {
@@ -103,7 +107,7 @@ fn path() -> Option<PathBuf> {
     } else {
         absolute_env("XDG_CONFIG_HOME").or_else(|| absolute_env("HOME").map(|p| p.join(".config")))
     }?;
-    Some(dir.join("solgame/appearance.conf"))
+    Some(dir.join("solgame").join(name))
 }
 
 #[cfg(test)]

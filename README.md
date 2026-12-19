@@ -75,3 +75,7 @@ For an unfinished **Klondike** deal, press **F11** twice to save it locally or
 **F12** twice to replace the current deal with your saved one. Escape cancels
 either confirmation. Resume keeps the original attempt, elapsed play time and
 undoable moves. There is one save slot and no automatic saving.
+
+Press **F10** for the game catalog. Type to filter variants, then use the arrow
+keys and Enter to choose one. Favorite markers are saved locally. Opening the
+catalog does not replace your deal; choosing another game requires confirmation.

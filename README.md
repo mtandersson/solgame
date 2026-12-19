@@ -179,3 +179,15 @@ Use **Ctrl+G** or **Game → Select deal** to enter a decimal number from
 0 through 18446744073709551615. Enter starts the deal after confirmation,
 Esc cancels, and F2 uses the same next deal as New. **Ctrl+C** or
 **Game → Copy deal** copies the game title and number to the clipboard.
+
+### Play standard FreeCell in the terminal
+
+Run `cargo run --locked -p solgame-app --bin solgame-play -- --game freecell --seed 5`.
+Columns 1–8 show their exposed cards last. F1–F4 are cells and C, D, H, S
+are foundations. Try `4>1`, `4>F1`, then `quick 4`. For a sequence,
+`3.2>7` starts at the second card printed in column 3. The native controller
+checks available cells and spare columns. Use `legal`, `show`, `undo`,
+`redo`, `restart`, `help` or `quit`.
+
+Replay the winning fixture from the repository root with
+`cargo run --locked -p solgame-app --bin solgame-play -- --game freecell --seed 5 < crates/solgame-app/tests/fixtures/freecell-5.replay`.

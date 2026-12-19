@@ -7,7 +7,7 @@ mod chrome;
 mod deal_motion;
 mod deal_picker;
 mod foundation_motion;
-mod freecell_table;
+use solgame_app::freecell_table;
 mod golf_table;
 mod held;
 mod history_replay;
@@ -826,9 +826,7 @@ fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Acti
             } else {
                 table.game.seed().wrapping_add(1)
             };
-            let auto = table.autoplay_enabled();
-            *table = FreeTable::with_profile(seed, table.game.profile());
-            table.inherit_autoplay(auto, true);
+            table.replace_deal(seed);
             *confirm = None;
             return true;
         } else {

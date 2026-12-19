@@ -1,4 +1,6 @@
-//! Terminal client for the exact native Klondike controller; no display needed.
+//! Terminal client for the exact native Klondike and FreeCell controllers; no display needed.
+#[path = "solgame-play/freecell.rs"]
+mod freecell;
 use solgame_app::session::{
     Card, Command, Destination, DrawProfile, Session, Source, Suit, VisibleCard,
 };
@@ -191,9 +193,17 @@ fn run(mut session: Session, input: impl BufRead, mut out: impl Write) -> io::Re
 fn main() -> io::Result<()> {
     let mut args = std::env::args().skip(1);
     let mut seed = 5;
-    let mut draw = DrawProfile::One;
+    let mut free = false;
+    let mut draw = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            "--game" => {
+                free = match args.next().as_deref() {
+                    Some("freecell") => true,
+                    Some("klondike") => false,
+                    _ => return Err(usage()),
+                }
+            }
             "--seed" => {
                 seed = args
                     .next()
@@ -201,21 +211,27 @@ fn main() -> io::Result<()> {
                     .ok_or_else(usage)?
             }
             "--draw" => {
-                draw = match args.next().as_deref() {
+                draw = Some(match args.next().as_deref() {
                     Some("1") => DrawProfile::One,
                     Some("3") => DrawProfile::Three,
                     _ => return Err(usage()),
-                }
+                });
             }
             "--help" => {
-                println!("{HELP}");
+                println!("{}\n{HELP}\n{}", usage(), freecell::HELP);
                 return Ok(());
             }
             _ => return Err(usage()),
         }
     }
+    if free {
+        if draw.is_some() {
+            return Err(usage());
+        }
+        return freecell::run(seed, io::stdin().lock(), io::stdout().lock());
+    }
     run(
-        Session::new(seed, draw),
+        Session::new(seed, draw.unwrap_or(DrawProfile::One)),
         io::stdin().lock(),
         io::stdout().lock(),
     )
@@ -224,6 +240,6 @@ fn main() -> io::Result<()> {
 fn usage() -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidInput,
-        "usage: solgame-play [--seed N] [--draw 1|3]",
+        "usage: solgame-play [--game klondike|freecell] [--seed N] [--draw 1|3]",
     )
 }

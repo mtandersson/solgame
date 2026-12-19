@@ -1,6 +1,6 @@
-use solgame_app::board::{BoardLayout, Zone};
-use solgame_app::history::{AttemptId, Win};
-use solgame_app::resume::{Action as SavedAction, Checkpoint, HistoryProfile, Profile, Timeline};
+use crate::board::{BoardLayout, Zone};
+use crate::history::{AttemptId, Win};
+use crate::resume::{Action as SavedAction, Checkpoint, HistoryProfile, Profile, Timeline};
 use solgame_core::freecell::{Game, Move, Pile, Profile as RulesProfile};
 use std::io;
 
@@ -34,6 +34,11 @@ impl FreeTable {
         Self::with_profile(seed, RulesProfile::Classic)
     }
 
+    pub fn replace_deal(&mut self, seed: u64) {
+        let auto = self.autoplay_enabled();
+        *self = Self::with_profile(seed, self.game.profile());
+        self.inherit_autoplay(auto, true);
+    }
     pub fn with_profile(seed: u64, profile: RulesProfile) -> Self {
         let game = Game::with_profile(seed, profile);
         let focus = Spot(Zone::Column(0), game.columns()[0].len().saturating_sub(1));
@@ -58,7 +63,7 @@ impl FreeTable {
         }
     }
 
-    pub fn progress(&self) -> solgame_app::history::Win {
+    pub fn progress(&self) -> crate::history::Win {
         self.timeline.progress()
     }
     pub fn set_clock_paused(&mut self, paused: bool) {
@@ -304,16 +309,31 @@ impl FreeTable {
             .zip(pile(source.0))
             .zip(pile(target.0))
             .map(|((count, from), to)| Move { from, to, count });
-        if mv.is_some_and(|mv| self.apply(mv)) {
-            self.selected = None;
-            self.focus = target;
-            if let Zone::Column(col) = target.0 {
-                self.focus.1 = self.game.columns()[col].len().saturating_sub(1);
-            }
-            self.message = "Moved.";
-        } else {
+        if !mv.is_some_and(|mv| self.try_move(mv)) {
             self.message = "That move is not legal.";
         }
+    }
+    /// Typed transfers use the same timeline and focus updates as pointer play.
+    pub(crate) fn try_move(&mut self, mv: Move) -> bool {
+        if !self.apply(mv) {
+            return false;
+        }
+        self.stop_autoplay();
+        let target = Spot(
+            match mv.to {
+                Pile::Column(i) => Zone::Column(i),
+                Pile::Cell(i) => Zone::Cell(i),
+                Pile::Foundation(s) => Zone::Foundation(s),
+            },
+            0,
+        );
+        self.selected = None;
+        self.focus = target;
+        if let Zone::Column(col) = target.0 {
+            self.focus.1 = self.game.columns()[col].len().saturating_sub(1);
+        }
+        self.message = "Moved.";
+        true
     }
 }
 
@@ -362,7 +382,7 @@ mod tests {
         table.tick_autoplay(5.0);
         assert_eq!(table.checkpoint()?.actions.len(), 3);
         let saved = table.checkpoint()?;
-        let solgame_app::resume::Resumed::FreeCell(game) = saved.replay()? else {
+        let crate::resume::Resumed::FreeCell(game) = saved.replay()? else {
             panic!("wrong engine");
         };
         let resumed = FreeTable::from_checkpoint(saved, game)?;
@@ -425,7 +445,7 @@ mod tests {
 
     #[test]
     fn checkpoint_restores_applied_moves_and_undo() -> io::Result<()> {
-        use solgame_app::resume::{Resumed, Store};
+        use crate::resume::{Resumed, Store};
 
         let mut table = FreeTable::new(42);
         let origin = table.focus;

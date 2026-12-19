@@ -211,4 +211,26 @@ mod tests {
         let k_rect = k.column(&klondike, 6)[6];
         assert_eq!(k.hit_tableau(&klondike, hit(k_rect)), Some((6, 6)));
     }
+
+    /// Design inputs from docs/table-proportions.md, as fractions of the 1000-wide board.
+    #[test]
+    fn layouts_keep_measured_proportions() {
+        for (name, l) in [
+            ("klondike", BoardLayout::KLONDIKE),
+            ("freecell", BoardLayout::FREECELL),
+            ("spider", BoardLayout::SPIDER),
+        ] {
+            let ratio = l.card_height / l.card_width;
+            assert!((1.22..=1.27).contains(&ratio), "{name} card ratio {ratio}");
+            let last = l.card_rect(l.columns - 1, l.row);
+            let (left, right) = (l.card_rect(0, l.row).x, 1000. - last.right());
+            assert!((left - right).abs() <= 2., "{name} margins {left}/{right}");
+            let gutter = l.gap - l.card_width;
+            assert!(gutter / l.card_width >= 0.1, "{name} gutter {gutter}");
+            // A fanned face-up card must leave room for its 25-unit index band
+            // on at least seven overlapped cards at normal spacing.
+            let room = l.bottom - l.row - l.card_height;
+            assert!(room >= 7. * 25., "{name} stack room {room}");
+        }
+    }
 }

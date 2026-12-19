@@ -6,7 +6,10 @@ mod catalog;
 mod chrome;
 mod deal_motion;
 mod deal_picker;
+mod drop_targets;
 mod foundation_motion;
+mod palette;
+use crate::palette::palette;
 use solgame_app::freecell_table;
 mod golf_table;
 mod held;
@@ -390,9 +393,7 @@ fn toolbar(
             }
         };
         if tool == Tool::Redo && !can_redo {
-            let r = tool.rect();
-            chrome::button(tool, None, false, vec2(-1., -1.));
-            draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.90, 0.92, 0.91, 0.65));
+            chrome::disabled(tool);
             continue;
         }
         chrome::note_shown(tool);
@@ -409,6 +410,10 @@ fn appearance_rect(index: usize) -> Rect {
     Rect::new(r.x, r.y + 15. + index as f32 * 40., r.w, 30.)
 }
 fn cycle_appearance(look: &mut Appearance, index: usize) {
+    preview_choice(look, index, false);
+    persist_appearance(*look);
+}
+fn preview_choice(look: &mut Appearance, index: usize, back: bool) {
     match index {
         0 => look.table = look.table.next(),
         1 => look.face = look.face.next(),
@@ -416,9 +421,20 @@ fn cycle_appearance(look: &mut Appearance, index: usize) {
         3 => look.reduced_motion = !look.reduced_motion,
         6 => look.show_stuck = !look.show_stuck,
         5 => look.show_timer = !look.show_timer,
-        _ => look.confirm_abandon = !look.confirm_abandon,
+        7 => look.auto_move = !look.auto_move,
+        8 => look.drop_hints = !look.drop_hints,
+        9 => look.style = look.style.change(back),
+        10 => {
+            look.draw = if look.draw == DrawProfile::One {
+                DrawProfile::Three
+            } else {
+                DrawProfile::One
+            }
+        }
+        11 => *look = Appearance::default(),
+        4 => look.confirm_abandon = !look.confirm_abandon,
+        _ => {}
     }
-    persist_appearance(*look);
 }
 
 fn persist_appearance(look: Appearance) {
@@ -553,9 +569,9 @@ fn shortcut_button(rect: Rect, label: &str, size: f32, mouse: Vec2) {
         rect,
         3.,
         rgb(if rect.contains(mouse) {
-            0x426c5c
+            palette().selected
         } else {
-            0x224b3f
+            palette().bar
         }),
     );
     centered(
@@ -563,7 +579,7 @@ fn shortcut_button(rect: Rect, label: &str, size: f32, mouse: Vec2) {
         rect.x + rect.w / 2.,
         rect.y + rect.h / 2. + size * 0.28,
         size,
-        rgb(0xf0cd91),
+        rgb(palette().accent),
     );
 }
 
@@ -804,6 +820,9 @@ fn render_free(
         }
     }
 
+    if look.drop_hints {
+        drop_targets::free(table);
+    }
     held::draw(look);
 }
 fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Action>) -> bool {
@@ -1023,6 +1042,9 @@ fn render_spider(
         ),
         look.show_timer,
     );
+    if look.drop_hints {
+        drop_targets::spider(table);
+    }
     held::draw(look);
 }
 fn spider_redo(
@@ -1214,7 +1236,7 @@ fn render(
             r,
             5.,
             rgb(if r.contains(mouse) {
-                0x426c5c
+                palette().selected
             } else {
                 0x15382f
             }),
@@ -1289,6 +1311,9 @@ fn render(
         }
     }
 
+    if look.drop_hints {
+        drop_targets::klondike(table);
+    }
     held::draw(look);
 }
 fn native_redeal<T>(
@@ -1570,16 +1595,20 @@ fn render_help(
 ) {
     use rules_help::Tab;
     draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
-    plate(Rect::new(152., 85., 696., 525.), 12., rgb(0x15382f));
-    words("Help", 183., 132., 36., rgb(0xf0cd91));
-    words(variant.title(), 184., 161., 21., rgb(0xc3d4c2));
+    plate(
+        Rect::new(152., 85., 696., 525.),
+        12.,
+        rgb(palette().surface),
+    );
+    words("Help", 183., 132., 36., rgb(palette().accent));
+    words(variant.title(), 184., 161., 21., rgb(palette().muted));
     for (candidate, label, rect) in [
         (Tab::Rules, "Rules", HELP_RULES),
         (Tab::Shortcuts, "Shortcuts", HELP_SHORTCUTS),
     ] {
         shortcut_button(rect, label, 19., mouse);
         if tab == candidate {
-            frame(rect, rgb(0xf0cd91));
+            frame(rect, rgb(palette().accent));
         }
     }
     match tab {
@@ -1592,10 +1621,10 @@ fn render_help(
                 .enumerate()
             {
                 let y = 233. + index as f32 * 20.;
-                words(key, 184., y, 18., rgb(0xf0cd91));
+                words(key, 184., y, 18., rgb(palette().accent));
                 let width = art::text_width(action, 18.).max(1.);
                 let size = (18. * (428. / width).min(1.)).floor();
-                words(action, 374., y, size, rgb(0xfbf5e4));
+                words(action, 374., y, size, rgb(palette().ink));
             }
         }
     }
@@ -1604,7 +1633,7 @@ fn render_help(
     } else {
         "Tab: Rules · F1 or Esc: close"
     };
-    words(hint, 184., 576., 16., rgb(0xc3d4c2));
+    words(hint, 184., 576., 16., rgb(palette().muted));
     shortcut_button(HELP_CLOSE, "Close", 20., mouse);
 }
 
@@ -1616,14 +1645,14 @@ fn render_history(
     mouse: Vec2,
 ) {
     draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
-    plate(Rect::new(38., 94., 924., 492.), 12., rgb(0x15382f));
+    plate(Rect::new(38., 94., 924., 492.), 12., rgb(palette().surface));
     let title = if summary.is_some() {
         "Statistics"
     } else {
         "Recent wins"
     };
-    words(title, 183., 148., 36., rgb(0xf0cd91));
-    words("Local history only", 184., 178., 18., rgb(0xc3d4c2));
+    words(title, 183., 148., 36., rgb(palette().accent));
+    words("Local history only", 184., 178., 18., rgb(palette().muted));
     shortcut_button(
         HISTORY_VIEW,
         if summary.is_some() {
@@ -1646,15 +1675,15 @@ fn render_history(
                     184.,
                     240.,
                     24.,
-                    rgb(0xfbf5e4),
+                    rgb(palette().ink),
                 );
             }
             Ok(wins) => {
-                words("Game", 184., 220., 20., rgb(0xf0cd91));
-                words("Deal", 370., 220., 20., rgb(0xf0cd91));
-                words("Time", 663., 220., 20., rgb(0xf0cd91));
-                words("Moves", 748., 220., 20., rgb(0xf0cd91));
-                words("Date (UTC)", 539., 220., 18., rgb(0xf0cd91));
+                words("Game", 184., 220., 20., rgb(palette().accent));
+                words("Deal", 370., 220., 20., rgb(palette().accent));
+                words("Time", 663., 220., 20., rgb(palette().accent));
+                words("Moves", 748., 220., 20., rgb(palette().accent));
+                words("Date (UTC)", 539., 220., 18., rgb(palette().accent));
                 let start = replay.start();
                 for (index, win) in wins
                     .iter()
@@ -1668,35 +1697,35 @@ fn render_history(
                             rect,
                             4.,
                             rgb(if replay.index() == index {
-                                0x426c5c
+                                palette().selected
                             } else {
-                                0x224b3f
+                                palette().bar
                             }),
                         );
                     }
                     let y = rect.y + 23.;
                     let name = win.deal.variant.title();
                     let seconds = win.elapsed_ms / 1000;
-                    words(name, 184., y, 18., rgb(0xfbf5e4));
+                    words(name, 184., y, 18., rgb(palette().ink));
                     let seed = win.deal.seed.to_string();
                     words(
                         &seed,
                         370.,
                         y,
                         (16. * (155. / art::text_width(&seed, 16.).max(1.)).min(1.)).floor(),
-                        rgb(0xfbf5e4),
+                        rgb(palette().ink),
                     );
                     if let Some(date) = statistics.dates.get(index) {
-                        words(date, 539., y, 16., rgb(0xfbf5e4));
+                        words(date, 539., y, 16., rgb(palette().ink));
                     }
                     words(
                         &format!("{}:{:02}", seconds / 60, seconds % 60),
                         663.,
                         y,
                         18.,
-                        rgb(0xfbf5e4),
+                        rgb(palette().ink),
                     );
-                    words(&win.moves.to_string(), 748., y, 18., rgb(0xfbf5e4));
+                    words(&win.moves.to_string(), 748., y, 18., rgb(palette().ink));
                 }
             }
             Err(_) => {
@@ -1705,14 +1734,14 @@ fn render_history(
                     184.,
                     240.,
                     21.,
-                    rgb(0xfbf5e4),
+                    rgb(palette().ink),
                 );
                 words(
                     "Check accessibility of the Solgame data directory.",
                     184.,
                     270.,
                     18.,
-                    rgb(0xc3d4c2),
+                    rgb(palette().muted),
                 );
             }
         }
@@ -1751,7 +1780,7 @@ fn render_history(
     } else {
         "F5 or Esc: return to the deal"
     };
-    words(status, 184., 552., 16., rgb(0xc3d4c2));
+    words(status, 184., 552., 16., rgb(palette().muted));
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1770,7 +1799,9 @@ impl CheckpointCommand {
 }
 
 fn accept_checkpoint(pending: &mut Option<CheckpointCommand>, request: CheckpointCommand) -> bool {
-    if *pending == Some(request) {
+    if *pending == Some(request)
+        || (request == CheckpointCommand::Resume && !appearance::confirm_abandon())
+    {
         *pending = None;
         true
     } else {
@@ -1886,7 +1917,7 @@ fn checkpoint_input(
 
 fn checkpoint_dialog(request: CheckpointCommand, mouse: Vec2) {
     draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
-    plate(CHECKPOINT_PANEL, 12., rgb(0x15382f));
+    plate(CHECKPOINT_PANEL, 12., rgb(palette().surface));
     let (heading, keys, confirm) = match request {
         CheckpointCommand::Save => (
             "Save current deal",
@@ -1899,9 +1930,9 @@ fn checkpoint_dialog(request: CheckpointCommand, mouse: Vec2) {
             "Continue deal",
         ),
     };
-    words(heading, 266., 289., 31., rgb(0xf0cd91));
-    words(request.prompt(), 266., 325., 20., rgb(0xfbf5e4));
-    words(keys, 266., 351., 17., rgb(0xc3d4c2));
+    words(heading, 266., 289., 31., rgb(palette().accent));
+    words(request.prompt(), 266., 325., 20., rgb(palette().ink));
+    words(keys, 266., 351., 17., rgb(palette().muted));
     shortcut_button(CHECKPOINT_CANCEL, "Cancel", 20., mouse);
     shortcut_button(CHECKPOINT_CONFIRM, confirm, 20., mouse);
 }
@@ -1967,7 +1998,12 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> b
         return false;
     }
     let seed = table.game.seed();
-    let mut profile = table.game.draw_profile();
+    let mut profile =
+        if action == Action::New && matches!(table.game.layout(), KlondikeLayout::Classic) {
+            appearance::default_draw()
+        } else {
+            table.game.draw_profile()
+        };
     if action == Action::Rules {
         profile = match profile {
             DrawProfile::One => DrawProfile::Three,
@@ -2454,7 +2490,9 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
 #[macroquad::main(settings)]
 async fn main() {
     art::load_fonts();
-    let mut table = Table::new(start_seed());
+    let mut look = Appearance::load();
+    let mut original = look;
+    let mut table = Table::with_draw_profile(start_seed(), look.draw);
     let mut free = None::<FreeTable>;
     let mut spider = None::<SpiderTable>;
     let mut pyramid = None::<PyramidTable>;
@@ -2471,7 +2509,7 @@ async fn main() {
     let mut deal_motion = DealMotion::default();
     let mut foundation_motion = FoundationMotion::default();
     let mut deal_pointer = DealPointer::default();
-    let mut look = Appearance::load();
+
     deal_motion.begin(reduced_motion || look.reduced_motion);
     card_flight::with(|f| f.reset());
     let mut keys = false;
@@ -2494,7 +2532,8 @@ async fn main() {
     let mut open_attempt = None;
     let mut confirm = None;
     let mut next_auto = 0.;
-    let mut session_auto = false;
+    let mut session_auto = look.auto_move;
+    table.inherit_autoplay(session_auto, true);
     let mut down: Option<(Spot, Vec2)> = None;
     let mut last_click: Option<(f64, Vec2)> = None;
     let subscriber = macroquad::input::utils::register_input_subscriber();
@@ -2754,11 +2793,17 @@ async fn main() {
             && confirm.is_none()
             && !switching
             && !victory_busy;
-        let next_panel = if face_picker.is_some() {
+        let mut next_panel = if face_picker.is_some() {
             panel
         } else {
             appearance_panel::route(panel, help_key, appearance_key, escape, help_can_open)
         };
+        if next_panel == Some(Panel::Appearance) && panel.is_none() {
+            original = look;
+            appearance_focus = 0;
+        }
+        let mut commit_options =
+            panel == Some(Panel::Appearance) && next_panel.is_none() && !escape;
         if panel.is_some() || next_panel.is_some() {
             let was_help = panel == Some(Panel::Help);
             let show_help = next_panel == Some(Panel::Help);
@@ -2787,7 +2832,6 @@ async fn main() {
                         face_picker = None;
                         if look.face != theme {
                             look.face = theme;
-                            persist_appearance(look);
                         }
                     }
                 }
@@ -2796,11 +2840,30 @@ async fn main() {
                 use KeyCode::*;
                 if let Some(index) = [F2, F3, F4, M].into_iter().position(pressed) {
                     appearance_focus = index;
-                    cycle_appearance(&mut look, index);
-                } else if pressed(Tab) || pressed(Left) || pressed(Right) {
-                    let backward = pressed(Left)
+                    preview_choice(&mut look, index, false);
+                } else if (pressed(Left) || pressed(Right)) && matches!(appearance_focus, 9 | 10) {
+                    preview_choice(&mut look, appearance_focus, pressed(Left));
+                } else if pressed(Tab)
+                    || pressed(Left)
+                    || pressed(Right)
+                    || pressed(Up)
+                    || pressed(Down)
+                {
+                    let back = pressed(Left)
+                        || pressed(Up)
                         || (pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift)));
-                    appearance_focus = (appearance_focus + if backward { 6 } else { 1 }) % 7;
+                    let n = appearance_panel::COUNT;
+                    appearance_focus = (appearance_focus + if back { n - 1 } else { 1 }) % n;
+                } else if let Some((group, i)) = left_pressed
+                    .then(|| appearance_panel::segment_at(mouse))
+                    .flatten()
+                {
+                    appearance_focus = group;
+                    if group == 9 {
+                        look.style = palette::Style::ALL[i];
+                    } else {
+                        look.draw = [DrawProfile::One, DrawProfile::Three][i];
+                    }
                 } else if let Some(index) = if pressed(Enter) || pressed(Space) {
                     Some(appearance_focus)
                 } else if left_pressed {
@@ -2809,13 +2872,34 @@ async fn main() {
                     None
                 } {
                     appearance_focus = index;
-                    if index == 1 {
-                        face_picker = Some(FacePicker::new(look.face));
-                    } else {
-                        cycle_appearance(&mut look, index);
+                    match index {
+                        1 => face_picker = Some(FacePicker::new(look.face)),
+                        12 | 13 => {
+                            commit_options = index == 13;
+                            next_panel = None;
+                        }
+                        _ => preview_choice(&mut look, index, false),
                     }
                 }
             }
+            if panel == Some(Panel::Appearance) && next_panel.is_none() {
+                if commit_options {
+                    if original.auto_move != look.auto_move {
+                        session_auto = look.auto_move;
+                        inherit_active_autoplay(
+                            &mut table,
+                            free.as_mut(),
+                            spider.is_some() || golf.is_some() || pyramid.is_some(),
+                            session_auto,
+                            true,
+                        );
+                    }
+                    persist_appearance(look);
+                } else {
+                    look = original;
+                }
+            }
+            look.publish();
             down = None;
             free_down = None;
             spider_down = None;
@@ -3092,7 +3176,12 @@ async fn main() {
                 );
             }
             while get_char_pressed().is_some() {}
-            let picker = Catalog::new(mode);
+            let picker = Catalog::new(match mode {
+                CatalogVariant::DrawOne | CatalogVariant::DrawThree => {
+                    CatalogVariant::from_klondike(look.draw)
+                }
+                other => other,
+            });
             picker.draw();
             catalog = Some(picker);
             present().await;
@@ -3499,7 +3588,7 @@ async fn main() {
             down = None;
             free_down = None;
             spider_down = None;
-            if switching {
+            if switching || !look.confirm_abandon {
                 foundation_motion.clear();
                 if let Some(previous) = spider.take() {
                     table = Table::with_draw_profile(
@@ -3571,6 +3660,7 @@ async fn main() {
         }
         if let Some(free) = &mut free {
             use KeyCode::*;
+            let before_move = free.progress();
             let was_won = free.game.is_won();
             for (index, key) in [F2, F3, F4].into_iter().enumerate() {
                 if is_key_pressed(key) {
@@ -3679,6 +3769,14 @@ async fn main() {
                     mouse,
                     |press| free_down.and_then(|(spot, _)| free_held(free, spot, press)),
                 ));
+            }
+            if look.auto_move
+                && session_auto
+                && free.progress().attempt == before_move.attempt
+                && free.progress().moves > before_move.moves
+                && !free.game.is_won()
+            {
+                free.inherit_autoplay(true, true);
             }
             if !interrupted
                 && !left_down
@@ -3853,6 +3951,7 @@ async fn main() {
                 cycle_appearance(&mut look, index);
             }
         }
+        let before_move = table.progress();
         let before_foundations = FoundationMotion::lengths(&table.game);
         let mut suppress_foundation_motion = false;
         let skip = is_key_pressed(KeyCode::Escape);
@@ -3984,6 +4083,14 @@ async fn main() {
                 mouse,
                 |press| down.and_then(|(spot, _)| klondike_held(&table, spot, press)),
             ));
+        }
+        if look.auto_move
+            && session_auto
+            && before_move.attempt == table.progress().attempt
+            && table.progress().moves > before_move.moves
+            && !table.is_finishing()
+        {
+            table.inherit_autoplay(true, true);
         }
         let now = get_time();
         tick_klondike_automation(
@@ -5117,4 +5224,27 @@ fn help_key_and_menu_share_modal_transition_and_leave_deal_intact() {
     let after = table.checkpoint().unwrap();
     assert_eq!(after.attempt, checkpoint.attempt);
     assert_eq!(after.actions, checkpoint.actions);
+}
+
+#[test]
+fn option_preview_and_default_draw_leave_replay_and_current_deal_intact() {
+    let mut look = Appearance::default();
+    let mut table = Table::new(17);
+    let mut confirm = Some(Action::Restart);
+    preview_choice(&mut look, 10, false);
+    preview_choice(&mut look, 9, true);
+    assert_eq!(look.style, palette::Style::Dark);
+    assert_eq!(look.draw, DrawProfile::Three);
+    assert_eq!(appearance::default_draw(), DrawProfile::One);
+    look.publish();
+    assert!(command(&mut table, Action::Restart, &mut confirm));
+    assert_eq!(table.game.draw_profile(), DrawProfile::One);
+    confirm = Some(Action::New);
+    assert!(command(&mut table, Action::New, &mut confirm));
+    assert_eq!(table.game.draw_profile(), DrawProfile::Three);
+    look.auto_move = true;
+    look.drop_hints = true;
+    preview_choice(&mut look, 11, false);
+    assert_eq!(look, Appearance::default());
+    look.publish();
 }

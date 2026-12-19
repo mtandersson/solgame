@@ -1,6 +1,7 @@
 //! Window chrome: a toolbar of icon buttons across the top and a status bar at the bottom.
 //! Every button is a fixed slot, so hit testing is the same for every game.
 use crate::art::{centered, rgb, words};
+use crate::palette::palette;
 use macroquad::prelude::*;
 use std::cell::RefCell;
 
@@ -14,11 +15,6 @@ pub const HEADER: f32 = 74.;
 const MENU_H: f32 = 24.;
 pub const STATUS_TOP: f32 = 665.;
 pub const MESSAGE_TOP: f32 = 641.;
-
-const BAR: u32 = 0xe6eae9;
-const INK: u32 = 0x1b2430;
-const BORDER: u32 = 0xc3cfdd;
-const ICON: u32 = 0x3e5b61;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tool {
@@ -102,16 +98,16 @@ pub fn header() {
     note_shown(Tool::SelectDeal);
     note_shown(Tool::CopyDeal);
     let v = crate::viewport::visible();
-    draw_rectangle(v.x, v.y, v.w, HEADER - v.y, rgb(BAR));
-    draw_line(v.x, HEADER, v.x + v.w, HEADER, 1., rgb(BORDER));
-    draw_line(v.x, MENU_H, v.x + v.w, MENU_H, 1., rgb(BORDER));
+    draw_rectangle(v.x, v.y, v.w, HEADER - v.y, rgb(palette().bar));
+    draw_line(v.x, HEADER, v.x + v.w, HEADER, 1., rgb(palette().border));
+    draw_line(v.x, MENU_H, v.x + v.w, MENU_H, 1., rgb(palette().border));
     let open = MENU.with(|m| m.borrow().open);
     for (i, (name, _)) in MENUS.iter().enumerate() {
         let r = title_rect(i);
         if open == Some(i) {
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.24, 0.47, 0.82, 0.22));
         }
-        words(name, r.x + 10., r.y + 17., 14., rgb(INK));
+        words(name, r.x + 10., r.y + 17., 14., rgb(palette().ink));
     }
 }
 
@@ -270,21 +266,21 @@ pub fn draw_menu(mouse: Vec2) {
         let Some(open) = m.open else { return };
         let d = dropdown_rect(open);
         draw_rectangle(d.x + 2., d.y + 2., d.w, d.h, Color::new(0., 0., 0., 0.25));
-        draw_rectangle(d.x, d.y, d.w, d.h, rgb(0xf7f9fc));
-        draw_rectangle_lines(d.x, d.y, d.w, d.h, 1., rgb(BORDER));
+        draw_rectangle(d.x, d.y, d.w, d.h, rgb(palette().surface));
+        draw_rectangle_lines(d.x, d.y, d.w, d.h, 1., rgb(palette().border));
         for (i, &tool) in MENUS[open].1.iter().enumerate() {
             let r = item_rect(open, i);
             let enabled = m.shown.contains(&tool);
             let hot = enabled && r.contains(mouse);
             if hot {
-                draw_rectangle(r.x + 2., r.y, r.w - 4., r.h, rgb(0x2a6fd6));
+                draw_rectangle(r.x + 2., r.y, r.w - 4., r.h, rgb(palette().button));
             }
             let ink = if hot {
                 rgb(0xffffff)
             } else if enabled {
-                rgb(INK)
+                rgb(palette().ink)
             } else {
-                rgb(0x9aa4b1)
+                rgb(palette().muted)
             };
             words(item_label(tool), r.x + 12., r.y + 18., 14., ink);
             let key = tool.key();
@@ -315,18 +311,23 @@ pub fn button(tool: Tool, label: Option<&str>, hot: bool, mouse: Vec2) {
         );
         draw_rectangle_lines(r.x, r.y, r.w, r.h, 1., Color::new(0.24, 0.47, 0.82, 0.55));
     }
-    glyph(tool, r.x + r.w / 2., r.y + 13.);
+    glyph(tool, r.center().x, r.y + 13., rgb(palette().accent));
     centered(
         label.unwrap_or(tool.label()),
         r.x + r.w / 2.,
         r.y + 35.,
         14.,
-        rgb(INK),
+        rgb(palette().ink),
     );
 }
 
-fn glyph(tool: Tool, cx: f32, cy: f32) {
-    let c = rgb(ICON);
+pub fn disabled(tool: Tool) {
+    let r = tool.rect();
+    let ink = rgb(palette().muted);
+    glyph(tool, r.center().x, r.y + 13., ink);
+    centered(tool.label(), r.center().x, r.y + 35., 14., ink);
+}
+fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
     let line =
         |ax: f32, ay: f32, bx: f32, by: f32| draw_line(cx + ax, cy + ay, cx + bx, cy + by, 2., c);
     match tool {
@@ -428,16 +429,22 @@ pub fn message(text: &str) {
         MESSAGE_TOP,
         v.w,
         STATUS_TOP - MESSAGE_TOP,
-        rgb(0x15382f),
+        rgb(palette().surface),
     );
     if text == STUCK {
         for (i, (_, label)) in EXITS.iter().enumerate() {
             let r = exit_rect(i);
-            draw_rectangle(r.x, r.y, r.w, r.h, rgb(BAR));
-            centered(label, r.center().x, r.y + 16., 15., rgb(INK));
+            draw_rectangle(r.x, r.y, r.w, r.h, rgb(palette().bar));
+            centered(label, r.center().x, r.y + 16., 15., rgb(palette().ink));
         }
     }
-    words(text, v.x + 14., MESSAGE_TOP + 17., 17., rgb(0xf0cd91));
+    words(
+        text,
+        v.x + 14.,
+        MESSAGE_TOP + 17.,
+        17.,
+        rgb(palette().accent),
+    );
 }
 
 fn clock(ms: u64) -> String {
@@ -458,8 +465,21 @@ pub fn status(
     show_timer: bool,
 ) {
     let v = crate::viewport::visible();
-    draw_rectangle(v.x, STATUS_TOP, v.w, v.y + v.h - STATUS_TOP, rgb(BAR));
-    draw_line(v.x, STATUS_TOP, v.x + v.w, STATUS_TOP, 1., rgb(BORDER));
+    draw_rectangle(
+        v.x,
+        STATUS_TOP,
+        v.w,
+        v.y + v.h - STATUS_TOP,
+        rgb(palette().bar),
+    );
+    draw_line(
+        v.x,
+        STATUS_TOP,
+        v.x + v.w,
+        STATUS_TOP,
+        1.,
+        rgb(palette().border),
+    );
     let cells = [
         (0.44, format!("{title} · Deal #{}", progress.deal.seed)),
         (0.16, format!("Moves {}", progress.moves)),
@@ -479,7 +499,13 @@ pub fn status(
         let width = (v.w - 28.) * fraction;
         if !label.is_empty() {
             let size = 14. * ((width - 8.) / crate::art::text_width(&label, 14.).max(1.)).min(1.);
-            words(&label, x, STATUS_TOP + 14., size.floor(), rgb(INK));
+            words(
+                &label,
+                x,
+                STATUS_TOP + 14.,
+                size.floor(),
+                rgb(palette().ink),
+            );
         }
         x += width;
     }

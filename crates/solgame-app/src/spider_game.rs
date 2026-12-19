@@ -223,6 +223,13 @@ impl SpiderGame {
             }
         }
     }
+    pub fn can_transfer(&self, from: usize, index: usize, to: usize) -> bool {
+        let action = Action::Move { from, index, to };
+        match &self.0 {
+            Backend::Native(g) => g.validate(action).is_ok(),
+            Backend::Generic(g) => g.to_generic(action).is_ok_and(|a| g.game.can_apply(a)),
+        }
+    }
     pub fn is_stuck(&self) -> bool {
         match &self.0 {
             Backend::Native(game) => game.is_stuck(),
@@ -290,5 +297,23 @@ mod tests {
         }
         assert_eq!(resumed.generic(), start.generic());
         assert_eq!(live.generic(), start.generic());
+    }
+}
+
+#[test]
+fn highlighted_spider_targets_match_actual_transfers() {
+    use SpiderProfile::*;
+    for profile in [OneSuit, TwoSuit, FourSuit, Spiderette] {
+        let game = SpiderGame::with_profile(42, profile);
+        for (from, pile) in game.columns().iter().enumerate() {
+            let index = pile.len() - 1;
+            for to in 0..game.columns().len() {
+                let action = Action::Move { from, index, to };
+                assert_eq!(
+                    game.can_transfer(from, index, to),
+                    game.clone().apply(action).is_ok()
+                );
+            }
+        }
     }
 }

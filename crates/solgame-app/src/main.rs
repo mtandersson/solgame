@@ -302,11 +302,36 @@ fn pointer() -> Vec2 {
     let (x, y) = mouse_position();
     Viewport::new(vec2(screen_width(), screen_height()), vec2(W, H)).pointer(vec2(x, y))
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum AutoIndicator {
+    Off,
+    On,
+    Paused,
+}
+
+impl AutoIndicator {
+    fn new(enabled: bool, running: bool) -> Self {
+        match (enabled, running) {
+            (false, _) => Self::Off,
+            (true, true) => Self::On,
+            (true, false) => Self::Paused,
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Off => "Auto: off",
+            Self::On => "Auto: on",
+            Self::Paused => "Paused",
+        }
+    }
+}
+
 /// Draw the toolbar buttons a game offers. A pending confirmation highlights its button.
 fn toolbar(
     tools: &[chrome::Tool],
     confirm: Option<Action>,
-    auto_on: bool,
+    auto: AutoIndicator,
     finishing: bool,
     draw: Option<DrawProfile>,
 ) {
@@ -326,7 +351,7 @@ fn toolbar(
             Some("Confirm?")
         } else {
             match tool {
-                Tool::Auto => Some(if auto_on { "Auto: on" } else { "Auto: off" }),
+                Tool::Auto => Some(auto.label()),
                 Tool::Finish if finishing => Some("Stop"),
                 Tool::Draw => Some(match draw {
                     Some(DrawProfile::Three) => "Draw 3",
@@ -339,7 +364,7 @@ fn toolbar(
         chrome::button(
             tool,
             label,
-            pending || (tool == Tool::Auto && auto_on),
+            pending || (tool == Tool::Auto && auto != AutoIndicator::Off),
             mouse,
         );
     }
@@ -578,7 +603,7 @@ fn render_free(
             chrome::Tool::Auto,
         ],
         confirm,
-        table.autoplay(),
+        AutoIndicator::new(table.autoplay_enabled(), table.autoplay()),
         false,
         None,
     );
@@ -684,7 +709,9 @@ fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Acti
             } else {
                 table.game.seed().wrapping_add(1)
             };
+            let auto = table.autoplay_enabled();
             *table = FreeTable::with_profile(seed, table.game.profile());
+            table.inherit_autoplay(auto, true);
             *confirm = None;
             return true;
         } else {
@@ -773,7 +800,7 @@ fn render_spider(
     toolbar(
         &[chrome::Tool::New, chrome::Tool::Replay, chrome::Tool::Undo],
         confirm,
-        false,
+        AutoIndicator::Off,
         false,
         None,
     );
@@ -920,7 +947,7 @@ fn render(
     toolbar(
         &tools[..count],
         confirm,
-        table.autoplay,
+        AutoIndicator::new(table.autoplay_enabled(), table.autoplay),
         table.is_finishing(),
         Some(table.game.draw_profile()),
     );
@@ -1137,7 +1164,7 @@ fn render_golf(
             chrome::Tool::Undo,
         ],
         confirm,
-        false,
+        AutoIndicator::Off,
         false,
         None,
     );
@@ -1261,7 +1288,7 @@ fn render_pyramid(
             chrome::Tool::Undo,
         ],
         confirm,
-        false,
+        AutoIndicator::Off,
         false,
         None,
     );
@@ -1737,6 +1764,7 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> b
     } else {
         seed.wrapping_add(1)
     };
+    let auto = table.autoplay_enabled();
     *table = match table.game.layout() {
         KlondikeLayout::Classic => Table::with_draw_profile(next_seed, profile),
         KlondikeLayout::Thoughtful => Table::thoughtful(next_seed),
@@ -1745,6 +1773,7 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> b
         KlondikeLayout::Yukon => Table::yukon(next_seed),
         KlondikeLayout::Russian => Table::russian(next_seed),
     };
+    table.inherit_autoplay(auto, true);
     *confirm = None;
     true
 }
@@ -1825,6 +1854,24 @@ fn start_seed() -> u64 {
         .unwrap_or_default()
         .as_secs()
 }
+/// Only a currently active supported table receives the session's explicit
+/// choice. Unsupported games neither run nor overwrite it.
+fn inherit_active_autoplay(
+    klondike: &mut Table,
+    free: Option<&mut FreeTable>,
+    other_game: bool,
+    choice: bool,
+    new_deal: bool,
+) {
+    // When another controller owns the board, the dormant Klondike
+    // table must not retain an armed timer or an unfinished plan.
+    klondike.stop_finish();
+    klondike.inherit_autoplay(choice, new_deal && free.is_none() && !other_game);
+    if let Some(free) = free {
+        free.inherit_autoplay(choice, new_deal);
+    }
+}
+
 fn replace_catalog_deal(
     table: &mut Table,
     free: &mut Option<FreeTable>,
@@ -2220,6 +2267,7 @@ async fn main() {
     let mut open_attempt = None;
     let mut confirm = None;
     let mut next_auto = 0.;
+    let mut session_auto = false;
     let mut down: Option<(Spot, Vec2)> = None;
     let mut last_click: Option<(f64, Vec2)> = None;
     let mut last_played = None;
@@ -2320,7 +2368,11 @@ async fn main() {
         }
         if !free_autoplay_toggle && (interrupted || other_left_input) {
             if let Some(active) = &mut free {
-                active.stop_autoplay();
+                if interrupted {
+                    active.stop_autoplay();
+                } else {
+                    active.pause_autoplay_timer();
+                }
             }
         }
         deal_motion.advance(get_frame_time(), interrupted);
@@ -2464,6 +2516,13 @@ async fn main() {
                                     &mut pyramid,
                                     &mut golf,
                                 );
+                                inherit_active_autoplay(
+                                    &mut table,
+                                    free.as_mut(),
+                                    spider.is_some() || pyramid.is_some() || golf.is_some(),
+                                    session_auto,
+                                    false,
+                                );
                                 victory = Victory::default();
                                 deal_motion = DealMotion::default();
                                 foundation_motion.clear();
@@ -2538,6 +2597,13 @@ async fn main() {
                         &mut pyramid,
                         &mut golf,
                         variant,
+                    );
+                    inherit_active_autoplay(
+                        &mut table,
+                        free.as_mut(),
+                        spider.is_some() || pyramid.is_some() || golf.is_some(),
+                        session_auto,
+                        true,
                     );
                     foundation_motion.clear();
                     deal_motion.begin(reduced_motion);
@@ -2695,6 +2761,13 @@ async fn main() {
                             &mut golf,
                             profile,
                             seed,
+                        );
+                        inherit_active_autoplay(
+                            &mut table,
+                            free.as_mut(),
+                            spider.is_some() || pyramid.is_some() || golf.is_some(),
+                            session_auto,
+                            true,
                         );
                         foundation_motion.clear();
                         deal_motion.begin(reduced_motion);
@@ -2918,9 +2991,17 @@ async fn main() {
                 } else {
                     free = Some(FreeTable::new(table.game.seed().wrapping_add(1)));
                 }
+                inherit_active_autoplay(
+                    &mut table,
+                    free.as_mut(),
+                    spider.is_some() || pyramid.is_some() || golf.is_some(),
+                    session_auto,
+                    true,
+                );
                 victory = Victory::default();
                 history_save_failed = false;
                 switching = false;
+                next_auto = get_time() + 0.22;
                 deal_motion.begin(reduced_motion);
                 card_flight::with(|f| f.reset());
                 present().await;
@@ -3070,6 +3151,7 @@ async fn main() {
             {
                 free.tick_autoplay(get_time());
             }
+            session_auto = free.autoplay_enabled();
             if let Some(win) = free.observe_win() {
                 history_save_failed = !save_win(&history, win);
                 unrecorded_win |= history_save_failed;
@@ -3242,6 +3324,7 @@ async fn main() {
                 },
                 &mut confirm,
             ) {
+                next_auto = get_time() + 0.22;
                 deal_motion.begin(reduced_motion);
                 card_flight::with(|f| f.reset());
                 suppress_foundation_motion = true;
@@ -3277,6 +3360,7 @@ async fn main() {
                     || !matches!(a, Action::Auto | Action::Finish)
                 {
                     if command(&mut table, *a, &mut confirm) {
+                        next_auto = get_time() + 0.22;
                         deal_motion.begin(reduced_motion);
                         card_flight::with(|f| f.reset());
                         suppress_foundation_motion = true;
@@ -3336,6 +3420,7 @@ async fn main() {
             || left_down
             || left_released
             || !board_enabled(confirm, celebration_active)
+            || deal_motion.active()
         {
             next_auto = now + 0.22;
         } else if now >= next_auto && (table.is_finishing() || table.autoplay) {
@@ -3346,6 +3431,7 @@ async fn main() {
             }
             next_auto = now + 0.22;
         }
+        session_auto = table.autoplay_enabled();
         if let Some(win) = table.observe_win() {
             history_save_failed = !save_win(&history, win);
             unrecorded_win |= history_save_failed;
@@ -4072,5 +4158,165 @@ mod shortcut_tests {
         assert!(history.record(win).is_err());
         assert_eq!(std::fs::read(&file)?, b"bad Golf win");
         std::fs::remove_dir_all(root)
+    }
+}
+
+#[cfg(test)]
+mod session_autoplay_tests {
+    use super::*;
+    use solgame_core::freecell::Game as FreeGame;
+
+    #[test]
+    fn new_klondike_keeps_choice_and_undo_pauses_without_replaying() {
+        let seed = (0..256)
+            .find(|&seed| {
+                solgame_core::Game::new(seed + 1)
+                    .safe_foundation_move()
+                    .is_some()
+            })
+            .unwrap();
+        let mut table = Table::new(seed);
+        let mut confirm = None;
+        assert!(play_keys(&mut table, |key| key == KeyCode::F7, false));
+        assert!(table.autoplay_enabled() && table.autoplay);
+        let old_attempt = table.attempt_state().0;
+        assert!(!command(&mut table, Action::New, &mut confirm));
+        assert_eq!(table.attempt_state().0, old_attempt);
+        assert!(command(&mut table, Action::New, &mut confirm));
+        assert_ne!(table.attempt_state().0, old_attempt);
+        assert_eq!(table.game.seed(), seed + 1);
+        assert_eq!(table.game.move_count(), 0);
+        table.tick_finish();
+        assert_eq!(table.game.move_count(), 0);
+        assert!(table.autoplay_enabled() && table.autoplay);
+
+        table.tick_autoplay();
+        assert_eq!(table.game.move_count(), 1);
+        assert!(!command(&mut table, Action::Undo, &mut confirm));
+        assert!(table.autoplay_enabled());
+        assert!(!table.autoplay);
+        table.tick_autoplay();
+        assert_eq!(table.game.move_count(), 0);
+        assert!(
+            AutoIndicator::new(table.autoplay_enabled(), table.autoplay) == AutoIndicator::Paused
+        );
+
+        // Explicit Off from a paused run, then a confirmed fresh deal stays Off.
+        assert!(!command(&mut table, Action::Auto, &mut confirm));
+        assert!(!table.autoplay_enabled());
+        assert!(!command(&mut table, Action::New, &mut confirm));
+        assert!(command(&mut table, Action::New, &mut confirm));
+        table.tick_autoplay();
+        assert_eq!(table.game.move_count(), 0);
+        assert!(!table.autoplay_enabled() && !table.autoplay);
+    }
+
+    #[test]
+    fn freecell_replacement_fresh_timer_does_not_inherit_the_cancelled_run() -> std::io::Result<()>
+    {
+        let seed = (0..256)
+            .find(|&seed| FreeGame::new(seed + 1).safe_foundation_move().is_some())
+            .unwrap();
+        let mut free = FreeTable::new(seed);
+        free.toggle_autoplay(0.);
+        let first = free.attempt_state().0;
+        assert!(free.autoplay());
+        let mut confirm = None;
+        assert!(!free_command(&mut free, Action::New, &mut confirm));
+        assert_eq!(free.attempt_state().0, first);
+        assert!(free.autoplay_enabled() && !free.autoplay());
+        // Escape cancels the confirmation but must not revive the abandoned timer.
+        free.cancel();
+        confirm = None;
+        free.tick_autoplay(50.);
+        assert!(free.checkpoint()?.actions.is_empty());
+        assert!(!free_command(&mut free, Action::New, &mut confirm));
+        assert!(free_command(&mut free, Action::New, &mut confirm));
+        assert_ne!(free.attempt_state().0, first);
+        assert_eq!(free.game.seed(), seed + 1);
+        assert!(free.autoplay_enabled() && !free.autoplay());
+
+        // The confirmation's release is not a new action on the fresh board.
+        free.pause_autoplay_timer();
+        free.tick_autoplay(50.);
+        assert!(free.autoplay());
+        free.tick_autoplay(50.21);
+        assert!(free.checkpoint()?.actions.is_empty());
+        let mut expected = FreeGame::new(seed + 1);
+        expected
+            .apply(expected.safe_foundation_move().unwrap())
+            .unwrap();
+        free.tick_autoplay(50.23);
+        assert_eq!(free.game, expected);
+        assert_eq!(free.checkpoint()?.actions.len(), 1);
+        free.undo();
+        free.tick_autoplay(100.);
+        assert!(free.autoplay_enabled() && !free.autoplay());
+        assert!(free.checkpoint()?.actions.is_empty());
+
+        // The first deliberate F7 after a pause means Off; the second arms On.
+        free.toggle_autoplay(101.);
+        assert!(!free.autoplay_enabled() && !free.autoplay());
+        free.toggle_autoplay(102.);
+        assert!(free.autoplay_enabled() && free.autoplay());
+        Ok(())
+    }
+
+    #[test]
+    fn catalog_switch_keeps_auto_across_supported_and_unsupported_families() {
+        let mut table = Table::new(0);
+        let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+        let mut confirm = None;
+        command(&mut table, Action::Auto, &mut confirm);
+        let mut choice = table.autoplay_enabled();
+        // These are the catalog replacement and inheritance calls made by the real input path.
+        let mut select = |variant, choice| {
+            replace_catalog_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                variant,
+            );
+            inherit_active_autoplay(
+                &mut table,
+                free.as_mut(),
+                spider.is_some() || pyramid.is_some() || golf.is_some(),
+                choice,
+                true,
+            );
+            (
+                free.as_ref().map(FreeTable::autoplay_enabled),
+                spider.as_ref().map(|t| t.game.stock_len()),
+                table.autoplay,
+            )
+        };
+        assert_eq!(select(CatalogVariant::FreeCell, choice).0, Some(true));
+        assert_eq!(
+            select(CatalogVariant::Spiderette, choice),
+            (None, Some(24), false)
+        );
+        assert_eq!(
+            select(CatalogVariant::DrawThree, choice),
+            (None, None, true)
+        );
+        assert_eq!(table.game.move_count(), 0);
+        command(&mut table, Action::Auto, &mut confirm);
+        choice = table.autoplay_enabled();
+        assert!(!choice);
+        replace_catalog_deal(
+            &mut table,
+            &mut free,
+            &mut spider,
+            &mut pyramid,
+            &mut golf,
+            CatalogVariant::Bakers,
+        );
+        inherit_active_autoplay(&mut table, free.as_mut(), false, choice, true);
+        let free = free.as_mut().unwrap();
+        free.tick_autoplay(1000.);
+        assert!(!free.autoplay_enabled() && !free.autoplay());
+        assert!(free.checkpoint().unwrap().actions.is_empty());
     }
 }

@@ -13,6 +13,8 @@ pub struct FreeTable {
     pub game: Game,
     timeline: Timeline,
     autoplay_due: Option<f64>,
+    autoplay_enabled: bool,
+    autoplay_new_deal: bool,
     pub focus: Spot,
     pub selected: Option<Spot>,
     pub message: &'static str,
@@ -39,6 +41,8 @@ impl FreeTable {
             game,
             timeline: Timeline::new(Self::history_profile(profile), seed),
             autoplay_due: None,
+            autoplay_enabled: false,
+            autoplay_new_deal: false,
             focus,
             selected: None,
             message: "Ready to play.",
@@ -175,23 +179,49 @@ impl FreeTable {
         self.autoplay_due.is_some()
     }
 
-    pub fn stop_autoplay(&mut self) {
+    pub fn autoplay_enabled(&self) -> bool {
+        self.autoplay_enabled
+    }
+
+    pub fn inherit_autoplay(&mut self, enabled: bool, start: bool) {
+        self.autoplay_enabled = enabled;
+        self.autoplay_due = None;
+        self.autoplay_new_deal = enabled && start && !self.game.is_won();
+    }
+
+    /// The hold/release that confirmed the new deal can outlive that board.
+    /// Pause a running timer without cancelling the new board's first idle start.
+    pub fn pause_autoplay_timer(&mut self) {
         if self.autoplay_due.take().is_some() {
+            self.message = "Safe autoplay paused.";
+        }
+    }
+
+    pub fn stop_autoplay(&mut self) {
+        self.autoplay_new_deal = false;
+        self.pause_autoplay_timer();
+    }
+
+    pub fn toggle_autoplay(&mut self, now: f64) {
+        self.inherit_autoplay(!self.autoplay_enabled, false);
+        if self.autoplay_enabled {
+            if !self.game.is_won() {
+                self.selected = None;
+                self.autoplay_due = Some(now + AUTO_INTERVAL);
+            }
+            self.message = "Safe autoplay on.";
+        } else {
             self.message = "Safe autoplay off.";
         }
     }
 
-    pub fn toggle_autoplay(&mut self, now: f64) {
-        if self.autoplay() {
-            self.stop_autoplay();
-        } else if !self.game.is_won() {
-            self.selected = None;
-            self.autoplay_due = Some(now + AUTO_INTERVAL);
-            self.message = "Safe autoplay on.";
-        }
-    }
-
     pub fn tick_autoplay(&mut self, now: f64) {
+        if std::mem::take(&mut self.autoplay_new_deal) {
+            // Arm only once the real frame loop reports an idle, landed board;
+            // the expired timer from the previous deal is never reused.
+            self.autoplay_due = Some(now + AUTO_INTERVAL);
+            return;
+        }
         if !self.autoplay_due.is_some_and(|due| now >= due) {
             return;
         }
@@ -343,6 +373,9 @@ mod tests {
         assert_eq!(table.game, expected);
         assert_eq!(table.selected, None);
         table.toggle_autoplay(100.);
+        assert!(!table.autoplay_enabled());
+        table.toggle_autoplay(100.);
+        assert!(table.autoplay());
         table.focus = first;
         table.quick_move();
         expected

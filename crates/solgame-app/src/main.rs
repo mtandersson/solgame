@@ -3,6 +3,7 @@ mod appearance_panel;
 mod art;
 mod card_flight;
 mod catalog;
+mod chrome;
 mod deal_motion;
 mod foundation_motion;
 mod freecell_table;
@@ -134,15 +135,90 @@ enum Action {
     Rules,
 }
 const BTNS: [(Action, &str, f32, f32); 5] = [
-    (Action::Finish, "Finish (F8)", 324., 129.),
-    (Action::Auto, "Auto: off (F7)", 463., 152.),
-    (Action::Undo, "Undo (U)", 625., 103.),
-    (Action::Restart, "Replay (R)", 737., 105.),
-    (Action::New, "New (N)", 851., 118.),
+    (
+        Action::Finish,
+        "Finish (F8)",
+        chrome::Tool::Finish.rect().x,
+        chrome::Tool::Finish.rect().w,
+    ),
+    (
+        Action::Auto,
+        "Auto: off (F7)",
+        chrome::Tool::Auto.rect().x,
+        chrome::Tool::Auto.rect().w,
+    ),
+    (
+        Action::Undo,
+        "Undo (U)",
+        chrome::Tool::Undo.rect().x,
+        chrome::Tool::Undo.rect().w,
+    ),
+    (
+        Action::Restart,
+        "Replay (R)",
+        chrome::Tool::Replay.rect().x,
+        chrome::Tool::Replay.rect().w,
+    ),
+    (
+        Action::New,
+        "New (N)",
+        chrome::Tool::New.rect().x,
+        chrome::Tool::New.rect().w,
+    ),
 ];
-const RULES_BUTTON: (Action, &str, f32, f32) = (Action::Rules, "", 192., 127.);
+const RULES_BUTTON: (Action, &str, f32, f32) = (
+    Action::Rules,
+    "",
+    chrome::Tool::Draw.rect().x,
+    chrome::Tool::Draw.rect().w,
+);
 fn button_rect(x: f32, w: f32) -> Rect {
-    Rect::new(x, 28., w, 37.)
+    Rect::new(x, chrome::Tool::New.rect().y, w, chrome::HEIGHT)
+}
+fn pointer() -> Vec2 {
+    let (x, y) = mouse_position();
+    Viewport::new(vec2(screen_width(), screen_height()), vec2(W, H)).pointer(vec2(x, y))
+}
+/// Draw the toolbar buttons a game offers. A pending confirmation highlights its button.
+fn toolbar(
+    tools: &[chrome::Tool],
+    confirm: Option<Action>,
+    auto_on: bool,
+    finishing: bool,
+    draw: Option<DrawProfile>,
+) {
+    use chrome::Tool;
+    let mouse = pointer();
+    for &tool in tools {
+        let pending = match tool {
+            Tool::New => confirm == Some(Action::New),
+            Tool::Replay => confirm == Some(Action::Restart),
+            Tool::Undo => confirm == Some(Action::Undo),
+            Tool::Finish => confirm == Some(Action::Finish),
+            Tool::Auto => confirm == Some(Action::Auto),
+            Tool::Draw => confirm == Some(Action::Rules),
+            _ => false,
+        };
+        let label = if pending {
+            Some("Confirm?")
+        } else {
+            match tool {
+                Tool::Auto => Some(if auto_on { "Auto: on" } else { "Auto: off" }),
+                Tool::Finish if finishing => Some("Stop"),
+                Tool::Draw => Some(match draw {
+                    Some(DrawProfile::Three) => "Draw 3",
+                    _ => "Draw 1",
+                }),
+                _ => None,
+            }
+        };
+        chrome::button(
+            tool,
+            label,
+            pending || (tool == Tool::Auto && auto_on),
+            mouse,
+        );
+    }
 }
 fn appearance_rect(index: usize) -> Rect {
     let r = card_rect(2, TOP);
@@ -209,15 +285,15 @@ fn tableau_card(
 }
 
 const FREE_LAYOUT: solgame_app::board::BoardLayout = solgame_app::board::BoardLayout::FREECELL;
-const MODE_RECT: Rect = Rect::new(30., 5., 147., 19.);
-const HISTORY_RECT: Rect = Rect::new(322., 5., 118., 19.);
-const HELP_RECT: Rect = Rect::new(452., 5., 118., 19.);
+const MODE_RECT: Rect = chrome::Tool::Change.rect();
+const HISTORY_RECT: Rect = chrome::Tool::History.rect();
+const HELP_RECT: Rect = chrome::Tool::Help.rect();
 const HELP_CLOSE: Rect = Rect::new(722., 552., 100., 35.);
 const HISTORY_CLOSE: Rect = Rect::new(707., 528., 102., 35.);
 const HISTORY_VIEW: Rect = Rect::new(632., 124., 177., 36.);
 
-const SAVE_RECT: Rect = Rect::new(730., 5., 104., 19.);
-const RESUME_RECT: Rect = Rect::new(846., 5., 124., 19.);
+const SAVE_RECT: Rect = chrome::Tool::Save.rect();
+const RESUME_RECT: Rect = chrome::Tool::Resume.rect();
 const CHECKPOINT_PANEL: Rect = Rect::new(240., 246., 520., 193.);
 const CHECKPOINT_CANCEL: Rect = Rect::new(265., 374., 142., 40.);
 const CHECKPOINT_CONFIRM: Rect = Rect::new(547., 374., 188., 40.);
@@ -242,17 +318,19 @@ fn shortcut_button(rect: Rect, label: &str, size: f32, mouse: Vec2) {
 }
 
 fn mode_button() {
-    // All variants share the same top strip and logical viewport.
-    let (x, y) = mouse_position();
-    let viewport = Viewport::new(vec2(screen_width(), screen_height()), vec2(W, H));
-    let mouse = viewport.pointer(vec2(x, y));
-    shortcut_button(MODE_RECT, "Change game (F9)", 16., mouse);
-    shortcut_button(catalog::BUTTON, "Games (F10)", 16., mouse);
-    shortcut_button(HISTORY_RECT, "History (F5)", 16., mouse);
-    shortcut_button(HELP_RECT, "Shortcuts (F1)", 16., mouse);
-    shortcut_button(appearance_panel::BUTTON, "Appearance (A)", 16., mouse);
-    shortcut_button(SAVE_RECT, "Save (F11)", 16., mouse);
-    shortcut_button(RESUME_RECT, "Continue (F12)", 16., mouse);
+    use chrome::Tool;
+    let mouse = pointer();
+    for tool in [
+        Tool::Change,
+        Tool::Games,
+        Tool::History,
+        Tool::Help,
+        Tool::Look,
+        Tool::Save,
+        Tool::Resume,
+    ] {
+        chrome::button(tool, None, false, mouse);
+    }
 }
 
 fn shortcut(pressed: bool, filtered_click: bool, mouse: Vec2, rect: Rect) -> bool {
@@ -287,39 +365,13 @@ fn render_free(
 ) {
     shell(look, "FreeCell");
     mode_button();
-    words(
-        &format!("Deal {}", table.game.seed()),
-        220.,
-        81.,
-        16.,
-        rgb(0xbed0ba),
+    toolbar(
+        &[chrome::Tool::New, chrome::Tool::Replay, chrome::Tool::Undo],
+        confirm,
+        false,
+        false,
+        None,
     );
-    for (a, label, x, w) in BTNS {
-        if matches!(a, Action::Auto | Action::Finish) {
-            continue;
-        }
-        let r = button_rect(x, w);
-        plate(
-            r,
-            6.,
-            rgb(if confirm == Some(a) {
-                0x876634
-            } else {
-                0x2b5246
-            }),
-        );
-        centered(
-            if confirm == Some(a) {
-                "Confirm?"
-            } else {
-                label
-            },
-            r.x + r.w / 2.,
-            r.y + 24.,
-            21.,
-            rgb(0xfbf5e4),
-        );
-    }
     for &zone in FREE_LAYOUT.top_zones() {
         let r = FREE_LAYOUT.slot(zone).expect("FreeCell zone");
         let value = match zone {
@@ -375,7 +427,7 @@ fn render_free(
         21.,
         rgb(0xf0cd91),
     );
-    words("Tab/arrows: navigate    Enter: move    U: undo    R: replay    N: new    F2/F3/F4: appearance    F9: change game",30.,674.,17.,rgb(0xc3d4c2));
+    chrome::status(&format!("FreeCell · Deal #{}", table.game.seed()));
 }
 fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Action>) -> bool {
     if action == Action::Undo {
@@ -428,39 +480,13 @@ fn render_spider(
 ) {
     shell(look, "Spider");
     mode_button();
-    words(
-        &format!("Deal {}", table.game.seed()),
-        220.,
-        81.,
-        16.,
-        rgb(0xbed0ba),
+    toolbar(
+        &[chrome::Tool::New, chrome::Tool::Replay, chrome::Tool::Undo],
+        confirm,
+        false,
+        false,
+        None,
     );
-    for (a, label, x, w) in BTNS {
-        if matches!(a, Action::Auto | Action::Finish) {
-            continue;
-        }
-        let r = button_rect(x, w);
-        plate(
-            r,
-            6.,
-            rgb(if confirm == Some(a) {
-                0x876634
-            } else {
-                0x2b5246
-            }),
-        );
-        centered(
-            if confirm == Some(a) {
-                "Confirm?"
-            } else {
-                label
-            },
-            r.x + r.w / 2.,
-            r.y + 24.,
-            21.,
-            rgb(0xfbf5e4),
-        );
-    }
     for &zone in SPIDER_LAYOUT.top_zones() {
         let r = SPIDER_LAYOUT.slot(zone).expect("Spider zone");
         if table.game.stock_len() == 0 {
@@ -530,7 +556,7 @@ fn render_spider(
         21.,
         rgb(0xf0cd91),
     );
-    words("Tab/arrows: navigate    Enter: move    U: undo    R: replay    N: new    F2/F3/F4: appearance    F9: change game",30.,674.,17.,rgb(0xc3d4c2));
+    chrome::status(&format!("Spider · Deal #{}", table.game.seed()));
 }
 fn spider_command(table: &mut SpiderTable, action: Action, confirm: &mut Option<Action>) -> bool {
     if action == Action::Undo {
@@ -553,12 +579,10 @@ fn spider_command(table: &mut SpiderTable, action: Action, confirm: &mut Option<
     false
 }
 
-fn shell(look: Appearance, title: &str) {
+fn shell(look: Appearance, _title: &str) {
     clear_background(look.table.margin());
     look.table.draw(Rect::new(0., 0., W, H));
-    draw_rectangle(0., 0., W, 87., rgb(0x15382f));
-    words("S O L G A M E", 30., 35., 21., rgb(0xf0cd91));
-    words(title, 29., 71., 40., rgb(0xfff9e9));
+    chrome::header();
 }
 fn render(
     table: &Table,
@@ -571,51 +595,20 @@ fn render(
 ) {
     shell(look, "Klondike");
     mode_button();
-    words(
-        &format!("Deal {}", table.game.seed()),
-        220.,
-        81.,
-        16.,
-        rgb(0xbed0ba),
+    toolbar(
+        &[
+            chrome::Tool::New,
+            chrome::Tool::Replay,
+            chrome::Tool::Undo,
+            chrome::Tool::Finish,
+            chrome::Tool::Auto,
+            chrome::Tool::Draw,
+        ],
+        confirm,
+        table.autoplay,
+        table.is_finishing(),
+        Some(table.game.draw_profile()),
     );
-    for (a, label, x, w) in BTNS.into_iter().chain([RULES_BUTTON]) {
-        let r = button_rect(x, w);
-        plate(
-            r,
-            6.,
-            if confirm == Some(a) {
-                rgb(0x876634)
-            } else if r.contains(mouse) {
-                rgb(0x426c5c)
-            } else {
-                rgb(0x2b5246)
-            },
-        );
-        centered(
-            if confirm == Some(a) {
-                if a == Action::Rules {
-                    "New deal?"
-                } else {
-                    "Confirm?"
-                }
-            } else if a == Action::Rules {
-                match table.game.draw_profile() {
-                    DrawProfile::One => "Draw 1 (F6)",
-                    DrawProfile::Three => "Draw 3 (F6)",
-                }
-            } else if a == Action::Auto && table.autoplay {
-                "Auto: on (F7)"
-            } else if a == Action::Finish && table.is_finishing() {
-                "Stop (F8)"
-            } else {
-                label
-            },
-            r.x + r.w / 2.,
-            r.y + 24.,
-            21.,
-            rgb(0xfbf5e4),
-        );
-    }
     for s in [Spot::Stock, Spot::Waste]
         .into_iter()
         .chain(Suit::ALL.into_iter().map(Spot::Base))
@@ -765,42 +758,32 @@ fn render(
         table.message
     };
     words(msg, 30., 651., 21., rgb(0xf0cd91));
-    words("Tab/arrows: navigate    Enter: move    D: draw    Q: foundation    F5: history    F6: rules    F7: auto    F8: finish    U: undo    Esc: stop",30.,674.,17.,rgb(0xc3d4c2));
+    chrome::status(&format!("Klondike · Deal #{}", table.game.seed()));
 }
 fn render_golf(
     active: &GolfTable,
     keys: bool,
     confirm: Option<Action>,
     look: Appearance,
-    mouse: Vec2,
+    _mouse: Vec2,
 ) {
     shell(look, "Golf");
-    shortcut_button(catalog::BUTTON, "Games (F10)", 16., mouse);
-    shortcut_button(SAVE_RECT, "Save (F11)", 16., mouse);
-    shortcut_button(RESUME_RECT, "Continue (F12)", 16., mouse);
-    shortcut_button(HELP_RECT, "Shortcuts (F1)", 16., mouse);
-    shortcut_button(appearance_panel::BUTTON, "Appearance (A)", 16., mouse);
-    words(
-        &format!("Deal {}", active.game().seed()),
-        220.,
-        81.,
-        16.,
-        rgb(0xbed0ba),
+    toolbar(
+        &[
+            chrome::Tool::Games,
+            chrome::Tool::Save,
+            chrome::Tool::Resume,
+            chrome::Tool::Help,
+            chrome::Tool::Look,
+            chrome::Tool::New,
+            chrome::Tool::Replay,
+            chrome::Tool::Undo,
+        ],
+        confirm,
+        false,
+        false,
+        None,
     );
-    for (action, label, x, w) in BTNS {
-        if matches!(action, Action::Undo | Action::Restart | Action::New) {
-            shortcut_button(
-                button_rect(x, w),
-                if confirm == Some(action) {
-                    "Confirm?"
-                } else {
-                    label
-                },
-                21.,
-                mouse,
-            );
-        }
-    }
     let layout = golf_table::LAYOUT;
     let view = active.game().view();
     let stock = layout.slot(Zone::Stock).expect("Golf has a stock");
@@ -864,47 +847,28 @@ fn render_golf(
         21.,
         rgb(0xf0cd91),
     );
-    words(
-        "Enter: play    D: draw    F1: shortcuts    F10: games    F11/F12: save/resume",
-        30.,
-        674.,
-        17.,
-        rgb(0xc3d4c2),
-    );
+    chrome::status(&format!("Golf · Deal #{}", active.game().seed()));
 }
 
 fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, look: Appearance) {
     shell(look, "Pyramid");
-    let (x, y) = mouse_position();
-    let viewport = Viewport::new(vec2(screen_width(), screen_height()), vec2(W, H));
-    let mouse = viewport.pointer(vec2(x, y));
-    shortcut_button(catalog::BUTTON, "Games (F10)", 16., mouse);
-    shortcut_button(HISTORY_RECT, "History (F5)", 16., mouse);
-    shortcut_button(HELP_RECT, "Shortcuts (F1)", 16., mouse);
-    shortcut_button(appearance_panel::BUTTON, "Appearance (A)", 16., mouse);
-    shortcut_button(SAVE_RECT, "Save (F11)", 16., mouse);
-    shortcut_button(RESUME_RECT, "Continue (F12)", 16., mouse);
-    words(
-        &format!("Deal {}", active.game().seed()),
-        220.,
-        81.,
-        16.,
-        rgb(0xbed0ba),
+    toolbar(
+        &[
+            chrome::Tool::Games,
+            chrome::Tool::History,
+            chrome::Tool::Help,
+            chrome::Tool::Look,
+            chrome::Tool::Save,
+            chrome::Tool::Resume,
+            chrome::Tool::New,
+            chrome::Tool::Replay,
+            chrome::Tool::Undo,
+        ],
+        confirm,
+        false,
+        false,
+        None,
     );
-    for (action, label, x, w) in BTNS {
-        if matches!(action, Action::Undo | Action::Restart | Action::New) {
-            shortcut_button(
-                button_rect(x, w),
-                if confirm == Some(action) {
-                    "Confirm?"
-                } else {
-                    label
-                },
-                21.,
-                mouse,
-            );
-        }
-    }
     let view = active.game().view();
     for tile in pyramid_board::tiles(&view) {
         if let Some(card) = tile.card {
@@ -958,7 +922,7 @@ fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, lo
         21.,
         rgb(0xf0cd91),
     );
-    words("Enter: select/move    D: draw    F1: shortcuts    F5: history    F10: games    F11/F12: save/resume", 30., 674., 17., rgb(0xc3d4c2));
+    chrome::status(&format!("Pyramid · Deal #{}", active.game().seed()));
 }
 
 fn render_shortcuts(variant: CatalogVariant, mouse: Vec2) {
@@ -2637,10 +2601,10 @@ mod shortcut_tests {
             RESUME_RECT,
         ];
         for (index, rect) in header.iter().enumerate() {
-            assert!(rect.y + rect.h < button_rect(0., 1.).y);
+            assert!(rect.y + rect.h < chrome::HEADER);
             assert!(rect.x + rect.w < W);
             for other in header.iter().skip(index + 1) {
-                assert!(rect.x + rect.w < other.x);
+                assert!(!rect.overlaps(other));
             }
         }
     }

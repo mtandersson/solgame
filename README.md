@@ -89,6 +89,12 @@ colours. Only same-suit sequences can travel together. Any card or movable
 sequence can fill a vacancy, and the stock is drawn one at a time with no
 redeal. It has its own local save and history identity.
 
+**Easthaven**, in **F10**, starts with three cards per column. Build down in
+alternating colours. Only Kings or King-led runs can move into empty columns.
+Click the stock or press **D** to deal onto the tableau, including empty
+columns; the last deal adds only three cards. Easthaven has no waste pile
+or redeal and keeps its own save and history identity.
+
 In **FreeCell**, **Q** sends the selected or focused exposed card to its
 foundation if legal. **F7** or **Auto** moves safe cards to foundations one at
 a time. Other input, including Escape and Undo, stops Auto. FreeCell does

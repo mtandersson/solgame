@@ -63,10 +63,11 @@ pub enum Variant {
     SpiderFour,
     Thoughtful,
     Whitehead,
+    Easthaven,
 }
 
 impl Variant {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
@@ -77,6 +78,7 @@ impl Variant {
         Self::SpiderFour,
         Self::Thoughtful,
         Self::Whitehead,
+        Self::Easthaven,
     ];
 
     pub const fn title(self) -> &'static str {
@@ -89,6 +91,7 @@ impl Variant {
             Self::SpiderFour => "Spider · Four suits",
             Self::Thoughtful => "Thoughtful",
             Self::Whitehead => "Whitehead",
+            Self::Easthaven => "Easthaven",
             Self::PyramidSinglePass => "Pyramid",
             Self::GolfNonWrapping => "Golf",
         }
@@ -439,6 +442,7 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::SpiderFour => "spider-4",
         Variant::Thoughtful => "thoughtful",
         Variant::Whitehead => "whitehead",
+        Variant::Easthaven => "easthaven",
         Variant::PyramidSinglePass => "pyramid-1",
         Variant::GolfNonWrapping => "golf-1",
     };
@@ -475,6 +479,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("spider-4") => Variant::SpiderFour,
         Some("thoughtful") => Variant::Thoughtful,
         Some("whitehead") => Variant::Whitehead,
+        Some("easthaven") => Variant::Easthaven,
         Some("pyramid-1") => Variant::PyramidSinglePass,
         Some("golf-1") => Variant::GolfNonWrapping,
         _ => return Err(bad_record()),

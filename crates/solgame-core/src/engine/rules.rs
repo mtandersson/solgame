@@ -136,7 +136,11 @@ impl RuleGame {
             return Err(IllegalMove::Empty);
         }
         let targets = self.spec.zones_of(rule.to);
-        if self.zone(stock).len() < targets.len() {
+        if rule
+            .width
+            .count(self.zone(stock).len(), targets.len())
+            .is_none()
+        {
             return Err(IllegalMove::Empty);
         }
         if rule.require_no_empty && targets.iter().any(|&t| self.zone(t).is_empty()) {
@@ -445,7 +449,12 @@ impl Game for RuleGame {
             Action::DealRow => {
                 let rule = self.spec.deal_row.expect("checked");
                 let stock = self.spec.first_of(ZoneRole::Stock).expect("checked");
-                for to in self.spec.zones_of(rule.to) {
+                let targets = self.spec.zones_of(rule.to);
+                let count = rule
+                    .width
+                    .count(self.zone(stock).len(), targets.len())
+                    .expect("checked");
+                for to in targets.into_iter().take(count) {
                     let mut c = self.state.zones[stock.index()].pop().expect("checked");
                     c.face_up = true;
                     self.state.zones[to.index()].push(c);
@@ -566,6 +575,18 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
             }
             DealStep::Heights { role, heights } => {
                 let ids = spec.zones_of(*role);
+                if heights.len() != ids.len()
+                    || heights
+                        .iter()
+                        .map(|&height| usize::from(height))
+                        .sum::<usize>()
+                        > deck.len()
+                {
+                    return Err(SpecError(format!(
+                        "{}: deal heights do not fit remaining deck or target zones",
+                        spec.id
+                    )));
+                }
                 for row in 0..heights.iter().copied().max().unwrap_or(0) {
                     for (id, &h) in ids.iter().zip(heights) {
                         if row < h {

@@ -160,11 +160,16 @@ pub enum KlondikeLayout {
     Classic,
     Thoughtful,
     Whitehead,
+    Easthaven,
 }
 
 impl KlondikeLayout {
     pub(crate) const fn open_tableau(self) -> bool {
-        !matches!(self, Self::Classic)
+        matches!(self, Self::Thoughtful | Self::Whitehead)
+    }
+
+    pub(crate) const fn is_easthaven(self) -> bool {
+        matches!(self, Self::Easthaven)
     }
 
     pub(crate) const fn is_whitehead(self) -> bool {
@@ -225,6 +230,11 @@ impl Game {
         Self::deal(seed, DrawProfile::One, KlondikeLayout::Whitehead)
     }
 
+    /// Easthaven always starts with two covered and one exposed card per column.
+    pub fn easthaven(seed: u64) -> Self {
+        Self::deal(seed, DrawProfile::One, KlondikeLayout::Easthaven)
+    }
+
     fn deal(seed: u64, draw_profile: DrawProfile, layout: KlondikeLayout) -> Self {
         let mut stock: Vec<_> = Suit::ALL
             .into_iter()
@@ -236,12 +246,19 @@ impl Game {
             stock.swap(i, j);
         }
         let mut tableau: [Vec<TableauCard>; 7] = array::from_fn(|_| Vec::new());
-        for row in 0..7 {
-            for (col, pile) in tableau.iter_mut().enumerate().skip(row) {
-                pile.push(TableauCard {
-                    card: stock.pop().expect("52 cards cover the 28-card deal"),
-                    face_up: layout.open_tableau() || row == col,
-                });
+        for row in 0..Self::COLUMN_COUNT {
+            for (col, pile) in tableau.iter_mut().enumerate() {
+                let height = if layout.is_easthaven() {
+                    usize::from(engine::klondike::EASTHAVEN_OPENING_HEIGHT)
+                } else {
+                    col + 1
+                };
+                if row < height {
+                    pile.push(TableauCard {
+                        card: stock.pop().expect("52 cards cover the opening deal"),
+                        face_up: layout.open_tableau() || row + 1 == height,
+                    });
+                }
             }
         }
         Self {
@@ -269,6 +286,9 @@ impl Game {
     }
     pub const fn is_whitehead(&self) -> bool {
         self.layout.is_whitehead()
+    }
+    pub const fn is_easthaven(&self) -> bool {
+        self.layout.is_easthaven()
     }
     pub const fn layout(&self) -> KlondikeLayout {
         self.layout
@@ -361,7 +381,12 @@ impl Game {
     fn validate(&self, mv: Move) -> Result<(), MoveError> {
         use MoveError as E;
         let Move::Transfer { from, to } = mv else {
-            return if self.stock_len() == 0 && (self.is_whitehead() || self.waste().is_empty()) {
+            return if self.is_easthaven() {
+                engine::klondike::EASTHAVEN_ROW_WIDTH
+                    .count(self.stock_len(), Self::COLUMN_COUNT)
+                    .map(|_| ())
+                    .ok_or(E::Empty)
+            } else if self.stock_len() == 0 && (self.is_whitehead() || self.waste().is_empty()) {
                 Err(E::Empty)
             } else {
                 Ok(())
@@ -426,6 +451,17 @@ impl Game {
         self.history.push(self.board.clone());
         let b = &mut self.board;
         match mv {
+            Move::Draw if self.layout.is_easthaven() => {
+                let count = engine::klondike::EASTHAVEN_ROW_WIDTH
+                    .count(b.stock.len(), Self::COLUMN_COUNT)
+                    .expect("validated row");
+                for column in b.tableau.iter_mut().take(count) {
+                    column.push(TableauCard {
+                        card: b.stock.pop().expect("validated stock card"),
+                        face_up: true,
+                    });
+                }
+            }
             Move::Draw => {
                 if b.stock.is_empty() {
                     b.stock.extend(b.waste.drain(..).rev());

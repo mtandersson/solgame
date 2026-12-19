@@ -52,7 +52,7 @@ struct State {
 }
 
 thread_local! {
-    static STATE: RefCell<State> = RefCell::new(State { allowed: true, sweeps: Vec::new() });
+    static STATE: RefCell<State> = const { RefCell::new(State { allowed: true, sweeps: Vec::new() }) };
 }
 
 /// Motion is off (reduced motion or a deal in progress): drop what is
@@ -157,6 +157,7 @@ mod tests {
         queue(
             vec![(card, Rect::new(0., 0., 10., 10.))],
             Rect::new(5., 5., 1., 1.),
+            0.0,
         );
         assert!(active());
         allow(false);
@@ -164,6 +165,7 @@ mod tests {
         queue(
             vec![(card, Rect::new(0., 0., 10., 10.))],
             Rect::new(5., 5., 1., 1.),
+            0.0,
         );
         assert!(!active());
         allow(true);

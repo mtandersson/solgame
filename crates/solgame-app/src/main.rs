@@ -3095,7 +3095,9 @@ async fn main() {
                 if let Some(index) = [F2, F3, F4, M].into_iter().position(pressed) {
                     appearance_focus = index;
                     preview_choice(&mut look, index, false);
-                } else if (pressed(Left) || pressed(Right)) && matches!(appearance_focus, 9 | 10 | 14) {
+                } else if (pressed(Left) || pressed(Right))
+                    && matches!(appearance_focus, 9 | 10 | 14)
+                {
                     preview_choice(&mut look, appearance_focus, pressed(Left));
                 } else if pressed(Tab)
                     || pressed(Left)

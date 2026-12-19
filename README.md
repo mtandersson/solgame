@@ -280,6 +280,11 @@ Build eight suited foundations from Ace up to King.
 Build down by alternating colour. Move ordered runs. Empty columns stay closed. Draw 1 at a time from 69 cards. Two redeals.
 Build eight suited foundations from Ace up to King.
 
+### Mirror Hall
+
+Build up by alternating colour. Move ordered runs. Aces lead into spaces. Draw 3 at a time from 52 cards. One redeal.
+Build eight suited foundations from King down to Ace.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

@@ -771,6 +771,8 @@ fn render_golf(
 ) {
     shell(look, "Golf");
     shortcut_button(catalog::BUTTON, "Games (F10)", 16., mouse);
+    shortcut_button(SAVE_RECT, "Save (F11)", 16., mouse);
+    shortcut_button(RESUME_RECT, "Continue (F12)", 16., mouse);
     shortcut_button(HELP_RECT, "Shortcuts (F1)", 16., mouse);
     shortcut_button(appearance_panel::BUTTON, "Appearance (A)", 16., mouse);
     words(
@@ -857,7 +859,13 @@ fn render_golf(
         21.,
         rgb(0xf0cd91),
     );
-    words("Enter: play    D: draw    F1: shortcuts    F10: games    Saving and win history unavailable in Golf", 30., 674., 17., rgb(0xc3d4c2));
+    words(
+        "Enter: play    D: draw    F1: shortcuts    F10: games    F11/F12: save/resume",
+        30.,
+        674.,
+        17.,
+        rgb(0xc3d4c2),
+    );
 }
 
 fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, look: Appearance) {
@@ -1121,6 +1129,90 @@ impl CheckpointCommand {
     }
 }
 
+fn accept_checkpoint(pending: &mut Option<CheckpointCommand>, request: CheckpointCommand) -> bool {
+    if *pending == Some(request) {
+        *pending = None;
+        true
+    } else {
+        *pending = Some(request);
+        false
+    }
+}
+
+enum PreparedCheckpoint {
+    Klondike(Table),
+    FreeCell(FreeTable),
+    Spider(SpiderTable),
+    Pyramid(PyramidTable),
+    Golf(GolfTable),
+}
+
+impl PreparedCheckpoint {
+    fn load(
+        store: &Store,
+        history: &std::io::Result<History>,
+        unrecorded_win: bool,
+    ) -> Result<Self, String> {
+        let (checkpoint, restored) = store
+            .load()
+            .map_err(|e| e.to_string())?
+            .ok_or("No local checkpoint found")?;
+        if let Resumed::Golf(game) = restored {
+            return GolfTable::from_checkpoint(checkpoint, game)
+                .map(Self::Golf)
+                .map_err(|e| e.to_string());
+        }
+        if unrecorded_win {
+            return Err("A win could not be recorded this session".into());
+        }
+        let history = history.as_ref().map_err(ToString::to_string)?;
+        if history
+            .get(checkpoint.attempt)
+            .map_err(|e| e.to_string())?
+            .is_some()
+        {
+            return Err("This saved attempt already won; start a fresh deal".into());
+        }
+        match restored {
+            Resumed::Klondike(game) => {
+                Table::from_checkpoint(checkpoint, game, history).map(Self::Klondike)
+            }
+            Resumed::FreeCell(game) => {
+                FreeTable::from_checkpoint(checkpoint, game).map(Self::FreeCell)
+            }
+            Resumed::Spider(game) => {
+                SpiderTable::from_checkpoint(checkpoint, game).map(Self::Spider)
+            }
+            Resumed::Pyramid(game) => {
+                PyramidTable::from_checkpoint(checkpoint, game, history).map(Self::Pyramid)
+            }
+            Resumed::Golf(_) => unreachable!("Golf restored without history"),
+        }
+        .map_err(|e| e.to_string())
+    }
+
+    fn install(
+        self,
+        table: &mut Table,
+        free: &mut Option<FreeTable>,
+        spider: &mut Option<SpiderTable>,
+        pyramid: &mut Option<PyramidTable>,
+        golf: &mut Option<GolfTable>,
+    ) {
+        *free = None;
+        *spider = None;
+        *pyramid = None;
+        *golf = None;
+        match self {
+            Self::Klondike(active) => *table = active,
+            Self::FreeCell(active) => *free = Some(active),
+            Self::Spider(active) => *spider = Some(active),
+            Self::Pyramid(active) => *pyramid = Some(active),
+            Self::Golf(active) => *golf = Some(active),
+        }
+    }
+}
+
 fn checkpoint_input(
     pending: Option<CheckpointCommand>,
     save_key: bool,
@@ -1321,6 +1413,9 @@ fn replace_catalog_deal(
     golf: &mut Option<GolfTable>,
     variant: CatalogVariant,
 ) {
+    let Some(profile) = variant.checkpoint_profile() else {
+        return;
+    };
     let seed = golf
         .as_ref()
         .map(|active| active.game().seed())
@@ -1333,14 +1428,12 @@ fn replace_catalog_deal(
     *spider = None;
     *pyramid = None;
     *golf = None;
-    match variant.checkpoint_profile() {
-        None => *golf = Some(GolfTable::new(seed)),
-        Some(CheckpointProfile::PyramidSinglePass) => *pyramid = Some(PyramidTable::new(seed)),
-        Some(CheckpointProfile::FreeCell) => *free = Some(FreeTable::new(seed)),
-        Some(CheckpointProfile::SpiderOne) => *spider = Some(SpiderTable::new(seed)),
-        Some(CheckpointProfile::Klondike(profile)) => {
-            *table = Table::with_draw_profile(seed, profile)
-        }
+    match profile {
+        CheckpointProfile::GolfNonWrapping => *golf = Some(GolfTable::new(seed)),
+        CheckpointProfile::PyramidSinglePass => *pyramid = Some(PyramidTable::new(seed)),
+        CheckpointProfile::FreeCell => *free = Some(FreeTable::new(seed)),
+        CheckpointProfile::SpiderOne => *spider = Some(SpiderTable::new(seed)),
+        CheckpointProfile::Klondike(profile) => *table = Table::with_draw_profile(seed, profile),
     }
 }
 
@@ -1630,7 +1723,6 @@ async fn main() {
             mouse,
         );
         if catalog.is_none()
-            && golf.is_none()
             && !switching
             && recent.is_none()
             && (pending_checkpoint.is_some()
@@ -1643,16 +1735,16 @@ async fn main() {
                 pending_checkpoint = None;
                 checkpoint_status = None;
             } else if let Some(request) = checkpoint_key {
-                if pending_checkpoint != Some(request) {
-                    pending_checkpoint = Some(request);
+                if !accept_checkpoint(&mut pending_checkpoint, request) {
                     checkpoint_status = None;
                 } else {
-                    pending_checkpoint = None;
                     let result: Result<(), String> = (|| {
                         let store = checkpoint_store.as_ref().map_err(ToString::to_string)?;
                         match request {
                             CheckpointCommand::Save => {
-                                let checkpoint = if let Some(active) = &pyramid {
+                                let checkpoint = if let Some(active) = &golf {
+                                    active.checkpoint()
+                                } else if let Some(active) = &pyramid {
                                     active.checkpoint()
                                 } else if let Some(active) = &spider {
                                     active.checkpoint()
@@ -1665,58 +1757,13 @@ async fn main() {
                                 store.save(&checkpoint).map_err(|e| e.to_string())?;
                             }
                             CheckpointCommand::Resume => {
-                                let (checkpoint, restored) = store
-                                    .load()
-                                    .map_err(|e| e.to_string())?
-                                    .ok_or("No local checkpoint found")?;
-                                if unrecorded_win {
-                                    return Err("A win could not be recorded this session".into());
-                                }
-                                let history = history.as_ref().map_err(ToString::to_string)?;
-                                if history
-                                    .get(checkpoint.attempt)
-                                    .map_err(|e| e.to_string())?
-                                    .is_some()
-                                {
-                                    return Err(
-                                        "This saved attempt already won; start a fresh deal".into(),
-                                    );
-                                }
-                                match restored {
-                                    Resumed::Klondike(game) => {
-                                        table = Table::from_checkpoint(checkpoint, game, history)
-                                            .map_err(|e| e.to_string())?;
-                                        free = None;
-                                        spider = None;
-                                        pyramid = None;
-                                    }
-                                    Resumed::FreeCell(game) => {
-                                        free = Some(
-                                            FreeTable::from_checkpoint(checkpoint, game)
-                                                .map_err(|e| e.to_string())?,
-                                        );
-                                        spider = None;
-                                        pyramid = None;
-                                    }
-                                    Resumed::Spider(game) => {
-                                        spider = Some(
-                                            SpiderTable::from_checkpoint(checkpoint, game)
-                                                .map_err(|e| e.to_string())?,
-                                        );
-                                        free = None;
-                                        pyramid = None;
-                                    }
-                                    Resumed::Pyramid(game) => {
-                                        pyramid = Some(
-                                            PyramidTable::from_checkpoint(
-                                                checkpoint, game, history,
-                                            )
-                                            .map_err(|e| e.to_string())?,
-                                        );
-                                        free = None;
-                                        spider = None;
-                                    }
-                                }
+                                PreparedCheckpoint::load(store, &history, unrecorded_win)?.install(
+                                    &mut table,
+                                    &mut free,
+                                    &mut spider,
+                                    &mut pyramid,
+                                    &mut golf,
+                                );
                                 victory = Victory::default();
                                 deal_motion = DealMotion::default();
                                 foundation_motion.clear();
@@ -1738,7 +1785,9 @@ async fn main() {
                     });
                 }
             }
-            if let Some(active) = &pyramid {
+            if let Some(active) = &golf {
+                render_golf(active, keys, confirm, look, mouse);
+            } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look);
             } else if let Some(active) = &spider {
                 render_spider(active, keys, confirm, false, look, DealMotion::default());
@@ -1909,6 +1958,9 @@ async fn main() {
                 }
             }
             render_golf(active, keys, confirm, look, mouse);
+            if let Some(status) = checkpoint_status {
+                checkpoint_message(status);
+            }
             next_frame().await;
             continue;
         }
@@ -2629,5 +2681,78 @@ mod shortcut_tests {
         }
         assert!(!shortcut(false, true, center(HISTORY_RECT), HISTORY_CLOSE));
         assert!(!shortcut(false, true, center(HISTORY_CLOSE), HISTORY_RECT));
+    }
+    #[test]
+    fn golf_checkpoint_routes_both_ways_only_after_confirmation_and_failure_keeps_board(
+    ) -> std::io::Result<()> {
+        let mut table = Table::with_draw_profile(42, DrawProfile::Three);
+        table.draw();
+        let klondike = table.checkpoint()?;
+        let root = std::env::temp_dir().join(format!(
+            "solgame-golf-router-{}-{:?}",
+            std::process::id(),
+            klondike.attempt
+        ));
+        let path = root.join("checkpoint");
+        let store = Store::new(path.clone());
+        let history = Ok(History::new(root.join("history")));
+        let mut free = None;
+        let mut spider = None;
+        let mut pyramid = None;
+        let mut golf = None;
+
+        let mut original = GolfTable::new(0);
+        original.keys(|k| k == KeyCode::Left, false);
+        original.keys(|k| k == KeyCode::Enter, false); // Initially illegal, nothing recorded.
+        assert!(original.checkpoint()?.actions.is_empty());
+        original.keys(|k| k == KeyCode::D, false);
+        original.keys(|k| k == KeyCode::D, false);
+        original.undo();
+        let checkpoint = original.checkpoint()?;
+        assert_eq!(checkpoint.actions.len(), 1);
+        store.save(&klondike)?;
+        store.save(&checkpoint)?;
+
+        let mut pending = None;
+        assert!(!accept_checkpoint(&mut pending, CheckpointCommand::Resume));
+        assert!(golf.is_none());
+        assert_eq!(table.checkpoint()?.attempt, klondike.attempt);
+        assert!(accept_checkpoint(&mut pending, CheckpointCommand::Resume));
+        PreparedCheckpoint::load(&store, &history, false)
+            .unwrap()
+            .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+        let active = golf.as_mut().unwrap();
+        assert_eq!(active.game(), original.game());
+        assert_eq!(active.checkpoint()?.attempt, checkpoint.attempt);
+        assert!(active.checkpoint()?.elapsed_ms >= checkpoint.elapsed_ms);
+        active.undo();
+        assert_eq!(active.game().move_count(), 0);
+        assert!(active.checkpoint()?.actions.is_empty());
+
+        let mut corrupt = std::fs::read(&path)?;
+        corrupt.pop();
+        std::fs::write(&path, &corrupt)?;
+        assert!(PreparedCheckpoint::load(&store, &history, false).is_err());
+        assert!(store.save(&klondike).is_err());
+        assert_eq!(std::fs::read(&path)?, corrupt);
+        assert_eq!(
+            golf.as_ref().unwrap().checkpoint()?.attempt,
+            checkpoint.attempt
+        );
+        std::fs::remove_file(&path)?; // Only the test's own corrupted fixture.
+        store.save(&klondike)?;
+        assert!(!accept_checkpoint(&mut pending, CheckpointCommand::Resume));
+        assert!(golf.is_some());
+        assert!(accept_checkpoint(&mut pending, CheckpointCommand::Resume));
+        PreparedCheckpoint::load(&store, &history, false)
+            .unwrap()
+            .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+        assert!(golf.is_none() && free.is_none() && spider.is_none() && pyramid.is_none());
+        assert_eq!(table.game.seed(), 42);
+        assert_eq!(table.game.draw_profile(), DrawProfile::Three);
+        assert_eq!(table.game.waste().len(), 3);
+        assert_eq!(table.checkpoint()?.attempt, klondike.attempt);
+        std::fs::remove_file(path)?;
+        std::fs::remove_dir(root)
     }
 }

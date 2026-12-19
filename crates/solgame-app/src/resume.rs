@@ -3,7 +3,9 @@
 //! Undo opcode. Replay rebuilds engine history, so undo still works on resume.
 
 use crate::history::{Attempt, AttemptId, Deal, Variant, Win};
-use solgame_core::{freecell, pyramid, spider, Destination, DrawProfile, Game, Move, Source, Suit};
+use solgame_core::{
+    freecell, golf, pyramid, spider, Destination, DrawProfile, Game, Move, Source, Suit,
+};
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
@@ -22,6 +24,7 @@ pub enum Profile {
     FreeCell,
     SpiderOne,
     PyramidSinglePass,
+    GolfNonWrapping,
 }
 
 impl Profile {
@@ -32,6 +35,7 @@ impl Profile {
             Self::FreeCell => 2,
             Self::SpiderOne => 3,
             Self::PyramidSinglePass => 4,
+            Self::GolfNonWrapping => 5,
         }
     }
 
@@ -42,6 +46,7 @@ impl Profile {
             2 => Ok(Self::FreeCell),
             3 => Ok(Self::SpiderOne),
             4 => Ok(Self::PyramidSinglePass),
+            5 => Ok(Self::GolfNonWrapping),
             _ => Err(invalid("Unsupported resume profile")),
         }
     }
@@ -52,6 +57,7 @@ impl Profile {
             Self::FreeCell => freecell::Game::SHUFFLE_VERSION,
             Self::SpiderOne => spider::Game::SHUFFLE_VERSION,
             Self::PyramidSinglePass => pyramid::Game::SHUFFLE_VERSION,
+            Self::GolfNonWrapping => golf::Game::SHUFFLE_VERSION,
         }
     }
 }
@@ -62,6 +68,7 @@ pub enum Action {
     FreeCell(freecell::Move),
     Spider(spider::Action),
     Pyramid(pyramid::Action),
+    Golf(golf::Action),
 }
 
 #[derive(Debug)]
@@ -70,6 +77,7 @@ pub enum Resumed {
     FreeCell(freecell::Game),
     Spider(spider::Game),
     Pyramid(pyramid::Game),
+    Golf(golf::Game),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -193,6 +201,17 @@ impl Timeline {
 }
 
 impl Checkpoint {
+    pub fn new(profile: Profile, seed: u64) -> Self {
+        Self {
+            attempt: AttemptId::new(),
+            profile,
+            shuffle_version: profile.shuffle_version(),
+            seed,
+            elapsed_ms: 0,
+            actions: Vec::new(),
+        }
+    }
+
     pub fn replay(&self) -> io::Result<Resumed> {
         if self.shuffle_version != self.profile.shuffle_version() {
             return Err(invalid("Unsupported resume shuffle version"));
@@ -209,6 +228,9 @@ impl Checkpoint {
             Profile::PyramidSinglePass => {
                 Resumed::Pyramid(pyramid::Game::new(self.seed, pyramid::Profile::SinglePass))
             }
+            Profile::GolfNonWrapping => {
+                Resumed::Golf(golf::Game::new(self.seed, golf::Profile::NonWrapping))
+            }
         };
         for action in &self.actions {
             let legal = match (&mut game, action) {
@@ -216,6 +238,7 @@ impl Checkpoint {
                 (Resumed::FreeCell(g), Action::FreeCell(a)) => g.apply(*a).is_ok(),
                 (Resumed::Spider(g), Action::Spider(a)) => g.apply(*a).is_ok(),
                 (Resumed::Pyramid(g), Action::Pyramid(a)) => g.apply(*a).is_ok(),
+                (Resumed::Golf(g), Action::Golf(a)) => g.apply(*a).is_ok(),
                 _ => false,
             };
             if !legal {
@@ -224,6 +247,9 @@ impl Checkpoint {
         }
         if matches!(&game, Resumed::Pyramid(g) if g.outcome() != pyramid::Outcome::InProgress) {
             return Err(invalid("Only in-progress Pyramid deals can be resumed"));
+        }
+        if matches!(&game, Resumed::Golf(g) if g.outcome() != golf::Outcome::InProgress) {
+            return Err(invalid("Only in-progress Golf deals can be resumed"));
         }
         Ok(game)
     }
@@ -340,6 +366,10 @@ fn encode_action(action: Action) -> io::Result<[u8; 4]> {
         Action::Pyramid(pyramid::Action::RemovePair(first, second)) => {
             [2, pyramid_source(first), pyramid_source(second), 0]
         }
+        Action::Golf(golf::Action::Draw) => [0, 0, 0, 0],
+        Action::Golf(golf::Action::Play { column }) => {
+            [1, bounded(column, golf::COLUMNS as u8)?, 0, 0]
+        }
         Action::Spider(spider::Action::Move { from, index, to }) => [
             1,
             bounded(from, 10)?,
@@ -404,6 +434,10 @@ fn decode_action(profile: Profile, record: [u8; 4]) -> io::Result<Action> {
         (Profile::PyramidSinglePass, [2, first, second, 0]) if first != second => Action::Pyramid(
             pyramid::Action::RemovePair(pyramid_source(first)?, pyramid_source(second)?),
         ),
+        (Profile::GolfNonWrapping, [0, 0, 0, 0]) => Action::Golf(golf::Action::Draw),
+        (Profile::GolfNonWrapping, [1, column, 0, 0]) => Action::Golf(golf::Action::Play {
+            column: column.into(),
+        }),
         _ => return Err(invalid("Unknown resume action")),
     };
     (encode_action(action)? == record)
@@ -538,6 +572,57 @@ mod tests {
         let (decoded, restored) = Checkpoint::decode(&c.encode()?)?;
         assert_eq!(&decoded, c);
         Ok(restored)
+    }
+
+    #[test]
+    fn golf_v2_codes_and_legacy_profile_bytes_are_stable() -> io::Result<()> {
+        let p = Profile::GolfNonWrapping;
+        assert_eq!(
+            decode_action(p, [0, 0, 0, 0])?,
+            Action::Golf(golf::Action::Draw)
+        );
+        assert_eq!(
+            decode_action(p, [1, 6, 0, 0])?,
+            Action::Golf(golf::Action::Play { column: 6 })
+        );
+        for bad in [[0, 1, 0, 0], [1, 7, 0, 0], [1, 6, 1, 0], [2, 0, 0, 0]] {
+            assert!(decode_action(p, bad).is_err());
+        }
+        let mut golf = Checkpoint::new(p, 0);
+        golf.actions
+            .push(Action::Golf(golf::Action::Play { column: 5 }));
+        let bytes = golf.encode()?;
+        assert_eq!(bytes[MAGIC.len() + KEY_LEN], 5);
+        assert_eq!(&bytes[bytes.len() - 4..], &[1, 5, 0, 0]);
+        let (parsed, Resumed::Golf(g)) = Checkpoint::decode(&bytes)? else {
+            panic!("wrong engine")
+        };
+        assert_eq!(parsed, golf);
+        assert_eq!(g.move_count(), 1);
+        golf.actions
+            .push(Action::Golf(golf::Action::Play { column: 0 }));
+        golf.actions.push(Action::FreeCell(freecell::Move {
+            from: freecell::Pile::Column(0),
+            to: freecell::Pile::Cell(0),
+            count: 1,
+        }));
+        assert!(golf.replay().is_err());
+        for (code, profile) in [
+            Profile::Klondike(DrawProfile::One),
+            Profile::Klondike(DrawProfile::Three),
+            Profile::FreeCell,
+            Profile::SpiderOne,
+            Profile::PyramidSinglePass,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let legacy = Checkpoint::new(profile, 42);
+            let bytes = legacy.encode()?;
+            assert_eq!(bytes[MAGIC.len() + KEY_LEN] as usize, code);
+            assert_eq!(Checkpoint::decode(&bytes)?.0, legacy);
+        }
+        Ok(())
     }
 
     #[test]

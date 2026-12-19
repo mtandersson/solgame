@@ -1,6 +1,8 @@
 use macroquad::prelude::{KeyCode, Vec2};
 use solgame_app::board::{BoardLayout, Zone};
+use solgame_app::resume::{Action as SavedAction, Checkpoint, Profile as SavedProfile};
 use solgame_core::golf::{Action, Game, MoveError, Outcome, Profile, COLUMNS};
+use std::{io, time::Instant};
 
 pub const LAYOUT: BoardLayout = BoardLayout::KLONDIKE;
 
@@ -12,6 +14,8 @@ pub enum Spot {
 
 pub struct GolfTable {
     game: Game,
+    timeline: Checkpoint,
+    started: Instant,
     focus: Spot,
     message: &'static str,
 }
@@ -20,9 +24,42 @@ impl GolfTable {
     pub fn new(seed: u64) -> Self {
         Self {
             game: Game::new(seed, Profile::NonWrapping),
+            timeline: Checkpoint::new(SavedProfile::GolfNonWrapping, seed),
+            started: Instant::now(),
             focus: Spot::Stock,
             message: "Move an exposed card one rank above or below the waste.",
         }
+    }
+
+    pub fn checkpoint(&self) -> io::Result<Checkpoint> {
+        if self.game.outcome() != Outcome::InProgress {
+            return Err(io::Error::other("Only in-progress Golf deals can be saved"));
+        }
+        let mut checkpoint = self.timeline.clone();
+        checkpoint.elapsed_ms = checkpoint
+            .elapsed_ms
+            .saturating_add(self.started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64);
+        Ok(checkpoint)
+    }
+
+    pub fn from_checkpoint(timeline: Checkpoint, game: Game) -> io::Result<Self> {
+        if timeline.profile != SavedProfile::GolfNonWrapping
+            || timeline.seed != game.seed()
+            || timeline.shuffle_version != Game::SHUFFLE_VERSION
+            || timeline.actions.len() != game.move_count()
+            || game.outcome() != Outcome::InProgress
+        {
+            return Err(io::Error::other(
+                "Checkpoint does not match an in-progress Golf deal",
+            ));
+        }
+        Ok(Self {
+            game,
+            timeline,
+            started: Instant::now(),
+            focus: Spot::Stock,
+            message: "Saved deal resumed.",
+        })
     }
 
     pub const fn game(&self) -> &Game {
@@ -52,12 +89,19 @@ impl GolfTable {
 
     fn activate(&mut self, spot: Spot) {
         self.focus = spot;
-        self.message = match self.game.apply(match spot {
+        let action = match spot {
             Spot::Stock => Action::Draw,
             Spot::Column(column) => Action::Play { column },
-        }) {
-            Ok(()) if spot == Spot::Stock => "Drew one card from the stock.",
-            Ok(()) => "Moved to the waste.",
+        };
+        self.message = match self.game.apply(action) {
+            Ok(()) => {
+                self.timeline.actions.push(SavedAction::Golf(action));
+                if spot == Spot::Stock {
+                    "Drew one card from the stock."
+                } else {
+                    "Moved to the waste."
+                }
+            }
             Err(MoveError::EmptyStock) => "The stock is empty. There is no redeal.",
             Err(MoveError::EmptyColumn) => "This column is empty.",
             Err(MoveError::NotAdjacent) => "Choose a card one rank above or below the waste.",
@@ -94,6 +138,7 @@ impl GolfTable {
 
     pub fn undo(&mut self) {
         self.message = if self.game.undo() {
+            self.timeline.actions.pop();
             "Move undone."
         } else {
             "Nothing to undo."

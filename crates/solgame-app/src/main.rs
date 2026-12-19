@@ -2,6 +2,7 @@ mod appearance;
 mod art;
 mod catalog;
 mod deal_motion;
+mod foundation_motion;
 mod freecell_table;
 mod spider_table;
 mod table;
@@ -15,6 +16,7 @@ use art::{
 };
 use catalog::{Catalog, CatalogAction, Variant as CatalogVariant};
 use deal_motion::{DealMotion, DealPointer};
+use foundation_motion::FoundationMotion;
 use freecell_table::{FreeTable, Spot as FreeSpot};
 use macroquad::prelude::*;
 use solgame_app::history::{History, Variant, Win};
@@ -144,6 +146,23 @@ fn cycle_appearance(look: &mut Appearance, index: usize) {
         eprintln!("Could not save appearance: {error}");
     }
 }
+fn draw_foundation_motion(motion: &FoundationMotion, now: f64) {
+    for (suit, phase) in motion.active(now) {
+        let rect = slot(Spot::Base(suit));
+        let margin = 1.5 + phase * 4.0;
+        let mut color = rgb(0xffd88b);
+        color.a = (1.0 - phase) * 0.82;
+        draw_rectangle_lines(
+            rect.x - margin,
+            rect.y - margin,
+            rect.w + margin * 2.0,
+            rect.h + margin * 2.0,
+            2.0,
+            color,
+        );
+    }
+}
+
 fn draw_deal_accent(motion: DealMotion, column: usize, card: Rect) {
     if let Some((rect, opacity)) = motion.accent(column, card) {
         let mut color = rgb(0xf0cd91);
@@ -1001,6 +1020,7 @@ async fn main() {
     let reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
     let mut victory = Victory::default();
     let mut deal_motion = DealMotion::default();
+    let mut foundation_motion = FoundationMotion::default();
     let mut deal_pointer = DealPointer::default();
     deal_motion.begin(reduced_motion);
     let mut keys = false;
@@ -1119,6 +1139,7 @@ async fn main() {
                                 }
                                 victory = Victory::default();
                                 deal_motion = DealMotion::default();
+                                foundation_motion.clear();
                                 history_save_failed = false;
                             }
                         }
@@ -1179,6 +1200,7 @@ async fn main() {
                 CatalogAction::KeepOpen => {}
                 CatalogAction::Replace(variant) => {
                     replace_catalog_deal(&mut table, &mut free, &mut spider, variant);
+                    foundation_motion.clear();
                     deal_motion.begin(reduced_motion);
                     confirm = None;
                     victory = Victory::default();
@@ -1248,6 +1270,7 @@ async fn main() {
             free_down = None;
             spider_down = None;
             if switching {
+                foundation_motion.clear();
                 if let Some(previous) = spider.take() {
                     table = Table::with_draw_profile(
                         previous.game.seed().wrapping_add(1),
@@ -1539,6 +1562,8 @@ async fn main() {
                 cycle_appearance(&mut look, index);
             }
         }
+        let before_foundations = FoundationMotion::lengths(&table.game);
+        let mut suppress_foundation_motion = false;
         let skip = is_key_pressed(KeyCode::Escape);
         let celebration_active = victory.active();
         if celebration_active {
@@ -1556,6 +1581,7 @@ async fn main() {
                 && is_key_pressed(KeyCode::Z))
         {
             command(&mut table, Action::Undo, &mut confirm);
+            suppress_foundation_motion = true;
             keyboard_handled = true;
         } else if is_key_pressed(KeyCode::R)
             || is_key_pressed(KeyCode::N)
@@ -1573,6 +1599,7 @@ async fn main() {
                 &mut confirm,
             ) {
                 deal_motion.begin(reduced_motion);
+                suppress_foundation_motion = true;
             }
             keyboard_handled = true;
         } else if board_enabled(confirm, celebration_active)
@@ -1598,11 +1625,14 @@ async fn main() {
                 .chain(std::iter::once(&RULES_BUTTON))
                 .find(|(_, _, x, w)| button_rect(*x, *w).contains(mouse))
             {
-                if (board_enabled(confirm, celebration_active)
-                    || !matches!(a, Action::Auto | Action::Finish))
-                    && command(&mut table, *a, &mut confirm)
+                if board_enabled(confirm, celebration_active)
+                    || !matches!(a, Action::Auto | Action::Finish)
                 {
-                    deal_motion.begin(reduced_motion);
+                    if command(&mut table, *a, &mut confirm) {
+                        deal_motion.begin(reduced_motion);
+                        suppress_foundation_motion = true;
+                    }
+                    suppress_foundation_motion |= *a == Action::Undo;
                 }
                 down = None;
             } else if board_enabled(confirm, celebration_active) {
@@ -1650,6 +1680,19 @@ async fn main() {
         }
         victory.update(table.game.is_won(), reduced_motion, skip, get_frame_time());
         render(&table, keys, confirm, mouse, look, &victory, deal_motion);
+        if suppress_foundation_motion || reduced_motion || victory.active() {
+            foundation_motion.clear();
+        } else {
+            foundation_motion.observe(
+                before_foundations,
+                FoundationMotion::lengths(&table.game),
+                now,
+            );
+            if confirm.is_none() {
+                draw_foundation_motion(&foundation_motion, now);
+            }
+        }
+
         if let Some(status) = checkpoint_status {
             checkpoint_message(status);
         }
@@ -1670,6 +1713,32 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn foundation_pulse_uses_committed_quick_move_and_autoplay_results() {
+        for key in [KeyCode::Q, KeyCode::F7] {
+            let mut table = Table::new(5);
+            let mut pulse = FoundationMotion::default();
+            let before = FoundationMotion::lengths(&table.game);
+            if key == KeyCode::Q {
+                table.activate(Spot::Column(2, 2)); // Exposed heart ace.
+            }
+            assert!(play_keys(&mut table, |pressed| pressed == key, false));
+            if key == KeyCode::F7 {
+                pulse.observe(before, FoundationMotion::lengths(&table.game), 1.0);
+                assert_eq!(pulse.active(1.0).count(), 0); // Toggle alone is not a placement.
+                table.tick_autoplay();
+            }
+            pulse.observe(before, FoundationMotion::lengths(&table.game), 1.1);
+            let after = table.game.clone();
+            assert_eq!(pulse.active(1.1).count(), 1);
+            assert_eq!(after, table.game);
+            table.undo();
+            pulse.clear();
+            assert_eq!(pulse.active(1.1).count(), 0);
+            assert_eq!(before, FoundationMotion::lengths(&table.game));
+        }
+    }
 
     #[test]
     fn rules_require_confirmation_and_replay_keeps_profile() {

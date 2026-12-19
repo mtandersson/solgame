@@ -937,3 +937,38 @@ pub fn autumn_loop() -> Arc<GameSpec> {
         },
     )
 }
+
+fn refill_table(id: &str, title: &str, table: TableRules) -> Arc<GameSpec> {
+    let mut spec = build_table(id, title, table);
+    Arc::make_mut(&mut spec).refill = Some(RefillRule {
+        from: ZoneRole::Waste,
+        to: ZoneRole::Tableau,
+    });
+    spec.validate().expect("valid automatic refill");
+    spec
+}
+
+pub const SPRING_WELL: &str = "spring-well";
+pub fn spring_well() -> Arc<GameSpec> {
+    refill_table(
+        SPRING_WELL,
+        "Spring Well",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            cells: 2,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [1, 2, 3, 4, 4, 3, 2, 1, 2, 3],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
+            reverse: false,
+        },
+    )
+}

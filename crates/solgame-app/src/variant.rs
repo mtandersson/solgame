@@ -1,7 +1,18 @@
 //! Presentation identity and capability metadata. Persistence codecs own their
 //! wire IDs; this mapping does not use Rust enum discriminants.
+pub use registry::Navigation;
 use solgame_app::resume::Profile;
-use solgame_core::DrawProfile;
+use solgame_core::{
+    engine::{
+        freecell::FREECELL,
+        golf::GOLF_NON_WRAPPING,
+        klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3},
+        pyramid::PYRAMID,
+        registry::{self, Metadata},
+        spider::{SPIDER_1SUIT, SPIDER_2SUIT},
+    },
+    DrawProfile,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Variant {
@@ -12,12 +23,6 @@ pub enum Variant {
     Pyramid,
     Golf,
     SpiderTwoSuit,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Navigation {
-    Piles,
-    ExposedCards,
 }
 
 pub const VARIANTS: [Variant; 7] = [
@@ -31,28 +36,30 @@ pub const VARIANTS: [Variant; 7] = [
 ];
 
 impl Variant {
-    pub const fn title(self) -> &'static str {
+    const fn registry_key(self) -> &'static str {
         match self {
-            Self::DrawOne => "Klondike · Draw 1",
-            Self::DrawThree => "Klondike · Draw 3",
-            Self::FreeCell => "FreeCell",
-            Self::SpiderOneSuit => "Spider · One Suit",
-            Self::SpiderTwoSuit => "Spider · Two Suits",
-            Self::Pyramid => "Pyramid",
-            Self::Golf => "Golf",
+            Self::DrawOne => KLONDIKE_DRAW1,
+            Self::DrawThree => KLONDIKE_DRAW3,
+            Self::FreeCell => FREECELL,
+            Self::SpiderOneSuit => SPIDER_1SUIT,
+            Self::Pyramid => PYRAMID,
+            Self::Golf => GOLF_NON_WRAPPING,
+            Self::SpiderTwoSuit => SPIDER_2SUIT,
         }
     }
 
-    pub const fn details(self) -> &'static str {
-        match self {
-            Self::DrawOne => "Turn over the stock one card at a time.",
-            Self::DrawThree => "Turn over three stock cards at a time and play the top one.",
-            Self::FreeCell => "All cards are visible. Use four temporary cells to open up moves.",
-            Self::SpiderOneSuit => "Build same-suit runs from king to ace to clear them.",
-            Self::SpiderTwoSuit => "Build runs of hearts or spades from king to ace.",
-            Self::Pyramid => "Pair exposed cards to make 13. Remove kings alone.",
-            Self::Golf => "Clear the columns by moving a card one rank from the waste.",
-        }
+    pub fn metadata(self) -> &'static Metadata {
+        registry::lookup_str(self.registry_key())
+            .expect("every native variant has a built-in registry entry")
+            .metadata()
+    }
+
+    pub fn title(self) -> &'static str {
+        self.metadata().name
+    }
+
+    pub fn details(self) -> &'static str {
+        self.metadata().rules.summary
     }
 
     pub const fn favorite_key(self) -> &'static str {
@@ -106,21 +113,31 @@ impl Variant {
         }
     }
 
-    pub const fn navigation(self) -> Navigation {
-        match self {
-            Self::Pyramid | Self::Golf => Navigation::ExposedCards,
-            Self::DrawOne
-            | Self::DrawThree
-            | Self::FreeCell
-            | Self::SpiderOneSuit
-            | Self::SpiderTwoSuit => Navigation::Piles,
-        }
+    pub fn navigation(self) -> Navigation {
+        self.metadata().navigation
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn native_catalog_retains_its_order_and_explicit_registry_mapping() {
+        let expected = [
+            ("klondike-draw1", "Klondike · Draw 1", Navigation::Piles),
+            ("klondike-draw3", "Klondike · Draw 3", Navigation::Piles),
+            ("freecell", "FreeCell", Navigation::Piles),
+            ("spider-1suit", "Spider · One Suit", Navigation::Piles),
+            ("pyramid-single-pass", "Pyramid", Navigation::ExposedCards),
+            ("golf-non-wrapping", "Golf", Navigation::ExposedCards),
+            ("spider-2suit", "Spider · Two Suits", Navigation::Piles),
+        ];
+        assert_eq!(
+            VARIANTS.map(|v| (v.registry_key(), v.title(), v.navigation())),
+            expected
+        );
+    }
+
     #[test]
     fn catalog_order_and_persistence_keys_stay_stable() {
         assert_eq!(

@@ -2,7 +2,7 @@ use crate::variant::{Navigation, Variant};
 use solgame_app::resume::Profile;
 
 impl Variant {
-    pub const fn common_shortcuts(self) -> &'static [(&'static str, &'static str)] {
+    pub fn common_shortcuts(self) -> &'static [(&'static str, &'static str)] {
         if matches!(self, Self::Golf) {
             return GOLF_COMMON;
         }

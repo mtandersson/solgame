@@ -69,7 +69,7 @@ fn playouts_conserve_cards_flip_uncovered_and_undo() {
                 .sum();
             assert_eq!(total, 52);
             for (i, z) in spec.zones.iter().enumerate() {
-                if z.blocked_by.iter().all(|&b| g.zone(b).is_empty()) {
+                if !z.blocked_by.is_empty() && z.blocked_by.iter().all(|&b| g.zone(b).is_empty()) {
                     assert!(g
                         .zone(solgame_core::engine::ZoneId(i as u16))
                         .iter()

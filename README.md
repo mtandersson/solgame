@@ -300,6 +300,11 @@ Holding cells: 1. Build four suited foundations from King down to Ace.
 Build up or down by matching colour. Move single cards. Empty columns stay closed. Draw 2 at a time from 22 cards. One redeal.
 Holding cells: 4. Build four suited foundations from Ace up to King.
 
+### Lantern Walk
+
+Build down (King on Ace allowed) by alternating colour. Move ordered runs. Any card can lead into a space. Draw 3 at a time from 22 cards. One redeal.
+Holding cells: 1. Build four suited foundations from Ace up to King.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

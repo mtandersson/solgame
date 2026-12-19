@@ -478,3 +478,26 @@ pub fn glass_arcade() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const LANTERN_WALK: &str = "lantern-walk";
+pub fn lantern_walk() -> Arc<GameSpec> {
+    build_table(
+        LANTERN_WALK,
+        "Lantern Walk",
+        TableRules {
+            build: Link {
+                rank: RankStep::DescendingWrap,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            cells: 1,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [1, 2, 3, 4, 5, 5, 4, 3, 2, 1],
+            visible: 1,
+            draw: 3,
+            redeals: 1,
+            reverse: false,
+        },
+    )
+}

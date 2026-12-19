@@ -317,3 +317,25 @@ pub fn harbor_lights() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const SNOW_BRIDGE: &str = "snow-bridge";
+pub fn snow_bridge() -> Arc<GameSpec> {
+    build_table(
+        SNOW_BRIDGE,
+        "Snow Bridge",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::None,
+            heights: [6, 5, 4, 3, 2, 1, 2, 3, 4, 5],
+            visible: 1,
+            draw: 1,
+            redeals: 2,
+            reverse: false,
+        },
+    )
+}

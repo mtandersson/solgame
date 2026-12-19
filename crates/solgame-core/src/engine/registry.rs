@@ -6,8 +6,8 @@ use std::sync::{Arc, LazyLock};
 use super::{
     forty_thieves::{
         copper_gate, forty_thieves, harbor_lights, high_meadow, moon_ladder, painted_steps,
-        silk_road, switchback, tidal_ring, COPPER_GATE, FORTY_THIEVES, HARBOR_LIGHTS, HIGH_MEADOW,
-        MOON_LADDER, PAINTED_STEPS, SILK_ROAD, SWITCHBACK, TIDAL_RING,
+        silk_road, snow_bridge, switchback, tidal_ring, COPPER_GATE, FORTY_THIEVES, HARBOR_LIGHTS,
+        HIGH_MEADOW, MOON_LADDER, PAINTED_STEPS, SILK_ROAD, SNOW_BRIDGE, SWITCHBACK, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -104,7 +104,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 27] = [
+const DEFINITIONS: [Definition; 28] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -575,6 +575,30 @@ const DEFINITIONS: [Definition; 27] = [
         },
     },
     Definition {
+        id: SNOW_BRIDGE,
+        factory: snow_bridge,
+        metadata: Metadata {
+            name: "Snow Bridge",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down by alternating colour. Move ordered runs.",
+                layout: "Deal across ten columns (6, 5, 4, 3, 2, 1, 2, 3, 4, 5 cards). Expose up to 1 per column.",
+                stock: "Draw 1 at a time from 69 cards. Two redeals.",
+                tip: "Avoid closing short columns until their last card can reach a foundation.",
+                objective: "Build eight suited foundations from Ace up to King.",
+                moves: &[
+                    "Build down by alternating colour.",
+                    "Move ordered runs. Empty columns stay closed.",
+                    "Draw 1 at a time from 69 cards. Two redeals.",
+                    "Build foundations by suit from Ace up to King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["two decks", "by alternating colour", "runs", "draw 1"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
         id: HARBOR_LIGHTS,
         factory: harbor_lights,
         metadata: Metadata {
@@ -845,6 +869,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "snow-bridge",
                 "harbor-lights",
                 "high-meadow",
                 "tidal-ring",
@@ -901,6 +926,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            snow_bridge(),
             harbor_lights(),
             high_meadow(),
             tidal_ring(),

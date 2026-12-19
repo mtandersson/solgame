@@ -59,10 +59,11 @@ impl Appearance {
                 "table=midnight" => result.table = TableTheme::Midnight,
                 "table=walnut" => result.table = TableTheme::Walnut,
                 "table=classic-green" => result.table = TableTheme::ClassicGreen,
-                "face=classic" => result.face = FaceTheme::Classic,
-                "face=large-index" => result.face = FaceTheme::LargeIndex,
-                "face=traditional" => result.face = FaceTheme::Traditional,
-                "face=illustrated" => result.face = FaceTheme::Illustrated,
+                line if line.starts_with("face=") => {
+                    if let Some(theme) = FaceTheme::from_key(&line[5..]) {
+                        result.face = theme;
+                    }
+                }
                 "back=lattice" => result.back = BackTheme::Lattice,
                 "back=beacon" => result.back = BackTheme::Beacon,
                 "back=blue-diagonal" => result.back = BackTheme::BlueDiagonal,
@@ -87,12 +88,7 @@ impl Appearance {
             TableTheme::Walnut => "walnut",
             TableTheme::ClassicGreen => "classic-green",
         };
-        let face = match self.face {
-            FaceTheme::Classic => "classic",
-            FaceTheme::LargeIndex => "large-index",
-            FaceTheme::Traditional => "traditional",
-            FaceTheme::Illustrated => "illustrated",
-        };
+        let face = self.face.key();
         let back = match self.back {
             BackTheme::Lattice => "lattice",
             BackTheme::Beacon => "beacon",
@@ -223,11 +219,23 @@ mod tests {
             ..Appearance::default()
         };
         assert_eq!(Appearance::parse(&all.encode()), all);
-        let illustrated = Appearance {
-            face: FaceTheme::Illustrated,
-            ..all
-        };
-        assert_eq!(Appearance::parse(&illustrated.encode()), illustrated);
+        for face in FaceTheme::ALL {
+            let themed = Appearance { face, ..all };
+            assert_eq!(Appearance::parse(&themed.encode()), themed);
+        }
+        assert_eq!(
+            FaceTheme::ALL.map(FaceTheme::key),
+            [
+                "classic",
+                "large-index",
+                "traditional",
+                "illustrated",
+                "woodcut",
+                "ornamental",
+                "retro-pixel",
+                "cartoon"
+            ]
+        );
         // Files from before these settings existed keep the old behaviour.
         let old = Appearance::parse("table=walnut\nmotion=full\n");
         assert!(old.confirm_abandon && !old.auto_move && !old.drop_hints);

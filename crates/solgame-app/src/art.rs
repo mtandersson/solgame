@@ -127,23 +127,65 @@ pub enum FaceTheme {
     /// White card, grey edge, black and red ink.
     Traditional,
     Illustrated,
+    Woodcut,
+    Ornamental,
+    RetroPixel,
+    Cartoon,
 }
 impl FaceTheme {
-    pub fn next(self) -> Self {
+    pub const ALL: [Self; 8] = [
+        Self::Classic,
+        Self::LargeIndex,
+        Self::Traditional,
+        Self::Illustrated,
+        Self::Woodcut,
+        Self::Ornamental,
+        Self::RetroPixel,
+        Self::Cartoon,
+    ];
+
+    const fn metadata(self) -> (&'static str, &'static str) {
         match self {
-            Self::Classic => Self::LargeIndex,
-            Self::LargeIndex => Self::Traditional,
-            Self::Traditional => Self::Illustrated,
-            Self::Illustrated => Self::Classic,
+            Self::Classic => ("classic", "Classic"),
+            Self::LargeIndex => ("large-index", "Large index"),
+            Self::Traditional => ("traditional", "Traditional"),
+            Self::Illustrated => ("illustrated", "Illustrated"),
+            Self::Woodcut => ("woodcut", "Woodcut"),
+            Self::Ornamental => ("ornamental", "Ornamental"),
+            Self::RetroPixel => ("retro-pixel", "Retro Pixel"),
+            Self::Cartoon => ("cartoon", "Cartoon"),
         }
     }
-    /// (edge, paper) colours of the card plate.
+
+    pub const fn key(self) -> &'static str {
+        self.metadata().0
+    }
+    pub const fn label(self) -> &'static str {
+        self.metadata().1
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|theme| theme.key() == key)
+    }
+
+    pub fn index(self) -> usize {
+        Self::ALL
+            .iter()
+            .position(|&theme| theme == self)
+            .expect("all themes enumerated")
+    }
+
+    pub fn next(self) -> Self {
+        Self::ALL[(self.index() + 1) % Self::ALL.len()]
+    }
+
+    /// (edge, paper) colours of the procedural plate and condensed fan band.
     fn plate(self) -> (u32, u32) {
         match self {
             Self::Classic => (0x9b998d, 0xfffbef),
             Self::LargeIndex => (0x343b3c, 0xffffff),
-            Self::Traditional => (0x8c8c8c, 0xffffff),
             Self::Illustrated => (0x8c8c8c, 0xfefefe),
+            _ => (0x8c8c8c, 0xffffff),
         }
     }
 }
@@ -360,12 +402,12 @@ const PIPS: [&[(u8, f32)]; 10] = [
 fn face_ink(suit: Suit, theme: FaceTheme) -> Color {
     let red = matches!(suit, Suit::Diamonds | Suit::Hearts);
     rgb(match (red, theme) {
-        (true, FaceTheme::Traditional | FaceTheme::Illustrated) => 0xc0262d,
-        (false, FaceTheme::Traditional | FaceTheme::Illustrated) => 0x1a1a1a,
         (true, FaceTheme::LargeIndex) => 0x89132b,
         (false, FaceTheme::LargeIndex) => 0x111820,
         (true, FaceTheme::Classic) => 0xa22d3d,
         (false, FaceTheme::Classic) => 0x243b3d,
+        (true, _) => 0xc0262d,
+        (false, _) => 0x1a1a1a,
     })
 }
 
@@ -439,7 +481,7 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
     if r.w <= 0. || r.h <= 0. {
         return;
     }
-    if theme == FaceTheme::Illustrated && illustrated::draw(r, c) {
+    if illustrated::draw(r, c, theme) {
         return;
     }
     // Everything is laid out on a 96 x 134 reference card and scaled to `r`.
@@ -692,7 +734,7 @@ mod tests {
     fn themes_cycle_independently() {
         let mut face = FaceTheme::default();
         let mut back = BackTheme::default();
-        for _ in 0..4 {
+        for _ in FaceTheme::ALL {
             face = face.next();
         }
         for _ in 0..6 {

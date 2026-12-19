@@ -22,10 +22,10 @@ mod viewport;
 mod window_size;
 
 use appearance::Appearance;
-use appearance_panel::Panel;
+use appearance_panel::{FacePicker, FacePickerAction, Panel};
 use art::{
     board_band, board_face, card_back_themed, centered, draw_flights, face_band, face_themed,
-    frame, pip, plate, rgb, words, BackTheme, FaceTheme,
+    frame, pip, plate, rgb, words, BackTheme,
 };
 use catalog::{Catalog, CatalogAction};
 use deal_motion::{DealMotion, DealPointer, Dealt};
@@ -413,6 +413,10 @@ fn cycle_appearance(look: &mut Appearance, index: usize) {
         5 => look.show_timer = !look.show_timer,
         _ => look.confirm_abandon = !look.confirm_abandon,
     }
+    persist_appearance(*look);
+}
+
+fn persist_appearance(look: Appearance) {
     look.publish();
     if let Err(error) = look.save() {
         eprintln!("Could not save appearance: {error}");
@@ -1185,12 +1189,7 @@ fn render(
     }
     for (index, label) in [
         format!("{} · F2", look.table.label()).as_str(),
-        match look.face {
-            FaceTheme::Classic => "Classic face · F3",
-            FaceTheme::LargeIndex => "Large index · F3",
-            FaceTheme::Traditional => "Traditional face · F3",
-            FaceTheme::Illustrated => "Illustrated face · F3",
-        },
+        &format!("{} · F3", look.face.label()),
         match look.back {
             BackTheme::Lattice => "Lattice back · F4",
             BackTheme::Beacon => "Beacon back · F4",
@@ -2494,6 +2493,7 @@ async fn main() {
     let mut pending_checkpoint = None;
     let mut panel = None;
     let mut appearance_focus = 0usize;
+    let mut face_picker: Option<FacePicker> = None;
     let mut help_tab = rules_help::Tab::default();
     let mut rules_scroll = rules_help::RulesScroll::default();
     let mut checkpoint_status = None;
@@ -2586,7 +2586,10 @@ async fn main() {
         );
         // The menu bar sits above the game: it consumes its own clicks, and a chosen
         // item acts as a click on the matching toolbar button.
-        let menu = chrome::menu_input(mouse, raw_press && !free_celebrating);
+        let menu = chrome::menu_input(
+            mouse,
+            raw_press && !free_celebrating && face_picker.is_none(),
+        );
         let left_pressed = left_pressed && !menu.consumed;
         let (mouse, left_pressed) = match menu.tool {
             Some(chrome::Tool::PileHelp) => {
@@ -2723,8 +2726,11 @@ async fn main() {
             && confirm.is_none()
             && !switching
             && !victory_busy;
-        let next_panel =
-            appearance_panel::route(panel, help_key, appearance_key, escape, help_can_open);
+        let next_panel = if face_picker.is_some() {
+            panel
+        } else {
+            appearance_panel::route(panel, help_key, appearance_key, escape, help_can_open)
+        };
         if panel.is_some() || next_panel.is_some() {
             let was_help = panel == Some(Panel::Help);
             let show_help = next_panel == Some(Panel::Help);
@@ -2745,7 +2751,19 @@ async fn main() {
                     rules_scroll.input(active_variant.metadata().rules, HELP_BODY);
                 }
             }
-            if panel == Some(Panel::Appearance) && next_panel == panel {
+            if let Some(picker) = &mut face_picker {
+                match picker.input(mouse, left_pressed) {
+                    FacePickerAction::KeepOpen => {}
+                    FacePickerAction::Cancel => face_picker = None,
+                    FacePickerAction::Accept(theme) => {
+                        face_picker = None;
+                        if look.face != theme {
+                            look.face = theme;
+                            persist_appearance(look);
+                        }
+                    }
+                }
+            } else if panel == Some(Panel::Appearance) && next_panel == panel {
                 let pressed = is_key_pressed;
                 use KeyCode::*;
                 if let Some(index) = [F2, F3, F4, M].into_iter().position(pressed) {
@@ -2755,14 +2773,19 @@ async fn main() {
                     let backward = pressed(Left)
                         || (pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift)));
                     appearance_focus = (appearance_focus + if backward { 5 } else { 1 }) % 6;
-                } else if pressed(Enter) || pressed(Space) {
-                    cycle_appearance(&mut look, appearance_focus);
-                } else if let Some(index) = left_pressed
-                    .then(|| appearance_panel::choice_at(mouse))
-                    .flatten()
-                {
+                } else if let Some(index) = if pressed(Enter) || pressed(Space) {
+                    Some(appearance_focus)
+                } else if left_pressed {
+                    appearance_panel::choice_at(mouse)
+                } else {
+                    None
+                } {
                     appearance_focus = index;
-                    cycle_appearance(&mut look, index);
+                    if index == 1 {
+                        face_picker = Some(FacePicker::new(look.face));
+                    } else {
+                        cycle_appearance(&mut look, index);
+                    }
                 }
             }
             down = None;
@@ -2805,7 +2828,11 @@ async fn main() {
             match panel {
                 Some(Panel::Help) => render_help(variant, help_tab, &rules_scroll, mouse),
                 Some(Panel::Appearance) => {
-                    appearance_panel::draw(look, appearance_focus, mouse, W, H)
+                    if let Some(picker) = face_picker {
+                        picker.draw(look, mouse);
+                    } else {
+                        appearance_panel::draw(look, appearance_focus, mouse, W, H);
+                    }
                 }
                 None => {}
             }

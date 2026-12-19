@@ -68,12 +68,7 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
         18.,
         rgb(0x55606e),
     );
-    let faces = match look.face {
-        FaceTheme::Classic => "Classic",
-        FaceTheme::LargeIndex => "Large index",
-        FaceTheme::Traditional => "Traditional",
-        FaceTheme::Illustrated => "Illustrated",
-    };
+    let faces = look.face.label();
     let backs = match look.back {
         BackTheme::Lattice => "Lattice",
         BackTheme::Beacon => "Beacon",
@@ -129,7 +124,11 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
         }
         centered(label, x, r.y + 215., 20., rgb(0x1b2430));
         centered(
-            &format!("Change · {key}"),
+            &if index == 1 {
+                "Choose deck · F3 cycles".to_owned()
+            } else {
+                format!("Change · {key}")
+            },
             x,
             r.y + 244.,
             16.,
@@ -261,6 +260,172 @@ mod tests {
             assert_eq!(choice_at(vec2(row.x + 2., row.y + 2.)), Some(i + 3));
             for j in 0..i {
                 assert!(!row.overlaps(&row_rect(j)));
+            }
+        }
+    }
+}
+
+/// Dedicated modal layer within Appearance. Changing focus previews a deck;
+/// only Accept mutates/persists preferences in the caller.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FacePicker {
+    selected: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FacePickerAction {
+    KeepOpen,
+    Cancel,
+    Accept(FaceTheme),
+}
+
+const DECK_BACK: Rect = Rect::new(168., 586., 152., 39.);
+const DECK_APPLY: Rect = Rect::new(661., 586., 169., 39.);
+
+fn deck_slot(index: usize) -> Rect {
+    Rect::new(
+        169. + (index % 4) as f32 * 168.,
+        435. + (index / 4) as f32 * 57.,
+        157.,
+        47.,
+    )
+}
+
+impl FacePicker {
+    pub fn new(theme: FaceTheme) -> Self {
+        Self {
+            selected: theme.index(),
+        }
+    }
+
+    fn point(&mut self, mouse: Vec2) -> FacePickerAction {
+        if DECK_BACK.contains(mouse) {
+            return FacePickerAction::Cancel;
+        }
+        if DECK_APPLY.contains(mouse) {
+            return FacePickerAction::Accept(FaceTheme::ALL[self.selected]);
+        }
+        if let Some(index) =
+            (0..FaceTheme::ALL.len()).find(|&index| deck_slot(index).contains(mouse))
+        {
+            self.selected = index;
+        }
+        FacePickerAction::KeepOpen
+    }
+
+    fn navigate(&mut self, x: isize, y: isize) {
+        let row = (self.selected / 4).saturating_add_signed(y).min(1);
+        let col = (self.selected % 4).saturating_add_signed(x).min(3);
+        self.selected = 4 * row + col;
+    }
+
+    pub fn input(&mut self, mouse: Vec2, click: bool) -> FacePickerAction {
+        use KeyCode::*;
+        if is_key_pressed(Escape) {
+            return FacePickerAction::Cancel;
+        }
+        if is_key_pressed(Enter) {
+            return FacePickerAction::Accept(FaceTheme::ALL[self.selected]);
+        }
+        if click {
+            return self.point(mouse);
+        }
+        let x = is_key_pressed(Right) as isize - is_key_pressed(Left) as isize;
+        let y = is_key_pressed(Down) as isize - is_key_pressed(Up) as isize;
+        self.navigate(x, y);
+        FacePickerAction::KeepOpen
+    }
+
+    pub fn draw(self, look: Appearance, mouse: Vec2) {
+        let view = crate::viewport::visible();
+        draw_rectangle(
+            view.x,
+            view.y,
+            view.w,
+            view.h,
+            Color::new(0.03, 0.06, 0.04, 0.83),
+        );
+        plate(Rect::new(152., 75., 696., 570.), 7., rgb(0xf7f9fc));
+        words("Choose card faces", 170., 121., 31., rgb(0x1b2430));
+        words(
+            "Arrow keys or click to preview · Enter to apply · Esc to go back",
+            170.,
+            153.,
+            17.,
+            rgb(0x55606e),
+        );
+        let theme = FaceTheme::ALL[self.selected];
+        let field = Rect::new(169., 175., 662., 239.);
+        look.table.draw(field);
+        let centre = field.center();
+        face_themed(
+            Rect::new(centre.x - 65., centre.y - 90., 130., 180.),
+            Card {
+                suit: Suit::Hearts,
+                rank: Rank::Queen,
+            },
+            theme,
+        );
+        for (index, option) in FaceTheme::ALL.into_iter().enumerate() {
+            let r = deck_slot(index);
+            let selected = index == self.selected;
+            plate(
+                r,
+                5.,
+                rgb(if selected {
+                    0x28598e
+                } else if r.contains(mouse) {
+                    0xe3ecf8
+                } else {
+                    0xeef2f6
+                }),
+            );
+            centered(
+                option.label(),
+                r.center().x,
+                r.center().y + 8.,
+                23.,
+                rgb(if selected { 0xffffff } else { 0x1b2430 }),
+            );
+        }
+        for (rect, label) in [(DECK_BACK, "Back"), (DECK_APPLY, "Use deck")] {
+            plate(
+                rect,
+                5.,
+                rgb(if rect.contains(mouse) {
+                    0x336ca7
+                } else {
+                    0x28598e
+                }),
+            );
+            centered(label, rect.center().x, rect.center().y + 8., 23., WHITE);
+        }
+    }
+}
+
+#[cfg(test)]
+mod face_picker_tests {
+    use super::*;
+
+    #[test]
+    fn previews_choose_no_live_theme_until_accept_and_targets_do_not_overlap() {
+        let mut picker = FacePicker::new(FaceTheme::Classic);
+        picker.navigate(1, 1);
+        assert_eq!(FaceTheme::ALL[picker.selected], FaceTheme::Ornamental);
+        assert_eq!(
+            picker.point(deck_slot(7).center()),
+            FacePickerAction::KeepOpen
+        );
+        assert_eq!(picker.point(DECK_BACK.center()), FacePickerAction::Cancel);
+        assert_eq!(
+            picker.point(DECK_APPLY.center()),
+            FacePickerAction::Accept(FaceTheme::Cartoon)
+        );
+        for n in 0..FaceTheme::ALL.len() {
+            let r = deck_slot(n);
+            assert!(!r.overlaps(&DECK_BACK) && !r.overlaps(&DECK_APPLY));
+            for other in n + 1..FaceTheme::ALL.len() {
+                assert!(!r.overlaps(&deck_slot(other)));
             }
         }
     }

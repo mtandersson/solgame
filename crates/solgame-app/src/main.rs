@@ -1825,6 +1825,19 @@ mod input_tests {
         assert_eq!(table.game.stock_len(), stock - 1);
     }
 }
+fn tick_klondike_automation(table: &mut Table, next_auto: &mut f64, now: f64, blocked: bool) {
+    if blocked {
+        *next_auto = now + 0.22;
+    } else if now >= *next_auto && (table.is_finishing() || table.autoplay) {
+        if table.is_finishing() {
+            table.tick_finish();
+        } else {
+            table.tick_autoplay();
+        }
+        *next_auto = now + 0.22;
+    }
+}
+
 fn board_enabled(confirm: Option<Action>, celebration_active: bool) -> bool {
     confirm.is_none() && !celebration_active
 }
@@ -2319,9 +2332,9 @@ async fn main() {
         );
         // The menu bar sits above the game: it consumes its own clicks, and a chosen
         // item acts as a click on the matching toolbar button.
-        let (menu_used, menu_tool) = chrome::menu_input(mouse, raw_press);
-        let left_pressed = left_pressed && !menu_used;
-        let (mouse, left_pressed) = match menu_tool {
+        let menu = chrome::menu_input(mouse, raw_press);
+        let left_pressed = left_pressed && !menu.consumed;
+        let (mouse, left_pressed) = match menu.tool {
             Some(tool) => (tool.rect().center(), true),
             None => (mouse, left_pressed),
         };
@@ -3415,22 +3428,18 @@ async fn main() {
             ));
         }
         let now = get_time();
-        if keyboard_handled
-            || get_last_key_pressed().is_some()
-            || left_down
-            || left_released
-            || !board_enabled(confirm, celebration_active)
-            || deal_motion.active()
-        {
-            next_auto = now + 0.22;
-        } else if now >= next_auto && (table.is_finishing() || table.autoplay) {
-            if table.is_finishing() {
-                table.tick_finish();
-            } else {
-                table.tick_autoplay();
-            }
-            next_auto = now + 0.22;
-        }
+        tick_klondike_automation(
+            &mut table,
+            &mut next_auto,
+            now,
+            menu.pauses_auto
+                || keyboard_handled
+                || get_last_key_pressed().is_some()
+                || left_down
+                || left_released
+                || !board_enabled(confirm, celebration_active)
+                || deal_motion.active(),
+        );
         session_auto = table.autoplay_enabled();
         if let Some(win) = table.observe_win() {
             history_save_failed = !save_win(&history, win);

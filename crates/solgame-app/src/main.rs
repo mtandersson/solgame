@@ -6,6 +6,7 @@ mod catalog;
 mod deal_motion;
 mod foundation_motion;
 mod freecell_table;
+mod golf_table;
 mod recent_games;
 mod shortcut_help;
 mod spider_table;
@@ -25,6 +26,7 @@ use catalog::{Catalog, CatalogAction};
 use deal_motion::{DealMotion, DealPointer};
 use foundation_motion::FoundationMotion;
 use freecell_table::{FreeTable, Spot as FreeSpot};
+use golf_table::{GolfTable, Spot as GolfSpot};
 use macroquad::prelude::*;
 use solgame_app::history::{History, Summary, Variant, Win};
 use solgame_app::pyramid_board::{self, PyramidTable, Spot as PyramidSpot};
@@ -760,6 +762,104 @@ fn render(
     words(msg, 30., 651., 21., rgb(0xf0cd91));
     words("Tab/arrows: navigate    Enter: move    D: draw    Q: foundation    F5: history    F6: rules    F7: auto    F8: finish    U: undo    Esc: stop",30.,674.,17.,rgb(0xc3d4c2));
 }
+fn render_golf(
+    active: &GolfTable,
+    keys: bool,
+    confirm: Option<Action>,
+    look: Appearance,
+    mouse: Vec2,
+) {
+    shell(look, "Golf");
+    shortcut_button(catalog::BUTTON, "Games (F10)", 16., mouse);
+    shortcut_button(HELP_RECT, "Shortcuts (F1)", 16., mouse);
+    shortcut_button(appearance_panel::BUTTON, "Appearance (A)", 16., mouse);
+    words(
+        &format!("Deal {}", active.game().seed()),
+        220.,
+        81.,
+        16.,
+        rgb(0xbed0ba),
+    );
+    for (action, label, x, w) in BTNS {
+        if matches!(action, Action::Undo | Action::Restart | Action::New) {
+            shortcut_button(
+                button_rect(x, w),
+                if confirm == Some(action) {
+                    "Confirm?"
+                } else {
+                    label
+                },
+                21.,
+                mouse,
+            );
+        }
+    }
+    let layout = golf_table::LAYOUT;
+    let view = active.game().view();
+    let stock = layout.slot(Zone::Stock).expect("Golf has a stock");
+    let waste = layout.slot(Zone::Waste).expect("Golf has a waste");
+    if view.stock_count > 0 {
+        card_back_themed(stock, look.back);
+    } else {
+        empty(stock, Some("Empty"));
+    }
+    face_themed(waste, view.waste_top, look.face);
+    if keys && active.focus() == GolfSpot::Stock {
+        frame(stock, rgb(0xa6e7dc));
+    }
+    centered(
+        &format!("STOCK  {}", view.stock_count),
+        stock.center().x,
+        stock.bottom() + 21.,
+        17.,
+        rgb(0xc3d4c2),
+    );
+    centered(
+        "WASTE",
+        waste.center().x,
+        waste.bottom() + 21.,
+        17.,
+        rgb(0xc3d4c2),
+    );
+    for (column, cards) in view.columns.iter().enumerate() {
+        let rects = layout.column(active.game(), column);
+        if rects.is_empty() {
+            let placeholder = layout.slot(Zone::Column(column)).expect("Golf column");
+            empty(placeholder, None);
+            if keys && active.focus() == GolfSpot::Column(column) {
+                frame(placeholder, rgb(0xa6e7dc));
+            }
+        }
+        for (index, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
+            if let Some(next) = rects.get(index + 1) {
+                face_band(
+                    Rect::new(rect.x, rect.y, rect.w, next.y - rect.y),
+                    card,
+                    look.face,
+                );
+            } else {
+                face_themed(rect, card, look.face);
+            }
+            if index + 1 == cards.len() && keys && active.focus() == GolfSpot::Column(column) {
+                frame(rect, rgb(0xa6e7dc));
+            }
+        }
+    }
+    draw_rectangle(0., 626., W, H - 626., rgb(0x15382f));
+    words(
+        if confirm.is_some() {
+            "Repeat the command to confirm or Esc to cancel."
+        } else {
+            active.status()
+        },
+        30.,
+        651.,
+        21.,
+        rgb(0xf0cd91),
+    );
+    words("Enter: play    D: draw    F1: shortcuts    F10: games    Saving and win history unavailable in Golf", 30., 674., 17., rgb(0xc3d4c2));
+}
+
 fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, look: Appearance) {
     shell(look, "Pyramid");
     let (x, y) = mouse_position();
@@ -1218,11 +1318,13 @@ fn replace_catalog_deal(
     free: &mut Option<FreeTable>,
     spider: &mut Option<SpiderTable>,
     pyramid: &mut Option<PyramidTable>,
+    golf: &mut Option<GolfTable>,
     variant: CatalogVariant,
 ) {
-    let seed = pyramid
+    let seed = golf
         .as_ref()
         .map(|active| active.game().seed())
+        .or_else(|| pyramid.as_ref().map(|active| active.game().seed()))
         .or_else(|| spider.as_ref().map(|active| active.game.seed()))
         .or_else(|| free.as_ref().map(|active| active.game.seed()))
         .unwrap_or_else(|| table.game.seed())
@@ -1230,11 +1332,15 @@ fn replace_catalog_deal(
     *free = None;
     *spider = None;
     *pyramid = None;
+    *golf = None;
     match variant.checkpoint_profile() {
-        CheckpointProfile::PyramidSinglePass => *pyramid = Some(PyramidTable::new(seed)),
-        CheckpointProfile::FreeCell => *free = Some(FreeTable::new(seed)),
-        CheckpointProfile::SpiderOne => *spider = Some(SpiderTable::new(seed)),
-        CheckpointProfile::Klondike(profile) => *table = Table::with_draw_profile(seed, profile),
+        None => *golf = Some(GolfTable::new(seed)),
+        Some(CheckpointProfile::PyramidSinglePass) => *pyramid = Some(PyramidTable::new(seed)),
+        Some(CheckpointProfile::FreeCell) => *free = Some(FreeTable::new(seed)),
+        Some(CheckpointProfile::SpiderOne) => *spider = Some(SpiderTable::new(seed)),
+        Some(CheckpointProfile::Klondike(profile)) => {
+            *table = Table::with_draw_profile(seed, profile)
+        }
     }
 }
 
@@ -1247,11 +1353,13 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
     let mut free = None;
     let mut spider = None;
     let mut pyramid = None;
+    let mut golf = None;
     replace_catalog_deal(
         &mut table,
         &mut free,
         &mut spider,
         &mut pyramid,
+        &mut golf,
         CatalogVariant::SpiderOneSuit,
     );
     assert_eq!(spider.as_ref().map(|active| active.game.seed()), Some(0));
@@ -1261,6 +1369,7 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
         &mut free,
         &mut spider,
         &mut pyramid,
+        &mut golf,
         CatalogVariant::FreeCell,
     );
     assert_eq!(free.as_ref().map(|active| active.game.seed()), Some(1));
@@ -1270,6 +1379,7 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
         &mut free,
         &mut spider,
         &mut pyramid,
+        &mut golf,
         CatalogVariant::DrawOne,
     );
     assert_eq!(table.game.seed(), 2);
@@ -1280,6 +1390,7 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
         &mut free,
         &mut spider,
         &mut pyramid,
+        &mut golf,
         CatalogVariant::DrawThree,
     );
     assert_eq!(table.game.seed(), 3);
@@ -1293,6 +1404,7 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
         &mut free,
         &mut spider,
         &mut pyramid,
+        &mut golf,
         CatalogVariant::Pyramid,
     );
     assert_eq!(pyramid.as_ref().map(|active| active.game().seed()), Some(4));
@@ -1302,10 +1414,31 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
         &mut free,
         &mut spider,
         &mut pyramid,
+        &mut golf,
         CatalogVariant::SpiderOneSuit,
     );
     assert_eq!(spider.as_ref().map(|active| active.game.seed()), Some(5));
     assert!(pyramid.is_none());
+    replace_catalog_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        &mut golf,
+        CatalogVariant::Golf,
+    );
+    assert_eq!(golf.as_ref().map(|table| table.game().seed()), Some(6));
+    assert!(spider.is_none());
+    replace_catalog_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        &mut golf,
+        CatalogVariant::DrawOne,
+    );
+    assert!(golf.is_none());
+    assert_eq!(table.game.seed(), 7);
 }
 
 #[macroquad::main(settings)]
@@ -1315,6 +1448,7 @@ async fn main() {
     let mut free = None::<FreeTable>;
     let mut spider = None::<SpiderTable>;
     let mut pyramid = None::<PyramidTable>;
+    let mut golf = None::<GolfTable>;
     let mut spider_down = None::<(SpiderSpot, Vec2)>;
     let mut switching = false;
     let mut catalog = None::<Catalog>;
@@ -1345,7 +1479,9 @@ async fn main() {
     let mut down: Option<(Spot, Vec2)> = None;
     let mut last_played = None;
     loop {
-        let active_variant = if pyramid.is_some() {
+        let active_variant = if golf.is_some() {
+            CatalogVariant::Golf
+        } else if pyramid.is_some() {
             CatalogVariant::Pyramid
         } else if spider.is_some() {
             CatalogVariant::SpiderOneSuit
@@ -1356,17 +1492,19 @@ async fn main() {
         };
         recent_games::observe_launch(&mut last_played, active_variant);
         // A deal replaced after at least one move, unwon, is recorded as abandoned.
-        let state = if let Some(active) = &pyramid {
-            active.attempt_state()
+        let state = if golf.is_some() {
+            None
+        } else if let Some(active) = &pyramid {
+            Some(active.attempt_state())
         } else if let Some(active) = &spider {
-            active.attempt_state()
+            Some(active.attempt_state())
         } else if let Some(active) = &free {
-            active.attempt_state()
+            Some(active.attempt_state())
         } else {
-            table.attempt_state()
+            Some(table.attempt_state())
         };
         if let Some((previous, Some(record))) = open_attempt {
-            if previous != state.0 {
+            if state.as_ref().is_none_or(|current| previous != current.0) {
                 if let Ok(history) = &history {
                     if let Err(error) = history.record_abandoned(record) {
                         eprintln!("Could not save abandoned deal: {error}");
@@ -1374,7 +1512,7 @@ async fn main() {
                 }
             }
         }
-        open_attempt = Some(state);
+        open_attempt = state;
         reduced_motion = cli_reduced_motion || look.reduced_motion;
         let viewport = Viewport::new(vec2(screen_width(), screen_height()), vec2(W, H));
         set_camera(&viewport.camera());
@@ -1449,7 +1587,10 @@ async fn main() {
             spider_down = None;
             panel = next_panel;
             next_auto = get_time() + 0.22;
-            let variant = if let Some(active) = &pyramid {
+            let variant = if let Some(active) = &golf {
+                render_golf(active, keys, confirm, look, mouse);
+                CatalogVariant::Golf
+            } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look);
                 CatalogVariant::Pyramid
             } else if let Some(active) = &spider {
@@ -1489,6 +1630,7 @@ async fn main() {
             mouse,
         );
         if catalog.is_none()
+            && golf.is_none()
             && !switching
             && recent.is_none()
             && (pending_checkpoint.is_some()
@@ -1626,7 +1768,8 @@ async fn main() {
             checkpoint_status = None;
         }
         let catalog_key = shortcut(
-            is_key_pressed(KeyCode::F10) || (pyramid.is_some() && is_key_pressed(KeyCode::F9)),
+            is_key_pressed(KeyCode::F10)
+                || ((pyramid.is_some() || golf.is_some()) && is_key_pressed(KeyCode::F9)),
             left_pressed,
             mouse,
             catalog::BUTTON,
@@ -1639,9 +1782,19 @@ async fn main() {
                 }
                 CatalogAction::KeepOpen => {}
                 CatalogAction::Replace(variant) => {
-                    replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, variant);
+                    replace_catalog_deal(
+                        &mut table,
+                        &mut free,
+                        &mut spider,
+                        &mut pyramid,
+                        &mut golf,
+                        variant,
+                    );
                     foundation_motion.clear();
-                    deal_motion.begin(reduced_motion || variant == CatalogVariant::Pyramid);
+                    deal_motion.begin(
+                        reduced_motion
+                            || matches!(variant, CatalogVariant::Pyramid | CatalogVariant::Golf),
+                    );
                     card_flight::with(|f| f.reset());
                     confirm = None;
                     victory = Victory::default();
@@ -1650,7 +1803,9 @@ async fn main() {
                     catalog = None;
                 }
             }
-            if let Some(active) = &pyramid {
+            if let Some(active) = &golf {
+                render_golf(active, keys, confirm, look, mouse);
+            } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look);
             } else if let Some(spider) = &spider {
                 render_spider(spider, keys, confirm, false, look, deal_motion);
@@ -1672,19 +1827,13 @@ async fn main() {
             && !switching
             && !is_key_pressed(KeyCode::Escape)
         {
-            let mode = if pyramid.is_some() {
-                CatalogVariant::Pyramid
-            } else if spider.is_some() {
-                CatalogVariant::SpiderOneSuit
-            } else if free.is_some() {
-                CatalogVariant::FreeCell
-            } else {
-                CatalogVariant::from_klondike(table.game.draw_profile())
-            };
+            let mode = active_variant;
             down = None;
             free_down = None;
             spider_down = None;
-            if let Some(active) = &pyramid {
+            if let Some(active) = &golf {
+                render_golf(active, keys, confirm, look, mouse);
+            } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look);
             } else if let Some(spider) = &spider {
                 render_spider(spider, keys, confirm, false, look, DealMotion::default());
@@ -1705,6 +1854,61 @@ async fn main() {
             let picker = Catalog::new(mode);
             picker.draw();
             catalog = Some(picker);
+            next_frame().await;
+            continue;
+        }
+        if let Some(active) = &mut golf {
+            use KeyCode::*;
+            for (index, key) in [F2, F3, F4].into_iter().enumerate() {
+                if is_key_pressed(key) {
+                    cycle_appearance(&mut look, index);
+                }
+            }
+            let pressed = is_key_pressed;
+            let undo = pressed(U)
+                || ((is_key_down(LeftControl) || is_key_down(RightControl)) && pressed(Z));
+            let clicked_action = || {
+                BTNS.iter()
+                    .find(|(action, _, x, w)| {
+                        left_pressed
+                            && matches!(action, Action::Undo | Action::Restart | Action::New)
+                            && button_rect(*x, *w).contains(mouse)
+                    })
+                    .map(|button| button.0)
+            };
+            let action = if undo {
+                Some(Action::Undo)
+            } else if pressed(R) {
+                Some(Action::Restart)
+            } else if pressed(N) {
+                Some(Action::New)
+            } else {
+                clicked_action()
+            };
+            if pressed(Escape) {
+                confirm = None;
+            } else if let Some(action) = action {
+                if action == Action::Undo {
+                    active.undo();
+                    confirm = None;
+                } else if confirm == Some(action) {
+                    if action == Action::Restart {
+                        active.replay();
+                    } else {
+                        active.new_deal();
+                    }
+                    confirm = None;
+                } else {
+                    confirm = Some(action);
+                }
+            } else if confirm.is_none() {
+                if active.keys(pressed, is_key_down(LeftShift) || is_key_down(RightShift)) {
+                    keys = true;
+                } else if left_pressed && active.click(mouse) {
+                    keys = false;
+                }
+            }
+            render_golf(active, keys, confirm, look, mouse);
             next_frame().await;
             continue;
         }

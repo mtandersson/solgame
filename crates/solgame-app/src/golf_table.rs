@@ -1,0 +1,189 @@
+use macroquad::prelude::{KeyCode, Vec2};
+use solgame_app::board::{BoardLayout, Zone};
+use solgame_core::golf::{Action, Game, MoveError, Outcome, Profile, COLUMNS};
+
+pub const LAYOUT: BoardLayout = BoardLayout::KLONDIKE;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Spot {
+    Stock,
+    Column(usize),
+}
+
+pub struct GolfTable {
+    game: Game,
+    focus: Spot,
+    message: &'static str,
+}
+
+impl GolfTable {
+    pub fn new(seed: u64) -> Self {
+        Self {
+            game: Game::new(seed, Profile::NonWrapping),
+            focus: Spot::Stock,
+            message: "Move an exposed card one rank above or below the waste.",
+        }
+    }
+
+    pub const fn game(&self) -> &Game {
+        &self.game
+    }
+
+    pub const fn focus(&self) -> Spot {
+        self.focus
+    }
+
+    pub fn status(&self) -> &'static str {
+        match self.game.outcome() {
+            Outcome::Won => "You won! Every column is clear.",
+            Outcome::Stuck => "No legal moves left. Undo, replay, or start a new deal.",
+            Outcome::InProgress => self.message,
+        }
+    }
+
+    pub fn click(&mut self, mouse: Vec2) -> bool {
+        if let Some(spot) = hit(&self.game, mouse) {
+            self.activate(spot);
+            true
+        } else {
+            false
+        }
+    }
+
+    fn activate(&mut self, spot: Spot) {
+        self.focus = spot;
+        self.message = match self.game.apply(match spot {
+            Spot::Stock => Action::Draw,
+            Spot::Column(column) => Action::Play { column },
+        }) {
+            Ok(()) if spot == Spot::Stock => "Drew one card from the stock.",
+            Ok(()) => "Moved to the waste.",
+            Err(MoveError::EmptyStock) => "The stock is empty. There is no redeal.",
+            Err(MoveError::EmptyColumn) => "This column is empty.",
+            Err(MoveError::NotAdjacent) => "Choose a card one rank above or below the waste.",
+            Err(_) => "That move is not legal.",
+        };
+    }
+
+    pub fn keys(&mut self, pressed: impl Fn(KeyCode) -> bool, shift: bool) -> bool {
+        use KeyCode::*;
+        if pressed(D) {
+            self.activate(Spot::Stock);
+        } else if pressed(Enter) || pressed(Space) {
+            self.activate(self.focus);
+        } else if pressed(Tab) || pressed(Left) || pressed(Right) {
+            let at = match self.focus {
+                Spot::Stock => 0,
+                Spot::Column(column) => column + 1,
+            };
+            let next = if pressed(Left) || (pressed(Tab) && shift) {
+                (at + COLUMNS) % (COLUMNS + 1)
+            } else {
+                (at + 1) % (COLUMNS + 1)
+            };
+            self.focus = if next == 0 {
+                Spot::Stock
+            } else {
+                Spot::Column(next - 1)
+            };
+        } else {
+            return false;
+        }
+        true
+    }
+
+    pub fn undo(&mut self) {
+        self.message = if self.game.undo() {
+            "Move undone."
+        } else {
+            "Nothing to undo."
+        };
+    }
+
+    pub fn replay(&mut self) {
+        *self = Self::new(self.game.seed());
+    }
+
+    pub fn new_deal(&mut self) {
+        *self = Self::new(self.game.seed().wrapping_add(1));
+    }
+}
+
+fn hit(game: &Game, mouse: Vec2) -> Option<Spot> {
+    if LAYOUT.slot(Zone::Stock)?.contains(mouse) {
+        return Some(Spot::Stock);
+    }
+    let (column, index) = LAYOUT.hit_tableau(game, mouse)?;
+    (game.view().columns[column].len() == index + 1).then_some(Spot::Column(column))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use macroquad::prelude::vec2;
+
+    #[test]
+    fn seeded_winning_fixture_runs_through_mouse_and_keyboard_and_rewinds() {
+        let mut table = GolfTable::new(0);
+        let initial = table.game.clone();
+        let fixture = include_str!("../../solgame-core/tests/fixtures/golf-seed-0.replay");
+        for (index, token) in fixture.split_whitespace().enumerate() {
+            let mouse = index % 2 == 0;
+            let target = if token == "D" {
+                Spot::Stock
+            } else {
+                Spot::Column(token.parse().unwrap())
+            };
+            if mouse {
+                let rect = match target {
+                    Spot::Stock => LAYOUT.slot(Zone::Stock).unwrap(),
+                    Spot::Column(column) => *LAYOUT.column(&table.game, column).last().unwrap(),
+                };
+                assert!(table.click(vec2(rect.x + 5., rect.y + 5.)));
+            } else if target == Spot::Stock {
+                assert!(table.keys(|key| key == KeyCode::D, false));
+            } else {
+                for _ in 0..=COLUMNS {
+                    if table.focus() == target {
+                        break;
+                    }
+                    assert!(table.keys(|key| key == KeyCode::Tab, false));
+                }
+                assert_eq!(table.focus(), target);
+                assert!(table.keys(|key| key == KeyCode::Enter, false));
+            }
+            assert_eq!(table.game().move_count(), index + 1);
+        }
+        assert_eq!(table.game().move_count(), 51);
+        assert!(table.status().starts_with("You won"));
+        for _ in 0..51 {
+            table.undo();
+        }
+        assert_eq!(table.game, initial);
+        table.replay();
+        assert!(table.keys(|key| key == KeyCode::Tab, true));
+        assert_eq!(table.focus(), Spot::Column(COLUMNS - 1));
+        table.keys(|key| key == KeyCode::D, false);
+        table.replay();
+        assert_eq!(table.game, initial);
+        table.new_deal();
+        assert_eq!(table.game().seed(), 1);
+    }
+
+    #[test]
+    fn buried_or_covered_clicks_do_not_play_and_stuck_is_not_a_win() {
+        let mut table = GolfTable::new(0);
+        let covered = LAYOUT.column(&table.game, 0)[0];
+        assert!(!table.click(vec2(covered.x + 5., covered.y + 5.)));
+        assert_eq!(table.game().move_count(), 0);
+        let waste = LAYOUT.slot(Zone::Waste).unwrap();
+        assert!(!table.click(waste.center()));
+        let mut game = Game::new(1, Profile::NonWrapping);
+        while let Some(action) = game.legal_actions().last().copied() {
+            game.apply(action).unwrap();
+        }
+        assert_eq!(game.outcome(), Outcome::Stuck);
+        table.game = game;
+        assert!(table.status().starts_with("No legal moves"));
+    }
+}

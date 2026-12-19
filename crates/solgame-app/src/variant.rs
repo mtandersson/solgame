@@ -10,6 +10,7 @@ pub enum Variant {
     FreeCell,
     SpiderOneSuit,
     Pyramid,
+    Golf,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,12 +19,13 @@ pub enum Navigation {
     ExposedCards,
 }
 
-pub const VARIANTS: [Variant; 5] = [
+pub const VARIANTS: [Variant; 6] = [
     Variant::DrawOne,
     Variant::DrawThree,
     Variant::FreeCell,
     Variant::SpiderOneSuit,
     Variant::Pyramid,
+    Variant::Golf,
 ];
 
 impl Variant {
@@ -34,6 +36,7 @@ impl Variant {
             Self::FreeCell => "FreeCell",
             Self::SpiderOneSuit => "Spider · One Suit",
             Self::Pyramid => "Pyramid",
+            Self::Golf => "Golf",
         }
     }
 
@@ -44,6 +47,7 @@ impl Variant {
             Self::FreeCell => "All cards are visible. Use four temporary cells to open up moves.",
             Self::SpiderOneSuit => "Build same-suit runs from king to ace to clear them.",
             Self::Pyramid => "Pair exposed cards to make 13. Remove kings alone.",
+            Self::Golf => "Clear the columns by moving a card one rank from the waste.",
         }
     }
 
@@ -54,16 +58,18 @@ impl Variant {
             Self::FreeCell => "freecell",
             Self::SpiderOneSuit => "spider-one",
             Self::Pyramid => "pyramid",
+            Self::Golf => "golf",
         }
     }
 
-    pub const fn checkpoint_profile(self) -> Profile {
+    pub const fn checkpoint_profile(self) -> Option<Profile> {
         match self {
-            Self::DrawOne => Profile::Klondike(DrawProfile::One),
-            Self::DrawThree => Profile::Klondike(DrawProfile::Three),
-            Self::FreeCell => Profile::FreeCell,
-            Self::SpiderOneSuit => Profile::SpiderOne,
-            Self::Pyramid => Profile::PyramidSinglePass,
+            Self::DrawOne => Some(Profile::Klondike(DrawProfile::One)),
+            Self::DrawThree => Some(Profile::Klondike(DrawProfile::Three)),
+            Self::FreeCell => Some(Profile::FreeCell),
+            Self::SpiderOneSuit => Some(Profile::SpiderOne),
+            Self::Pyramid => Some(Profile::PyramidSinglePass),
+            Self::Golf => None,
         }
     }
 
@@ -76,7 +82,7 @@ impl Variant {
 
     pub const fn navigation(self) -> Navigation {
         match self {
-            Self::Pyramid => Navigation::ExposedCards,
+            Self::Pyramid | Self::Golf => Navigation::ExposedCards,
             Self::DrawOne | Self::DrawThree | Self::FreeCell | Self::SpiderOneSuit => {
                 Navigation::Piles
             }
@@ -97,22 +103,24 @@ mod tests {
                 "freecell",
                 "spider-one",
                 "pyramid",
+                "golf",
             ]
         );
         assert_eq!(
             VARIANTS.map(Variant::checkpoint_profile),
             [
-                Profile::Klondike(DrawProfile::One),
-                Profile::Klondike(DrawProfile::Three),
-                Profile::FreeCell,
-                Profile::SpiderOne,
-                Profile::PyramidSinglePass,
+                Some(Profile::Klondike(DrawProfile::One)),
+                Some(Profile::Klondike(DrawProfile::Three)),
+                Some(Profile::FreeCell),
+                Some(Profile::SpiderOne),
+                Some(Profile::PyramidSinglePass),
+                None,
             ]
         );
         for draw in [DrawProfile::One, DrawProfile::Three] {
             assert_eq!(
                 Variant::from_klondike(draw).checkpoint_profile(),
-                Profile::Klondike(draw)
+                Some(Profile::Klondike(draw))
             );
         }
     }

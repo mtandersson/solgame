@@ -81,6 +81,15 @@ impl TableauView for solgame_core::spider::Game {
     }
 }
 
+impl TableauView for solgame_core::golf::Game {
+    fn column_count(&self) -> usize {
+        self.view().columns.len()
+    }
+    fn face_up(&self, column: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
+        std::iter::repeat_n(true, self.view().columns.get(column).map_or(0, Vec::len))
+    }
+}
+
 impl BoardLayout {
     pub const SPIDER: Self = Self {
         card_width: 86.,

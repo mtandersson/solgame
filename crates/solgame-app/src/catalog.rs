@@ -9,11 +9,11 @@ const ONLY: Rect = Rect::new(458., 183., 171., 33.);
 const RECENT: Rect = Rect::new(637., 183., 127., 33.);
 const MAX_QUERY: usize = 32;
 
-fn read_favorites(path: &std::path::Path) -> io::Result<[bool; 5]> {
+fn read_favorites(path: &std::path::Path) -> io::Result<[bool; 6]> {
     let invalid = || io::Error::new(io::ErrorKind::InvalidData, "Invalid catalog favorites");
     let metadata = match std::fs::symlink_metadata(path) {
         Ok(metadata) => metadata,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok([false; 5]),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok([false; 6]),
         Err(error) => return Err(error),
     };
     if !metadata.is_file() || metadata.len() > 256 {
@@ -30,7 +30,7 @@ fn read_favorites(path: &std::path::Path) -> io::Result<[bool; 5]> {
     if lines.next() != Some("solgame-favorites-v1") {
         return Err(invalid());
     }
-    let mut output = [false; 5];
+    let mut output = [false; 6];
     for line in lines {
         let index = VARIANTS
             .iter()
@@ -43,7 +43,7 @@ fn read_favorites(path: &std::path::Path) -> io::Result<[bool; 5]> {
     Ok(output)
 }
 
-fn save_favorites(path: &std::path::Path, value: [bool; 5]) -> io::Result<()> {
+fn save_favorites(path: &std::path::Path, value: [bool; 6]) -> io::Result<()> {
     // Refuse a known malformed or unreadable destination. The rename publishes
     // atomically, but does not serialize independently racing writers.
     read_favorites(path)?;
@@ -117,11 +117,20 @@ fn rules(variant: Variant) -> (&'static str, [&'static str; 4]) {
                 "Draw from the stock one card at a time; no redeal.",
             ],
         ),
+        Variant::Golf => (
+            "Clear all seven columns.",
+            [
+                "Move the exposed card one rank above or below the waste.",
+                "Suits do not matter. Ace and king do not wrap.",
+                "Draw one card from the stock whenever you choose.",
+                "There is no redeal or move back from the waste.",
+            ],
+        ),
     }
 }
 
 fn row(index: usize) -> Rect {
-    Rect::new(236., 226. + index as f32 * 62., 528., 56.)
+    Rect::new(236., 226. + index as f32 * 54., 528., 50.)
 }
 
 fn favorite_button(row: Rect) -> Rect {
@@ -135,7 +144,7 @@ pub struct Catalog {
     preview: Option<Variant>,
     matches: Vec<usize>,
     query: String,
-    favorites: [bool; 5],
+    favorites: [bool; 6],
     favorites_only: bool,
     recent: Vec<Variant>,
     recent_only: bool,
@@ -146,7 +155,7 @@ pub struct Catalog {
 impl Catalog {
     pub fn new(current: Variant) -> Self {
         let result =
-            user_config("favorites.conf").map_or(Ok([false; 5]), |path| read_favorites(&path));
+            user_config("favorites.conf").map_or(Ok([false; 6]), |path| read_favorites(&path));
         Self {
             current,
             selected: VARIANTS.iter().position(|v| *v == current).unwrap_or(0),
@@ -438,8 +447,8 @@ impl Catalog {
                     0x224b3f
                 }),
             );
-            words(variant.title(), r.x + 14., r.y + 26., 24., rgb(0xfff9e9));
-            words(variant.details(), r.x + 14., r.y + 49., 17., rgb(0xfff9e9));
+            words(variant.title(), r.x + 14., r.y + 21., 21., rgb(0xfff9e9));
+            words(variant.details(), r.x + 14., r.y + 42., 15., rgb(0xfff9e9));
             let star = favorite_button(r);
             plate(star, 5., rgb(0x15382f));
             centered(
@@ -553,11 +562,23 @@ pub enum CatalogAction {
 mod tests {
     use super::*;
     #[test]
+    fn all_six_variant_rows_fit_before_catalog_controls() {
+        for index in 0..VARIANTS.len() {
+            let item = row(index);
+            assert!(item.bottom() < START.y);
+            assert!(item.bottom() < RULES_BUTTON.y);
+            if index + 1 < VARIANTS.len() {
+                assert!(!item.overlaps(&row(index + 1)));
+            }
+        }
+    }
+
+    #[test]
     fn rules_preview_consumes_input_and_preserves_filters_but_disarms_start() {
         let mut catalog = Catalog::new(Variant::DrawThree);
         catalog.recent = vec![Variant::DrawThree, Variant::DrawOne];
         catalog.recent_only = true;
-        catalog.favorites = [true, true, false, false, false];
+        catalog.favorites = [true, true, false, false, false, false];
         catalog.favorites_only = true;
         catalog.query = "klondike".to_owned();
         catalog.rebuild();
@@ -588,6 +609,7 @@ mod tests {
             "free cells",
             "ten columns",
             "no redeal",
+            "do not wrap",
         ]) {
             let (objective, moves) = rules(variant);
             assert!(!objective.is_empty());
@@ -605,7 +627,7 @@ mod tests {
         let mut catalog = Catalog::new(Variant::DrawOne);
         catalog.recent = vec![Variant::Pyramid, Variant::DrawThree, Variant::DrawOne];
         catalog.recent_only = true;
-        catalog.favorites = [true, false, false, false, true];
+        catalog.favorites = [true, false, false, false, true, false];
         catalog.rebuild();
         assert_eq!(catalog.matches, [4, 1, 0]);
         catalog.favorites_only = true;
@@ -636,8 +658,8 @@ mod tests {
         std::fs::create_dir(&dir)?;
         let result = (|| {
             let path = dir.join("favorites.conf");
-            assert_eq!(read_favorites(&path)?, [false; 5]);
-            let favorites = [true, false, false, true, false];
+            assert_eq!(read_favorites(&path)?, [false; 6]);
+            let favorites = [true, false, false, true, false, false];
             save_favorites(&path, favorites)?;
             assert_eq!(read_favorites(&path)?, favorites);
             for corrupt in [b"invalid".to_vec(), vec![b'x'; 257]] {
@@ -709,6 +731,9 @@ mod tests {
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::Pyramid));
+        catalog.step(true);
+        assert!(catalog.start().is_none());
+        assert_eq!(catalog.start(), Some(Variant::Golf));
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::DrawOne));

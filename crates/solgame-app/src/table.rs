@@ -1,5 +1,6 @@
 //! Input translation only. Legality, dealing and undo belong to the rules engine.
-use solgame_core::{Destination, Game, Move, Source, Suit};
+use solgame_app::history::{Attempt, Deal, Variant, Win};
+use solgame_core::{Destination, DrawProfile, Game, Move, Source, Suit};
 use std::collections::VecDeque;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -61,6 +62,8 @@ impl Spot {
 
 pub struct Table {
     pub game: Game,
+    attempt: Attempt,
+    observed_win: bool,
     pub autoplay: bool,
     finish: VecDeque<Move>,
     pub focus: Spot,
@@ -70,14 +73,40 @@ pub struct Table {
 
 impl Table {
     pub fn new(seed: u64) -> Self {
+        Self::with_draw_profile(seed, DrawProfile::One)
+    }
+
+    pub fn with_draw_profile(seed: u64, profile: DrawProfile) -> Self {
         Self {
-            game: Game::new(seed),
+            game: Game::with_draw_profile(seed, profile),
+            attempt: Attempt::start(Deal {
+                variant: match profile {
+                    DrawProfile::One => Variant::KlondikeDrawOne,
+                    DrawProfile::Three => Variant::KlondikeDrawThree,
+                },
+                shuffle_version: Game::SHUFFLE_VERSION,
+                seed,
+            }),
+            observed_win: false,
             autoplay: false,
             finish: VecDeque::new(),
             focus: Spot::Stock,
             selected: None,
             message: "Ready to play.",
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn history_deal(&self) -> Deal {
+        self.attempt.deal()
+    }
+
+    /// Poll after applying frame input and automatic moves. Undo resets only
+    /// the transition detector, not the identity or original statistics.
+    pub fn observe_win(&mut self) -> Option<Win> {
+        let won = self.game.is_won();
+        let was_won = std::mem::replace(&mut self.observed_win, won);
+        (won && !was_won).then(|| self.attempt.won(self.game.move_count() as u64))
     }
 
     pub fn is_finishing(&self) -> bool {
@@ -365,7 +394,20 @@ mod tests {
 
     #[test]
     fn complete_known_deal_via_keyboard_controls() {
-        assert!(replay_known_deal(false).game.is_won());
+        let mut table = replay_known_deal(false);
+        assert!(table.game.is_won());
+        let win = table.observe_win().unwrap();
+        assert_eq!(win.deal.seed, 5);
+        assert_eq!(win.deal.variant, Variant::KlondikeDrawOne);
+        assert_eq!(win.moves, table.game.move_count() as u64);
+        assert_eq!(table.observe_win(), None);
+        table.undo();
+        assert_eq!(table.observe_win(), None);
+        table.toggle_finish();
+        table.tick_finish();
+        assert_eq!(table.observe_win(), Some(win));
+        let mut replay = replay_known_deal(false);
+        assert_ne!(replay.observe_win().unwrap().attempt, win.attempt);
     }
 
     #[test]

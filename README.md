@@ -59,3 +59,10 @@ without drawing from the stock or revealing hidden cards. **Q** moves the
 selected card to its foundation, and **D** plays the stock.
 
 Pass `--reduced-motion` to skip win animations, or press Escape during a celebration.
+
+Press **F5** for up to eight recent wins stored locally. Replaying a deal
+starts a separate attempt; undoing and winning again keeps the first result.
+Leaving an unfinished deal does not count as a loss.
+
+Press **F6** twice to start a new deal using the other rule profile. Draw One and
+Draw Three records use the same local history format and are labeled separately.

@@ -6,10 +6,12 @@ mod victory;
 
 use appearance::Appearance;
 use art::{
-    card_back_themed, centered, face_themed, frame, pip, plate, rgb, words, BackTheme, FaceTheme,
+    card_back_themed, centered, face_band, face_themed, frame, pip, plate, rgb, words, BackTheme,
+    FaceTheme,
 };
 use macroquad::prelude::*;
-use solgame_core::{Game, Suit};
+use solgame_app::history::{History, Variant, Win};
+use solgame_core::{DrawProfile, Game, Suit};
 use table::{Spot, Table};
 use victory::Victory;
 
@@ -53,12 +55,41 @@ fn column_layout(game: &Game, col: usize) -> Vec<Rect> {
         })
         .collect()
 }
+fn waste_rect(game: &Game, index: usize) -> Rect {
+    let mut r = slot(Spot::Waste);
+    if game.draw_profile() == DrawProfile::Three {
+        r.y = TOP - 19. + index as f32 * 25.;
+    }
+    r
+}
+
+fn waste_count(game: &Game) -> usize {
+    game.waste().len().min(match game.draw_profile() {
+        DrawProfile::One => 1,
+        DrawProfile::Three => 3,
+    })
+}
+
+fn waste_top(game: &Game) -> Rect {
+    if game.waste().is_empty() {
+        slot(Spot::Waste)
+    } else {
+        waste_rect(game, waste_count(game) - 1)
+    }
+}
+
 fn hit(table: &Table, p: Vec2) -> Option<Spot> {
     for s in [Spot::Stock, Spot::Waste]
         .into_iter()
         .chain(Suit::ALL.into_iter().map(Spot::Base))
     {
-        if slot(s).contains(p) {
+        if (if s == Spot::Waste {
+            waste_top(&table.game)
+        } else {
+            slot(s)
+        })
+        .contains(p)
+        {
             return Some(s);
         }
     }
@@ -100,6 +131,7 @@ enum Action {
     Undo,
     Restart,
     New,
+    Rules,
 }
 const BTNS: [(Action, &str, f32, f32); 5] = [
     (Action::Finish, "Finish (F8)", 324., 129.),
@@ -108,6 +140,7 @@ const BTNS: [(Action, &str, f32, f32); 5] = [
     (Action::Restart, "Replay (R)", 737., 105.),
     (Action::New, "New (N)", 851., 118.),
 ];
+const RULES_BUTTON: (Action, &str, f32, f32) = (Action::Rules, "", 192., 127.);
 fn button_rect(x: f32, w: f32) -> Rect {
     Rect::new(x, 28., w, 37.)
 }
@@ -138,15 +171,14 @@ fn render(
     draw_rectangle(0., 0., W, 87., rgb(0x15382f));
     words("S O L G A M E", 30., 35., 21., rgb(0xf0cd91));
     words("Klondike", 29., 71., 40., rgb(0xfff9e9));
-    words("DRAW ONE", 220., 36., 17., rgb(0xbed0ba));
     words(
         &format!("Deal {}", table.game.seed()),
         220.,
-        57.,
+        81.,
         16.,
         rgb(0xbed0ba),
     );
-    for (a, label, x, w) in BTNS {
+    for (a, label, x, w) in BTNS.into_iter().chain([RULES_BUTTON]) {
         let r = button_rect(x, w);
         plate(
             r,
@@ -161,7 +193,16 @@ fn render(
         );
         centered(
             if confirm == Some(a) {
-                "Confirm?"
+                if a == Action::Rules {
+                    "New deal?"
+                } else {
+                    "Confirm?"
+                }
+            } else if a == Action::Rules {
+                match table.game.draw_profile() {
+                    DrawProfile::One => "Draw 1 (F6)",
+                    DrawProfile::Three => "Draw 3 (F6)",
+                }
             } else if a == Action::Auto && table.autoplay {
                 "Auto: on (F7)"
             } else if a == Action::Finish && table.is_finishing() {
@@ -179,7 +220,11 @@ fn render(
         .into_iter()
         .chain(Suit::ALL.into_iter().map(Spot::Base))
     {
-        let r = slot(s);
+        let r = if s == Spot::Waste {
+            waste_top(&table.game)
+        } else {
+            slot(s)
+        };
         match s {
             Spot::Stock => {
                 if table.game.stock_len() > 0 {
@@ -198,12 +243,21 @@ fn render(
                 );
             }
             Spot::Waste => {
-                if let Some(&c) = table.game.waste().last() {
-                    face_themed(r, c, look.face);
-                } else {
+                let count = waste_count(&table.game);
+                if count == 0 {
                     empty(r, None);
                 }
-                centered("WASTE", r.x + CW / 2., r.y + CH + 21., 17., rgb(0xc3d4c2));
+                let cards = table.game.waste();
+                for (i, &card) in cards[cards.len() - count..].iter().enumerate() {
+                    face_themed(waste_rect(&table.game, i), card, look.face);
+                }
+                centered(
+                    "WASTE",
+                    r.x + CW / 2.,
+                    (r.y + CH + 21.).min(294.),
+                    15.,
+                    rgb(0xc3d4c2),
+                );
             }
             Spot::Base(suit) => {
                 let cards = table.game.foundation(suit);
@@ -234,9 +288,14 @@ fn render(
             empty(r, Some("K"));
             outline(table, s, r, keys);
         } else {
-            for (i, (&v, r)) in cards.iter().zip(column_layout(&table.game, c)).enumerate() {
+            let rects = column_layout(&table.game, c);
+            for (i, (&v, &r)) in cards.iter().zip(&rects).enumerate() {
                 if v.face_up {
-                    face_themed(r, v.card, look.face);
+                    if let Some(next) = rects.get(i + 1) {
+                        face_band(Rect::new(r.x, r.y, r.w, next.y - r.y), v.card, look.face);
+                    } else {
+                        face_themed(r, v.card, look.face);
+                    }
                 } else {
                     card_back_themed(r, look.back);
                 }
@@ -281,7 +340,12 @@ fn render(
     }
     draw_rectangle(0., 626., W, H - 626., rgb(0x15382f));
     let progress;
-    let msg = if confirm.is_some() {
+    let msg = if confirm == Some(Action::Rules) {
+        match table.game.draw_profile() {
+            DrawProfile::One => "Start a new Draw 3 deal? Press F6 again or Esc to cancel.",
+            DrawProfile::Three => "Start a new Draw 1 deal? Press F6 again or Esc to cancel.",
+        }
+    } else if confirm.is_some() {
         "Press the same command again to replace this deal, or Esc to keep playing."
     } else if victory.active() {
         "You won! Press Esc to skip the celebration."
@@ -297,8 +361,73 @@ fn render(
         table.message
     };
     words(msg, 30., 651., 21., rgb(0xf0cd91));
-    words("Tab / arrows: navigate    Enter: select/move    D: draw    Q: to foundation    F7: autoplay    F8: finish    U: undo    Esc: stop",30.,674.,17.,rgb(0xc3d4c2));
+    words("Tab/arrows: navigate    Enter: move    D: draw    Q: foundation    F5: history    F6: rules    F7: auto    F8: finish    U: undo    Esc: stop",30.,674.,17.,rgb(0xc3d4c2));
 }
+fn render_history(recent: &Result<Vec<Win>, String>) {
+    draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
+    plate(Rect::new(152., 94., 696., 492.), 12., rgb(0x15382f));
+    words("Recent wins", 183., 148., 36., rgb(0xf0cd91));
+    words("Local history only", 184., 178., 18., rgb(0xc3d4c2));
+    match recent {
+        Ok(wins) if wins.is_empty() => {
+            words(
+                "No finished wins recorded yet.",
+                184.,
+                240.,
+                24.,
+                rgb(0xfbf5e4),
+            );
+        }
+        Ok(wins) => {
+            words("Game", 184., 220., 20., rgb(0xf0cd91));
+            words("Deal", 370., 220., 20., rgb(0xf0cd91));
+            words("Time", 663., 220., 20., rgb(0xf0cd91));
+            words("Moves", 748., 220., 20., rgb(0xf0cd91));
+            for (index, win) in wins.iter().enumerate() {
+                let y = 257. + index as f32 * 33.;
+                let name = match win.deal.variant {
+                    Variant::KlondikeDrawOne => "Klondike · Draw one",
+                    Variant::KlondikeDrawThree => "Klondike · Draw three",
+                };
+                let seconds = win.elapsed_ms / 1000;
+                words(name, 184., y, 18., rgb(0xfbf5e4));
+                words(&win.deal.seed.to_string(), 370., y, 18., rgb(0xfbf5e4));
+                words(
+                    &format!("{}:{:02}", seconds / 60, seconds % 60),
+                    663.,
+                    y,
+                    18.,
+                    rgb(0xfbf5e4),
+                );
+                words(&win.moves.to_string(), 748., y, 18., rgb(0xfbf5e4));
+            }
+        }
+        Err(_) => {
+            words(
+                "Could not read local history. Your deal is unchanged.",
+                184.,
+                240.,
+                21.,
+                rgb(0xfbf5e4),
+            );
+            words(
+                "Check accessibility of the Solgame data directory.",
+                184.,
+                270.,
+                18.,
+                rgb(0xc3d4c2),
+            );
+        }
+    }
+    words(
+        "F5 or Esc: return to the deal",
+        184.,
+        552.,
+        20.,
+        rgb(0xc3d4c2),
+    );
+}
+
 fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) {
     if action == Action::Finish {
         *confirm = None;
@@ -321,11 +450,21 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) {
         return;
     }
     let seed = table.game.seed();
-    *table = Table::new(if action == Action::New {
-        seed.wrapping_add(1)
-    } else {
-        seed
-    });
+    let mut profile = table.game.draw_profile();
+    if action == Action::Rules {
+        profile = match profile {
+            DrawProfile::One => DrawProfile::Three,
+            DrawProfile::Three => DrawProfile::One,
+        };
+    }
+    *table = Table::with_draw_profile(
+        if action == Action::Restart {
+            seed
+        } else {
+            seed.wrapping_add(1)
+        },
+        profile,
+    );
     *confirm = None;
 }
 /// At most one game action per keyboard frame, including simultaneous presses.
@@ -410,6 +549,9 @@ async fn main() {
     let reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
     let mut victory = Victory::default();
     let mut keys = false;
+    let history = History::for_user();
+    let mut recent = None;
+    let mut history_save_failed = false;
     let mut look = Appearance::load();
     let mut confirm = None;
     let mut next_auto = 0.;
@@ -423,6 +565,36 @@ async fn main() {
         )));
         let (mx, my) = mouse_position();
         let mouse = vec2(mx, my) / scale - off;
+        let history_key = is_key_pressed(KeyCode::F5);
+        if recent.is_some() {
+            if history_key || is_key_pressed(KeyCode::Escape) {
+                recent = None;
+                next_auto = get_time() + 0.22;
+            } else {
+                victory.update(table.game.is_won(), reduced_motion, false, get_frame_time());
+                render(&table, keys, confirm, mouse, look, &victory);
+                if let Some(recent) = &recent {
+                    render_history(recent);
+                }
+            }
+            next_frame().await;
+            continue;
+        }
+        if history_key && !is_key_pressed(KeyCode::Escape) {
+            down = None;
+            let loaded = history
+                .as_ref()
+                .map_err(ToString::to_string)
+                .and_then(|store| store.recent().map_err(|error| error.to_string()));
+            if let Err(error) = &loaded {
+                eprintln!("Could not read local game history: {error}");
+            }
+            render(&table, keys, confirm, mouse, look, &victory);
+            render_history(&loaded);
+            recent = Some(loaded);
+            next_frame().await;
+            continue;
+        }
         for (index, key) in [KeyCode::F2, KeyCode::F3, KeyCode::F4]
             .into_iter()
             .enumerate()
@@ -449,11 +621,16 @@ async fn main() {
         {
             command(&mut table, Action::Undo, &mut confirm);
             keyboard_handled = true;
-        } else if is_key_pressed(KeyCode::R) || is_key_pressed(KeyCode::N) {
+        } else if is_key_pressed(KeyCode::R)
+            || is_key_pressed(KeyCode::N)
+            || is_key_pressed(KeyCode::F6)
+        {
             command(
                 &mut table,
                 if is_key_pressed(KeyCode::R) {
                     Action::Restart
+                } else if is_key_pressed(KeyCode::F6) {
+                    Action::Rules
                 } else {
                     Action::New
                 },
@@ -480,6 +657,7 @@ async fn main() {
                 down = None;
             } else if let Some((a, _, _, _)) = BTNS
                 .iter()
+                .chain(std::iter::once(&RULES_BUTTON))
                 .find(|(_, _, x, w)| button_rect(*x, *w).contains(mouse))
             {
                 if board_enabled(confirm, celebration_active)
@@ -530,8 +708,28 @@ async fn main() {
             }
             next_auto = now + 0.22;
         }
+        if let Some(win) = table.observe_win() {
+            let saved = history
+                .as_ref()
+                .map_err(ToString::to_string)
+                .and_then(|store| store.record(win).map_err(|error| error.to_string()));
+            history_save_failed = saved.is_err();
+            if let Err(error) = saved {
+                eprintln!("Could not save local game history: {error}");
+            }
+        }
         victory.update(table.game.is_won(), reduced_motion, skip, get_frame_time());
         render(&table, keys, confirm, mouse, look, &victory);
+        if history_save_failed && table.game.is_won() && confirm.is_none() && !victory.active() {
+            draw_rectangle(0., 626., W, 39., rgb(0x15382f));
+            words(
+                "You won! Could not save local history. Your deal is unchanged.",
+                30.,
+                651.,
+                21.,
+                rgb(0xf0cd91),
+            );
+        }
         next_frame().await;
     }
 }
@@ -539,6 +737,47 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rules_require_confirmation_and_replay_keeps_profile() {
+        let mut table = Table::new(42);
+        let mut confirm = None;
+        table.activate(Spot::Stock);
+        let original = table.game.clone();
+        command(&mut table, Action::Rules, &mut confirm);
+        assert!(confirm == Some(Action::Rules));
+        assert_eq!(table.game, original);
+        command(&mut table, Action::Rules, &mut confirm);
+        assert!(confirm.is_none());
+        assert_eq!(table.game.draw_profile(), DrawProfile::Three);
+        assert_eq!(table.history_deal().variant, Variant::KlondikeDrawThree);
+        assert_eq!(table.history_deal().seed, table.game.seed());
+        assert_eq!(table.game.seed(), 43);
+        table.activate(Spot::Stock);
+        assert_eq!(table.game.waste().len(), 3);
+        command(&mut table, Action::Restart, &mut confirm);
+        command(&mut table, Action::Restart, &mut confirm);
+        assert_eq!(table.game.draw_profile(), DrawProfile::Three);
+        assert_eq!(table.history_deal().variant, Variant::KlondikeDrawThree);
+        assert_eq!(table.history_deal().seed, table.game.seed());
+        assert_eq!(table.game.seed(), 43);
+        assert!(table.game.waste().is_empty());
+    }
+
+    #[test]
+    fn only_waste_top_is_interactive() {
+        let mut table = Table::with_draw_profile(42, DrawProfile::Three);
+        table.activate(Spot::Stock);
+        table.activate(Spot::Stock);
+        assert_eq!(table.game.waste().len(), 6);
+        assert_eq!(waste_count(&table.game), 3);
+        for i in [0, 1] {
+            let r = waste_rect(&table.game, i);
+            assert_eq!(hit(&table, vec2(r.x + 10., r.y + 10.)), None);
+        }
+        let r = waste_top(&table.game);
+        assert_eq!(hit(&table, vec2(r.x + 10., r.y + 10.)), Some(Spot::Waste));
+    }
 
     #[test]
     fn board_actions_are_blocked_during_win_animation_or_confirmation() {

@@ -240,16 +240,23 @@ impl FreeTable {
 
     pub fn quick_move(&mut self) {
         self.stop_autoplay();
-        let spot = self.selected.unwrap_or(self.focus);
-        let move_to_foundation = (self.count(spot) == Some(1))
+        if !self.quick_move_at(self.selected.unwrap_or(self.focus)) {
+            self.message = "That card cannot move to its foundation.";
+        }
+    }
+
+    /// Use the explicit exposed card even when a different card is selected.
+    pub fn quick_move_at(&mut self, spot: Spot) -> bool {
+        let mv = (self.count(spot) == Some(1))
             .then(|| pile(spot.0))
             .flatten()
             .and_then(|source| self.game.foundation_move(source));
-        self.message = if move_to_foundation.is_some_and(|mv| self.apply_foundation(mv)) {
-            "Card moved to foundation."
-        } else {
-            "That card cannot move to its foundation."
-        };
+        if !mv.is_some_and(|mv| self.apply_foundation(mv)) {
+            return false;
+        }
+        self.stop_autoplay();
+        self.message = "Card moved to foundation.";
+        true
     }
 
     fn apply_foundation(&mut self, mv: Move) -> bool {

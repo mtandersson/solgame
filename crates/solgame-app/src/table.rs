@@ -342,17 +342,25 @@ impl Table {
 
     pub fn quick_move(&mut self) {
         self.stop_finish();
-        let spot = self.selected.unwrap_or(self.focus);
-        if let Some(mv) = spot
+        self.quick_move_at(self.selected.unwrap_or(self.focus));
+    }
+
+    /// The pointer supplies an exact source; never fall back to focus or selection.
+    pub fn quick_move_at(&mut self, spot: Spot) -> bool {
+        let Some(mv) = spot
             .source(&self.game)
             .and_then(|src| self.game.foundation_move(src))
-        {
-            if self.apply(mv) {
-                self.selected = None;
-                self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
-                self.message = "Card moved to foundation.";
-            }
+        else {
+            return false;
+        };
+        if !self.apply(mv) {
+            return false;
         }
+        self.stop_finish();
+        self.selected = None;
+        self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
+        self.message = "Card moved to foundation.";
+        true
     }
 
     pub fn cancel(&mut self) {

@@ -420,6 +420,11 @@ Holding cells: 2. Build four suited foundations from Ace up to King.
 Build up by alternating colour. Move ordered runs. Aces lead into spaces. Stock fills gaps automatically. Draw 2 at a time from 27 cards. One redeal.
 Holding cells: 1. Build four suited foundations from King down to Ace.
 
+### Twin Falls
+
+Build up or down by matching colour. Move ordered runs. Any card can lead into a space. Stock fills gaps automatically. Draw 3 at a time from 25 cards. One redeal.
+Holding cells: 2. Build four suited foundations from Ace up to King.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

@@ -4,6 +4,7 @@ mod catalog;
 mod deal_motion;
 mod foundation_motion;
 mod freecell_table;
+mod shortcut_help;
 mod spider_table;
 mod table;
 mod table_theme;
@@ -194,6 +195,8 @@ fn tableau_card(
 const FREE_LAYOUT: solgame_app::board::BoardLayout = solgame_app::board::BoardLayout::FREECELL;
 const MODE_RECT: Rect = Rect::new(30., 5., 147., 19.);
 const HISTORY_RECT: Rect = Rect::new(322., 5., 118., 19.);
+const HELP_RECT: Rect = Rect::new(452., 5., 118., 19.);
+const HELP_CLOSE: Rect = Rect::new(722., 552., 100., 35.);
 const HISTORY_CLOSE: Rect = Rect::new(707., 528., 102., 35.);
 
 fn shortcut_button(rect: Rect, label: &str, size: f32, mouse: Vec2) {
@@ -224,6 +227,7 @@ fn mode_button() {
     shortcut_button(MODE_RECT, "Change game (F9)", 16., mouse);
     shortcut_button(catalog::BUTTON, "Games (F10)", 16., mouse);
     shortcut_button(HISTORY_RECT, "History (F5)", 16., mouse);
+    shortcut_button(HELP_RECT, "Shortcuts (F1)", 16., mouse);
 }
 
 fn shortcut(pressed: bool, filtered_click: bool, mouse: Vec2, rect: Rect) -> bool {
@@ -732,6 +736,30 @@ fn render(
     words(msg, 30., 651., 21., rgb(0xf0cd91));
     words("Tab/arrows: navigate    Enter: move    D: draw    Q: foundation    F5: history    F6: rules    F7: auto    F8: finish    U: undo    Esc: stop",30.,674.,17.,rgb(0xc3d4c2));
 }
+fn render_shortcuts(variant: shortcut_help::Variant, mouse: Vec2) {
+    draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
+    plate(Rect::new(152., 85., 696., 525.), 12., rgb(0x15382f));
+    words("Keyboard shortcuts", 183., 132., 36., rgb(0xf0cd91));
+    words(variant.title(), 184., 162., 21., rgb(0xc3d4c2));
+    for (index, &(key, action)) in shortcut_help::COMMON
+        .iter()
+        .chain(variant.specific())
+        .enumerate()
+    {
+        let y = 201. + index as f32 * 25.;
+        words(key, 184., y, 18., rgb(0xf0cd91));
+        words(action, 374., y, 18., rgb(0xfbf5e4));
+    }
+    words(
+        "F1 or Esc: return to the deal",
+        184.,
+        577.,
+        20.,
+        rgb(0xc3d4c2),
+    );
+    shortcut_button(HELP_CLOSE, "Close", 20., mouse);
+}
+
 fn render_history(recent: &Result<Vec<Win>, String>, mouse: Vec2) {
     draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
     plate(Rect::new(152., 94., 696., 492.), 12., rgb(0x15382f));
@@ -1027,6 +1055,7 @@ async fn main() {
     let history = History::for_user();
     let checkpoint_store = Store::for_user();
     let mut pending_checkpoint = None;
+    let mut help = false;
     let mut checkpoint_status = None;
     let mut unrecorded_win = false;
     let mut recent = None;
@@ -1058,6 +1087,49 @@ async fn main() {
                 .any(|button| is_mouse_button_pressed(button) || is_mouse_button_released(button))
             || mouse_wheel() != (0., 0.);
         deal_motion.advance(get_frame_time(), interrupted);
+        let help_key = shortcut(
+            is_key_pressed(KeyCode::F1),
+            left_pressed,
+            mouse,
+            if help { HELP_CLOSE } else { HELP_RECT },
+        );
+        let escape = is_key_pressed(KeyCode::Escape);
+        let help_can_open = catalog.is_none()
+            && pending_checkpoint.is_none()
+            && recent.is_none()
+            && confirm.is_none()
+            && !switching
+            && !victory.active();
+        if help || (help_key && help_can_open && !escape) {
+            down = None;
+            free_down = None;
+            spider_down = None;
+            help = if help { !(help_key || escape) } else { true };
+            next_auto = get_time() + 0.22;
+            let variant = if let Some(active) = &spider {
+                render_spider(active, keys, confirm, false, look, DealMotion::default());
+                shortcut_help::Variant::Spider
+            } else if let Some(active) = &free {
+                render_free(active, keys, confirm, false, look, DealMotion::default());
+                shortcut_help::Variant::FreeCell
+            } else {
+                render(
+                    &table,
+                    keys,
+                    confirm,
+                    mouse,
+                    look,
+                    &victory,
+                    DealMotion::default(),
+                );
+                shortcut_help::Variant::Klondike
+            };
+            if help {
+                render_shortcuts(variant, mouse);
+            }
+            next_frame().await;
+            continue;
+        }
         let checkpoint_key = if is_key_pressed(KeyCode::F11) {
             Some(CheckpointCommand::Save)
         } else if is_key_pressed(KeyCode::F12) {
@@ -1795,7 +1867,7 @@ mod shortcut_tests {
     use super::*;
     #[test]
     fn header_targets_never_overlap_toolbar_or_each_other() {
-        let header = [MODE_RECT, catalog::BUTTON, HISTORY_RECT];
+        let header = [MODE_RECT, catalog::BUTTON, HISTORY_RECT, HELP_RECT];
         for (index, rect) in header.iter().enumerate() {
             assert!(rect.y + rect.h < button_rect(0., 1.).y);
             assert!(rect.x + rect.w < W);
@@ -1808,7 +1880,13 @@ mod shortcut_tests {
     #[test]
     fn key_and_filtered_mouse_share_route_and_modal_close_only() {
         let center = |r: Rect| vec2(r.x + r.w / 2., r.y + r.h / 2.);
-        for rect in [catalog::BUTTON, HISTORY_RECT, HISTORY_CLOSE] {
+        for rect in [
+            catalog::BUTTON,
+            HISTORY_RECT,
+            HISTORY_CLOSE,
+            HELP_RECT,
+            HELP_CLOSE,
+        ] {
             assert!(shortcut(true, false, Vec2::ZERO, rect));
             assert!(shortcut(false, true, center(rect), rect));
             assert!(!shortcut(false, false, center(rect), rect));

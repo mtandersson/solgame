@@ -26,7 +26,7 @@ use art::{
     frame, pip, plate, rgb, words, BackTheme, FaceTheme,
 };
 use catalog::{Catalog, CatalogAction};
-use deal_motion::{DealMotion, DealPointer};
+use deal_motion::{DealMotion, DealPointer, Dealt};
 use foundation_motion::FoundationMotion;
 use freecell_table::{FreeTable, Spot as FreeSpot};
 use golf_table::{GolfTable, Spot as GolfSpot};
@@ -254,11 +254,45 @@ fn draw_foundation_motion(motion: &FoundationMotion, now: f64) {
     }
 }
 
-fn draw_deal_accent(motion: DealMotion, column: usize, card: Rect) {
-    if let Some((rect, opacity)) = motion.accent(column, card) {
-        let mut color = rgb(0xf0cd91);
-        color.a = opacity;
-        plate(rect, 1.5, color);
+thread_local! {
+    static DEALING: std::cell::RefCell<Vec<(Rect, solgame_core::Card, bool)>> = Default::default();
+}
+
+/// One tableau card of a deal: hidden until it leaves the deck, drawn above
+/// the board while it flies, and a normal tableau card once it has landed.
+#[allow(clippy::too_many_arguments)]
+fn dealt_card(
+    motion: DealMotion,
+    origin: Rect,
+    lens: &[usize],
+    (column, index): (usize, usize),
+    card: solgame_core::Card,
+    face_up: bool,
+    rect: Rect,
+    next: Option<&Rect>,
+    look: Appearance,
+    track: bool,
+) {
+    let total: usize = lens.iter().sum();
+    match motion.place(origin, DealMotion::rank(lens, column, index), total, rect) {
+        Dealt::Waiting => {}
+        Dealt::Flying(at) => DEALING.with(|d| d.borrow_mut().push((at, card, face_up))),
+        Dealt::Landed => {
+            let next =
+                next.filter(|_| motion.landed(DealMotion::rank(lens, column, index + 1), total));
+            tableau_card(card, face_up, rect, next, look, track);
+        }
+    }
+}
+
+/// Draw the cards flying out of the deck above everything else.
+fn draw_dealing(look: Appearance) {
+    for (rect, card, face_up) in DEALING.with(|d| std::mem::take(&mut *d.borrow_mut())) {
+        if face_up {
+            face_themed(rect, card, look.face);
+        } else {
+            card_back_themed(rect, look.back);
+        }
     }
 }
 
@@ -420,6 +454,9 @@ fn render_free(
         17.,
         rgb(0xc3d4c2),
     );
+    let lens: Vec<usize> = table.game.columns().iter().map(Vec::len).collect();
+    let view = viewport::visible();
+    let deck = Rect::new(view.x + (view.w - CW) / 2., TOP, CW, CH);
     for (col, cards) in table.game.columns().iter().enumerate() {
         let zone = Zone::Column(col);
         let rects = FREE_LAYOUT.column(&table.game, col);
@@ -428,16 +465,23 @@ fn render_free(
             empty(rect, None);
             free_outline(table, FreeSpot(zone, 0), rect, keys);
         }
-        if let Some(&first) = rects.first() {
-            draw_deal_accent(motion, col, first);
-        }
         for (i, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
-            let rect = motion.project(col, rect);
-            let next = rects.get(i + 1).map(|&r| motion.project(col, r));
-            tableau_card(card, true, rect, next.as_ref(), look, true);
+            dealt_card(
+                motion,
+                deck,
+                &lens,
+                (col, i),
+                card,
+                true,
+                rect,
+                rects.get(i + 1),
+                look,
+                true,
+            );
             free_outline(table, FreeSpot(zone, i), rect, keys);
         }
     }
+    draw_dealing(look);
     draw_rectangle(
         viewport::visible().x,
         626.,
@@ -533,6 +577,12 @@ fn render_spider(
         }
         spider_outline(table, SpiderSpot(zone, 0), r, keys);
     }
+    let lens: Vec<usize> = table.game.columns().iter().map(Vec::len).collect();
+    let deck = SPIDER_LAYOUT
+        .top_zones()
+        .first()
+        .and_then(|&zone| SPIDER_LAYOUT.slot(zone))
+        .unwrap_or(Rect::new(W - CW - 30., TOP, CW, CH));
     words(
         &format!("STOCK: {} rows left", table.game.stock_len() / 10),
         SPIDER_LAYOUT.card_rect(0, 0.).x,
@@ -555,23 +605,23 @@ fn render_spider(
             empty(rect, None);
             spider_outline(table, SpiderSpot(zone, 0), rect, keys);
         }
-        if let Some(&first) = rects.first() {
-            draw_deal_accent(motion, col, first);
-        }
         for (i, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
-            let rect = motion.project(col, rect);
-            let next = rects.get(i + 1).map(|&r| motion.project(col, r));
-            tableau_card(
+            dealt_card(
+                motion,
+                deck,
+                &lens,
+                (col, i),
                 spider_table::card_face(card),
                 card.face_up,
                 rect,
-                next.as_ref(),
+                rects.get(i + 1),
                 look,
                 false,
             );
             spider_outline(table, SpiderSpot(zone, i), rect, keys);
         }
     }
+    draw_dealing(look);
     draw_rectangle(
         viewport::visible().x,
         626.,
@@ -720,6 +770,7 @@ fn render(
         17.,
         rgb(0xc3d4c2),
     );
+    let lens: Vec<usize> = (0..7).map(|c| table.game.column(c).len()).collect();
     for c in 0..7 {
         let cards = table.game.column(c);
         if cards.is_empty() {
@@ -729,13 +780,19 @@ fn render(
             outline(table, s, r, keys);
         } else {
             let rects = column_layout(&table.game, c);
-            if let Some(&first) = rects.first() {
-                draw_deal_accent(motion, c, first);
-            }
             for (i, (&v, &r)) in cards.iter().zip(&rects).enumerate() {
-                let r = motion.project(c, r);
-                let next = rects.get(i + 1).map(|&r| motion.project(c, r));
-                tableau_card(v.card, v.face_up, r, next.as_ref(), look, true);
+                dealt_card(
+                    motion,
+                    slot(Spot::Stock),
+                    &lens,
+                    (c, i),
+                    v.card,
+                    v.face_up,
+                    r,
+                    rects.get(i + 1),
+                    look,
+                    true,
+                );
                 outline(table, Spot::Column(c, i), r, keys);
             }
         }
@@ -1811,7 +1868,8 @@ async fn main() {
     let mut deal_motion = DealMotion::default();
     let mut foundation_motion = FoundationMotion::default();
     let mut deal_pointer = DealPointer::default();
-    deal_motion.begin(reduced_motion);
+    let mut look = Appearance::load();
+    deal_motion.begin(reduced_motion || look.reduced_motion);
     card_flight::with(|f| f.reset());
     let mut keys = false;
     let history = History::for_user();
@@ -1825,7 +1883,6 @@ async fn main() {
     let mut history_summary = None;
     let mut history_selection = history_replay::Selection::default();
     let mut history_save_failed = false;
-    let mut look = Appearance::load();
     let mut open_attempt = None;
     let mut confirm = None;
     let mut next_auto = 0.;

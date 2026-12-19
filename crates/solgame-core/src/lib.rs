@@ -8,6 +8,7 @@
 
 mod finish;
 pub mod freecell;
+pub mod golf;
 pub mod pyramid;
 pub mod spider;
 

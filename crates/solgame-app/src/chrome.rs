@@ -184,39 +184,63 @@ fn item_label(tool: Tool) -> &'static str {
 
 /// Handle a primary-button press and the Escape key. Returns whether the menu
 /// took the click and, when an item was chosen, the tool it stands for.
-pub fn menu_input(mouse: Vec2, pressed: bool) -> (bool, Option<Tool>) {
+pub struct MenuInput {
+    pub consumed: bool,
+    pub tool: Option<Tool>,
+    pub pauses_auto: bool,
+}
+
+pub fn menu_input(mouse: Vec2, pressed: bool) -> MenuInput {
+    menu_input_with(
+        pressed,
+        is_key_pressed(KeyCode::Escape),
+        || (0..MENUS.len()).find(|&i| title_rect(i).contains(mouse)),
+        |menu, item| item_rect(menu, item).contains(mouse),
+    )
+}
+
+fn menu_input_with(
+    pressed: bool,
+    escape: bool,
+    title_hit: impl FnOnce() -> Option<usize>,
+    item_hit: impl Fn(usize, usize) -> bool,
+) -> MenuInput {
     MENU.with(|m| {
         let mut m = m.borrow_mut();
         m.shown = std::mem::take(&mut m.drawn);
-        if is_key_pressed(KeyCode::Escape) && m.open.is_some() {
+        let was_open = m.open.is_some();
+        let (consumed, tool) = if escape && was_open {
             m.open = None;
-            return (false, None);
-        }
-        let title = (0..MENUS.len()).find(|&i| title_rect(i).contains(mouse));
-        if let Some(open) = m.open {
-            // Hovering another title while a menu is open switches to it.
-            let current = title.unwrap_or(open);
-            m.open = Some(current);
-            if !pressed {
-                return (false, None);
+            (false, None)
+        } else {
+            let title = title_hit();
+            if let Some(open) = m.open {
+                let current = title.unwrap_or(open);
+                m.open = (!pressed).then_some(current);
+                let tool = if pressed && title != Some(current) {
+                    MENUS[current]
+                        .1
+                        .iter()
+                        .enumerate()
+                        .find(|&(i, _)| item_hit(current, i))
+                        .map(|(_, &tool)| tool)
+                        .filter(|tool| m.shown.contains(tool))
+                } else {
+                    None
+                };
+                (pressed, tool)
+            } else if let (true, Some(i)) = (pressed, title) {
+                m.open = Some(i);
+                (true, None)
+            } else {
+                (false, None)
             }
-            m.open = None;
-            if title == Some(current) {
-                return (true, None);
-            }
-            for (i, &tool) in MENUS[current].1.iter().enumerate() {
-                if item_rect(current, i).contains(mouse) {
-                    let chosen = m.shown.contains(&tool).then_some(tool);
-                    return (true, chosen);
-                }
-            }
-            return (true, None);
+        };
+        MenuInput {
+            consumed,
+            tool,
+            pauses_auto: was_open || m.open.is_some() || consumed,
         }
-        if let (true, Some(i)) = (pressed, title) {
-            m.open = Some(i);
-            return (true, None);
-        }
-        (false, None)
     })
 }
 
@@ -400,6 +424,61 @@ mod tests {
         Tool::Resume,
         Tool::Help,
     ];
+
+    #[test]
+    fn edit_menu_pauses_real_klondike_scheduler_through_open_idle_and_close() {
+        use crate::{command, play_keys, tick_klondike_automation, Action, Table};
+        let edit = MENUS.iter().position(|(name, _)| *name == "Edit").unwrap();
+        let auto = MENUS[edit]
+            .1
+            .iter()
+            .position(|&tool| tool == Tool::Auto)
+            .unwrap();
+        let mut table = Table::new(5);
+        let mut due = 0.0;
+        let mut confirmation = None;
+        assert!(play_keys(&mut table, |key| key == KeyCode::F7, false));
+
+        let opened = menu_input_with(true, false, || Some(edit), |_, _| false);
+        assert!(opened.consumed && opened.pauses_auto);
+        tick_klondike_automation(&mut table, &mut due, 1.0, opened.pauses_auto);
+        let idle = menu_input_with(false, false, || None, |_, _| false);
+        assert!(!idle.consumed && idle.pauses_auto);
+        tick_klondike_automation(&mut table, &mut due, 10.0, idle.pauses_auto);
+        assert_eq!(table.game.move_count(), 0);
+
+        let closed = menu_input_with(true, false, || None, |_, _| false);
+        assert!(closed.consumed && closed.pauses_auto);
+        tick_klondike_automation(&mut table, &mut due, 11.0, closed.pauses_auto);
+        tick_klondike_automation(&mut table, &mut due, 11.21, false);
+        assert_eq!(table.game.move_count(), 0);
+        tick_klondike_automation(&mut table, &mut due, 11.23, false);
+        assert_eq!(table.game.move_count(), 1);
+        tick_klondike_automation(&mut table, &mut due, 11.23, false);
+        assert_eq!(table.game.move_count(), 1);
+
+        menu_input_with(true, false, || Some(edit), |_, _| false);
+        note_shown(Tool::Auto);
+        let chosen = menu_input_with(true, false, || None, |m, i| (m, i) == (edit, auto));
+        assert!(chosen.consumed && chosen.pauses_auto && chosen.tool == Some(Tool::Auto));
+        let (action, _, _, _) = crate::BTNS
+            .iter()
+            .find(|(action, _, x, w)| {
+                *action == Action::Auto
+                    && crate::button_rect(*x, *w).contains(Tool::Auto.rect().center())
+            })
+            .unwrap();
+        command(&mut table, *action, &mut confirmation);
+        tick_klondike_automation(&mut table, &mut due, 12.0, chosen.pauses_auto);
+        tick_klondike_automation(&mut table, &mut due, 30.0, false);
+        assert_eq!(table.game.move_count(), 1);
+        assert!(!table.autoplay_enabled());
+
+        menu_input_with(true, false, || Some(edit), |_, _| false);
+        let escaped = menu_input_with(false, true, || None, |_, _| false);
+        assert!(!escaped.consumed && escaped.pauses_auto);
+        assert!(!menu_input_with(false, false, || None, |_, _| false).pauses_auto);
+    }
 
     #[test]
     fn each_game_toolbar_is_contiguous() {

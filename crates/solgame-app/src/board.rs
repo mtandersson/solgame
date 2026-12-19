@@ -22,6 +22,7 @@ pub struct BoardLayout {
     gap: f32,
     columns: usize,
     top_zones: &'static [Zone],
+    compact_hidden_first: bool,
 }
 
 const KLONDIKE: &[Zone] = &[
@@ -91,6 +92,7 @@ impl BoardLayout {
         gap: 95.,
         columns: 10,
         top_zones: &[Zone::Stock],
+        compact_hidden_first: false,
     };
 
     pub const KLONDIKE: Self = Self {
@@ -103,6 +105,7 @@ impl BoardLayout {
         gap: 137.,
         columns: 7,
         top_zones: KLONDIKE,
+        compact_hidden_first: true,
     };
 
     pub const FREECELL: Self = Self {
@@ -115,6 +118,7 @@ impl BoardLayout {
         gap: 119.,
         columns: 8,
         top_zones: FREECELL,
+        compact_hidden_first: false,
     };
 
     pub const fn top_zones(self) -> &'static [Zone] {
@@ -144,19 +148,54 @@ impl BoardLayout {
         if column >= self.columns || column >= view.column_count() {
             return Vec::new();
         }
-        let steps = |face_up| if face_up { 25. } else { 13. };
         let face_up = view.face_up(column);
         let covered = face_up.len().saturating_sub(1);
-        let desired: f32 = face_up.take(covered).map(steps).sum();
-        let scale = ((self.bottom - self.row - self.card_height) / desired.max(1.)).min(1.);
+        let visible = face_up.take(covered).filter(|&up| up).count();
+        let hidden = covered - visible;
+        let last_y = self.bottom - self.card_height;
+        let room = last_y - self.row;
+        let (open_step, hidden_step) = self.overlap_steps(visible, hidden, room);
         let mut y = self.row;
         view.face_up(column)
             .map(|face_up| {
-                let rect = self.card_rect(column, y);
-                y += scale * steps(face_up);
+                // Clamp rounding drift at the usable boundary in the compact
+                // Klondike layout; pointer hit-tests use these exact rectangles.
+                let card_y = if self.compact_hidden_first {
+                    y.min(last_y)
+                } else {
+                    y
+                };
+                let rect = self.card_rect(column, card_y);
+                y += if face_up { open_step } else { hidden_step };
                 rect
             })
             .collect()
+    }
+
+    fn overlap_steps(self, visible: usize, hidden: usize, room: f32) -> (f32, f32) {
+        const OPEN: f32 = 25.;
+        const HIDDEN: f32 = 13.;
+        const HIDDEN_MIN: f32 = 4.;
+        let visible = visible as f32;
+        let hidden = hidden as f32;
+        let desired = visible * OPEN + hidden * HIDDEN;
+        if desired <= room {
+            return (OPEN, HIDDEN);
+        }
+        if !self.compact_hidden_first || hidden == 0. {
+            let scale = (room / desired.max(1.)).min(1.);
+            return (OPEN * scale, HIDDEN * scale);
+        }
+        // Keep the 25-unit face indices readable as long as possible. Each
+        // hidden card keeps a small band, except if the budget itself is
+        // smaller than those bands (not reachable in a normal Klondike deal).
+        let compact_hidden = ((room - visible * OPEN) / hidden)
+            .max(HIDDEN_MIN)
+            .min(room / hidden)
+            .min(HIDDEN);
+        let remaining = (room - hidden * compact_hidden).max(0.);
+        let compact_open = (remaining / visible.max(1.)).min(OPEN);
+        (compact_open, compact_hidden)
     }
 
     pub fn hit_tableau(self, view: &impl TableauView, point: Vec2) -> Option<(usize, usize)> {
@@ -182,6 +221,73 @@ impl BoardLayout {
 mod tests {
     use super::*;
     use macroquad::prelude::vec2;
+
+    struct Sample(&'static [bool]);
+    impl TableauView for Sample {
+        fn column_count(&self) -> usize {
+            1
+        }
+        fn face_up(&self, _: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
+            self.0.iter().copied()
+        }
+    }
+
+    #[test]
+    fn fitting_klondike_columns_preserve_nominal_spacing() {
+        let board = BoardLayout::KLONDIKE;
+        let rects = board.column(&Sample(&[false, false, true, true]), 0);
+        let ys: Vec<_> = rects.iter().map(|r| r.y).collect();
+        assert_eq!(
+            ys,
+            [board.row, board.row + 13., board.row + 26., board.row + 51.]
+        );
+    }
+
+    #[test]
+    fn dense_mixed_klondike_preserves_face_bands_before_compressing_them() {
+        let board = BoardLayout::KLONDIKE;
+        let sample = Sample(&[
+            false, false, false, false, false, false, true, true, true, true, true, true, true,
+        ]);
+        let rects = board.column(&sample, 0);
+        let hidden = rects[1].y - rects[0].y;
+        assert!((4. ..13.).contains(&hidden));
+        for pair in rects[6..].windows(2) {
+            assert!((pair[1].y - pair[0].y - 25.).abs() < 0.001);
+        }
+        assert!(rects.last().unwrap().bottom() <= board.bottom);
+        for (index, rect) in rects.iter().enumerate() {
+            assert_eq!(
+                board.hit_tableau(&sample, vec2(rect.x + 3., rect.y + 2.)),
+                Some((0, index))
+            );
+        }
+        let taller = Sample(&[
+            false, false, true, true, true, true, true, true, true, true, true,
+        ]);
+        let taller_rects = board.column(&taller, 0);
+        assert_eq!(taller_rects[1].y - taller_rects[0].y, 4.);
+        assert!((4. ..25.).contains(&(taller_rects[3].y - taller_rects[2].y)));
+        assert!(taller_rects.last().unwrap().bottom() <= board.bottom);
+    }
+
+    #[test]
+    fn dense_all_face_up_still_fits_by_compressing_all_bands_equally() {
+        let board = BoardLayout::KLONDIKE;
+        let sample = Sample(&[true; 13]);
+        let rects = board.column(&sample, 0);
+        let expected = (board.bottom - board.row - board.card_height) / 12.;
+        for pair in rects.windows(2) {
+            assert!((pair[1].y - pair[0].y - expected).abs() < 0.001);
+        }
+        let last = rects.last().unwrap();
+        assert!(last.bottom() <= board.bottom);
+        assert!((last.bottom() - board.bottom).abs() < 0.001);
+        assert_eq!(
+            board.hit_tableau(&sample, vec2(last.x + 3., last.bottom() - 0.5)),
+            Some((0, 12))
+        );
+    }
 
     #[test]
     fn separate_zone_shapes_share_geometry() {

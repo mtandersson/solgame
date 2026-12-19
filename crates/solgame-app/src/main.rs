@@ -6,7 +6,8 @@ mod victory;
 
 use appearance::Appearance;
 use art::{
-    card_back_themed, centered, face_themed, frame, pip, plate, rgb, words, BackTheme, FaceTheme,
+    card_back_themed, centered, face_band, face_themed, frame, pip, plate, rgb, words, BackTheme,
+    FaceTheme,
 };
 use macroquad::prelude::*;
 use solgame_core::{Game, Suit};
@@ -234,9 +235,14 @@ fn render(
             empty(r, Some("K"));
             outline(table, s, r, keys);
         } else {
-            for (i, (&v, r)) in cards.iter().zip(column_layout(&table.game, c)).enumerate() {
+            let rects = column_layout(&table.game, c);
+            for (i, (&v, &r)) in cards.iter().zip(&rects).enumerate() {
                 if v.face_up {
-                    face_themed(r, v.card, look.face);
+                    if let Some(next) = rects.get(i + 1) {
+                        face_band(Rect::new(r.x, r.y, r.w, next.y - r.y), v.card, look.face);
+                    } else {
+                        face_themed(r, v.card, look.face);
+                    }
                 } else {
                     card_back_themed(r, look.back);
                 }

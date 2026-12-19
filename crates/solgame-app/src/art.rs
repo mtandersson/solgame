@@ -190,6 +190,69 @@ const PIPS: [&[(i8, i8)]; 10] = [
         (1, 3),
     ],
 ];
+fn face_ink(suit: Suit, large: bool) -> Color {
+    rgb(
+        match (matches!(suit, Suit::Diamonds | Suit::Hearts), large) {
+            (true, true) => 0x89132b,
+            (false, true) => 0x111820,
+            (true, false) => 0xa22d3d,
+            (false, false) => 0x243b3d,
+        },
+    )
+}
+
+fn rank_label(rank: u8) -> &'static str {
+    match rank {
+        1 => "A",
+        2 => "2",
+        3 => "3",
+        4 => "4",
+        5 => "5",
+        6 => "6",
+        7 => "7",
+        8 => "8",
+        9 => "9",
+        10 => "10",
+        11 => "J",
+        12 => "Q",
+        _ => "K",
+    }
+}
+
+fn band_metrics(height: f32, large: bool) -> (f32, f32, f32) {
+    let font = (height * if large { 0.96 } else { 0.87 }).floor();
+    let baseline = height * 0.81;
+    let pip_radius = height * 0.26;
+    (font, baseline, pip_radius)
+}
+
+/// Render only the part of a face-up tableau card which is still exposed.
+pub fn face_band(r: Rect, card: Card, theme: FaceTheme) {
+    let large = theme == FaceTheme::LargeIndex;
+    let (font, baseline, radius) = band_metrics(r.h, large);
+    if font < 1. {
+        return;
+    }
+    plate(r, 4., rgb(if large { 0x343b3c } else { 0x9b998d }));
+    plate(
+        Rect::new(r.x + 1.2, r.y + 1.2, r.w - 2.4, r.h - 1.2),
+        2.8,
+        rgb(if large { 0xffffff } else { 0xfffbef }),
+    );
+    let ink = face_ink(card.suit, large);
+    let label = rank_label(card.rank.value());
+    let x = r.x + 6.;
+    words(label, x, r.y + baseline, font, ink);
+    let width = measure_text(label, None, font as u16, 1.).width;
+    pip(
+        card.suit,
+        x + width + radius + 3.,
+        r.y + r.h * 0.54,
+        radius,
+        ink,
+    );
+}
+
 pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
     let u = r.w.min(r.h) / 100.;
     if u <= 0. {
@@ -207,30 +270,9 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
         4.4 * u,
         rgb(if large { 0xffffff } else { 0xfffbef }),
     );
-    let ink = rgb(
-        match (matches!(c.suit, Suit::Diamonds | Suit::Hearts), large) {
-            (true, true) => 0x89132b,
-            (false, true) => 0x111820,
-            (true, false) => 0xa22d3d,
-            (false, false) => 0x243b3d,
-        },
-    );
+    let ink = face_ink(c.suit, large);
     let rank = c.rank.value();
-    let label = match rank {
-        1 => "A",
-        2 => "2",
-        3 => "3",
-        4 => "4",
-        5 => "5",
-        6 => "6",
-        7 => "7",
-        8 => "8",
-        9 => "9",
-        10 => "10",
-        11 => "J",
-        12 => "Q",
-        _ => "K",
-    };
+    let label = rank_label(rank);
     // Keep rank and suit on the same scan line for a fanned tableau.
     let index_size = if large { 32. } else { 25. } * u;
     let index_x = r.x + 5.5 * u;
@@ -296,6 +338,24 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn condensed_indices_fit_exposed_bands_at_nominal_and_narrow_scales() {
+        for count in [7, 13] {
+            let band = (175_f32 / (count - 1) as f32).min(25.);
+            for scale in [1., 0.72] {
+                for large in [false, true] {
+                    let (font, baseline, radius) = band_metrics(band, large);
+                    assert!(font * scale >= 8.);
+                    assert!(baseline < band);
+                    let center = 0.54 * band;
+                    assert!(center - radius > 0. && center + radius < band);
+                    assert!(6. + font * 2. + radius * 2. + 3. < 117.);
+                }
+            }
+        }
+        assert_eq!(rank_label(10), "10");
+    }
+
     #[test]
     fn pip_counts_are_correct() {
         for (i, pips) in PIPS.iter().enumerate() {

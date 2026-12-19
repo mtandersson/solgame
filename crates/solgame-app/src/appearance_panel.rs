@@ -73,6 +73,7 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
         FaceTheme::Classic => "Classic",
         FaceTheme::LargeIndex => "Large index",
         FaceTheme::Traditional => "Traditional",
+        FaceTheme::Illustrated => "Illustrated",
     };
     let backs = match look.back {
         BackTheme::Lattice => "Lattice",

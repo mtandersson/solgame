@@ -1067,6 +1067,7 @@ fn render(
             FaceTheme::Classic => "Classic face · F3",
             FaceTheme::LargeIndex => "Large index · F3",
             FaceTheme::Traditional => "Traditional face · F3",
+            FaceTheme::Illustrated => "Illustrated face · F3",
         },
         match look.back {
             BackTheme::Lattice => "Lattice back · F4",

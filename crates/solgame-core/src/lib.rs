@@ -162,11 +162,16 @@ pub enum KlondikeLayout {
     Whitehead,
     Easthaven,
     Yukon,
+    Russian,
 }
 
 impl KlondikeLayout {
     pub const fn has_stock(self) -> bool {
-        !matches!(self, Self::Yukon)
+        !self.is_yukon_family()
+    }
+
+    pub(crate) const fn is_yukon_family(self) -> bool {
+        matches!(self, Self::Yukon | Self::Russian)
     }
 
     pub(crate) const fn is_easthaven(self) -> bool {
@@ -239,6 +244,11 @@ impl Game {
     /// Yukon deals the entire deck into the tableau before play begins.
     pub fn yukon(seed: u64) -> Self {
         Self::deal(seed, DrawProfile::One, KlondikeLayout::Yukon)
+    }
+
+    /// Russian Solitaire shares Yukon's deal and moves exposed groups in any order.
+    pub fn russian(seed: u64) -> Self {
+        Self::deal(seed, DrawProfile::One, KlondikeLayout::Russian)
     }
 
     fn deal(seed: u64, draw_profile: DrawProfile, layout: KlondikeLayout) -> Self {

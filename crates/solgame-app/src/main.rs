@@ -1469,7 +1469,10 @@ fn render_history(
 }
 
 fn summary_row_baseline(index: usize) -> f32 {
-    257. + index as f32 * 24.
+    let top = 257.;
+    let bottom = HISTORY_CLOSE.y - 12.;
+    let pitch = ((bottom - top) / Variant::ALL.len().saturating_sub(1).max(1) as f32).min(32.);
+    top + index as f32 * pitch
 }
 
 #[test]
@@ -1755,6 +1758,7 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> b
         KlondikeLayout::Whitehead => Table::whitehead(next_seed),
         KlondikeLayout::Easthaven => Table::easthaven(next_seed),
         KlondikeLayout::Yukon => Table::yukon(next_seed),
+        KlondikeLayout::Russian => Table::russian(next_seed),
     };
     *confirm = None;
     true
@@ -1893,6 +1897,7 @@ fn launch_deal(
         CheckpointProfile::Whitehead => *table = Table::whitehead(seed),
         CheckpointProfile::Easthaven => *table = Table::easthaven(seed),
         CheckpointProfile::Yukon => *table = Table::yukon(seed),
+        CheckpointProfile::Russian => *table = Table::russian(seed),
     }
 }
 

@@ -26,6 +26,7 @@ pub enum Profile {
     Whitehead,
     Easthaven,
     Yukon,
+    Russian,
     FreeCell,
     SpiderOne,
     SpiderTwo,
@@ -57,6 +58,7 @@ impl Profile {
             Self::Whitehead => 9,
             Self::Easthaven => 10,
             Self::Yukon => 11,
+            Self::Russian => 12,
         }
     }
 
@@ -74,6 +76,7 @@ impl Profile {
             9 => Ok(Self::Whitehead),
             10 => Ok(Self::Easthaven),
             11 => Ok(Self::Yukon),
+            12 => Ok(Self::Russian),
             _ => Err(invalid("Unsupported resume profile")),
         }
     }
@@ -84,7 +87,8 @@ impl Profile {
             | Self::Thoughtful
             | Self::Whitehead
             | Self::Easthaven
-            | Self::Yukon => Game::SHUFFLE_VERSION,
+            | Self::Yukon
+            | Self::Russian => Game::SHUFFLE_VERSION,
             Self::FreeCell => freecell::Game::SHUFFLE_VERSION,
             Self::SpiderOne | Self::SpiderTwo => spider::Game::SHUFFLE_VERSION,
             Self::SpiderFour => solgame_core::engine::spider::SPIDER_4SUIT_SHUFFLE_REVISION,
@@ -284,6 +288,7 @@ impl Checkpoint {
             Profile::Whitehead => Resumed::Klondike(Game::whitehead(self.seed)),
             Profile::Easthaven => Resumed::Klondike(Game::easthaven(self.seed)),
             Profile::Yukon => Resumed::Klondike(Game::yukon(self.seed)),
+            Profile::Russian => Resumed::Klondike(Game::russian(self.seed)),
             Profile::FreeCell => Resumed::FreeCell(freecell::Game::new(self.seed)),
             Profile::SpiderOne => Resumed::Spider(SpiderGame::new(self.seed)),
             Profile::SpiderTwo => {
@@ -477,7 +482,8 @@ fn decode_action(profile: Profile, record: [u8; 4]) -> io::Result<Action> {
             | Profile::Thoughtful
             | Profile::Whitehead
             | Profile::Easthaven
-            | Profile::Yukon,
+            | Profile::Yukon
+            | Profile::Russian,
             _,
         ) if op == 1 => {
             let from = match src {
@@ -826,6 +832,30 @@ mod tests {
         checkpoint.actions = vec![Action::Klondike(Move::Draw)];
         assert!(checkpoint.replay().is_err());
         assert!(decode_action(Profile::Yukon, [0; 4]).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn russian_checkpoint_uses_distinct_tag_and_validates_the_landing_rule() -> io::Result<()> {
+        let mv = Action::Klondike(Move::Transfer {
+            from: Source::Tableau {
+                column: 2,
+                index: 5,
+            },
+            to: Destination::Tableau(6),
+        });
+        let mut checkpoint = Checkpoint::new(Profile::Russian, 8);
+        checkpoint.actions = vec![mv];
+        let bytes = checkpoint.encode()?;
+        assert_eq!(bytes[MAGIC.len() + checkpoint.attempt.key().len()], 12);
+        let (decoded, Resumed::Klondike(game)) = Checkpoint::decode(&bytes)? else {
+            panic!("Russian Solitaire resumes through the shared table");
+        };
+        assert_eq!(decoded, checkpoint);
+        assert_eq!(game.layout(), solgame_core::KlondikeLayout::Russian);
+        checkpoint.profile = Profile::Yukon;
+        assert!(checkpoint.replay().is_err());
+        assert!(decode_action(Profile::Russian, [0; 4]).is_err());
         Ok(())
     }
 

@@ -115,10 +115,15 @@ impl Table {
         Self::from_game(Game::yukon(seed))
     }
 
+    pub fn russian(seed: u64) -> Self {
+        Self::from_game(Game::russian(seed))
+    }
+
     fn profile(game: &Game) -> Profile {
         use solgame_core::KlondikeLayout;
         match game.layout() {
             KlondikeLayout::Yukon => Profile::Yukon,
+            KlondikeLayout::Russian => Profile::Russian,
             KlondikeLayout::Easthaven => Profile::Easthaven,
             KlondikeLayout::Whitehead => Profile::Whitehead,
             KlondikeLayout::Thoughtful => Profile::Thoughtful,
@@ -135,6 +140,7 @@ impl Table {
                 Profile::Whitehead => Variant::Whitehead,
                 Profile::Easthaven => Variant::Easthaven,
                 Profile::Yukon => Variant::Yukon,
+                Profile::Russian => Variant::Russian,
                 _ => unreachable!("Klondike controller profile"),
             },
             shuffle_version: Game::SHUFFLE_VERSION,

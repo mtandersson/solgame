@@ -27,6 +27,7 @@ pub fn replay_profile(deal: Deal) -> Option<Profile> {
         Variant::Whitehead => Profile::Whitehead,
         Variant::Easthaven => Profile::Easthaven,
         Variant::Yukon => Profile::Yukon,
+        Variant::Russian => Profile::Russian,
         Variant::PyramidSinglePass => Profile::PyramidSinglePass,
         Variant::GolfNonWrapping => Profile::GolfNonWrapping,
     };

@@ -12,6 +12,7 @@ pub(crate) const EASTHAVEN_OPENING_HEIGHT: u8 = 3;
 pub(crate) const EASTHAVEN_ROW_WIDTH: DealRowWidth = DealRowWidth::AllowFinalPartial;
 pub const YUKON: &str = "yukon";
 const YUKON_OPENING_UP: u8 = 5;
+pub const RUSSIAN: &str = "russian";
 pub const WHITEHEAD: &str = "whitehead";
 pub const THOUGHTFUL: &str = "thoughtful";
 
@@ -83,41 +84,56 @@ pub fn yukon() -> Arc<GameSpec> {
     )
 }
 
+/// Russian Solitaire shares the Yukon layout, with same-suit destinations.
+pub fn russian() -> Arc<GameSpec> {
+    build(
+        GameId::new(RUSSIAN),
+        "Russian Solitaire",
+        1,
+        Redeals::Limited(0),
+        KlondikeLayout::Russian,
+    )
+}
+
 impl KlondikeLayout {
     pub(crate) const fn opening_height(self, column: u8) -> u8 {
         match self {
             Self::Easthaven => EASTHAVEN_OPENING_HEIGHT,
-            Self::Yukon if column > 0 => column + YUKON_OPENING_UP,
+            Self::Yukon | Self::Russian if column > 0 => column + YUKON_OPENING_UP,
             _ => column + 1,
         }
     }
 
     pub(crate) const fn opening_face_up_tail(self) -> u8 {
         match self {
-            Self::Yukon => YUKON_OPENING_UP,
+            Self::Yukon | Self::Russian => YUKON_OPENING_UP,
             Self::Whitehead | Self::Thoughtful => u8::MAX,
             _ => 1,
         }
     }
 
     pub(crate) const fn has_waste(self) -> bool {
-        !matches!(self, Self::Easthaven | Self::Yukon)
+        !self.is_easthaven() && !self.is_yukon_family()
     }
 
     pub(crate) const fn onto(self) -> Link {
         Link {
             rank: RankStep::Descending,
-            colour: if self.is_whitehead() {
-                ColourRule::Same
-            } else {
-                ColourRule::Alternating
+            colour: match self {
+                Self::Russian => ColourRule::Any,
+                Self::Whitehead => ColourRule::Same,
+                _ => ColourRule::Alternating,
             },
-            suit: SuitRule::Any,
+            suit: if matches!(self, Self::Russian) {
+                SuitRule::Same
+            } else {
+                SuitRule::Any
+            },
         }
     }
 
     pub(crate) const fn run(self) -> Link {
-        if matches!(self, Self::Yukon) {
+        if self.is_yukon_family() {
             // The generic and native validators still require every card to be face up.
             return ANY_COLOUR_SUIT;
         }
@@ -222,13 +238,15 @@ fn build(
                 KlondikeLayout::Thoughtful | KlondikeLayout::Whitehead => {
                     DealStep::OpenStaircase(ZoneRole::Tableau)
                 }
-                KlondikeLayout::Easthaven | KlondikeLayout::Yukon => DealStep::Heights {
-                    role: ZoneRole::Tableau,
-                    heights: (0..Game::COLUMN_COUNT as u8)
-                        .map(|column| layout.opening_height(column))
-                        .collect(),
-                    face_up_tail: layout.opening_face_up_tail(),
-                },
+                KlondikeLayout::Easthaven | KlondikeLayout::Yukon | KlondikeLayout::Russian => {
+                    DealStep::Heights {
+                        role: ZoneRole::Tableau,
+                        heights: (0..Game::COLUMN_COUNT as u8)
+                            .map(|column| layout.opening_height(column))
+                            .collect(),
+                        face_up_tail: layout.opening_face_up_tail(),
+                    }
+                }
             }),
             layout.has_stock().then_some(DealStep::Rest {
                 role: ZoneRole::Stock,

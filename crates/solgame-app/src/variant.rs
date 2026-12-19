@@ -6,7 +6,9 @@ use solgame_core::{
     engine::{
         freecell::FREECELL,
         golf::GOLF_NON_WRAPPING,
-        klondike::{EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, THOUGHTFUL, WHITEHEAD, YUKON},
+        klondike::{
+            EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
+        },
         pyramid::PYRAMID,
         registry::{self, Metadata},
         spider::{SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
@@ -28,9 +30,10 @@ pub enum Variant {
     Whitehead,
     Easthaven,
     Yukon,
+    Russian,
 }
 
-pub const VARIANTS: [Variant; 12] = [
+pub const VARIANTS: [Variant; 13] = [
     Variant::DrawOne,
     Variant::DrawThree,
     Variant::FreeCell,
@@ -43,6 +46,7 @@ pub const VARIANTS: [Variant; 12] = [
     Variant::Whitehead,
     Variant::Easthaven,
     Variant::Yukon,
+    Variant::Russian,
 ];
 
 impl Variant {
@@ -60,6 +64,7 @@ impl Variant {
             Self::Whitehead => WHITEHEAD,
             Self::Easthaven => EASTHAVEN,
             Self::Yukon => YUKON,
+            Self::Russian => RUSSIAN,
         }
     }
 
@@ -89,6 +94,7 @@ impl Variant {
             Self::Whitehead => "whitehead",
             Self::Easthaven => "easthaven",
             Self::Yukon => "yukon",
+            Self::Russian => "russian",
             Self::Pyramid => "pyramid",
             Self::Golf => "golf",
         }
@@ -106,6 +112,7 @@ impl Variant {
             Self::Whitehead => Some(Profile::Whitehead),
             Self::Easthaven => Some(Profile::Easthaven),
             Self::Yukon => Some(Profile::Yukon),
+            Self::Russian => Some(Profile::Russian),
             Self::Pyramid => Some(Profile::PyramidSinglePass),
             Self::Golf => Some(Profile::GolfNonWrapping),
         }
@@ -126,6 +133,7 @@ impl Variant {
             Self::Whitehead => Native::Whitehead,
             Self::Easthaven => Native::Easthaven,
             Self::Yukon => Native::Yukon,
+            Self::Russian => Native::Russian,
         }
     }
 
@@ -133,6 +141,7 @@ impl Variant {
         use solgame_core::KlondikeLayout;
         match game.layout() {
             KlondikeLayout::Yukon => Self::Yukon,
+            KlondikeLayout::Russian => Self::Russian,
             KlondikeLayout::Easthaven => Self::Easthaven,
             KlondikeLayout::Whitehead => Self::Whitehead,
             KlondikeLayout::Thoughtful => Self::Thoughtful,
@@ -178,6 +187,7 @@ mod tests {
             ("whitehead", "Whitehead", Navigation::Piles),
             ("easthaven", "Easthaven", Navigation::Piles),
             ("yukon", "Yukon", Navigation::Piles),
+            ("russian", "Russian Solitaire", Navigation::Piles),
         ];
         assert_eq!(
             VARIANTS.map(|v| (v.registry_key(), v.title(), v.navigation())),
@@ -202,6 +212,7 @@ mod tests {
                 "whitehead",
                 "easthaven",
                 "yukon",
+                "russian",
             ]
         );
         assert_eq!(
@@ -219,6 +230,7 @@ mod tests {
                 Some(Profile::Whitehead),
                 Some(Profile::Easthaven),
                 Some(Profile::Yukon),
+                Some(Profile::Russian),
             ]
         );
         for draw in [DrawProfile::One, DrawProfile::Three] {

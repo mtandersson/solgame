@@ -98,7 +98,9 @@ or redeal and keeps its own save and history identity.
 **Yukon**, in **F10**, has no stock or waste. A face-up card can carry every
 card lying on it, even when they are out of order. Only the lead card must
 fit: one lower and the opposite colour, or a King in an empty column.
-Yukon keeps its own save and history identity.
+Yukon keeps its own save and history identity. **Russian Solitaire** shares
+that setup and group movement, but a group must land on the next higher
+card of the same suit. It has separate saves and records from Yukon.
 
 In **FreeCell**, **Q** sends the selected or focused exposed card to its
 foundation if legal. **F7** or **Auto** moves safe cards to foundations one at

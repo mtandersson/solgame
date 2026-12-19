@@ -80,3 +80,8 @@ undoable moves. There is one save slot and no automatic saving.
 Press **F10** for the game catalog. Type to filter variants, then use the arrow
 keys and Enter to choose one. Favorite markers are saved locally. Opening the
 catalog does not replace your deal; choosing another game requires confirmation.
+
+Fresh deals briefly highlight each column in sequence. Cards stay in place,
+so a click always targets the card you see. Input clears the effect; resuming
+a checkpoint shows the saved board without replaying the animation.
+Use `--reduced-motion` to skip both the opening highlight and win animation.

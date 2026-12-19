@@ -1,6 +1,7 @@
 mod appearance;
 mod art;
 mod catalog;
+mod deal_motion;
 mod freecell_table;
 mod spider_table;
 mod table;
@@ -13,6 +14,7 @@ use art::{
     FaceTheme,
 };
 use catalog::{Catalog, CatalogAction, Variant as CatalogVariant};
+use deal_motion::DealMotion;
 use freecell_table::{FreeTable, Spot as FreeSpot};
 use macroquad::prelude::*;
 use solgame_app::history::{History, Variant, Win};
@@ -142,6 +144,14 @@ fn cycle_appearance(look: &mut Appearance, index: usize) {
         eprintln!("Could not save appearance: {error}");
     }
 }
+fn draw_deal_accent(motion: DealMotion, column: usize, card: Rect) {
+    if let Some((rect, opacity)) = motion.accent(column, card) {
+        let mut color = rgb(0xf0cd91);
+        color.a = opacity;
+        plate(rect, 1.5, color);
+    }
+}
+
 fn tableau_card(
     card: solgame_core::Card,
     face_up: bool,
@@ -201,6 +211,7 @@ fn render_free(
     confirm: Option<Action>,
     switching: bool,
     look: Appearance,
+    motion: DealMotion,
 ) {
     shell(look, "FreeCell");
     mode_button();
@@ -264,6 +275,9 @@ fn render_free(
             empty(rect, None);
             free_outline(table, FreeSpot(zone, 0), rect, keys);
         }
+        if let Some(&first) = rects.first() {
+            draw_deal_accent(motion, col, first);
+        }
         for (i, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
             tableau_card(card, true, rect, rects.get(i + 1), look);
             free_outline(table, FreeSpot(zone, i), rect, keys);
@@ -287,7 +301,7 @@ fn render_free(
     );
     words("Tab/arrows: navigate    Enter: move    U: undo    R: replay    N: new    F2/F3/F4: appearance    F9: change game",30.,674.,17.,rgb(0xc3d4c2));
 }
-fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Action>) {
+fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Action>) -> bool {
     if action == Action::Undo {
         *confirm = None;
         table.undo();
@@ -300,10 +314,12 @@ fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Acti
             };
             *table = FreeTable::new(seed);
             *confirm = None;
+            return true;
         } else {
             *confirm = Some(action);
         }
     }
+    false
 }
 
 const SPIDER_LAYOUT: solgame_app::board::BoardLayout = solgame_app::board::BoardLayout::SPIDER;
@@ -332,6 +348,7 @@ fn render_spider(
     confirm: Option<Action>,
     switching: bool,
     look: Appearance,
+    motion: DealMotion,
 ) {
     shell(look, "Spider");
     mode_button();
@@ -399,6 +416,9 @@ fn render_spider(
             empty(rect, None);
             spider_outline(table, SpiderSpot(zone, 0), rect, keys);
         }
+        if let Some(&first) = rects.first() {
+            draw_deal_accent(motion, col, first);
+        }
         for (i, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
             tableau_card(
                 Card {
@@ -431,7 +451,7 @@ fn render_spider(
     );
     words("Tab/arrows: navigate    Enter: move    U: undo    R: replay    N: new    F2/F3/F4: appearance    F9: change game",30.,674.,17.,rgb(0xc3d4c2));
 }
-fn spider_command(table: &mut SpiderTable, action: Action, confirm: &mut Option<Action>) {
+fn spider_command(table: &mut SpiderTable, action: Action, confirm: &mut Option<Action>) -> bool {
     if action == Action::Undo {
         *confirm = None;
         table.undo();
@@ -444,10 +464,12 @@ fn spider_command(table: &mut SpiderTable, action: Action, confirm: &mut Option<
             };
             *table = SpiderTable::new(seed);
             *confirm = None;
+            return true;
         } else {
             *confirm = Some(action);
         }
     }
+    false
 }
 
 fn shell(look: Appearance, title: &str) {
@@ -464,6 +486,7 @@ fn render(
     mouse: Vec2,
     look: Appearance,
     victory: &Victory,
+    motion: DealMotion,
 ) {
     shell(look, "Klondike");
     mode_button();
@@ -585,6 +608,9 @@ fn render(
             outline(table, s, r, keys);
         } else {
             let rects = column_layout(&table.game, c);
+            if let Some(&first) = rects.first() {
+                draw_deal_accent(motion, c, first);
+            }
             for (i, (&v, &r)) in cards.iter().zip(&rects).enumerate() {
                 tableau_card(v.card, v.face_up, r, rects.get(i + 1), look);
                 outline(table, Spot::Column(c, i), r, keys);
@@ -736,26 +762,26 @@ fn checkpoint_message(message: &str) {
     words(message, 30., 651., 21., rgb(0xf0cd91));
 }
 
-fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) {
+fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> bool {
     if action == Action::Finish {
         *confirm = None;
         table.toggle_finish();
-        return;
+        return false;
     }
     table.stop_finish();
     if action == Action::Auto {
         *confirm = None;
         table.toggle_autoplay();
-        return;
+        return false;
     }
     if action == Action::Undo {
         *confirm = None;
         table.undo();
-        return;
+        return false;
     }
     if *confirm != Some(action) {
         *confirm = Some(action);
-        return;
+        return false;
     }
     let seed = table.game.seed();
     let mut profile = table.game.draw_profile();
@@ -774,6 +800,7 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) {
         profile,
     );
     *confirm = None;
+    true
 }
 /// At most one game action per keyboard frame, including simultaneous presses.
 fn play_keys(table: &mut Table, pressed: impl Fn(KeyCode) -> bool, shift: bool) -> bool {
@@ -921,6 +948,8 @@ async fn main() {
     let mut free_down = None::<(FreeSpot, Vec2)>;
     let reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
     let mut victory = Victory::default();
+    let mut deal_motion = DealMotion::default();
+    deal_motion.begin(reduced_motion);
     let mut keys = false;
     let history = History::for_user();
     let checkpoint_store = Store::for_user();
@@ -942,6 +971,12 @@ async fn main() {
         )));
         let (mx, my) = mouse_position();
         let mouse = vec2(mx, my) / scale - off;
+        let interrupted = !get_keys_pressed().is_empty()
+            || [MouseButton::Left, MouseButton::Middle, MouseButton::Right]
+                .into_iter()
+                .any(|button| is_mouse_button_pressed(button) || is_mouse_button_released(button))
+            || mouse_wheel() != (0., 0.);
+        deal_motion.advance(get_frame_time(), interrupted);
         let checkpoint_key = if is_key_pressed(KeyCode::F11) {
             Some(CheckpointCommand::Save)
         } else if is_key_pressed(KeyCode::F12) {
@@ -1017,6 +1052,7 @@ async fn main() {
                                     }
                                 }
                                 victory = Victory::default();
+                                deal_motion = DealMotion::default();
                                 history_save_failed = false;
                             }
                         }
@@ -1036,11 +1072,19 @@ async fn main() {
                 }
             }
             if let Some(active) = &spider {
-                render_spider(active, keys, confirm, false, look);
+                render_spider(active, keys, confirm, false, look, DealMotion::default());
             } else if let Some(active) = &free {
-                render_free(active, keys, confirm, false, look);
+                render_free(active, keys, confirm, false, look, DealMotion::default());
             } else {
-                render(&table, keys, confirm, mouse, look, &victory);
+                render(
+                    &table,
+                    keys,
+                    confirm,
+                    mouse,
+                    look,
+                    &victory,
+                    DealMotion::default(),
+                );
             }
             if let Some(request) = pending_checkpoint {
                 checkpoint_message(request.prompt());
@@ -1065,6 +1109,7 @@ async fn main() {
                 CatalogAction::KeepOpen => {}
                 CatalogAction::Replace(variant) => {
                     replace_catalog_deal(&mut table, &mut free, &mut spider, variant);
+                    deal_motion.begin(reduced_motion);
                     confirm = None;
                     victory = Victory::default();
                     history_save_failed = false;
@@ -1073,11 +1118,11 @@ async fn main() {
                 }
             }
             if let Some(spider) = &spider {
-                render_spider(spider, keys, confirm, false, look);
+                render_spider(spider, keys, confirm, false, look, deal_motion);
             } else if let Some(free) = &free {
-                render_free(free, keys, confirm, false, look);
+                render_free(free, keys, confirm, false, look, deal_motion);
             } else {
-                render(&table, keys, confirm, mouse, look, &victory);
+                render(&table, keys, confirm, mouse, look, &victory, deal_motion);
             }
             if let Some(picker) = &catalog {
                 picker.draw();
@@ -1105,11 +1150,19 @@ async fn main() {
             free_down = None;
             spider_down = None;
             if let Some(spider) = &spider {
-                render_spider(spider, keys, confirm, false, look);
+                render_spider(spider, keys, confirm, false, look, DealMotion::default());
             } else if let Some(free) = &free {
-                render_free(free, keys, confirm, false, look);
+                render_free(free, keys, confirm, false, look, DealMotion::default());
             } else {
-                render(&table, keys, confirm, mouse, look, &victory);
+                render(
+                    &table,
+                    keys,
+                    confirm,
+                    mouse,
+                    look,
+                    &victory,
+                    DealMotion::default(),
+                );
             }
             while get_char_pressed().is_some() {}
             let picker = Catalog::new(mode);
@@ -1139,6 +1192,7 @@ async fn main() {
                 victory = Victory::default();
                 history_save_failed = false;
                 switching = false;
+                deal_motion.begin(reduced_motion);
                 next_frame().await;
                 continue;
             }
@@ -1149,11 +1203,26 @@ async fn main() {
                 switching = false;
             }
             if let Some(spider) = &spider {
-                render_spider(spider, keys, confirm, switching, look);
+                render_spider(
+                    spider,
+                    keys,
+                    confirm,
+                    switching,
+                    look,
+                    DealMotion::default(),
+                );
             } else if let Some(free) = &free {
-                render_free(free, keys, confirm, switching, look);
+                render_free(free, keys, confirm, switching, look, DealMotion::default());
             } else {
-                render(&table, keys, confirm, mouse, look, &victory);
+                render(
+                    &table,
+                    keys,
+                    confirm,
+                    mouse,
+                    look,
+                    &victory,
+                    DealMotion::default(),
+                );
                 if switching {
                     draw_rectangle(0., 626., W, 39., rgb(0x15382f));
                     words(
@@ -1192,7 +1261,9 @@ async fn main() {
                 free.cancel();
                 free_down = None;
             } else if let Some(action) = action {
-                free_command(free, action, &mut confirm);
+                if free_command(free, action, &mut confirm) {
+                    deal_motion.begin(reduced_motion);
+                }
                 free_down = None;
             } else if is_mouse_button_pressed(MouseButton::Left) {
                 keys = false;
@@ -1200,7 +1271,9 @@ async fn main() {
                     !matches!(a, Action::Auto | Action::Finish)
                         && button_rect(*x, *w).contains(mouse)
                 }) {
-                    free_command(free, *action, &mut confirm);
+                    if free_command(free, *action, &mut confirm) {
+                        deal_motion.begin(reduced_motion);
+                    }
                 } else if confirm.is_none() {
                     free_down = free_hit(free, mouse).map(|spot| (spot, mouse));
                 }
@@ -1234,7 +1307,7 @@ async fn main() {
                     }
                 }
             }
-            render_free(free, keys, confirm, false, look);
+            render_free(free, keys, confirm, false, look, deal_motion);
             if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
@@ -1265,7 +1338,9 @@ async fn main() {
                 spider.cancel();
                 spider_down = None;
             } else if let Some(action) = action {
-                spider_command(spider, action, &mut confirm);
+                if spider_command(spider, action, &mut confirm) {
+                    deal_motion.begin(reduced_motion);
+                }
                 spider_down = None;
             } else if is_mouse_button_pressed(MouseButton::Left) {
                 keys = false;
@@ -1273,7 +1348,9 @@ async fn main() {
                     !matches!(a, Action::Auto | Action::Finish)
                         && button_rect(*x, *w).contains(mouse)
                 }) {
-                    spider_command(spider, *action, &mut confirm);
+                    if spider_command(spider, *action, &mut confirm) {
+                        deal_motion.begin(reduced_motion);
+                    }
                 } else if confirm.is_none() {
                     spider_down = spider_hit(spider, mouse).map(|spot| (spot, mouse));
                 }
@@ -1307,7 +1384,7 @@ async fn main() {
                     }
                 }
             }
-            render_spider(spider, keys, confirm, false, look);
+            render_spider(spider, keys, confirm, false, look, deal_motion);
             if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
@@ -1321,7 +1398,15 @@ async fn main() {
                 next_auto = get_time() + 0.22;
             } else {
                 victory.update(table.game.is_won(), reduced_motion, false, get_frame_time());
-                render(&table, keys, confirm, mouse, look, &victory);
+                render(
+                    &table,
+                    keys,
+                    confirm,
+                    mouse,
+                    look,
+                    &victory,
+                    DealMotion::default(),
+                );
                 if let Some(recent) = &recent {
                     render_history(recent);
                 }
@@ -1338,7 +1423,15 @@ async fn main() {
             if let Err(error) = &loaded {
                 eprintln!("Could not read local game history: {error}");
             }
-            render(&table, keys, confirm, mouse, look, &victory);
+            render(
+                &table,
+                keys,
+                confirm,
+                mouse,
+                look,
+                &victory,
+                DealMotion::default(),
+            );
             render_history(&loaded);
             recent = Some(loaded);
             next_frame().await;
@@ -1374,7 +1467,7 @@ async fn main() {
             || is_key_pressed(KeyCode::N)
             || is_key_pressed(KeyCode::F6)
         {
-            command(
+            if command(
                 &mut table,
                 if is_key_pressed(KeyCode::R) {
                     Action::Restart
@@ -1384,7 +1477,9 @@ async fn main() {
                     Action::New
                 },
                 &mut confirm,
-            );
+            ) {
+                deal_motion.begin(reduced_motion);
+            }
             keyboard_handled = true;
         } else if board_enabled(confirm, celebration_active)
             && play_keys(
@@ -1409,10 +1504,11 @@ async fn main() {
                 .chain(std::iter::once(&RULES_BUTTON))
                 .find(|(_, _, x, w)| button_rect(*x, *w).contains(mouse))
             {
-                if board_enabled(confirm, celebration_active)
-                    || !matches!(a, Action::Auto | Action::Finish)
+                if (board_enabled(confirm, celebration_active)
+                    || !matches!(a, Action::Auto | Action::Finish))
+                    && command(&mut table, *a, &mut confirm)
                 {
-                    command(&mut table, *a, &mut confirm);
+                    deal_motion.begin(reduced_motion);
                 }
                 down = None;
             } else if board_enabled(confirm, celebration_active) {
@@ -1469,7 +1565,7 @@ async fn main() {
             }
         }
         victory.update(table.game.is_won(), reduced_motion, skip, get_frame_time());
-        render(&table, keys, confirm, mouse, look, &victory);
+        render(&table, keys, confirm, mouse, look, &victory, deal_motion);
         if let Some(status) = checkpoint_status {
             checkpoint_message(status);
         }

@@ -138,7 +138,6 @@ impl Flights {
         (0.0..1.0).contains(&t).then_some(t as f32)
     }
 
-    #[cfg(test)]
     pub fn active(&self) -> bool {
         !self.flying.is_empty()
     }

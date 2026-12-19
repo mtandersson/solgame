@@ -66,6 +66,7 @@ pub fn pyramid() -> Arc<GameSpec> {
             to: ZoneRole::Discard,
         }),
         flip_exposed: false,
+        refill: None,
         win: WinRule::ZonesEmpty(ZoneRole::Pyramid),
     };
     spec.validate().expect("built-in spec is valid");

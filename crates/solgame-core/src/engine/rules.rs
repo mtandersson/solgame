@@ -281,6 +281,9 @@ impl RuleGame {
         let fits = match self.zone(to).last() {
             None => match rule.empty {
                 EmptyAccepts::Rank(r) => base.rank == r,
+                EmptyAccepts::FoundationBase => {
+                    self.foundation_base().is_some_and(|r| base.rank == r)
+                }
                 EmptyAccepts::Any => true,
                 EmptyAccepts::None => false,
             },
@@ -290,6 +293,37 @@ impl RuleGame {
             Ok(())
         } else {
             Err(IllegalMove::DoesNotFit)
+        }
+    }
+
+    /// The rank every foundation starts on: that of the first foundation's bottom card.
+    fn foundation_base(&self) -> Option<Rank> {
+        let first = self.spec.first_of(ZoneRole::Foundation)?;
+        self.zone(first).first().map(|c| c.card.rank)
+    }
+
+    /// Fill each empty target zone from the first nonempty source zone.
+    fn refill(&mut self, events: &mut Events) {
+        let Some(rule) = self.spec.refill else {
+            return;
+        };
+        for to in self.spec.zones_of(rule.to) {
+            if !self.state.zones[to.index()].is_empty() {
+                continue;
+            }
+            let Some(from) = self
+                .spec
+                .zones_of(rule.from)
+                .into_iter()
+                .find(|&z| !self.state.zones[z.index()].is_empty())
+            else {
+                return;
+            };
+            let mut card = self.state.zones[from.index()].pop().expect("nonempty");
+            card.face_up = true;
+            self.state.zones[to.index()].push(card);
+            events.push(Event::CardsMoved { from, to, count: 1 });
+            self.flip_top(from, events);
         }
     }
 
@@ -528,6 +562,7 @@ impl Game for RuleGame {
             }
         }
         self.settle(&mut events);
+        self.refill(&mut events);
 
         self.history.push(before);
         if self.is_won() {

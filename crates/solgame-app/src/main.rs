@@ -403,8 +403,23 @@ fn render_free(
         }
         free_outline(table, FreeSpot(zone, 0), r, keys);
     }
-    words("FREE CELLS", FREE_LAYOUT.card_rect(0, 0.).x, 263., 17., rgb(0xc3d4c2));
-    words("FOUNDATIONS", FREE_LAYOUT.slot(Zone::Foundation(Suit::Clubs)).expect("FreeCell foundation").x, 263., 17., rgb(0xc3d4c2));
+    words(
+        "FREE CELLS",
+        FREE_LAYOUT.card_rect(0, 0.).x,
+        263.,
+        17.,
+        rgb(0xc3d4c2),
+    );
+    words(
+        "FOUNDATIONS",
+        FREE_LAYOUT
+            .slot(Zone::Foundation(Suit::Clubs))
+            .expect("FreeCell foundation")
+            .x,
+        263.,
+        17.,
+        rgb(0xc3d4c2),
+    );
     for (col, cards) in table.game.columns().iter().enumerate() {
         let zone = Zone::Column(col);
         let rects = FREE_LAYOUT.column(&table.game, col);
@@ -423,7 +438,13 @@ fn render_free(
             free_outline(table, FreeSpot(zone, i), rect, keys);
         }
     }
-    draw_rectangle(viewport::visible().x, 626., viewport::visible().w, H - 626., rgb(0x15382f));
+    draw_rectangle(
+        viewport::visible().x,
+        626.,
+        viewport::visible().w,
+        H - 626.,
+        rgb(0x15382f),
+    );
     words(
         if switching {
             "Start a new Spider deal? Press F9 again or Esc to cancel."
@@ -551,7 +572,13 @@ fn render_spider(
             spider_outline(table, SpiderSpot(zone, i), rect, keys);
         }
     }
-    draw_rectangle(viewport::visible().x, 626., viewport::visible().w, H - 626., rgb(0x15382f));
+    draw_rectangle(
+        viewport::visible().x,
+        626.,
+        viewport::visible().w,
+        H - 626.,
+        rgb(0x15382f),
+    );
     words(
         if switching {
             "Start a new Klondike deal? Press F9 again or Esc to cancel."
@@ -754,7 +781,13 @@ fn render(
             face_themed(r, c, look.face);
         }
     }
-    draw_rectangle(viewport::visible().x, 626., viewport::visible().w, H - 626., rgb(0x15382f));
+    draw_rectangle(
+        viewport::visible().x,
+        626.,
+        viewport::visible().w,
+        H - 626.,
+        rgb(0x15382f),
+    );
     let progress;
     let msg = if confirm == Some(Action::Rules) {
         match table.game.draw_profile() {
@@ -857,7 +890,13 @@ fn render_golf(
             }
         }
     }
-    draw_rectangle(viewport::visible().x, 626., viewport::visible().w, H - 626., rgb(0x15382f));
+    draw_rectangle(
+        viewport::visible().x,
+        626.,
+        viewport::visible().w,
+        H - 626.,
+        rgb(0x15382f),
+    );
     words(
         if confirm.is_some() {
             "Repeat the command to confirm or Esc to cancel."
@@ -941,7 +980,13 @@ fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, lo
     }
     render_pyramid_pile_label(pyramid_board::STOCK_RECT, "Stock", view.stock_count);
     render_pyramid_pile_label(pyramid_board::WASTE_RECT, "Waste", view.waste_count);
-    draw_rectangle(viewport::visible().x, 626., viewport::visible().w, H - 626., rgb(0x15382f));
+    draw_rectangle(
+        viewport::visible().x,
+        626.,
+        viewport::visible().w,
+        H - 626.,
+        rgb(0x15382f),
+    );
     words(
         if confirm.is_some() {
             "Repeat the command to confirm or Esc to cancel."
@@ -1325,7 +1370,13 @@ fn save_win(history: &std::io::Result<History>, win: Win) -> bool {
 }
 
 fn checkpoint_message(message: &str) {
-    draw_rectangle(viewport::visible().x, 626., viewport::visible().w, 39., rgb(0x15382f));
+    draw_rectangle(
+        viewport::visible().x,
+        626.,
+        viewport::visible().w,
+        39.,
+        rgb(0x15382f),
+    );
     words(message, 30., 651., 21., rgb(0xf0cd91));
 }
 
@@ -2500,7 +2551,13 @@ async fn main() {
                     DealMotion::default(),
                 );
                 if switching {
-                    draw_rectangle(viewport::visible().x, 626., viewport::visible().w, 39., rgb(0x15382f));
+                    draw_rectangle(
+                        viewport::visible().x,
+                        626.,
+                        viewport::visible().w,
+                        39.,
+                        rgb(0x15382f),
+                    );
                     words(
                         "Start a new FreeCell deal? Press F9 again or Esc to cancel.",
                         30.,
@@ -2872,7 +2929,13 @@ async fn main() {
             checkpoint_message(status);
         }
         if history_save_failed && table.game.is_won() && confirm.is_none() && !victory.active() {
-            draw_rectangle(viewport::visible().x, 626., viewport::visible().w, 39., rgb(0x15382f));
+            draw_rectangle(
+                viewport::visible().x,
+                626.,
+                viewport::visible().w,
+                39.,
+                rgb(0x15382f),
+            );
             words(
                 "You won! Could not save local history. Your deal is unchanged.",
                 30.,

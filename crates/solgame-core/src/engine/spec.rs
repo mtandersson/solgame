@@ -74,6 +74,8 @@ pub struct ZoneSpec {
     pub grid: (u8, u8),
     /// If set, only cards of this suit may be placed here (fixed-suit foundations).
     pub fixed_suit: Option<Suit>,
+    /// Most cards the zone can hold (a free cell holds one).
+    pub capacity: Option<u8>,
 }
 
 impl ZoneSpec {
@@ -84,7 +86,12 @@ impl ZoneSpec {
             layout,
             grid,
             fixed_suit: None,
+            capacity: None,
         }
+    }
+    pub fn capacity(mut self, capacity: u8) -> Self {
+        self.capacity = Some(capacity);
+        self
     }
     pub fn fixed_suit(mut self, suit: Suit) -> Self {
         self.fixed_suit = Some(suit);
@@ -155,6 +162,8 @@ pub enum EmptyAccepts {
 pub enum MaxRun {
     One,
     Unlimited,
+    /// (empty cells + 1) << (other empty zones of the destination's role).
+    FreeCells,
 }
 
 /// Moves from any zone of role `from` to any zone of role `to`.
@@ -187,6 +196,8 @@ pub struct StockPolicy {
 pub enum DealStep {
     /// Zone `i` of the role gets `i + 1` cards, dealt row by row, last one face up.
     Staircase(ZoneRole),
+    /// Deck order, one card at a time to each zone of the role in turn, until the deck is empty.
+    RoundRobin { role: ZoneRole, face_up: bool },
     /// All remaining cards, in deck order, to the first zone of the role.
     Rest { role: ZoneRole, face_up: bool },
 }
@@ -278,7 +289,9 @@ impl GameSpec {
         }
         for step in &self.deal {
             let role = match step {
-                DealStep::Staircase(r) | DealStep::Rest { role: r, .. } => *r,
+                DealStep::Staircase(r)
+                | DealStep::RoundRobin { role: r, .. }
+                | DealStep::Rest { role: r, .. } => *r,
             };
             if self.first_of(role).is_none() {
                 return err("deal step names a role with no zone");

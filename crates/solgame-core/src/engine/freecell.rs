@@ -1,0 +1,105 @@
+//! FreeCell as data. Equivalent to the legacy [`crate::freecell`] engine, except
+//! that the pointless cell-to-cell move is not offered.
+
+use std::sync::Arc;
+
+use super::spec::*;
+use crate::{Rank, Suit};
+
+pub const FREECELL: &str = "freecell";
+
+pub fn freecell() -> Arc<GameSpec> {
+    let mut zones = Vec::new();
+    for i in 0..4u8 {
+        zones.push(
+            ZoneSpec::new(
+                format!("cell{}", i + 1),
+                ZoneRole::Cell,
+                Layout::Pile,
+                (i, 0),
+            )
+            .capacity(1),
+        );
+    }
+    for (i, suit) in Suit::ALL.into_iter().enumerate() {
+        zones.push(
+            ZoneSpec::new(
+                format!("foundation{}", i + 1),
+                ZoneRole::Foundation,
+                Layout::Pile,
+                (4 + i as u8, 0),
+            )
+            .fixed_suit(suit),
+        );
+    }
+    for i in 0..8u8 {
+        zones.push(ZoneSpec::new(
+            format!("tableau{}", i + 1),
+            ZoneRole::Tableau,
+            Layout::FanDown,
+            (i, 1),
+        ));
+    }
+    let any = Link {
+        rank: RankStep::Any,
+        colour: ColourRule::Any,
+        suit: SuitRule::Any,
+    };
+    let build_down = Link {
+        rank: RankStep::Descending,
+        colour: ColourRule::Alternating,
+        suit: SuitRule::Any,
+    };
+    let build_up = Link {
+        rank: RankStep::Ascending,
+        colour: ColourRule::Any,
+        suit: SuitRule::Same,
+    };
+    let to_tableau = |from, max_run| MoveRule {
+        from,
+        to: ZoneRole::Tableau,
+        max_run,
+        run: build_down,
+        onto: build_down,
+        empty: EmptyAccepts::Any,
+    };
+    let to_foundation = |from| MoveRule {
+        from,
+        to: ZoneRole::Foundation,
+        max_run: MaxRun::One,
+        run: any,
+        onto: build_up,
+        empty: EmptyAccepts::Rank(Rank::Ace),
+    };
+    let spec = GameSpec {
+        id: GameId::new(FREECELL),
+        title: "FreeCell".into(),
+        rules_revision: 1,
+        shuffle_revision: 1,
+        decks: 1,
+        zones,
+        deal: vec![DealStep::RoundRobin {
+            role: ZoneRole::Tableau,
+            face_up: true,
+        }],
+        rules: vec![
+            to_tableau(ZoneRole::Tableau, MaxRun::FreeCells),
+            to_tableau(ZoneRole::Cell, MaxRun::One),
+            MoveRule {
+                from: ZoneRole::Tableau,
+                to: ZoneRole::Cell,
+                max_run: MaxRun::One,
+                run: any,
+                onto: any,
+                empty: EmptyAccepts::Any,
+            },
+            to_foundation(ZoneRole::Tableau),
+            to_foundation(ZoneRole::Cell),
+        ],
+        stock: None,
+        flip_exposed: false,
+        win: WinRule::AllCardsIn(ZoneRole::Foundation),
+    };
+    spec.validate().expect("built-in spec is valid");
+    Arc::new(spec)
+}

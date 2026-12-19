@@ -109,7 +109,12 @@ impl RuleGame {
         let rule = self
             .rule_for(from_role, to_role)
             .ok_or(IllegalMove::NoRule)?;
-        if rule.max_run == MaxRun::One && count != 1 {
+        let cap = match rule.max_run {
+            MaxRun::One => 1,
+            MaxRun::Unlimited => usize::MAX,
+            MaxRun::FreeCells => self.free_cell_capacity(to),
+        };
+        if count > cap {
             return Err(IllegalMove::RunTooLong);
         }
         if !run.windows(2).all(|p| rule.run.holds(p[1].card, p[0].card)) {
@@ -120,6 +125,10 @@ impl RuleGame {
             if base.suit != suit {
                 return Err(IllegalMove::DoesNotFit);
             }
+        }
+        let room = self.spec.zones[to.index()].capacity;
+        if room.is_some_and(|c| self.zone(to).len() + count > c as usize) {
+            return Err(IllegalMove::DoesNotFit);
         }
         let fits = match self.zone(to).last() {
             None => match rule.empty {
@@ -134,6 +143,25 @@ impl RuleGame {
         } else {
             Err(IllegalMove::DoesNotFit)
         }
+    }
+
+    /// Longest run movable to `target` with the empty cells and spare empty zones of its role.
+    fn free_cell_capacity(&self, target: ZoneId) -> usize {
+        let empty = |id: ZoneId| self.zone(id).is_empty();
+        let cells = self
+            .spec
+            .zones_of(ZoneRole::Cell)
+            .into_iter()
+            .filter(|&c| empty(c))
+            .count();
+        let role = self.spec.zones[target.index()].role;
+        let spare = self
+            .spec
+            .zones_of(role)
+            .into_iter()
+            .filter(|&z| z != target && empty(z))
+            .count();
+        (cells + 1) << spare.min(32)
     }
 
     fn is_won(&self) -> bool {
@@ -318,6 +346,12 @@ fn deal(spec: &GameSpec, seed: u64) -> Vec<Vec<CardState>> {
                             face_up: row == col,
                         });
                     }
+                }
+            }
+            DealStep::RoundRobin { role, face_up } => {
+                let ids = spec.zones_of(role);
+                for (i, card) in deck.drain(..).rev().enumerate() {
+                    zones[ids[i % ids.len()].index()].push(CardState { card, face_up });
                 }
             }
             DealStep::Rest { role, face_up } => {

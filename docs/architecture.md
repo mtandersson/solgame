@@ -112,7 +112,8 @@ solgame-tools     CLI: validate specs, run solver/random-playout smoke tests, pr
 ## Progress
 
 - Shared types (`Game` trait, `Action`, `Event`, `View`, `GameId`/`DealId`), the declarative spec vocabulary and the generic `RuleGame` interpreter live in `solgame_core::engine`. Klondike (draw 1 and 3) is ported as `engine::klondike::klondike(draw)` and verified against the legacy engine by deal, per-position legality, state and undo equivalence tests plus the seed-5 replay (`crates/solgame-core/tests/generic_klondike.rs`). The app still uses the legacy engines.
-- Next: port FreeCell, Spider and Pyramid specs (new predicates as needed), then generic save format and renderer.
+- FreeCell is ported too (`engine::freecell::freecell()`, adds cell capacity, `MaxRun::FreeCells`, `DealStep::RoundRobin`), verified by random-playout equivalence tests.
+- Next: port Spider and Pyramid specs (new predicates as needed), then generic save format and renderer.
 
 ## Order of work
 

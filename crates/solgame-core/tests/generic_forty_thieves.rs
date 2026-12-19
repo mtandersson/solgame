@@ -270,3 +270,15 @@ fn painted_steps_opening_and_replay() {
         |a, b| a.rank.value() + 1 == b.rank.value() && a.suit.is_red() == b.suit.is_red(),
     );
 }
+
+#[test]
+fn tidal_ring_opening_and_replay() {
+    check_table(
+        "tidal-ring",
+        [5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+        5,
+        1,
+        1,
+        |a, b| a.rank.value() % 13 + 1 == b.rank.value(),
+    );
+}

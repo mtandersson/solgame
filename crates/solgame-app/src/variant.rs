@@ -80,6 +80,12 @@ impl Variant {
         }
     }
 
+    pub fn spec(self) -> &'static solgame_core::engine::GameSpec {
+        registry::lookup_str(self.registry_key())
+            .expect("every native variant has a built-in registry entry")
+            .spec()
+    }
+
     pub fn metadata(self) -> &'static Metadata {
         registry::lookup_str(self.registry_key())
             .expect("every native variant has a built-in registry entry")

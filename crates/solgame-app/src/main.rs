@@ -1757,6 +1757,11 @@ fn render_pyramid(
     }
     render_pyramid_pile_label(pyramid_board::STOCK_RECT, "Stock", view.stock_count);
     render_pyramid_pile_label(pyramid_board::WASTE_RECT, "Waste", view.waste_count);
+    if view.removed_count > 0 {
+        let rect = pyramid_board::REMOVED_RECT;
+        card_back_themed(rect, look.back);
+        render_pyramid_pile_label(rect, "Removed", view.removed_count);
+    }
     chrome::message(if confirm.is_some() {
         "Repeat the command to confirm or Esc to cancel."
     } else if active.is_stuck() {
@@ -2185,7 +2190,7 @@ fn abandoned_on_replacement(
     record
 }
 
-fn save_win(history: &std::io::Result<History>, win: Win) -> bool {
+fn save_win(history: &std::io::Result<History>, win: Win, reduced_motion: bool) -> bool {
     let before = history
         .as_ref()
         .ok()
@@ -2200,6 +2205,7 @@ fn save_win(history: &std::io::Result<History>, win: Win) -> bool {
     if let Err(error) = saved {
         eprintln!("Could not save local game history: {error}");
     }
+    win_dialog::set_celebrating(!reduced_motion);
     win_dialog::open(win, before, ok, recorded);
     ok
 }
@@ -3066,6 +3072,7 @@ async fn main() {
     let mut free_auto_click = false;
     let cli_reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
     let mut reduced_motion = cli_reduced_motion;
+    let mut cascade = victory::PileCascade::default();
     let mut victory = Victory::default();
     let mut free_victory = FreeVictory::default();
     let mut deal_motion = DealMotion::default();
@@ -3197,8 +3204,72 @@ async fn main() {
             hints.clear();
         }
         let raw_press = is_mouse_button_pressed(MouseButton::Left);
-        if free_celebrating && (raw_press || is_key_pressed(KeyCode::Escape)) {
-            free_victory.dismiss();
+        // A win owns input through the whole cascade and dialog. In particular,
+        // the click that skips a cascade cannot also activate New game.
+        if win_dialog::pending() {
+            let skip = raw_press || is_key_pressed(KeyCode::Escape);
+            let busy = victory_busy || cascade.active();
+            win_dialog::set_celebrating(busy);
+            if busy {
+                let dt = get_frame_time();
+                if victory.active() {
+                    victory.update(true, reduced_motion, skip, dt);
+                }
+                if free_celebrating {
+                    if skip {
+                        free_victory.dismiss();
+                    } else {
+                        card_flight::with(|f| f.begin(get_time(), !reduced_motion));
+                        free_victory.update(
+                            true,
+                            true,
+                            card_flight::with(|f| f.active()),
+                            reduced_motion,
+                            dt,
+                        );
+                    }
+                }
+                cascade.advance(dt, skip || reduced_motion);
+            } else {
+                win_dialog::input(mouse, raw_press);
+            }
+            if let Some(active) = &table.forty {
+                render_generic(active, keys, confirm, look);
+            } else if let Some(active) = &golf {
+                render_golf(active, keys, confirm, look, deal_motion);
+            } else if let Some(active) = &pyramid {
+                render_pyramid(active, keys, confirm, look, deal_motion);
+            } else if let Some(active) = &spider {
+                render_spider(active, keys, confirm, false, look, DealMotion::default());
+            } else if let Some(active) = &free {
+                render_free(
+                    active,
+                    keys,
+                    confirm,
+                    false,
+                    look,
+                    DealMotion::default(),
+                    &free_victory.cascade,
+                );
+            } else {
+                render(
+                    &table,
+                    keys,
+                    confirm,
+                    mouse,
+                    look,
+                    &victory,
+                    DealMotion::default(),
+                );
+            }
+            if free_celebrating {
+                draw_flights(look.face);
+            }
+            for (card, r) in cascade.cards() {
+                face_themed(r, card, look.face);
+            }
+            present().await;
+            continue;
         }
         let raw_hold = is_mouse_button_down(MouseButton::Left);
         let raw_release = is_mouse_button_released(MouseButton::Left);
@@ -3214,8 +3285,8 @@ async fn main() {
             mouse,
             raw_press && !free_celebrating && picker.is_none() && face_picker.is_none(),
         );
-        let (win_used, win_choice) = win_dialog::input(mouse, raw_press);
-        let left_pressed = left_pressed && !menu.consumed && !win_used;
+        let win_choice = win_dialog::take_choice();
+        let left_pressed = left_pressed && !menu.consumed;
         // A won deal needs no second press: pre-arm the confirmation, then click once.
         let win_tool = match win_choice {
             Some(win_dialog::Choice::New) => {
@@ -4114,7 +4185,9 @@ async fn main() {
                 }
             }
             if let Some(win) = active.observe_win() {
-                history_save_failed = !save_win(&history, win);
+                cascade =
+                    victory::PileCascade::new(&active.game, Some(generic_layout()), reduced_motion);
+                history_save_failed = !save_win(&history, win, reduced_motion);
                 unrecorded_win |= history_save_failed;
             }
             render_generic(active, keys, confirm, look);
@@ -4195,7 +4268,12 @@ async fn main() {
                 }
             }
             if let Some(win) = active.observe_win() {
-                history_save_failed = !save_win(&history, win);
+                cascade = victory::PileCascade::new(
+                    active.game().rules(),
+                    Some(golf_table::LAYOUT),
+                    reduced_motion,
+                );
+                history_save_failed = !save_win(&history, win, reduced_motion);
                 unrecorded_win |= history_save_failed;
             }
             render_golf(active, keys, confirm, look, deal_motion);
@@ -4304,7 +4382,8 @@ async fn main() {
                 }
             }
             if let Some(win) = active.observe_win() {
-                history_save_failed = !save_win(&history, win);
+                cascade = victory::PileCascade::new(active.game().rules(), None, reduced_motion);
+                history_save_failed = !save_win(&history, win, reduced_motion);
                 unrecorded_win |= history_save_failed;
             }
             render_pyramid(active, keys, confirm, look, deal_motion);
@@ -4528,7 +4607,7 @@ async fn main() {
             }
             session_auto = free.autoplay_enabled();
             if let Some(win) = free.observe_win() {
-                history_save_failed = !save_win(&history, win);
+                history_save_failed = !save_win(&history, win, reduced_motion);
                 unrecorded_win |= history_save_failed;
             }
             free_victory.select(Some(free.attempt_state().0));
@@ -4663,7 +4742,12 @@ async fn main() {
                 ));
             }
             if let Some(win) = spider.observe_win() {
-                history_save_failed = !save_win(&history, win);
+                cascade = victory::PileCascade::new(
+                    spider.game.rules(),
+                    Some(spider.layout()),
+                    reduced_motion,
+                );
+                history_save_failed = !save_win(&history, win, reduced_motion);
                 unrecorded_win |= history_save_failed;
             }
             let gliding = !(reduced_motion || deal_motion.active());
@@ -4856,7 +4940,7 @@ async fn main() {
         );
         session_auto = table.autoplay_enabled();
         if let Some(win) = table.observe_win() {
-            history_save_failed = !save_win(&history, win);
+            history_save_failed = !save_win(&history, win, reduced_motion);
             unrecorded_win |= history_save_failed;
         }
         victory.update(table.game.is_won(), reduced_motion, skip, get_frame_time());

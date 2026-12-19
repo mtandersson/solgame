@@ -580,3 +580,16 @@ fn spiral_court_opening_and_replay() {
         |a, b| a.rank.value() % 13 + 1 == b.rank.value() && a.suit == b.suit,
     );
 }
+
+#[test]
+fn slate_quarry_opening_and_replay() {
+    check_cells("slate-quarry", 4);
+    check_table(
+        "slate-quarry",
+        [4, 4, 4, 4, 2, 2, 4, 4, 4, 4],
+        1,
+        10,
+        0,
+        |a, b| a.rank.value() + 1 == b.rank.value() && a.suit == b.suit,
+    );
+}

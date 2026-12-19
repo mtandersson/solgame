@@ -46,6 +46,7 @@ impl Variant {
                 | Profile::StoneOrchard
                 | Profile::KingsFerry
                 | Profile::SpiralCourt
+                | Profile::SlateQuarry
                 | Profile::CopperGate,
             ) => &[
                 ("D", "Draw or deal a row from the stock"),

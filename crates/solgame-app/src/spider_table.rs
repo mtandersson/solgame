@@ -1,7 +1,7 @@
 use solgame_app::history::{AttemptId, Win};
 use solgame_app::resume::{Action as SavedAction, Checkpoint, Profile, Timeline};
 use solgame_app::{
-    board::Zone,
+    board::{BoardLayout, Zone},
     spider_game::{SpiderGame as Game, SpiderProfile},
 };
 use solgame_core::spider::{Action, TableauCard, COLUMN_COUNT};
@@ -24,6 +24,7 @@ struct StockShape {
     stock: usize,
     completed: u8,
     heights: [usize; COLUMN_COUNT],
+    columns: usize,
 }
 
 impl StockShape {
@@ -31,7 +32,8 @@ impl StockShape {
         Self {
             stock: game.stock_len(),
             completed: game.completed_runs(),
-            heights: game.columns().each_ref().map(Vec::len),
+            heights: std::array::from_fn(|i| game.columns().get(i).map_or(0, Vec::len)),
+            columns: game.columns().len(),
         }
     }
 
@@ -39,12 +41,14 @@ impl StockShape {
     /// column. A completed run can consume a newly dealt card: do not infer
     /// a face or a target in that case.
     fn ordinary_row_to(self, next: Self) -> bool {
-        self.stock.checked_sub(COLUMN_COUNT) == Some(next.stock)
+        self.columns == next.columns
+            && self.stock.checked_sub(self.columns) == Some(next.stock)
             && self.completed == next.completed
             && self
                 .heights
                 .into_iter()
                 .zip(next.heights)
+                .take(self.columns)
                 .all(|(before, after)| before > 0 && before.checked_add(1) == Some(after))
     }
 }
@@ -95,6 +99,14 @@ impl SpiderTable {
         })
     }
 
+    pub fn layout(&self) -> BoardLayout {
+        if self.game.profile() == SpiderProfile::Spiderette {
+            BoardLayout::SPIDERETTE
+        } else {
+            BoardLayout::SPIDER
+        }
+    }
+
     pub fn cancel(&mut self) {
         self.selected = None;
     }
@@ -116,7 +128,7 @@ impl SpiderTable {
             Zone::Column(col) => col + 1,
             _ => 0,
         };
-        let next = (n as i32 + step).rem_euclid((COLUMN_COUNT + 1) as i32) as usize;
+        let next = (n as i32 + step).rem_euclid((self.game.columns().len() + 1) as i32) as usize;
         self.focus = if next == 0 {
             Spot(Zone::Stock, 0)
         } else {
@@ -171,7 +183,7 @@ impl SpiderTable {
         }
     }
     /// Apply the same controller action as usual and report only a legal
-    /// stock row whose ten cards all survive on the tableau.
+    /// full stock row whose dealt cards all survive on the tableau.
     pub fn activate_for_dealing(&mut self, spot: Spot) -> bool {
         let before = (spot.0 == Zone::Stock).then(|| StockShape::capture(&self.game));
         self.activate(spot);
@@ -189,8 +201,11 @@ impl SpiderTable {
         } else if self.selected == Some(spot) {
             self.cancel();
         } else if let Zone::Column(col) = spot.0 {
-            if self.game.columns()[col]
-                .get(spot.1)
+            if self
+                .game
+                .columns()
+                .get(col)
+                .and_then(|column| column.get(spot.1))
                 .is_some_and(|card| card.face_up)
             {
                 self.focus = spot;
@@ -217,11 +232,13 @@ mod tests {
             stock: 20,
             completed: 0,
             heights: [12; COLUMN_COUNT],
+            columns: COLUMN_COUNT,
         };
         let mut next = StockShape {
             stock: 10,
             completed: 1,
             heights: [13; COLUMN_COUNT],
+            columns: COLUMN_COUNT,
         };
         next.heights[0] = 0; // the new ace completed a thirteen-card run
         assert!(!before.ordinary_row_to(next));

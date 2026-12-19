@@ -11,7 +11,7 @@ use solgame_core::{
         },
         pyramid::PYRAMID,
         registry::{self, Metadata},
-        spider::{SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
+        spider::{SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
     },
     DrawProfile,
 };
@@ -34,9 +34,10 @@ pub enum Variant {
     Bakers,
     EightOff,
     Seahaven,
+    Spiderette,
 }
 
-pub const VARIANTS: [Variant; 16] = [
+pub const VARIANTS: [Variant; 17] = [
     Variant::DrawOne,
     Variant::DrawThree,
     Variant::FreeCell,
@@ -53,6 +54,7 @@ pub const VARIANTS: [Variant; 16] = [
     Variant::Bakers,
     Variant::EightOff,
     Variant::Seahaven,
+    Variant::Spiderette,
 ];
 
 impl Variant {
@@ -74,6 +76,7 @@ impl Variant {
             Self::Bakers => BAKERS,
             Self::EightOff => EIGHT_OFF,
             Self::Seahaven => SEAHAVEN,
+            Self::Spiderette => SPIDERETTE,
         }
     }
 
@@ -107,6 +110,7 @@ impl Variant {
             Self::Bakers => "bakers",
             Self::EightOff => "eight-off",
             Self::Seahaven => "seahaven-towers",
+            Self::Spiderette => "spiderette",
             Self::Pyramid => "pyramid",
             Self::Golf => "golf",
         }
@@ -128,6 +132,7 @@ impl Variant {
             Self::Bakers => Some(Profile::Bakers),
             Self::EightOff => Some(Profile::EightOff),
             Self::Seahaven => Some(Profile::Seahaven),
+            Self::Spiderette => Some(Profile::Spiderette),
             Self::Pyramid => Some(Profile::PyramidSinglePass),
             Self::Golf => Some(Profile::GolfNonWrapping),
         }
@@ -152,6 +157,7 @@ impl Variant {
             Self::Bakers => Native::Bakers,
             Self::EightOff => Native::EightOff,
             Self::Seahaven => Native::Seahaven,
+            Self::Spiderette => Native::Spiderette,
         }
     }
 
@@ -188,6 +194,7 @@ impl Variant {
             SpiderProfile::OneSuit => Self::SpiderOneSuit,
             SpiderProfile::TwoSuit => Self::SpiderTwoSuit,
             SpiderProfile::FourSuit => Self::SpiderFourSuit,
+            SpiderProfile::Spiderette => Self::Spiderette,
         }
     }
 
@@ -218,6 +225,7 @@ mod tests {
             ("bakers", "Baker’s Game", Navigation::Piles),
             ("eight-off", "Eight Off", Navigation::Piles),
             ("seahaven-towers", "Seahaven Towers", Navigation::Piles),
+            ("spiderette", "Spiderette", Navigation::Piles),
         ];
         assert_eq!(
             VARIANTS.map(|v| (v.registry_key(), v.title(), v.navigation())),
@@ -246,6 +254,7 @@ mod tests {
                 "bakers",
                 "eight-off",
                 "seahaven-towers",
+                "spiderette",
             ]
         );
         assert_eq!(
@@ -267,6 +276,7 @@ mod tests {
                 Some(Profile::Bakers),
                 Some(Profile::EightOff),
                 Some(Profile::Seahaven),
+                Some(Profile::Spiderette),
             ]
         );
         for draw in [DrawProfile::One, DrawProfile::Three] {

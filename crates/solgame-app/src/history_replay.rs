@@ -31,6 +31,7 @@ pub fn replay_profile(deal: Deal) -> Option<Profile> {
         Variant::Bakers => Profile::Bakers,
         Variant::EightOff => Profile::EightOff,
         Variant::Seahaven => Profile::Seahaven,
+        Variant::Spiderette => Profile::Spiderette,
         Variant::PyramidSinglePass => Profile::PyramidSinglePass,
         Variant::GolfNonWrapping => Profile::GolfNonWrapping,
     };

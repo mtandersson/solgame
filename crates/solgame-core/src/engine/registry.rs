@@ -12,7 +12,8 @@ use super::{
     },
     pyramid::{pyramid, PYRAMID},
     spider::{
-        spider, spider_with_profile, SpiderProfile, SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT,
+        spider, spider_with_profile, SpiderProfile, SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT,
+        SPIDER_4SUIT,
     },
     GameId, GameSpec, Redeals, RuleGame, SpecError,
 };
@@ -94,7 +95,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 16] = [
+const DEFINITIONS: [Definition; 17] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -432,6 +433,27 @@ const DEFINITIONS: [Definition; 16] = [
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: SPIDERETTE,
+        factory: || spider_with_profile(SpiderProfile::Spiderette),
+        metadata: Metadata {
+            name: "Spiderette",
+            family: Family::Spider,
+            rules: RuleText {
+                summary: "Clear four suited runs on a seven-column, one-deck board.",
+                objective: "Clear four suited King-to-Ace runs.",
+                moves: &[
+                    "Build downward by rank. Move a group only if it is face up and all one suit.",
+                    "Any movable card or run may fill a gap. All columns must be filled to deal.",
+                    "Deal three rows of seven, then the last three cards onto the leftmost columns.",
+                    "Full suited sequences are cleared automatically.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["runs", "same suit", "stock rows", "one deck"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -517,6 +539,7 @@ mod tests {
                 "bakers",
                 "eight-off",
                 "seahaven-towers",
+                "spiderette",
             ]
         );
         for entry in entries() {
@@ -562,6 +585,7 @@ mod tests {
             bakers(),
             eight_off(),
             seahaven(),
+            spider_with_profile(SpiderProfile::Spiderette),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

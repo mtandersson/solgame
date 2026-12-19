@@ -143,6 +143,15 @@ impl BoardLayout {
         compact_hidden_first: false,
     };
 
+    pub const SPIDERETTE: Self = Self {
+        card_width: 117.,
+        card_height: 145.,
+        row: 297.,
+        columns: 7,
+        gap: 137.,
+        ..Self::SPIDER
+    };
+
     pub const KLONDIKE: Self = Self {
         card_width: 117.,
         card_height: 145.,

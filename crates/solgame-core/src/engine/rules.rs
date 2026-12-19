@@ -652,6 +652,64 @@ mod tests {
     use crate::engine::spider::{spider_with_profile, SpiderProfile};
 
     #[test]
+    fn spiderette_partial_row_still_requires_all_columns_and_collects_under_one_action() {
+        let mut game = RuleGame::new(spider_with_profile(SpiderProfile::Spiderette), 5).unwrap();
+        let columns = game.spec.zones_of(ZoneRole::Tableau);
+        let foundations = game.spec.zones_of(ZoneRole::Foundation);
+        let stock = game.spec.first_of(ZoneRole::Stock).unwrap();
+        let mut deck: Vec<_> = game
+            .state
+            .zones
+            .iter_mut()
+            .flat_map(|pile| pile.drain(..))
+            .collect();
+        deck.sort_unstable_by_key(|card| card.instance);
+        for card in &mut deck {
+            card.face_up = true;
+        }
+        for (i, &foundation) in foundations[..2].iter().enumerate() {
+            game.state.zones[foundation.index()] =
+                deck[i * 13..(i + 1) * 13].iter().rev().copied().collect();
+        }
+        game.state.zones[columns[0].index()] = deck[27..39].iter().rev().copied().collect();
+        for (i, card) in deck[39..50].iter().copied().enumerate() {
+            game.state.zones[columns[1 + i % 6].index()].push(card);
+        }
+        game.state.zones[stock.index()] = [deck[50], deck[51], deck[26]]
+            .into_iter()
+            .map(|card| CardState {
+                face_up: false,
+                ..card
+            })
+            .collect();
+
+        let before = game.clone();
+        let mut gap = before.clone();
+        let removed = std::mem::take(&mut gap.state.zones[columns[6].index()]);
+        gap.state.zones[columns[5].index()].extend(removed);
+        assert_eq!(
+            gap.apply(Action::DealRow),
+            Err(IllegalMove::BlockedByEmptyZone)
+        );
+        game.apply(Action::DealRow).unwrap();
+        assert!(game.zone(columns[0]).is_empty()); // The newly dealt ace was collected.
+        assert_eq!(game.zone(foundations[2]).len(), 13);
+        assert_eq!(
+            game.zone(columns[1]).last().unwrap().instance,
+            deck[51].instance
+        );
+        assert_eq!(
+            game.zone(columns[2]).last().unwrap().instance,
+            deck[50].instance
+        );
+        for &col in &columns[3..] {
+            assert_eq!(game.zone(col), before.zone(col));
+        }
+        assert!(game.undo());
+        assert_eq!(game, before);
+    }
+
+    #[test]
     fn four_suit_last_run_requires_a_single_suit_and_wins_atomically() {
         let mut game = RuleGame::new(spider_with_profile(SpiderProfile::FourSuit), 42).unwrap();
         let columns = game.spec.zones_of(ZoneRole::Tableau);

@@ -120,7 +120,7 @@ impl TableauView for crate::spider_game::SpiderGame {
     }
 }
 
-impl TableauView for solgame_core::golf::Game {
+impl TableauView for crate::golf_game::GolfGame {
     fn column_count(&self) -> usize {
         self.view().columns.len()
     }

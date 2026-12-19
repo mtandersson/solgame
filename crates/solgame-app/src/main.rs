@@ -32,6 +32,7 @@ mod table_theme;
 use table_input::{navigation, release, Gesture, Navigation};
 mod variant;
 mod victory;
+mod view_options;
 mod viewport;
 mod win_dialog;
 mod window_size;
@@ -369,8 +370,9 @@ impl AutoIndicator {
 fn redo_pressed() -> bool {
     use KeyCode::*;
     (is_key_down(LeftControl) || is_key_down(RightControl))
-        && (is_key_pressed(Y)
-            || ((is_key_down(LeftShift) || is_key_down(RightShift)) && is_key_pressed(Z)))
+        && (is_key_pressed(chrome::Tool::Redo.code())
+            || ((is_key_down(LeftShift) || is_key_down(RightShift))
+                && is_key_pressed(chrome::Tool::Undo.code())))
 }
 fn toolbar(
     can_redo: bool,
@@ -838,6 +840,15 @@ fn render_free(
     }
     held::draw(look);
 }
+/// Only New may skip the abandon prompt. Use the engine outcome rather than
+/// the advisory stuck banner: a stock recycle can still be legal.
+fn replacement_allowed(game: &RuleGame, action: Action, confirm: Option<Action>) -> bool {
+    confirm == Some(action)
+        || !appearance::confirm_abandon()
+        || (action == Action::New
+            && matches!(game.outcome(), GenericOutcome::Won | GenericOutcome::Stuck))
+}
+
 fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Action>) -> bool {
     if action == Action::Redo && !table.can_redo() {
         return false;
@@ -852,7 +863,7 @@ fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Acti
         *confirm = None;
         table.undo();
     } else if matches!(action, Action::New | Action::Restart) {
-        if *confirm == Some(action) || !appearance::confirm_abandon() {
+        if replacement_allowed(table.game.rules(), action, *confirm) {
             let seed = if action == Action::Restart {
                 table.game.seed()
             } else {
@@ -1073,7 +1084,7 @@ fn spider_command(table: &mut SpiderTable, action: Action, confirm: &mut Option<
         *confirm = None;
         table.undo();
     } else if matches!(action, Action::New | Action::Restart) {
-        if *confirm == Some(action) || !appearance::confirm_abandon() {
+        if replacement_allowed(table.game.rules(), action, *confirm) {
             let seed = if action == Action::Restart {
                 table.game.seed()
             } else {
@@ -2261,7 +2272,7 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> b
         table.undo();
         return false;
     }
-    if *confirm != Some(action) && appearance::confirm_abandon() {
+    if !replacement_allowed(table.game.rules(), action, *confirm) {
         *confirm = Some(action);
         return false;
     }
@@ -2289,9 +2300,9 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> b
 /// At most one game action per keyboard frame, including simultaneous presses.
 fn play_keys(table: &mut Table, pressed: impl Fn(KeyCode) -> bool, shift: bool) -> bool {
     use KeyCode::*;
-    if pressed(F8) {
+    if pressed(chrome::Tool::Finish.code()) {
         table.toggle_finish();
-    } else if pressed(F7) {
+    } else if pressed(chrome::Tool::Auto.code()) {
         table.toggle_autoplay();
     } else if pressed(Q) {
         table.quick_move();
@@ -2357,6 +2368,16 @@ fn settings() -> Conf {
         window_height,
         window_resizable: true,
         high_dpi: true,
+        platform: macroquad::miniquad::conf::Platform {
+            linux_backend: if std::env::var_os("DISPLAY").is_none()
+                && std::env::var_os("WAYLAND_DISPLAY").is_some()
+            {
+                macroquad::miniquad::conf::LinuxBackend::WaylandOnly
+            } else {
+                macroquad::miniquad::conf::LinuxBackend::X11WithWaylandFallback
+            },
+            ..Default::default()
+        },
         ..Default::default()
     }
 }
@@ -2436,6 +2457,21 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
         CatalogVariant::from_klondike_game(&table.game),
         CatalogVariant::DrawThree
     );
+    let variant = CatalogVariant::from_klondike_game(&table.game);
+    assert_eq!(
+        deal_picker::current_identity(variant, table.game.seed(), table.scoring_mode()),
+        "Klondike Vegas · Draw 3 #5"
+    );
+    table.set_next_scoring(ScoringMode::Standard);
+    assert_eq!(
+        deal_picker::current_identity(variant, table.game.seed(), table.scoring_mode()),
+        "Klondike Vegas · Draw 3 #5"
+    );
+    assert_eq!(
+        deal_picker::next_title(variant, table.next_scoring()),
+        "Klondike Standard · Draw 3"
+    );
+
     assert!(
         active_rules(CatalogVariant::DrawThree, table.scoring_mode())
             .stock
@@ -2457,6 +2493,12 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
         &slot,
     );
     assert!(change.saved && !change.resumed);
+    let active_free = free.as_ref().unwrap();
+    let free_variant = CatalogVariant::from_freecell(active_free.game.profile());
+    assert_eq!(
+        deal_picker::current_identity(free_variant, active_free.game.seed(), table.scoring_mode()),
+        format!("{} #{}", free_variant.title(), active_free.game.seed())
+    );
     assert!(slot(VEGAS_DRAW3)?.exists());
     assert!(!slot(KLONDIKE_DRAW3)?.exists());
     table.set_next_scoring(ScoringMode::Standard);
@@ -2474,6 +2516,11 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
     assert!(!change.resumed);
     assert_eq!(table.scoring_mode(), ScoringMode::Standard);
     assert_eq!(table.save()?.deal.game.as_str(), KLONDIKE_DRAW3);
+    let classic = Table::classic(5, DrawProfile::Three, ScoringMode::Standard);
+    assert_eq!(
+        deal_picker::current_identity(variant, classic.game.seed(), classic.scoring_mode()),
+        format!("{} #5", variant.title())
+    );
     assert!(slot(VEGAS_DRAW3)?.exists());
 
     PreparedCheckpoint::load(&checkpoint, &history, false)
@@ -2484,6 +2531,10 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
     assert_eq!(table.save()?.attempt, vegas.attempt);
 
     table.set_next_scoring(ScoringMode::Vegas);
+    assert_eq!(
+        deal_picker::next_title(variant, table.next_scoring()),
+        "Klondike Vegas · Draw 3"
+    );
     launch_deal(
         &mut table,
         &mut free,
@@ -3173,6 +3224,7 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
 #[macroquad::main(settings)]
 async fn main() {
     art::load_fonts();
+    view_options::load();
     let mut look = Appearance::load();
     let mut original = look;
     let mut table = Table::classic(start_seed(), look.draw, look.scoring);
@@ -3319,8 +3371,41 @@ async fn main() {
             hints.clear();
         }
         let raw_press = is_mouse_button_pressed(MouseButton::Left);
-        // A win owns input through the whole cascade and dialog. In particular,
-        // the click that skips a cascade cannot also activate New game.
+        // Render the live table behind a modal without dispatching board input.
+        macro_rules! draw_board {
+            () => {{
+                if let Some(active) = &table.forty {
+                    render_generic(active, keys, confirm, look);
+                } else if let Some(active) = &golf {
+                    render_golf(active, keys, confirm, look, deal_motion);
+                } else if let Some(active) = &pyramid {
+                    render_pyramid(active, keys, confirm, look, deal_motion);
+                } else if let Some(active) = &spider {
+                    render_spider(active, keys, confirm, false, look, DealMotion::default());
+                } else if let Some(active) = &free {
+                    render_free(
+                        active,
+                        keys,
+                        confirm,
+                        false,
+                        look,
+                        DealMotion::default(),
+                        &free_victory.cascade,
+                    );
+                } else {
+                    render(
+                        &table,
+                        keys,
+                        confirm,
+                        mouse,
+                        look,
+                        &victory,
+                        DealMotion::default(),
+                    );
+                }
+            }};
+        }
+        // A click that skips a cascade cannot also activate New game.
         if win_dialog::pending() {
             let skip = raw_press || is_key_pressed(KeyCode::Escape);
             let busy = victory_busy || cascade.active();
@@ -3348,35 +3433,7 @@ async fn main() {
             } else {
                 win_dialog::input(mouse, raw_press);
             }
-            if let Some(active) = &table.forty {
-                render_generic(active, keys, confirm, look);
-            } else if let Some(active) = &golf {
-                render_golf(active, keys, confirm, look, deal_motion);
-            } else if let Some(active) = &pyramid {
-                render_pyramid(active, keys, confirm, look, deal_motion);
-            } else if let Some(active) = &spider {
-                render_spider(active, keys, confirm, false, look, DealMotion::default());
-            } else if let Some(active) = &free {
-                render_free(
-                    active,
-                    keys,
-                    confirm,
-                    false,
-                    look,
-                    DealMotion::default(),
-                    &free_victory.cascade,
-                );
-            } else {
-                render(
-                    &table,
-                    keys,
-                    confirm,
-                    mouse,
-                    look,
-                    &victory,
-                    DealMotion::default(),
-                );
-            }
+            draw_board!();
             if free_celebrating {
                 draw_flights(look.face);
             }
@@ -3398,10 +3455,34 @@ async fn main() {
         // item acts as a click on the matching toolbar button.
         let menu = chrome::menu_input(
             mouse,
-            raw_press && !free_celebrating && picker.is_none() && face_picker.is_none(),
+            raw_press,
+            (!pause || confirm.is_some()) && !victory_busy && face_picker.is_none(),
         );
+        match menu.tool {
+            Some(chrome::Tool::Exit) => break,
+            Some(
+                tool @ (chrome::Tool::Toolbar | chrome::Tool::Status | chrome::Tool::Fullscreen),
+            ) => {
+                view_options::toggle(tool);
+                draw_board!();
+                present().await;
+                continue;
+            }
+            _ => {}
+        }
+        if menu.pauses_auto {
+            down = None;
+            free_down = None;
+            spider_down = None;
+            held::take();
+            draw_board!();
+            present().await;
+            continue;
+        }
         let win_choice = win_dialog::take_choice();
-        let left_pressed = left_pressed && !menu.consumed;
+        let left_pressed = left_pressed
+            && !menu.consumed
+            && (view_options::current().toolbar || mouse.y >= chrome::HEADER);
         // A won deal needs no second press: pre-arm the confirmation, then click once.
         let win_tool = match win_choice {
             Some(win_dialog::Choice::New) => {
@@ -3509,7 +3590,7 @@ async fn main() {
             && !other_pointer_input
             && !left_released
             && ((keys_pressed.len() == 1
-                && keys_pressed.contains(&KeyCode::F7)
+                && keys_pressed.contains(&chrome::Tool::Auto.code())
                 && !raw_press
                 && !left_down)
                 || (keys_pressed.is_empty()
@@ -3535,13 +3616,13 @@ async fn main() {
         }
         deal_motion.advance(get_frame_time(), interrupted);
         let control = is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl);
-        let open_picker =
-            menu.tool == Some(chrome::Tool::SelectDeal) || control && is_key_pressed(KeyCode::G);
-        let copy =
-            menu.tool == Some(chrome::Tool::CopyDeal) || control && is_key_pressed(KeyCode::C);
+        let open_picker = menu.tool == Some(chrome::Tool::SelectDeal)
+            || control && is_key_pressed(chrome::Tool::SelectDeal.code());
+        let copy = menu.tool == Some(chrome::Tool::CopyDeal)
+            || control && is_key_pressed(chrome::Tool::CopyDeal.code());
         let deal_input = picker.is_some() || (!pause && !victory_busy && (open_picker || copy));
         let help_key = shortcut(
-            is_key_pressed(KeyCode::F1),
+            is_key_pressed(chrome::Tool::Help.code()),
             left_pressed,
             mouse,
             if panel == Some(Panel::Help) {
@@ -3551,7 +3632,7 @@ async fn main() {
             },
         );
         let appearance_key = shortcut(
-            is_key_pressed(KeyCode::A),
+            is_key_pressed(chrome::Tool::Look.code()),
             left_pressed,
             mouse,
             if panel == Some(Panel::Appearance) {
@@ -3747,8 +3828,8 @@ async fn main() {
         }
         let (checkpoint_key, checkpoint_cancelled) = checkpoint_input(
             pending_checkpoint,
-            is_key_pressed(KeyCode::F11),
-            is_key_pressed(KeyCode::F12),
+            is_key_pressed(chrome::Tool::Save.code()),
+            is_key_pressed(chrome::Tool::Resume.code()),
             is_key_pressed(KeyCode::Escape),
             left_pressed,
             mouse,
@@ -3856,9 +3937,9 @@ async fn main() {
             checkpoint_status = None;
         }
         let catalog_key = shortcut(
-            is_key_pressed(KeyCode::F10)
+            is_key_pressed(chrome::Tool::Games.code())
                 || ((pyramid.is_some() || golf.is_some() || table.forty.is_some())
-                    && is_key_pressed(KeyCode::F9)),
+                    && is_key_pressed(chrome::Tool::Change.code())),
             left_pressed,
             mouse,
             catalog::BUTTON,
@@ -3986,7 +4067,7 @@ async fn main() {
             continue;
         }
         let history_key = shortcut(
-            is_key_pressed(KeyCode::F5),
+            is_key_pressed(chrome::Tool::History.code()),
             left_pressed,
             mouse,
             if recent.is_some() {
@@ -4002,7 +4083,7 @@ async fn main() {
                 && history_key
                 && !escape
                 && confirm.is_none()
-                && (!victory_busy || is_key_pressed(KeyCode::F5)))
+                && (!victory_busy || is_key_pressed(chrome::Tool::History.code())))
         {
             down = None;
             free_down = None;
@@ -4037,7 +4118,8 @@ async fn main() {
                     checkpoint_status = None;
                     picker = Some(deal_picker::Picker::new(seed));
                 } else {
-                    let identity = format!("{} #{}", active_variant.title(), seed);
+                    let identity =
+                        deal_picker::current_identity(active_variant, seed, table.scoring_mode());
                     macroquad::miniquad::window::clipboard_set(&identity);
                     checkpoint_status = Some("Deal copied to clipboard.");
                 }
@@ -4194,7 +4276,10 @@ async fn main() {
             }
             if deal_input {
                 if let Some(dialog) = &picker {
-                    dialog.draw(active_variant.title(), mouse);
+                    dialog.draw(
+                        deal_picker::next_title(active_variant, table.next_scoring()),
+                        mouse,
+                    );
                 } else if let Some(message) = checkpoint_status {
                     checkpoint_message(message);
                 }
@@ -4213,7 +4298,7 @@ async fn main() {
         let request_hint = !pause
             && !victory_busy
             && !deal_motion.active()
-            && (is_key_pressed(KeyCode::H)
+            && (is_key_pressed(chrome::Tool::Hint.code())
                 || left_pressed && chrome::Tool::Hint.rect().contains(mouse));
         if request_hint {
             table.stop_finish();
@@ -4231,14 +4316,15 @@ async fn main() {
             }
             let pressed = is_key_pressed;
             let undo = pressed(U)
-                || ((is_key_down(LeftControl) || is_key_down(RightControl)) && pressed(Z));
+                || ((is_key_down(LeftControl) || is_key_down(RightControl))
+                    && pressed(chrome::Tool::Undo.code()));
             let action = if redo_pressed() {
                 Some(Action::Redo)
             } else if undo {
                 Some(Action::Undo)
-            } else if pressed(R) {
+            } else if pressed(chrome::Tool::Replay.code()) {
                 Some(Action::Restart)
-            } else if pressed(N) {
+            } else if pressed(chrome::Tool::New.code()) {
                 Some(Action::New)
             } else {
                 BTNS.iter()
@@ -4267,7 +4353,7 @@ async fn main() {
                         active.redo();
                         confirm = None;
                     }
-                    _ if confirm == Some(action) || !appearance::confirm_abandon() => {
+                    _ if replacement_allowed(&active.game, action, confirm) => {
                         let seed = active
                             .game
                             .seed()
@@ -4335,7 +4421,8 @@ async fn main() {
             }
             let pressed = is_key_pressed;
             let undo = pressed(U)
-                || ((is_key_down(LeftControl) || is_key_down(RightControl)) && pressed(Z));
+                || ((is_key_down(LeftControl) || is_key_down(RightControl))
+                    && pressed(chrome::Tool::Undo.code()));
             let clicked_action = || {
                 BTNS.iter()
                     .find(|(action, _, x, w)| {
@@ -4353,9 +4440,9 @@ async fn main() {
                 Some(Action::Redo)
             } else if undo {
                 Some(Action::Undo)
-            } else if pressed(R) {
+            } else if pressed(chrome::Tool::Replay.code()) {
                 Some(Action::Restart)
-            } else if pressed(N) {
+            } else if pressed(chrome::Tool::New.code()) {
                 Some(Action::New)
             } else {
                 clicked_action()
@@ -4369,7 +4456,7 @@ async fn main() {
                 } else if action == Action::Undo {
                     active.undo();
                     confirm = None;
-                } else if confirm == Some(action) || !appearance::confirm_abandon() {
+                } else if replacement_allowed(active.game().rules(), action, confirm) {
                     native_redeal(
                         active,
                         action,
@@ -4426,7 +4513,8 @@ async fn main() {
             }
             let pressed = is_key_pressed;
             let undo = pressed(U)
-                || ((is_key_down(LeftControl) || is_key_down(RightControl)) && pressed(Z));
+                || ((is_key_down(LeftControl) || is_key_down(RightControl))
+                    && pressed(chrome::Tool::Undo.code()));
             let clicked_action = || {
                 BTNS.iter()
                     .find(|(action, _, x, w)| {
@@ -4444,9 +4532,9 @@ async fn main() {
                 Some(Action::Redo)
             } else if undo {
                 Some(Action::Undo)
-            } else if pressed(R) {
+            } else if pressed(chrome::Tool::Replay.code()) {
                 Some(Action::Restart)
-            } else if pressed(N) {
+            } else if pressed(chrome::Tool::New.code()) {
                 Some(Action::New)
             } else {
                 clicked_action()
@@ -4461,7 +4549,7 @@ async fn main() {
                 } else if action == Action::Undo {
                     active.undo();
                     confirm = None;
-                } else if confirm == Some(action) || !appearance::confirm_abandon() {
+                } else if replacement_allowed(active.game().rules(), action, confirm) {
                     native_redeal(
                         active,
                         action,
@@ -4523,7 +4611,8 @@ async fn main() {
             present().await;
             continue;
         }
-        let mode_key = is_key_pressed(KeyCode::F9) || (left_pressed && MODE_RECT.contains(mouse));
+        let mode_key = is_key_pressed(chrome::Tool::Change.code())
+            || (left_pressed && MODE_RECT.contains(mouse));
         if recent.is_none() && !is_key_pressed(KeyCode::Escape) && mode_key && !free_celebrating {
             confirm = None;
             down = None;
@@ -4611,14 +4700,15 @@ async fn main() {
             }
             let pressed = is_key_pressed;
             let undo = pressed(U)
-                || ((is_key_down(LeftControl) || is_key_down(RightControl)) && pressed(Z));
+                || ((is_key_down(LeftControl) || is_key_down(RightControl))
+                    && pressed(chrome::Tool::Undo.code()));
             let action = if redo_pressed() {
                 Some(Action::Redo)
             } else if undo {
                 Some(Action::Undo)
-            } else if pressed(R) {
+            } else if pressed(chrome::Tool::Replay.code()) {
                 Some(Action::Restart)
-            } else if pressed(N) {
+            } else if pressed(chrome::Tool::New.code()) {
                 Some(Action::New)
             } else {
                 None
@@ -4637,7 +4727,7 @@ async fn main() {
             } else if free_celebrating {
                 free_down = None;
             } else if free_autoplay_toggle {
-                keys = pressed(F7);
+                keys = pressed(chrome::Tool::Auto.code());
                 free_down = None;
                 free.toggle_autoplay(get_time());
             } else if right_foundation {
@@ -4770,14 +4860,15 @@ async fn main() {
             }
             let pressed = is_key_pressed;
             let undo = pressed(U)
-                || ((is_key_down(LeftControl) || is_key_down(RightControl)) && pressed(Z));
+                || ((is_key_down(LeftControl) || is_key_down(RightControl))
+                    && pressed(chrome::Tool::Undo.code()));
             let action = if redo_pressed() {
                 Some(Action::Redo)
             } else if undo {
                 Some(Action::Undo)
-            } else if pressed(R) {
+            } else if pressed(chrome::Tool::Replay.code()) {
                 Some(Action::Restart)
-            } else if pressed(N) {
+            } else if pressed(chrome::Tool::New.code()) {
                 Some(Action::New)
             } else {
                 None
@@ -4895,8 +4986,8 @@ async fn main() {
             down = None;
         }
         let mut keyboard_handled = false;
-        let change_draw =
-            matches!(table.game.layout(), KlondikeLayout::Classic) && is_key_pressed(KeyCode::F6);
+        let change_draw = matches!(table.game.layout(), KlondikeLayout::Classic)
+            && is_key_pressed(chrome::Tool::Draw.code());
         if skip {
             table.autoplay = false;
             table.cancel();
@@ -4908,7 +4999,7 @@ async fn main() {
             keyboard_handled = true;
         } else if is_key_pressed(KeyCode::U)
             || ((is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl))
-                && is_key_pressed(KeyCode::Z))
+                && is_key_pressed(chrome::Tool::Undo.code()))
         {
             command(&mut table, Action::Undo, &mut confirm);
             suppress_foundation_motion = true;
@@ -5787,6 +5878,11 @@ mod shortcut_tests {
         };
         play(&mut resumed, last);
         assert_eq!(resumed.game().outcome(), Outcome::Won);
+        assert!(replacement_allowed(
+            resumed.game().rules(),
+            Action::New,
+            None
+        ));
         let win = resumed.observe_win().unwrap();
         assert_eq!(win.deal.variant, Variant::GolfNonWrapping);
         assert_eq!(win.deal.seed, 0);
@@ -5810,6 +5906,12 @@ mod shortcut_tests {
             play(&mut stuck, action);
         }
         assert_eq!(stuck.game().outcome(), Outcome::Stuck);
+        assert!(replacement_allowed(stuck.game().rules(), Action::New, None));
+        assert!(!replacement_allowed(
+            stuck.game().rules(),
+            Action::Restart,
+            None
+        ));
         assert_eq!(stuck.observe_win(), None);
         let stuck_state = stuck.attempt_state();
         assert_eq!(
@@ -5820,6 +5922,11 @@ mod shortcut_tests {
         assert_eq!((totals.wins, totals.abandoned, totals.played()), (1, 0, 1));
         stuck.undo();
         assert_eq!(stuck.game().outcome(), Outcome::InProgress);
+        assert!(!replacement_allowed(
+            stuck.game().rules(),
+            Action::New,
+            None
+        ));
         let before_replay = stuck.attempt_state();
         stuck.replay();
         let abandon =
@@ -6208,4 +6315,39 @@ fn ranked_hints_cycle_without_playing_and_reset_on_changes() {
     t.undo();
     hints.update(false, &t.game);
     assert!(hints.position.is_none());
+}
+
+#[test]
+fn terminal_russian_deal_skips_only_the_new_deal_prompt() {
+    let mut table = Table::russian(513);
+    assert_eq!(table.game.rules().outcome(), GenericOutcome::Stuck);
+    let mut confirm = None;
+    assert!(!command(&mut table, Action::Restart, &mut confirm));
+    assert!(confirm == Some(Action::Restart));
+    confirm = None;
+    assert!(command(&mut table, Action::New, &mut confirm));
+    assert!(confirm.is_none());
+    assert_eq!(table.game.seed(), 514);
+    assert_eq!(table.game.layout(), KlondikeLayout::Russian);
+}
+
+#[test]
+fn rejected_move_and_stock_only_escape_preserve_new_deal_confirmation() {
+    let mut table = Table::new(1);
+    assert_eq!(table.game.rules().legal_actions(), [EngineAction::Draw]);
+    assert!(!table.quick_move_at(Spot::Column(0, 0)));
+    table.draw();
+    table.undo();
+    assert!(table.can_redo());
+    let before = table.game.clone();
+    let mut confirm = None;
+    assert!(!command(&mut table, Action::New, &mut confirm));
+    assert!(confirm == Some(Action::New));
+    table.cancel();
+    assert_eq!(before, table.game);
+    assert!(table.can_redo());
+    table.redo();
+    assert_eq!(table.game.move_count(), 1);
+    table.undo();
+    assert_eq!(table.game.move_count(), 0);
 }

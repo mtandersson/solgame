@@ -66,6 +66,12 @@ Klondike starts in manual mode. F7 or the Auto button toggles safe foundation tr
 
 ## Playing the test build
 
+Press **Alt** to focus the menus or use **Alt+G/E/V/O/H** for Game, Edit,
+View, Options or Help. Use the arrows to navigate, Enter to choose and Esc
+to return to the table. Hover over a toolbar button to see its shortcut.
+View remembers the toolbar (**Ctrl+T**), status bar (**Ctrl+B**) and
+fullscreen (**Ctrl+F**) settings. **Ctrl+I** opens About. **Ctrl+Q** exits.
+
 Use **F2–F4** to switch the table, card fronts and card backs. **F7** toggles safe
 autoplay; **F8** finishes a deal only when the visible board can be completed
 without drawing from the stock or revealing hidden cards. **Q** moves the

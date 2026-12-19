@@ -997,3 +997,28 @@ pub fn royal_fountain() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const ARCHIPELAGO: &str = "archipelago";
+pub fn archipelago() -> Arc<GameSpec> {
+    refill_table(
+        ARCHIPELAGO,
+        "Archipelago",
+        TableRules {
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            cells: 4,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [1, 5, 1, 5, 1, 5, 1, 5, 1, 5],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 2,
+            },
+            reverse: false,
+        },
+    )
+}

@@ -5,14 +5,14 @@ use std::sync::{Arc, LazyLock};
 
 use super::{
     forty_thieves::{
-        amber_lock, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
+        amber_lock, archipelago, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
         forty_thieves, glass_arcade, harbor_lights, high_meadow, kingfisher, kings_ferry,
         lantern_walk, mirror_hall, moon_ladder, north_wind, painted_steps, pocket_parade, rainfall,
         redwood_trail, river_junction, royal_fountain, silk_road, silver_spire, slate_quarry,
         snow_bridge, spiral_court, spring_well, stone_orchard, sunrise_ridge, switchback,
-        three_keys, tidal_ring, AMBER_LOCK, AUTUMN_LOOP, COPPER_GATE, CROSSCURRENT, CROWN_RELAY,
-        DAWN_CHORUS, FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER,
-        KINGS_FERRY, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS,
+        three_keys, tidal_ring, AMBER_LOCK, ARCHIPELAGO, AUTUMN_LOOP, COPPER_GATE, CROSSCURRENT,
+        CROWN_RELAY, DAWN_CHORUS, FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW,
+        KINGFISHER, KINGS_FERRY, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS,
         POCKET_PARADE, RAINFALL, REDWOOD_TRAIL, RIVER_JUNCTION, ROYAL_FOUNTAIN, SILK_ROAD,
         SILVER_SPIRE, SLATE_QUARRY, SNOW_BRIDGE, SPIRAL_COURT, SPRING_WELL, STONE_ORCHARD,
         SUNRISE_RIDGE, SWITCHBACK, THREE_KEYS, TIDAL_RING,
@@ -112,7 +112,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 51] = [
+const DEFINITIONS: [Definition; 52] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -579,6 +579,30 @@ const DEFINITIONS: [Definition; 51] = [
             },
             difficulty: Difficulty::Hard,
             tags: &["two decks", "alternating", "kings", "one pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: ARCHIPELAGO,
+        factory: archipelago,
+        metadata: Metadata {
+            name: "Archipelago",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build up or down in suit. Move single cards.",
+                layout: "4 holding cells. Deal across ten columns (1, 5, 1, 5, 1, 5, 1, 5, 1, 5 cards). Expose up to 1 per column.",
+                stock: "Waste fills gaps automatically. Draw 2 at a time from 22 cards. Two redeals.",
+                tip: "Empty the short islands first to pull useful pairs from the waste.",
+                objective: "Build four suited foundations from Ace up to King.",
+                moves: &[
+                    "Build up or down in suit.",
+                    "Move single cards. Any card can lead into a space.",
+                    "Waste fills gaps first. Park a column or waste card in a cell.",
+                    "Build foundations by suit from Ace up to King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "in suit", "single card", "draw 2"],
             navigation: Navigation::Piles,
         },
     },
@@ -1429,6 +1453,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "archipelago",
                 "royal-fountain",
                 "spring-well",
                 "autumn-loop",
@@ -1509,6 +1534,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            archipelago(),
             royal_fountain(),
             spring_well(),
             autumn_loop(),

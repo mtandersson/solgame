@@ -395,6 +395,11 @@ Holding cells: 2. Build four suited foundations from Ace up to King.
 Build up by matching colour. Move ordered runs. Aces lead into spaces. Waste fills gaps automatically. Draw 3 at a time from 23 cards. One redeal.
 Holding cells: 3. Build four suited foundations from King down to Ace.
 
+### Archipelago
+
+Build up or down in suit. Move single cards. Any card can lead into a space. Waste fills gaps automatically. Draw 2 at a time from 22 cards. Two redeals.
+Holding cells: 4. Build four suited foundations from Ace up to King.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

@@ -541,3 +541,16 @@ fn crosscurrent_opening_and_replay() {
         |a, b| a.rank.value().abs_diff(b.rank.value()) == 1 && a.suit.is_red() != b.suit.is_red(),
     );
 }
+
+#[test]
+fn stone_orchard_opening_and_replay() {
+    check_cells("stone-orchard", 4);
+    check_table(
+        "stone-orchard",
+        [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+        2,
+        10,
+        0,
+        |a, b| a.rank.value() + 1 == b.rank.value() && a.suit.is_red() == b.suit.is_red(),
+    );
+}

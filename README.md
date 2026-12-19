@@ -226,3 +226,18 @@ Use `legal` to see the playable columns and whether a draw is available.
 Use `play 3` (or just `3`) to play the exposed card from column 3, or
 `draw` (or `D`) to turn over the next stock card. Column ends are printed
 last. `undo`, `redo`, and `restart` work without a display.
+
+### Playtest any registered engine variant
+
+Run `cargo run --locked -p solgame-app --bin solgame-play -- --list-games`
+to discover the registered IDs. Start a deterministic deal, for example:
+
+```sh
+cargo run --locked -p solgame-app --bin solgame-play -- --game-id tripeaks-non-wrapping --seed 5
+```
+
+Use `legal` to print numbered choices and `play 1` (or just `1`) to pick one.
+Run `legal` again after any move, undo, redo, or restart. `show` prints
+public zone IDs, counts and visible cards; the stock is count-only and
+face-down cards elsewhere appear as `##`. This path tests rules and game
+state, not graphics or desktop input.

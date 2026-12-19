@@ -1,0 +1,40 @@
+# Screen reader support: findings and plan (#183)
+
+## Where we are
+Solgame draws everything itself with Macroquad (Miniquad underneath). There is no
+native widget tree, so platform screen readers (Orca/AT-SPI on Linux, VoiceOver on
+macOS, Narrator/NVDA on Windows) see one opaque window. Keyboard play already works
+for every game, which is the prerequisite for any screen reader story.
+
+## Options considered
+1. **AccessKit adapters** (`accesskit_unix`, `accesskit_macos`, `accesskit_windows`).
+   The right long-term answer: we publish a small tree (toolbar buttons, piles, the
+   focused card, a status line) and the platform bridges expose it. Cost: the adapters
+   need the native window handle and event hooks (winit-style integration). Miniquad
+   does not hand these out on every platform, so we would need a Miniquad fork/patch or
+   a window-backend change. Treat as a spike, not a quick win.
+2. **Announce through a text-to-speech or notification bridge** (speech-dispatcher on
+   Linux, `NSSpeechSynthesizer`/`AVSpeechSynthesizer`, SAPI). Needs no window
+   integration and is independent of the screen reader, but duplicates what a screen
+   reader user already has configured, and a live region is the better channel.
+3. **Live text channel without a window tree**: write each announcement (focused card,
+   last move, win) to one place any front end can consume. Cheap now, and it is exactly
+   what both option 1 (live region) and option 2 (speak) need.
+
+## Recommendation
+Do option 3 first, then option 1 once Miniquad access is confirmed.
+- Add an `Announcer` in the app that turns focus changes and moves into short sentences
+  ("Seven of hearts, column 3, face up", "Moved to foundation"), reusing the card names
+  the terminal front end already prints.
+- Show the latest announcement in the status bar, so low-vision users benefit now.
+- Spike AccessKit behind a cargo feature: expose the window root plus one live-region
+  node fed by the announcer. Only then model piles and cards as nodes.
+- Keep everything optional and off the hot path; no change to game rules.
+
+## Follow-up tickets
+1. Announcer + status-bar text for focus and moves.
+2. AccessKit spike (Linux/AT-SPI first, since Linux is the primary platform).
+3. Model toolbar, piles and cards as accessible nodes.
+
+Note: this is an assessment from the libraries' documented designs, not yet verified
+against a prototype; the spike in step 2 should confirm Miniquad window-handle access.

@@ -4,7 +4,7 @@
 //! the caller, so a family moves over one piece at a time.
 
 use crate::{
-    card_back_themed, empty, face_band, face_themed, frame, paint_dealt, rgb, Appearance,
+    card_back_themed, empty, face_band, face_themed, focus_frame, paint_dealt, rgb, Appearance,
     DealMotion,
 };
 use macroquad::prelude::Rect;
@@ -40,7 +40,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
             card_back_themed(slot, paint.look.back);
         }
         if paint.keys && paint.focus == Some(stock) {
-            frame(slot, rgb(FOCUS));
+            focus_frame(slot, rgb(FOCUS));
         }
     }
     if let Some(waste) = spec.first_of(ZoneRole::Waste) {
@@ -66,7 +66,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
             let placeholder = board.slot(column).expect("tableau pile has a slot");
             empty(placeholder, None);
             if paint.keys && paint.focus == Some(column) {
-                frame(placeholder, rgb(FOCUS));
+                focus_frame(placeholder, rgb(FOCUS));
             }
         }
         for (index, (state, &rect)) in cards.iter().zip(&rects).enumerate() {
@@ -95,7 +95,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                 face_themed(rect, card, paint.look.face);
             }
             if index + 1 == cards.len() && paint.keys && paint.focus == Some(column) {
-                frame(rect, rgb(FOCUS));
+                focus_frame(rect, rgb(FOCUS));
             }
         }
     }

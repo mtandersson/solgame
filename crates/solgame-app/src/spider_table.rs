@@ -1,3 +1,4 @@
+use macroquad::prelude::Rect;
 use solgame_app::history::{AttemptId, Win};
 use solgame_app::resume::{Action as SavedAction, Checkpoint, Profile, Timeline};
 use solgame_app::{
@@ -118,6 +119,7 @@ impl SpiderTable {
         self.selected = None;
     }
     pub fn undo(&mut self) {
+        crate::run_clear::clear();
         self.message = if self.game.undo() {
             self.timeline.undone();
             "Move undone."
@@ -170,6 +172,7 @@ impl SpiderTable {
         let old_runs = self.game.completed_runs();
         match self.game.apply(action) {
             Ok(()) => {
+                self.start_clear_animation();
                 self.timeline.applied(SavedAction::Spider(action));
                 self.selected = None;
                 self.focus = match target.0 {
@@ -193,6 +196,32 @@ impl SpiderTable {
             Err(_) => self.message = "That move is not legal.",
         }
     }
+    /// Hand any run the last action swept away to the clear animation, using
+    /// the rects its cards had on the column just before the sweep.
+    fn start_clear_animation(&mut self) {
+        for run in self.game.take_cleared() {
+            let faces: Vec<bool> = run
+                .below
+                .iter()
+                .copied()
+                .chain(std::iter::repeat_n(true, run.cards.len()))
+                .collect();
+            let skip = run.below.len();
+            let before = BeforeSweep {
+                column: run.column,
+                faces,
+            };
+            let rects = self.layout().column(&before, run.column);
+            let cards = run
+                .cards
+                .iter()
+                .zip(rects.into_iter().skip(skip))
+                .map(|(&card, rect)| (card_face(card), rect))
+                .collect();
+            crate::run_clear::queue(cards, completed_runs_dest(), macroquad::time::get_time());
+        }
+    }
+
     pub fn transfer(&mut self, source: Spot, target: Spot) {
         if let (Zone::Column(from), Zone::Column(to)) = (source.0, target.0) {
             self.apply(
@@ -236,6 +265,40 @@ impl SpiderTable {
                 self.message = "Choose a destination.";
             }
         }
+    }
+}
+
+/// Top-left of the "COMPLETED RUNS" counter text (24 px), shared with its drawing.
+pub const COMPLETED_LABEL: (f32, f32) = (215., 170.);
+
+/// Where swept runs glide to: just after the counter text, mid-height.
+fn completed_runs_dest() -> Rect {
+    let width = crate::art::text_width("COMPLETED RUNS: 0 / 8", 24.);
+    Rect::new(
+        COMPLETED_LABEL.0 + width + 16.,
+        COMPLETED_LABEL.1 - 40.,
+        52.,
+        70.,
+    )
+}
+
+/// One column as it stood before a sweep, for the layout's fan spacing.
+struct BeforeSweep {
+    column: usize,
+    faces: Vec<bool>,
+}
+
+impl solgame_app::board::TableauView for BeforeSweep {
+    fn column_count(&self) -> usize {
+        self.column + 1
+    }
+    fn face_up(&self, column: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
+        let faces: &[bool] = if column == self.column {
+            &self.faces
+        } else {
+            &[]
+        };
+        faces.iter().copied()
     }
 }
 

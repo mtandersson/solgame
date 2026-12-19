@@ -119,6 +119,35 @@ pub fn plate(r: Rect, rad: f32, color: Color) {
 pub fn frame(r: Rect, color: Color) {
     draw_rectangle_lines(r.x - 3., r.y - 3., r.w + 6., r.h + 6., 3., color);
 }
+/// The keyboard focus marker: a dashed frame on a dark underlay. Selection and
+/// drop targets use solid frames, so focus differs by shape, not only by colour.
+pub fn focus_frame(r: Rect, color: Color) {
+    const DASH: f32 = 10.;
+    const GAP: f32 = 6.;
+    let (x0, y0, x1, y1) = (r.x - 3., r.y - 3., r.x + r.w + 3., r.y + r.h + 3.);
+    draw_rectangle_lines(
+        x0 - 1.,
+        y0 - 1.,
+        x1 - x0 + 2.,
+        y1 - y0 + 2.,
+        6.,
+        Color::new(0.05, 0.08, 0.1, 0.9),
+    );
+    let mut t = x0;
+    while t < x1 {
+        let end = (t + DASH).min(x1);
+        draw_line(t, y0, end, y0, 3., color);
+        draw_line(t, y1, end, y1, 3., color);
+        t += DASH + GAP;
+    }
+    let mut t = y0;
+    while t < y1 {
+        let end = (t + DASH).min(y1);
+        draw_line(x0, t, x0, end, 3., color);
+        draw_line(x1, t, x1, end, 3., color);
+        t += DASH + GAP;
+    }
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FaceTheme {
     #[default]

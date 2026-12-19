@@ -35,6 +35,7 @@ pub enum Profile {
     FreeCell,
     Bakers,
     EightOff,
+    Seahaven,
     SpiderOne,
     SpiderTwo,
     SpiderFour,
@@ -68,6 +69,7 @@ impl Profile {
             Self::Russian => 12,
             Self::Bakers => 13,
             Self::EightOff => 14,
+            Self::Seahaven => 15,
         }
     }
 
@@ -88,6 +90,7 @@ impl Profile {
             12 => Ok(Self::Russian),
             13 => Ok(Self::Bakers),
             14 => Ok(Self::EightOff),
+            15 => Ok(Self::Seahaven),
             _ => Err(invalid("Unsupported resume profile")),
         }
     }
@@ -100,7 +103,9 @@ impl Profile {
             | Self::Easthaven
             | Self::Yukon
             | Self::Russian => Game::SHUFFLE_VERSION,
-            Self::FreeCell | Self::Bakers | Self::EightOff => freecell::Game::SHUFFLE_VERSION,
+            Self::FreeCell | Self::Bakers | Self::EightOff | Self::Seahaven => {
+                freecell::Game::SHUFFLE_VERSION
+            }
             Self::SpiderOne | Self::SpiderTwo => spider::Game::SHUFFLE_VERSION,
             Self::SpiderFour => solgame_core::engine::spider::SPIDER_4SUIT_SHUFFLE_REVISION,
             Self::PyramidSinglePass => pyramid::Game::SHUFFLE_VERSION,
@@ -142,6 +147,7 @@ pub enum HistoryProfile {
     FreeCell,
     Bakers,
     EightOff,
+    Seahaven,
     SpiderOne,
     SpiderTwo,
     SpiderFour,
@@ -155,6 +161,7 @@ impl From<HistoryProfile> for Profile {
             HistoryProfile::FreeCell => Self::FreeCell,
             HistoryProfile::Bakers => Self::Bakers,
             HistoryProfile::EightOff => Self::EightOff,
+            HistoryProfile::Seahaven => Self::Seahaven,
             HistoryProfile::SpiderOne => Self::SpiderOne,
             HistoryProfile::SpiderTwo => Self::SpiderTwo,
             HistoryProfile::SpiderFour => Self::SpiderFour,
@@ -179,6 +186,7 @@ impl Timeline {
             HistoryProfile::FreeCell => Variant::FreeCell,
             HistoryProfile::Bakers => Variant::Bakers,
             HistoryProfile::EightOff => Variant::EightOff,
+            HistoryProfile::Seahaven => Variant::Seahaven,
             HistoryProfile::SpiderOne => Variant::SpiderOne,
             HistoryProfile::SpiderTwo => Variant::SpiderTwo,
             HistoryProfile::SpiderFour => Variant::SpiderFour,
@@ -324,6 +332,10 @@ impl Checkpoint {
                 self.seed,
                 freecell::Profile::EightOff,
             )),
+            Profile::Seahaven => Resumed::FreeCell(freecell::Game::with_profile(
+                self.seed,
+                freecell::Profile::Seahaven,
+            )),
             Profile::SpiderOne => Resumed::Spider(SpiderGame::new(self.seed)),
             Profile::SpiderTwo => {
                 Resumed::Spider(SpiderGame::with_profile(self.seed, SpiderProfile::TwoSuit))
@@ -436,7 +448,8 @@ fn encode_action(action: Action) -> io::Result<[u8; 4]> {
     }
     fn freecell_pile(pile: freecell::Pile) -> io::Result<u8> {
         match pile {
-            freecell::Pile::Column(n) => bounded(n, 8),
+            freecell::Pile::Column(n @ 0..=7) => bounded(n, 8),
+            freecell::Pile::Column(n) => Ok(20 + bounded(n - 8, 2)?),
             freecell::Pile::Cell(n @ 0..=3) => Ok(8 + bounded(n, 4)?),
             freecell::Pile::Cell(n) => Ok(16 + bounded(n - 4, 4)?),
             freecell::Pile::Foundation(suit) => Ok(12 + suit_code(suit)),
@@ -495,6 +508,9 @@ fn decode_action(profile: Profile, record: [u8; 4]) -> io::Result<Action> {
             16..=19 if profile == Profile::EightOff => {
                 freecell::Pile::Cell(usize::from(code - 16) + 4)
             }
+            20..=21 if profile == Profile::Seahaven => {
+                freecell::Pile::Column(usize::from(code - 20) + 8)
+            }
             _ => return Err(invalid("Invalid resume FreeCell pile")),
         })
     }
@@ -540,7 +556,9 @@ fn decode_action(profile: Profile, record: [u8; 4]) -> io::Result<Action> {
             };
             Action::Klondike(Move::Transfer { from, to })
         }
-        (Profile::FreeCell | Profile::Bakers | Profile::EightOff, _) if op == 1 => {
+        (Profile::FreeCell | Profile::Bakers | Profile::EightOff | Profile::Seahaven, _)
+            if op == 1 =>
+        {
             Action::FreeCell(freecell::Move {
                 from: freecell_pile(src, profile)?,
                 to: freecell_pile(dst, profile)?,

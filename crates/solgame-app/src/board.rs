@@ -171,6 +171,14 @@ impl BoardLayout {
         compact_hidden_first: false,
     };
 
+    pub const SEAHAVEN: Self = Self {
+        card_width: 86.,
+        card_height: 108.,
+        gap: 95.,
+        columns: 10,
+        ..Self::FREECELL
+    };
+
     pub const EIGHT_OFF: Self = Self {
         top_zones: EIGHT_OFF,
         top_strip: Some(TopStrip {

@@ -87,13 +87,14 @@ pub enum Variant {
     Russian,
     Bakers,
     EightOff,
+    Seahaven,
 }
 
 impl Variant {
     /// History identity of a shared-engine game, by its registry id.
     pub fn from_game_id(id: &str) -> Option<Self> {
         use solgame_core::engine::{
-            freecell::{BAKERS, EIGHT_OFF, FREECELL},
+            freecell::{BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
             klondike::{
                 EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
             },
@@ -109,11 +110,12 @@ impl Variant {
             FREECELL => Self::FreeCell,
             BAKERS => Self::Bakers,
             EIGHT_OFF => Self::EightOff,
+            SEAHAVEN => Self::Seahaven,
             _ => return None,
         })
     }
 
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
@@ -129,6 +131,7 @@ impl Variant {
         Self::Russian,
         Self::Bakers,
         Self::EightOff,
+        Self::Seahaven,
     ];
 
     pub const fn title(self) -> &'static str {
@@ -146,6 +149,7 @@ impl Variant {
             Self::Russian => "Russian Solitaire",
             Self::Bakers => "Baker’s Game",
             Self::EightOff => "Eight Off",
+            Self::Seahaven => "Seahaven Towers",
             Self::PyramidSinglePass => "Pyramid",
             Self::GolfNonWrapping => "Golf",
         }
@@ -501,6 +505,7 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::Russian => "russian",
         Variant::Bakers => "bakers",
         Variant::EightOff => "eight-off",
+        Variant::Seahaven => "seahaven-towers",
         Variant::PyramidSinglePass => "pyramid-1",
         Variant::GolfNonWrapping => "golf-1",
     };
@@ -542,6 +547,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("russian") => Variant::Russian,
         Some("bakers") => Variant::Bakers,
         Some("eight-off") => Variant::EightOff,
+        Some("seahaven-towers") => Variant::Seahaven,
         Some("pyramid-1") => Variant::PyramidSinglePass,
         Some("golf-1") => Variant::GolfNonWrapping,
         _ => return Err(bad_record()),

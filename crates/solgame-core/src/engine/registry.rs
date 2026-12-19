@@ -4,7 +4,7 @@
 use std::sync::{Arc, LazyLock};
 
 use super::{
-    freecell::{bakers, eight_off, freecell, BAKERS, EIGHT_OFF, FREECELL},
+    freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
     klondike::{
         easthaven, klondike, russian, thoughtful, whitehead, yukon, EASTHAVEN, KLONDIKE_DRAW1,
@@ -94,7 +94,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 15] = [
+const DEFINITIONS: [Definition; 16] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -411,6 +411,27 @@ const DEFINITIONS: [Definition; 15] = [
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: SEAHAVEN,
+        factory: seahaven,
+        metadata: Metadata {
+            name: "Seahaven Towers",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build within each suit across ten columns, with four reserve cells.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Ten columns start with five face-up cards apiece.",
+                    "The first two of four reserve cells start occupied.",
+                    "Play one card at a time; build columns downward in the same suit.",
+                    "An empty column accepts only a King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["free cells", "foundations", "same suit", "single card"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -495,6 +516,7 @@ mod tests {
                 "russian",
                 "bakers",
                 "eight-off",
+                "seahaven-towers",
             ]
         );
         for entry in entries() {
@@ -539,6 +561,7 @@ mod tests {
             russian(),
             bakers(),
             eight_off(),
+            seahaven(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

@@ -1,9 +1,9 @@
 //! The FreeCell spec on the generic engine must match the legacy engine: same
 //! deals, same legality for every candidate move (including the free-cell run
 //! capacity formula), same boards and undo. Cell-to-cell moves are the one
-//! deliberate difference and are excluded from candidates.
+//! deliberate difference for the older profiles and are excluded for those profiles.
 use solgame_core::engine::{
-    freecell::{bakers, eight_off, freecell, BAKERS, EIGHT_OFF},
+    freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF},
     Action, Game as _, Outcome, RuleGame, ZoneId, ZoneRole,
 };
 use solgame_core::freecell::{Game, Move, Pile, Profile};
@@ -28,7 +28,7 @@ fn to_action(g: &RuleGame, mv: Move) -> Action {
 
 fn candidates(legacy: &Game) -> Vec<Move> {
     let mut sources = vec![];
-    for c in 0..8 {
+    for c in 0..legacy.columns().len() {
         for count in 1..=legacy.columns()[c].len() {
             sources.push((Pile::Column(c), count));
         }
@@ -36,13 +36,15 @@ fn candidates(legacy: &Game) -> Vec<Move> {
     for c in 0..legacy.cells().len() {
         sources.push((Pile::Cell(c), 1));
     }
-    let mut dests: Vec<_> = (0..8).map(Pile::Column).collect();
+    let mut dests: Vec<_> = (0..legacy.columns().len()).map(Pile::Column).collect();
     dests.extend((0..legacy.cells().len()).map(Pile::Cell));
     dests.extend(Suit::ALL.map(Pile::Foundation));
     let mut out = vec![];
     for &(from, count) in &sources {
         for &to in &dests {
-            if matches!((from, to), (Pile::Cell(_), Pile::Cell(_))) {
+            if legacy.profile() != Profile::Seahaven
+                && matches!((from, to), (Pile::Cell(_), Pile::Cell(_)))
+            {
                 continue;
             }
             out.push(Move { from, to, count });
@@ -54,7 +56,8 @@ fn candidates(legacy: &Game) -> Vec<Move> {
 fn assert_same_board(g: &RuleGame, legacy: &Game) {
     let s = g.spec();
     let tab = s.zones_of(ZoneRole::Tableau);
-    for (c, &zone) in tab[..8].iter().enumerate() {
+    assert_eq!(tab.len(), legacy.columns().len());
+    for (c, &zone) in tab.iter().enumerate() {
         let cards: Vec<_> = g.zone(zone).iter().map(|x| x.card).collect();
         assert_eq!(cards, legacy.columns()[c]);
         assert!(g.zone(zone).iter().all(|x| x.face_up));
@@ -250,10 +253,8 @@ impl From<&Game> for BakerPosition {
     fn from(g: &Game) -> Self {
         let index = |card: solgame_core::Card| card.suit as u8 * 13 + card.rank.value();
         // Equivalent choices of column/cell slots are the same search state.
-        let mut columns = g
-            .columns()
-            .each_ref()
-            .map(|cards| cards.iter().copied().map(index).collect());
+        let mut columns =
+            std::array::from_fn(|i| g.columns()[i].iter().copied().map(index).collect());
         let mut cells: [Option<u8>; 4] = std::array::from_fn(|i| g.cells()[i].map(index));
         columns.sort();
         cells.sort();
@@ -513,6 +514,114 @@ fn eight_off_pins_filled_cells_and_single_card_king_vacancies_through_replay_and
         native.columns()[7].last().unwrap().rank,
         solgame_core::Rank::King
     );
+    while native.undo() {
+        assert!(generic.undo());
+        assert_same_board(&generic, &native);
+    }
+    assert_eq!((native, generic), initial);
+}
+
+#[test]
+fn seahaven_canonical_deal_winning_replay_and_full_undo_match() {
+    let mut native = Game::with_profile(3, Profile::Seahaven);
+    let mut generic = RuleGame::new(seahaven(), 3).unwrap();
+    let initial = (native.clone(), generic.clone());
+    let board_opening: Vec<Vec<usize>> = generic
+        .spec()
+        .zones_of(ZoneRole::Tableau)
+        .into_iter()
+        .chain(generic.spec().zones_of(ZoneRole::Cell).into_iter().take(2))
+        .map(|z| generic.zone(z).iter().map(|card| card.instance.0).collect())
+        .collect();
+    let expected_opening: Vec<Vec<usize>> = include_str!("fixtures/seahaven-seed-3.instances")
+        .lines()
+        .flat_map(|line| {
+            let cards: Vec<_> = line
+                .split_whitespace()
+                .map(|n| n.parse().unwrap())
+                .collect();
+            if cards.len() == 2 {
+                cards.into_iter().map(|card| vec![card]).collect()
+            } else {
+                vec![cards]
+            }
+        })
+        .collect();
+    assert_eq!(board_opening, expected_opening);
+    assert_eq!(
+        native
+            .cells()
+            .iter()
+            .map(Option::is_some)
+            .collect::<Vec<_>>(),
+        [true, true, false, false]
+    );
+    let pile = |n: usize| match n {
+        0..=9 => Pile::Column(n),
+        10..=13 => Pile::Cell(n - 10),
+        14..=17 => Pile::Foundation(Suit::ALL[n - 14]),
+        _ => panic!("bad fixture pile"),
+    };
+    let mut king_vacancy = false;
+    let mut rejects_other_rank = false;
+    let mut rejects_wrong_suit = false;
+    let mut rejects_ordered_run = false;
+    for step in include_str!("fixtures/seahaven-seed-3.moves").split_whitespace() {
+        assert_same_board(&generic, &native);
+        assert_eq!(
+            native.columns().iter().map(Vec::len).sum::<usize>()
+                + native.cells().iter().flatten().count()
+                + Suit::ALL
+                    .map(|s| native.foundation(s).len())
+                    .into_iter()
+                    .sum::<usize>(),
+            52
+        );
+        for mv in candidates(&native) {
+            let legal = native.can_apply(mv);
+            assert_eq!(generic.can_apply(to_action(&generic, mv)), legal, "{mv:?}");
+            let (Pile::Column(from), Pile::Column(to)) = (mv.from, mv.to) else {
+                continue;
+            };
+            if from == to {
+                continue;
+            }
+            let source = &native.columns()[from];
+            let head = source[source.len() - mv.count];
+            let destination = native.columns()[to].last().copied();
+            if mv.count == 1 && destination.is_none() {
+                if head.rank == solgame_core::Rank::King {
+                    king_vacancy |= legal;
+                } else {
+                    rejects_other_rank |= !legal;
+                }
+            }
+            if mv.count == 1
+                && destination
+                    .is_some_and(|d| d.suit != head.suit && d.rank.value() == head.rank.value() + 1)
+            {
+                rejects_wrong_suit |= !legal;
+            }
+            if mv.count > 1
+                && native.is_ordered_run(&source[source.len() - mv.count..])
+                && destination
+                    .is_some_and(|d| d.suit == head.suit && d.rank.value() == head.rank.value() + 1)
+            {
+                rejects_ordered_run |= !legal;
+            }
+        }
+        let (from, to) = step.split_once(':').unwrap();
+        let mv = Move {
+            from: pile(from.parse().unwrap()),
+            to: pile(to.parse().unwrap()),
+            count: 1,
+        };
+        native.apply(mv).unwrap();
+        generic.apply(to_action(&generic, mv)).unwrap();
+    }
+    assert!(native.is_won());
+    assert_eq!(generic.outcome(), Outcome::Won);
+    assert!(king_vacancy && rejects_other_rank && rejects_wrong_suit && rejects_ordered_run);
     while native.undo() {
         assert!(generic.undo());
         assert_same_board(&generic, &native);

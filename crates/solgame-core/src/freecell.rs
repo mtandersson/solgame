@@ -9,10 +9,25 @@ pub enum Profile {
     Classic,
     Bakers,
     EightOff,
+    Seahaven,
 }
 
 impl Profile {
-    pub(crate) const EIGHT_OFF_HEIGHT: usize = 6;
+    pub(crate) const fn opening_height(self) -> Option<usize> {
+        match self {
+            Self::EightOff => Some(6),
+            Self::Seahaven => Some(5),
+            _ => None,
+        }
+    }
+
+    pub const fn column_count(self) -> usize {
+        if matches!(self, Self::Seahaven) {
+            10
+        } else {
+            8
+        }
+    }
 
     pub const fn cell_count(self) -> usize {
         match self {
@@ -22,7 +37,7 @@ impl Profile {
     }
 
     pub const fn can_move_runs(self) -> bool {
-        !matches!(self, Self::EightOff)
+        !matches!(self, Self::EightOff | Self::Seahaven)
     }
 
     pub(crate) const fn max_tableau_run(self) -> MaxRun {
@@ -34,7 +49,7 @@ impl Profile {
     }
 
     pub const fn king_vacancy(self) -> bool {
-        matches!(self, Self::EightOff)
+        matches!(self, Self::EightOff | Self::Seahaven)
     }
 
     pub(crate) const fn vacancy(self) -> EmptyAccepts {
@@ -50,11 +65,11 @@ impl Profile {
             rank: RankStep::Descending,
             colour: match self {
                 Self::Classic => ColourRule::Alternating,
-                Self::Bakers | Self::EightOff => ColourRule::Any,
+                Self::Bakers | Self::EightOff | Self::Seahaven => ColourRule::Any,
             },
             suit: match self {
                 Self::Classic => SuitRule::Any,
-                Self::Bakers | Self::EightOff => SuitRule::Same,
+                Self::Bakers | Self::EightOff | Self::Seahaven => SuitRule::Same,
             },
         }
     }
@@ -79,7 +94,7 @@ pub struct IllegalMove;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 struct Board {
-    columns: [Vec<Card>; 8],
+    columns: [Vec<Card>; 10],
     cells: [Option<Card>; 8],
     foundations: [Vec<Card>; 4],
 }
@@ -109,14 +124,11 @@ impl Game {
             deck.swap(i, rng.below((i + 1) as u64));
         }
         let mut board = Board::default();
-        let tableau_len = if profile == Profile::EightOff {
-            Profile::EIGHT_OFF_HEIGHT * board.columns.len()
-        } else {
-            deck.len()
-        };
+        let columns = profile.column_count();
+        let tableau_len = profile.opening_height().map_or(deck.len(), |h| h * columns);
         let mut dealt = deck.into_iter().rev();
         for (i, card) in dealt.by_ref().take(tableau_len).enumerate() {
-            board.columns[i % 8].push(card);
+            board.columns[i % columns].push(card);
         }
         for (slot, card) in board.cells.iter_mut().zip(dealt) {
             *slot = Some(card);
@@ -143,8 +155,8 @@ impl Game {
                 .all(|pair| self.profile.tableau_link().holds(pair[1], pair[0]))
     }
 
-    pub fn columns(&self) -> &[Vec<Card>; 8] {
-        &self.board.columns
+    pub fn columns(&self) -> &[Vec<Card>] {
+        &self.board.columns[..self.profile.column_count()]
     }
     pub fn cells(&self) -> &[Option<Card>] {
         &self.board.cells[..self.profile.cell_count()]
@@ -351,7 +363,7 @@ mod tests {
         assert_eq!(game, Game::new(42));
         assert_ne!(game.columns(), Game::new(43).columns());
         assert_eq!(
-            game.columns().each_ref().map(Vec::len),
+            game.columns().iter().map(Vec::len).collect::<Vec<_>>(),
             [7, 7, 7, 7, 6, 6, 6, 6]
         );
         assert_eq!(

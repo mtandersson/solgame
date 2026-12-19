@@ -4,7 +4,7 @@ pub use registry::Navigation;
 use solgame_app::{resume::Profile, spider_game::SpiderProfile};
 use solgame_core::{
     engine::{
-        freecell::{BAKERS, EIGHT_OFF, FREECELL},
+        freecell::{BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
         golf::GOLF_NON_WRAPPING,
         klondike::{
             EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
@@ -33,9 +33,10 @@ pub enum Variant {
     Russian,
     Bakers,
     EightOff,
+    Seahaven,
 }
 
-pub const VARIANTS: [Variant; 15] = [
+pub const VARIANTS: [Variant; 16] = [
     Variant::DrawOne,
     Variant::DrawThree,
     Variant::FreeCell,
@@ -51,6 +52,7 @@ pub const VARIANTS: [Variant; 15] = [
     Variant::Russian,
     Variant::Bakers,
     Variant::EightOff,
+    Variant::Seahaven,
 ];
 
 impl Variant {
@@ -71,6 +73,7 @@ impl Variant {
             Self::Russian => RUSSIAN,
             Self::Bakers => BAKERS,
             Self::EightOff => EIGHT_OFF,
+            Self::Seahaven => SEAHAVEN,
         }
     }
 
@@ -103,6 +106,7 @@ impl Variant {
             Self::Russian => "russian",
             Self::Bakers => "bakers",
             Self::EightOff => "eight-off",
+            Self::Seahaven => "seahaven-towers",
             Self::Pyramid => "pyramid",
             Self::Golf => "golf",
         }
@@ -123,6 +127,7 @@ impl Variant {
             Self::Russian => Some(Profile::Russian),
             Self::Bakers => Some(Profile::Bakers),
             Self::EightOff => Some(Profile::EightOff),
+            Self::Seahaven => Some(Profile::Seahaven),
             Self::Pyramid => Some(Profile::PyramidSinglePass),
             Self::Golf => Some(Profile::GolfNonWrapping),
         }
@@ -146,6 +151,7 @@ impl Variant {
             Self::Russian => Native::Russian,
             Self::Bakers => Native::Bakers,
             Self::EightOff => Native::EightOff,
+            Self::Seahaven => Native::Seahaven,
         }
     }
 
@@ -173,6 +179,7 @@ impl Variant {
             solgame_core::freecell::Profile::Classic => Self::FreeCell,
             solgame_core::freecell::Profile::Bakers => Self::Bakers,
             solgame_core::freecell::Profile::EightOff => Self::EightOff,
+            solgame_core::freecell::Profile::Seahaven => Self::Seahaven,
         }
     }
 
@@ -210,6 +217,7 @@ mod tests {
             ("russian", "Russian Solitaire", Navigation::Piles),
             ("bakers", "Baker’s Game", Navigation::Piles),
             ("eight-off", "Eight Off", Navigation::Piles),
+            ("seahaven-towers", "Seahaven Towers", Navigation::Piles),
         ];
         assert_eq!(
             VARIANTS.map(|v| (v.registry_key(), v.title(), v.navigation())),
@@ -237,6 +245,7 @@ mod tests {
                 "russian",
                 "bakers",
                 "eight-off",
+                "seahaven-towers",
             ]
         );
         assert_eq!(
@@ -257,6 +266,7 @@ mod tests {
                 Some(Profile::Russian),
                 Some(Profile::Bakers),
                 Some(Profile::EightOff),
+                Some(Profile::Seahaven),
             ]
         );
         for draw in [DrawProfile::One, DrawProfile::Three] {

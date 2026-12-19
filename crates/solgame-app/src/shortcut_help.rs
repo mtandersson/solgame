@@ -42,7 +42,10 @@ pub const PYRAMID_COMMON: &[(&str, &str)] = &[
     ),
     ("U / Ctrl+Z", "Undo the last move"),
     ("R / N", "Replay this deal / start a new deal"),
-    ("F2 / F3 / F4", "Change table, card fronts, or card backs"),
+    (
+        "A / F2 / F3 / F4",
+        "Appearance panel / change table, faces, or backs",
+    ),
     ("F9 / F10", "Open the game catalog"),
     ("Esc", "Cancel a selection, confirmation, or overlay"),
 ];
@@ -52,7 +55,10 @@ pub const COMMON: &[(&str, &str)] = &[
     ("Enter / Space", "Select or move a card or sequence"),
     ("U / Ctrl+Z", "Undo the last move"),
     ("R / N", "Replay this deal / start a new deal"),
-    ("F2 / F3 / F4", "Change table, card fronts, or card backs"),
+    (
+        "A / F2 / F3 / F4",
+        "Appearance panel / change table, faces, or backs",
+    ),
     ("F5", "Open local win history"),
     ("F9 / F10", "Change game / browse the game catalog"),
     ("F11 / F12", "Save the current deal / resume the saved deal"),

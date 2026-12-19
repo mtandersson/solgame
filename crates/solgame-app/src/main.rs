@@ -1,4 +1,5 @@
 mod appearance;
+mod appearance_panel;
 mod art;
 mod catalog;
 mod deal_motion;
@@ -11,6 +12,7 @@ mod table_theme;
 mod victory;
 
 use appearance::Appearance;
+use appearance_panel::Panel;
 use art::{
     card_back_themed, centered, face_band, face_themed, frame, pip, plate, rgb, words, BackTheme,
     FaceTheme,
@@ -229,6 +231,7 @@ fn mode_button() {
     shortcut_button(catalog::BUTTON, "Games (F10)", 16., mouse);
     shortcut_button(HISTORY_RECT, "History (F5)", 16., mouse);
     shortcut_button(HELP_RECT, "Shortcuts (F1)", 16., mouse);
+    shortcut_button(appearance_panel::BUTTON, "Appearance (A)", 16., mouse);
 }
 
 fn shortcut(pressed: bool, filtered_click: bool, mouse: Vec2, rect: Rect) -> bool {
@@ -746,6 +749,7 @@ fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, lo
     shortcut_button(catalog::BUTTON, "Games (F10)", 16., mouse);
     shortcut_button(HISTORY_RECT, "History (F5)", 16., mouse);
     shortcut_button(HELP_RECT, "Shortcuts (F1)", 16., mouse);
+    shortcut_button(appearance_panel::BUTTON, "Appearance (A)", 16., mouse);
     words(
         &format!("Deal {}", active.game().seed()),
         220.,
@@ -1182,7 +1186,8 @@ async fn main() {
     let history = History::for_user();
     let checkpoint_store = Store::for_user();
     let mut pending_checkpoint = None;
-    let mut help = false;
+    let mut panel = None;
+    let mut appearance_focus = 0usize;
     let mut checkpoint_status = None;
     let mut unrecorded_win = false;
     let mut recent = None;
@@ -1218,7 +1223,21 @@ async fn main() {
             is_key_pressed(KeyCode::F1),
             left_pressed,
             mouse,
-            if help { HELP_CLOSE } else { HELP_RECT },
+            if panel == Some(Panel::Help) {
+                HELP_CLOSE
+            } else {
+                HELP_RECT
+            },
+        );
+        let appearance_key = shortcut(
+            is_key_pressed(KeyCode::A),
+            left_pressed,
+            mouse,
+            if panel == Some(Panel::Appearance) {
+                appearance_panel::CLOSE
+            } else {
+                appearance_panel::BUTTON
+            },
         );
         let escape = is_key_pressed(KeyCode::Escape);
         let help_can_open = catalog.is_none()
@@ -1227,11 +1246,33 @@ async fn main() {
             && confirm.is_none()
             && !switching
             && !victory.active();
-        if help || (help_key && help_can_open && !escape) {
+        let next_panel =
+            appearance_panel::route(panel, help_key, appearance_key, escape, help_can_open);
+        if panel.is_some() || next_panel.is_some() {
+            if panel == Some(Panel::Appearance) && next_panel == panel {
+                let pressed = is_key_pressed;
+                use KeyCode::*;
+                if let Some(index) = [F2, F3, F4].into_iter().position(pressed) {
+                    appearance_focus = index;
+                    cycle_appearance(&mut look, index);
+                } else if pressed(Tab) || pressed(Left) || pressed(Right) {
+                    let backward = pressed(Left)
+                        || (pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift)));
+                    appearance_focus = (appearance_focus + if backward { 2 } else { 1 }) % 3;
+                } else if pressed(Enter) || pressed(Space) {
+                    cycle_appearance(&mut look, appearance_focus);
+                } else if let Some(index) = left_pressed
+                    .then(|| appearance_panel::choice_at(mouse))
+                    .flatten()
+                {
+                    appearance_focus = index;
+                    cycle_appearance(&mut look, index);
+                }
+            }
             down = None;
             free_down = None;
             spider_down = None;
-            help = if help { !(help_key || escape) } else { true };
+            panel = next_panel;
             next_auto = get_time() + 0.22;
             let variant = if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look);
@@ -1254,8 +1295,12 @@ async fn main() {
                 );
                 shortcut_help::Variant::Klondike
             };
-            if help {
-                render_shortcuts(variant, mouse);
+            match panel {
+                Some(Panel::Help) => render_shortcuts(variant, mouse),
+                Some(Panel::Appearance) => {
+                    appearance_panel::draw(look, appearance_focus, mouse, W, H)
+                }
+                None => {}
             }
             next_frame().await;
             continue;
@@ -2111,7 +2156,13 @@ mod shortcut_tests {
     use super::*;
     #[test]
     fn header_targets_never_overlap_toolbar_or_each_other() {
-        let header = [MODE_RECT, catalog::BUTTON, HISTORY_RECT, HELP_RECT];
+        let header = [
+            MODE_RECT,
+            catalog::BUTTON,
+            HISTORY_RECT,
+            HELP_RECT,
+            appearance_panel::BUTTON,
+        ];
         for (index, rect) in header.iter().enumerate() {
             assert!(rect.y + rect.h < button_rect(0., 1.).y);
             assert!(rect.x + rect.w < W);

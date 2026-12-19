@@ -306,3 +306,15 @@ fn harbor_lights_opening_and_replay() {
         |a, b| a.rank.value().abs_diff(b.rank.value()) == 1 && a.suit == b.suit,
     );
 }
+
+#[test]
+fn snow_bridge_opening_and_replay() {
+    check_table(
+        "snow-bridge",
+        [6, 5, 4, 3, 2, 1, 2, 3, 4, 5],
+        1,
+        1,
+        3,
+        |a, b| a.rank.value() + 1 == b.rank.value() && a.suit.is_red() != b.suit.is_red(),
+    );
+}

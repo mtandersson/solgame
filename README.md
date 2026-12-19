@@ -133,9 +133,12 @@ focus it and press Enter to deal a row. Spider has no statistics or autoplay yet
 
 Automatic saving is on by default. Change it in **Options** or press
 **Ctrl+S**. Closing the window or choosing Exit saves an unfinished deal
-with at least one move. Startup reopens the last game and restores its
-elapsed time and undo history. Passing `--seed` starts the requested deal
-instead. Unreadable saves are preserved and reported.
+with at least one move. Startup continues only the last unfinished deal and
+restores its elapsed time and undo history. If automatic saving is off or
+there is no eligible last checkpoint, Select Game opens. Escape goes back
+to the start screen; F10 reopens the chooser and Ctrl+Q quits. Passing
+`--seed` starts the requested deal instead. Unreadable saves are preserved
+and reported.
 
 Switching games through **F10** saves the current deal in its own local
 slot under `solgame/saves/`. The catalog marks saved games. Choose

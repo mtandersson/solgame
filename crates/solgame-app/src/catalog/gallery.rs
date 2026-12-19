@@ -620,7 +620,12 @@ pub(super) fn draw(c: &Catalog) {
         "Tab: change area    Arrows: browse    Enter: play    Esc: close"
     };
     label(msg, 50., 575., 15., 682., palette().ink);
-    button(BACK, "Keep playing", false, false);
+    button(
+        BACK,
+        if c.opening { "Back" } else { "Keep playing" },
+        false,
+        false,
+    );
     button(
         START,
         if c.armed { "Confirm" } else { "Open game" },

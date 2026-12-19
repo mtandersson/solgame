@@ -628,9 +628,14 @@ mod tests {
         assert!(picker.preview_input(false, true));
         assert!(!picker.armed && picker.surprise.is_none());
 
+        let won_old_profiles = [NativeVariant::SpiderOne, NativeVariant::SpiderTwo];
+        picker.arm_surprise(Ok(won_old_profiles.into_iter().collect()), || 0);
+        assert_eq!(picker.start(), Some(Variant::SpiderFourSuit));
+
         picker.arm_surprise(
-            Ok([NativeVariant::SpiderOne, NativeVariant::SpiderTwo]
+            Ok(won_old_profiles
                 .into_iter()
+                .chain([NativeVariant::SpiderFour])
                 .collect()),
             || panic!("empty pool must not draw"),
         );

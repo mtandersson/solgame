@@ -53,10 +53,10 @@ fn candidates(legacy: &Game) -> Vec<Move> {
 fn assert_same_board(g: &RuleGame, legacy: &Game) {
     let s = g.spec();
     let tab = s.zones_of(ZoneRole::Tableau);
-    for c in 0..8 {
-        let cards: Vec<_> = g.zone(tab[c]).iter().map(|x| x.card).collect();
+    for (c, &zone) in tab[..8].iter().enumerate() {
+        let cards: Vec<_> = g.zone(zone).iter().map(|x| x.card).collect();
         assert_eq!(cards, legacy.columns()[c]);
-        assert!(g.zone(tab[c]).iter().all(|x| x.face_up));
+        assert!(g.zone(zone).iter().all(|x| x.face_up));
     }
     for (i, cell) in s.zones_of(ZoneRole::Cell).into_iter().enumerate() {
         assert_eq!(g.zone(cell).first().map(|x| x.card), legacy.cells()[i]);

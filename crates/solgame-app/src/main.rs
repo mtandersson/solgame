@@ -326,8 +326,8 @@ fn button_rect(x: f32, w: f32) -> Rect {
 }
 /// End a frame, drawing any open menu above the game first.
 async fn present() {
-    chrome::draw_menu(pointer());
     win_dialog::draw(pointer());
+    chrome::draw_menu(pointer());
     next_frame().await
 }
 fn pointer() -> Vec2 {
@@ -2066,10 +2066,11 @@ fn save_win(history: &std::io::Result<History>, win: Win) -> bool {
         .map_err(ToString::to_string)
         .and_then(|store| store.record(win).map_err(|error| error.to_string()));
     let ok = saved.is_ok();
+    let recorded = matches!(saved, Ok(true));
     if let Err(error) = saved {
         eprintln!("Could not save local game history: {error}");
     }
-    win_dialog::open(win, before, ok);
+    win_dialog::open(win, before, ok, recorded);
     ok
 }
 
@@ -2899,7 +2900,7 @@ async fn main() {
             mouse,
             raw_press && !free_celebrating && picker.is_none() && face_picker.is_none(),
         );
-        let (win_used, win_choice) = win_dialog::input(mouse, raw_press && !menu.consumed);
+        let (win_used, win_choice) = win_dialog::input(mouse, raw_press);
         let left_pressed = left_pressed && !menu.consumed && !win_used;
         // A won deal needs no second press: pre-arm the confirmation, then click once.
         let win_tool = match win_choice {

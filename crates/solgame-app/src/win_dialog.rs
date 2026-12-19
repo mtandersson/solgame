@@ -15,6 +15,8 @@ pub enum Choice {
 
 struct State {
     win: Win,
+    /// False when the history already held this attempt, so no best applies.
+    recorded: bool,
     best_time: bool,
     best_moves: bool,
     first_win: bool,
@@ -23,6 +25,8 @@ struct State {
 
 thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
+    /// Enter picks New a frame late, so the key does not also reach the fresh deal.
+    static PENDING: RefCell<Option<Choice>> = const { RefCell::new(None) };
     static CELEBRATING: RefCell<bool> = const { RefCell::new(false) };
 }
 
@@ -54,13 +58,15 @@ fn bests(win: &Win, before: &WinStats) -> (bool, bool, bool) {
 }
 
 /// Open the panel for a fresh win. `before` is the game's stats ahead of this win.
-pub fn open(win: Win, before: Option<WinStats>, saved: bool) {
+pub fn open(win: Win, before: Option<WinStats>, saved: bool, recorded: bool) {
     let (best_time, best_moves, first_win) = before
         .as_ref()
+        .filter(|_| recorded)
         .map_or((false, false, false), |b| bests(&win, b));
     STATE.with(|s| {
         *s.borrow_mut() = Some(State {
             win,
+            recorded,
             best_time,
             best_moves,
             first_win,
@@ -78,6 +84,21 @@ pub fn is_open() -> bool {
     STATE.with(|s| s.borrow().is_some()) && !CELEBRATING.with(|c| *c.borrow())
 }
 
+fn is_modifier(key: KeyCode) -> bool {
+    use KeyCode::*;
+    matches!(
+        key,
+        LeftShift
+            | RightShift
+            | LeftControl
+            | RightControl
+            | LeftAlt
+            | RightAlt
+            | LeftSuper
+            | RightSuper
+    )
+}
+
 fn clock(ms: u64) -> String {
     let s = ms / 1000;
     format!("{}:{:02}", s / 60, s % 60)
@@ -86,13 +107,18 @@ fn clock(ms: u64) -> String {
 /// Returns whether the panel consumed the click, and a chosen button.
 /// A click elsewhere, or any key but Enter and Esc, closes it and passes through.
 pub fn input(mouse: Vec2, pressed: bool) -> (bool, Option<Choice>) {
+    if let Some(choice) = PENDING.with(|p| p.borrow_mut().take()) {
+        return (false, Some(choice));
+    }
     if !is_open() {
         return (false, None);
     }
     let mut chosen = None;
     let mut consumed = false;
     if is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::KpEnter) {
-        chosen = Some(Choice::New);
+        STATE.with(|s| *s.borrow_mut() = None);
+        PENDING.with(|p| *p.borrow_mut() = Some(Choice::New));
+        return (false, None);
     } else if is_key_pressed(KeyCode::Escape) {
         chosen = Some(Choice::Close);
     } else if pressed {
@@ -106,7 +132,7 @@ pub fn input(mouse: Vec2, pressed: bool) -> (bool, Option<Choice>) {
         } else {
             chosen = Some(Choice::Close);
         }
-    } else if !get_keys_pressed().is_empty() {
+    } else if get_keys_pressed().iter().any(|key| !is_modifier(*key)) {
         chosen = Some(Choice::Close);
     }
     if chosen.is_some() {
@@ -139,7 +165,14 @@ pub fn draw(mouse: Vec2) {
         let ink = rgb(0x1b2430);
         let muted = rgb(0x55606e);
         let title = state.win.deal.variant.title();
-        strong("You won!", cx - 62., PANEL.y + 52., 34., ink);
+        let heading = "You won!";
+        strong(
+            heading,
+            cx - crate::art::text_width(heading, 34.) / 2.,
+            PANEL.y + 52.,
+            34.,
+            ink,
+        );
         centered(
             &format!("{title} · Deal #{}", state.win.deal.seed),
             cx,
@@ -179,6 +212,8 @@ pub fn draw(mouse: Vec2) {
                 "Could not save local history. The deal is unchanged.",
                 rgb(0xa22d3d),
             ))
+        } else if !state.recorded {
+            None
         } else if state.first_win {
             Some(("First win of this game!", rgb(0x2a5ea8)))
         } else if state.best_time && state.best_moves {

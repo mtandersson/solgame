@@ -2128,7 +2128,10 @@ impl PreparedCheckpoint {
         let history = history.as_ref().map_err(ToString::to_string)?;
         let (checkpoint, restored) = match saved {
             solgame_app::resume::Saved::Generic(save)
-                if matches!(save.deal.game.as_str(), "forty-thieves" | "copper-gate") =>
+                if matches!(
+                    save.deal.game.as_str(),
+                    "forty-thieves" | "silk-road" | "copper-gate"
+                ) =>
             {
                 return GenericTable::from_save(save, history)
                     .map(Self::FortyThieves)
@@ -2967,15 +2970,19 @@ fn launch_deal(
     *golf = None;
     table.forty = None;
     match profile {
-        CheckpointProfile::FortyThieves | CheckpointProfile::CopperGate => {
-            let id = if profile == CheckpointProfile::CopperGate {
-                "copper-gate"
-            } else {
-                "forty-thieves"
-            };
+        CheckpointProfile::FortyThieves
+        | CheckpointProfile::SilkRoad
+        | CheckpointProfile::CopperGate => {
+            let id = crate::variant::VARIANTS
+                .into_iter()
+                .find(|item| item.checkpoint_profile() == Some(profile))
+                .expect("registered profile")
+                .spec()
+                .id
+                .as_str();
             table.forty = Some(Box::new(
                 GenericTable::new(id, seed).expect("registered two-deck game"),
-            ))
+            ));
         }
         CheckpointProfile::SpiderTwo => {
             *spider = Some(SpiderTable::with_profile(

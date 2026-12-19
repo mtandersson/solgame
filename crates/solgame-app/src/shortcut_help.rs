@@ -19,7 +19,7 @@ impl Variant {
 
     pub const fn specific(self) -> &'static [(&'static str, &'static str)] {
         match self.checkpoint_profile() {
-            Some(Profile::FortyThieves | Profile::CopperGate) => &[
+            Some(Profile::FortyThieves | Profile::SilkRoad | Profile::CopperGate) => &[
                 ("D", "Draw one card from the stock"),
                 (
                     "Q",

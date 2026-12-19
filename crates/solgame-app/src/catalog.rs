@@ -21,14 +21,14 @@ fn read_favorites(path: &std::path::Path) -> io::Result<[bool; VARIANTS.len()]> 
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok([false; VARIANTS.len()]),
         Err(error) => return Err(error),
     };
-    if !metadata.is_file() || metadata.len() > 256 {
+    if !metadata.is_file() || metadata.len() > 4096 {
         return Err(invalid());
     }
     let mut input = String::new();
     std::fs::File::open(path)?
-        .take(257)
+        .take(4097)
         .read_to_string(&mut input)?;
-    if input.len() > 256 || !input.ends_with('\n') {
+    if input.len() > 4096 || !input.ends_with('\n') {
         return Err(invalid());
     }
     let mut lines = input.lines();
@@ -983,6 +983,7 @@ mod tests {
             (Variant::Spiderette, "final three cards"),
             (Variant::FortyThieves, "four face-up cards"),
             (Variant::CopperGate, "ten columns"),
+            (Variant::SilkRoad, "ten columns"),
         ];
         assert_eq!(cases.map(|(variant, _)| variant), VARIANTS);
         for (variant, distinctive) in cases {
@@ -1052,7 +1053,10 @@ mod tests {
             assert_eq!(read_favorites(&path)?, favorites);
             save_favorites(&path, favorites)?;
             assert_eq!(read_favorites(&path)?, favorites);
-            for corrupt in [b"invalid".to_vec(), vec![b'x'; 257]] {
+            let all = [true; VARIANTS.len()];
+            save_favorites(&path, all)?;
+            assert_eq!(read_favorites(&path)?, all);
+            for corrupt in [b"invalid".to_vec(), vec![b'x'; 4097]] {
                 std::fs::write(&path, &corrupt)?;
                 assert_eq!(
                     save_favorites(&path, favorites).unwrap_err().kind(),
@@ -1163,6 +1167,9 @@ mod tests {
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::CopperGate));
+        catalog.step(true);
+        assert!(catalog.start().is_none());
+        assert_eq!(catalog.start(), Some(Variant::SilkRoad));
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::DrawOne));

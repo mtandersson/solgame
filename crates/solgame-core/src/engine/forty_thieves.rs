@@ -10,26 +10,65 @@ pub const FORTY_THIEVES: &str = "forty-thieves";
 pub const COPPER_GATE: &str = "copper-gate";
 
 pub fn copper_gate() -> Arc<GameSpec> {
+    build_table(
+        COPPER_GATE,
+        "Copper Gate",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::King),
+            heights: [4; 10],
+            visible: 4,
+            draw: 1,
+            redeals: 0,
+            reverse: false,
+        },
+    )
+}
+
+struct TableRules {
+    build: Link,
+    runs: MaxRun,
+    empty: EmptyAccepts,
+    heights: [u8; 10],
+    visible: u8,
+    draw: u8,
+    redeals: u8,
+    reverse: bool,
+}
+
+fn build_table(id: &str, title: &str, table: TableRules) -> Arc<GameSpec> {
     let mut spec = base();
-    spec.id = GameId::new(COPPER_GATE);
-    spec.title = "Copper Gate".into();
-    for rule in spec
-        .rules
-        .iter_mut()
-        .filter(|rule| rule.to == ZoneRole::Tableau)
-    {
-        rule.onto = Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Alternating,
-            suit: SuitRule::Any,
-        };
-        rule.empty = EmptyAccepts::Rank(Rank::King);
-        if rule.from == ZoneRole::Tableau {
-            rule.run = rule.onto;
-            rule.max_run = MaxRun::Unlimited;
+    spec.id = GameId::new(id);
+    spec.title = title.into();
+    spec.flip_exposed = table.heights.iter().any(|&h| h > table.visible);
+    spec.deal[0] = DealStep::Heights {
+        role: ZoneRole::Tableau,
+        heights: table.heights.to_vec(),
+        face_up_tail: table.visible,
+    };
+    spec.stock = Some(StockPolicy {
+        draw: table.draw,
+        redeals: Redeals::Limited(table.redeals),
+    });
+    for rule in &mut spec.rules {
+        if rule.to == ZoneRole::Tableau {
+            rule.onto = table.build;
+            rule.empty = table.empty;
+            if rule.from == ZoneRole::Tableau {
+                rule.run = table.build;
+                rule.max_run = table.runs;
+            }
+        } else if table.reverse {
+            rule.onto.rank = RankStep::Descending;
+            rule.empty = EmptyAccepts::Rank(Rank::King);
         }
     }
-    spec.validate().expect("valid Copper Gate rules");
+    spec.validate().expect("valid two-deck rules");
     Arc::new(spec)
 }
 
@@ -123,4 +162,26 @@ fn base() -> GameSpec {
     spec.validate()
         .expect("built-in Forty Thieves spec is valid");
     spec
+}
+
+pub const SILK_ROAD: &str = "silk-road";
+pub fn silk_road() -> Arc<GameSpec> {
+    build_table(
+        SILK_ROAD,
+        "Silk Road",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+            visible: 4,
+            draw: 1,
+            redeals: 0,
+            reverse: false,
+        },
+    )
 }

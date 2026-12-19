@@ -99,13 +99,14 @@ impl Variant {
         use solgame_core::engine::{
             freecell::{BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
             klondike::{
-                EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
+                EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, VEGAS_DRAW1,
+                VEGAS_DRAW3, WHITEHEAD, YUKON,
             },
         };
         Some(match id {
             solgame_core::engine::forty_thieves::FORTY_THIEVES => Self::FortyThieves,
-            KLONDIKE_DRAW1 => Self::KlondikeDrawOne,
-            KLONDIKE_DRAW3 => Self::KlondikeDrawThree,
+            KLONDIKE_DRAW1 | VEGAS_DRAW1 => Self::KlondikeDrawOne,
+            KLONDIKE_DRAW3 | VEGAS_DRAW3 => Self::KlondikeDrawThree,
             THOUGHTFUL => Self::Thoughtful,
             WHITEHEAD => Self::Whitehead,
             EASTHAVEN => Self::Easthaven,
@@ -244,6 +245,29 @@ pub struct Deal {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RecordedScore {
     Standard(i64),
+    Vegas(i64),
+}
+
+impl RecordedScore {
+    pub const fn points(self) -> i64 {
+        match self {
+            Self::Standard(points) | Self::Vegas(points) => points,
+        }
+    }
+
+    pub const fn mode(self) -> solgame_core::scoring::Mode {
+        match self {
+            Self::Standard(_) => solgame_core::scoring::Mode::Standard,
+            Self::Vegas(_) => solgame_core::scoring::Mode::Vegas,
+        }
+    }
+
+    pub fn label(self) -> String {
+        match self {
+            Self::Standard(points) => format!("Standard {points}"),
+            Self::Vegas(points) => format!("Vegas {points}"),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -611,8 +635,8 @@ fn read_record(path: &std::path::Path, id: AttemptId, magic: &str) -> io::Result
 }
 
 fn write_record(dir: &std::path::Path, win: Win, magic: &str) -> io::Result<bool> {
-    if let Some(RecordedScore::Standard(points)) = win.score {
-        validate_standard(win.deal.variant, points)?;
+    if let Some(score) = win.score {
+        validate_score(win.deal.variant, score)?;
     }
     fs::create_dir_all(dir)?;
     let dest = dir.join(win.attempt.key());
@@ -680,8 +704,12 @@ fn encode(win: Win, magic: &str) -> String {
         win.elapsed_ms,
         win.moves
     );
-    if let Some(RecordedScore::Standard(points)) = win.score {
-        record.push_str(&format!("standard {points}\n"));
+    if let Some(score) = win.score {
+        let tag = match score {
+            RecordedScore::Standard(_) => "standard",
+            RecordedScore::Vegas(_) => "vegas",
+        };
+        record.push_str(&format!("{tag} {}\n", score.points()));
     }
     record
 }
@@ -693,17 +721,16 @@ fn bad_record() -> io::Error {
     )
 }
 
-fn validate_standard(variant: Variant, points: i64) -> io::Result<()> {
-    if points >= 0
-        && matches!(
-            variant,
-            Variant::KlondikeDrawOne | Variant::KlondikeDrawThree
-        )
-    {
-        Ok(())
-    } else {
-        Err(bad_record())
-    }
+fn validate_score(variant: Variant, score: RecordedScore) -> io::Result<()> {
+    let classic = matches!(
+        variant,
+        Variant::KlondikeDrawOne | Variant::KlondikeDrawThree
+    );
+    let valid = match score {
+        RecordedScore::Standard(points) => points >= 0,
+        RecordedScore::Vegas(points) => (-52..=208).contains(&points) && (points + 52) % 5 == 0,
+    };
+    (classic && valid).then_some(()).ok_or_else(bad_record)
 }
 
 fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
@@ -753,13 +780,15 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         score: None,
     };
     if let Some(line) = lines.next() {
-        let points: i64 = line
-            .strip_prefix("standard ")
-            .ok_or_else(bad_record)?
-            .parse()
-            .map_err(|_| bad_record())?;
-        validate_standard(variant, points)?;
-        win.score = Some(RecordedScore::Standard(points));
+        let (tag, value) = line.split_once(' ').ok_or_else(bad_record)?;
+        let points: i64 = value.parse().map_err(|_| bad_record())?;
+        let score = match tag {
+            "standard" => RecordedScore::Standard(points),
+            "vegas" => RecordedScore::Vegas(points),
+            _ => return Err(bad_record()),
+        };
+        validate_score(variant, score)?;
+        win.score = Some(score);
     }
     // Reject noncanonical forms including missing final newline or trailing data.
     if encode(win, magic).as_bytes() == bytes {
@@ -1128,6 +1157,36 @@ mod tests {
         );
         assert_eq!(summary.total.best_standard_score, None);
         assert_eq!(summary.total.played(), 5);
+        fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn tagged_vegas_points_round_trip_without_changing_standard_best() -> io::Result<()> {
+        let dir =
+            std::env::temp_dir().join(format!("solgame-history-vegas-{}", AttemptId::new().key()));
+        let history = History::new(dir.clone());
+        let standard =
+            Attempt::start(deal()).won_with_score(42, |_| Some(RecordedScore::Standard(1)));
+        let vegas = Attempt::start(deal()).won_with_score(42, |_| Some(RecordedScore::Vegas(208)));
+        let mut lost = Attempt::start(deal()).progress(42);
+        lost.score = Some(RecordedScore::Vegas(-52));
+        assert!(history.record_lost(lost)?);
+        assert!(history.record(vegas)?);
+        assert!(history.record(standard)?);
+        assert_eq!(history.get(vegas.attempt)?, Some(vegas));
+        assert_eq!(
+            read_record(
+                &dir.join("lost").join(lost.attempt.key()),
+                lost.attempt,
+                LOST_MAGIC
+            )?,
+            Some(lost)
+        );
+        let stats = history.summary()?.for_variant(standard.deal.variant);
+        assert_eq!(
+            (stats.wins, stats.lost, stats.best_standard_score),
+            (2, 1, Some(1))
+        );
         fs::remove_dir_all(dir)
     }
 

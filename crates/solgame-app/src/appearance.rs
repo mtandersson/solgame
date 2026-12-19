@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::palette::Style;
-use solgame_core::DrawProfile;
+use solgame_core::{scoring::Mode as ScoringMode, DrawProfile};
 thread_local! {static DEFAULT_DRAW:std::cell::Cell<DrawProfile>=const{std::cell::Cell::new(DrawProfile::One)};}
 pub fn default_draw() -> DrawProfile {
     DEFAULT_DRAW.get()
@@ -51,7 +51,7 @@ pub struct Appearance {
     pub confirm_abandon: bool,
     pub show_timer: bool,
     /// Classic Klondike only, taking effect on the next deal.
-    pub standard_score: bool,
+    pub scoring: ScoringMode,
     pub show_stuck: bool,
     /// Tell suits apart by hue: green clubs, blue diamonds (not only red and black).
     pub four_colour: bool,
@@ -70,7 +70,7 @@ impl Default for Appearance {
             drop_hints: false,
             confirm_abandon: true,
             show_timer: true,
-            standard_score: false,
+            scoring: ScoringMode::None,
             show_stuck: true,
             four_colour: false,
         }
@@ -106,7 +106,9 @@ impl Appearance {
                 "drop-hints=on" => result.drop_hints = true,
                 "stuck=off" => result.show_stuck = false,
                 "timer=off" => result.show_timer = false,
-                "klondike-score=standard" => result.standard_score = true,
+                "klondike-score=none" => result.scoring = ScoringMode::None,
+                "klondike-score=standard" => result.scoring = ScoringMode::Standard,
+                "klondike-score=vegas" => result.scoring = ScoringMode::Vegas,
                 "confirm-abandon=off" => result.confirm_abandon = false,
                 _ => {}
             }
@@ -140,7 +142,7 @@ impl Appearance {
             "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nklondike-score={}\nstyle={}\ndraw={}\nsuits={}\n",
             on(self.auto_move),
             on(self.drop_hints),
-            on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),if self.standard_score{"standard"}else{"none"},self.style.name(),if self.draw==DrawProfile::Three{3}else{1},if self.four_colour{"four-colour"}else{"two-colour"}
+            on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),match self.scoring { ScoringMode::None => "none", ScoringMode::Standard => "standard", ScoringMode::Vegas => "vegas" },self.style.name(),if self.draw==DrawProfile::Three{3}else{1},if self.four_colour{"four-colour"}else{"two-colour"}
         )
     }
 
@@ -233,6 +235,24 @@ mod tests {
     }
 
     #[test]
+    fn vegas_preference_round_trips_alongside_old_settings() {
+        assert_eq!(Appearance::parse("draw=3").scoring, ScoringMode::None);
+        assert_eq!(
+            Appearance::parse("klondike-score=standard").scoring,
+            ScoringMode::Standard
+        );
+        assert_eq!(
+            Appearance::parse("klondike-score=vegas\nklondike-score=none").scoring,
+            ScoringMode::None
+        );
+        let vegas = Appearance {
+            scoring: ScoringMode::Vegas,
+            ..Appearance::default()
+        };
+        assert_eq!(Appearance::parse(&vegas.encode()), vegas);
+    }
+
+    #[test]
     fn preferences_round_trip() {
         let appearance = Appearance {
             style: Style::Dark,
@@ -242,7 +262,7 @@ mod tests {
             back: BackTheme::Beacon,
             reduced_motion: true,
             auto_move: true,
-            standard_score: true,
+            scoring: ScoringMode::Standard,
             drop_hints: true,
             confirm_abandon: false,
             show_timer: false,

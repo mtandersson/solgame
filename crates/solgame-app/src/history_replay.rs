@@ -1,9 +1,9 @@
 use macroquad::prelude::{Rect, Vec2};
 use solgame_app::{
-    history::{Deal, Variant, Win},
+    history::{AttemptId, Deal, RecordedScore, Variant, Win},
     resume::Profile,
 };
-use solgame_core::DrawProfile;
+use solgame_core::{scoring::Mode as ScoringMode, DrawProfile};
 
 pub const BUTTON: Rect = Rect::new(495., 528., 200., 35.);
 
@@ -42,7 +42,7 @@ pub fn replay_profile(deal: Deal) -> Option<Profile> {
 #[derive(Default)]
 pub struct Selection {
     index: usize,
-    armed: Option<Deal>,
+    armed: Option<AttemptId>,
 }
 
 impl Selection {
@@ -70,12 +70,22 @@ impl Selection {
     }
 
     pub fn request(&mut self, wins: &[Win]) -> Option<(Profile, u64)> {
-        let deal = wins.get(self.index)?.deal;
-        let profile = replay_profile(deal)?;
-        if self.armed.take() == Some(deal) || !crate::appearance::confirm_abandon() {
-            Some((profile, deal.seed))
+        let win = wins.get(self.index)?;
+        let profile = replay_profile(win.deal)?;
+        if self.armed.take() == Some(win.attempt) || !crate::appearance::confirm_abandon() {
+            Some((profile, win.deal.seed))
         } else {
-            self.armed = Some(deal);
+            self.armed = Some(win.attempt);
+            None
+        }
+    }
+
+    /// The score mode is part of the classic deal's replay identity.
+    pub fn replay_scoring(&self, wins: &[Win]) -> Option<ScoringMode> {
+        let win = wins.get(self.index)?;
+        if matches!(replay_profile(win.deal), Some(Profile::Klondike(_))) {
+            Some(win.score.map_or(ScoringMode::None, RecordedScore::mode))
+        } else {
             None
         }
     }
@@ -115,6 +125,25 @@ mod tests {
         assert!(!selected.armed());
         assert_eq!(wins, snapshot);
         assert!(row_at(&wins, BUTTON.center()).is_none());
+    }
+
+    #[test]
+    fn vegas_replay_keeps_scoring_mode_for_this_win() {
+        let vegas = Win {
+            score: Some(RecordedScore::Vegas(208)),
+            ..win(Variant::KlondikeDrawThree, 5)
+        };
+        let old = win(Variant::KlondikeDrawThree, 5);
+        let mut selected = Selection::default();
+        assert_eq!(selected.request(&[vegas]), None);
+        // Same seed/profile but not the same attempt, so it may not confirm.
+        assert_eq!(selected.request(&[old]), None);
+        let replay = Some((Profile::Klondike(DrawProfile::Three), 5));
+        assert_eq!(selected.request(&[old]), replay);
+        assert_eq!(selected.replay_scoring(&[old]), Some(ScoringMode::None));
+        assert_eq!(selected.request(&[vegas]), None);
+        assert_eq!(selected.request(&[vegas]), replay);
+        assert_eq!(selected.replay_scoring(&[vegas]), Some(ScoringMode::Vegas));
     }
 
     #[test]

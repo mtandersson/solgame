@@ -407,3 +407,16 @@ fn lantern_walk_opening_and_replay() {
         |a, b| a.rank.value() % 13 + 1 == b.rank.value() && a.suit.is_red() != b.suit.is_red(),
     );
 }
+
+#[test]
+fn three_keys_opening_and_replay() {
+    check_cells("three-keys", 3);
+    check_table(
+        "three-keys",
+        [5, 4, 3, 2, 1, 2, 3, 4, 5, 4],
+        2,
+        1,
+        1,
+        |a, b| a.rank.value() + 1 == b.rank.value(),
+    );
+}

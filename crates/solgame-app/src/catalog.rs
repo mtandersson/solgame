@@ -163,7 +163,7 @@ impl Catalog {
             matches: (0..VARIANTS.len()).collect(),
             first_visible: 0,
             query: String::new(),
-            favorites: result.unwrap_or_default(),
+            favorites: result.unwrap_or([false; VARIANTS.len()]),
             favorites_only: false,
             recent: crate::recent_games::load(),
             recent_only: false,
@@ -983,6 +983,7 @@ mod tests {
             (Variant::Spiderette, "final three cards"),
             (Variant::FortyThieves, "four face-up cards"),
             (Variant::CopperGate, "ten columns"),
+            (Variant::ThreeKeys, "ten columns"),
             (Variant::LanternWalk, "ten columns"),
             (Variant::GlassArcade, "ten columns"),
             (Variant::Kingfisher, "ten columns"),
@@ -1179,6 +1180,9 @@ mod tests {
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::CopperGate));
+        catalog.step(true);
+        assert!(catalog.start().is_none());
+        assert_eq!(catalog.start(), Some(Variant::ThreeKeys));
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::LanternWalk));

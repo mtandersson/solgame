@@ -501,3 +501,26 @@ pub fn lantern_walk() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const THREE_KEYS: &str = "three-keys";
+pub fn three_keys() -> Arc<GameSpec> {
+    build_table(
+        THREE_KEYS,
+        "Three Keys",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Any,
+            },
+            cells: 3,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Rank(Rank::King),
+            heights: [5, 4, 3, 2, 1, 2, 3, 4, 5, 4],
+            visible: 2,
+            draw: 1,
+            redeals: 0,
+            reverse: false,
+        },
+    )
+}

@@ -869,6 +869,27 @@ fn render_golf(
     chrome::status(&format!("Golf · Deal #{}", active.game().seed()));
 }
 
+const PYRAMID_PILE_NAME_SIZE: f32 = 15.;
+const PYRAMID_PILE_COUNT_SIZE: f32 = 17.;
+
+fn pyramid_pile_label_baselines(slot: Rect) -> (f32, f32) {
+    (slot.bottom() + 21., slot.bottom() + 41.)
+}
+
+fn render_pyramid_pile_label(slot: Rect, name: &str, count: usize) {
+    let (name_y, count_y) = pyramid_pile_label_baselines(slot);
+    let center = slot.center().x;
+    let ink = rgb(0xf0f6ee);
+    centered(name, center, name_y, PYRAMID_PILE_NAME_SIZE, ink);
+    centered(
+        &count.to_string(),
+        center,
+        count_y,
+        PYRAMID_PILE_COUNT_SIZE,
+        ink,
+    );
+}
+
 fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, look: Appearance) {
     shell(look, "Pyramid");
     toolbar(
@@ -915,20 +936,8 @@ fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, lo
             }
         }
     }
-    words(
-        &format!("Stock: {}", view.stock_count),
-        30.,
-        213.,
-        17.,
-        rgb(0xc3d4c2),
-    );
-    words(
-        &format!("Waste: {}", view.waste_count),
-        105.,
-        213.,
-        17.,
-        rgb(0xc3d4c2),
-    );
+    render_pyramid_pile_label(pyramid_board::STOCK_RECT, "Stock", view.stock_count);
+    render_pyramid_pile_label(pyramid_board::WASTE_RECT, "Waste", view.waste_count);
     draw_rectangle(0., 626., W, H - 626., rgb(0x15382f));
     words(
         if confirm.is_some() {
@@ -2864,6 +2873,18 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pyramid_pile_labels_have_room_below_each_slot() {
+        let stock = pyramid_board::STOCK_RECT;
+        let waste = pyramid_board::WASTE_RECT;
+        assert!(stock.right() < waste.left());
+        let (name_y, count_y) = pyramid_pile_label_baselines(stock);
+        assert_eq!(pyramid_pile_label_baselines(waste), (name_y, count_y));
+        assert!(name_y - PYRAMID_PILE_NAME_SIZE > stock.bottom());
+        assert!(count_y - PYRAMID_PILE_COUNT_SIZE > name_y);
+        assert!(pyramid_board::pyramid_rects().all(|(_, card)| card.left() > waste.right()));
+    }
 
     #[test]
     fn foundation_pulse_uses_committed_quick_move_and_autoplay_results() {

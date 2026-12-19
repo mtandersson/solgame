@@ -227,6 +227,26 @@ mod tests {
     }
 
     #[test]
+    fn final_foundation_move_transitions_to_win_and_undo_reverses_it() {
+        let mut game = blank();
+        for suit in Suit::ALL {
+            game.board.foundations[suit as usize] =
+                Rank::ALL.into_iter().map(|rank| card(suit, rank)).collect();
+        }
+        let last = game.board.foundations[Hearts as usize].pop().unwrap();
+        game.board.cells[0] = Some(last);
+        assert!(!game.is_won());
+        let final_move = mv(Cell(0), Foundation(Hearts), 1);
+        game.apply(final_move).unwrap();
+        assert!(game.is_won());
+        assert!(game.undo());
+        assert!(!game.is_won());
+        assert_eq!(game.cells()[0], Some(last));
+        game.apply(final_move).unwrap();
+        assert!(game.is_won());
+    }
+
+    #[test]
     fn cell_and_foundation_accept_only_accessible_single_cards() {
         let mut game = blank();
         game.board.columns[0] = vec![card(Hearts, Two), card(Hearts, Ace)];

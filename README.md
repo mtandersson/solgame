@@ -85,3 +85,7 @@ Fresh deals briefly highlight each column in sequence. Cards stay in place,
 so a click always targets the card you see. Input clears the effect; resuming
 a checkpoint shows the saved board without replaying the animation.
 Use `--reduced-motion` to skip both the opening highlight and win animation.
+
+**F5** shows recent locally recorded wins from both Klondike modes, FreeCell,
+and one-suit Spider. Undoing and winning again keeps the first result for the
+same attempt; replay starts a distinct attempt.

@@ -54,6 +54,8 @@ impl AttemptId {
 pub enum Variant {
     KlondikeDrawOne,
     KlondikeDrawThree,
+    FreeCell,
+    SpiderOne,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -248,6 +250,8 @@ fn encode(win: Win) -> String {
     let variant = match win.deal.variant {
         Variant::KlondikeDrawOne => "klondike-1",
         Variant::KlondikeDrawThree => "klondike-3",
+        Variant::FreeCell => "freecell",
+        Variant::SpiderOne => "spider-1",
     };
     format!(
         "SOLGAME-WIN-1\n{}\n{variant}\n{}\n{}\n{}\n{}\n",
@@ -276,6 +280,8 @@ fn decode(id: AttemptId, bytes: &[u8]) -> io::Result<Win> {
     let variant = match lines.next() {
         Some("klondike-1") => Variant::KlondikeDrawOne,
         Some("klondike-3") => Variant::KlondikeDrawThree,
+        Some("freecell") => Variant::FreeCell,
+        Some("spider-1") => Variant::SpiderOne,
         _ => return Err(bad_record()),
     };
     fn number<T: std::str::FromStr>(lines: &mut std::str::Lines<'_>) -> io::Result<T> {

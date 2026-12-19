@@ -702,6 +702,8 @@ fn render_history(recent: &Result<Vec<Win>, String>) {
                 let name = match win.deal.variant {
                     Variant::KlondikeDrawOne => "Klondike · Draw one",
                     Variant::KlondikeDrawThree => "Klondike · Draw three",
+                    Variant::FreeCell => "FreeCell",
+                    Variant::SpiderOne => "Spider · One suit",
                 };
                 let seconds = win.elapsed_ms / 1000;
                 words(name, 184., y, 18., rgb(0xfbf5e4));
@@ -754,6 +756,19 @@ impl CheckpointCommand {
             Self::Save => "Save here and replace any prior save? F11 confirms; Esc cancels.",
             Self::Resume => "Replace this deal with the saved one? F12 confirms; Esc cancels.",
         }
+    }
+}
+
+fn save_win(history: &std::io::Result<History>, win: Win) -> bool {
+    let saved = history
+        .as_ref()
+        .map_err(ToString::to_string)
+        .and_then(|store| store.record(win).map_err(|error| error.to_string()));
+    if let Err(error) = saved {
+        eprintln!("Could not save local game history: {error}");
+        false
+    } else {
+        true
     }
 }
 
@@ -1021,16 +1036,21 @@ async fn main() {
                                     .load()
                                     .map_err(|e| e.to_string())?
                                     .ok_or("No local checkpoint found")?;
+                                if unrecorded_win {
+                                    return Err("A win could not be recorded this session".into());
+                                }
+                                let history = history.as_ref().map_err(ToString::to_string)?;
+                                if history
+                                    .get(checkpoint.attempt)
+                                    .map_err(|e| e.to_string())?
+                                    .is_some()
+                                {
+                                    return Err(
+                                        "This saved attempt already won; start a fresh deal".into(),
+                                    );
+                                }
                                 match restored {
                                     Resumed::Klondike(game) => {
-                                        if unrecorded_win {
-                                            return Err(
-                                                "A Klondike win could not be recorded this session"
-                                                    .into(),
-                                            );
-                                        }
-                                        let history =
-                                            history.as_ref().map_err(ToString::to_string)?;
                                         table = Table::from_checkpoint(checkpoint, game, history)
                                             .map_err(|e| e.to_string())?;
                                         free = None;
@@ -1237,6 +1257,46 @@ async fn main() {
             next_frame().await;
             continue;
         }
+        let history_key = is_key_pressed(KeyCode::F5);
+        let escape = is_key_pressed(KeyCode::Escape);
+        if recent.is_some() || (history_key && !escape && confirm.is_none() && !victory.active()) {
+            down = None;
+            free_down = None;
+            spider_down = None;
+            if recent.is_some() && (history_key || escape) {
+                recent = None;
+                next_auto = get_time() + 0.22;
+            } else if recent.is_none() {
+                let loaded = history
+                    .as_ref()
+                    .map_err(ToString::to_string)
+                    .and_then(|store| store.recent().map_err(|error| error.to_string()));
+                if let Err(error) = &loaded {
+                    eprintln!("Could not read local game history: {error}");
+                }
+                recent = Some(loaded);
+            }
+            if let Some(active) = &spider {
+                render_spider(active, keys, confirm, false, look, DealMotion::default());
+            } else if let Some(active) = &free {
+                render_free(active, keys, confirm, false, look, DealMotion::default());
+            } else {
+                render(
+                    &table,
+                    keys,
+                    confirm,
+                    mouse,
+                    look,
+                    &victory,
+                    DealMotion::default(),
+                );
+            }
+            if let Some(loaded) = &recent {
+                render_history(loaded);
+            }
+            next_frame().await;
+            continue;
+        }
         if let Some(free) = &mut free {
             use KeyCode::*;
             for (index, key) in [F2, F3, F4].into_iter().enumerate() {
@@ -1262,6 +1322,7 @@ async fn main() {
                 free_down = None;
             } else if let Some(action) = action {
                 if free_command(free, action, &mut confirm) {
+                    history_save_failed = false;
                     deal_motion.begin(reduced_motion);
                 }
                 free_down = None;
@@ -1272,6 +1333,7 @@ async fn main() {
                         && button_rect(*x, *w).contains(mouse)
                 }) {
                     if free_command(free, *action, &mut confirm) {
+                        history_save_failed = false;
                         deal_motion.begin(reduced_motion);
                     }
                 } else if confirm.is_none() {
@@ -1307,7 +1369,16 @@ async fn main() {
                     }
                 }
             }
+            if let Some(win) = free.observe_win() {
+                history_save_failed = !save_win(&history, win);
+                unrecorded_win |= history_save_failed;
+            }
             render_free(free, keys, confirm, false, look, deal_motion);
+            if history_save_failed && free.game.is_won() {
+                checkpoint_message(
+                    "You won! Could not save local history. Your deal is unchanged.",
+                );
+            }
             if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
@@ -1339,6 +1410,7 @@ async fn main() {
                 spider_down = None;
             } else if let Some(action) = action {
                 if spider_command(spider, action, &mut confirm) {
+                    history_save_failed = false;
                     deal_motion.begin(reduced_motion);
                 }
                 spider_down = None;
@@ -1349,6 +1421,7 @@ async fn main() {
                         && button_rect(*x, *w).contains(mouse)
                 }) {
                     if spider_command(spider, *action, &mut confirm) {
+                        history_save_failed = false;
                         deal_motion.begin(reduced_motion);
                     }
                 } else if confirm.is_none() {
@@ -1384,56 +1457,19 @@ async fn main() {
                     }
                 }
             }
+            if let Some(win) = spider.observe_win() {
+                history_save_failed = !save_win(&history, win);
+                unrecorded_win |= history_save_failed;
+            }
             render_spider(spider, keys, confirm, false, look, deal_motion);
+            if history_save_failed && spider.game.is_won() {
+                checkpoint_message(
+                    "You won! Could not save local history. Your deal is unchanged.",
+                );
+            }
             if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
-            next_frame().await;
-            continue;
-        }
-        let history_key = is_key_pressed(KeyCode::F5);
-        if recent.is_some() {
-            if history_key || is_key_pressed(KeyCode::Escape) {
-                recent = None;
-                next_auto = get_time() + 0.22;
-            } else {
-                victory.update(table.game.is_won(), reduced_motion, false, get_frame_time());
-                render(
-                    &table,
-                    keys,
-                    confirm,
-                    mouse,
-                    look,
-                    &victory,
-                    DealMotion::default(),
-                );
-                if let Some(recent) = &recent {
-                    render_history(recent);
-                }
-            }
-            next_frame().await;
-            continue;
-        }
-        if history_key && !is_key_pressed(KeyCode::Escape) {
-            down = None;
-            let loaded = history
-                .as_ref()
-                .map_err(ToString::to_string)
-                .and_then(|store| store.recent().map_err(|error| error.to_string()));
-            if let Err(error) = &loaded {
-                eprintln!("Could not read local game history: {error}");
-            }
-            render(
-                &table,
-                keys,
-                confirm,
-                mouse,
-                look,
-                &victory,
-                DealMotion::default(),
-            );
-            render_history(&loaded);
-            recent = Some(loaded);
             next_frame().await;
             continue;
         }
@@ -1554,15 +1590,8 @@ async fn main() {
             next_auto = now + 0.22;
         }
         if let Some(win) = table.observe_win() {
-            let saved = history
-                .as_ref()
-                .map_err(ToString::to_string)
-                .and_then(|store| store.record(win).map_err(|error| error.to_string()));
-            history_save_failed = saved.is_err();
+            history_save_failed = !save_win(&history, win);
             unrecorded_win |= history_save_failed;
-            if let Err(error) = saved {
-                eprintln!("Could not save local game history: {error}");
-            }
         }
         victory.update(table.game.is_won(), reduced_motion, skip, get_frame_time());
         render(&table, keys, confirm, mouse, look, &victory, deal_motion);

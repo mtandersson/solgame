@@ -2,7 +2,7 @@
 //! timeline: the caller pops the final action on undo, rather than storing an
 //! Undo opcode. Replay rebuilds engine history, so undo still works on resume.
 
-use crate::history::AttemptId;
+use crate::history::{Attempt, AttemptId, Deal, Variant, Win};
 use solgame_core::{freecell, spider, Destination, DrawProfile, Game, Move, Source, Suit};
 use std::{
     fs::{self, File, OpenOptions},
@@ -76,39 +76,53 @@ pub struct Checkpoint {
     pub actions: Vec<Action>,
 }
 
-/// Bounded applied-action timeline for controllers without win-history accounting.
+/// Bounded applied-action timeline with native first-win accounting.
 pub struct Timeline {
-    attempt: AttemptId,
+    attempt: Attempt,
     profile: Profile,
-    seed: u64,
-    elapsed_ms: u64,
-    started: std::time::Instant,
+    observed_win: bool,
     actions: Vec<Action>,
     depth: usize,
 }
 
 impl Timeline {
-    pub fn new(profile: Profile, seed: u64) -> Self {
-        Self::from_checkpoint(Checkpoint {
-            attempt: AttemptId::new(),
-            profile,
+    fn deal(profile: Profile, seed: u64) -> Deal {
+        let variant = match profile {
+            Profile::Klondike(DrawProfile::One) => Variant::KlondikeDrawOne,
+            Profile::Klondike(DrawProfile::Three) => Variant::KlondikeDrawThree,
+            Profile::FreeCell => Variant::FreeCell,
+            Profile::SpiderOne => Variant::SpiderOne,
+        };
+        Deal {
+            variant,
             seed,
             shuffle_version: profile.shuffle_version(),
-            elapsed_ms: 0,
+        }
+    }
+
+    pub fn new(profile: Profile, seed: u64) -> Self {
+        Self {
+            attempt: Attempt::start(Self::deal(profile, seed)),
+            profile,
+            observed_win: false,
             actions: Vec::new(),
-        })
+            depth: 0,
+        }
     }
 
     pub fn from_checkpoint(c: Checkpoint) -> Self {
         Self {
-            attempt: c.attempt,
+            attempt: Attempt::resume_unwon(c.attempt, Self::deal(c.profile, c.seed), c.elapsed_ms),
             profile: c.profile,
-            seed: c.seed,
-            elapsed_ms: c.elapsed_ms,
-            started: std::time::Instant::now(),
+            observed_win: false,
             depth: c.actions.len(),
             actions: c.actions,
         }
+    }
+
+    pub fn observe_win(&mut self, won: bool) -> Option<Win> {
+        let was_won = std::mem::replace(&mut self.observed_win, won);
+        (won && !was_won).then(|| self.attempt.won(self.depth as u64))
     }
 
     pub fn applied(&mut self, action: Action) {
@@ -124,7 +138,7 @@ impl Timeline {
     }
 
     pub fn checkpoint(&self, won: bool) -> io::Result<Checkpoint> {
-        if won {
+        if won || self.attempt.has_won() {
             return Err(io::Error::other("Only unfinished attempts can be saved"));
         }
         if self.depth != self.actions.len() {
@@ -133,14 +147,11 @@ impl Timeline {
             ));
         }
         Ok(Checkpoint {
-            attempt: self.attempt,
+            attempt: self.attempt.id(),
             profile: self.profile,
-            seed: self.seed,
+            seed: self.attempt.deal().seed,
             shuffle_version: self.profile.shuffle_version(),
-            elapsed_ms:
-                self.elapsed_ms.saturating_add(
-                    self.started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64,
-                ),
+            elapsed_ms: self.attempt.elapsed_ms(),
             actions: self.actions.clone(),
         })
     }
@@ -436,8 +447,6 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::history::Attempt;
-    use crate::history::{Deal, Variant};
 
     fn checkpoint(profile: Profile, actions: Vec<Action>) -> Checkpoint {
         let seed = 42;
@@ -461,6 +470,45 @@ mod tests {
         let (decoded, restored) = Checkpoint::decode(&c.encode()?)?;
         assert_eq!(&decoded, c);
         Ok(restored)
+    }
+
+    #[test]
+    fn native_variant_attempts_keep_canonical_first_win_after_resume_and_undo() -> io::Result<()> {
+        use crate::history::History;
+        for (profile, variant) in [
+            (Profile::FreeCell, Variant::FreeCell),
+            (Profile::SpiderOne, Variant::SpiderOne),
+        ] {
+            let mut checkpoint = checkpoint(profile, Vec::new());
+            checkpoint.elapsed_ms = 31_000;
+            let mut timeline = Timeline::from_checkpoint(checkpoint.clone());
+            assert_eq!(timeline.observe_win(false), None);
+            let win = timeline.observe_win(true).unwrap();
+            assert_eq!(win.attempt, checkpoint.attempt);
+            assert_eq!(win.deal.variant, variant);
+            assert_eq!(win.deal.seed, checkpoint.seed);
+            assert!(win.elapsed_ms >= checkpoint.elapsed_ms);
+            assert_eq!(timeline.observe_win(true), None);
+            assert_eq!(timeline.observe_win(false), None);
+            assert!(timeline.checkpoint(false).is_err());
+            assert_eq!(timeline.observe_win(true), Some(win));
+            let directory =
+                std::env::temp_dir().join(format!("solgame-native-win-{}", win.attempt.key()));
+            let history = History::new(directory.clone());
+            assert!(history.record(win)?);
+            assert!(!history.record(win)?);
+            assert_eq!(history.get(win.attempt)?, Some(win));
+            assert_eq!(history.recent()?, vec![win]);
+            std::fs::remove_file(directory.join(win.attempt.key()))?;
+            std::fs::remove_dir(directory)?;
+            assert_ne!(
+                Timeline::new(profile, checkpoint.seed)
+                    .checkpoint(false)?
+                    .attempt,
+                win.attempt
+            );
+        }
+        Ok(())
     }
 
     #[test]

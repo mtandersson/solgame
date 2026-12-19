@@ -1,0 +1,267 @@
+//! The "You won!" panel shown after the celebration, for every game.
+//! State is thread-local so any game loop can open it through `save_win`.
+use crate::art::{centered, plate, rgb, strong, words};
+use macroquad::prelude::*;
+use solgame_app::history::{Win, WinStats};
+use std::cell::RefCell;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Choice {
+    New,
+    Replay,
+    Statistics,
+    Close,
+}
+
+struct State {
+    win: Win,
+    best_time: bool,
+    best_moves: bool,
+    first_win: bool,
+    saved: bool,
+}
+
+thread_local! {
+    static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
+    static CELEBRATING: RefCell<bool> = const { RefCell::new(false) };
+}
+
+const PANEL: Rect = Rect::new(280., 210., 440., 268.);
+const BUTTONS: [(Choice, &str); 4] = [
+    (Choice::New, "New game"),
+    (Choice::Replay, "Replay"),
+    (Choice::Statistics, "Statistics"),
+    (Choice::Close, "Close"),
+];
+
+fn button(index: usize) -> Rect {
+    Rect::new(
+        PANEL.x + 30. + 96. * index as f32,
+        PANEL.y + PANEL.h - 62.,
+        86.,
+        34.,
+    )
+}
+
+/// Whether a win beats what `before` (the stats ahead of recording it) holds.
+fn bests(win: &Win, before: &WinStats) -> (bool, bool, bool) {
+    let first = before.wins == 0;
+    (
+        !first && before.quickest_ms.is_none_or(|best| win.elapsed_ms < best),
+        !first && before.fewest_moves.is_none_or(|best| win.moves < best),
+        first,
+    )
+}
+
+/// Open the panel for a fresh win. `before` is the game's stats ahead of this win.
+pub fn open(win: Win, before: Option<WinStats>, saved: bool) {
+    let (best_time, best_moves, first_win) = before
+        .as_ref()
+        .map_or((false, false, false), |b| bests(&win, b));
+    STATE.with(|s| {
+        *s.borrow_mut() = Some(State {
+            win,
+            best_time,
+            best_moves,
+            first_win,
+            saved,
+        });
+    });
+}
+
+/// The cascade runs first; the panel waits until it ends.
+pub fn set_celebrating(busy: bool) {
+    CELEBRATING.with(|c| *c.borrow_mut() = busy);
+}
+
+pub fn is_open() -> bool {
+    STATE.with(|s| s.borrow().is_some()) && !CELEBRATING.with(|c| *c.borrow())
+}
+
+fn clock(ms: u64) -> String {
+    let s = ms / 1000;
+    format!("{}:{:02}", s / 60, s % 60)
+}
+
+/// Returns whether the panel consumed the click, and a chosen button.
+/// A click elsewhere, or any key but Enter and Esc, closes it and passes through.
+pub fn input(mouse: Vec2, pressed: bool) -> (bool, Option<Choice>) {
+    if !is_open() {
+        return (false, None);
+    }
+    let mut chosen = None;
+    let mut consumed = false;
+    if is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::KpEnter) {
+        chosen = Some(Choice::New);
+    } else if is_key_pressed(KeyCode::Escape) {
+        chosen = Some(Choice::Close);
+    } else if pressed {
+        if PANEL.contains(mouse) {
+            consumed = true;
+            chosen = BUTTONS
+                .iter()
+                .enumerate()
+                .find(|&(i, _)| button(i).contains(mouse))
+                .map(|(_, &(choice, _))| choice);
+        } else {
+            chosen = Some(Choice::Close);
+        }
+    } else if !get_keys_pressed().is_empty() {
+        chosen = Some(Choice::Close);
+    }
+    if chosen.is_some() {
+        STATE.with(|s| *s.borrow_mut() = None);
+    }
+    (consumed, chosen)
+}
+
+pub fn draw(mouse: Vec2) {
+    if !is_open() {
+        return;
+    }
+    STATE.with(|s| {
+        let s = s.borrow();
+        let Some(state) = s.as_ref() else { return };
+        draw_rectangle(
+            PANEL.x + 3.,
+            PANEL.y + 5.,
+            PANEL.w,
+            PANEL.h,
+            Color::new(0., 0., 0., 0.35),
+        );
+        plate(PANEL, 6., rgb(0xc3cfdd));
+        plate(
+            Rect::new(PANEL.x + 1., PANEL.y + 1., PANEL.w - 2., PANEL.h - 2.),
+            5.,
+            rgb(0xf7f9fc),
+        );
+        let cx = PANEL.x + PANEL.w / 2.;
+        let ink = rgb(0x1b2430);
+        let muted = rgb(0x55606e);
+        let title = state.win.deal.variant.title();
+        strong("You won!", cx - 62., PANEL.y + 52., 34., ink);
+        centered(
+            &format!("{title} · Deal #{}", state.win.deal.seed),
+            cx,
+            PANEL.y + 78.,
+            15.,
+            muted,
+        );
+        draw_line(
+            PANEL.x + 30.,
+            PANEL.y + 94.,
+            PANEL.x + PANEL.w - 30.,
+            PANEL.y + 94.,
+            1.,
+            rgb(0xc3cfdd),
+        );
+        for (i, (label, value)) in [
+            ("Time", clock(state.win.elapsed_ms)),
+            ("Moves", state.win.moves.to_string()),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let x = PANEL.x + 60. + 170. * i as f32;
+            words(label, x, PANEL.y + 118., 13., muted);
+            strong(&value, x, PANEL.y + 144., 24., ink);
+        }
+        draw_line(
+            PANEL.x + 30.,
+            PANEL.y + 156.,
+            PANEL.x + PANEL.w - 30.,
+            PANEL.y + 156.,
+            1.,
+            rgb(0xc3cfdd),
+        );
+        let note = if !state.saved {
+            Some((
+                "Could not save local history. The deal is unchanged.",
+                rgb(0xa22d3d),
+            ))
+        } else if state.first_win {
+            Some(("First win of this game!", rgb(0x2a5ea8)))
+        } else if state.best_time && state.best_moves {
+            Some((
+                "New personal best: quickest time and fewest moves.",
+                rgb(0x2a5ea8),
+            ))
+        } else if state.best_time {
+            Some(("New personal best: quickest time.", rgb(0x2a5ea8)))
+        } else if state.best_moves {
+            Some(("New personal best: fewest moves.", rgb(0x2a5ea8)))
+        } else {
+            None
+        };
+        if let Some((text, color)) = note {
+            centered(text, cx, PANEL.y + 182., 15., color);
+        }
+        for (i, &(choice, label)) in BUTTONS.iter().enumerate() {
+            let r = button(i);
+            let primary = choice == Choice::New;
+            let hover = r.contains(mouse);
+            let (fill, text) = if primary {
+                (if hover { 0x1f5fbf } else { 0x2a6fd6 }, 0xffffff)
+            } else {
+                (if hover { 0xe3ecf8 } else { 0xffffff }, 0x1b2430)
+            };
+            plate(
+                Rect::new(r.x - 1., r.y - 1., r.w + 2., r.h + 2.),
+                4.,
+                rgb(if primary { fill } else { 0xc3cfdd }),
+            );
+            plate(r, 4., rgb(fill));
+            centered(label, r.x + r.w / 2., r.y + 22., 15., rgb(text));
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use solgame_app::history::{Attempt, Deal, Variant};
+
+    fn win(ms: u64, moves: u64) -> Win {
+        let mut attempt = Attempt::start(Deal {
+            variant: Variant::KlondikeDrawOne,
+            shuffle_version: 1,
+            seed: 7,
+        });
+        Win {
+            elapsed_ms: ms,
+            moves,
+            ..attempt.won(moves)
+        }
+    }
+
+    #[test]
+    fn personal_bests_compare_with_the_stats_before_the_win() {
+        let none = WinStats::default();
+        assert_eq!(bests(&win(5000, 90), &none), (false, false, true));
+        let before = WinStats {
+            wins: 2,
+            quickest_ms: Some(6000),
+            fewest_moves: Some(80),
+            ..WinStats::default()
+        };
+        assert_eq!(bests(&win(5000, 90), &before), (true, false, false));
+        assert_eq!(bests(&win(7000, 70), &before), (false, true, false));
+        assert_eq!(bests(&win(6000, 80), &before), (false, false, false));
+    }
+
+    #[test]
+    fn clock_formats_minutes_and_seconds() {
+        assert_eq!(clock(341_000), "5:41");
+        assert_eq!(clock(59_999), "0:59");
+    }
+
+    #[test]
+    fn buttons_fit_in_the_panel_without_overlap() {
+        for i in 0..BUTTONS.len() {
+            assert!(button(i).x + button(i).w <= PANEL.x + PANEL.w - 20.);
+            if i > 0 {
+                assert!(!button(i).overlaps(&button(i - 1)));
+            }
+        }
+    }
+}

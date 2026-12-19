@@ -1129,3 +1129,29 @@ pub fn sun_vault() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const TWIN_FALLS: &str = "twin-falls";
+pub fn twin_falls() -> Arc<GameSpec> {
+    refill_table(
+        ZoneRole::Stock,
+        TWIN_FALLS,
+        "Twin Falls",
+        TableRules {
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 2,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [1, 2, 3, 4, 5, 4, 3, 2, 1, 2],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 3,
+                redeals: 1,
+            },
+            reverse: false,
+        },
+    )
+}

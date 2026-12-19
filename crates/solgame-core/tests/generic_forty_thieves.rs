@@ -762,3 +762,17 @@ fn sun_vault_opening_and_replay() {
         |a, b| a.rank.value() == b.rank.value() + 1 && a.suit.is_red() != b.suit.is_red(),
     );
 }
+
+#[test]
+fn twin_falls_opening_and_replay() {
+    check_refill("twin-falls", ZoneRole::Stock);
+    check_cells("twin-falls", 2);
+    check_table(
+        "twin-falls",
+        [1, 2, 3, 4, 5, 4, 3, 2, 1, 2],
+        2,
+        3,
+        2,
+        |a, b| a.rank.value().abs_diff(b.rank.value()) == 1 && a.suit.is_red() == b.suit.is_red(),
+    );
+}

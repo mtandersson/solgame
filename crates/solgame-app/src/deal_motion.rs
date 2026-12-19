@@ -1,4 +1,4 @@
-//! Opening presentation only. The model and settled hitboxes never move.
+//! Dealing presentation only. The model and settled hitboxes never move.
 //!
 //! A deal sends the cards out one at a time from the deck, in dealing order
 //! (row by row across the columns). Cards that have not left yet stay hidden in
@@ -7,7 +7,10 @@
 use macroquad::prelude::Rect;
 
 #[derive(Clone, Copy, Default)]
-pub struct DealMotion(Option<f32>);
+pub struct DealMotion {
+    time: Option<f32>,
+    spider_stock_row: bool,
+}
 
 /// Where one dealt card is in its journey this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -29,25 +32,37 @@ impl DealMotion {
     const MAX_STEP: f32 = 0.05;
 
     pub fn begin(&mut self, reduced_motion: bool) {
-        self.0 = (!reduced_motion).then_some(0.0);
+        *self = Self {
+            time: (!reduced_motion).then_some(0.0),
+            spider_stock_row: false,
+        };
+    }
+
+    pub fn begin_spider_stock_row(&mut self, reduced_motion: bool) {
+        self.begin(reduced_motion);
+        self.spider_stock_row = self.active();
+    }
+
+    pub fn is_spider_stock_row(self) -> bool {
+        self.active() && self.spider_stock_row
     }
 
     pub fn advance(&mut self, dt: f32, interrupted: bool) {
         if interrupted {
-            self.0 = None;
-        } else if let Some(time) = self.0 {
+            self.time = None;
+        } else if let Some(time) = self.time {
             let step = if dt.is_finite() {
                 dt.clamp(0.0, Self::MAX_STEP)
             } else {
                 0.0
             };
             let time = time + step;
-            self.0 = (time < Self::DURATION).then_some(time);
+            self.time = (time < Self::DURATION).then_some(time);
         }
     }
 
     pub fn active(self) -> bool {
-        self.0.is_some()
+        self.time.is_some()
     }
 
     /// Position in dealing order of card `index` of `column`: cards go out
@@ -70,7 +85,7 @@ impl DealMotion {
 
     /// Where the `rank`-th of `total` cards is drawn, leaving from `origin`.
     pub fn place(self, origin: Rect, rank: usize, total: usize, rect: Rect) -> Dealt {
-        let Some(time) = self.0 else {
+        let Some(time) = self.time else {
             return Dealt::Landed;
         };
         let delay = Self::SPAN * rank as f32 / total.max(1) as f32;

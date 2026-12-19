@@ -682,6 +682,38 @@ fn spider_outline(table: &SpiderTable, spot: SpiderSpot, rect: Rect, keys: bool)
         frame(rect, rgb(0xa6e7dc));
     }
 }
+fn spider_stock_rect() -> Rect {
+    SPIDER_LAYOUT.slot(Zone::Stock).expect("Spider stock")
+}
+
+fn paint_spider_stock_tail(
+    motion: DealMotion,
+    deck: Rect,
+    column: usize,
+    rect: Rect,
+    card: solgame_core::spider::TableauCard,
+) -> bool {
+    paint_dealt(
+        motion,
+        deck,
+        (column, solgame_core::spider::COLUMN_COUNT),
+        rect,
+        spider_table::card_face(card),
+        card.face_up,
+    )
+}
+
+fn spider_activate(
+    table: &mut SpiderTable,
+    spot: SpiderSpot,
+    motion: &mut DealMotion,
+    reduced_motion: bool,
+) {
+    if table.activate_for_dealing(spot) {
+        motion.begin_spider_stock_row(reduced_motion);
+    }
+}
+
 fn render_spider(
     table: &SpiderTable,
     keys: bool,
@@ -710,11 +742,8 @@ fn render_spider(
         spider_outline(table, SpiderSpot(zone, 0), r, keys);
     }
     let lens: Vec<usize> = table.game.columns().iter().map(Vec::len).collect();
-    let deck = SPIDER_LAYOUT
-        .top_zones()
-        .first()
-        .and_then(|&zone| SPIDER_LAYOUT.slot(zone))
-        .unwrap_or(Rect::new(W - CW - 30., TOP, CW, CH));
+    let deck = spider_stock_rect();
+    let stock_row = motion.is_spider_stock_row();
     words(
         &format!("STOCK: {} rows left", table.game.stock_len() / 10),
         SPIDER_LAYOUT.card_rect(0, 0.).x,
@@ -741,18 +770,28 @@ fn render_spider(
             if held::hides_column(col, i) {
                 continue;
             }
-            dealt_card(
-                motion,
-                deck,
-                &lens,
-                (col, i),
-                spider_table::card_face(card),
-                card.face_up,
-                rect,
-                rects.get(i + 1).filter(|_| !held::hides_column(col, i + 1)),
-                look,
-                false,
-            );
+            let face = spider_table::card_face(card);
+            let next = rects.get(i + 1).filter(|_| !held::hides_column(col, i + 1));
+            if stock_row {
+                if i + 1 == cards.len() && !paint_spider_stock_tail(motion, deck, col, rect, card) {
+                    continue;
+                }
+                let next = next.filter(|_| i + 2 != cards.len() || motion.landed(col, lens.len()));
+                tableau_card(face, card.face_up, rect, next, look, false);
+            } else {
+                dealt_card(
+                    motion,
+                    deck,
+                    &lens,
+                    (col, i),
+                    face,
+                    card.face_up,
+                    rect,
+                    next,
+                    look,
+                    false,
+                );
+            }
             spider_outline(table, SpiderSpot(zone, i), rect, keys);
         }
     }
@@ -3032,7 +3071,7 @@ async fn main() {
                 } else if pressed(Enter) || pressed(Space) {
                     keys = true;
                     spider_down = None;
-                    spider.activate(spider.focus);
+                    spider_activate(spider, spider.focus, &mut deal_motion, reduced_motion);
                 } else if left_released {
                     if let Some((source, origin)) = spider_down.take() {
                         let probes = prev_held.iter().flat_map(held::Held::probes);
@@ -3042,7 +3081,7 @@ async fn main() {
                             if source.0 != target.0 && origin.distance(mouse) > 7. {
                                 spider.transfer(source, target);
                             } else if source.0 == target.0 {
-                                spider.activate(source);
+                                spider_activate(spider, source, &mut deal_motion, reduced_motion);
                             }
                         }
                     }
@@ -3274,6 +3313,83 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spider_stock_row_uses_authoritative_cards_and_shared_endpoints() {
+        use solgame_core::spider::{Action as Move, Profile, COLUMN_COUNT};
+
+        for profile in [Profile::OneSuit, Profile::TwoSuit] {
+            let mut spider = SpiderTable::with_profile(42, profile);
+            let mut expected = spider.game.clone();
+            expected.apply(Move::DealRow).unwrap();
+            let mut motion = DealMotion::default();
+            spider_activate(&mut spider, SpiderSpot(Zone::Stock, 0), &mut motion, false);
+            assert!(motion.is_spider_stock_row());
+            assert_eq!(spider.game.columns(), expected.columns());
+            assert_eq!(spider.game.stock_len(), 40);
+
+            let deck = spider_stock_rect();
+            let mut projected = Vec::new();
+            for col in 0..COLUMN_COUNT {
+                let target = *SPIDER_LAYOUT.column(&spider.game, col).last().unwrap();
+                assert_ne!(deck, target);
+                let tail = *spider.game.columns()[col].last().unwrap();
+                assert!(tail.face_up);
+                assert_eq!(
+                    motion.place(deck, col, COLUMN_COUNT, target),
+                    Dealt::Waiting
+                );
+                projected.push((target, tail));
+            }
+            motion.advance(0.005, false);
+            assert!(!paint_spider_stock_tail(
+                motion,
+                deck,
+                0,
+                projected[0].0,
+                projected[0].1
+            ));
+            assert!(!paint_spider_stock_tail(
+                motion,
+                deck,
+                1,
+                projected[1].0,
+                projected[1].1
+            ));
+            let flights = DEALING.with(|d| std::mem::take(&mut *d.borrow_mut()));
+            assert_eq!(flights.len(), 1);
+            let (origin, face, up) = flights[0];
+            assert!((origin.x - deck.x).abs() < 5.);
+            assert_eq!(face, spider_table::card_face(projected[0].1));
+            assert!(up);
+
+            for _ in 0..30 {
+                motion.advance(0.05, false);
+            }
+            assert!(!motion.is_spider_stock_row());
+            for (col, (target, _)) in projected.into_iter().enumerate() {
+                assert_eq!(motion.place(deck, col, COLUMN_COUNT, target), Dealt::Landed);
+            }
+        }
+    }
+
+    #[test]
+    fn spider_stock_invalid_reduced_undo_and_resume_do_not_start_animation() {
+        let mut spider = SpiderTable::new(42);
+        let mut motion = DealMotion::default();
+        for _ in 0..5 {
+            spider_activate(&mut spider, SpiderSpot(Zone::Stock, 0), &mut motion, true);
+            assert!(!motion.active());
+        }
+        let checkpoint = spider.checkpoint().unwrap();
+        let mut resumed = SpiderTable::from_checkpoint(checkpoint, spider.game.clone()).unwrap();
+        spider_activate(&mut resumed, SpiderSpot(Zone::Stock, 0), &mut motion, false);
+        assert_eq!(resumed.game.stock_len(), 0);
+        assert!(!motion.active());
+        assert!(!spider_command(&mut resumed, Action::Undo, &mut None));
+        assert_eq!(resumed.game.stock_len(), 10);
+        assert!(!motion.active());
+    }
 
     #[test]
     fn golf_opening_matches_column_major_deal_and_waste_lands_last() {

@@ -16,6 +16,36 @@ pub struct SpiderTable {
     pub message: &'static str,
 }
 
+#[derive(Clone, Copy)]
+struct StockShape {
+    stock: usize,
+    completed: u8,
+    heights: [usize; COLUMN_COUNT],
+}
+
+impl StockShape {
+    fn capture(game: &Game) -> Self {
+        Self {
+            stock: game.stock_len(),
+            completed: game.completed_runs(),
+            heights: game.columns().each_ref().map(Vec::len),
+        }
+    }
+
+    /// The landed game must contain exactly one surviving new card per
+    /// column. A completed run can consume a newly dealt card: do not infer
+    /// a face or a target in that case.
+    fn ordinary_row_to(self, next: Self) -> bool {
+        self.stock.checked_sub(COLUMN_COUNT) == Some(next.stock)
+            && self.completed == next.completed
+            && self
+                .heights
+                .into_iter()
+                .zip(next.heights)
+                .all(|(before, after)| before > 0 && before.checked_add(1) == Some(after))
+    }
+}
+
 impl SpiderTable {
     pub fn new(seed: u64) -> Self {
         Self::with_profile(seed, SpiderProfile::OneSuit)
@@ -137,6 +167,14 @@ impl SpiderTable {
             );
         }
     }
+    /// Apply the same controller action as usual and report only a legal
+    /// stock row whose ten cards all survive on the tableau.
+    pub fn activate_for_dealing(&mut self, spot: Spot) -> bool {
+        let before = (spot.0 == Zone::Stock).then(|| StockShape::capture(&self.game));
+        self.activate(spot);
+        before.is_some_and(|prior| prior.ordinary_row_to(StockShape::capture(&self.game)))
+    }
+
     pub fn activate(&mut self, spot: Spot) {
         if self.game.is_won() {
             return;
@@ -170,6 +208,26 @@ pub fn card_face(card: TableauCard) -> Card {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn stock_animation_falls_back_when_collection_removes_a_new_tail() {
+        let before = StockShape {
+            stock: 20,
+            completed: 0,
+            heights: [12; COLUMN_COUNT],
+        };
+        let mut next = StockShape {
+            stock: 10,
+            completed: 1,
+            heights: [13; COLUMN_COUNT],
+        };
+        next.heights[0] = 0; // the new ace completed a thirteen-card run
+        assert!(!before.ordinary_row_to(next));
+        next.heights = [13; COLUMN_COUNT];
+        assert!(!before.ordinary_row_to(next));
+        next.completed = 0;
+        assert!(before.ordinary_row_to(next));
+    }
+
     #[test]
     fn two_suit_input_preserves_real_card_faces_and_has_no_one_suit_timeline() {
         use solgame_core::Suit;

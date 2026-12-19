@@ -6,6 +6,7 @@ mod catalog;
 mod chrome;
 mod deal_motion;
 mod deal_picker;
+mod drop_targets;
 mod foundation_motion;
 mod palette;
 use crate::palette::palette;
@@ -420,15 +421,17 @@ fn preview_choice(look: &mut Appearance, index: usize, back: bool) {
         3 => look.reduced_motion = !look.reduced_motion,
         6 => look.show_stuck = !look.show_stuck,
         5 => look.show_timer = !look.show_timer,
-        7 => look.style = look.style.change(back),
-        8 => {
+        7 => look.auto_move = !look.auto_move,
+        8 => look.drop_hints = !look.drop_hints,
+        9 => look.style = look.style.change(back),
+        10 => {
             look.draw = if look.draw == DrawProfile::One {
                 DrawProfile::Three
             } else {
                 DrawProfile::One
             }
         }
-        9 => *look = Appearance::default(),
+        11 => *look = Appearance::default(),
         4 => look.confirm_abandon = !look.confirm_abandon,
         _ => {}
     }
@@ -817,6 +820,9 @@ fn render_free(
         }
     }
 
+    if look.drop_hints {
+        drop_targets::free(table);
+    }
     held::draw(look);
 }
 fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Action>) -> bool {
@@ -1036,6 +1042,9 @@ fn render_spider(
         ),
         look.show_timer,
     );
+    if look.drop_hints {
+        drop_targets::spider(table);
+    }
     held::draw(look);
 }
 fn spider_redo(
@@ -1302,6 +1311,9 @@ fn render(
         }
     }
 
+    if look.drop_hints {
+        drop_targets::klondike(table);
+    }
     held::draw(look);
 }
 fn native_redeal<T>(
@@ -1787,7 +1799,9 @@ impl CheckpointCommand {
 }
 
 fn accept_checkpoint(pending: &mut Option<CheckpointCommand>, request: CheckpointCommand) -> bool {
-    if *pending == Some(request) {
+    if *pending == Some(request)
+        || (request == CheckpointCommand::Resume && !appearance::confirm_abandon())
+    {
         *pending = None;
         true
     } else {
@@ -2518,7 +2532,8 @@ async fn main() {
     let mut open_attempt = None;
     let mut confirm = None;
     let mut next_auto = 0.;
-    let mut session_auto = false;
+    let mut session_auto = look.auto_move;
+    table.inherit_autoplay(session_auto, true);
     let mut down: Option<(Spot, Vec2)> = None;
     let mut last_click: Option<(f64, Vec2)> = None;
     let subscriber = macroquad::input::utils::register_input_subscriber();
@@ -2826,7 +2841,7 @@ async fn main() {
                 if let Some(index) = [F2, F3, F4, M].into_iter().position(pressed) {
                     appearance_focus = index;
                     preview_choice(&mut look, index, false);
-                } else if (pressed(Left) || pressed(Right)) && matches!(appearance_focus, 7 | 8) {
+                } else if (pressed(Left) || pressed(Right)) && matches!(appearance_focus, 9 | 10) {
                     preview_choice(&mut look, appearance_focus, pressed(Left));
                 } else if pressed(Tab)
                     || pressed(Left)
@@ -2844,7 +2859,7 @@ async fn main() {
                     .flatten()
                 {
                     appearance_focus = group;
-                    if group == 7 {
+                    if group == 9 {
                         look.style = palette::Style::ALL[i];
                     } else {
                         look.draw = [DrawProfile::One, DrawProfile::Three][i];
@@ -2859,8 +2874,8 @@ async fn main() {
                     appearance_focus = index;
                     match index {
                         1 => face_picker = Some(FacePicker::new(look.face)),
-                        10 | 11 => {
-                            commit_options = index == 11;
+                        12 | 13 => {
+                            commit_options = index == 13;
                             next_panel = None;
                         }
                         _ => preview_choice(&mut look, index, false),
@@ -2869,6 +2884,16 @@ async fn main() {
             }
             if panel == Some(Panel::Appearance) && next_panel.is_none() {
                 if commit_options {
+                    if original.auto_move != look.auto_move {
+                        session_auto = look.auto_move;
+                        inherit_active_autoplay(
+                            &mut table,
+                            free.as_mut(),
+                            spider.is_some() || golf.is_some() || pyramid.is_some(),
+                            session_auto,
+                            true,
+                        );
+                    }
                     persist_appearance(look);
                 } else {
                     look = original;
@@ -3563,7 +3588,7 @@ async fn main() {
             down = None;
             free_down = None;
             spider_down = None;
-            if switching {
+            if switching || !look.confirm_abandon {
                 foundation_motion.clear();
                 if let Some(previous) = spider.take() {
                     table = Table::with_draw_profile(
@@ -3635,6 +3660,7 @@ async fn main() {
         }
         if let Some(free) = &mut free {
             use KeyCode::*;
+            let before_move = free.progress();
             let was_won = free.game.is_won();
             for (index, key) in [F2, F3, F4].into_iter().enumerate() {
                 if is_key_pressed(key) {
@@ -3743,6 +3769,14 @@ async fn main() {
                     mouse,
                     |press| free_down.and_then(|(spot, _)| free_held(free, spot, press)),
                 ));
+            }
+            if look.auto_move
+                && session_auto
+                && free.progress().attempt == before_move.attempt
+                && free.progress().moves > before_move.moves
+                && !free.game.is_won()
+            {
+                free.inherit_autoplay(true, true);
             }
             if !interrupted
                 && !left_down
@@ -3917,6 +3951,7 @@ async fn main() {
                 cycle_appearance(&mut look, index);
             }
         }
+        let before_move = table.progress();
         let before_foundations = FoundationMotion::lengths(&table.game);
         let mut suppress_foundation_motion = false;
         let skip = is_key_pressed(KeyCode::Escape);
@@ -4048,6 +4083,14 @@ async fn main() {
                 mouse,
                 |press| down.and_then(|(spot, _)| klondike_held(&table, spot, press)),
             ));
+        }
+        if look.auto_move
+            && session_auto
+            && before_move.attempt == table.progress().attempt
+            && table.progress().moves > before_move.moves
+            && !table.is_finishing()
+        {
+            table.inherit_autoplay(true, true);
         }
         let now = get_time();
         tick_klondike_automation(
@@ -5188,8 +5231,8 @@ fn option_preview_and_default_draw_leave_replay_and_current_deal_intact() {
     let mut look = Appearance::default();
     let mut table = Table::new(17);
     let mut confirm = Some(Action::Restart);
-    preview_choice(&mut look, 8, false);
-    preview_choice(&mut look, 7, true);
+    preview_choice(&mut look, 10, false);
+    preview_choice(&mut look, 9, true);
     assert_eq!(look.style, palette::Style::Dark);
     assert_eq!(look.draw, DrawProfile::Three);
     assert_eq!(appearance::default_draw(), DrawProfile::One);
@@ -5201,7 +5244,7 @@ fn option_preview_and_default_draw_leave_replay_and_current_deal_intact() {
     assert_eq!(table.game.draw_profile(), DrawProfile::Three);
     look.auto_move = true;
     look.drop_hints = true;
-    preview_choice(&mut look, 9, false);
+    preview_choice(&mut look, 11, false);
     assert_eq!(look, Appearance::default());
     look.publish();
 }

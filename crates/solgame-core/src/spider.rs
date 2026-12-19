@@ -162,7 +162,7 @@ impl Game {
         !self.history.past.is_empty()
     }
 
-    fn validate(&self, action: Action) -> Result<(), MoveError> {
+    pub fn validate(&self, action: Action) -> Result<(), MoveError> {
         if self.is_won() {
             return Err(MoveError::Won);
         }

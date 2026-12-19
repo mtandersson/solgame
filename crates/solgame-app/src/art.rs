@@ -53,23 +53,98 @@ pub fn plate(r: Rect, rad: f32, color: Color) {
 pub fn frame(r: Rect, color: Color) {
     draw_rectangle_lines(r.x - 3., r.y - 3., r.w + 6., r.h + 6., 3., color);
 }
-pub fn card_back(r: Rect) {
-    plate(r, 5., rgb(0xd0cbb7));
-    let inner = Rect::new(r.x + 2., r.y + 2., r.w - 4., r.h - 4.);
-    plate(inner, 4., rgb(0x23575d));
-    draw_rectangle_lines(r.x + 6., r.y + 6., r.w - 12., r.h - 12., 1.5, rgb(0x86afa0));
-    let cx = r.x + r.w / 2.;
-    let cy = r.y + r.h / 2.;
-    for i in 1..=4 {
-        let w = i as f32 * r.w * 0.09;
-        let h = i as f32 * r.h * 0.09;
-        for (x1, y1, x2, y2) in [
-            (cx, cy - h, cx + w, cy),
-            (cx + w, cy, cx, cy + h),
-            (cx, cy + h, cx - w, cy),
-            (cx - w, cy, cx, cy - h),
-        ] {
-            draw_line(x1, y1, x2, y2, 1.4, rgb(0x92b5a4));
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FaceTheme {
+    #[default]
+    Classic,
+    LargeIndex,
+}
+impl FaceTheme {
+    pub fn next(self) -> Self {
+        match self {
+            Self::Classic => Self::LargeIndex,
+            Self::LargeIndex => Self::Classic,
+        }
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BackTheme {
+    #[default]
+    Lattice,
+    Beacon,
+}
+impl BackTheme {
+    pub fn next(self) -> Self {
+        match self {
+            Self::Lattice => Self::Beacon,
+            Self::Beacon => Self::Lattice,
+        }
+    }
+}
+
+pub fn card_back_themed(r: Rect, theme: BackTheme) {
+    let u = r.w.min(r.h) / 100.;
+    if u <= 0. {
+        return;
+    }
+    let (field, thread) = match theme {
+        BackTheme::Lattice => (0x184b45, 0x99ccac),
+        BackTheme::Beacon => (0x1c3455, 0xe7b57d),
+    };
+    plate(r, 6. * u, rgb(0xece7d3));
+    plate(
+        Rect::new(r.x + 2. * u, r.y + 2. * u, r.w - 4. * u, r.h - 4. * u),
+        4. * u,
+        rgb(field),
+    );
+    let px = |f: f32| r.x + r.w * f;
+    let py = |f: f32| r.y + r.h * f;
+    draw_rectangle_lines(
+        px(0.06),
+        py(0.05),
+        r.w * 0.88,
+        r.h * 0.90,
+        u * 1.6,
+        rgb(thread),
+    );
+    match theme {
+        BackTheme::Lattice => {
+            for j in 0..5 {
+                for i in 0..3 {
+                    let x = px(0.22 + 0.28 * i as f32);
+                    let y = py(0.18 + 0.16 * j as f32);
+                    let w = 0.125 * r.w;
+                    let h = 0.069 * r.h;
+                    for (ax, ay, bx, by) in [
+                        (0., -h, w, 0.),
+                        (w, 0., 0., h),
+                        (0., h, -w, 0.),
+                        (-w, 0., 0., -h),
+                    ] {
+                        draw_line(x + ax, y + ay, x + bx, y + by, u * 1.45, rgb(thread));
+                    }
+                }
+            }
+        }
+        BackTheme::Beacon => {
+            for (x, y) in [(0.19, 0.15), (0.81, 0.85), (0.81, 0.15), (0.19, 0.85)] {
+                draw_circle(px(x), py(y), 2. * u, rgb(thread));
+            }
+            for n in [0.20, 0.24] {
+                draw_circle_lines(px(0.5), py(0.5), n * r.w, 1.8 * u, rgb(thread));
+            }
+            for i in 0..8 {
+                let angle = std::f32::consts::FRAC_PI_4 * i as f32;
+                let axis = vec2(angle.cos(), angle.sin());
+                let normal = vec2(-axis.y, axis.x);
+                let center = vec2(px(0.5), py(0.5));
+                draw_triangle(
+                    center + axis * (if i % 2 == 0 { 16. } else { 10. }) * u,
+                    center + normal * 3. * u,
+                    center - normal * 3. * u,
+                    rgb(thread),
+                );
+            }
         }
     }
 }
@@ -115,19 +190,31 @@ const PIPS: [&[(i8, i8)]; 10] = [
         (1, 3),
     ],
 ];
-pub fn face(r: Rect, c: Card) {
-    plate(Rect::new(r.x, r.y + 2., r.w, r.h), 5., rgb(0x142824));
-    plate(r, 5., rgb(0xb7b6a8));
+pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
+    let u = r.w.min(r.h) / 100.;
+    if u <= 0. {
+        return;
+    }
+    let large = theme == FaceTheme::LargeIndex;
     plate(
-        Rect::new(r.x + 1.4, r.y + 1.4, r.w - 2.8, r.h - 2.8),
-        4.,
-        rgb(0xfffcf2),
+        Rect::new(r.x, r.y + 2. * u, r.w, r.h),
+        6. * u,
+        rgb(0x142824),
     );
-    let ink = if matches!(c.suit, Suit::Diamonds | Suit::Hearts) {
-        rgb(0xa32d37)
-    } else {
-        rgb(0x26373e)
-    };
+    plate(r, 6. * u, rgb(if large { 0x343b3c } else { 0x9b998d }));
+    plate(
+        Rect::new(r.x + 1.6 * u, r.y + 1.6 * u, r.w - 3.2 * u, r.h - 3.2 * u),
+        4.4 * u,
+        rgb(if large { 0xffffff } else { 0xfffbef }),
+    );
+    let ink = rgb(
+        match (matches!(c.suit, Suit::Diamonds | Suit::Hearts), large) {
+            (true, true) => 0x89132b,
+            (false, true) => 0x111820,
+            (true, false) => 0xa22d3d,
+            (false, false) => 0x243b3d,
+        },
+    );
     let rank = c.rank.value();
     let label = match rank {
         1 => "A",
@@ -144,27 +231,80 @@ pub fn face(r: Rect, c: Card) {
         12 => "Q",
         _ => "K",
     };
-    words(label, r.x + 6., r.y + 20., 24., ink);
-    pip(c.suit, r.x + 36., r.y + 12., 7., ink);
+    // Keep rank and suit on the same scan line for a fanned tableau.
+    let index_size = if large { 32. } else { 25. } * u;
+    let index_x = r.x + 5.5 * u;
+    let baseline = r.y + if large { 24. } else { 20. } * u;
+    words(label, index_x, baseline, index_size, ink);
+    let extent = measure_text(label, None, index_size.round().max(1.) as u16, 1.).width;
+    pip(
+        c.suit,
+        index_x + extent + 9. * u,
+        baseline - 7. * u,
+        if large { 7.3 } else { 6.2 } * u,
+        ink,
+    );
     let x = r.x + r.w / 2.;
-    let y = r.y + r.h * 0.56;
+    let y = r.y + r.h * 0.59;
     if rank <= 10 {
-        for &(col, row) in PIPS[usize::from(rank - 1)] {
-            pip(
-                c.suit,
-                x + f32::from(col) * r.w * 0.18,
-                y + f32::from(row) * r.h * 0.104,
-                if rank == 1 { 17. } else { 7. },
-                ink,
-            );
+        if large {
+            centered(label, x, y, index_size * 1.6, ink);
+            pip(c.suit, x, y + r.h * 0.15, 10. * u, ink);
+        } else {
+            for &(col, row) in PIPS[usize::from(rank - 1)] {
+                pip(
+                    c.suit,
+                    x + f32::from(col) * r.w * 0.19,
+                    y + f32::from(row) * r.h * 0.091,
+                    if rank == 1 { 17. } else { 7.3 } * u,
+                    ink,
+                );
+            }
         }
     } else {
-        for (dx, dy, rad) in [(0., -16., 7.), (-13., -11., 4.), (13., -11., 4.)] {
-            draw_circle(x + dx, y + dy, rad, ink);
+        // Original court emblems: a pennant, a flower and a three-point crown.
+        let gold = rgb(if large { 0x72531b } else { 0xac8035 });
+        match rank {
+            11 => {
+                draw_line(
+                    x - 10. * u,
+                    y - 19. * u,
+                    x - 10. * u,
+                    y + 10. * u,
+                    3. * u,
+                    ink,
+                );
+                tri(x, y, u, [(-9., -19.), (15., -13.), (-9., -5.)], gold);
+            }
+            12 => {
+                for (dx, dy) in [(0., -11.), (-8., -3.), (8., -3.), (0., 5.)] {
+                    draw_circle(x + dx * u, y + dy * u, 6.5 * u, ink);
+                }
+                draw_circle(x, y - 3. * u, 3.8 * u, gold);
+            }
+            _ => {
+                for (left, tip, right) in [(-17., -17., -5.), (-9., 0., 9.), (5., 17., 17.)] {
+                    tri(x, y, u, [(left, 4.), (tip, -15.), (right, 4.)], ink);
+                }
+                draw_rectangle(x - 16. * u, y + 3. * u, 32. * u, 4. * u, gold);
+            }
         }
-        tri(x, y, 1., [(-16., -11.), (-10., 5.), (10., 5.)], ink);
-        tri(x, y, 1., [(-16., -11.), (16., -11.), (10., 5.)], ink);
-        draw_rectangle(x - 10., y + 7., 20., 2., ink);
-        pip(c.suit, x, y + 21., 6., ink);
+        pip(c.suit, x, y + 21. * u, 6.5 * u, ink);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn pip_counts_are_correct() {
+        for (i, pips) in PIPS.iter().enumerate() {
+            assert_eq!(pips.len(), i + 1);
+        }
+    }
+    #[test]
+    fn themes_cycle_independently() {
+        assert_eq!(FaceTheme::default().next().next(), FaceTheme::Classic);
+        assert_eq!(BackTheme::default().next().next(), BackTheme::Lattice);
     }
 }

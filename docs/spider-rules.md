@@ -1,8 +1,7 @@
 # Spider profiles
 
 Spider shares a single rules engine across **One Suit** and **Two Suit**.
-The one-suit constructor and its seeded deals are unchanged. Two Suit is
-currently headless; it is not yet a playable catalog entry.
+The one-suit constructor and its seeded deals are unchanged. Both profiles are playable from the catalog.
 
 - One Suit deals eight copies of each rank, all spades. Two Suit deals four
   complete hearts sets followed by four complete spades sets before the
@@ -15,3 +14,11 @@ currently headless; it is not yet a playable catalog entry.
 - The stock/deal layout is the same in both profiles. Ten cards are dealt
   as one row only while every column is occupied. Undo restores one legal
   move or stock row together with any reveals and cleared runs.
+
+
+Save / Continue uses the same local slot for both profiles. The version-2
+checkpoint uses profile tag 3 for One Suit and 6 for Two Suit, with
+shuffle version 1 for both. The existing four-byte Spider actions are
+unchanged: deal a row or move a suffix by source, index, and destination.
+Loading replays legal actions with the tagged deck, rebuilding undo and
+the exact cards. Two Suit is not recorded in native outcome history yet.

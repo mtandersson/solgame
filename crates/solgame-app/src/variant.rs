@@ -73,7 +73,7 @@ impl Variant {
             Self::DrawThree => Some(Profile::Klondike(DrawProfile::Three)),
             Self::FreeCell => Some(Profile::FreeCell),
             Self::SpiderOneSuit => Some(Profile::SpiderOne),
-            Self::SpiderTwoSuit => None,
+            Self::SpiderTwoSuit => Some(Profile::SpiderTwo),
             Self::Pyramid => Some(Profile::PyramidSinglePass),
             Self::Golf => Some(Profile::GolfNonWrapping),
         }
@@ -131,7 +131,7 @@ mod tests {
                 Some(Profile::SpiderOne),
                 Some(Profile::PyramidSinglePass),
                 Some(Profile::GolfNonWrapping),
-                None,
+                Some(Profile::SpiderTwo),
             ]
         );
         for draw in [DrawProfile::One, DrawProfile::Three] {

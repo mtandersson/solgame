@@ -1,6 +1,6 @@
 use solgame_app::board::Zone;
 use solgame_app::history::{AttemptId, Win};
-use solgame_app::resume::{Action as SavedAction, Checkpoint, HistoryProfile, Profile, Timeline};
+use solgame_app::resume::{Action as SavedAction, Checkpoint, Profile, Timeline};
 use solgame_core::spider::{Action, Game, Profile as SpiderProfile, TableauCard, COLUMN_COUNT};
 use solgame_core::Card;
 use std::io;
@@ -10,7 +10,7 @@ pub struct Spot(pub Zone, pub usize);
 
 pub struct SpiderTable {
     pub game: Game,
-    timeline: Option<Timeline>,
+    timeline: Timeline,
     pub focus: Spot,
     pub selected: Option<Spot>,
     pub message: &'static str,
@@ -23,34 +23,28 @@ impl SpiderTable {
     pub fn with_profile(seed: u64, profile: SpiderProfile) -> Self {
         Self {
             game: Game::with_profile(seed, profile),
-            timeline: (profile == SpiderProfile::OneSuit)
-                .then(|| Timeline::new(HistoryProfile::SpiderOne, seed)),
+            timeline: Timeline::new_spider(profile, seed),
             focus: Spot(Zone::Stock, 0),
             selected: None,
             message: "Move descending runs. Fill every column before dealing a stock row.",
         }
     }
     pub fn attempt_state(&self) -> Option<(AttemptId, Option<Win>)> {
-        self.timeline
-            .as_ref()
-            .map(|timeline| timeline.attempt_state(self.game.is_won()))
+        (self.game.profile() == SpiderProfile::OneSuit)
+            .then(|| self.timeline.attempt_state(self.game.is_won()))
     }
 
     pub fn observe_win(&mut self) -> Option<Win> {
-        self.timeline.as_mut()?.observe_win(self.game.is_won())
+        self.timeline.observe_win(self.game.is_won())
     }
 
     pub fn checkpoint(&self) -> io::Result<Checkpoint> {
-        self.timeline
-            .as_ref()
-            .ok_or_else(|| io::Error::other("Two-Suit Spider cannot be saved yet"))?
-            .checkpoint(self.game.is_won())
+        self.timeline.checkpoint(self.game.is_won())
     }
 
     pub fn from_checkpoint(checkpoint: Checkpoint, game: Game) -> io::Result<Self> {
-        if checkpoint.profile != Profile::SpiderOne
+        if checkpoint.profile != Profile::from_spider(game.profile())
             || checkpoint.seed != game.seed()
-            || game.profile() != SpiderProfile::OneSuit
         {
             return Err(io::Error::other(
                 "Checkpoint does not match the resumed game",
@@ -59,14 +53,14 @@ impl SpiderTable {
         if game.is_won() {
             return Err(io::Error::other("Only unfinished attempts can be resumed"));
         }
-        let mut table = Self::new(game.seed());
-        table.game = game;
-        table.timeline = Some(Timeline::from_checkpoint(
-            HistoryProfile::SpiderOne,
-            checkpoint,
-        )?);
-        table.message = "Saved deal resumed.";
-        Ok(table)
+        let timeline = Timeline::from_spider_checkpoint(game.profile(), checkpoint)?;
+        Ok(Self {
+            game,
+            timeline,
+            focus: Spot(Zone::Stock, 0),
+            selected: None,
+            message: "Saved deal resumed.",
+        })
     }
 
     pub fn cancel(&mut self) {
@@ -74,9 +68,7 @@ impl SpiderTable {
     }
     pub fn undo(&mut self) {
         self.message = if self.game.undo() {
-            if let Some(timeline) = &mut self.timeline {
-                timeline.undone();
-            }
+            self.timeline.undone();
             "Move undone."
         } else {
             "Nothing to undo."
@@ -111,9 +103,7 @@ impl SpiderTable {
         let old_runs = self.game.completed_runs();
         match self.game.apply(action) {
             Ok(()) => {
-                if let Some(timeline) = &mut self.timeline {
-                    timeline.applied(SavedAction::Spider(action));
-                }
+                self.timeline.applied(SavedAction::Spider(action));
                 self.selected = None;
                 self.focus = match target.0 {
                     Zone::Column(col) => Spot(target.0, self.top(col)),
@@ -201,7 +191,7 @@ mod tests {
         assert_eq!(table.game.stock_len(), 40);
         assert!(table.attempt_state().is_none());
         assert!(table.observe_win().is_none());
-        assert!(table.checkpoint().is_err());
+        assert_eq!(table.checkpoint().unwrap().profile, Profile::SpiderTwo);
         let checkpoint = SpiderTable::new(42).checkpoint().unwrap();
         assert!(SpiderTable::from_checkpoint(checkpoint, before.clone()).is_err());
         table.undo();

@@ -21,6 +21,7 @@ mod history_replay;
 mod pile_help;
 mod recent_games;
 mod rules_help;
+mod run_clear;
 mod shortcut_help;
 mod spider_table;
 mod statistics;
@@ -1051,6 +1052,7 @@ fn render_spider(
     if look.drop_hints {
         drop_targets::spider(table);
     }
+    run_clear::draw(get_time(), look);
     held::draw(look);
 }
 fn spider_redo(
@@ -4323,6 +4325,7 @@ async fn main() {
                 unrecorded_win |= history_save_failed;
             }
             let gliding = !(reduced_motion || deal_motion.active());
+            run_clear::allow(gliding);
             card_flight::with(|f| {
                 f.set_back(look.back);
                 f.begin(get_time(), gliding);

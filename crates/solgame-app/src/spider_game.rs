@@ -5,7 +5,7 @@ use solgame_core::{
     engine::{
         self, registry,
         spider::{SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
-        Game as _, IllegalMove, RuleGame, ZoneId, ZoneRole,
+        Event, Game as _, IllegalMove, RuleGame, ZoneId, ZoneRole,
     },
     spider::{Action, MoveError, TableauCard},
 };
@@ -15,8 +15,20 @@ pub use solgame_core::engine::spider::SpiderProfile;
 #[derive(Debug, Clone)]
 pub struct SpiderGame(Box<GenericSpider>);
 
+/// A finished run swept off a column by the last applied action: the cards
+/// as they stood on the column, and the column's faces beneath it as they were
+/// just before the sweep, so a renderer can replay where they were.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClearedRun {
+    pub column: usize,
+    pub cards: Vec<TableauCard>,
+    /// Face-up flags of the cards that stayed, bottom to top, before any turn-up.
+    pub below: Vec<bool>,
+}
+
 #[derive(Debug, Clone)]
 struct GenericSpider {
+    cleared: Vec<ClearedRun>,
     profile: SpiderProfile,
     game: RuleGame,
     tableau: Vec<ZoneId>,
@@ -37,6 +49,7 @@ impl GenericSpider {
         let stock = spec.first_of(ZoneRole::Stock).expect("Spider stock");
         let foundations = spec.zones_of(ZoneRole::Foundation);
         let mut adapter = Self {
+            cleared: Vec::new(),
             profile,
             game,
             tableau,
@@ -80,7 +93,7 @@ impl GenericSpider {
 
     fn apply(&mut self, action: Action) -> Result<(), MoveError> {
         let generic = self.to_generic(action)?;
-        self.game.apply(generic).map_err(|error| match error {
+        let events = self.game.apply(generic).map_err(|error| match error {
             IllegalMove::GameOver => MoveError::Won,
             IllegalMove::UnknownZone => MoveError::InvalidColumn,
             IllegalMove::SameZone => MoveError::SameColumn,
@@ -90,7 +103,48 @@ impl GenericSpider {
             _ => MoveError::InvalidRun,
         })?;
         self.refresh();
+        self.cleared = self.cleared_runs(&events);
         Ok(())
+    }
+
+    fn cleared_runs(&self, events: &[Event]) -> Vec<ClearedRun> {
+        let mut runs = Vec::new();
+        for event in events {
+            let &Event::RunCompleted { from, to, count } = event else {
+                continue;
+            };
+            let Some(column) = self.tableau.iter().position(|&z| z == from) else {
+                continue;
+            };
+            let swept = self.game.zone(to);
+            let Some(start) = swept.len().checked_sub(usize::from(count)) else {
+                continue;
+            };
+            let mut below: Vec<bool> = self.game.zone(from).iter().map(|c| c.face_up).collect();
+            // The card under a sweep is turned up by the rules afterwards.
+            let turned = events.iter().any(|e| {
+                matches!(*e, Event::CardFlipped { zone, face_up: true, index }
+                    if zone == from && usize::from(index) + 1 == below.len())
+            });
+            if turned {
+                if let Some(top) = below.last_mut() {
+                    *top = false;
+                }
+            }
+            runs.push(ClearedRun {
+                column,
+                cards: swept[start..]
+                    .iter()
+                    .map(|state| TableauCard {
+                        rank: state.card.rank,
+                        suit: state.card.suit,
+                        face_up: true,
+                    })
+                    .collect(),
+                below,
+            });
+        }
+        runs
     }
 
     fn can_lift(&self, col: usize, index: usize) -> bool {
@@ -158,6 +212,11 @@ impl SpiderGame {
 
     pub fn apply(&mut self, action: Action) -> Result<(), MoveError> {
         self.0.apply(action)
+    }
+
+    /// Runs swept off the tableau by the last applied action, once.
+    pub fn take_cleared(&mut self) -> Vec<ClearedRun> {
+        std::mem::take(&mut self.0.cleared)
     }
 
     pub fn undo(&mut self) -> bool {

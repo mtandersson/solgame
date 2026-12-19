@@ -1,3 +1,4 @@
+use macroquad::prelude::Rect;
 use solgame_app::history::{AttemptId, Win};
 use solgame_app::resume::{Action as SavedAction, Checkpoint, Profile, Timeline};
 use solgame_app::{
@@ -170,6 +171,7 @@ impl SpiderTable {
         let old_runs = self.game.completed_runs();
         match self.game.apply(action) {
             Ok(()) => {
+                self.start_clear_animation();
                 self.timeline.applied(SavedAction::Spider(action));
                 self.selected = None;
                 self.focus = match target.0 {
@@ -193,6 +195,32 @@ impl SpiderTable {
             Err(_) => self.message = "That move is not legal.",
         }
     }
+    /// Hand any run the last action swept away to the clear animation, using
+    /// the rects its cards had on the column just before the sweep.
+    fn start_clear_animation(&mut self) {
+        for run in self.game.take_cleared() {
+            let faces: Vec<bool> = run
+                .below
+                .iter()
+                .copied()
+                .chain(std::iter::repeat_n(true, run.cards.len()))
+                .collect();
+            let skip = run.below.len();
+            let before = BeforeSweep {
+                column: run.column,
+                faces,
+            };
+            let rects = self.layout().column(&before, run.column);
+            let cards = run
+                .cards
+                .iter()
+                .zip(rects.into_iter().skip(skip))
+                .map(|(&card, rect)| (card_face(card), rect))
+                .collect();
+            crate::run_clear::queue(cards, COMPLETED_RUNS);
+        }
+    }
+
     pub fn transfer(&mut self, source: Spot, target: Spot) {
         if let (Zone::Column(from), Zone::Column(to)) = (source.0, target.0) {
             self.apply(
@@ -236,6 +264,29 @@ impl SpiderTable {
                 self.message = "Choose a destination.";
             }
         }
+    }
+}
+
+/// Where swept runs glide to: beside the "COMPLETED RUNS" counter.
+const COMPLETED_RUNS: Rect = Rect::new(500., 112., 52., 70.);
+
+/// One column as it stood before a sweep, for the layout's fan spacing.
+struct BeforeSweep {
+    column: usize,
+    faces: Vec<bool>,
+}
+
+impl solgame_app::board::TableauView for BeforeSweep {
+    fn column_count(&self) -> usize {
+        self.column + 1
+    }
+    fn face_up(&self, column: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
+        let faces: &[bool] = if column == self.column {
+            &self.faces
+        } else {
+            &[]
+        };
+        faces.iter().copied()
     }
 }
 

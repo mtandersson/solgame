@@ -65,6 +65,9 @@ impl Session {
     /// The same legality check used by the native rules controller. No
     /// speculation, hidden cards or unreachable moves are reported.
     pub fn legal_actions(&self) -> Vec<Command> {
+        if !self.table.accepts_moves() {
+            return Vec::new();
+        }
         let mut actions = Vec::new();
         if self.table.game.can_apply(Move::Draw) {
             actions.push(Command::Draw);
@@ -254,6 +257,19 @@ mod tests {
         }
         assert!(session.snapshot().won);
         assert!(native.game.is_won());
+        let won = session.snapshot();
+        assert!(session.legal_actions().is_empty());
+        for command in [
+            Command::Draw,
+            Command::QuickMove(Source::Foundation(Suit::Clubs)),
+            Command::Move {
+                from: Source::Foundation(Suit::Clubs),
+                to: Destination::Tableau(0),
+            },
+        ] {
+            assert_eq!(session.execute(command), Err(CommandError::IllegalMove));
+            assert_eq!(session.snapshot(), won);
+        }
         while native.game.move_count() > 0 {
             native.undo();
             assert_eq!(
@@ -277,6 +293,7 @@ mod tests {
             );
         }
         assert!(session.snapshot().won);
+        assert!(session.legal_actions().is_empty());
         assert_eq!(session.execute(Command::Restart).unwrap(), start);
     }
 
@@ -310,6 +327,7 @@ mod tests {
         session.execute(Command::Draw).unwrap();
         let next = session.execute(Command::Draw).unwrap();
         assert_eq!(next.waste_visible.len(), 3);
+        assert!(session.legal_actions().contains(&Command::Draw));
         assert_eq!(session.execute(Command::Restart).unwrap(), start);
     }
 }

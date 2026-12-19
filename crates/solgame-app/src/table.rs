@@ -182,8 +182,14 @@ impl Table {
         }
     }
 
+    /// A completed position is terminal for board play. Undo can leave it
+    /// even though the attempt still owns its original win record.
+    pub fn accepts_moves(&self) -> bool {
+        !self.game.is_won()
+    }
+
     fn apply(&mut self, mv: Move) -> bool {
-        if self.game.apply(mv).is_err() {
+        if !self.accepts_moves() || self.game.apply(mv).is_err() {
             return false;
         }
         if self.game.move_count() == 1 {
@@ -467,7 +473,7 @@ impl Table {
     }
 
     pub fn activate(&mut self, spot: Spot) {
-        if !spot.available(&self.game) {
+        if !self.accepts_moves() || !spot.available(&self.game) {
             return;
         }
         self.stop_finish();
@@ -670,6 +676,27 @@ mod tests {
         );
         std::fs::remove_file(path)?;
         std::fs::remove_dir(dir)
+    }
+
+    #[test]
+    fn completed_deal_rejects_foundation_returns_until_undo() {
+        let mut table = replay_known_deal(false);
+        let before = table.game.clone();
+        let from = Source::Foundation(Suit::Clubs);
+        let to = Destination::Tableau(0);
+        table.activate(Spot::Base(Suit::Clubs));
+        assert!(table.selected.is_none());
+        assert!(!table.try_transfer(from, to));
+        assert_eq!(table.game, before);
+        table.undo();
+        assert!(table.accepts_moves());
+        table.redo();
+        assert_eq!(table.game, before);
+        assert!(!table.try_transfer(from, to));
+        table.undo();
+        // One of the other three kings can still move to an empty column.
+        assert!(Suit::ALL.into_iter().any(|suit| (0..Game::COLUMN_COUNT)
+            .any(|i| table.try_transfer(Source::Foundation(suit), Destination::Tableau(i)))));
     }
 
     #[test]

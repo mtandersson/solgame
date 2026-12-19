@@ -1,7 +1,12 @@
+mod appearance;
 mod art;
 mod table;
+mod table_theme;
 
-use art::{card_back, centered, face, frame, pip, plate, rgb, words};
+use appearance::Appearance;
+use art::{
+    card_back_themed, centered, face_themed, frame, pip, plate, rgb, words, BackTheme, FaceTheme,
+};
 use macroquad::prelude::*;
 use solgame_core::{Game, Suit};
 use table::{Spot, Table};
@@ -100,9 +105,23 @@ const BTNS: [(Action, &str, f32, f32); 3] = [
 fn button_rect(x: f32, w: f32) -> Rect {
     Rect::new(x, 28., w, 37.)
 }
-fn render(table: &Table, keys: bool, confirm: Option<Action>, mouse: Vec2) {
-    clear_background(rgb(0x193e36));
-    draw_rectangle(0., 0., W, H, rgb(0x214c41));
+fn appearance_rect(index: usize) -> Rect {
+    let r = card_rect(2, TOP);
+    Rect::new(r.x, r.y + 15. + index as f32 * 40., r.w, 30.)
+}
+fn cycle_appearance(look: &mut Appearance, index: usize) {
+    match index {
+        0 => look.table = look.table.next(),
+        1 => look.face = look.face.next(),
+        _ => look.back = look.back.next(),
+    }
+    if let Err(error) = look.save() {
+        eprintln!("Could not save appearance: {error}");
+    }
+}
+fn render(table: &Table, keys: bool, confirm: Option<Action>, mouse: Vec2, look: Appearance) {
+    clear_background(look.table.margin());
+    look.table.draw(Rect::new(0., 0., W, H));
     draw_rectangle(0., 0., W, 87., rgb(0x15382f));
     words("S O L G A M E", 30., 35., 21., rgb(0xf0cd91));
     words("Klondike", 29., 71., 40., rgb(0xfff9e9));
@@ -146,7 +165,7 @@ fn render(table: &Table, keys: bool, confirm: Option<Action>, mouse: Vec2) {
         match s {
             Spot::Stock => {
                 if table.game.stock_len() > 0 {
-                    card_back(r);
+                    card_back_themed(r, look.back);
                 } else if table.game.waste().is_empty() {
                     empty(r, Some("Empty"));
                 } else {
@@ -162,7 +181,7 @@ fn render(table: &Table, keys: bool, confirm: Option<Action>, mouse: Vec2) {
             }
             Spot::Waste => {
                 if let Some(&c) = table.game.waste().last() {
-                    face(r, c);
+                    face_themed(r, c, look.face);
                 } else {
                     empty(r, None);
                 }
@@ -170,7 +189,7 @@ fn render(table: &Table, keys: bool, confirm: Option<Action>, mouse: Vec2) {
             }
             Spot::Base(suit) => {
                 if let Some(&c) = table.game.foundation(suit).last() {
-                    face(r, c);
+                    face_themed(r, c, look.face);
                 } else {
                     empty(r, None);
                     pip(suit, r.x + CW / 2., r.y + CH / 2., 15., rgb(0x6a9080));
@@ -197,13 +216,39 @@ fn render(table: &Table, keys: bool, confirm: Option<Action>, mouse: Vec2) {
         } else {
             for (i, (&v, r)) in cards.iter().zip(column_layout(&table.game, c)).enumerate() {
                 if v.face_up {
-                    face(r, v.card);
+                    face_themed(r, v.card, look.face);
                 } else {
-                    card_back(r);
+                    card_back_themed(r, look.back);
                 }
                 outline(table, Spot::Column(c, i), r, keys);
             }
         }
+    }
+    for (index, label) in [
+        format!("{} · F2", look.table.label()).as_str(),
+        match look.face {
+            FaceTheme::Classic => "Classic face · F3",
+            FaceTheme::LargeIndex => "Large index · F3",
+        },
+        match look.back {
+            BackTheme::Lattice => "Lattice back · F4",
+            BackTheme::Beacon => "Beacon back · F4",
+        },
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let r = appearance_rect(index);
+        plate(
+            r,
+            5.,
+            rgb(if r.contains(mouse) {
+                0x426c5c
+            } else {
+                0x15382f
+            }),
+        );
+        centered(label, r.x + r.w / 2., r.y + 21., 17., rgb(0xfff9e9));
     }
     draw_rectangle(0., 626., W, H - 626., rgb(0x15382f));
     let msg = if confirm.is_some() {
@@ -262,6 +307,7 @@ fn start_seed() -> u64 {
 async fn main() {
     let mut table = Table::new(start_seed());
     let mut keys = false;
+    let mut look = Appearance::load();
     let mut confirm = None;
     let mut down: Option<(Spot, Vec2)> = None;
     loop {
@@ -273,6 +319,14 @@ async fn main() {
         )));
         let (mx, my) = mouse_position();
         let mouse = vec2(mx, my) / scale - off;
+        for (index, key) in [KeyCode::F2, KeyCode::F3, KeyCode::F4]
+            .into_iter()
+            .enumerate()
+        {
+            if is_key_pressed(key) {
+                cycle_appearance(&mut look, index);
+            }
+        }
         if is_key_pressed(KeyCode::Escape) {
             table.cancel();
             confirm = None;
@@ -321,7 +375,10 @@ async fn main() {
         }
         if is_mouse_button_pressed(MouseButton::Left) {
             keys = false;
-            if let Some((a, _, _, _)) = BTNS
+            if let Some(index) = (0..3).find(|&index| appearance_rect(index).contains(mouse)) {
+                cycle_appearance(&mut look, index);
+                down = None;
+            } else if let Some((a, _, _, _)) = BTNS
                 .iter()
                 .find(|(_, _, x, w)| button_rect(*x, *w).contains(mouse))
             {
@@ -349,7 +406,7 @@ async fn main() {
                 }
             }
         }
-        render(&table, keys, confirm, mouse);
+        render(&table, keys, confirm, mouse, look);
         next_frame().await;
     }
 }

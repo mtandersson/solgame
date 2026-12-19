@@ -138,6 +138,7 @@ fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
         flip_exposed: false,
         refill: None,
         reach: None,
+        clock: None,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
     spec.validate().expect("built-in spec is valid");

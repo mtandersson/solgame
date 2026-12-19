@@ -172,3 +172,10 @@ native Klondike controller; it does not open a window or save to desktop history
 The status bar counts moves on the current line of play, just like history and saves. Undo subtracts a move and Redo restores it. Cards left excludes completed foundations and Spider runs. Golf and Pyramid show the remaining stock instead.
 
 Timing starts on the first move and pauses at the starting position, when the window loses focus, in dialogs, and when no legal move remains. The first win freezes the recorded time. Turn off **Show elapsed time** in Appearance to hide the clock while keeping timing in saves and history.
+
+### Share a deal
+
+Use **Ctrl+G** or **Game → Select deal** to enter a decimal number from
+0 through 18446744073709551615. Enter starts the deal after confirmation,
+Esc cancels, and F2 uses the same next deal as New. **Ctrl+C** or
+**Game → Copy deal** copies the game title and number to the clipboard.

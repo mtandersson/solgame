@@ -1,0 +1,117 @@
+use macroquad::prelude::{Rect, Vec2};
+use solgame_app::{
+    history::{Deal, Variant, Win},
+    resume::Profile,
+};
+use solgame_core::DrawProfile;
+
+pub const BUTTON: Rect = Rect::new(495., 528., 200., 35.);
+
+pub fn row(index: usize) -> Rect {
+    Rect::new(174., 234. + index as f32 * 33., 648., 29.)
+}
+
+pub fn row_at(wins: &[Win], mouse: Vec2) -> Option<usize> {
+    (0..wins.len()).find(|&index| row(index).contains(mouse))
+}
+
+pub fn replay_profile(deal: Deal) -> Option<Profile> {
+    let profile = match deal.variant {
+        Variant::KlondikeDrawOne => Profile::Klondike(DrawProfile::One),
+        Variant::KlondikeDrawThree => Profile::Klondike(DrawProfile::Three),
+        Variant::FreeCell => Profile::FreeCell,
+        Variant::SpiderOne => Profile::SpiderOne,
+        Variant::PyramidSinglePass => Profile::PyramidSinglePass,
+        Variant::GolfNonWrapping => Profile::GolfNonWrapping,
+    };
+    (profile.shuffle_version() == deal.shuffle_version).then_some(profile)
+}
+
+#[derive(Default)]
+pub struct Selection {
+    index: usize,
+    armed: Option<Deal>,
+}
+
+impl Selection {
+    pub const fn index(&self) -> usize {
+        self.index
+    }
+
+    pub const fn armed(&self) -> bool {
+        self.armed.is_some()
+    }
+
+    pub fn select(&mut self, index: usize) {
+        self.index = index;
+        self.armed = None;
+    }
+
+    pub fn step(&mut self, count: usize, down: bool) {
+        if count > 0 {
+            self.select((self.index + if down { 1 } else { count - 1 }) % count);
+        }
+    }
+
+    pub fn cancel(&mut self) -> bool {
+        self.armed.take().is_some()
+    }
+
+    pub fn request(&mut self, wins: &[Win]) -> Option<(Profile, u64)> {
+        let deal = wins.get(self.index)?.deal;
+        let profile = replay_profile(deal)?;
+        if self.armed.take() == Some(deal) {
+            Some((profile, deal.seed))
+        } else {
+            self.armed = Some(deal);
+            None
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use solgame_app::history::Attempt;
+
+    fn win(variant: Variant, seed: u64) -> Win {
+        Attempt::start(Deal {
+            variant,
+            shuffle_version: 1,
+            seed,
+        })
+        .won(1)
+    }
+
+    #[test]
+    fn row_select_cancel_and_confirm_do_not_mutate_results() {
+        let wins = [
+            win(Variant::GolfNonWrapping, 0),
+            win(Variant::SpiderOne, 28),
+        ];
+        let snapshot = wins;
+        let mut selected = Selection::default();
+        selected.select(row_at(&wins, row(1).center()).unwrap());
+        assert_eq!(selected.request(&wins), None);
+        assert!(selected.cancel());
+        assert_eq!(selected.request(&wins), None);
+        assert_eq!(selected.request(&wins), Some((Profile::SpiderOne, 28)));
+        selected.step(wins.len(), true);
+        assert_eq!(selected.index(), 0);
+        assert_eq!(selected.request(&wins), None);
+        selected.step(wins.len(), true);
+        assert!(!selected.armed());
+        assert_eq!(wins, snapshot);
+        assert!(row_at(&wins, BUTTON.center()).is_none());
+    }
+
+    #[test]
+    fn unknown_shuffle_version_cannot_start_a_different_deal() {
+        let mut win = win(Variant::GolfNonWrapping, 0);
+        win.deal.shuffle_version += 1;
+        let mut selected = Selection::default();
+        assert_eq!(selected.request(&[win]), None);
+        assert!(!selected.armed());
+        assert_eq!(selected.request(&[]), None);
+    }
+}

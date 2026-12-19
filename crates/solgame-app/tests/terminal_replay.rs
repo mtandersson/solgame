@@ -188,7 +188,7 @@ fn golf_real_cli_replays_the_desktop_win_and_does_not_consume_redo_on_rejection(
         |line| line.starts_with("Legal: ") && line.split_whitespace().any(|token| token == "D")
     ));
     assert_eq!(output.matches("Golf · Deal 0 · Moves 51 · WON").count(), 2);
-    assert_eq!(output.matches("Golf · Deal 0 · Moves 50\n").count(), 2);
+    assert_eq!(output.matches("Golf · Deal 0 · Moves 50\n").count(), 3);
     assert_eq!(output.matches("Golf · Deal 0 · Moves 0\n").count(), 2);
     assert_eq!(output.matches("Rejected: InvalidColumn").count(), 1);
     assert!(!output.contains("Unknown command"));

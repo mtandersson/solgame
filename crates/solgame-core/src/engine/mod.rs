@@ -7,6 +7,7 @@
 pub mod accordion;
 pub mod assist;
 pub mod canfield;
+pub mod clock;
 pub mod forty_thieves;
 pub mod freecell;
 pub mod golf;

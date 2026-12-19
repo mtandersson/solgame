@@ -118,6 +118,7 @@ pub fn canfield() -> Arc<GameSpec> {
             to: ZoneRole::Tableau,
         }),
         reach: None,
+        clock: None,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
     spec.validate().expect("built-in spec is valid");

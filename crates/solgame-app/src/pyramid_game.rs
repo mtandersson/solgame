@@ -110,6 +110,16 @@ impl PyramidGame {
         })
     }
 
+    /// The engine action a legacy action stands for.
+    pub fn action_for(&self, action: Action) -> Option<Generic> {
+        self.generic(action)
+    }
+
+    /// The legacy name of an engine action.
+    pub fn legacy_for(&self, action: Generic) -> Option<Action> {
+        self.legacy(action)
+    }
+
     pub fn legal_actions(&self) -> Vec<Action> {
         self.rules
             .legal_actions()

@@ -697,11 +697,15 @@ impl Store {
                 .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
             return Ok(Some(Saved::Generic(save)));
         }
-        let (checkpoint, resumed) = Checkpoint::decode(&bytes)?;
+        let (checkpoint, _) = Checkpoint::decode(&bytes)?;
         if klondike_game_id(checkpoint.profile).is_some() {
             return legacy_klondike_to_generic(&checkpoint).map(|s| Some(Saved::Generic(s)));
         }
-        Ok(Some(Saved::Legacy(checkpoint, Box::new(resumed))))
+        if crate::save_bridge::game_id(checkpoint.profile).is_some() {
+            return crate::save_bridge::checkpoint_to_save(&checkpoint)
+                .map(|s| Some(Saved::Generic(s)));
+        }
+        Err(invalid("Unsupported resume profile"))
     }
 
     /// Cooperating writers serialize with an exclusive sibling lock. A stale
@@ -766,7 +770,6 @@ impl Store {
 /// What a checkpoint file holds.
 #[derive(Debug)]
 pub enum Saved {
-    Legacy(Checkpoint, Box<Resumed>),
     Generic(SaveGame),
 }
 
@@ -1393,10 +1396,12 @@ mod tests {
             panic!("generic file")
         };
         assert_eq!(back, save);
-        // A different game replaces it; other legacy games still load as legacy.
+        // A different game replaces it; old files of every game load as generic saves.
         let free = Checkpoint::new(Profile::FreeCell, 3);
         store.save(&free)?;
-        assert!(matches!(store.load_any()?, Some(Saved::Legacy(c, _)) if c == free));
+        assert!(
+            matches!(store.load_any()?, Some(Saved::Generic(s)) if s.deal.game.as_str() == "freecell")
+        );
         store.save_generic(&save)?;
         // An unreadable prior file is never overwritten.
         fs::write(&path, b"garbage")?;

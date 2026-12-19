@@ -98,6 +98,22 @@ impl GolfGame {
         }
     }
 
+    /// The engine action a legacy action stands for.
+    pub fn action_for(&self, action: Action) -> Option<Generic> {
+        self.generic(action).ok()
+    }
+
+    /// The legacy name of an engine action.
+    pub fn legacy_for(&self, action: Generic) -> Option<Action> {
+        match action {
+            Generic::Draw => Some(Action::Draw),
+            Generic::Move { from, count: 1, to } if to == self.waste => Some(Action::Play {
+                column: self.tableau.iter().position(|&z| z == from)?,
+            }),
+            _ => None,
+        }
+    }
+
     pub fn legal_actions(&self) -> Vec<Action> {
         (0..COLUMNS)
             .map(|column| Action::Play { column })

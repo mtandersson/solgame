@@ -64,6 +64,62 @@ pub const BUTTON: Rect = Rect::new(192., 5., 118., 19.);
 const START: Rect = Rect::new(514., 553., 250., 42.);
 const BACK: Rect = Rect::new(236., 553., 153., 42.);
 
+const RULES_BUTTON: Rect = Rect::new(397., 553., 109., 42.);
+const RULES_CLOSE: Rect = Rect::new(622., 482., 172., 41.);
+
+fn rules(variant: Variant) -> (&'static str, [&'static str; 4]) {
+    const FOUNDATIONS: &str = "Build all four suit foundations from ace through king.";
+    const ALTERNATE: &str = "Build columns downward in alternating colors.";
+    const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
+    match variant {
+        Variant::DrawOne => (
+            FOUNDATIONS,
+            [
+                ALTERNATE,
+                KINGS,
+                "Draw one card and play only the top waste card.",
+                "When the stock is empty, turn the waste over to reuse it.",
+            ],
+        ),
+        Variant::DrawThree => (
+            FOUNDATIONS,
+            [
+                ALTERNATE,
+                KINGS,
+                "Draw up to three cards; only the top waste card is playable.",
+                "When the stock is empty, turn the waste over to reuse it.",
+            ],
+        ),
+        Variant::FreeCell => (
+            FOUNDATIONS,
+            [
+                ALTERNATE,
+                "Each of the four free cells holds one card.",
+                "An empty column accepts any rank.",
+                "Free cells and spare columns limit how long a run can move.",
+            ],
+        ),
+        Variant::SpiderOneSuit => (
+            "Clear all eight complete king-to-ace runs.",
+            [
+                "Build downward by rank. All cards are of one suit.",
+                "Move an exposed descending run together.",
+                "An empty column accepts any rank.",
+                "Deal a stock row only if all ten columns contain a card.",
+            ],
+        ),
+        Variant::Pyramid => (
+            "Win by clearing all cards in the pyramid.",
+            [
+                "Pair two exposed cards that add up to 13.",
+                "Remove an exposed king on its own.",
+                "The top waste card can pair with an exposed pyramid card.",
+                "Draw from the stock one card at a time; no redeal.",
+            ],
+        ),
+    }
+}
+
 fn row(index: usize) -> Rect {
     Rect::new(236., 226. + index as f32 * 62., 528., 56.)
 }
@@ -76,6 +132,7 @@ pub struct Catalog {
     current: Variant,
     selected: usize,
     armed: bool,
+    preview: Option<Variant>,
     matches: Vec<usize>,
     query: String,
     favorites: [bool; 5],
@@ -94,6 +151,7 @@ impl Catalog {
             current,
             selected: VARIANTS.iter().position(|v| *v == current).unwrap_or(0),
             armed: false,
+            preview: None,
             matches: (0..VARIANTS.len()).collect(),
             query: String::new(),
             favorites: result.unwrap_or_default(),
@@ -146,7 +204,7 @@ impl Catalog {
     }
 
     fn start(&mut self) -> Option<Variant> {
-        if !self.matches.contains(&self.selected) {
+        if self.preview.is_some() || !self.matches.contains(&self.selected) {
             return None;
         }
         if self.armed {
@@ -155,6 +213,25 @@ impl Catalog {
             self.armed = true;
             None
         }
+    }
+
+    /// Consume every input while in Rules, including clicks on the catalog
+    /// underneath. Closing keeps search, filters, and selection untouched.
+    fn preview_input(&mut self, open: bool, close: bool) -> bool {
+        if self.preview.is_some() {
+            if close {
+                self.preview = None;
+            }
+            return true;
+        }
+        if open {
+            self.armed = false;
+            if self.matches.contains(&self.selected) {
+                self.preview = Some(VARIANTS[self.selected]);
+            }
+            return true;
+        }
+        false
     }
 
     fn toggle_favorite(&mut self, index: usize) {
@@ -176,6 +253,17 @@ impl Catalog {
                 typed[typed_len] = character as u8;
                 typed_len += 1;
             }
+        }
+
+        let rules_key = is_key_pressed(F2);
+        if self.preview_input(
+            rules_key || (click && RULES_BUTTON.contains(mouse)),
+            rules_key
+                || is_key_pressed(Escape)
+                || is_key_pressed(F10)
+                || (click && RULES_CLOSE.contains(mouse)),
+        ) {
+            return CatalogAction::KeepOpen;
         }
 
         if is_key_pressed(Escape) || is_key_pressed(F10) {
@@ -376,6 +464,22 @@ impl Catalog {
             rgb(0xfff9e9),
         );
         plate(
+            RULES_BUTTON,
+            6.,
+            rgb(if self.matches.is_empty() {
+                0x224b3f
+            } else {
+                0x426c5c
+            }),
+        );
+        centered(
+            "Rules (F2)",
+            RULES_BUTTON.x + RULES_BUTTON.w / 2.,
+            RULES_BUTTON.y + 28.,
+            18.,
+            rgb(0xfff9e9),
+        );
+        plate(
             START,
             6.,
             rgb(if self.matches.is_empty() {
@@ -410,6 +514,32 @@ impl Catalog {
             18.,
             rgb(0xf0cd91),
         );
+        if let Some(variant) = self.preview {
+            draw_rectangle(0., 0., 1000., 685., Color::new(0.03, 0.06, 0.05, 0.85));
+            plate(Rect::new(178., 143., 644., 407.), 14., rgb(0x15382f));
+            words("Rules", 208., 199., 38., rgb(0xfff9e9));
+            words(variant.title(), 208., 236., 25., rgb(0xf0cd91));
+            let (goal, moves) = rules(variant);
+            words(goal, 208., 286., 21., rgb(0xfff9e9));
+            for (index, line) in moves.into_iter().enumerate() {
+                words(line, 208., 334. + index as f32 * 33., 19., rgb(0xfff9e9));
+            }
+            words(
+                "F2 or Esc: return to the catalog",
+                208.,
+                510.,
+                18.,
+                rgb(0xc3d4c2),
+            );
+            plate(RULES_CLOSE, 6., rgb(0x426c5c));
+            centered(
+                "Back to games",
+                RULES_CLOSE.x + RULES_CLOSE.w / 2.,
+                RULES_CLOSE.y + 28.,
+                19.,
+                rgb(0xfff9e9),
+            );
+        }
     }
 }
 
@@ -422,6 +552,54 @@ pub enum CatalogAction {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rules_preview_consumes_input_and_preserves_filters_but_disarms_start() {
+        let mut catalog = Catalog::new(Variant::DrawThree);
+        catalog.recent = vec![Variant::DrawThree, Variant::DrawOne];
+        catalog.recent_only = true;
+        catalog.favorites = [true, true, false, false, false];
+        catalog.favorites_only = true;
+        catalog.query = "klondike".to_owned();
+        catalog.rebuild();
+        assert_eq!(catalog.selected, 1);
+        assert!(catalog.start().is_none());
+        assert!(catalog.armed);
+        assert!(catalog.preview_input(true, false));
+        assert_eq!(catalog.preview, Some(Variant::DrawThree));
+        assert!(!catalog.armed);
+        assert!(catalog.preview_input(false, false));
+        assert!(catalog.start().is_none());
+        assert!(catalog.preview_input(false, true));
+        assert_eq!(catalog.preview, None);
+        assert_eq!(catalog.matches, [1, 0]);
+        assert_eq!(catalog.selected, 1);
+        assert_eq!(catalog.query, "klondike");
+        assert!(catalog.recent_only && catalog.favorites_only);
+        assert!(catalog.start().is_none());
+        assert_eq!(catalog.start(), Some(Variant::DrawThree));
+        assert!(!RULES_BUTTON.overlaps(&BACK) && !RULES_BUTTON.overlaps(&START));
+    }
+
+    #[test]
+    fn previews_cover_each_variant_and_its_distinctive_rule() {
+        for (variant, distinctive) in VARIANTS.into_iter().zip([
+            "Draw one",
+            "Draw up to three",
+            "free cells",
+            "ten columns",
+            "no redeal",
+        ]) {
+            let (objective, moves) = rules(variant);
+            assert!(!objective.is_empty());
+            assert!(moves.into_iter().any(|rule| rule.contains(distinctive)));
+        }
+        let mut catalog = Catalog::new(Variant::Pyramid);
+        catalog.query = "unmatched".to_owned();
+        catalog.rebuild();
+        assert!(catalog.preview_input(true, false));
+        assert_eq!(catalog.preview, None);
+    }
+
     #[test]
     fn recent_view_keeps_order_and_combines_search_and_favorites() {
         let mut catalog = Catalog::new(Variant::DrawOne);

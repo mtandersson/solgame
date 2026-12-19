@@ -3292,12 +3292,120 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
     assert_eq!(table.game.seed(), 7);
 }
 
+fn exit_requested() -> bool {
+    is_quit_requested()
+        || ((is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl))
+            && is_key_pressed(chrome::Tool::Exit.code()))
+}
+
+async fn choose_opening_game(
+    look: Appearance,
+    history: &std::io::Result<History>,
+    resume_failed: bool,
+) -> Option<(Option<PreparedCheckpoint>, Option<CatalogVariant>)> {
+    let default = CatalogVariant::from_klondike(look.draw);
+    let opening_picker = || {
+        let mut picker = Catalog::opening(default);
+        picker.load_slots(look.scoring);
+        picker
+    };
+    let mut picker = Some(opening_picker());
+    let choose_button = Rect::new(W * 0.5 - 130., H * 0.5 - 21., 260., 42.);
+    let mut resume_failed = resume_failed;
+    look.publish();
+    loop {
+        if exit_requested() {
+            return None;
+        }
+        viewport::scroll();
+        let viewport = Viewport::new(vec2(screen_width(), screen_height()), vec2(W, H));
+        set_camera(&viewport.camera());
+        let mouse = viewport.pointer(Vec2::from(mouse_position()));
+        let click = is_mouse_button_pressed(MouseButton::Left);
+        clear_background(if view_options::current().contrast {
+            BLACK
+        } else {
+            look.table.margin()
+        });
+        if !view_options::current().contrast {
+            look.table.draw(viewport::visible());
+        }
+        if let Some(chooser) = &mut picker {
+            match chooser.input(mouse, click, history) {
+                CatalogAction::Replace(variant) => {
+                    let id = autosave::id(variant, look.scoring);
+                    if view_options::current().autosave {
+                        let slot = Store::for_game(id).map_err(|e| e.to_string());
+                        if chooser.resume {
+                            match slot.and_then(|s| autosave::take(&s, id, history, false)) {
+                                Ok(Some(saved)) => {
+                                    next_frame().await;
+                                    return Some((Some(saved), None));
+                                }
+                                Ok(None) => resume_failed = true,
+                                Err(e) => {
+                                    eprintln!("Could not restore {id}: {e}");
+                                    resume_failed = true;
+                                }
+                            }
+                            chooser.draw();
+                            chrome::message(
+                                "Could not resume the saved deal. Choose New deal to start fresh.",
+                            );
+                            next_frame().await;
+                            continue;
+                        }
+                        if let Err(e) = slot.and_then(|s| autosave::discard(&s, id)) {
+                            eprintln!("Keeping unreadable save for {id}: {e}");
+                        }
+                    }
+                    next_frame().await;
+                    return Some((None, Some(variant)));
+                }
+                CatalogAction::Close => picker = None,
+                CatalogAction::KeepOpen => chooser.draw(),
+            }
+        } else {
+            shortcut_button(choose_button, "Select game (F10)", 21., mouse);
+            if shortcut(is_key_pressed(KeyCode::F10), click, mouse, choose_button) {
+                picker = Some(opening_picker());
+            }
+        }
+        chrome::message(if resume_failed {
+            "Could not resume the last deal. Its saved file was left untouched."
+        } else {
+            "Select a game to begin. Ctrl+Q quits."
+        });
+        next_frame().await;
+    }
+}
+
 #[macroquad::main(settings)]
 async fn main() {
     art::load_fonts();
     view_options::load();
-    let mut audio = sound::Player::load();
+    prevent_quit();
     let mut look = Appearance::load();
+    let history = History::for_user();
+    let explicit_seed = std::env::args().skip(1).any(|arg| arg == "--seed");
+    let (checkpoint, selection) = if explicit_seed {
+        (None, None)
+    } else {
+        match autosave::restore_last(view_options::current().autosave, &history) {
+            Ok(Some(saved)) => (Some(saved), None),
+            result => {
+                let failed = result.is_err();
+                if let Err(error) = result {
+                    eprintln!("Could not restore the last game: {error}");
+                }
+                let Some(choice) = choose_opening_game(look, &history, failed).await else {
+                    return;
+                };
+                choice
+            }
+        }
+    };
+    let mut audio = sound::Player::load();
     let mut original = look;
     let mut table = Table::classic(start_seed(), look.draw, look.scoring);
     let mut free = None::<FreeTable>;
@@ -3318,10 +3426,26 @@ async fn main() {
     let mut foundation_motion = FoundationMotion::default();
     let mut deal_pointer = DealPointer::default();
 
-    deal_motion.begin(reduced_motion || look.reduced_motion);
+    let mut quiet_resume = checkpoint.is_some();
+    if let Some(saved) = checkpoint {
+        saved.install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+    } else {
+        if let Some(profile) = selection.and_then(CatalogVariant::checkpoint_profile) {
+            let seed = table.game.seed();
+            launch_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                profile,
+                seed,
+            );
+        }
+        deal_motion.begin(reduced_motion || look.reduced_motion);
+    }
     card_flight::with(|f| f.reset());
     let mut keys = false;
-    let history = History::for_user();
     let checkpoint_store = Store::for_user();
     let mut pending_checkpoint = None;
     let mut picker = None::<deal_picker::Picker>;
@@ -3341,7 +3465,13 @@ async fn main() {
     let mut confirm = None;
     let mut next_auto = 0.;
     let mut session_auto = look.auto_move;
-    table.inherit_autoplay(session_auto, true);
+    inherit_active_autoplay(
+        &mut table,
+        free.as_mut(),
+        spider.is_some() || pyramid.is_some() || golf.is_some(),
+        session_auto,
+        !quiet_resume,
+    );
     let mut down: Option<(Spot, Vec2)> = None;
     let mut last_click: Option<(f64, Vec2)> = None;
     let subscriber = macroquad::input::utils::register_input_subscriber();
@@ -3350,41 +3480,8 @@ async fn main() {
     let mut last_played = None;
     let mut hints = Hints::default();
     let mut last_slot: Option<(String, bool)> = None;
-    prevent_quit();
-    if view_options::current().autosave && !std::env::args().any(|a| a == "--seed") {
-        if let Some((variant, game)) = autosave::last().or_else(|| {
-            recent_games::load()
-                .first()
-                .map(|&v| (v, autosave::id(v, look.scoring).to_owned()))
-        }) {
-            replace_catalog_deal(
-                &mut table,
-                &mut free,
-                &mut spider,
-                &mut pyramid,
-                &mut golf,
-                variant,
-            );
-            let restored = Store::for_game(&game)
-                .map_err(|e| e.to_string())
-                .and_then(|store| autosave::take(&store, &game, &history, false));
-            match restored {
-                Ok(Some(saved)) => {
-                    saved.install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
-                    deal_motion = DealMotion::default();
-                    checkpoint_status = Some("Continued the last saved deal.");
-                }
-                Err(error) => {
-                    eprintln!("Could not restore {game}: {error}");
-                    checkpoint_status =
-                        Some("Could not resume. Saved file preserved. Started a fresh deal.");
-                }
-                Ok(None) => {}
-            }
-        }
-    }
     loop {
-        if is_quit_requested() {
+        if exit_requested() {
             break;
         }
         macroquad::input::utils::repeat_all_miniquad_input(&mut focus, subscriber);
@@ -3471,19 +3568,13 @@ async fn main() {
                         }
                     }
                 }
-                if last_slot
-                    .as_ref()
-                    .is_none_or(|(previous, _)| previous != game)
-                {
-                    if let Err(e) = autosave::remember(game) {
-                        eprintln!("Could not remember current game: {e}");
-                    }
-                    last_slot = Some((game.to_owned(), rules.is_won()));
-                } else if let Some((_, won)) = &mut last_slot {
-                    *won = rules.is_won();
-                }
+                last_slot = Some((game.to_owned(), rules.is_won()));
             }
-            audio.observe(id, rules.move_count(), stuck.is_some(), rules.is_won());
+            if std::mem::take(&mut quiet_resume) {
+                audio.remember(id, rules.move_count(), stuck.is_some());
+            } else {
+                audio.observe(id, rules.move_count(), stuck.is_some(), rules.is_won());
+            }
         }
         open_attempt = state;
         look.publish();
@@ -5341,11 +5432,17 @@ async fn main() {
         {
             let result = current_save(&table, &free, &spider, &pyramid, &golf).and_then(|save| {
                 let store = Store::for_game(save.deal.game.as_str()).map_err(|e| e.to_string())?;
-                autosave::keep(&store, &save)
+                autosave::keep(&store, &save)?;
+                autosave::remember(&save).map_err(|e| e.to_string())
             });
             if let Err(e) = result {
                 eprintln!("Could not save on exit: {e}");
+                if let Err(error) = autosave::retire_readable_last() {
+                    eprintln!("Could not retire the previous startup record: {error}");
+                }
             }
+        } else if let Err(e) = autosave::retire_readable_last() {
+            eprintln!("Could not retire the previous startup record: {e}");
         }
     }
 }

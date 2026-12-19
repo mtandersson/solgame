@@ -174,6 +174,9 @@ impl Player {
             self.last = Some(Instant::now());
         }
     }
+    pub(crate) fn remember(&mut self, attempt: AttemptId, moves: usize, stuck: bool) {
+        self.previous = Some((attempt, moves, stuck));
+    }
     pub fn observe(&mut self, attempt: AttemptId, moves: usize, stuck: bool, won: bool) {
         let feedback = feedback::take();
         let old = self.previous.replace((attempt, moves, stuck));

@@ -117,6 +117,7 @@ pub struct Catalog {
     pub resume: bool,
     pub slot_error: bool,
     current: Variant,
+    pub(crate) opening: bool,
     selected: usize,
     armed: bool,
     preview: Option<Variant>,
@@ -139,6 +140,12 @@ pub struct Catalog {
 }
 
 impl Catalog {
+    pub fn opening(default: Variant) -> Self {
+        let mut picker = Self::new(default);
+        picker.opening = true;
+        picker
+    }
+
     pub fn new(current: Variant) -> Self {
         let result = user_config("favorites.conf")
             .map_or(Ok([false; VARIANTS.len()]), |path| read_favorites(&path));
@@ -148,6 +155,7 @@ impl Catalog {
             resume: false,
             slot_error: false,
             current,
+            opening: false,
             selected: VARIANTS.iter().position(|v| *v == current).unwrap_or(0),
             armed: false,
             preview: None,
@@ -372,7 +380,7 @@ impl Catalog {
         if self.preview.is_some() || !self.matches.contains(&self.selected) {
             return None;
         }
-        if self.armed || !crate::appearance::confirm_abandon() {
+        if self.opening || self.armed || !crate::appearance::confirm_abandon() {
             Some(VARIANTS[self.selected])
         } else {
             self.armed = true;
@@ -2598,4 +2606,10 @@ mod tests {
         })();
         result.and(std::fs::remove_dir_all(dir))
     }
+}
+
+#[test]
+fn opening_catalog_selects_without_an_abandon_confirmation() {
+    let mut picker = Catalog::opening(Variant::FreeCell);
+    assert_eq!(picker.start(), Some(Variant::FreeCell));
 }

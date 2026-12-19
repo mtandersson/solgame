@@ -209,3 +209,12 @@ Spider automatically collects completed runs. **Highlight legal drop targets**
 marks valid destinations while dragging in these three families. Golf and
 Pyramid use direct play and selection. Turning off abandonment confirmation
 skips the replacement prompt, while overwriting a manual save still asks.
+
+### Play Forty Thieves in the terminal
+
+Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.
+Use `legal` to list valid actions, `draw` (or `D`) for the stock,
+`1>F1` to move the top card of column 1 to foundation 1, or `W>10`
+to move the waste's top card to column 10. Foundations are F1–F8;
+each is a separate pile even when two hold the same suit. The stock
+shows only its count. `undo`, `redo`, and `restart` work without a display.

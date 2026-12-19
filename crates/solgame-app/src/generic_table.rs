@@ -153,9 +153,13 @@ impl GenericTable {
     }
 
     fn apply(&mut self, action: Action) -> bool {
-        if self.game.apply(action).is_err() {
-            return false;
-        }
+        self.execute(action).is_ok()
+    }
+
+    /// Apply an engine-validated board action and extend the same timeline
+    /// used by the desktop controller. Invalid actions leave it untouched.
+    pub fn execute(&mut self, action: Action) -> Result<(), solgame_core::engine::IllegalMove> {
+        self.game.apply(action)?;
         if self.game.move_count() == 1 {
             self.attempt.set_clock_paused(false);
         }
@@ -163,7 +167,7 @@ impl GenericTable {
         if self.timeline.len() < MAX_ACTIONS {
             self.timeline.push(action);
         }
-        true
+        Ok(())
     }
 
     /// The unfinished attempt as a generic save.

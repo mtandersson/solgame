@@ -29,6 +29,7 @@ pub fn replay_profile(deal: Deal) -> Option<Profile> {
         Variant::Yukon => Profile::Yukon,
         Variant::Russian => Profile::Russian,
         Variant::Bakers => Profile::Bakers,
+        Variant::EightOff => Profile::EightOff,
         Variant::PyramidSinglePass => Profile::PyramidSinglePass,
         Variant::GolfNonWrapping => Profile::GolfNonWrapping,
     };

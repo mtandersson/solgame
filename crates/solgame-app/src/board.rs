@@ -37,7 +37,15 @@ pub struct BoardLayout {
     gap: f32,
     columns: usize,
     top_zones: &'static [Zone],
+    top_strip: Option<TopStrip>,
     compact_hidden_first: bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct TopStrip {
+    width: f32,
+    height: f32,
+    pitch: f32,
 }
 
 const KLONDIKE: &[Zone] = &[
@@ -53,6 +61,21 @@ const FREECELL: &[Zone] = &[
     Zone::Cell(1),
     Zone::Cell(2),
     Zone::Cell(3),
+    Zone::Foundation(Suit::Clubs),
+    Zone::Foundation(Suit::Diamonds),
+    Zone::Foundation(Suit::Hearts),
+    Zone::Foundation(Suit::Spades),
+];
+
+const EIGHT_OFF: &[Zone] = &[
+    Zone::Cell(0),
+    Zone::Cell(1),
+    Zone::Cell(2),
+    Zone::Cell(3),
+    Zone::Cell(4),
+    Zone::Cell(5),
+    Zone::Cell(6),
+    Zone::Cell(7),
     Zone::Foundation(Suit::Clubs),
     Zone::Foundation(Suit::Diamonds),
     Zone::Foundation(Suit::Hearts),
@@ -116,6 +139,7 @@ impl BoardLayout {
         gap: 95.,
         columns: 10,
         top_zones: &[Zone::Stock],
+        top_strip: None,
         compact_hidden_first: false,
     };
 
@@ -129,6 +153,7 @@ impl BoardLayout {
         gap: 137.,
         columns: 7,
         top_zones: KLONDIKE,
+        top_strip: None,
         compact_hidden_first: true,
     };
 
@@ -142,7 +167,18 @@ impl BoardLayout {
         gap: 119.,
         columns: 8,
         top_zones: FREECELL,
+        top_strip: None,
         compact_hidden_first: false,
+    };
+
+    pub const EIGHT_OFF: Self = Self {
+        top_zones: EIGHT_OFF,
+        top_strip: Some(TopStrip {
+            width: 70.,
+            height: 88.,
+            pitch: 79.,
+        }),
+        ..Self::FREECELL
     };
 
     pub const fn top_zones(self) -> &'static [Zone] {
@@ -168,6 +204,18 @@ impl BoardLayout {
             return (col < self.columns).then(|| self.card_rect(col, self.row));
         }
         let index = self.top_zones.iter().position(|&slot| slot == zone)?;
+        if let Some(strip) = self.top_strip {
+            return Some(
+                Self {
+                    card_width: strip.width,
+                    card_height: strip.height,
+                    gap: strip.pitch,
+                    columns: self.top_zones.len(),
+                    ..self
+                }
+                .card_rect(index, self.top),
+            );
+        }
         // Klondike leaves space between waste and foundations for controls.
         let column = index + usize::from(self.columns == 7 && index >= 2);
         Some(self.card_rect(column, self.top))

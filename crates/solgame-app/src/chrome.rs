@@ -45,6 +45,10 @@ pub enum Tool {
     Exit,
     Sound,
     Volume,
+    Contrast,
+    ZoomIn,
+    ZoomOut,
+    ZoomReset,
 }
 
 impl Tool {
@@ -82,6 +86,10 @@ impl Tool {
             Self::About => ("About Solgame", KeyCode::I, true),
             Self::Sound => ("Sound", KeyCode::M, true),
             Self::Volume => ("Volume", KeyCode::L, true),
+            Self::ZoomIn => ("Zoom in", KeyCode::Equal, true),
+            Self::ZoomOut => ("Zoom out", KeyCode::Minus, true),
+            Self::ZoomReset => ("Reset zoom", KeyCode::Key0, true),
+            Self::Contrast => ("High contrast", KeyCode::K, true),
             Self::Exit => ("Exit", KeyCode::Q, true),
         }
     }
@@ -93,7 +101,12 @@ impl Tool {
     }
     fn key(self) -> String {
         let (_, key, ctrl) = self.command();
-        format!("{}{:?}", if ctrl { "Ctrl+" } else { "" }, key)
+        match key {
+            KeyCode::Equal => "Ctrl++".into(),
+            KeyCode::Minus => "Ctrl+-".into(),
+            KeyCode::Key0 => "Ctrl+0".into(),
+            _ => format!("{}{:?}", if ctrl { "Ctrl+" } else { "" }, key),
+        }
     }
 }
 
@@ -114,6 +127,10 @@ pub fn header() {
         Tool::About,
         Tool::Sound,
         Tool::Volume,
+        Tool::Contrast,
+        Tool::ZoomIn,
+        Tool::ZoomOut,
+        Tool::ZoomReset,
         Tool::Exit,
     ] {
         note_shown(tool);
@@ -179,7 +196,16 @@ const MENUS: [(&str, &[Tool]); 5] = [
     ),
     (
         "View",
-        &[Tool::History, Tool::Toolbar, Tool::Status, Tool::Fullscreen],
+        &[
+            Tool::History,
+            Tool::Toolbar,
+            Tool::Status,
+            Tool::Fullscreen,
+            Tool::Contrast,
+            Tool::ZoomIn,
+            Tool::ZoomOut,
+            Tool::ZoomReset,
+        ],
     ),
     ("Options", &[Tool::Look, Tool::Sound, Tool::Volume]),
     ("Help", &[Tool::Help, Tool::PileHelp, Tool::About]),
@@ -242,6 +268,14 @@ fn item_label(tool: Tool) -> &'static str {
         Tool::Toolbar if crate::view_options::current().toolbar => "Hide toolbar",
         Tool::Status if crate::view_options::current().status => "Hide status bar",
         Tool::Fullscreen if crate::view_options::current().fullscreen => "Leave fullscreen",
+        Tool::Contrast if crate::view_options::current().contrast => "High contrast: On",
+        Tool::ZoomReset => match crate::view_options::current().zoom {
+            125 => "Reset zoom (125%)",
+            150 => "Reset zoom (150%)",
+            175 => "Reset zoom (175%)",
+            200 => "Reset zoom (200%)",
+            _ => "Reset zoom (100%)",
+        },
         Tool::Sound => crate::sound::label(false),
         Tool::Volume => crate::sound::label(true),
         Tool::History => "Statistics",
@@ -626,6 +660,10 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::Fullscreen
         | Tool::Sound
         | Tool::Volume
+        | Tool::Contrast
+        | Tool::ZoomIn
+        | Tool::ZoomOut
+        | Tool::ZoomReset
         | Tool::About
         | Tool::Exit => {} // Menu only; no toolbar hit target.
         Tool::Help => {

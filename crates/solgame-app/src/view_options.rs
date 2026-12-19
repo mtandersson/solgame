@@ -7,6 +7,8 @@ use std::cell::Cell;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct View {
+    pub zoom: u16,
+    pub contrast: bool,
     pub toolbar: bool,
     pub status: bool,
     pub fullscreen: bool,
@@ -14,6 +16,8 @@ pub struct View {
 impl Default for View {
     fn default() -> Self {
         Self {
+            zoom: 100,
+            contrast: false,
             toolbar: true,
             status: true,
             fullscreen: false,
@@ -29,6 +33,12 @@ impl View {
     fn parse(text: &str) -> Self {
         let has = |value| text.lines().any(|line| line == value);
         Self {
+            zoom: text
+                .lines()
+                .find_map(|s| s.strip_prefix("zoom=")?.parse().ok())
+                .filter(|v| matches!(v, 100 | 125 | 150 | 175 | 200))
+                .unwrap_or(100),
+            contrast: has("contrast=true"),
             toolbar: !has("toolbar=false"),
             status: !has("status=false"),
             fullscreen: has("fullscreen=true"),
@@ -36,8 +46,8 @@ impl View {
     }
     fn encode(self) -> String {
         format!(
-            "toolbar={}\nstatus={}\nfullscreen={}\n",
-            self.toolbar, self.status, self.fullscreen
+            "toolbar={}\nstatus={}\nfullscreen={}\ncontrast={}\nzoom={}\n",
+            self.toolbar, self.status, self.fullscreen, self.contrast, self.zoom
         )
     }
     fn save(self) -> std::io::Result<()> {
@@ -60,6 +70,10 @@ pub fn load() {
 pub fn toggle(tool: Tool) {
     let mut view = current();
     match tool {
+        Tool::Contrast => view.contrast = !view.contrast,
+        Tool::ZoomIn => view.zoom = (view.zoom + 25).min(200),
+        Tool::ZoomOut => view.zoom = view.zoom.saturating_sub(25).max(100),
+        Tool::ZoomReset => view.zoom = 100,
         Tool::Toolbar => view.toolbar = !view.toolbar,
         Tool::Status => view.status = !view.status,
         Tool::Fullscreen => {
@@ -79,6 +93,8 @@ fn view_options_round_trip() {
     assert_eq!(View::parse(""), View::default());
     for bits in 0..8 {
         let v = View {
+            contrast: bits & 1 != 0,
+            zoom: 100 + 25 * (bits % 5),
             toolbar: bits & 1 != 0,
             status: bits & 2 != 0,
             fullscreen: bits & 4 != 0,

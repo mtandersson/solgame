@@ -259,18 +259,24 @@ fn right_click_klondike(table: &mut Table, point: Vec2, allowed: bool) -> bool {
 
 fn outline(table: &Table, s: Spot, r: Rect, keys: bool) {
     if table.selected == Some(s) {
-        frame(r, rgb(0xffc967));
-    } else if keys && s == table.focus {
+        art::selection_frame(r);
+    }
+    if keys && s == table.focus {
         focus_frame(r, rgb(0xa6e7dc));
     }
 }
 fn empty(r: Rect, caption: Option<&str>) {
-    plate(r, 5., rgb(0x35685c));
-    plate(
-        Rect::new(r.x + 1.5, r.y + 1.5, r.w - 3., r.h - 3.),
-        4.,
-        rgb(0x214c41),
-    );
+    if view_options::current().contrast {
+        plate(r, 5., WHITE);
+        plate(Rect::new(r.x + 3., r.y + 3., r.w - 6., r.h - 6.), 3., BLACK);
+    } else {
+        plate(r, 5., rgb(0x35685c));
+        plate(
+            Rect::new(r.x + 1.5, r.y + 1.5, r.w - 3., r.h - 3.),
+            4.,
+            rgb(0x214c41),
+        );
+    }
     if let Some(t) = caption {
         centered(t, r.x + r.w / 2., r.y + r.h / 2. + 5., 17., rgb(0xa5bcaa));
     }
@@ -643,8 +649,9 @@ fn right_click_freecell(table: &mut FreeTable, point: Vec2, allowed: bool) -> bo
 
 fn free_outline(table: &FreeTable, spot: FreeSpot, rect: Rect, keys: bool) {
     if table.selected == Some(spot) {
-        frame(rect, rgb(0xffc967));
-    } else if keys && table.focus == spot {
+        art::selection_frame(rect);
+    }
+    if keys && table.focus == spot {
         focus_frame(rect, rgb(0xa6e7dc));
     }
 }
@@ -748,7 +755,17 @@ fn render_free(
         } else {
             empty(r, None);
             if let Zone::Foundation(suit) = zone {
-                pip(suit, r.x + r.w / 2., r.y + r.h / 2., 15., rgb(0x6a9080));
+                pip(
+                    suit,
+                    r.x + r.w / 2.,
+                    r.y + r.h / 2.,
+                    15.,
+                    if view_options::current().contrast {
+                        WHITE
+                    } else {
+                        rgb(0x6a9080)
+                    },
+                );
             }
         }
         free_outline(table, FreeSpot(zone, 0), r, keys);
@@ -888,8 +905,9 @@ fn spider_hit(table: &SpiderTable, point: Vec2) -> Option<SpiderSpot> {
 }
 fn spider_outline(table: &SpiderTable, spot: SpiderSpot, rect: Rect, keys: bool) {
     if table.selected == Some(spot) {
-        frame(rect, rgb(0xffc967));
-    } else if keys && table.focus == spot {
+        art::selection_frame(rect);
+    }
+    if keys && table.focus == spot {
         focus_frame(rect, rgb(0xa6e7dc));
     }
 }
@@ -1103,7 +1121,11 @@ fn spider_command(table: &mut SpiderTable, action: Action, confirm: &mut Option<
 
 fn shell(look: Appearance, _title: &str) {
     clear_background(look.table.margin());
-    look.table.draw(viewport::visible());
+    if view_options::current().contrast {
+        clear_background(BLACK);
+    } else {
+        look.table.draw(viewport::visible());
+    }
     chrome::header();
 }
 fn render(
@@ -1195,7 +1217,17 @@ fn render(
                     board_face(r, c, look.face);
                 } else {
                     empty(r, None);
-                    pip(suit, r.x + CW / 2., r.y + CH / 2., 15., rgb(0x6a9080));
+                    pip(
+                        suit,
+                        r.x + CW / 2.,
+                        r.y + CH / 2.,
+                        15.,
+                        if view_options::current().contrast {
+                            WHITE
+                        } else {
+                            rgb(0x6a9080)
+                        },
+                    );
                 }
             }
             _ => unreachable!(),
@@ -1549,8 +1581,8 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                 slot
             };
             if selected {
-                frame(r, rgb(0xffc967));
-            } else if active.selected != Some(spot) {
+                art::selection_frame(r);
+            } else {
                 focus_frame(r, rgb(0xa6e7dc));
             }
         }
@@ -1754,8 +1786,9 @@ fn render_pyramid(
                 .is_some_and(|source| tile.spot == PyramidSpot::Card(source));
             if selected || (keys && active.focus() == Some(tile.spot)) {
                 if selected {
-                    frame(tile.rect, rgb(0xffc967));
-                } else {
+                    art::selection_frame(tile.rect);
+                }
+                if keys && active.focus() == Some(tile.spot) {
                     focus_frame(tile.rect, rgb(0xa6e7dc));
                 }
             }
@@ -3377,6 +3410,7 @@ async fn main() {
         open_attempt = state;
         look.publish();
         reduced_motion = cli_reduced_motion || look.reduced_motion;
+        viewport::scroll();
         let viewport = Viewport::new(vec2(screen_width(), screen_height()), vec2(W, H));
         set_camera(&viewport.camera());
         let (mx, my) = mouse_position();
@@ -3485,7 +3519,13 @@ async fn main() {
                 continue;
             }
             Some(
-                tool @ (chrome::Tool::Toolbar | chrome::Tool::Status | chrome::Tool::Fullscreen),
+                tool @ (chrome::Tool::Toolbar
+                | chrome::Tool::Status
+                | chrome::Tool::Fullscreen
+                | chrome::Tool::Contrast
+                | chrome::Tool::ZoomIn
+                | chrome::Tool::ZoomOut
+                | chrome::Tool::ZoomReset),
             ) => {
                 view_options::toggle(tool);
                 draw_board!();

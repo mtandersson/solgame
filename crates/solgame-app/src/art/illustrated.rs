@@ -44,7 +44,7 @@ fn deck(theme: FaceTheme) -> Option<Deck> {
     })
 }
 
-type Slot = Option<(FaceTheme, Option<[Texture2D; 2]>)>;
+type Slot = Option<((FaceTheme, bool), Option<[Texture2D; 2]>)>;
 thread_local! {
     // At most the in-play and the preview deck are resident. Like fonts,
     // lifetime is explicit because GL may be gone before TLS is destroyed.
@@ -75,26 +75,53 @@ fn decode(data: &[u8]) -> Option<Image> {
     ((image.width, image.height) == (1612, 342)).then_some(image)
 }
 
-fn load(deck: &Deck) -> Option<[Texture2D; 2]> {
-    Some(
-        [decode(deck.pages[0])?, decode(deck.pages[1])?].map(|image| {
-            let texture = Texture2D::from_image(&image);
-            texture.set_filter(deck.filter);
-            texture
-        }),
-    )
+/// Tint the ink on numbered cards without changing alpha or the court art.
+/// The second atlas has diamonds above clubs. Both get matching vector indices.
+fn tint_pips(image: &mut Image) {
+    for (i, pixel) in image.get_image_data_mut().iter_mut().enumerate() {
+        let x = i % 1612;
+        let y = i / 1612;
+        if x >= 124 * 10 || pixel[3] == 0 {
+            continue;
+        }
+        let [r, g, b, _] = *pixel;
+        let ink = if y < 171 {
+            [27, 79, 176]
+        } else {
+            [20, 105, 46]
+        };
+        let shade = r.min(g).min(b);
+        if shade < 215 {
+            for (p, c) in pixel[..3].iter_mut().zip(ink) {
+                *p = (c + (255 - c) * u32::from(shade) / 255) as u8;
+            }
+        }
+    }
+}
+
+fn load(deck: &Deck, four: bool) -> Option<[Texture2D; 2]> {
+    let mut dc = decode(deck.pages[1])?;
+    if four {
+        tint_pips(&mut dc);
+    }
+    Some([decode(deck.pages[0])?, dc].map(|image| {
+        let texture = Texture2D::from_image(&image);
+        texture.set_filter(deck.filter);
+        texture
+    }))
 }
 
 pub(super) fn draw(r: Rect, card: Card, theme: FaceTheme) -> bool {
     let Some(deck) = deck(theme) else {
         return false;
     };
+    let key = (theme, crate::appearance::four_colour_suits());
     TEXTURES.with(|cache| {
         let mut slots = cache.borrow_mut();
-        if !matches!(slots[0], Some((t, _)) if t == theme) {
+        if !matches!(slots[0], Some((t, _)) if t == key) {
             slots.swap(0, 1);
-            if !matches!(slots[0], Some((t, _)) if t == theme) {
-                slots[0] = Some((theme, load(&deck)));
+            if !matches!(slots[0], Some((t, _)) if t == key) {
+                slots[0] = Some((key, load(&deck, key.1)));
             }
         }
         let Some((_, Some(textures))) = &slots[0] else {

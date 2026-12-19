@@ -3,14 +3,49 @@ use crate::{
     table_theme::TableTheme,
 };
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+static CONFIRM_ABANDON: AtomicBool = AtomicBool::new(true);
+
+impl Appearance {
+    /// Publish the setting that command handlers read without threading `Appearance` through.
+    pub fn publish(self) {
+        CONFIRM_ABANDON.store(self.confirm_abandon, Ordering::Relaxed);
+    }
+}
+
+/// Whether replacing a deal in progress needs a second press.
+pub fn confirm_abandon() -> bool {
+    CONFIRM_ABANDON.load(Ordering::Relaxed)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Appearance {
     pub table: TableTheme,
     pub face: FaceTheme,
     pub back: BackTheme,
     /// Skip glides and celebrations; saved so it survives relaunch.
     pub reduced_motion: bool,
+    /// Play safe foundation moves automatically after each move.
+    pub auto_move: bool,
+    /// Highlight where a dragged card can go.
+    pub drop_hints: bool,
+    /// Ask before replacing a deal in progress.
+    pub confirm_abandon: bool,
+}
+
+impl Default for Appearance {
+    fn default() -> Self {
+        Self {
+            table: TableTheme::default(),
+            face: FaceTheme::default(),
+            back: BackTheme::default(),
+            reduced_motion: false,
+            auto_move: false,
+            drop_hints: false,
+            confirm_abandon: true,
+        }
+    }
 }
 
 impl Appearance {
@@ -32,6 +67,9 @@ impl Appearance {
                 "back=green-dots" => result.back = BackTheme::GreenDots,
                 "back=violet-plaid" => result.back = BackTheme::VioletPlaid,
                 "motion=reduced" => result.reduced_motion = true,
+                "auto-move=on" => result.auto_move = true,
+                "drop-hints=on" => result.drop_hints = true,
+                "confirm-abandon=off" => result.confirm_abandon = false,
                 _ => {}
             }
         }
@@ -63,7 +101,13 @@ impl Appearance {
         } else {
             "full"
         };
-        format!("table={table}\nface={face}\nback={back}\nmotion={motion}\n")
+        let on = |v: bool| if v { "on" } else { "off" };
+        format!(
+            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\ndrop-hints={}\nconfirm-abandon={}\n",
+            on(self.auto_move),
+            on(self.drop_hints),
+            on(self.confirm_abandon)
+        )
     }
 
     pub fn load() -> Self {
@@ -161,15 +205,21 @@ mod tests {
             face: FaceTheme::LargeIndex,
             back: BackTheme::Beacon,
             reduced_motion: true,
+            auto_move: true,
+            drop_hints: true,
+            confirm_abandon: false,
         };
         assert_eq!(Appearance::parse(&appearance.encode()), appearance);
         let all = Appearance {
             table: TableTheme::ClassicGreen,
             face: FaceTheme::Traditional,
             back: BackTheme::VioletPlaid,
-            reduced_motion: false,
+            ..Appearance::default()
         };
         assert_eq!(Appearance::parse(&all.encode()), all);
+        // Files from before these settings existed keep the old behaviour.
+        let old = Appearance::parse("table=walnut\nmotion=full\n");
+        assert!(old.confirm_abandon && !old.auto_move && !old.drop_hints);
         assert_eq!(
             Appearance::parse("table=invalid\nface=unknown"),
             Appearance::default()

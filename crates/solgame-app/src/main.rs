@@ -351,8 +351,10 @@ fn cycle_appearance(look: &mut Appearance, index: usize) {
         0 => look.table = look.table.next(),
         1 => look.face = look.face.next(),
         2 => look.back = look.back.next(),
-        _ => look.reduced_motion = !look.reduced_motion,
+        3 => look.reduced_motion = !look.reduced_motion,
+        _ => look.confirm_abandon = !look.confirm_abandon,
     }
+    look.publish();
     if let Err(error) = look.save() {
         eprintln!("Could not save appearance: {error}");
     }
@@ -663,7 +665,7 @@ fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Acti
         *confirm = None;
         table.undo();
     } else if matches!(action, Action::New | Action::Restart) {
-        if *confirm == Some(action) {
+        if *confirm == Some(action) || !appearance::confirm_abandon() {
             let seed = if action == Action::Restart {
                 table.game.seed()
             } else {
@@ -850,7 +852,7 @@ fn spider_command(table: &mut SpiderTable, action: Action, confirm: &mut Option<
         *confirm = None;
         table.undo();
     } else if matches!(action, Action::New | Action::Restart) {
-        if *confirm == Some(action) {
+        if *confirm == Some(action) || !appearance::confirm_abandon() {
             let seed = if action == Action::Restart {
                 table.game.seed()
             } else {
@@ -1738,7 +1740,7 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> b
         table.undo();
         return false;
     }
-    if *confirm != Some(action) {
+    if *confirm != Some(action) && appearance::confirm_abandon() {
         *confirm = Some(action);
         return false;
     }
@@ -2256,6 +2258,7 @@ async fn main() {
             }
         }
         open_attempt = state;
+        look.publish();
         reduced_motion = cli_reduced_motion || look.reduced_motion;
         let viewport = Viewport::new(vec2(screen_width(), screen_height()), vec2(W, H));
         set_camera(&viewport.camera());
@@ -2362,7 +2365,7 @@ async fn main() {
                 } else if pressed(Tab) || pressed(Left) || pressed(Right) {
                     let backward = pressed(Left)
                         || (pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift)));
-                    appearance_focus = (appearance_focus + if backward { 3 } else { 1 }) % 4;
+                    appearance_focus = (appearance_focus + if backward { 4 } else { 1 }) % 5;
                 } else if pressed(Enter) || pressed(Space) {
                     cycle_appearance(&mut look, appearance_focus);
                 } else if let Some(index) = left_pressed
@@ -2767,7 +2770,7 @@ async fn main() {
                 if action == Action::Undo {
                     active.undo();
                     confirm = None;
-                } else if confirm == Some(action) {
+                } else if confirm == Some(action) || !appearance::confirm_abandon() {
                     native_redeal(
                         active,
                         action,
@@ -2839,7 +2842,7 @@ async fn main() {
                 if action == Action::Undo {
                     active.undo();
                     confirm = None;
-                } else if confirm == Some(action) {
+                } else if confirm == Some(action) || !appearance::confirm_abandon() {
                     native_redeal(
                         active,
                         action,

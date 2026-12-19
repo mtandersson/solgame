@@ -793,3 +793,27 @@ pub fn stone_orchard() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const KINGS_FERRY: &str = "kings-ferry";
+pub fn kings_ferry() -> Arc<GameSpec> {
+    build_table(
+        KINGS_FERRY,
+        "Kings Ferry",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Any,
+            },
+            cells: 2,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [4, 3, 2, 1, 1, 2, 1, 2, 3, 4],
+            visible: 1,
+            supply: Supply::Rows {
+                fill_gaps_first: false,
+            },
+            reverse: true,
+        },
+    )
+}

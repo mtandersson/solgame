@@ -554,3 +554,16 @@ fn stone_orchard_opening_and_replay() {
         |a, b| a.rank.value() + 1 == b.rank.value() && a.suit.is_red() == b.suit.is_red(),
     );
 }
+
+#[test]
+fn kings_ferry_opening_and_replay() {
+    check_cells("kings-ferry", 2);
+    check_table(
+        "kings-ferry",
+        [4, 3, 2, 1, 1, 2, 1, 2, 3, 4],
+        1,
+        10,
+        0,
+        |a, b| a.rank.value() == b.rank.value() + 1,
+    );
+}

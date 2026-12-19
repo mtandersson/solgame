@@ -355,6 +355,11 @@ Holding cells: 1. Build four suited foundations from Ace up to King.
 Build down by matching colour. Move ordered runs. Kings lead into spaces. Deal 22 stock cards in rows of ten, left to right. Gaps allowed.
 Holding cells: 4. Build four suited foundations from Ace up to King.
 
+### Kings Ferry
+
+Build up regardless of suit. Move ordered runs. Aces lead into spaces. Deal 29 stock cards in rows of ten, left to right. Gaps allowed.
+Holding cells: 2. Build four suited foundations from King down to Ace.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

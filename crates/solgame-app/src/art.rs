@@ -110,12 +110,23 @@ pub enum FaceTheme {
     #[default]
     Classic,
     LargeIndex,
+    /// White card, grey edge, black and red ink.
+    Traditional,
 }
 impl FaceTheme {
     pub fn next(self) -> Self {
         match self {
             Self::Classic => Self::LargeIndex,
-            Self::LargeIndex => Self::Classic,
+            Self::LargeIndex => Self::Traditional,
+            Self::Traditional => Self::Classic,
+        }
+    }
+    /// (edge, paper) colours of the card plate.
+    fn plate(self) -> (u32, u32) {
+        match self {
+            Self::Classic => (0x9b998d, 0xfffbef),
+            Self::LargeIndex => (0x343b3c, 0xffffff),
+            Self::Traditional => (0x8c8c8c, 0xffffff),
         }
     }
 }
@@ -124,12 +135,20 @@ pub enum BackTheme {
     #[default]
     Lattice,
     Beacon,
+    BlueDiagonal,
+    RedDiagonal,
+    GreenDots,
+    VioletPlaid,
 }
 impl BackTheme {
     pub fn next(self) -> Self {
         match self {
             Self::Lattice => Self::Beacon,
-            Self::Beacon => Self::Lattice,
+            Self::Beacon => Self::BlueDiagonal,
+            Self::BlueDiagonal => Self::RedDiagonal,
+            Self::RedDiagonal => Self::GreenDots,
+            Self::GreenDots => Self::VioletPlaid,
+            Self::VioletPlaid => Self::Lattice,
         }
     }
 }
@@ -142,6 +161,10 @@ pub fn card_back_themed(r: Rect, theme: BackTheme) {
     let (field, thread) = match theme {
         BackTheme::Lattice => (0x184b45, 0x99ccac),
         BackTheme::Beacon => (0x1c3455, 0xe7b57d),
+        BackTheme::BlueDiagonal => (0x1f3f8f, 0x2b55b5),
+        BackTheme::RedDiagonal => (0x9b1c22, 0xb8323a),
+        BackTheme::GreenDots => (0x1d5e36, 0x4aa36a),
+        BackTheme::VioletPlaid => (0x5a3d8a, 0x7d63ad),
     };
     plate(r, 6. * u, rgb(0xece7d3));
     plate(
@@ -159,7 +182,59 @@ pub fn card_back_themed(r: Rect, theme: BackTheme) {
         u * 1.6,
         rgb(thread),
     );
+    let inner = Rect::new(r.x + 2. * u, r.y + 2. * u, r.w - 4. * u, r.h - 4. * u);
     match theme {
+        BackTheme::BlueDiagonal | BackTheme::RedDiagonal => {
+            // Diagonal stripes clipped to the inner field by sampling lines per edge.
+            let step = 9. * u;
+            let mut k = -inner.h;
+            while k < inner.w {
+                let (x0, y0, x1, y1) = clip_diagonal(inner, k, theme == BackTheme::RedDiagonal);
+                if x1 > x0 || y1 != y0 {
+                    draw_line(x0, y0, x1, y1, 3. * u, rgb(thread));
+                }
+                k += step;
+            }
+        }
+        BackTheme::GreenDots => {
+            let step = 8. * u;
+            let mut y = inner.y + step / 2.;
+            while y < inner.y + inner.h {
+                let mut x = inner.x + step / 2.;
+                while x < inner.x + inner.w {
+                    draw_circle(x, y, 1.6 * u, rgb(thread));
+                    x += step;
+                }
+                y += step;
+            }
+        }
+        BackTheme::VioletPlaid => {
+            let step = 9. * u;
+            let mut x = inner.x + step;
+            while x < inner.x + inner.w {
+                draw_line(
+                    x,
+                    inner.y,
+                    x,
+                    inner.y + inner.h,
+                    2. * u,
+                    Color::new(1., 1., 1., 0.16),
+                );
+                x += step;
+            }
+            let mut y = inner.y + step;
+            while y < inner.y + inner.h {
+                draw_line(
+                    inner.x,
+                    y,
+                    inner.x + inner.w,
+                    y,
+                    2. * u,
+                    Color::new(1., 1., 1., 0.16),
+                );
+                y += step;
+            }
+        }
         BackTheme::Lattice => {
             for j in 0..5 {
                 for i in 0..3 {
@@ -198,6 +273,19 @@ pub fn card_back_themed(r: Rect, theme: BackTheme) {
                 );
             }
         }
+    }
+}
+/// Endpoints of a 45 degree line `x - y = k` (relative to the rect origin),
+/// or its mirror, clipped to the rect.
+fn clip_diagonal(r: Rect, k: f32, mirror: bool) -> (f32, f32, f32, f32) {
+    // Line: y = x - k, for x in [max(0,k), min(w, h + k)].
+    let x0 = k.max(0.);
+    let x1 = r.w.min(r.h + k);
+    let (ya, yb) = (x0 - k, x1 - k);
+    if mirror {
+        (r.x + r.w - x0, r.y + ya, r.x + r.w - x1, r.y + yb)
+    } else {
+        (r.x + x0, r.y + ya, r.x + x1, r.y + yb)
     }
 }
 const PIPS: [&[(i8, i8)]; 10] = [
@@ -242,15 +330,16 @@ const PIPS: [&[(i8, i8)]; 10] = [
         (1, 3),
     ],
 ];
-fn face_ink(suit: Suit, large: bool) -> Color {
-    rgb(
-        match (matches!(suit, Suit::Diamonds | Suit::Hearts), large) {
-            (true, true) => 0x89132b,
-            (false, true) => 0x111820,
-            (true, false) => 0xa22d3d,
-            (false, false) => 0x243b3d,
-        },
-    )
+fn face_ink(suit: Suit, theme: FaceTheme) -> Color {
+    let red = matches!(suit, Suit::Diamonds | Suit::Hearts);
+    rgb(match (red, theme) {
+        (true, FaceTheme::Traditional) => 0xc0262d,
+        (false, FaceTheme::Traditional) => 0x1a1a1a,
+        (true, FaceTheme::LargeIndex) => 0x89132b,
+        (false, FaceTheme::LargeIndex) => 0x111820,
+        (true, FaceTheme::Classic) => 0xa22d3d,
+        (false, FaceTheme::Classic) => 0x243b3d,
+    })
 }
 
 fn rank_label(rank: u8) -> &'static str {
@@ -285,13 +374,13 @@ pub fn face_band(r: Rect, card: Card, theme: FaceTheme) {
     if font < 1. {
         return;
     }
-    plate(r, 4., rgb(if large { 0x343b3c } else { 0x9b998d }));
+    plate(r, 4., rgb(theme.plate().0));
     plate(
         Rect::new(r.x + 1.2, r.y + 1.2, r.w - 2.4, r.h - 1.2),
         2.8,
-        rgb(if large { 0xffffff } else { 0xfffbef }),
+        rgb(theme.plate().1),
     );
-    let ink = face_ink(card.suit, large);
+    let ink = face_ink(card.suit, theme);
     let label = rank_label(card.rank.value());
     let x = r.x + 6.;
     strong(label, x, r.y + baseline, font, ink);
@@ -316,13 +405,13 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
         6. * u,
         rgb(0x142824),
     );
-    plate(r, 6. * u, rgb(if large { 0x343b3c } else { 0x9b998d }));
+    plate(r, 6. * u, rgb(theme.plate().0));
     plate(
         Rect::new(r.x + 1.6 * u, r.y + 1.6 * u, r.w - 3.2 * u, r.h - 3.2 * u),
         4.4 * u,
-        rgb(if large { 0xffffff } else { 0xfffbef }),
+        rgb(theme.plate().1),
     );
-    let ink = face_ink(c.suit, large);
+    let ink = face_ink(c.suit, theme);
     let rank = c.rank.value();
     let label = rank_label(rank);
     // Keep rank and suit on the same scan line for a fanned tableau.
@@ -436,7 +525,15 @@ mod tests {
     }
     #[test]
     fn themes_cycle_independently() {
-        assert_eq!(FaceTheme::default().next().next(), FaceTheme::Classic);
-        assert_eq!(BackTheme::default().next().next(), BackTheme::Lattice);
+        let mut face = FaceTheme::default();
+        let mut back = BackTheme::default();
+        for _ in 0..3 {
+            face = face.next();
+        }
+        for _ in 0..6 {
+            back = back.next();
+        }
+        assert_eq!(face, FaceTheme::Classic);
+        assert_eq!(back, BackTheme::Lattice);
     }
 }

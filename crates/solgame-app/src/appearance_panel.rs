@@ -58,10 +58,15 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
     let faces = match look.face {
         FaceTheme::Classic => "Classic",
         FaceTheme::LargeIndex => "Large index",
+        FaceTheme::Traditional => "Traditional",
     };
     let backs = match look.back {
         BackTheme::Lattice => "Lattice",
         BackTheme::Beacon => "Beacon",
+        BackTheme::BlueDiagonal => "Blue diagonal",
+        BackTheme::RedDiagonal => "Red diagonal",
+        BackTheme::GreenDots => "Green dots",
+        BackTheme::VioletPlaid => "Violet plaid",
     };
     for (index, ((heading, key), label)) in [
         (("Table", "F2"), look.table.label()),

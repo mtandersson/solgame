@@ -19,6 +19,7 @@ use crate::palette::palette;
 use solgame_app::freecell_table;
 use solgame_app::golf_table;
 mod held;
+mod hint_cue;
 mod history_replay;
 mod pile_help;
 mod recent_games;
@@ -1405,9 +1406,15 @@ impl Hints {
             return;
         }
         if let Some(&hint) = self.actions.get(self.index) {
-            for r in hint_rects(game, layout, waste, hint) {
-                drop_targets::mark(r);
+            let rects = hint_rects(game, layout, waste, hint);
+            for &rect in &rects {
+                drop_targets::mark(rect);
             }
+            hint_cue::draw(
+                matches!(hint, EngineAction::Move { .. }),
+                matches!(hint, EngineAction::Pair(..)),
+                &rects,
+            );
             chrome::message(
                 if matches!(hint, EngineAction::Draw | EngineAction::DealRow) {
                     "Hint: use the stock."

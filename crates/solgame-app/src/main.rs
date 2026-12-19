@@ -271,18 +271,19 @@ fn tableau_card(
     track: bool,
 ) {
     if !face_up {
+        card_flight::with(|f| f.note_down(rect));
         card_back_themed(rect, look.back);
     } else if let Some(next) = next {
         let band = Rect::new(rect.x, rect.y, rect.w, next.y - rect.y);
         if track {
             board_band(band, card, look.face);
         } else {
-            face_band(band, card, look.face);
+            art::face_turning(band, |r| face_band(r, card, look.face));
         }
     } else if track {
         board_face(rect, card, look.face);
     } else {
-        face_themed(rect, card, look.face);
+        art::face_turning(rect, |r| face_themed(r, card, look.face));
     }
 }
 
@@ -658,9 +659,11 @@ fn render(
                     empty(r, None);
                 }
                 let cards = table.game.waste();
+                card_flight::with(|f| f.spawn_from(Some(slot(Spot::Stock))));
                 for (i, &card) in cards[cards.len() - count..].iter().enumerate() {
                     board_face(waste_rect(&table.game, i), card, look.face);
                 }
+                card_flight::with(|f| f.spawn_from(None));
                 centered(
                     "WASTE",
                     r.x + CW / 2.,
@@ -2596,7 +2599,10 @@ async fn main() {
                 unrecorded_win |= history_save_failed;
             }
             let gliding = !(reduced_motion || deal_motion.active());
-            card_flight::with(|f| f.begin(get_time(), gliding));
+            card_flight::with(|f| {
+                f.set_back(look.back);
+                f.begin(get_time(), gliding);
+            });
             render_free(free, keys, confirm, false, look, deal_motion);
             draw_flights(look.face);
             if history_save_failed && free.game.is_won() {
@@ -2688,7 +2694,13 @@ async fn main() {
                 history_save_failed = !save_win(&history, win);
                 unrecorded_win |= history_save_failed;
             }
+            let gliding = !(reduced_motion || deal_motion.active());
+            card_flight::with(|f| {
+                f.set_back(look.back);
+                f.begin(get_time(), gliding);
+            });
             render_spider(spider, keys, confirm, false, look, deal_motion);
+            card_flight::with(|f| f.finish());
             if history_save_failed && spider.game.is_won() {
                 checkpoint_message(
                     "You won! Could not save local history. Your deal is unchanged.",
@@ -2828,7 +2840,10 @@ async fn main() {
         }
         victory.update(table.game.is_won(), reduced_motion, skip, get_frame_time());
         let gliding = !(reduced_motion || victory.active() || deal_motion.active());
-        card_flight::with(|f| f.begin(get_time(), gliding));
+        card_flight::with(|f| {
+            f.set_back(look.back);
+            f.begin(get_time(), gliding);
+        });
         render(&table, keys, confirm, mouse, look, &victory, deal_motion);
         draw_flights(look.face);
         if suppress_foundation_motion || reduced_motion || victory.active() {

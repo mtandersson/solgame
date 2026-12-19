@@ -4,11 +4,25 @@
 //! card is drawn; when a card's resting place differs from the previous frame
 //! it glides from the old place (or its current glide position) to the new one.
 //! Gliding cards are held back from the board pass and drawn on top at the end.
+use crate::art::BackTheme;
 use macroquad::prelude::Rect;
 use solgame_core::Card;
-use std::{cell::RefCell, collections::HashMap};
+use std::{
+    cell::RefCell,
+    collections::{HashMap, HashSet},
+};
 
 const DURATION: f64 = 0.18;
+/// A turned card narrows to an edge and widens again over this long.
+pub const FLIP: f64 = 0.2;
+type Key = (i32, i32);
+
+/// Face-down and face-up cards share no identity in every variant (Spider has
+/// two decks), so a turn is recognised by the slot: a back drawn at a place
+/// last frame, a face drawn at the same place now.
+fn key(rect: Rect) -> Key {
+    (rect.x.round() as i32, rect.y.round() as i32)
+}
 const MIN_TRAVEL: f32 = 1.0;
 
 #[derive(Clone, Copy)]
@@ -25,8 +39,14 @@ pub struct Flights {
     last: HashMap<Card, Rect>,
     seen: HashMap<Card, Rect>,
     flying: HashMap<Card, Flight>,
-    overlay: Vec<(Card, Rect)>,
+    overlay: Vec<(Card, Rect, Option<f32>)>,
     aspect: f32,
+    enabled: bool,
+    down_last: HashSet<Key>,
+    down_seen: HashSet<Key>,
+    flips: HashMap<Key, f64>,
+    spawn: Option<Rect>,
+    back: BackTheme,
 }
 
 fn ease(t: f64) -> f32 {
@@ -47,9 +67,16 @@ impl Flights {
     /// the final board is always the one shown.
     pub fn begin(&mut self, now: f64, enabled: bool) {
         self.capturing = true;
+        self.enabled = enabled;
         self.now = now;
         self.overlay.clear();
+        self.spawn = None;
         self.last = std::mem::take(&mut self.seen);
+        self.down_last = std::mem::take(&mut self.down_seen);
+        self.flips.retain(|_, start| enabled && now - *start < FLIP);
+        if !enabled {
+            self.down_last.clear();
+        }
         self.flying
             .retain(|_, f| enabled && now - f.start < DURATION);
         if !enabled {
@@ -63,6 +90,46 @@ impl Flights {
         self.seen.clear();
         self.flying.clear();
         self.overlay.clear();
+        self.down_last.clear();
+        self.down_seen.clear();
+        self.flips.clear();
+    }
+
+    /// The theme shown on the back half of a turning card.
+    pub fn set_back(&mut self, back: BackTheme) {
+        self.back = back;
+    }
+
+    pub fn back(&self) -> BackTheme {
+        self.back
+    }
+
+    /// Cards first seen while this is set glide in from `origin` (the stock)
+    /// and turn over on the way. Cleared by `begin` and by `None`.
+    pub fn spawn_from(&mut self, origin: Option<Rect>) {
+        self.spawn = origin;
+    }
+
+    /// Report a face-down card drawn at `rect`.
+    pub fn note_down(&mut self, rect: Rect) {
+        if self.capturing && self.enabled {
+            self.down_seen.insert(key(rect));
+        }
+    }
+
+    /// Progress (0..1) of the turn of the face-up card drawn at `rect`. A turn
+    /// begins when a back was drawn at that slot on the previous frame.
+    pub fn flip_phase(&mut self, rect: Rect) -> Option<f32> {
+        if !self.capturing || !self.enabled {
+            return None;
+        }
+        let slot = key(rect);
+        if self.down_last.contains(&slot) {
+            self.flips.entry(slot).or_insert(self.now);
+        }
+        let start = *self.flips.get(&slot)?;
+        let t = (self.now - start) / FLIP;
+        (0.0..1.0).contains(&t).then_some(t as f32)
     }
 
     #[cfg(test)]
@@ -87,6 +154,23 @@ impl Flights {
             let t = ((now - f.start) / DURATION).clamp(0.0, 1.0);
             lerp(f.from, f.to, ease(t))
         };
+        if let Some(origin) = self.spawn {
+            if self.enabled
+                && !self.last.is_empty()
+                && !self.last.contains_key(&card)
+                && !self.flying.contains_key(&card)
+            {
+                self.flying.insert(
+                    card,
+                    Flight {
+                        from: Rect::new(origin.x, origin.y, rect.w, rect.h),
+                        to: rect,
+                        start: self.now,
+                    },
+                );
+                self.flips.insert(key(rect), self.now);
+            }
+        }
         match (
             self.flying.get(&card).copied(),
             self.last.get(&card).copied(),
@@ -125,14 +209,15 @@ impl Flights {
         }
         self.seen.insert(card, rect);
         if current.x != rect.x || current.y != rect.y {
-            self.overlay.push((card, current));
+            let flip = self.flip_phase(rect);
+            self.overlay.push((card, current, flip));
             return true;
         }
         false
     }
 
     /// Cards gliding this frame, to be drawn above the board.
-    pub fn finish(&mut self) -> Vec<(Card, Rect)> {
+    pub fn finish(&mut self) -> Vec<(Card, Rect, Option<f32>)> {
         self.capturing = false;
         std::mem::take(&mut self.overlay)
     }
@@ -191,5 +276,80 @@ mod tests {
         f.reset();
         f.begin(0.1, true);
         assert!(!f.observe(card(), Rect::new(50., 50., 10., 14.), false));
+    }
+
+    #[test]
+    fn a_back_replaced_by_a_face_in_the_same_slot_turns_once() {
+        let mut f = Flights::default();
+        let slot = Rect::new(40., 60., 10., 14.);
+        f.begin(0.0, true);
+        f.note_down(slot);
+        assert_eq!(f.flip_phase(slot), None);
+        f.finish();
+        f.begin(0.1, true);
+        assert_eq!(f.flip_phase(slot), Some(0.0));
+        f.finish();
+        f.begin(0.1 + FLIP / 2.0, true);
+        let mid = f.flip_phase(slot).unwrap();
+        assert!((mid - 0.5).abs() < 1e-4);
+        f.finish();
+        f.begin(0.1 + FLIP + 0.01, true);
+        assert_eq!(
+            f.flip_phase(slot),
+            None,
+            "the turn ends and does not repeat"
+        );
+    }
+
+    #[test]
+    fn reduced_motion_and_resets_never_turn_cards() {
+        let slot = Rect::new(40., 60., 10., 14.);
+        let mut f = Flights::default();
+        f.begin(0.0, false);
+        f.note_down(slot);
+        f.finish();
+        f.begin(0.1, false);
+        assert_eq!(f.flip_phase(slot), None);
+        f.finish();
+
+        let mut g = Flights::default();
+        g.begin(0.0, true);
+        g.note_down(slot);
+        g.finish();
+        g.reset();
+        g.begin(0.1, true);
+        assert_eq!(g.flip_phase(slot), None);
+    }
+
+    #[test]
+    fn a_drawn_card_glides_in_from_the_stock_while_turning() {
+        let mut f = Flights::default();
+        let stock = Rect::new(0., 0., 10., 14.);
+        let (other, waste) = (Rect::new(30., 0., 10., 14.), Rect::new(60., 0., 10., 14.));
+        let other_card = Card {
+            suit: Suit::Spades,
+            rank: Rank::Two,
+        };
+        f.begin(0.0, true);
+        f.spawn_from(Some(stock));
+        f.observe(other_card, other, false);
+        f.finish();
+        f.begin(0.1, true);
+        f.spawn_from(Some(stock));
+        f.observe(other_card, other, false);
+        assert!(
+            f.observe(card(), waste, false),
+            "new waste card is in flight"
+        );
+        let drawn = f.finish();
+        assert_eq!(drawn.len(), 1);
+        assert_eq!(drawn[0].2, Some(0.0));
+        assert!(drawn[0].1.x < waste.x);
+
+        // The first frame after a reset shows the whole board without motion.
+        let mut g = Flights::default();
+        g.begin(0.0, true);
+        g.spawn_from(Some(stock));
+        assert!(!g.observe(card(), waste, false));
     }
 }

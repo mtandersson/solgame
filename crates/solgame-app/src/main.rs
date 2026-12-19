@@ -1400,7 +1400,10 @@ fn golf_deal_piles(layout: solgame_app::board::BoardLayout) -> (Rect, Rect) {
     )
 }
 
-fn generic_layout() -> solgame_app::board::BoardLayout {
+fn generic_layout(active: &GenericTable) -> solgame_app::board::BoardLayout {
+    if active.game.spec().first_of(ZoneRole::Cell).is_some() {
+        return solgame_app::board::BoardLayout::STOCK_WITH_CELLS;
+    }
     solgame_app::board::BoardLayout::FORTY_THIEVES
 }
 
@@ -1559,7 +1562,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         false,
         None,
     );
-    let b = GenericBoard::new(&active.game, generic_layout());
+    let b = GenericBoard::new(&active.game, generic_layout(active));
     let mut stock = 0;
     for z in active.game.view().zones {
         let Some(slot) = b.slot(z.id) else { continue };
@@ -1575,6 +1578,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                 slot,
                 Some(match role {
                     ZoneRole::Foundation => foundation_label(active),
+                    ZoneRole::Cell => "Cell",
                     ZoneRole::Stock => "Stock",
                     ZoneRole::Waste => "Waste",
                     _ => "",
@@ -2162,6 +2166,7 @@ impl PreparedCheckpoint {
                         | "harbor-lights"
                         | "snow-bridge"
                         | "mirror-hall"
+                        | "pocket-parade"
                         | "copper-gate"
                 ) =>
             {
@@ -3012,6 +3017,7 @@ fn launch_deal(
         | CheckpointProfile::HarborLights
         | CheckpointProfile::SnowBridge
         | CheckpointProfile::MirrorHall
+        | CheckpointProfile::PocketParade
         | CheckpointProfile::CopperGate => {
             let id = crate::variant::VARIANTS
                 .into_iter()
@@ -3021,7 +3027,7 @@ fn launch_deal(
                 .id
                 .as_str();
             table.forty = Some(Box::new(
-                GenericTable::new(id, seed).expect("registered two-deck game"),
+                GenericTable::new(id, seed).expect("registered ten-column game"),
             ));
         }
         CheckpointProfile::SpiderTwo => {
@@ -4674,7 +4680,7 @@ async fn main() {
                             .seed()
                             .wrapping_add(u64::from(action == Action::New));
                         **active = GenericTable::new(active.game.spec().id.as_str(), seed)
-                            .expect("registered two-deck game");
+                            .expect("registered ten-column game");
                         confirm = None;
                         history_save_failed = false;
                     }
@@ -4697,8 +4703,8 @@ async fn main() {
                     active.quick_move();
                     keys = true;
                 } else if left_pressed {
-                    if let Some(hit) =
-                        GenericBoard::new(&active.game, generic_layout()).hit(&active.game, mouse)
+                    if let Some(hit) = GenericBoard::new(&active.game, generic_layout(active))
+                        .hit(&active.game, mouse)
                     {
                         active.activate(GenericSpot {
                             zone: hit.zone,
@@ -4709,8 +4715,11 @@ async fn main() {
                 }
             }
             if let Some(win) = active.observe_win() {
-                cascade =
-                    victory::PileCascade::new(&active.game, Some(generic_layout()), reduced_motion);
+                cascade = victory::PileCascade::new(
+                    &active.game,
+                    Some(generic_layout(active)),
+                    reduced_motion,
+                );
                 history_save_failed = !save_win(&history, win, reduced_motion);
                 unrecorded_win |= history_save_failed;
             }
@@ -4723,7 +4732,12 @@ async fn main() {
             if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
-            hints.render(request_hint, &active.game, Some(generic_layout()), None);
+            hints.render(
+                request_hint,
+                &active.game,
+                Some(generic_layout(active)),
+                None,
+            );
             present().await;
             continue;
         }

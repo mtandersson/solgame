@@ -1,4 +1,4 @@
-//! The one-pass, single-card version of Forty Thieves.
+//! Stock and waste games on ten columns, with foundations and optional cells.
 
 use std::sync::Arc;
 
@@ -14,6 +14,7 @@ pub fn copper_gate() -> Arc<GameSpec> {
         COPPER_GATE,
         "Copper Gate",
         TableRules {
+            cells: 0,
             build: Link {
                 rank: RankStep::Descending,
                 colour: ColourRule::Alternating,
@@ -31,6 +32,7 @@ pub fn copper_gate() -> Arc<GameSpec> {
 }
 
 struct TableRules {
+    cells: u8,
     build: Link,
     runs: MaxRun,
     empty: EmptyAccepts,
@@ -68,7 +70,44 @@ fn build_table(id: &str, title: &str, table: TableRules) -> Arc<GameSpec> {
             rule.empty = EmptyAccepts::Rank(Rank::King);
         }
     }
-    spec.validate().expect("valid two-deck rules");
+    if table.cells > 0 {
+        spec.decks = 1;
+        // A single deck needs four foundations. Use the other slots for cells.
+        spec.zones
+            .retain(|z| z.role != ZoneRole::Foundation || z.grid.0 < 6);
+        for i in 0..table.cells {
+            spec.zones.push(
+                ZoneSpec::new(
+                    format!("cell{}", i + 1),
+                    ZoneRole::Cell,
+                    Layout::Pile,
+                    (6 + i, 0),
+                )
+                .capacity(1),
+            );
+        }
+        let exits: Vec<_> = spec
+            .rules
+            .iter()
+            .filter(|rule| rule.from == ZoneRole::Waste)
+            .map(|rule| MoveRule {
+                from: ZoneRole::Cell,
+                ..*rule
+            })
+            .collect();
+        spec.rules.extend(exits);
+        for from in [ZoneRole::Tableau, ZoneRole::Waste] {
+            spec.rules.push(MoveRule {
+                from,
+                to: ZoneRole::Cell,
+                max_run: MaxRun::One,
+                run: table.build,
+                onto: table.build,
+                empty: EmptyAccepts::Any,
+            });
+        }
+    }
+    spec.validate().expect("valid ten-column rules");
     Arc::new(spec)
 }
 
@@ -170,6 +209,7 @@ pub fn silk_road() -> Arc<GameSpec> {
         SILK_ROAD,
         "Silk Road",
         TableRules {
+            cells: 0,
             build: Link {
                 rank: RankStep::Descending,
                 colour: ColourRule::Any,
@@ -192,6 +232,7 @@ pub fn switchback() -> Arc<GameSpec> {
         SWITCHBACK,
         "Switchback",
         TableRules {
+            cells: 0,
             build: Link {
                 rank: RankStep::Adjacent,
                 colour: ColourRule::Alternating,
@@ -214,6 +255,7 @@ pub fn moon_ladder() -> Arc<GameSpec> {
         MOON_LADDER,
         "Moon Ladder",
         TableRules {
+            cells: 0,
             build: Link {
                 rank: RankStep::Ascending,
                 colour: ColourRule::Same,
@@ -236,6 +278,7 @@ pub fn painted_steps() -> Arc<GameSpec> {
         PAINTED_STEPS,
         "Painted Steps",
         TableRules {
+            cells: 0,
             build: Link {
                 rank: RankStep::Descending,
                 colour: ColourRule::Same,
@@ -258,6 +301,7 @@ pub fn tidal_ring() -> Arc<GameSpec> {
         TIDAL_RING,
         "Tidal Ring",
         TableRules {
+            cells: 0,
             build: Link {
                 rank: RankStep::DescendingWrap,
                 colour: ColourRule::Any,
@@ -280,6 +324,7 @@ pub fn high_meadow() -> Arc<GameSpec> {
         HIGH_MEADOW,
         "High Meadow",
         TableRules {
+            cells: 0,
             build: Link {
                 rank: RankStep::Ascending,
                 colour: ColourRule::Any,
@@ -302,6 +347,7 @@ pub fn harbor_lights() -> Arc<GameSpec> {
         HARBOR_LIGHTS,
         "Harbor Lights",
         TableRules {
+            cells: 0,
             build: Link {
                 rank: RankStep::Adjacent,
                 colour: ColourRule::Any,
@@ -324,6 +370,7 @@ pub fn snow_bridge() -> Arc<GameSpec> {
         SNOW_BRIDGE,
         "Snow Bridge",
         TableRules {
+            cells: 0,
             build: Link {
                 rank: RankStep::Descending,
                 colour: ColourRule::Alternating,
@@ -346,6 +393,7 @@ pub fn mirror_hall() -> Arc<GameSpec> {
         MIRROR_HALL,
         "Mirror Hall",
         TableRules {
+            cells: 0,
             build: Link {
                 rank: RankStep::Ascending,
                 colour: ColourRule::Alternating,
@@ -358,6 +406,29 @@ pub fn mirror_hall() -> Arc<GameSpec> {
             draw: 3,
             redeals: 1,
             reverse: true,
+        },
+    )
+}
+
+pub const POCKET_PARADE: &str = "pocket-parade";
+pub fn pocket_parade() -> Arc<GameSpec> {
+    build_table(
+        POCKET_PARADE,
+        "Pocket Parade",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            cells: 2,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+            visible: 3,
+            draw: 1,
+            redeals: 0,
+            reverse: false,
         },
     )
 }

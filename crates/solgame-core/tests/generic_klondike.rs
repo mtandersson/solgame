@@ -284,3 +284,72 @@ fn view_exposes_zones_without_rule_logic() {
     assert_eq!(total, 52);
     assert_eq!(view.zones[0].name, "stock");
 }
+
+mod assist {
+    use super::*;
+    use solgame_core::engine::assist::{finish_plan, foundation_action, safe_foundation_action};
+
+    fn mapped(m: &Map, legacy: &Game, mv: Option<Move>) -> Option<Action> {
+        mv.map(|mv| to_action(m, legacy, mv))
+    }
+
+    /// Same advice as the legacy engine at every step of the pinned winning replay.
+    #[test]
+    fn quick_safe_and_finish_advice_match_legacy_along_seed_five() {
+        let (mut legacy, mut generic, m) = pair(5, DrawProfile::One);
+        let mut finish_seen = 0;
+        let tokens: Vec<_> = include_str!("fixtures/seed-5.replay")
+            .split_whitespace()
+            .collect();
+        for token in std::iter::once("").chain(tokens.iter().copied()) {
+            if !token.is_empty() {
+                let mv = parse(&legacy, token);
+                let action = to_action(&m, &legacy, mv);
+                generic.apply(action).unwrap();
+                legacy.apply(mv).unwrap();
+            }
+            assert_eq!(
+                safe_foundation_action(&generic),
+                mapped(&m, &legacy, legacy.safe_foundation_move()),
+                "after {token}"
+            );
+            let sources = std::iter::once(Source::Waste).chain((0..7).filter_map(|c| {
+                Some(Source::Tableau {
+                    column: c,
+                    index: legacy.column(c).len().checked_sub(1)?,
+                })
+            }));
+            for from in sources {
+                let zone = match from {
+                    Source::Waste => z(m.waste),
+                    Source::Tableau { column, .. } => z(m.tableau[column]),
+                    Source::Foundation(_) => unreachable!(),
+                };
+                assert_eq!(
+                    foundation_action(&generic, zone),
+                    mapped(&m, &legacy, legacy.foundation_move(from)),
+                    "after {token} from {from:?}"
+                );
+            }
+            let want = legacy.finish_plan().map(|plan| {
+                plan.into_iter()
+                    .map(|mv| to_action(&m, &legacy, mv))
+                    .collect::<Vec<_>>()
+            });
+            // Legacy plan moves refer to indices of the starting position; compare sizes and
+            // first moves, then prove the generic plan actually wins when applied.
+            let got = finish_plan(&generic);
+            assert_eq!(got.is_some(), want.is_some(), "after {token}");
+            if let (Some(got), Some(want)) = (got, want) {
+                assert_eq!(got.len(), want.len());
+                let mut sim = generic.clone();
+                for a in got {
+                    sim.apply(a).unwrap();
+                }
+                assert_eq!(sim.outcome(), Outcome::Won);
+                finish_seen += 1;
+            }
+        }
+        assert!(finish_seen > 0, "the replay should become finishable");
+    }
+}

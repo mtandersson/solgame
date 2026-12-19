@@ -574,6 +574,9 @@ impl Game {
         if self.can_apply(Move::Draw) {
             return true;
         }
+        self.has_transfer()
+    }
+    fn has_transfer(&self) -> bool {
         let columns = 0..self.board.tableau.len();
         let mut sources = std::iter::once(Source::Waste)
             .chain(Suit::ALL.into_iter().map(Source::Foundation))
@@ -591,6 +594,48 @@ impl Game {
                     })
                 })
         })
+    }
+    /// Only a complete unproductive cycle is a dead end. The current
+    /// partial pass may expose different cards than the next full pass.
+    pub fn is_stuck(&self) -> bool {
+        if self.is_won() {
+            return false;
+        }
+        if self.is_easthaven() || self.is_whitehead() || !self.can_apply(Move::Draw) {
+            return !self.has_legal_move();
+        }
+        if self.has_transfer() {
+            return false;
+        }
+        let mut probe = Self {
+            seed: self.seed,
+            layout: self.layout,
+            draw_profile: self.draw_profile,
+            board: self.board.clone(),
+            history: History::new(),
+        };
+        let mut recycled = false;
+        loop {
+            if probe.stock_len() == 0 {
+                if recycled {
+                    return true;
+                }
+                recycled = true;
+            }
+            if probe.apply(Move::Draw).is_err() {
+                return false;
+            }
+            if probe.foundation_move(Source::Waste).is_some()
+                || (0..Self::COLUMN_COUNT).any(|i| {
+                    probe.can_apply(Move::Transfer {
+                        from: Source::Waste,
+                        to: Destination::Tableau(i),
+                    })
+                })
+            {
+                return false;
+            }
+        }
     }
     pub fn can_redo(&self) -> bool {
         !self.history.future.is_empty()
@@ -619,6 +664,24 @@ mod tests {
                 tableau: Default::default(),
             },
         }
+    }
+    #[test]
+    fn stock_cycle_checks_next_full_pass_without_mutation() {
+        let mut game = blank();
+        game.draw_profile = DrawProfile::Three;
+        game.board.waste = vec![
+            card(Clubs, Ten),
+            card(Spades, Seven),
+            card(Hearts, Ace),
+            card(Clubs, Five),
+        ];
+        game.board.stock = vec![card(Spades, Nine)];
+        let original = game.clone();
+        assert!(!game.is_stuck());
+        assert_eq!(game, original);
+        game.board.waste[2] = card(Hearts, Four);
+        assert!(game.is_stuck());
+        assert_eq!(game.move_count(), 0);
     }
     #[test]
     fn draw_three_uses_waste_top_and_undoes_batch() {

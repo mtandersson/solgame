@@ -249,6 +249,9 @@ impl Game {
     pub fn undo(&mut self) -> bool {
         self.history.undo(&mut self.board)
     }
+    pub fn is_stuck(&self) -> bool {
+        !self.is_won() && self.legal_actions().next().is_none()
+    }
     pub fn can_redo(&self) -> bool {
         !self.history.future.is_empty()
     }

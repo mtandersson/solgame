@@ -195,6 +195,9 @@ impl PyramidTable {
     pub const fn selection(&self) -> Option<Source> {
         self.selection
     }
+    pub fn is_stuck(&self) -> bool {
+        self.game.outcome() == Outcome::Stuck
+    }
     pub fn status(&self) -> &'static str {
         match self.game.outcome() {
             Outcome::Won => "You won! The pyramid is clear.",

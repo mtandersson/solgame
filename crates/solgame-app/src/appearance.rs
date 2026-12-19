@@ -33,6 +33,7 @@ pub struct Appearance {
     /// Ask before replacing a deal in progress.
     pub confirm_abandon: bool,
     pub show_timer: bool,
+    pub show_stuck: bool,
 }
 
 impl Default for Appearance {
@@ -46,6 +47,7 @@ impl Default for Appearance {
             drop_hints: false,
             confirm_abandon: true,
             show_timer: true,
+            show_stuck: true,
         }
     }
 }
@@ -72,6 +74,7 @@ impl Appearance {
                 "motion=reduced" => result.reduced_motion = true,
                 "auto-move=on" => result.auto_move = true,
                 "drop-hints=on" => result.drop_hints = true,
+                "stuck=off" => result.show_stuck = false,
                 "timer=off" => result.show_timer = false,
                 "confirm-abandon=off" => result.confirm_abandon = false,
                 _ => {}
@@ -108,10 +111,10 @@ impl Appearance {
         };
         let on = |v: bool| if v { "on" } else { "off" };
         format!(
-            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\n",
+            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\n",
             on(self.auto_move),
             on(self.drop_hints),
-            on(self.confirm_abandon),on(self.show_timer)
+            on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck)
         )
     }
 
@@ -214,6 +217,7 @@ mod tests {
             drop_hints: true,
             confirm_abandon: false,
             show_timer: false,
+            show_stuck: false,
         };
         assert_eq!(Appearance::parse(&appearance.encode()), appearance);
         let all = Appearance {

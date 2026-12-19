@@ -1,11 +1,13 @@
 //! Shared Spider controller boundary. Keep the two existing backends unchanged;
-//! Four Suit uses the registered generic engine and its physical card instances.
+//! Four Suit and Spiderette use the registered generic engine and physical instances.
 
 use solgame_core::{
     engine::{
-        self, registry, spider::SPIDER_4SUIT, Game as _, IllegalMove, RuleGame, ZoneId, ZoneRole,
+        self, registry,
+        spider::{SPIDERETTE, SPIDER_4SUIT},
+        Game as _, IllegalMove, RuleGame, ZoneId, ZoneRole,
     },
-    spider::{self, Action, MoveError, TableauCard, COLUMN_COUNT},
+    spider::{self, Action, MoveError, TableauCard},
 };
 
 pub use solgame_core::engine::spider::SpiderProfile;
@@ -16,40 +18,40 @@ pub struct SpiderGame(Backend);
 #[derive(Debug, Clone)]
 enum Backend {
     Native(Box<spider::Game>),
-    Four(Box<FourSuit>),
+    Generic(Box<GenericSpider>),
 }
 
 #[derive(Debug, Clone)]
-struct FourSuit {
+struct GenericSpider {
+    profile: SpiderProfile,
     game: RuleGame,
-    tableau: [ZoneId; COLUMN_COUNT],
+    tableau: Vec<ZoneId>,
     stock: ZoneId,
     foundations: Vec<ZoneId>,
-    columns: [Vec<TableauCard>; COLUMN_COUNT],
+    columns: Vec<Vec<TableauCard>>,
 }
 
-impl FourSuit {
-    fn new(seed: u64) -> Self {
-        let game = registry::lookup_str(SPIDER_4SUIT)
-            .expect("Four-Suit Spider is registered")
+impl GenericSpider {
+    fn new(seed: u64, profile: SpiderProfile, id: &str) -> Self {
+        let game = registry::lookup_str(id)
+            .expect("generic Spider is registered")
             .start(seed)
             .expect("built-in Spider spec");
         let spec = game.spec();
-        let tableau = spec
-            .zones_of(ZoneRole::Tableau)
-            .try_into()
-            .expect("ten columns");
+        let tableau = spec.zones_of(ZoneRole::Tableau);
+        let columns = vec![Vec::new(); tableau.len()];
         let stock = spec.first_of(ZoneRole::Stock).expect("Spider stock");
         let foundations = spec.zones_of(ZoneRole::Foundation);
-        let mut four = Self {
+        let mut adapter = Self {
+            profile,
             game,
             tableau,
             stock,
             foundations,
-            columns: Default::default(),
+            columns,
         };
-        four.refresh();
-        four
+        adapter.refresh();
+        adapter
     }
 
     fn refresh(&mut self) {
@@ -101,15 +103,11 @@ impl FourSuit {
         let Some(&id) = self.tableau.get(col) else {
             return false;
         };
-        let Some(tail) = self.game.zone(id).get(index..) else {
-            return false;
-        };
-        let run = self.game.spec().rules[0].run;
-        !tail.is_empty()
-            && tail.iter().all(|card| card.face_up)
-            && tail
-                .windows(2)
-                .all(|pair| run.holds(pair[1].card, pair[0].card))
+        self.game
+            .zone(id)
+            .len()
+            .checked_sub(index)
+            .is_some_and(|count| self.game.can_lift(id, count))
     }
 }
 
@@ -125,7 +123,12 @@ impl SpiderGame {
                 seed,
                 spider::Profile::TwoSuit,
             ))),
-            SpiderProfile::FourSuit => Backend::Four(Box::new(FourSuit::new(seed))),
+            SpiderProfile::FourSuit => {
+                Backend::Generic(Box::new(GenericSpider::new(seed, profile, SPIDER_4SUIT)))
+            }
+            SpiderProfile::Spiderette => {
+                Backend::Generic(Box::new(GenericSpider::new(seed, profile, SPIDERETTE)))
+            }
         })
     }
 
@@ -135,35 +138,46 @@ impl SpiderGame {
                 spider::Profile::OneSuit => SpiderProfile::OneSuit,
                 spider::Profile::TwoSuit => SpiderProfile::TwoSuit,
             },
-            Backend::Four(_) => SpiderProfile::FourSuit,
+            Backend::Generic(game) => game.profile,
         }
     }
 
     pub fn seed(&self) -> u64 {
         match &self.0 {
             Backend::Native(game) => game.seed(),
-            Backend::Four(four) => four.game.seed(),
+            Backend::Generic(four) => four.game.seed(),
         }
     }
 
-    pub fn columns(&self) -> &[Vec<TableauCard>; COLUMN_COUNT] {
+    pub fn columns(&self) -> &[Vec<TableauCard>] {
         match &self.0 {
             Backend::Native(game) => game.columns(),
-            Backend::Four(four) => &four.columns,
+            Backend::Generic(four) => &four.columns,
         }
     }
 
     pub fn stock_len(&self) -> usize {
         match &self.0 {
             Backend::Native(game) => game.stock_len(),
-            Backend::Four(four) => four.game.zone(four.stock).len(),
+            Backend::Generic(four) => four.game.zone(four.stock).len(),
+        }
+    }
+
+    pub fn stock_rows(&self) -> usize {
+        self.stock_len().div_ceil(self.columns().len())
+    }
+
+    pub fn required_runs(&self) -> usize {
+        match &self.0 {
+            Backend::Native(_) => 8,
+            Backend::Generic(game) => game.foundations.len(),
         }
     }
 
     pub fn completed_runs(&self) -> u8 {
         match &self.0 {
             Backend::Native(game) => game.completed_runs(),
-            Backend::Four(four) => four
+            Backend::Generic(four) => four
                 .foundations
                 .iter()
                 .filter(|&&id| !four.game.zone(id).is_empty())
@@ -174,21 +188,21 @@ impl SpiderGame {
     pub fn is_won(&self) -> bool {
         match &self.0 {
             Backend::Native(game) => game.is_won(),
-            Backend::Four(four) => four.game.is_won(),
+            Backend::Generic(four) => four.game.is_won(),
         }
     }
 
     pub fn apply(&mut self, action: Action) -> Result<(), MoveError> {
         match &mut self.0 {
             Backend::Native(game) => game.apply(action),
-            Backend::Four(four) => four.apply(action),
+            Backend::Generic(four) => four.apply(action),
         }
     }
 
     pub fn undo(&mut self) -> bool {
         match &mut self.0 {
             Backend::Native(game) => game.undo(),
-            Backend::Four(four) => {
+            Backend::Generic(four) => {
                 let undone = four.game.undo();
                 if undone {
                     four.refresh();
@@ -203,7 +217,7 @@ impl SpiderGame {
     pub fn generic_can_lift(&self, column: usize, index: usize) -> Option<bool> {
         match &self.0 {
             Backend::Native(_) => None,
-            Backend::Four(four) => Some(four.can_lift(column, index)),
+            Backend::Generic(four) => Some(four.can_lift(column, index)),
         }
     }
 
@@ -211,7 +225,7 @@ impl SpiderGame {
     fn generic(&self) -> Option<&RuleGame> {
         match &self.0 {
             Backend::Native(_) => None,
-            Backend::Four(four) => Some(&four.game),
+            Backend::Generic(four) => Some(&four.game),
         }
     }
 }

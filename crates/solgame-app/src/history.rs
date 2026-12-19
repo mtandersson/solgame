@@ -88,11 +88,13 @@ pub enum Variant {
     Bakers,
     EightOff,
     Seahaven,
+    Spiderette,
 }
 
 impl Variant {
     /// History identity of a shared-engine game, by its registry id.
     pub fn from_game_id(id: &str) -> Option<Self> {
+        use solgame_core::engine::spider::SPIDERETTE;
         use solgame_core::engine::{
             freecell::{BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
             klondike::{
@@ -111,11 +113,12 @@ impl Variant {
             BAKERS => Self::Bakers,
             EIGHT_OFF => Self::EightOff,
             SEAHAVEN => Self::Seahaven,
+            SPIDERETTE => Self::Spiderette,
             _ => return None,
         })
     }
 
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
@@ -132,6 +135,7 @@ impl Variant {
         Self::Bakers,
         Self::EightOff,
         Self::Seahaven,
+        Self::Spiderette,
     ];
 
     pub const fn title(self) -> &'static str {
@@ -150,6 +154,7 @@ impl Variant {
             Self::Bakers => "Baker’s Game",
             Self::EightOff => "Eight Off",
             Self::Seahaven => "Seahaven Towers",
+            Self::Spiderette => "Spiderette",
             Self::PyramidSinglePass => "Pyramid",
             Self::GolfNonWrapping => "Golf",
         }
@@ -506,6 +511,7 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::Bakers => "bakers",
         Variant::EightOff => "eight-off",
         Variant::Seahaven => "seahaven-towers",
+        Variant::Spiderette => "spiderette",
         Variant::PyramidSinglePass => "pyramid-1",
         Variant::GolfNonWrapping => "golf-1",
     };
@@ -548,6 +554,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("bakers") => Variant::Bakers,
         Some("eight-off") => Variant::EightOff,
         Some("seahaven-towers") => Variant::Seahaven,
+        Some("spiderette") => Variant::Spiderette,
         Some("pyramid-1") => Variant::PyramidSinglePass,
         Some("golf-1") => Variant::GolfNonWrapping,
         _ => return Err(bad_record()),

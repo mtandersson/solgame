@@ -36,6 +36,7 @@ pub enum Profile {
     Bakers,
     EightOff,
     Seahaven,
+    Spiderette,
     SpiderOne,
     SpiderTwo,
     SpiderFour,
@@ -49,6 +50,7 @@ impl Profile {
             SpiderProfile::OneSuit => Self::SpiderOne,
             SpiderProfile::TwoSuit => Self::SpiderTwo,
             SpiderProfile::FourSuit => Self::SpiderFour,
+            SpiderProfile::Spiderette => Self::Spiderette,
         }
     }
 
@@ -70,6 +72,7 @@ impl Profile {
             Self::Bakers => 13,
             Self::EightOff => 14,
             Self::Seahaven => 15,
+            Self::Spiderette => 16,
         }
     }
 
@@ -91,6 +94,7 @@ impl Profile {
             13 => Ok(Self::Bakers),
             14 => Ok(Self::EightOff),
             15 => Ok(Self::Seahaven),
+            16 => Ok(Self::Spiderette),
             _ => Err(invalid("Unsupported resume profile")),
         }
     }
@@ -108,6 +112,7 @@ impl Profile {
             }
             Self::SpiderOne | Self::SpiderTwo => spider::Game::SHUFFLE_VERSION,
             Self::SpiderFour => solgame_core::engine::spider::SPIDER_4SUIT_SHUFFLE_REVISION,
+            Self::Spiderette => solgame_core::engine::spider::SPIDERETTE_SHUFFLE_REVISION,
             Self::PyramidSinglePass => pyramid::Game::SHUFFLE_VERSION,
             Self::GolfNonWrapping => golf::Game::SHUFFLE_VERSION,
         }
@@ -148,6 +153,7 @@ pub enum HistoryProfile {
     Bakers,
     EightOff,
     Seahaven,
+    Spiderette,
     SpiderOne,
     SpiderTwo,
     SpiderFour,
@@ -162,6 +168,7 @@ impl From<HistoryProfile> for Profile {
             HistoryProfile::Bakers => Self::Bakers,
             HistoryProfile::EightOff => Self::EightOff,
             HistoryProfile::Seahaven => Self::Seahaven,
+            HistoryProfile::Spiderette => Self::Spiderette,
             HistoryProfile::SpiderOne => Self::SpiderOne,
             HistoryProfile::SpiderTwo => Self::SpiderTwo,
             HistoryProfile::SpiderFour => Self::SpiderFour,
@@ -187,6 +194,7 @@ impl Timeline {
             HistoryProfile::Bakers => Variant::Bakers,
             HistoryProfile::EightOff => Variant::EightOff,
             HistoryProfile::Seahaven => Variant::Seahaven,
+            HistoryProfile::Spiderette => Variant::Spiderette,
             HistoryProfile::SpiderOne => Variant::SpiderOne,
             HistoryProfile::SpiderTwo => Variant::SpiderTwo,
             HistoryProfile::SpiderFour => Variant::SpiderFour,
@@ -228,6 +236,7 @@ impl Timeline {
             SpiderProfile::OneSuit => HistoryProfile::SpiderOne,
             SpiderProfile::TwoSuit => HistoryProfile::SpiderTwo,
             SpiderProfile::FourSuit => HistoryProfile::SpiderFour,
+            SpiderProfile::Spiderette => HistoryProfile::Spiderette,
         }
     }
 
@@ -343,6 +352,10 @@ impl Checkpoint {
             Profile::SpiderFour => {
                 Resumed::Spider(SpiderGame::with_profile(self.seed, SpiderProfile::FourSuit))
             }
+            Profile::Spiderette => Resumed::Spider(SpiderGame::with_profile(
+                self.seed,
+                SpiderProfile::Spiderette,
+            )),
             Profile::PyramidSinglePass => {
                 Resumed::Pyramid(pyramid::Game::new(self.seed, pyramid::Profile::SinglePass))
             }
@@ -528,9 +541,10 @@ fn decode_action(profile: Profile, record: [u8; 4]) -> io::Result<Action> {
             Profile::Klondike(_) | Profile::Thoughtful | Profile::Whitehead | Profile::Easthaven,
             [0, 0, 0, 0],
         ) => Action::Klondike(Move::Draw),
-        (Profile::SpiderOne | Profile::SpiderTwo | Profile::SpiderFour, [0, 0, 0, 0]) => {
-            Action::Spider(spider::Action::DealRow)
-        }
+        (
+            Profile::SpiderOne | Profile::SpiderTwo | Profile::SpiderFour | Profile::Spiderette,
+            [0, 0, 0, 0],
+        ) => Action::Spider(spider::Action::DealRow),
         (
             Profile::Klondike(_)
             | Profile::Thoughtful
@@ -565,13 +579,14 @@ fn decode_action(profile: Profile, record: [u8; 4]) -> io::Result<Action> {
                 count: index.into(),
             })
         }
-        (Profile::SpiderOne | Profile::SpiderTwo | Profile::SpiderFour, _) if op == 1 => {
-            Action::Spider(spider::Action::Move {
-                from: src.into(),
-                index: index.into(),
-                to: dst.into(),
-            })
-        }
+        (
+            Profile::SpiderOne | Profile::SpiderTwo | Profile::SpiderFour | Profile::Spiderette,
+            _,
+        ) if op == 1 => Action::Spider(spider::Action::Move {
+            from: src.into(),
+            index: index.into(),
+            to: dst.into(),
+        }),
         (Profile::PyramidSinglePass, [0, 0, 0, 0]) => Action::Pyramid(pyramid::Action::Draw),
         (Profile::PyramidSinglePass, [1, source, 0, 0]) => {
             Action::Pyramid(pyramid::Action::RemoveKing(pyramid_source(source)?))

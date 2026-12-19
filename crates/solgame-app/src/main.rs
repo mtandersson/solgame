@@ -166,7 +166,7 @@ fn spider_held(table: &SpiderTable, spot: SpiderSpot, press: Vec2) -> Option<hel
     if !liftable {
         return None;
     }
-    let rects = SPIDER_LAYOUT.column(&table.game, c);
+    let rects = table.layout().column(&table.game, c);
     let lifted: Vec<_> = faces
         .iter()
         .zip(&rects[spot.1..])
@@ -707,15 +707,15 @@ fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Acti
     false
 }
 
-const SPIDER_LAYOUT: solgame_app::board::BoardLayout = solgame_app::board::BoardLayout::SPIDER;
 fn spider_hit(table: &SpiderTable, point: Vec2) -> Option<SpiderSpot> {
-    SPIDER_LAYOUT
+    let layout = table.layout();
+    layout
         .top_zones()
         .iter()
-        .find(|&&zone| SPIDER_LAYOUT.slot(zone).is_some_and(|r| r.contains(point)))
+        .find(|&&zone| layout.slot(zone).is_some_and(|r| r.contains(point)))
         .map(|&zone| SpiderSpot(zone, 0))
         .or_else(|| {
-            SPIDER_LAYOUT
+            layout
                 .hit_tableau(&table.game, point)
                 .map(|(col, idx)| SpiderSpot(Zone::Column(col), idx))
         })
@@ -727,21 +727,22 @@ fn spider_outline(table: &SpiderTable, spot: SpiderSpot, rect: Rect, keys: bool)
         frame(rect, rgb(0xa6e7dc));
     }
 }
-fn spider_stock_rect() -> Rect {
-    SPIDER_LAYOUT.slot(Zone::Stock).expect("Spider stock")
+fn spider_stock_rect(table: &SpiderTable) -> Rect {
+    table.layout().slot(Zone::Stock).expect("Spider stock")
 }
 
 fn paint_spider_stock_tail(
     motion: DealMotion,
     deck: Rect,
     column: usize,
+    columns: usize,
     rect: Rect,
     card: solgame_core::spider::TableauCard,
 ) -> bool {
     paint_dealt(
         motion,
         deck,
-        (column, solgame_core::spider::COLUMN_COUNT),
+        (column, columns),
         rect,
         spider_table::card_face(card),
         card.face_up,
@@ -754,8 +755,13 @@ fn spider_activate(
     motion: &mut DealMotion,
     reduced_motion: bool,
 ) {
+    let stock_before = table.game.stock_len();
     if table.activate_for_dealing(spot) {
         motion.begin_spider_stock_row(reduced_motion);
+    } else if table.game.stock_len() < stock_before {
+        // A short row or an immediate collection has no full-row animation.
+        // Also discard prior motion if another stock click arrived quickly.
+        motion.advance(0., true);
     }
 }
 
@@ -767,8 +773,15 @@ fn render_spider(
     look: Appearance,
     motion: DealMotion,
 ) {
-    shell(look, "Spider");
     let variant = CatalogVariant::from_spider(table.game.profile());
+    shell(
+        look,
+        if variant == CatalogVariant::Spiderette {
+            "Spiderette"
+        } else {
+            "Spider"
+        },
+    );
     mode_button_with_persistence(variant.checkpoint_profile().is_some());
     toolbar(
         &[chrome::Tool::New, chrome::Tool::Replay, chrome::Tool::Undo],
@@ -777,8 +790,9 @@ fn render_spider(
         false,
         None,
     );
-    for &zone in SPIDER_LAYOUT.top_zones() {
-        let r = SPIDER_LAYOUT.slot(zone).expect("Spider zone");
+    let layout = table.layout();
+    for &zone in layout.top_zones() {
+        let r = layout.slot(zone).expect("Spider zone");
         if table.game.stock_len() == 0 {
             empty(r, Some("Empty"));
         } else {
@@ -787,17 +801,21 @@ fn render_spider(
         spider_outline(table, SpiderSpot(zone, 0), r, keys);
     }
     let lens: Vec<usize> = table.game.columns().iter().map(Vec::len).collect();
-    let deck = spider_stock_rect();
+    let deck = spider_stock_rect(table);
     let stock_row = motion.is_spider_stock_row();
     words(
-        &format!("STOCK: {} rows left", table.game.stock_len() / 10),
-        SPIDER_LAYOUT.card_rect(0, 0.).x,
-        236.,
+        &format!("STOCK: {} rows left", table.game.stock_rows()),
+        deck.x,
+        deck.bottom() + 20.,
         17.,
         rgb(0xc3d4c2),
     );
     words(
-        &format!("COMPLETED RUNS: {} / 8", table.game.completed_runs()),
+        &format!(
+            "COMPLETED RUNS: {} / {}",
+            table.game.completed_runs(),
+            table.game.required_runs()
+        ),
         215.,
         170.,
         24.,
@@ -805,9 +823,9 @@ fn render_spider(
     );
     for (col, cards) in table.game.columns().iter().enumerate() {
         let zone = Zone::Column(col);
-        let rects = SPIDER_LAYOUT.column(&table.game, col);
+        let rects = layout.column(&table.game, col);
         if cards.is_empty() {
-            let rect = SPIDER_LAYOUT.slot(zone).expect("Spider column");
+            let rect = layout.slot(zone).expect("Spider column");
             empty(rect, None);
             spider_outline(table, SpiderSpot(zone, 0), rect, keys);
         }
@@ -818,7 +836,9 @@ fn render_spider(
             let face = spider_table::card_face(card);
             let next = rects.get(i + 1).filter(|_| !held::hides_column(col, i + 1));
             if stock_row {
-                if i + 1 == cards.len() && !paint_spider_stock_tail(motion, deck, col, rect, card) {
+                if i + 1 == cards.len()
+                    && !paint_spider_stock_tail(motion, deck, col, lens.len(), rect, card)
+                {
                     continue;
                 }
                 let next = next.filter(|_| i + 2 != cards.len() || motion.landed(col, lens.len()));
@@ -1912,6 +1932,12 @@ fn launch_deal(
                 seed,
                 solgame_app::spider_game::SpiderProfile::TwoSuit,
             ));
+        }
+        CheckpointProfile::Spiderette => {
+            *spider = Some(SpiderTable::with_profile(
+                seed,
+                solgame_app::spider_game::SpiderProfile::Spiderette,
+            ))
         }
         CheckpointProfile::SpiderFour => {
             *spider = Some(SpiderTable::with_profile(
@@ -3466,10 +3492,10 @@ mod tests {
             assert_eq!(spider.game.columns(), expected.columns());
             assert_eq!(spider.game.stock_len(), 40);
 
-            let deck = spider_stock_rect();
+            let deck = spider_stock_rect(&spider);
             let mut projected = Vec::new();
             for col in 0..COLUMN_COUNT {
-                let target = *SPIDER_LAYOUT.column(&spider.game, col).last().unwrap();
+                let target = *spider.layout().column(&spider.game, col).last().unwrap();
                 assert_ne!(deck, target);
                 let tail = *spider.game.columns()[col].last().unwrap();
                 assert!(tail.face_up);
@@ -3484,6 +3510,7 @@ mod tests {
                 motion,
                 deck,
                 0,
+                COLUMN_COUNT,
                 projected[0].0,
                 projected[0].1
             ));
@@ -3491,6 +3518,7 @@ mod tests {
                 motion,
                 deck,
                 1,
+                COLUMN_COUNT,
                 projected[1].0,
                 projected[1].1
             ));
@@ -3817,7 +3845,7 @@ mod shortcut_tests {
             SpiderSpot(Zone::Column(from), index),
             SpiderSpot(Zone::Column(to), 0),
         );
-        let mixed_columns = original.game.columns().clone();
+        let mixed_columns = original.game.columns().to_vec();
         original.activate(SpiderSpot(Zone::Stock, 0));
         let checkpoint = original.checkpoint()?;
         assert_eq!(checkpoint.profile, CheckpointProfile::SpiderTwo);

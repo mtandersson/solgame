@@ -58,6 +58,10 @@ impl GolfGame {
             .card;
     }
 
+    pub fn rules(&self) -> &RuleGame {
+        &self.rules
+    }
+
     pub fn seed(&self) -> u64 {
         self.rules.seed()
     }

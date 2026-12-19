@@ -17,7 +17,8 @@ pub enum Spot {
 const CARD_WIDTH: f32 = 53.;
 const CARD_HEIGHT: f32 = 70.;
 const COL_STEP: f32 = 64.;
-const ROW_STEP: f32 = 73.;
+// Rows overlap by roughly half a card, as in classic Pyramid.
+const ROW_STEP: f32 = 36.;
 const CENTRE: f32 = 500.;
 const TOP: f32 = 100.;
 
@@ -71,8 +72,10 @@ pub fn tiles(view: &View) -> impl Iterator<Item = CardTile> + '_ {
 }
 
 pub fn hit(view: &View, point: Vec2) -> Option<Spot> {
+    // Later tiles are drawn on top, so the last match is the visible one.
     tiles(view)
-        .find(|tile| tile.interactive && tile.rect.contains(point))
+        .filter(|tile| tile.interactive && tile.rect.contains(point))
+        .last()
         .map(|tile| tile.spot)
 }
 
@@ -497,10 +500,20 @@ mod tests {
         let mut rects: Vec<_> = pyramid_rects().map(|(_, rect)| rect).collect();
         assert_eq!(rects.len(), 28);
         rects.extend([STOCK_RECT, WASTE_RECT]);
-        for (i, rect) in rects.iter().enumerate() {
+        for rect in &rects {
             assert!(rect.x >= 0. && rect.x + rect.w <= 1000.);
             assert!(rect.y >= 87. && rect.y + rect.h < 626.);
-            assert!(rects.iter().skip(i + 1).all(|other| !rect.overlaps(other)));
+        }
+        // Same-row cards and the stock/waste slots never overlap; rows do.
+        let flat: Vec<_> = pyramid_rects().collect();
+        for (i, (_, ra)) in flat.iter().enumerate() {
+            assert!(flat
+                .iter()
+                .skip(i + 1)
+                .all(|(_, rb)| ra.y != rb.y || !ra.overlaps(rb)));
+        }
+        for slot in [STOCK_RECT, WASTE_RECT] {
+            assert!(flat.iter().all(|(_, r)| !r.overlaps(&slot)));
         }
         let game = PyramidTable::new(42);
         let view = game.game().view();

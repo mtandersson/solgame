@@ -26,7 +26,9 @@ pub fn load_fonts() {
 fn with_font<R>(bold: bool, f: impl FnOnce(Option<&Font>) -> R) -> R {
     FONTS.with(|fonts| {
         let fonts = fonts.borrow();
-        f(fonts.as_ref().map(|pair| if bold { &pair.1 } else { &pair.0 }))
+        f(fonts
+            .as_ref()
+            .map(|pair| if bold { &pair.1 } else { &pair.0 }))
     })
 }
 

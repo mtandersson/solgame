@@ -117,6 +117,7 @@ pub fn canfield() -> Arc<GameSpec> {
             from: ZoneRole::Reserve,
             to: ZoneRole::Tableau,
         }),
+        reach: None,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
     spec.validate().expect("built-in spec is valid");

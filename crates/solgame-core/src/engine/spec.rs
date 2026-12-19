@@ -119,6 +119,8 @@ pub enum RankStep {
     DescendingWrap,
     /// As `Ascending`, and an ace lies on a king.
     AscendingWrap,
+    /// The ranks are equal, or the suits are (Accordion's match).
+    SameRankOrSuit,
     Any,
 }
 
@@ -153,6 +155,7 @@ impl Link {
             RankStep::Adjacent => u.abs_diff(l) == 1,
             RankStep::DescendingWrap => u + 1 == l || (u == 13 && l == 1),
             RankStep::AscendingWrap => u == l + 1 || (u == 1 && l == 13),
+            RankStep::SameRankOrSuit => u == l || upper.suit == lower.suit,
             RankStep::Any => true,
         };
         let colour_ok = match self.colour {
@@ -293,12 +296,23 @@ pub struct RefillRule {
     pub to: ZoneRole,
 }
 
+/// Moves between zones of one role reach only the first, third, ... nonempty zone
+/// to the left, so the row closes up as piles empty (Accordion).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reach {
+    pub role: ZoneRole,
+    /// Distances in nonempty zones, e.g. `[1, 3]`.
+    pub offsets: Vec<u8>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WinRule {
     /// Every zone of this role is empty.
     ZonesEmpty(ZoneRole),
     /// Every card is in a zone of this role.
     AllCardsIn(ZoneRole),
+    /// Exactly one zone of this role holds cards (all of them).
+    OnePile(ZoneRole),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -321,6 +335,8 @@ pub struct GameSpec {
     pub pair: Option<PairRule>,
     /// Fill emptied zones automatically from a reserve.
     pub refill: Option<RefillRule>,
+    /// Restrict which same-role zones a move may reach.
+    pub reach: Option<Reach>,
     /// Turn a face-down card face up when a move exposes it, including covered zones
     /// (`blocked_by`) whose covering zones have just emptied.
     pub flip_exposed: bool,

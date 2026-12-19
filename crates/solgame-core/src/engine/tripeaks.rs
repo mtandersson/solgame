@@ -109,6 +109,7 @@ pub fn tripeaks() -> Arc<GameSpec> {
         collect: None,
         pair: None,
         refill: None,
+        reach: None,
         flip_exposed: true,
         win: WinRule::ZonesEmpty(ZoneRole::Pyramid),
     };

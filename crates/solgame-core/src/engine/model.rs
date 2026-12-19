@@ -29,7 +29,7 @@ pub enum Action {
     Remove(ZoneId),
     /// Remove the playable top cards of two zones together.
     Pair(ZoneId, ZoneId),
-    /// Deal one stock card onto every zone the game's deal-row rule names.
+    /// Deal one stock card per enabled target, in the deal-row rule's order.
     DealRow,
 }
 

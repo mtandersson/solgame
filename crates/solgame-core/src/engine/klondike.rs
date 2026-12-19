@@ -3,10 +3,13 @@
 use std::sync::Arc;
 
 use super::spec::*;
-use crate::{DrawProfile, KlondikeLayout, Rank, Suit};
+use crate::{DrawProfile, Game, KlondikeLayout, Rank, Suit};
 
 pub const KLONDIKE_DRAW1: &str = "klondike-draw1";
 pub const KLONDIKE_DRAW3: &str = "klondike-draw3";
+pub const EASTHAVEN: &str = "easthaven";
+pub(crate) const EASTHAVEN_OPENING_HEIGHT: u8 = 3;
+pub(crate) const EASTHAVEN_ROW_WIDTH: DealRowWidth = DealRowWidth::AllowFinalPartial;
 pub const WHITEHEAD: &str = "whitehead";
 pub const THOUGHTFUL: &str = "thoughtful";
 
@@ -56,6 +59,17 @@ pub fn whitehead() -> Arc<GameSpec> {
     )
 }
 
+/// Easthaven (Kings only): no waste, one stock row per draw.
+pub fn easthaven() -> Arc<GameSpec> {
+    build(
+        GameId::new(EASTHAVEN),
+        "Easthaven",
+        1,
+        Redeals::Limited(0),
+        KlondikeLayout::Easthaven,
+    )
+}
+
 impl KlondikeLayout {
     pub(crate) const fn onto(self) -> Link {
         Link {
@@ -96,10 +110,20 @@ fn build(
     redeals: Redeals,
     layout: KlondikeLayout,
 ) -> Arc<GameSpec> {
-    let mut zones = vec![
-        ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
-        ZoneSpec::new("waste", ZoneRole::Waste, Layout::FanRight, (1, 0)),
-    ];
+    let mut zones = vec![ZoneSpec::new(
+        "stock",
+        ZoneRole::Stock,
+        Layout::Pile,
+        (0, 0),
+    )];
+    if !layout.is_easthaven() {
+        zones.push(ZoneSpec::new(
+            "waste",
+            ZoneRole::Waste,
+            Layout::FanRight,
+            (1, 0),
+        ));
+    }
     for (i, suit) in Suit::ALL.into_iter().enumerate() {
         zones.push(
             ZoneSpec::new(
@@ -153,10 +177,15 @@ fn build(
         run_suits: None,
         zones,
         deal: vec![
-            if layout.open_tableau() {
-                DealStep::OpenStaircase(ZoneRole::Tableau)
-            } else {
-                DealStep::Staircase(ZoneRole::Tableau)
+            match layout {
+                KlondikeLayout::Classic => DealStep::Staircase(ZoneRole::Tableau),
+                KlondikeLayout::Thoughtful | KlondikeLayout::Whitehead => {
+                    DealStep::OpenStaircase(ZoneRole::Tableau)
+                }
+                KlondikeLayout::Easthaven => DealStep::Heights {
+                    role: ZoneRole::Tableau,
+                    heights: vec![EASTHAVEN_OPENING_HEIGHT; Game::COLUMN_COUNT],
+                },
             },
             DealStep::Rest {
                 role: ZoneRole::Stock,
@@ -165,16 +194,20 @@ fn build(
         ],
         rules: [
             Some(to_tableau(ZoneRole::Tableau)),
-            Some(to_tableau(ZoneRole::Waste)),
+            (!layout.is_easthaven()).then(|| to_tableau(ZoneRole::Waste)),
             (!layout.is_whitehead()).then(|| to_tableau(ZoneRole::Foundation)),
             Some(to_foundation(ZoneRole::Tableau)),
-            Some(to_foundation(ZoneRole::Waste)),
+            (!layout.is_easthaven()).then(|| to_foundation(ZoneRole::Waste)),
         ]
         .into_iter()
         .flatten()
         .collect(),
-        stock: Some(StockPolicy { draw, redeals }),
-        deal_row: None,
+        stock: (!layout.is_easthaven()).then_some(StockPolicy { draw, redeals }),
+        deal_row: layout.is_easthaven().then_some(DealRowRule {
+            to: ZoneRole::Tableau,
+            require_no_empty: false,
+            width: EASTHAVEN_ROW_WIDTH,
+        }),
         collect: None,
         pair: None,
         flip_exposed: true,

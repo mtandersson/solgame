@@ -111,6 +111,7 @@ pub fn spider_with_profile(profile: SpiderProfile) -> Arc<GameSpec> {
         deal_row: Some(DealRowRule {
             to: ZoneRole::Tableau,
             require_no_empty: true,
+            width: DealRowWidth::Full,
         }),
         collect: Some(CollectRule {
             from: ZoneRole::Tableau,

@@ -24,6 +24,7 @@ pub enum Profile {
     Klondike(DrawProfile),
     Thoughtful,
     Whitehead,
+    Easthaven,
     FreeCell,
     SpiderOne,
     SpiderTwo,
@@ -53,6 +54,7 @@ impl Profile {
             Self::SpiderFour => 7,
             Self::Thoughtful => 8,
             Self::Whitehead => 9,
+            Self::Easthaven => 10,
         }
     }
 
@@ -68,13 +70,16 @@ impl Profile {
             7 => Ok(Self::SpiderFour),
             8 => Ok(Self::Thoughtful),
             9 => Ok(Self::Whitehead),
+            10 => Ok(Self::Easthaven),
             _ => Err(invalid("Unsupported resume profile")),
         }
     }
 
     pub const fn shuffle_version(self) -> u8 {
         match self {
-            Self::Klondike(_) | Self::Thoughtful | Self::Whitehead => Game::SHUFFLE_VERSION,
+            Self::Klondike(_) | Self::Thoughtful | Self::Whitehead | Self::Easthaven => {
+                Game::SHUFFLE_VERSION
+            }
             Self::FreeCell => freecell::Game::SHUFFLE_VERSION,
             Self::SpiderOne | Self::SpiderTwo => spider::Game::SHUFFLE_VERSION,
             Self::SpiderFour => solgame_core::engine::spider::SPIDER_4SUIT_SHUFFLE_REVISION,
@@ -272,6 +277,7 @@ impl Checkpoint {
             }
             Profile::Thoughtful => Resumed::Klondike(Game::thoughtful(self.seed)),
             Profile::Whitehead => Resumed::Klondike(Game::whitehead(self.seed)),
+            Profile::Easthaven => Resumed::Klondike(Game::easthaven(self.seed)),
             Profile::FreeCell => Resumed::FreeCell(freecell::Game::new(self.seed)),
             Profile::SpiderOne => Resumed::Spider(SpiderGame::new(self.seed)),
             Profile::SpiderTwo => {
@@ -453,13 +459,17 @@ fn decode_action(profile: Profile, record: [u8; 4]) -> io::Result<Action> {
     }
     let [op, src, index, dst] = record;
     let action = match (profile, record) {
-        (Profile::Klondike(_) | Profile::Thoughtful | Profile::Whitehead, [0, 0, 0, 0]) => {
-            Action::Klondike(Move::Draw)
-        }
+        (
+            Profile::Klondike(_) | Profile::Thoughtful | Profile::Whitehead | Profile::Easthaven,
+            [0, 0, 0, 0],
+        ) => Action::Klondike(Move::Draw),
         (Profile::SpiderOne | Profile::SpiderTwo | Profile::SpiderFour, [0, 0, 0, 0]) => {
             Action::Spider(spider::Action::DealRow)
         }
-        (Profile::Klondike(_) | Profile::Thoughtful | Profile::Whitehead, _) if op == 1 => {
+        (
+            Profile::Klondike(_) | Profile::Thoughtful | Profile::Whitehead | Profile::Easthaven,
+            _,
+        ) if op == 1 => {
             let from = match src {
                 0..=6 => Source::Tableau {
                     column: src.into(),
@@ -753,6 +763,11 @@ mod tests {
                 Profile::Whitehead,
                 9,
                 solgame_core::KlondikeLayout::Whitehead,
+            ),
+            (
+                Profile::Easthaven,
+                10,
+                solgame_core::KlondikeLayout::Easthaven,
             ),
         ] {
             let c = checkpoint(profile, vec![Action::Klondike(Move::Draw)]);

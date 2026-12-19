@@ -204,11 +204,14 @@ fn drag_held(
     Some(lifted)
 }
 
-fn hit(table: &Table, p: Vec2) -> Option<Spot> {
-    for s in [Spot::Stock, Spot::Waste]
-        .into_iter()
+fn klondike_top_spots(game: &Game) -> impl Iterator<Item = Spot> {
+    std::iter::once(Spot::Stock)
+        .chain((!game.is_easthaven()).then_some(Spot::Waste))
         .chain(Suit::ALL.into_iter().map(Spot::Base))
-    {
+}
+
+fn hit(table: &Table, p: Vec2) -> Option<Spot> {
+    for s in klondike_top_spots(&table.game) {
         if (if s == Spot::Waste {
             waste_top(&table.game)
         } else {
@@ -872,7 +875,11 @@ fn render(
     victory: &Victory,
     motion: DealMotion,
 ) {
-    shell(look, "Klondike");
+    let title = match table.game.layout() {
+        KlondikeLayout::Classic => "Klondike",
+        _ => CatalogVariant::from_klondike_game(&table.game).title(),
+    };
+    shell(look, title);
     mode_button();
     let tools = [
         chrome::Tool::New,
@@ -890,10 +897,7 @@ fn render(
         table.is_finishing(),
         Some(table.game.draw_profile()),
     );
-    for s in [Spot::Stock, Spot::Waste]
-        .into_iter()
-        .chain(Suit::ALL.into_iter().map(Spot::Base))
-    {
+    for s in klondike_top_spots(&table.game) {
         let r = if s == Spot::Waste {
             waste_top(&table.game)
         } else {
@@ -966,7 +970,7 @@ fn render(
         if cards.is_empty() {
             let s = Spot::Column(c, 0);
             let r = slot(s);
-            empty(r, Some("K"));
+            empty(r, (!table.game.is_whitehead()).then_some("K"));
             outline(table, s, r, keys);
         } else {
             let rects = column_layout(&table.game, c);
@@ -1062,10 +1066,6 @@ fn render(
         table.message
     };
     words(msg, 30., 651., 21., rgb(0xf0cd91));
-    let title = match table.game.layout() {
-        KlondikeLayout::Classic => "Klondike",
-        _ => CatalogVariant::from_klondike_game(&table.game).title(),
-    };
     chrome::status(&format!("{title} · Deal #{}", table.game.seed()));
     held::draw(look);
 }
@@ -1467,7 +1467,7 @@ fn render_history(
 }
 
 fn summary_row_baseline(index: usize) -> f32 {
-    257. + index as f32 * 29.
+    257. + index as f32 * 26.
 }
 
 #[test]
@@ -1751,6 +1751,7 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> b
         KlondikeLayout::Classic => Table::with_draw_profile(next_seed, profile),
         KlondikeLayout::Thoughtful => Table::thoughtful(next_seed),
         KlondikeLayout::Whitehead => Table::whitehead(next_seed),
+        KlondikeLayout::Easthaven => Table::easthaven(next_seed),
     };
     *confirm = None;
     true
@@ -1887,6 +1888,7 @@ fn launch_deal(
         CheckpointProfile::Klondike(profile) => *table = Table::with_draw_profile(seed, profile),
         CheckpointProfile::Thoughtful => *table = Table::thoughtful(seed),
         CheckpointProfile::Whitehead => *table = Table::whitehead(seed),
+        CheckpointProfile::Easthaven => *table = Table::easthaven(seed),
     }
 }
 

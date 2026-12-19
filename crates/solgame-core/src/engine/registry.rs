@@ -7,7 +7,8 @@ use super::{
     freecell::{freecell, FREECELL},
     golf::{golf, GOLF_NON_WRAPPING},
     klondike::{
-        klondike, thoughtful, whitehead, KLONDIKE_DRAW1, KLONDIKE_DRAW3, THOUGHTFUL, WHITEHEAD,
+        easthaven, klondike, thoughtful, whitehead, EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3,
+        THOUGHTFUL, WHITEHEAD,
     },
     pyramid::{pyramid, PYRAMID},
     spider::{
@@ -93,7 +94,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 10] = [
+const DEFINITIONS: [Definition; 11] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -305,6 +306,27 @@ const DEFINITIONS: [Definition; 10] = [
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: EASTHAVEN,
+        factory: easthaven,
+        metadata: Metadata {
+            name: "Easthaven",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build alternating runs as the stock covers the board in rows.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Each column starts with two cards down and one up.",
+                    "Build downward in alternating colours; a valid run moves together.",
+                    "Only Kings or King-led runs may move into a vacancy.",
+                    "Stock deals face up left to right, even into vacancies. The last row has three cards.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["foundations", "stock rows", "single pass"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -384,6 +406,7 @@ mod tests {
                 "spider-4suit",
                 "thoughtful",
                 "whitehead",
+                "easthaven",
             ]
         );
         for entry in entries() {
@@ -423,6 +446,7 @@ mod tests {
             spider_with_profile(SpiderProfile::FourSuit),
             thoughtful(DrawProfile::Three, Redeals::Unlimited),
             whitehead(),
+            easthaven(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

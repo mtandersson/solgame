@@ -99,8 +99,14 @@ impl Table {
         Self::from_game(Game::whitehead(seed))
     }
 
+    pub fn easthaven(seed: u64) -> Self {
+        Self::from_game(Game::easthaven(seed))
+    }
+
     fn profile(game: &Game) -> Profile {
-        if game.is_whitehead() {
+        if game.is_easthaven() {
+            Profile::Easthaven
+        } else if game.is_whitehead() {
             Profile::Whitehead
         } else if game.is_thoughtful() {
             Profile::Thoughtful
@@ -116,6 +122,7 @@ impl Table {
                 Profile::Klondike(DrawProfile::Three) => Variant::KlondikeDrawThree,
                 Profile::Thoughtful => Variant::Thoughtful,
                 Profile::Whitehead => Variant::Whitehead,
+                Profile::Easthaven => Variant::Easthaven,
                 _ => unreachable!("Klondike controller profile"),
             },
             shuffle_version: Game::SHUFFLE_VERSION,
@@ -252,7 +259,10 @@ impl Table {
     }
 
     pub fn change_pile(&mut self, step: i32) {
-        let n = (self.focus.ordinal() as i32 + step).rem_euclid(13) as usize;
+        let mut n = (self.focus.ordinal() as i32 + step).rem_euclid(13) as usize;
+        if self.game.is_easthaven() && n == Spot::Waste.ordinal() {
+            n = (n as i32 + step.signum()).rem_euclid(13) as usize;
+        }
         self.focus = Spot::numbered(n, &self.game);
     }
 
@@ -317,7 +327,11 @@ impl Table {
         self.stop_finish();
         self.selected = None;
         self.message = if self.apply(Move::Draw) {
-            "Stock played."
+            if self.game.is_easthaven() {
+                "Stock row dealt."
+            } else {
+                "Stock played."
+            }
         } else {
             "No cards to draw."
         };
@@ -337,6 +351,9 @@ impl Table {
     }
 
     pub fn activate(&mut self, spot: Spot) {
+        if self.game.is_easthaven() && spot == Spot::Waste {
+            return;
+        }
         self.stop_finish();
         self.focus = spot;
         if spot == Spot::Stock {

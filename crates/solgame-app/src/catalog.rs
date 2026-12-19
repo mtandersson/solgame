@@ -72,11 +72,11 @@ const RULES_BUTTON: Rect = Rect::new(397., 553., 109., 42.);
 const RULES_CLOSE: Rect = Rect::new(622., 482., 172., 41.);
 
 fn row(index: usize) -> Rect {
-    Rect::new(236., 226. + index as f32 * 32., 528., 30.)
+    Rect::new(236., 226. + index as f32 * 29., 528., 28.)
 }
 
 fn favorite_button(row: Rect) -> Rect {
-    Rect::new(row.x + row.w - 70., row.y + 3., 62., 26.)
+    Rect::new(row.x + row.w - 70., row.y + 2., 62., 24.)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -489,8 +489,8 @@ impl Catalog {
                     0x224b3f
                 }),
             );
-            words(variant.title(), r.x + 14., r.y + 15., 18., rgb(0xfff9e9));
-            words(variant.details(), r.x + 14., r.y + 27., 13., rgb(0xfff9e9));
+            words(variant.title(), r.x + 14., r.y + 14., 17., rgb(0xfff9e9));
+            words(variant.details(), r.x + 14., r.y + 25., 12., rgb(0xfff9e9));
             let star = favorite_button(r);
             plate(star, 5., rgb(0x15382f));
             centered(
@@ -716,6 +716,7 @@ mod tests {
             "All four suits",
             "All 28 tableau cards",
             "shares a suit",
+            "The last row has three cards",
         ]) {
             let rules = variant.metadata().rules;
             assert!(!rules.objective.is_empty());
@@ -860,6 +861,9 @@ mod tests {
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::Whitehead));
+        catalog.step(true);
+        assert!(catalog.start().is_none());
+        assert_eq!(catalog.start(), Some(Variant::Easthaven));
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::DrawOne));
@@ -1266,6 +1270,152 @@ mod tests {
             assert!(command(&mut table, Action::New, &mut confirm));
             assert!(table.game.is_whitehead());
             assert_eq!(table.game.seed(), 6);
+            Ok(())
+        })();
+        result.and(std::fs::remove_dir_all(dir))
+    }
+    #[test]
+    fn easthaven_routes_stock_to_tableau_and_preserves_catalog_save_and_replay() -> io::Result<()> {
+        use crate::{
+            command, hit, klondike_top_spots, launch_deal, play_keys, replace_catalog_deal, slot,
+            Action, DealMotion, PreparedCheckpoint, Spot, Table,
+        };
+        use solgame_app::{
+            history::{Attempt, Deal},
+            resume::{Profile, Store},
+        };
+
+        let mut picker = Catalog::new(Variant::DrawOne);
+        picker.recent_only = false;
+        picker.favorites_only = false;
+        picker.query = "easthaven".into();
+        picker.rebuild();
+        assert_eq!(picker.matches.len(), 1);
+        assert!(picker.preview_input(true, false));
+        assert_eq!(picker.preview, Some(Variant::Easthaven));
+        picker.preview_input(false, true);
+        assert!(picker.start().is_none());
+        let chosen = picker.start().unwrap();
+
+        let mut table = Table::new(3);
+        let mut free = None;
+        let mut spider = None;
+        let mut pyramid = None;
+        let mut golf = None;
+        replace_catalog_deal(
+            &mut table,
+            &mut free,
+            &mut spider,
+            &mut pyramid,
+            &mut golf,
+            chosen,
+        );
+        assert!(table.game.is_easthaven());
+        assert_eq!(table.game.seed(), 4);
+        let opening: Vec<_> = (0..7).map(|c| table.game.column(c).len()).collect();
+        assert_eq!(opening, [3; 7]);
+        let mut motion = DealMotion::default();
+        motion.begin(false);
+        assert!(motion.active());
+        // The layout draws the 21 opening cards in the same row-major order as the deal.
+        assert_eq!(DealMotion::rank(&opening, 0, 0), 0);
+        assert_eq!(DealMotion::rank(&opening, 6, 2), 20);
+        assert!(!klondike_top_spots(&table.game).any(|spot| spot == Spot::Waste));
+        let waste = slot(Spot::Waste);
+        assert_eq!(hit(&table, vec2(waste.x + 5., waste.y + 5.)), None);
+        table.change_pile(1);
+        assert!(matches!(table.focus, Spot::Base(_)));
+        table.change_pile(-1);
+        assert_eq!(table.focus, Spot::Stock);
+
+        let mut confirm = None;
+        assert!(!command(&mut table, Action::Rules, &mut confirm));
+        assert!(confirm.is_none());
+        for width in [7, 7, 7, 7, 3] {
+            let from = table.game.stock_len();
+            assert!(play_keys(&mut table, |key| key == KeyCode::D, false));
+            assert_eq!(table.game.stock_len(), from - width);
+            assert!(table.game.waste().is_empty());
+        }
+        let board = table.game.clone();
+        let checkpoint = table.checkpoint()?;
+        assert_eq!(checkpoint.profile, Profile::Easthaven);
+        assert_eq!(checkpoint.actions.len(), 5);
+        let dir =
+            std::env::temp_dir().join(format!("solgame-easthaven-route-{:?}", checkpoint.attempt));
+        let store = Store::new(dir.join("checkpoint"));
+        let history = Ok(History::new(dir.join("history")));
+        let result = (|| {
+            store.save(&checkpoint)?;
+            launch_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                Profile::FreeCell,
+                901,
+            );
+            assert!(free.is_some());
+            PreparedCheckpoint::load(&store, &history, false)
+                .unwrap()
+                .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+            assert!(free.is_none());
+            assert_eq!(table.game, board);
+            assert_eq!(table.checkpoint()?.attempt, checkpoint.attempt);
+            assert_eq!(table.history_deal().variant, NativeVariant::Easthaven);
+            table.undo();
+            assert_eq!(table.game.stock_len(), 3);
+            table.activate(Spot::Stock);
+            assert_eq!(table.game, board);
+
+            let history_ref = history.as_ref().unwrap();
+            let seeded_record = Attempt::resume_unwon(
+                checkpoint.attempt,
+                Deal {
+                    variant: NativeVariant::Easthaven,
+                    shuffle_version: checkpoint.shuffle_version,
+                    seed: checkpoint.seed,
+                },
+                5000,
+            )
+            .won(82);
+            assert!(history_ref.record(seeded_record)?);
+            assert_eq!(
+                history_ref
+                    .summary()?
+                    .for_variant(NativeVariant::Easthaven)
+                    .wins,
+                1
+            );
+            assert_eq!(
+                history_ref
+                    .summary()?
+                    .for_variant(NativeVariant::KlondikeDrawOne)
+                    .wins,
+                0
+            );
+            let wins = history_ref.recent()?;
+            let mut replay = crate::history_replay::Selection::default();
+            assert!(replay.request(&wins).is_none());
+            let (profile, seed) = replay.request(&wins).unwrap();
+            launch_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                profile,
+                seed,
+            );
+            assert!(table.game.is_easthaven());
+            assert_eq!(table.game.seed(), 4);
+            assert_eq!(table.game.stock_len(), 31);
+            assert_ne!(table.checkpoint()?.attempt, checkpoint.attempt);
+            assert!(!command(&mut table, Action::New, &mut confirm));
+            assert!(command(&mut table, Action::New, &mut confirm));
+            assert!(table.game.is_easthaven());
+            assert_eq!(table.game.seed(), 5);
             Ok(())
         })();
         result.and(std::fs::remove_dir_all(dir))

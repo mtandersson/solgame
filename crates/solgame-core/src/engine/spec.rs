@@ -225,12 +225,32 @@ pub enum DealStep {
     Rest { role: ZoneRole, face_up: bool },
 }
 
-/// Deal one stock card face up onto every zone of a role (Spider).
+/// Number of target zones reached by one stock row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DealRowWidth {
+    Full,
+    AllowFinalPartial,
+}
+
+impl DealRowWidth {
+    pub(crate) fn count(self, stock: usize, columns: usize) -> Option<usize> {
+        if stock == 0 || columns == 0 {
+            return None;
+        }
+        match self {
+            Self::Full if stock < columns => None,
+            Self::Full | Self::AllowFinalPartial => Some(stock.min(columns)),
+        }
+    }
+}
+
+/// Deal a face-up stock row in target zone order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DealRowRule {
     pub to: ZoneRole,
     /// Refuse the deal while any target zone is empty.
     pub require_no_empty: bool,
+    pub width: DealRowWidth,
 }
 
 /// Move a finished run (`len` cards, each `link`-ed on the one below, all face up)
@@ -345,8 +365,13 @@ impl GameSpec {
                 return err("a stock policy needs a stock zone and a waste zone");
             }
         }
-        if self.deal_row.is_some() && self.first_of(ZoneRole::Stock).is_none() {
-            return err("a deal-row rule needs a stock zone");
+        if let Some(row) = self.deal_row {
+            if self.first_of(ZoneRole::Stock).is_none() {
+                return err("a deal-row rule needs a stock zone");
+            }
+            if row.to == ZoneRole::Stock || self.first_of(row.to).is_none() {
+                return err("a deal-row rule needs a distinct nonempty target role");
+            }
         }
         if let Some(pair) = &self.pair {
             if self.first_of(pair.to).is_none() {

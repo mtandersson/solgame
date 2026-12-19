@@ -1,13 +1,32 @@
 //! Opening presentation only. The model and settled hitboxes never move.
+//!
+//! A deal sends the cards out one at a time from the deck, in dealing order
+//! (row by row across the columns). Cards that have not left yet stay hidden in
+//! the deck, flying cards are drawn above the board, and landed cards are drawn
+//! as usual, so any input can finish the deal at once.
 use macroquad::prelude::Rect;
 
 #[derive(Clone, Copy, Default)]
 pub struct DealMotion(Option<f32>);
 
+/// Where one dealt card is in its journey this frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Dealt {
+    /// Still in the deck: not drawn.
+    Waiting,
+    /// On its way, drawn at this rect above the board.
+    Flying(Rect),
+    /// At rest where the model puts it.
+    Landed,
+}
+
 impl DealMotion {
-    const STAGGER: f32 = 0.024;
-    const FLIGHT: f32 = 0.24;
-    const DURATION: f32 = 9.0 * Self::STAGGER + Self::FLIGHT;
+    /// Time over which the deal is spread, whatever the card count.
+    const SPAN: f32 = 0.9;
+    const FLIGHT: f32 = 0.3;
+    const DURATION: f32 = Self::SPAN + Self::FLIGHT;
+    /// A long first frame (start-up work) must not eat the animation.
+    const MAX_STEP: f32 = 0.05;
 
     pub fn begin(&mut self, reduced_motion: bool) {
         self.0 = (!reduced_motion).then_some(0.0);
@@ -17,7 +36,12 @@ impl DealMotion {
         if interrupted {
             self.0 = None;
         } else if let Some(time) = self.0 {
-            let time = time + if dt.is_finite() { dt.max(0.0) } else { 0.0 };
+            let step = if dt.is_finite() {
+                dt.clamp(0.0, Self::MAX_STEP)
+            } else {
+                0.0
+            };
+            let time = time + step;
             self.0 = (time < Self::DURATION).then_some(time);
         }
     }
@@ -26,29 +50,44 @@ impl DealMotion {
         self.0.is_some()
     }
 
-    /// Packets move as a unit to keep their exposed rank bands readable.
-    pub fn project(self, column: usize, mut rect: Rect) -> Rect {
-        if let Some(time) = self.0 {
-            let phase = ((time - column as f32 * Self::STAGGER) / Self::FLIGHT).clamp(0.0, 1.0);
-            let remaining = (1.0 - phase).powi(3);
-            rect.x += (24.0 - column as f32 * 5.0) * remaining;
-            rect.y -= 32.0 * remaining;
-        }
-        rect
+    /// Position in dealing order of card `index` of `column`: cards go out
+    /// one row at a time, left to right, skipping columns that are shorter.
+    pub fn rank(lens: &[usize], column: usize, index: usize) -> usize {
+        let earlier_rows: usize = lens.iter().map(|&len| len.min(index)).sum();
+        let this_row = lens[..column.min(lens.len())]
+            .iter()
+            .filter(|&&len| len > index)
+            .count();
+        earlier_rows + this_row
     }
 
-    /// Animation occupies the 6px immediately left of a column, never its hit area.
-    pub fn accent(self, column: usize, card: Rect) -> Option<(Rect, f32)> {
-        let age = self.0? - column as f32 * Self::STAGGER;
-        let phase = age / Self::FLIGHT;
-        if !(0.0..1.0).contains(&phase) {
-            return None;
+    pub fn landed(self, rank: usize, total: usize) -> bool {
+        matches!(
+            self.place(Rect::default(), rank, total, Rect::default()),
+            Dealt::Landed
+        )
+    }
+
+    /// Where the `rank`-th of `total` cards is drawn, leaving from `origin`.
+    pub fn place(self, origin: Rect, rank: usize, total: usize, rect: Rect) -> Dealt {
+        let Some(time) = self.0 else {
+            return Dealt::Landed;
+        };
+        let delay = Self::SPAN * rank as f32 / total.max(1) as f32;
+        let phase = (time - delay) / Self::FLIGHT;
+        if phase <= 0.0 {
+            return Dealt::Waiting;
         }
-        let progress = 1.0 - (1.0 - phase).powi(3);
-        let y = card.y - 20.0 + progress * card.h * 0.75;
-        let height = 8.0 + phase * 14.0;
-        let opacity = (std::f32::consts::PI * phase).sin();
-        Some((Rect::new(card.x - 6.0, y, 3.0, height), opacity))
+        if phase >= 1.0 {
+            return Dealt::Landed;
+        }
+        let t = 1.0 - (1.0 - phase).powi(3);
+        Dealt::Flying(Rect::new(
+            origin.x + (rect.x - origin.x) * t,
+            origin.y + (rect.y - origin.y) * t,
+            rect.w,
+            rect.h,
+        ))
     }
 }
 
@@ -84,59 +123,91 @@ impl DealPointer {
 mod tests {
     use super::*;
     const TARGET: Rect = Rect::new(220., 300., 86., 108.);
+    const DECK: Rect = Rect::new(20., 20., 86., 108.);
 
     #[test]
-    fn short_stagger_has_no_effect_after_settling() {
-        let mut motion = DealMotion::default();
-        motion.begin(false);
-        motion.advance(0.25, false);
-        assert!(motion.accent(0, TARGET).is_none());
-        assert!(motion.accent(9, TARGET).is_some());
-        assert_eq!(motion.project(0, TARGET), TARGET);
-        assert_ne!(motion.project(9, TARGET), TARGET);
-        motion.advance(0.3, false);
-        assert!(motion.accent(9, TARGET).is_none());
-        assert_eq!(motion.project(9, TARGET), TARGET);
+    fn rank_is_row_by_row_across_the_columns() {
+        let lens = [1, 2, 3];
+        let ranks: Vec<_> = (0..3)
+            .flat_map(|c| (0..lens[c]).map(move |i| (c, i)))
+            .map(|(c, i)| (DealMotion::rank(&lens, c, i), c, i))
+            .collect();
+        let mut sorted = ranks.clone();
+        sorted.sort();
+        let order: Vec<_> = sorted.iter().map(|&(_, c, i)| (c, i)).collect();
+        assert_eq!(order, [(0, 0), (1, 0), (2, 0), (1, 1), (2, 1), (2, 2)]);
+        assert_eq!(
+            sorted.iter().map(|r| r.0).collect::<Vec<_>>(),
+            [0, 1, 2, 3, 4, 5]
+        );
     }
 
     #[test]
-    fn foreground_and_gutter_are_disjoint_at_all_times() {
+    fn cards_leave_one_at_a_time_and_land_in_order() {
         let mut motion = DealMotion::default();
         motion.begin(false);
-        for _ in 0..50 {
-            for column in 0..10 {
-                if let Some((r, _)) = motion.accent(column, TARGET) {
-                    assert!(r.right() < TARGET.x);
-                    assert!(r.x >= TARGET.x - 6.0);
-                }
-            }
-            motion.advance(0.01, false);
+        let total = 28;
+        assert_eq!(motion.place(DECK, 0, total, TARGET), Dealt::Waiting);
+        motion.advance(0.05, false);
+        assert!(matches!(
+            motion.place(DECK, 0, total, TARGET),
+            Dealt::Flying(_)
+        ));
+        assert_eq!(motion.place(DECK, 27, total, TARGET), Dealt::Waiting);
+        for _ in 0..30 {
+            motion.advance(0.04, false);
         }
+        assert!(!motion.active());
+        assert_eq!(motion.place(DECK, 27, total, TARGET), Dealt::Landed);
     }
 
     #[test]
-    fn input_or_transition_clears_accent_without_changing_hit_bounds() {
+    fn a_flying_card_travels_from_the_deck_to_its_place() {
+        let mut motion = DealMotion::default();
+        motion.begin(false);
+        motion.advance(0.04, false);
+        let Dealt::Flying(early) = motion.place(DECK, 0, 1, TARGET) else {
+            panic!("expected a flight");
+        };
+        motion.advance(0.2, false);
+        let Dealt::Flying(late) = motion.place(DECK, 0, 1, TARGET) else {
+            panic!("expected a flight");
+        };
+        assert!(early.x < late.x && late.x <= TARGET.x);
+        assert!(early.x >= DECK.x);
+        assert_eq!((late.w, late.h), (TARGET.w, TARGET.h));
+    }
+
+    #[test]
+    fn input_finishes_the_deal_at_once() {
         let mut motion = DealMotion::default();
         motion.begin(false);
         motion.advance(0.1, false);
-        let center = TARGET.center();
-        assert!(TARGET.contains(center));
-        assert!(motion.accent(0, TARGET).is_some());
+        assert!(motion.active());
         motion.advance(0.0, true);
-        assert!(motion.accent(0, TARGET).is_none());
-        assert!(TARGET.contains(center));
+        assert!(!motion.active());
+        assert_eq!(motion.place(DECK, 5, 28, TARGET), Dealt::Landed);
     }
 
     #[test]
-    fn reduced_motion_never_draws_even_after_replacement() {
+    fn a_huge_first_frame_does_not_skip_the_animation() {
+        let mut motion = DealMotion::default();
+        motion.begin(false);
+        motion.advance(3.0, false);
+        assert!(motion.active());
+        assert_eq!(motion.place(DECK, 27, 28, TARGET), Dealt::Waiting);
+    }
+
+    #[test]
+    fn reduced_motion_never_deals_even_after_replacement() {
         let mut motion = DealMotion::default();
         for _ in 0..2 {
             motion.begin(true);
-            assert!(motion.accent(0, TARGET).is_none());
-            assert_eq!(motion.project(0, TARGET), TARGET);
             assert!(!motion.active());
+            assert_eq!(motion.place(DECK, 0, 28, TARGET), Dealt::Landed);
         }
     }
+
     #[test]
     fn click_and_drag_start_during_motion_are_consumed_through_release() {
         let mut pointer = DealPointer::default();
@@ -165,10 +236,9 @@ mod tests {
         let mut pointer = DealPointer::default();
         let mut motion = DealMotion::default();
         motion.begin(false);
-        assert_ne!(motion.project(0, TARGET), TARGET);
         let before_input = motion.active();
         motion.advance(0.0, true); // keyboard can still dispatch normally this frame
-        assert_eq!(motion.project(0, TARGET), TARGET);
+        assert!(!motion.active());
         assert_eq!(
             pointer.filter_left(before_input, true, false, true),
             (false, false, false)

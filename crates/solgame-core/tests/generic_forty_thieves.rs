@@ -251,11 +251,28 @@ fn check_table(
     }
     let stock = 52 * game.spec().decks as usize - heights.iter().sum::<usize>();
     let mut save = SaveGame::new(game.deal_id());
-    for _ in 0..(stock.div_ceil(draw) + 1) * passes - 1 {
-        game.apply(Action::Draw).unwrap();
-        save.actions.push(Action::Draw);
+    if passes == 0 {
+        assert!(game.spec().first_of(ZoneRole::Waste).is_none());
+        assert!(!game.can_apply(Action::Draw));
+        for row in 0..stock.div_ceil(draw) {
+            game.apply(Action::DealRow).unwrap();
+            save.actions.push(Action::DealRow);
+            for (i, &col) in columns.iter().enumerate() {
+                assert_eq!(
+                    game.zone(col).len(),
+                    heights[i] + row + usize::from(row * draw + i < stock)
+                );
+                assert!(game.zone(col).last().unwrap().face_up);
+            }
+        }
+        assert!(!game.can_apply(Action::DealRow));
+    } else {
+        for _ in 0..(stock.div_ceil(draw) + 1) * passes - 1 {
+            game.apply(Action::Draw).unwrap();
+            save.actions.push(Action::Draw);
+        }
+        assert_eq!(game.apply(Action::Draw), Err(IllegalMove::NoRedeals));
     }
-    assert_eq!(game.apply(Action::Draw), Err(IllegalMove::NoRedeals));
     assert_full_deck(&game);
     assert_eq!(save.replay().unwrap(), game);
 }
@@ -483,5 +500,18 @@ fn amber_lock_opening_and_replay() {
         1,
         2,
         |a, b| a.rank.value() % 13 + 1 == b.rank.value() && a.suit.is_red() == b.suit.is_red(),
+    );
+}
+
+#[test]
+fn rainfall_opening_and_replay() {
+    check_cells("rainfall", 2);
+    check_table(
+        "rainfall",
+        [2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+        1,
+        10,
+        0,
+        |a, b| a.rank.value() + 1 == b.rank.value() && a.suit.is_red() != b.suit.is_red(),
     );
 }

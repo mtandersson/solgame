@@ -40,9 +40,10 @@ impl Variant {
                 | Profile::RedwoodTrail
                 | Profile::NorthWind
                 | Profile::AmberLock
+                | Profile::Rainfall
                 | Profile::CopperGate,
             ) => &[
-                ("D", "Draw from the stock"),
+                ("D", "Draw or deal a row from the stock"),
                 (
                     "Q",
                     "Move the selected or focused card to a legal foundation",

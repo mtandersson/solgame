@@ -72,11 +72,11 @@ const RULES_BUTTON: Rect = Rect::new(397., 553., 109., 42.);
 const RULES_CLOSE: Rect = Rect::new(622., 482., 172., 41.);
 
 fn row(index: usize) -> Rect {
-    Rect::new(236., 226. + index as f32 * 29., 528., 28.)
+    Rect::new(236., 226. + index as f32 * 27., 528., 26.)
 }
 
 fn favorite_button(row: Rect) -> Rect {
-    Rect::new(row.x + row.w - 70., row.y + 2., 62., 24.)
+    Rect::new(row.x + row.w - 70., row.y + 2., 62., 22.)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -489,8 +489,8 @@ impl Catalog {
                     0x224b3f
                 }),
             );
-            words(variant.title(), r.x + 14., r.y + 14., 17., rgb(0xfff9e9));
-            words(variant.details(), r.x + 14., r.y + 25., 12., rgb(0xfff9e9));
+            words(variant.title(), r.x + 14., r.y + 13., 16., rgb(0xfff9e9));
+            words(variant.details(), r.x + 14., r.y + 24., 12., rgb(0xfff9e9));
             let star = favorite_button(r);
             plate(star, 5., rgb(0x15382f));
             centered(
@@ -717,6 +717,7 @@ mod tests {
             "All 28 tableau cards",
             "shares a suit",
             "The last row has three cards",
+            "no stock or waste",
         ]) {
             let rules = variant.metadata().rules;
             assert!(!rules.objective.is_empty());
@@ -864,6 +865,9 @@ mod tests {
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::Easthaven));
+        catalog.step(true);
+        assert!(catalog.start().is_none());
+        assert_eq!(catalog.start(), Some(Variant::Yukon));
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::DrawOne));
@@ -1416,6 +1420,148 @@ mod tests {
             assert!(command(&mut table, Action::New, &mut confirm));
             assert!(table.game.is_easthaven());
             assert_eq!(table.game.seed(), 5);
+            Ok(())
+        })();
+        result.and(std::fs::remove_dir_all(dir))
+    }
+    #[test]
+    fn yukon_catalog_moves_saves_and_replays_without_stock_or_waste() -> io::Result<()> {
+        use crate::{
+            hit, klondike_held, klondike_top_spots, launch_deal, play_keys, replace_catalog_deal,
+            slot, PreparedCheckpoint, Spot, Table,
+        };
+        use solgame_app::{
+            history::{Attempt, Deal},
+            resume::{Profile, Store},
+        };
+
+        let mut picker = Catalog::new(Variant::DrawOne);
+        picker.recent_only = false;
+        picker.favorites_only = false;
+        picker.query = "yukon".into();
+        picker.rebuild();
+        assert_eq!(picker.matches.len(), 1);
+        assert!(picker.preview_input(true, false));
+        assert_eq!(picker.preview, Some(Variant::Yukon));
+        picker.preview_input(false, true);
+        assert!(picker.start().is_none());
+        let chosen = picker.start().unwrap();
+
+        let mut table = Table::new(7);
+        let mut free = None;
+        let mut spider = None;
+        let mut pyramid = None;
+        let mut golf = None;
+        replace_catalog_deal(
+            &mut table,
+            &mut free,
+            &mut spider,
+            &mut pyramid,
+            &mut golf,
+            chosen,
+        );
+        assert_eq!(table.game.seed(), 8);
+        assert_eq!(table.focus, Spot::Column(0, 0));
+        assert!(!table.game.has_stock() && !table.game.has_waste());
+        assert!(klondike_top_spots(&table.game).all(|spot| matches!(spot, Spot::Base(_))));
+        for spot in [Spot::Stock, Spot::Waste] {
+            let r = slot(spot);
+            assert_eq!(hit(&table, vec2(r.x + 5., r.y + 5.)), None);
+            table.activate(spot);
+            assert_eq!(table.focus, Spot::Column(0, 0));
+        }
+        let mut seen = Vec::new();
+        for _ in 0..11 {
+            seen.push(table.focus);
+            table.change_pile(1);
+        }
+        assert_eq!(table.focus, Spot::Column(0, 0));
+        assert_eq!(
+            seen.iter()
+                .filter(|spot| matches!(spot, Spot::Base(_)))
+                .count(),
+            4
+        );
+        assert!(!play_keys(&mut table, |key| key == KeyCode::D, false));
+
+        assert!(klondike_held(&table, Spot::Column(2, 1), Vec2::ZERO).is_none());
+        assert!(klondike_held(&table, Spot::Column(2, 2), Vec2::ZERO).is_some());
+        table.activate(Spot::Column(2, 2));
+        table.activate(Spot::Column(5, 9));
+        assert_eq!(table.game.column(5).len(), 15);
+        assert_eq!(table.game.column(2).len(), 2);
+        assert!(table.game.column(2)[1].face_up);
+
+        let board = table.game.clone();
+        let checkpoint = table.checkpoint()?;
+        assert_eq!(checkpoint.profile, Profile::Yukon);
+        let dir =
+            std::env::temp_dir().join(format!("solgame-yukon-route-{:?}", checkpoint.attempt));
+        let store = Store::new(dir.join("checkpoint"));
+        let history = Ok(History::new(dir.join("history")));
+        let result = (|| {
+            store.save(&checkpoint)?;
+            launch_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                Profile::FreeCell,
+                901,
+            );
+            assert!(free.is_some());
+            PreparedCheckpoint::load(&store, &history, false)
+                .unwrap()
+                .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+            assert!(free.is_none());
+            assert_eq!(table.game, board);
+            assert_eq!(table.checkpoint()?.attempt, checkpoint.attempt);
+            assert_eq!(table.history_deal().variant, NativeVariant::Yukon);
+            table.undo();
+            assert_eq!(table.game, solgame_core::Game::yukon(8));
+
+            let history_ref = history.as_ref().unwrap();
+            let seeded_record = Attempt::resume_unwon(
+                checkpoint.attempt,
+                Deal {
+                    variant: NativeVariant::Yukon,
+                    shuffle_version: checkpoint.shuffle_version,
+                    seed: checkpoint.seed,
+                },
+                5000,
+            )
+            .won(82);
+            assert!(history_ref.record(seeded_record)?);
+            assert_eq!(
+                history_ref
+                    .summary()?
+                    .for_variant(NativeVariant::Yukon)
+                    .wins,
+                1
+            );
+            assert_eq!(
+                history_ref
+                    .summary()?
+                    .for_variant(NativeVariant::KlondikeDrawOne)
+                    .wins,
+                0
+            );
+            let wins = history_ref.recent()?;
+            let mut replay = crate::history_replay::Selection::default();
+            assert!(replay.request(&wins).is_none());
+            let (profile, seed) = replay.request(&wins).unwrap();
+            launch_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                profile,
+                seed,
+            );
+            assert_eq!(table.game, solgame_core::Game::yukon(8));
+            assert_ne!(table.checkpoint()?.attempt, checkpoint.attempt);
             Ok(())
         })();
         result.and(std::fs::remove_dir_all(dir))

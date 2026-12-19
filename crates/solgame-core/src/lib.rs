@@ -161,11 +161,12 @@ pub enum KlondikeLayout {
     Thoughtful,
     Whitehead,
     Easthaven,
+    Yukon,
 }
 
 impl KlondikeLayout {
-    pub(crate) const fn open_tableau(self) -> bool {
-        matches!(self, Self::Thoughtful | Self::Whitehead)
+    pub const fn has_stock(self) -> bool {
+        !matches!(self, Self::Yukon)
     }
 
     pub(crate) const fn is_easthaven(self) -> bool {
@@ -235,6 +236,11 @@ impl Game {
         Self::deal(seed, DrawProfile::One, KlondikeLayout::Easthaven)
     }
 
+    /// Yukon deals the entire deck into the tableau before play begins.
+    pub fn yukon(seed: u64) -> Self {
+        Self::deal(seed, DrawProfile::One, KlondikeLayout::Yukon)
+    }
+
     fn deal(seed: u64, draw_profile: DrawProfile, layout: KlondikeLayout) -> Self {
         let mut stock: Vec<_> = Suit::ALL
             .into_iter()
@@ -246,17 +252,15 @@ impl Game {
             stock.swap(i, j);
         }
         let mut tableau: [Vec<TableauCard>; 7] = array::from_fn(|_| Vec::new());
-        for row in 0..Self::COLUMN_COUNT {
-            for (col, pile) in tableau.iter_mut().enumerate() {
-                let height = if layout.is_easthaven() {
-                    usize::from(engine::klondike::EASTHAVEN_OPENING_HEIGHT)
-                } else {
-                    col + 1
-                };
+        let heights: [u8; Self::COLUMN_COUNT] =
+            array::from_fn(|column| layout.opening_height(column as u8));
+        let max_height = heights.into_iter().max().expect("seven columns");
+        for row in 0..max_height {
+            for (pile, height) in tableau.iter_mut().zip(heights) {
                 if row < height {
                     pile.push(TableauCard {
                         card: stock.pop().expect("52 cards cover the opening deal"),
-                        face_up: layout.open_tableau() || row + 1 == height,
+                        face_up: height - row <= layout.opening_face_up_tail(),
                     });
                 }
             }
@@ -289,6 +293,12 @@ impl Game {
     }
     pub const fn is_easthaven(&self) -> bool {
         self.layout.is_easthaven()
+    }
+    pub const fn has_stock(&self) -> bool {
+        self.layout.has_stock()
+    }
+    pub const fn has_waste(&self) -> bool {
+        self.layout.has_waste()
     }
     pub const fn layout(&self) -> KlondikeLayout {
         self.layout
@@ -381,7 +391,9 @@ impl Game {
     fn validate(&self, mv: Move) -> Result<(), MoveError> {
         use MoveError as E;
         let Move::Transfer { from, to } = mv else {
-            return if self.is_easthaven() {
+            return if !self.has_stock() {
+                Err(E::Empty)
+            } else if self.is_easthaven() {
                 engine::klondike::EASTHAVEN_ROW_WIDTH
                     .count(self.stock_len(), Self::COLUMN_COUNT)
                     .map(|_| ())

@@ -93,6 +93,7 @@ pub fn spider_with_profile(profile: SpiderProfile) -> Arc<GameSpec> {
             DealStep::Heights {
                 role: ZoneRole::Tableau,
                 heights: [vec![6; 4], vec![5; 6]].concat(),
+                face_up_tail: 1,
             },
             DealStep::Rest {
                 role: ZoneRole::Stock,

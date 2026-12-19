@@ -10,6 +10,8 @@ pub const KLONDIKE_DRAW3: &str = "klondike-draw3";
 pub const EASTHAVEN: &str = "easthaven";
 pub(crate) const EASTHAVEN_OPENING_HEIGHT: u8 = 3;
 pub(crate) const EASTHAVEN_ROW_WIDTH: DealRowWidth = DealRowWidth::AllowFinalPartial;
+pub const YUKON: &str = "yukon";
+const YUKON_OPENING_UP: u8 = 5;
 pub const WHITEHEAD: &str = "whitehead";
 pub const THOUGHTFUL: &str = "thoughtful";
 
@@ -70,7 +72,38 @@ pub fn easthaven() -> Arc<GameSpec> {
     )
 }
 
+/// Yukon has neither a stock nor a waste; any fully exposed suffix can travel.
+pub fn yukon() -> Arc<GameSpec> {
+    build(
+        GameId::new(YUKON),
+        "Yukon",
+        1,
+        Redeals::Limited(0),
+        KlondikeLayout::Yukon,
+    )
+}
+
 impl KlondikeLayout {
+    pub(crate) const fn opening_height(self, column: u8) -> u8 {
+        match self {
+            Self::Easthaven => EASTHAVEN_OPENING_HEIGHT,
+            Self::Yukon if column > 0 => column + YUKON_OPENING_UP,
+            _ => column + 1,
+        }
+    }
+
+    pub(crate) const fn opening_face_up_tail(self) -> u8 {
+        match self {
+            Self::Yukon => YUKON_OPENING_UP,
+            Self::Whitehead | Self::Thoughtful => u8::MAX,
+            _ => 1,
+        }
+    }
+
+    pub(crate) const fn has_waste(self) -> bool {
+        !matches!(self, Self::Easthaven | Self::Yukon)
+    }
+
     pub(crate) const fn onto(self) -> Link {
         Link {
             rank: RankStep::Descending,
@@ -84,6 +117,10 @@ impl KlondikeLayout {
     }
 
     pub(crate) const fn run(self) -> Link {
+        if matches!(self, Self::Yukon) {
+            // The generic and native validators still require every card to be face up.
+            return ANY_COLOUR_SUIT;
+        }
         Link {
             suit: if self.is_whitehead() {
                 SuitRule::Same
@@ -110,13 +147,16 @@ fn build(
     redeals: Redeals,
     layout: KlondikeLayout,
 ) -> Arc<GameSpec> {
-    let mut zones = vec![ZoneSpec::new(
-        "stock",
-        ZoneRole::Stock,
-        Layout::Pile,
-        (0, 0),
-    )];
-    if !layout.is_easthaven() {
+    let mut zones = Vec::new();
+    if layout.has_stock() {
+        zones.push(ZoneSpec::new(
+            "stock",
+            ZoneRole::Stock,
+            Layout::Pile,
+            (0, 0),
+        ));
+    }
+    if layout.has_waste() {
         zones.push(ZoneSpec::new(
             "waste",
             ZoneRole::Waste,
@@ -176,33 +216,39 @@ fn build(
         decks: 1,
         run_suits: None,
         zones,
-        deal: vec![
-            match layout {
+        deal: [
+            Some(match layout {
                 KlondikeLayout::Classic => DealStep::Staircase(ZoneRole::Tableau),
                 KlondikeLayout::Thoughtful | KlondikeLayout::Whitehead => {
                     DealStep::OpenStaircase(ZoneRole::Tableau)
                 }
-                KlondikeLayout::Easthaven => DealStep::Heights {
+                KlondikeLayout::Easthaven | KlondikeLayout::Yukon => DealStep::Heights {
                     role: ZoneRole::Tableau,
-                    heights: vec![EASTHAVEN_OPENING_HEIGHT; Game::COLUMN_COUNT],
+                    heights: (0..Game::COLUMN_COUNT as u8)
+                        .map(|column| layout.opening_height(column))
+                        .collect(),
+                    face_up_tail: layout.opening_face_up_tail(),
                 },
-            },
-            DealStep::Rest {
+            }),
+            layout.has_stock().then_some(DealStep::Rest {
                 role: ZoneRole::Stock,
                 face_up: false,
-            },
-        ],
-        rules: [
-            Some(to_tableau(ZoneRole::Tableau)),
-            (!layout.is_easthaven()).then(|| to_tableau(ZoneRole::Waste)),
-            (!layout.is_whitehead()).then(|| to_tableau(ZoneRole::Foundation)),
-            Some(to_foundation(ZoneRole::Tableau)),
-            (!layout.is_easthaven()).then(|| to_foundation(ZoneRole::Waste)),
+            }),
         ]
         .into_iter()
         .flatten()
         .collect(),
-        stock: (!layout.is_easthaven()).then_some(StockPolicy { draw, redeals }),
+        rules: [
+            Some(to_tableau(ZoneRole::Tableau)),
+            layout.has_waste().then(|| to_tableau(ZoneRole::Waste)),
+            (!layout.is_whitehead()).then(|| to_tableau(ZoneRole::Foundation)),
+            Some(to_foundation(ZoneRole::Tableau)),
+            layout.has_waste().then(|| to_foundation(ZoneRole::Waste)),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
+        stock: layout.has_waste().then_some(StockPolicy { draw, redeals }),
         deal_row: layout.is_easthaven().then_some(DealRowRule {
             to: ZoneRole::Tableau,
             require_no_empty: false,

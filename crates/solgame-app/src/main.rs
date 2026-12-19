@@ -205,8 +205,10 @@ fn drag_held(
 }
 
 fn klondike_top_spots(game: &Game) -> impl Iterator<Item = Spot> {
-    std::iter::once(Spot::Stock)
-        .chain((!game.is_easthaven()).then_some(Spot::Waste))
+    game.has_stock()
+        .then_some(Spot::Stock)
+        .into_iter()
+        .chain(game.has_waste().then_some(Spot::Waste))
         .chain(Suit::ALL.into_iter().map(Spot::Base))
 }
 
@@ -1467,7 +1469,7 @@ fn render_history(
 }
 
 fn summary_row_baseline(index: usize) -> f32 {
-    257. + index as f32 * 26.
+    257. + index as f32 * 24.
 }
 
 #[test]
@@ -1752,6 +1754,7 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> b
         KlondikeLayout::Thoughtful => Table::thoughtful(next_seed),
         KlondikeLayout::Whitehead => Table::whitehead(next_seed),
         KlondikeLayout::Easthaven => Table::easthaven(next_seed),
+        KlondikeLayout::Yukon => Table::yukon(next_seed),
     };
     *confirm = None;
     true
@@ -1767,7 +1770,7 @@ fn play_keys(table: &mut Table, pressed: impl Fn(KeyCode) -> bool, shift: bool) 
         table.quick_move();
     } else if pressed(Enter) || pressed(Space) {
         table.activate(table.focus);
-    } else if pressed(D) {
+    } else if table.game.has_stock() && pressed(D) {
         table.draw();
     } else if pressed(Tab) || pressed(Left) || pressed(Right) {
         table.change_pile(if pressed(Left) || (pressed(Tab) && shift) {
@@ -1889,6 +1892,7 @@ fn launch_deal(
         CheckpointProfile::Thoughtful => *table = Table::thoughtful(seed),
         CheckpointProfile::Whitehead => *table = Table::whitehead(seed),
         CheckpointProfile::Easthaven => *table = Table::easthaven(seed),
+        CheckpointProfile::Yukon => *table = Table::yukon(seed),
     }
 }
 

@@ -6,7 +6,7 @@ use solgame_core::{
     engine::{
         freecell::FREECELL,
         golf::GOLF_NON_WRAPPING,
-        klondike::{EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, THOUGHTFUL, WHITEHEAD},
+        klondike::{EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, THOUGHTFUL, WHITEHEAD, YUKON},
         pyramid::PYRAMID,
         registry::{self, Metadata},
         spider::{SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
@@ -27,9 +27,10 @@ pub enum Variant {
     Thoughtful,
     Whitehead,
     Easthaven,
+    Yukon,
 }
 
-pub const VARIANTS: [Variant; 11] = [
+pub const VARIANTS: [Variant; 12] = [
     Variant::DrawOne,
     Variant::DrawThree,
     Variant::FreeCell,
@@ -41,6 +42,7 @@ pub const VARIANTS: [Variant; 11] = [
     Variant::Thoughtful,
     Variant::Whitehead,
     Variant::Easthaven,
+    Variant::Yukon,
 ];
 
 impl Variant {
@@ -57,6 +59,7 @@ impl Variant {
             Self::Thoughtful => THOUGHTFUL,
             Self::Whitehead => WHITEHEAD,
             Self::Easthaven => EASTHAVEN,
+            Self::Yukon => YUKON,
         }
     }
 
@@ -85,6 +88,7 @@ impl Variant {
             Self::Thoughtful => "thoughtful",
             Self::Whitehead => "whitehead",
             Self::Easthaven => "easthaven",
+            Self::Yukon => "yukon",
             Self::Pyramid => "pyramid",
             Self::Golf => "golf",
         }
@@ -101,6 +105,7 @@ impl Variant {
             Self::Thoughtful => Some(Profile::Thoughtful),
             Self::Whitehead => Some(Profile::Whitehead),
             Self::Easthaven => Some(Profile::Easthaven),
+            Self::Yukon => Some(Profile::Yukon),
             Self::Pyramid => Some(Profile::PyramidSinglePass),
             Self::Golf => Some(Profile::GolfNonWrapping),
         }
@@ -120,18 +125,18 @@ impl Variant {
             Self::Thoughtful => Native::Thoughtful,
             Self::Whitehead => Native::Whitehead,
             Self::Easthaven => Native::Easthaven,
+            Self::Yukon => Native::Yukon,
         }
     }
 
     pub const fn from_klondike_game(game: &solgame_core::Game) -> Self {
-        if game.is_easthaven() {
-            Self::Easthaven
-        } else if game.is_whitehead() {
-            Self::Whitehead
-        } else if game.is_thoughtful() {
-            Self::Thoughtful
-        } else {
-            Self::from_klondike(game.draw_profile())
+        use solgame_core::KlondikeLayout;
+        match game.layout() {
+            KlondikeLayout::Yukon => Self::Yukon,
+            KlondikeLayout::Easthaven => Self::Easthaven,
+            KlondikeLayout::Whitehead => Self::Whitehead,
+            KlondikeLayout::Thoughtful => Self::Thoughtful,
+            KlondikeLayout::Classic => Self::from_klondike(game.draw_profile()),
         }
     }
 
@@ -172,6 +177,7 @@ mod tests {
             ("thoughtful", "Thoughtful", Navigation::Piles),
             ("whitehead", "Whitehead", Navigation::Piles),
             ("easthaven", "Easthaven", Navigation::Piles),
+            ("yukon", "Yukon", Navigation::Piles),
         ];
         assert_eq!(
             VARIANTS.map(|v| (v.registry_key(), v.title(), v.navigation())),
@@ -195,6 +201,7 @@ mod tests {
                 "thoughtful",
                 "whitehead",
                 "easthaven",
+                "yukon",
             ]
         );
         assert_eq!(
@@ -211,6 +218,7 @@ mod tests {
                 Some(Profile::Thoughtful),
                 Some(Profile::Whitehead),
                 Some(Profile::Easthaven),
+                Some(Profile::Yukon),
             ]
         );
         for draw in [DrawProfile::One, DrawProfile::Three] {

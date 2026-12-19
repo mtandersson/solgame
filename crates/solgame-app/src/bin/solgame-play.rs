@@ -1,4 +1,6 @@
-//! Terminal client for the exact native Klondike and FreeCell controllers; no display needed.
+//! Terminal client for native controllers; no display needed.
+#[path = "solgame-play/forty_thieves.rs"]
+mod forty_thieves;
 #[path = "solgame-play/freecell.rs"]
 mod freecell;
 use solgame_app::session::{
@@ -193,14 +195,20 @@ fn run(mut session: Session, input: impl BufRead, mut out: impl Write) -> io::Re
 fn main() -> io::Result<()> {
     let mut args = std::env::args().skip(1);
     let mut seed = 5;
-    let mut free = false;
+    enum Game {
+        Klondike,
+        FreeCell,
+        FortyThieves,
+    }
+    let mut game = Game::Klondike;
     let mut draw = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--game" => {
-                free = match args.next().as_deref() {
-                    Some("freecell") => true,
-                    Some("klondike") => false,
+                game = match args.next().as_deref() {
+                    Some("freecell") => Game::FreeCell,
+                    Some("klondike") => Game::Klondike,
+                    Some("forty-thieves") => Game::FortyThieves,
                     _ => return Err(usage()),
                 }
             }
@@ -218,28 +226,36 @@ fn main() -> io::Result<()> {
                 });
             }
             "--help" => {
-                println!("{}\n{HELP}\n{}", usage(), freecell::HELP);
+                println!(
+                    "{}\n{HELP}\n{}\n{}",
+                    usage(),
+                    freecell::HELP,
+                    forty_thieves::HELP
+                );
                 return Ok(());
             }
             _ => return Err(usage()),
         }
     }
-    if free {
-        if draw.is_some() {
-            return Err(usage());
+    match game {
+        Game::Klondike => run(
+            Session::new(seed, draw.unwrap_or(DrawProfile::One)),
+            io::stdin().lock(),
+            io::stdout().lock(),
+        ),
+        Game::FreeCell if draw.is_none() => {
+            freecell::run(seed, io::stdin().lock(), io::stdout().lock())
         }
-        return freecell::run(seed, io::stdin().lock(), io::stdout().lock());
+        Game::FortyThieves if draw.is_none() => {
+            forty_thieves::run(seed, io::stdin().lock(), io::stdout().lock())
+        }
+        _ => Err(usage()),
     }
-    run(
-        Session::new(seed, draw.unwrap_or(DrawProfile::One)),
-        io::stdin().lock(),
-        io::stdout().lock(),
-    )
 }
 
 fn usage() -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidInput,
-        "usage: solgame-play [--game klondike|freecell] [--seed N] [--draw 1|3]",
+        "usage: solgame-play [--game klondike|freecell|forty-thieves] [--seed N] [--draw 1|3]",
     )
 }

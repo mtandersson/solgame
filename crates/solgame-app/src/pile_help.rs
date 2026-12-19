@@ -3,7 +3,8 @@
 use crate::art::{rgb, text_width, words};
 use macroquad::prelude::{draw_rectangle, Rect, Vec2};
 use solgame_app::board::Zone;
-use solgame_core::{freecell, DrawProfile, Game, KlondikeLayout};
+use solgame_app::klondike_game::KlondikeGame as Game;
+use solgame_core::{freecell, DrawProfile, KlondikeLayout};
 
 #[derive(Debug, Default)]
 pub struct PileHelp {

@@ -117,7 +117,8 @@ solgame-tools     CLI: validate specs, run solver/random-playout smoke tests, pr
 - Pyramid is ported (`engine::pyramid::pyramid()`; adds `Action::Remove`/`Pair`, `PairRule`, zone `blocked_by` exposure, `WinRule::ZonesEmpty`). All four legacy engines now have generic equivalents; a finished game accepts no further actions (`IllegalMove::GameOver`).
 - `engine::assist` provides `foundation_action`, `safe_foundation_action` and `finish_plan` over any spec, matching the legacy advice (Klondike seed-5 replay, FreeCell playouts).
 - `solgame_app::generic_table::GenericTable` is the shared-engine controller (focus, selection, undo, autoplay, finish, generic save) for stock/waste/foundation/cell/tableau games; `generic_board::GenericBoard` gives its geometry. Wiring them into `main.rs` replaces the per-game Klondike and FreeCell tables.
-- The generic save format lives in `engine::save` (`SaveGame`: `DealId` plus ordered `Action`s, length-prefixed, CRC-checked, schema version separate from rule revisions; replay refuses unknown games and changed revisions). The app still writes `SOLGAME-RESUME-2`; migrating `resume.rs` and `history.rs` to it is next, then the unified renderer driven by `View`.
+- The generic save format lives in `engine::save` (`SaveGame`: `DealId` plus ordered `Action`s, length-prefixed, CRC-checked, schema version separate from rule revisions; replay refuses unknown games and changed revisions). `resume.rs` reads both formats and converts legacy Klondike-family files on load.
+- The Klondike family (Klondike, Thoughtful, Whitehead, Easthaven, Yukon, Russian) now runs on the shared engine in the app: `klondike_game::KlondikeGame` adapts `RuleGame` to the old Klondike vocabulary, `table::Table` drives it, and saves are written in the generic format. FreeCell, Spider, Pyramid and Golf tables still use their legacy engines; the unified `View` renderer and retiring the legacy `Game` types are next.
 
 ## Order of work
 

@@ -1,6 +1,7 @@
 //! Shared board geometry. Rule commands and card selection stay in controllers.
+use crate::klondike_game::KlondikeGame as Game;
 use macroquad::prelude::{Rect, Vec2};
-use solgame_core::{freecell, Game, Suit};
+use solgame_core::{freecell, Suit};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Zone {

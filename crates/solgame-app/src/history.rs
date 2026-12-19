@@ -177,6 +177,8 @@ pub struct WinStats {
     /// Consecutive wins ending at the newest recorded deal; abandoning resets it.
     pub current_streak: usize,
     pub best_streak: usize,
+    /// Best winning Standard score for this exact game variant, never the total row.
+    pub best_standard_score: Option<i64>,
 }
 
 impl WinStats {
@@ -204,7 +206,11 @@ impl Summary {
 
     /// Record outcomes oldest first so streaks follow play order.
     fn count(&mut self, variant: Variant, win: Option<Win>, lost: bool, date: Option<SystemTime>) {
-        for row in [self.by_game.entry(variant).or_default(), &mut self.total] {
+        let game = self.by_game.entry(variant).or_default();
+        if let Some(RecordedScore::Standard(points)) = win.and_then(|win| win.score) {
+            game.best_standard_score = game.best_standard_score.max(Some(points));
+        }
+        for row in [game, &mut self.total] {
             if let Some(win) = win {
                 row.wins += 1;
                 row.fewest_moves = Some(row.fewest_moves.map_or(win.moves, |n| n.min(win.moves)));
@@ -234,12 +240,19 @@ pub struct Deal {
     pub seed: u64,
 }
 
+/// Optional locally recorded score. A tag keeps unlike scoring modes distinct.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RecordedScore {
+    Standard(i64),
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Win {
     pub attempt: AttemptId,
     pub deal: Deal,
     pub elapsed_ms: u64,
     pub moves: u64,
+    pub score: Option<RecordedScore>,
 }
 
 /// Own one per new/replayed deal; retain it across undo. First win is canonical.
@@ -307,6 +320,7 @@ impl Attempt {
             deal: self.deal,
             elapsed_ms: self.elapsed_ms(),
             moves,
+            score: None,
         }
     }
 
@@ -325,14 +339,22 @@ impl Attempt {
     /// Call on a confirmed engine win. A later re-win (or retry after an I/O
     /// error) returns the identical first record, not another completed game.
     pub fn won(&mut self, moves: u64) -> Win {
+        self.won_with_score(moves, |_| None)
+    }
+
+    pub(crate) fn won_with_score(
+        &mut self,
+        moves: u64,
+        score_at: impl FnOnce(u64) -> Option<RecordedScore>,
+    ) -> Win {
+        if let Some(win) = self.first_win {
+            return win;
+        }
         self.set_clock_paused(true);
-        let elapsed_ms = self.elapsed_ms();
-        *self.first_win.get_or_insert(Win {
-            attempt: self.id,
-            deal: self.deal,
-            elapsed_ms,
-            moves,
-        })
+        let mut win = self.progress(moves);
+        win.score = score_at(win.elapsed_ms);
+        self.first_win = Some(win);
+        win
     }
 }
 
@@ -589,6 +611,9 @@ fn read_record(path: &std::path::Path, id: AttemptId, magic: &str) -> io::Result
 }
 
 fn write_record(dir: &std::path::Path, win: Win, magic: &str) -> io::Result<bool> {
+    if let Some(RecordedScore::Standard(points)) = win.score {
+        validate_standard(win.deal.variant, points)?;
+    }
     fs::create_dir_all(dir)?;
     let dest = dir.join(win.attempt.key());
     let scratch = dir.join(format!(
@@ -647,14 +672,18 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::PyramidSinglePass => "pyramid-1",
         Variant::GolfNonWrapping => "golf-1",
     };
-    format!(
+    let mut record = format!(
         "{magic}\n{}\n{variant}\n{}\n{}\n{}\n{}\n",
         win.attempt.key(),
         win.deal.shuffle_version,
         win.deal.seed,
         win.elapsed_ms,
         win.moves
-    )
+    );
+    if let Some(RecordedScore::Standard(points)) = win.score {
+        record.push_str(&format!("standard {points}\n"));
+    }
+    record
 }
 
 fn bad_record() -> io::Error {
@@ -662,6 +691,19 @@ fn bad_record() -> io::Error {
         io::ErrorKind::InvalidData,
         "Invalid native game history record",
     )
+}
+
+fn validate_standard(variant: Variant, points: i64) -> io::Result<()> {
+    if points >= 0
+        && matches!(
+            variant,
+            Variant::KlondikeDrawOne | Variant::KlondikeDrawThree
+        )
+    {
+        Ok(())
+    } else {
+        Err(bad_record())
+    }
 }
 
 fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
@@ -699,7 +741,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
             .parse()
             .map_err(|_| bad_record())
     }
-    let win = Win {
+    let mut win = Win {
         attempt: id,
         deal: Deal {
             variant,
@@ -708,7 +750,17 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         },
         elapsed_ms: number(&mut lines)?,
         moves: number(&mut lines)?,
+        score: None,
     };
+    if let Some(line) = lines.next() {
+        let points: i64 = line
+            .strip_prefix("standard ")
+            .ok_or_else(bad_record)?
+            .parse()
+            .map_err(|_| bad_record())?;
+        validate_standard(variant, points)?;
+        win.score = Some(RecordedScore::Standard(points));
+    }
     // Reject noncanonical forms including missing final newline or trailing data.
     if encode(win, magic).as_bytes() == bytes {
         Ok(win)
@@ -999,6 +1051,84 @@ mod tests {
         let row = summary.for_variant(Variant::SpiderTwo);
         assert_eq!((row.wins, row.abandoned, row.played()), (1, 0, 1));
         std::fs::remove_dir_all(path)
+    }
+
+    #[test]
+    fn mixed_history_preserves_absence_zero_and_variant_specific_bests() -> io::Result<()> {
+        let id = AttemptId::new();
+        let old = format!("SOLGAME-WIN-1\n{}\nklondike-1\n1\n5\n1234\n42\n", id.key());
+        let prior = decode(id, old.as_bytes(), WIN_MAGIC)?;
+        assert_eq!(prior.score, None);
+        assert_eq!(encode(prior, WIN_MAGIC), old);
+        for suffix in [
+            "vegas 99\n",
+            "standard -1\n",
+            "standard 015\n",
+            "standard 15\nextra\n",
+        ] {
+            assert!(decode(id, format!("{old}{suffix}").as_bytes(), WIN_MAGIC).is_err());
+        }
+
+        let dir = std::env::temp_dir().join(format!("solgame-history-score-{}", id.key()));
+        let history = History::new(dir.clone());
+        assert!(history.record(prior)?);
+        assert_eq!(
+            history
+                .summary()?
+                .for_variant(Variant::KlondikeDrawOne)
+                .best_standard_score,
+            None
+        );
+        let scored_win = |variant, points| {
+            Attempt::start(Deal {
+                variant,
+                ..prior.deal
+            })
+            .won_with_score(30, |_| Some(RecordedScore::Standard(points)))
+        };
+        let draw_one = scored_win(Variant::KlondikeDrawOne, 0);
+        let draw_three = scored_win(Variant::KlondikeDrawThree, 450);
+        assert!(history.record(draw_one)?);
+        assert!(history.record(draw_three)?);
+        assert_eq!(history.get(draw_one.attempt)?, Some(draw_one));
+        assert_eq!(history.get(draw_three.attempt)?, Some(draw_three));
+
+        let mut abandoned = Attempt::start(prior.deal).progress(9);
+        abandoned.score = Some(RecordedScore::Standard(500));
+        assert!(history.record_abandoned(abandoned)?);
+        assert_eq!(history.get_abandoned(abandoned.attempt)?, Some(abandoned));
+        let lost = Attempt::start(prior.deal).progress(9);
+        let lost = Win {
+            score: abandoned.score,
+            ..lost
+        };
+        assert!(history.record_lost(lost)?);
+        assert_eq!(
+            read_record(
+                &dir.join("lost").join(lost.attempt.key()),
+                lost.attempt,
+                LOST_MAGIC
+            )?,
+            Some(lost)
+        );
+        let freecell = scored_win(Variant::FreeCell, 10);
+        assert!(history.record(freecell).is_err());
+        let summary = history.summary()?;
+        assert_eq!(
+            summary
+                .for_variant(Variant::KlondikeDrawOne)
+                .best_standard_score,
+            Some(0)
+        );
+        assert_eq!(
+            summary
+                .for_variant(Variant::KlondikeDrawThree)
+                .best_standard_score,
+            Some(450)
+        );
+        assert_eq!(summary.total.best_standard_score, None);
+        assert_eq!(summary.total.played(), 5);
+        fs::remove_dir_all(dir)
     }
 
     #[test]

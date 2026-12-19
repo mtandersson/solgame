@@ -492,14 +492,7 @@ fn compact_draw(c: &Catalog) {
     );
 }
 pub(super) fn draw(c: &Catalog) {
-    let view = crate::viewport::visible();
-    draw_rectangle(
-        view.x,
-        view.y,
-        view.w,
-        view.h,
-        Color::new(0.03, 0.06, 0.05, 0.76),
-    );
+    crate::viewport::scrim(Color::new(0.03, 0.06, 0.05, 0.76));
     if compact() {
         compact_draw(c);
         return;

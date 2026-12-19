@@ -103,8 +103,8 @@ pub fn choice_at(mouse: Vec2) -> Option<usize> {
         })
 }
 
-pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32) {
-    draw_rectangle(0., 0., width, height, Color::new(0.03, 0.06, 0.04, 0.83));
+pub fn draw(look: Appearance, focus: usize, mouse: Vec2) {
+    crate::viewport::scrim(Color::new(0.03, 0.06, 0.04, 0.83));
     plate(Rect::new(152., 93., 696., 557.), 6., rgb(palette().border));
     plate(Rect::new(153., 94., 694., 555.), 5., rgb(palette().surface));
     plate(Rect::new(153., 94., 694., 34.), 5., rgb(palette().bar));
@@ -485,14 +485,7 @@ impl FacePicker {
     }
 
     pub fn draw(self, look: Appearance, mouse: Vec2) {
-        let view = crate::viewport::visible();
-        draw_rectangle(
-            view.x,
-            view.y,
-            view.w,
-            view.h,
-            Color::new(0.03, 0.06, 0.04, 0.83),
-        );
+        crate::viewport::scrim(Color::new(0.03, 0.06, 0.04, 0.83));
         plate(Rect::new(152., 75., 696., 570.), 7., rgb(palette().surface));
         words("Choose card faces", 170., 121., 31., rgb(palette().ink));
         words(

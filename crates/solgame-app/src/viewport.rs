@@ -5,10 +5,16 @@ thread_local! {
     static VISIBLE: Cell<Rect> = const { Cell::new(Rect { x: 0., y: 0., w: 1000., h: 685. }) };
 }
 
-/// The part of board space currently on screen: the board plus any bands the
-/// window shows beyond it. Chrome and backgrounds paint across this rect.
+/// Unzoomed client bounds in shared logical coordinates. Render and input
+/// first lay out this same canvas; optional magnification then pans that canvas.
 pub fn visible() -> Rect {
     VISIBLE.with(Cell::get)
+}
+
+/// Dim the entire client, including responsive space outside nominal panels.
+pub fn scrim(color: Color) {
+    let v = visible();
+    draw_rectangle(v.x, v.y, v.w, v.h, color);
 }
 
 thread_local! {
@@ -44,7 +50,7 @@ pub fn scroll() {
     }
 }
 
-/// Letterbox a top-left-origin board onto the default framebuffer.
+/// Uniform fit with responsive vertical extent, then optional magnification.
 #[derive(Clone, Copy)]
 pub struct Viewport {
     scale: f32,
@@ -64,14 +70,10 @@ impl Viewport {
         }
         let scale = (screen.x / board.x).min(screen.y / board.y).max(0.01);
         let full = screen / scale;
-        let visible = Rect::new(
-            -(full.x - board.x) / 2.,
-            top - (full.y - board.y) / 2.,
-            full.x,
-            full.y,
-        );
+        let visible = Rect::new(-(full.x - board.x) / 2., top, full.x, full.y);
         VISIBLE.with(|v| v.set(visible));
         solgame_app::board::set_visible_span(visible.x, visible.w);
+        solgame_app::board::set_extra_height((full.y - board.y).max(0.));
         let zoom = f32::from(view.zoom) / 100.;
         let full = full / zoom;
         let pan = PAN.get().clamp(Vec2::ZERO, Vec2::splat(zoom - 1.));
@@ -115,6 +117,133 @@ mod tests {
             (actual - expected).abs().max_element() < 0.001,
             "{actual:?} != {expected:?}"
         );
+    }
+
+    #[test]
+    fn client_edges_anchor_chrome_and_grow_real_card_geometry() {
+        use solgame_app::board::{BoardLayout, TableauView};
+
+        struct Dense;
+        impl TableauView for Dense {
+            fn column_count(&self) -> usize {
+                1
+            }
+            fn face_up(&self, _: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
+                std::iter::repeat_n(true, 13)
+            }
+        }
+
+        let board = vec2(crate::W, crate::H);
+        let mut baseline = None;
+        for screen in [
+            vec2(1280., 720.),
+            vec2(960., 980.),
+            vec2(720., 1200.),
+            vec2(2560., 1080.),
+            vec2(640., 360.),
+        ] {
+            let v = Viewport::new(screen, board);
+            let world = visible();
+            for point in [world.point(), vec2(world.right(), world.bottom())] {
+                assert_close(v.pointer(projected(v.camera(), screen, point)), point);
+            }
+            assert_close(projected(v.camera(), screen, world.point()), Vec2::ZERO);
+            assert_close(
+                projected(v.camera(), screen, vec2(world.right(), world.bottom())),
+                screen,
+            );
+            let footer = crate::chrome::status_top();
+            assert_close(
+                vec2(0., projected(v.camera(), screen, vec2(world.x, footer)).y),
+                vec2(0., screen.y - 20. * v.scale),
+            );
+            let message = crate::chrome::message_top();
+            assert!(crate::chrome::stuck_tool(vec2(540., message + 5.)).is_some());
+            let pyramid = crate::pyramid_board::PyramidTable::new(42);
+            let view = pyramid.game().view();
+            let stock = crate::pyramid_board::stock_rect();
+            let waste = crate::pyramid_board::waste_rect();
+            let removed = crate::pyramid_board::removed_rect();
+            assert!(!stock.overlaps(&waste));
+            assert_eq!(
+                crate::pyramid_board::hit(
+                    &view,
+                    v.pointer(projected(v.camera(), screen, stock.center()))
+                ),
+                Some(crate::pyramid_board::Spot::Stock)
+            );
+            for (_, rect) in crate::pyramid_board::pyramid_rects() {
+                assert!(rect.left() >= world.left() && rect.right() <= world.right());
+                assert!(rect.top() > crate::chrome::HEADER && rect.bottom() < message);
+                assert!(
+                    !rect.overlaps(&stock) && !rect.overlaps(&waste) && !rect.overlaps(&removed)
+                );
+                assert!((rect.w / rect.h - 53. / 70.).abs() < 0.0001);
+            }
+            for tile in crate::pyramid_board::tiles(&view).filter(|tile| tile.interactive) {
+                let p = projected(v.camera(), screen, tile.rect.center());
+                assert_eq!(
+                    crate::pyramid_board::hit(&view, v.pointer(p)),
+                    Some(tile.spot)
+                );
+            }
+            let dense_end = [BoardLayout::KLONDIKE, BoardLayout::SPIDER].map(|layout| {
+                let last = layout.column(&Dense, 0)[12];
+                assert!(last.bottom() < message);
+                let p = projected(
+                    v.camera(),
+                    screen,
+                    vec2(last.center().x, last.bottom() - 0.5),
+                );
+                assert_eq!(layout.hit_tableau(&Dense, v.pointer(p)), Some((0, 12)));
+                last.bottom()
+            });
+            if world.h > board.y + 250. {
+                let (width, compact_ends): (f32, [f32; 2]) = baseline.unwrap();
+                assert!(stock.w > width * 1.6);
+                assert!(dense_end
+                    .iter()
+                    .zip(compact_ends)
+                    .all(|(&end, old)| end > old));
+            } else if baseline.is_none() {
+                baseline = Some((stock.w, dense_end));
+            }
+            // Existing fixed modal bounds remain within the fitted logical
+            // client; even in a short desktop a close button is reachable.
+            let close = crate::appearance_panel::CLOSE.center();
+            let p = projected(v.camera(), screen, close);
+            assert!(screen.cmpge(p).all() && p.cmpge(Vec2::ZERO).all());
+            assert!(crate::appearance_panel::CLOSE.contains(v.pointer(p)));
+        }
+        Viewport::new(board, board);
+    }
+
+    #[test]
+    fn client_scrim_covers_tall_wide_and_magnified_viewports() {
+        let board = vec2(crate::W, crate::H);
+        for screen in [vec2(740., 1100.), vec2(2560., 1080.)] {
+            for zoom in [100, 200] {
+                for pan in [Vec2::ZERO, Vec2::ONE] {
+                    PAN.set(pan);
+                    let v = Viewport::with_view(
+                        screen,
+                        board,
+                        crate::view_options::View {
+                            zoom,
+                            ..Default::default()
+                        },
+                    );
+                    for corner in [Vec2::ZERO, Vec2::X, Vec2::Y, Vec2::ONE] {
+                        let world = v.pointer(vec2(0.5, 0.5) + corner * (screen - Vec2::ONE));
+                        assert!(
+                            visible().contains(world),
+                            "scrim misses {world:?} at {screen:?}"
+                        );
+                    }
+                }
+            }
+        }
+        Viewport::new(board, board);
     }
 
     #[test]
@@ -171,7 +300,7 @@ mod tests {
         for screen in [board, vec2(1280., 720.), vec2(800., 720.), board * 2.] {
             let viewport = Viewport::new(screen, board);
             let scale = (screen.x / board.x).min(screen.y / board.y);
-            let gutter = (screen - board * scale) / 2.;
+            let gutter = vec2((screen.x - board.x * scale) / 2., 0.);
             assert_close(projected(viewport.camera(), screen, Vec2::ZERO), gutter);
             assert_close(projected(viewport.camera(), screen, board), screen - gutter);
             for point in [

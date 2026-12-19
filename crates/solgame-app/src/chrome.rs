@@ -16,6 +16,20 @@ const MENU_H: f32 = 24.;
 pub const STATUS_TOP: f32 = 665.;
 pub const MESSAGE_TOP: f32 = 641.;
 
+pub fn status_top() -> f32 {
+    let v = crate::viewport::visible();
+    v.bottom()
+        - if crate::view_options::current().status {
+            crate::H - STATUS_TOP
+        } else {
+            0.
+        }
+}
+
+pub fn message_top() -> f32 {
+    status_top() - (STATUS_TOP - MESSAGE_TOP)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tool {
     // Slot order is the declaration order. Buttons every game shows come first,
@@ -694,7 +708,7 @@ const EXITS: [(Tool, &str); 3] = [
     (Tool::New, "New deal (N)"),
 ];
 fn exit_rect(i: usize) -> Rect {
-    Rect::new(518. + i as f32 * 154., MESSAGE_TOP + 1., 148., 22.)
+    Rect::new(518. + i as f32 * 154., message_top() + 1., 148., 22.)
 }
 pub fn stuck_tool(mouse: Vec2) -> Option<Tool> {
     EXITS
@@ -708,7 +722,7 @@ pub fn message(text: &str) {
     let v = crate::viewport::visible();
     draw_rectangle(
         v.x,
-        MESSAGE_TOP,
+        message_top(),
         v.w,
         STATUS_TOP - MESSAGE_TOP,
         rgb(palette().surface),
@@ -723,7 +737,7 @@ pub fn message(text: &str) {
     words(
         text,
         v.x + 14.,
-        MESSAGE_TOP + 17.,
+        message_top() + 17.,
         17.,
         rgb(palette().accent),
     );
@@ -751,21 +765,9 @@ pub fn status(
     }
     let score = progress.score;
     let v = crate::viewport::visible();
-    draw_rectangle(
-        v.x,
-        STATUS_TOP,
-        v.w,
-        v.y + v.h - STATUS_TOP,
-        rgb(palette().bar),
-    );
-    draw_line(
-        v.x,
-        STATUS_TOP,
-        v.x + v.w,
-        STATUS_TOP,
-        1.,
-        rgb(palette().border),
-    );
+    let top = status_top();
+    draw_rectangle(v.x, top, v.w, v.bottom() - top, rgb(palette().bar));
+    draw_line(v.x, top, v.x + v.w, top, 1., rgb(palette().border));
     let cells = [
         (
             if score.is_some() { 0.32 } else { 0.44 },
@@ -792,13 +794,7 @@ pub fn status(
         let width = (v.w - 28.) * fraction;
         if !label.is_empty() {
             let size = 14. * ((width - 8.) / crate::art::text_width(&label, 14.).max(1.)).min(1.);
-            words(
-                &label,
-                x,
-                STATUS_TOP + 14.,
-                size.floor(),
-                rgb(palette().ink),
-            );
+            words(&label, x, top + 14., size.floor(), rgb(palette().ink));
         }
         x += width;
     }
@@ -837,7 +833,7 @@ mod tests {
         for (i, (tool, _)) in EXITS.iter().enumerate() {
             let rect = exit_rect(i);
             assert_eq!(stuck_tool(rect.center()), Some(*tool));
-            assert!(rect.y + rect.h <= STATUS_TOP);
+            assert!(rect.y + rect.h <= status_top());
             assert!(rect.x + rect.w <= crate::W);
         }
     }

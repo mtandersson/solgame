@@ -682,7 +682,7 @@ impl Catalog {
             );
         }
         if let Some(variant) = self.preview {
-            draw_rectangle(0., 0., 1000., 685., Color::new(0.03, 0.06, 0.05, 0.85));
+            crate::viewport::scrim(Color::new(0.03, 0.06, 0.05, 0.85));
             plate(
                 Rect::new(178., 143., 644., 407.),
                 14.,

@@ -96,13 +96,13 @@ pub fn show(board: Board<'_>, mut context: Context) {
     }
     SESSION.with(|help| {
         let help = help.borrow();
-        if !help.enabled() {
+        if !help.enabled() || !crate::view_options::current().status {
             return;
         }
         let visible = crate::viewport::visible();
         let strip = Rect::new(
             visible.x + 420.,
-            crate::chrome::STATUS_TOP + 1.,
+            crate::chrome::status_top() + 1.,
             visible.w - 557.,
             18.,
         );

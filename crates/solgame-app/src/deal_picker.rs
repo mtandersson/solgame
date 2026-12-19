@@ -127,13 +127,7 @@ impl Picker {
         Outcome::Waiting
     }
     pub fn draw(&self, title: &str, mouse: Vec2) {
-        draw_rectangle(
-            0.,
-            0.,
-            crate::W,
-            crate::H,
-            Color::new(0.03, 0.06, 0.04, 0.76),
-        );
+        crate::viewport::scrim(Color::new(0.03, 0.06, 0.04, 0.76));
         plate(
             Rect::new(210., 192., 580., 254.),
             12.,

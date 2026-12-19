@@ -202,3 +202,10 @@ settings. Restore defaults is also a preview until you accept it.
 The draw default applies on startup and to the next new classic Klondike
 deal. The catalog preselects it when opened from classic Klondike. Selecting
 a specific catalog entry or replaying a deal keeps that deal's rules.
+
+**Move safe cards to foundations** enables safe autoplay for the Klondike
+and FreeCell families. F7 overrides it for the session. Undo pauses it.
+Spider automatically collects completed runs. **Highlight legal drop targets**
+marks valid destinations while dragging in these three families. Golf and
+Pyramid use direct play and selection. Turning off abandonment confirmation
+skips the replacement prompt, while overwriting a manual save still asks.

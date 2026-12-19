@@ -71,7 +71,7 @@ impl Selection {
     pub fn request(&mut self, wins: &[Win]) -> Option<(Profile, u64)> {
         let deal = wins.get(self.index)?.deal;
         let profile = replay_profile(deal)?;
-        if self.armed.take() == Some(deal) {
+        if self.armed.take() == Some(deal) || !crate::appearance::confirm_abandon() {
             Some((profile, deal.seed))
         } else {
             self.armed = Some(deal);

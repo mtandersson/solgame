@@ -10,18 +10,18 @@ pub const BUTTON: Rect = crate::chrome::Tool::Look.rect();
 pub const CLOSE: Rect = Rect::new(712., 608., 104., 33.);
 pub const CANCEL: Rect = Rect::new(592., 608., 104., 33.);
 pub const RESTORE: Rect = Rect::new(183., 608., 172., 33.);
-pub const COUNT: usize = 12;
+pub const COUNT: usize = 14;
 fn segment(group: usize, i: usize) -> Rect {
-    let width = if group == 7 { 80. } else { 120. };
+    let width = if group == 9 { 80. } else { 120. };
     Rect::new(
         574. + width * i as f32,
-        if group == 7 { 497. } else { 557. },
+        if group == 9 { 497. } else { 557. },
         width - 3.,
         32.,
     )
 }
 pub fn segment_at(mouse: Vec2) -> Option<(usize, usize)> {
-    for (group, n) in [(7, 3), (8, 2)] {
+    for (group, n) in [(9, 3), (10, 2)] {
         for i in 0..n {
             if segment(group, i).contains(mouse) {
                 return Some((group, i));
@@ -32,10 +32,10 @@ pub fn segment_at(mouse: Vec2) -> Option<(usize, usize)> {
 }
 
 /// Reduced motion, abandonment confirmation and elapsed time.
-const ROWS: usize = 4;
+const ROWS: usize = 6;
 
 pub const fn row_rect(index: usize) -> Rect {
-    Rect::new(183., 477. + 31. * index as f32, 377., 26.)
+    Rect::new(183., 421. + 30. * index as f32, 377., 26.)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -64,13 +64,13 @@ pub fn route(
 }
 
 fn choice_rect(index: usize) -> Rect {
-    Rect::new(183. + 217. * index as f32, 201., 198., 261.)
+    Rect::new(183. + 217. * index as f32, 146., 198., 261.)
 }
 
 pub fn choice_at(mouse: Vec2) -> Option<usize> {
     for (i, r) in [RESTORE, CANCEL, CLOSE].into_iter().enumerate() {
         if r.contains(mouse) {
-            return Some(9 + i);
+            return Some(11 + i);
         }
     }
     (0..3)
@@ -88,12 +88,11 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
     plate(Rect::new(153., 94., 694., 555.), 5., rgb(palette().surface));
     plate(Rect::new(153., 94., 694., 34.), 5., rgb(palette().bar));
     words("Options", 169., 117., 16., rgb(palette().ink));
-    words("Appearance", 183., 160., 30., rgb(palette().ink));
     words(
-        "Preview changes here. OK saves them. Esc cancels.",
-        184.,
-        190.,
-        18.,
+        "Preview changes · OK saves · Esc cancels",
+        411.,
+        117.,
+        16.,
         rgb(palette().muted),
     );
     let faces = look.face.label();
@@ -168,6 +167,8 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
         ("Confirm before abandoning a deal", look.confirm_abandon, ""),
         ("Show elapsed time", look.show_timer, ""),
         ("Show the no-moves notice", look.show_stuck, ""),
+        ("Move safe cards to foundations", look.auto_move, ""),
+        ("Highlight legal drop targets", look.drop_hints, ""),
     ];
     for (i, (label, on, key)) in rows.into_iter().enumerate() {
         let r = row_rect(i);
@@ -225,13 +226,13 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
     }
     for (group, title, labels, selected) in [
         (
-            7,
+            9,
             "Window style",
             &["Light", "Classic", "Dark"][..],
             look.style as usize,
         ),
         (
-            8,
+            10,
             "Klondike · next deal",
             &["Draw 1", "Draw 3"][..],
             usize::from(look.draw == solgame_core::DrawProfile::Three),
@@ -274,7 +275,7 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
     .into_iter()
     .enumerate()
     {
-        if focus == 9 + i {
+        if focus == 11 + i {
             frame_focus(r);
         }
         plate(

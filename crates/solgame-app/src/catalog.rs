@@ -341,7 +341,7 @@ impl Catalog {
         if self.preview.is_some() || !self.matches.contains(&self.selected) {
             return None;
         }
-        if self.armed {
+        if self.armed || !crate::appearance::confirm_abandon() {
             Some(VARIANTS[self.selected])
         } else {
             self.armed = true;

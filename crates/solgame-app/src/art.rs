@@ -2,6 +2,8 @@
 use macroquad::prelude::*;
 use solgame_core::{Card, Suit};
 
+mod illustrated;
+
 pub fn rgb(n: u32) -> Color {
     Color::from_rgba((n >> 16) as u8, (n >> 8) as u8, n as u8, 255)
 }
@@ -124,13 +126,15 @@ pub enum FaceTheme {
     LargeIndex,
     /// White card, grey edge, black and red ink.
     Traditional,
+    Illustrated,
 }
 impl FaceTheme {
     pub fn next(self) -> Self {
         match self {
             Self::Classic => Self::LargeIndex,
             Self::LargeIndex => Self::Traditional,
-            Self::Traditional => Self::Classic,
+            Self::Traditional => Self::Illustrated,
+            Self::Illustrated => Self::Classic,
         }
     }
     /// (edge, paper) colours of the card plate.
@@ -139,6 +143,7 @@ impl FaceTheme {
             Self::Classic => (0x9b998d, 0xfffbef),
             Self::LargeIndex => (0x343b3c, 0xffffff),
             Self::Traditional => (0x8c8c8c, 0xffffff),
+            Self::Illustrated => (0x8c8c8c, 0xfefefe),
         }
     }
 }
@@ -355,8 +360,8 @@ const PIPS: [&[(u8, f32)]; 10] = [
 fn face_ink(suit: Suit, theme: FaceTheme) -> Color {
     let red = matches!(suit, Suit::Diamonds | Suit::Hearts);
     rgb(match (red, theme) {
-        (true, FaceTheme::Traditional) => 0xc0262d,
-        (false, FaceTheme::Traditional) => 0x1a1a1a,
+        (true, FaceTheme::Traditional | FaceTheme::Illustrated) => 0xc0262d,
+        (false, FaceTheme::Traditional | FaceTheme::Illustrated) => 0x1a1a1a,
         (true, FaceTheme::LargeIndex) => 0x89132b,
         (false, FaceTheme::LargeIndex) => 0x111820,
         (true, FaceTheme::Classic) => 0xa22d3d,
@@ -432,6 +437,9 @@ fn strong_upside_down(text: &str, x: f32, y: f32, size: f32, color: Color) {
 
 pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
     if r.w <= 0. || r.h <= 0. {
+        return;
+    }
+    if theme == FaceTheme::Illustrated && illustrated::draw(r, c) {
         return;
     }
     // Everything is laid out on a 96 x 134 reference card and scaled to `r`.
@@ -684,7 +692,7 @@ mod tests {
     fn themes_cycle_independently() {
         let mut face = FaceTheme::default();
         let mut back = BackTheme::default();
-        for _ in 0..3 {
+        for _ in 0..4 {
             face = face.next();
         }
         for _ in 0..6 {

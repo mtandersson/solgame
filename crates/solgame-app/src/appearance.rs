@@ -60,6 +60,7 @@ impl Appearance {
                 "face=classic" => result.face = FaceTheme::Classic,
                 "face=large-index" => result.face = FaceTheme::LargeIndex,
                 "face=traditional" => result.face = FaceTheme::Traditional,
+                "face=illustrated" => result.face = FaceTheme::Illustrated,
                 "back=lattice" => result.back = BackTheme::Lattice,
                 "back=beacon" => result.back = BackTheme::Beacon,
                 "back=blue-diagonal" => result.back = BackTheme::BlueDiagonal,
@@ -87,6 +88,7 @@ impl Appearance {
             FaceTheme::Classic => "classic",
             FaceTheme::LargeIndex => "large-index",
             FaceTheme::Traditional => "traditional",
+            FaceTheme::Illustrated => "illustrated",
         };
         let back = match self.back {
             BackTheme::Lattice => "lattice",
@@ -217,6 +219,11 @@ mod tests {
             ..Appearance::default()
         };
         assert_eq!(Appearance::parse(&all.encode()), all);
+        let illustrated = Appearance {
+            face: FaceTheme::Illustrated,
+            ..all
+        };
+        assert_eq!(Appearance::parse(&illustrated.encode()), illustrated);
         // Files from before these settings existed keep the old behaviour.
         let old = Appearance::parse("table=walnut\nmotion=full\n");
         assert!(old.confirm_abandon && !old.auto_move && !old.drop_hints);

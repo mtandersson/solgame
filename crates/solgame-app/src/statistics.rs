@@ -1,0 +1,232 @@
+use crate::{
+    art::{plate, rgb, text_width, words},
+    shortcut_button,
+};
+use macroquad::prelude::*;
+use solgame_app::history::{History, Summary, Variant, Win, WinStats};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+const RESET: Rect = Rect::new(386., 528., 160., 35.);
+const ALL: Rect = Rect::new(556., 528., 140., 35.);
+const ROWS: usize = 10;
+
+#[derive(Default)]
+pub struct Statistics {
+    selected: usize,
+    armed: Option<Option<Variant>>,
+    failed: bool,
+    pub dates: Vec<String>,
+}
+
+fn date(time: Option<SystemTime>) -> String {
+    let Some(elapsed) = time.and_then(|t| t.duration_since(UNIX_EPOCH).ok()) else {
+        return "—".into();
+    };
+    // Gregorian civil date from Unix days, using March-based 400-year eras.
+    let days = elapsed.as_secs() / 86400 + 719468;
+    let era = days / 146097;
+    let day = days % 146097;
+    let year = (day - day / 1460 + day / 36524 - day / 146096) / 365;
+    let ordinal = day - (365 * year + year / 4 - year / 100);
+    let m = (5 * ordinal + 2) / 153;
+    let d = ordinal - (153 * m + 2) / 5 + 1;
+    let month = if m < 10 { m + 3 } else { m - 9 };
+    let y = year + era * 400 + u64::from(month <= 2);
+    format!("{y:04}-{month:02}-{d:02}")
+}
+
+impl Statistics {
+    pub fn open(&mut self, variant: Variant) {
+        *self = Self {
+            selected: Variant::ALL
+                .iter()
+                .position(|v| *v == variant)
+                .unwrap_or_default(),
+            ..Self::default()
+        };
+    }
+    pub fn load(&mut self, history: &History) -> Result<Vec<Win>, String> {
+        let wins = history.all_wins().map_err(|e| e.to_string())?;
+        self.dates = wins
+            .iter()
+            .map(|w| date(history.win_date(w.attempt)))
+            .collect();
+        Ok(wins)
+    }
+    pub fn cancel(&mut self) -> bool {
+        self.armed.take().is_some()
+    }
+    fn start(&self) -> usize {
+        self.selected / ROWS * ROWS
+    }
+    pub fn input(&mut self, mouse: Vec2, click: bool, history: &History) -> bool {
+        let wheel = mouse_wheel().1;
+        let mut next = self.selected;
+        if is_key_pressed(KeyCode::Up) || wheel > 0. {
+            next = next.saturating_sub(1);
+        }
+        if is_key_pressed(KeyCode::Down) || wheel < 0. {
+            next += 1;
+        }
+        if is_key_pressed(KeyCode::PageUp) {
+            next = next.saturating_sub(ROWS);
+        }
+        if is_key_pressed(KeyCode::PageDown) {
+            next += ROWS;
+        }
+        if click {
+            if let Some(i) = (0..ROWS).find(|&i| row(i).contains(mouse)) {
+                next = self.start() + i;
+            }
+        }
+        if next != self.selected {
+            self.cancel();
+            self.selected = next.min(Variant::ALL.len() - 1);
+            self.failed = false;
+        }
+        let request = if click && RESET.contains(mouse) {
+            Some(Some(Variant::ALL[self.selected]))
+        } else if click && ALL.contains(mouse) {
+            Some(None)
+        } else {
+            None
+        };
+        if let Some(scope) = request {
+            if self.armed == Some(scope) {
+                self.cancel();
+                self.failed = history.reset(scope).is_err();
+                return true;
+            }
+            self.armed = Some(scope);
+            self.failed = false;
+        }
+        false
+    }
+    pub fn draw(&self, summary: &Result<Summary, String>, mouse: Vec2) {
+        let Ok(summary) = summary else {
+            words(
+                "Could not verify local history.",
+                80.,
+                230.,
+                22.,
+                rgb(0xfbf5e4),
+            );
+            return;
+        };
+        let gold = rgb(0xf0cd91);
+        cells(
+            209.,
+            [
+                "Game",
+                "Played",
+                "Won",
+                "Win %",
+                "Lost",
+                "Abandoned",
+                "Streak / best",
+                "Quickest",
+                "Fewest moves",
+                "Last win (UTC)",
+            ],
+            gold,
+        );
+        for (i, &game) in Variant::ALL
+            .iter()
+            .skip(self.start())
+            .take(ROWS)
+            .enumerate()
+        {
+            let r = row(i);
+            if self.selected == self.start() + i {
+                plate(r, 4., rgb(0x426c5c));
+            }
+            stats(
+                r.y + 18.,
+                game.title(),
+                summary.for_variant(game),
+                rgb(0xfbf5e4),
+            );
+        }
+        stats(503., "All games", summary.total, gold);
+        shortcut_button(
+            RESET,
+            if matches!(self.armed, Some(Some(_))) {
+                "Confirm reset"
+            } else {
+                "Reset selected"
+            },
+            17.,
+            mouse,
+        );
+        shortcut_button(
+            ALL,
+            if self.armed == Some(None) {
+                "Confirm all"
+            } else {
+                "Reset all"
+            },
+            17.,
+            mouse,
+        );
+        let hint = if self.failed {
+            "Reset failed. Check local files.".to_owned()
+        } else if let Some(scope) = self.armed {
+            format!(
+                "Reset {}? Esc cancels.",
+                scope.map_or("all games", Variant::title)
+            )
+        } else {
+            format!(
+                "↑ ↓ or scroll · Game {} of {}",
+                self.selected + 1,
+                Variant::ALL.len()
+            )
+        };
+        words(&hint, 62., 551., 16., rgb(0xc3d4c2));
+    }
+}
+fn row(i: usize) -> Rect {
+    Rect::new(56., 218. + i as f32 * 25., 890., 24.)
+}
+fn cells(y: f32, labels: [&str; 10], color: Color) {
+    let mut x = 62.;
+    for (text, width) in labels
+        .into_iter()
+        .zip([171., 58., 48., 66., 47., 92., 98., 87., 103., 111.])
+    {
+        let size = (16. * ((width - 6.) / text_width(text, 16.).max(1.)).min(1.)).floor();
+        words(text, x, y, size, color);
+        x += width;
+    }
+}
+fn stats(y: f32, name: &str, r: WinStats, color: Color) {
+    let quickest = r.quickest_ms.map_or("—".into(), |ms| {
+        format!("{}:{:02}.{:03}", ms / 60000, ms / 1000 % 60, ms % 1000)
+    });
+    cells(
+        y,
+        [
+            name,
+            &r.played().to_string(),
+            &r.wins.to_string(),
+            &r.percent(),
+            &r.lost.to_string(),
+            &r.abandoned.to_string(),
+            &format!("{} / {}", r.current_streak, r.best_streak),
+            &quickest,
+            &r.fewest_moves.map_or("—".into(), |v| v.to_string()),
+            &date(r.last_win),
+        ],
+        color,
+    );
+}
+#[test]
+fn utc_dates_and_layout() {
+    assert_eq!(date(Some(UNIX_EPOCH)), "1970-01-01");
+    assert_eq!(
+        date(Some(UNIX_EPOCH + std::time::Duration::from_secs(951782400))),
+        "2000-02-29"
+    );
+    assert!(row(ROWS - 1).y + row(ROWS - 1).h < 490.);
+    assert!(!RESET.overlaps(&ALL));
+}

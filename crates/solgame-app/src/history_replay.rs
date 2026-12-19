@@ -12,7 +12,7 @@ pub fn row(index: usize) -> Rect {
 }
 
 pub fn row_at(wins: &[Win], mouse: Vec2) -> Option<usize> {
-    (0..wins.len()).find(|&index| row(index).contains(mouse))
+    (0..wins.len().min(PAGE)).find(|&index| row(index).contains(mouse))
 }
 
 pub fn replay_profile(deal: Deal) -> Option<Profile> {
@@ -125,4 +125,30 @@ mod tests {
         assert!(!selected.armed());
         assert_eq!(selected.request(&[]), None);
     }
+}
+
+pub const PAGE: usize = 8;
+impl Selection {
+    pub fn start(&self) -> usize {
+        self.index / PAGE * PAGE
+    }
+    pub fn page(&mut self, len: usize, forward: bool) {
+        self.select(if forward {
+            (self.index + PAGE).min(len.saturating_sub(1))
+        } else {
+            self.index.saturating_sub(PAGE)
+        });
+    }
+}
+
+#[test]
+fn page_navigation_reaches_every_win() {
+    let mut selection = Selection::default();
+    selection.page(19, true);
+    assert_eq!(selection.start(), 8);
+    selection.page(19, true);
+    selection.page(19, true);
+    assert_eq!(selection.index(), 18);
+    selection.page(19, false);
+    assert_eq!(selection.start(), 8);
 }

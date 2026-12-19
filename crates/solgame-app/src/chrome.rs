@@ -61,7 +61,7 @@ impl Tool {
             Self::Finish => "Finish",
             Self::Auto => "Auto",
             Self::Draw => "Draw",
-            Self::History => "History",
+            Self::History => "Stats",
             Self::Look => "Look",
             Self::Save => "Save",
             Self::Resume => "Continue",

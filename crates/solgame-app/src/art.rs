@@ -387,6 +387,26 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
     }
 }
 
+/// Board-pass card drawing: reports the card to the shared glide queue and
+/// skips it here when it is gliding (it is drawn on top by `draw_flights`).
+pub fn board_face(r: Rect, c: Card, theme: FaceTheme) {
+    if !crate::card_flight::with(|f| f.observe(c, r, false)) {
+        face_themed(r, c, theme);
+    }
+}
+
+pub fn board_band(r: Rect, c: Card, theme: FaceTheme) {
+    if !crate::card_flight::with(|f| f.observe(c, r, true)) {
+        face_band(r, c, theme);
+    }
+}
+
+pub fn draw_flights(theme: FaceTheme) {
+    for (card, rect) in crate::card_flight::with(|f| f.finish()) {
+        face_themed(rect, card, theme);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

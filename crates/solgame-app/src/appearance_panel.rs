@@ -6,6 +6,7 @@ use macroquad::prelude::*;
 use solgame_core::{Card, Rank, Suit};
 
 pub const BUTTON: Rect = Rect::new(582., 5., 136., 19.);
+pub const MOTION: Rect = Rect::new(183., 484., 300., 28.);
 pub const CLOSE: Rect = Rect::new(704., 526., 106., 36.);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -38,7 +39,9 @@ fn choice_rect(index: usize) -> Rect {
 }
 
 pub fn choice_at(mouse: Vec2) -> Option<usize> {
-    (0..3).find(|&index| choice_rect(index).contains(mouse))
+    (0..3)
+        .find(|&index| choice_rect(index).contains(mouse))
+        .or_else(|| MOTION.contains(mouse).then_some(3))
 }
 
 pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32) {
@@ -114,6 +117,33 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
             rgb(0xf0cd91),
         );
     }
+    if focus == 3 {
+        plate(
+            Rect::new(MOTION.x - 2., MOTION.y - 2., MOTION.w + 4., MOTION.h + 4.),
+            8.,
+            rgb(0xf0cd91),
+        );
+    }
+    plate(
+        MOTION,
+        6.,
+        rgb(if MOTION.contains(mouse) {
+            0x426c5c
+        } else {
+            0x224b3f
+        }),
+    );
+    centered(
+        if look.reduced_motion {
+            "Reduced motion: on · M"
+        } else {
+            "Reduced motion: off · M"
+        },
+        MOTION.x + MOTION.w / 2.,
+        MOTION.y + 20.,
+        18.,
+        rgb(0xfbf5e4),
+    );
     words(
         "Tab / arrows: choose     Enter: change",
         184.,
@@ -171,6 +201,9 @@ mod tests {
             let rect = choice_rect(index);
             assert_eq!(choice_at(vec2(rect.x + 2., rect.y + 2.)), Some(index));
             assert!(!rect.overlaps(&CLOSE));
+            assert!(!rect.overlaps(&MOTION));
         }
+        assert!(!MOTION.overlaps(&CLOSE));
+        assert_eq!(choice_at(vec2(MOTION.x + 2., MOTION.y + 2.)), Some(3));
     }
 }

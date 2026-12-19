@@ -1,6 +1,7 @@
 mod appearance;
 mod appearance_panel;
 mod art;
+mod card_flight;
 mod catalog;
 mod deal_motion;
 mod foundation_motion;
@@ -16,8 +17,8 @@ mod viewport;
 use appearance::Appearance;
 use appearance_panel::Panel;
 use art::{
-    card_back_themed, centered, face_band, face_themed, frame, pip, plate, rgb, words, BackTheme,
-    FaceTheme,
+    board_band, board_face, card_back_themed, centered, draw_flights, face_band, face_themed,
+    frame, pip, plate, rgb, words, BackTheme, FaceTheme,
 };
 use catalog::{Catalog, CatalogAction};
 use deal_motion::{DealMotion, DealPointer};
@@ -148,7 +149,8 @@ fn cycle_appearance(look: &mut Appearance, index: usize) {
     match index {
         0 => look.table = look.table.next(),
         1 => look.face = look.face.next(),
-        _ => look.back = look.back.next(),
+        2 => look.back = look.back.next(),
+        _ => look.reduced_motion = !look.reduced_motion,
     }
     if let Err(error) = look.save() {
         eprintln!("Could not save appearance: {error}");
@@ -185,15 +187,19 @@ fn tableau_card(
     rect: Rect,
     next: Option<&Rect>,
     look: Appearance,
+    track: bool,
 ) {
     if !face_up {
         card_back_themed(rect, look.back);
     } else if let Some(next) = next {
-        face_band(
-            Rect::new(rect.x, rect.y, rect.w, next.y - rect.y),
-            card,
-            look.face,
-        );
+        let band = Rect::new(rect.x, rect.y, rect.w, next.y - rect.y);
+        if track {
+            board_band(band, card, look.face);
+        } else {
+            face_band(band, card, look.face);
+        }
+    } else if track {
+        board_face(rect, card, look.face);
     } else {
         face_themed(rect, card, look.face);
     }
@@ -319,7 +325,7 @@ fn render_free(
             _ => None,
         };
         if let Some(card) = value {
-            face_themed(r, card, look.face);
+            board_face(r, card, look.face);
         } else {
             empty(r, None);
             if let Zone::Foundation(suit) = zone {
@@ -344,7 +350,7 @@ fn render_free(
         for (i, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
             let rect = motion.project(col, rect);
             let next = rects.get(i + 1).map(|&r| motion.project(col, r));
-            tableau_card(card, true, rect, next.as_ref(), look);
+            tableau_card(card, true, rect, next.as_ref(), look, true);
             free_outline(table, FreeSpot(zone, i), rect, keys);
         }
     }
@@ -498,6 +504,7 @@ fn render_spider(
                 rect,
                 next.as_ref(),
                 look,
+                false,
             );
             spider_outline(table, SpiderSpot(zone, i), rect, keys);
         }
@@ -639,7 +646,7 @@ fn render(
                 }
                 let cards = table.game.waste();
                 for (i, &card) in cards[cards.len() - count..].iter().enumerate() {
-                    face_themed(waste_rect(&table.game, i), card, look.face);
+                    board_face(waste_rect(&table.game, i), card, look.face);
                 }
                 centered(
                     "WASTE",
@@ -653,7 +660,7 @@ fn render(
                 let cards = table.game.foundation(suit);
                 let index = Suit::ALL.iter().position(|v| *v == suit).unwrap();
                 if let Some(&c) = cards.iter().rev().nth(victory.departed(index)) {
-                    face_themed(r, c, look.face);
+                    board_face(r, c, look.face);
                 } else {
                     empty(r, None);
                     pip(suit, r.x + CW / 2., r.y + CH / 2., 15., rgb(0x6a9080));
@@ -685,7 +692,7 @@ fn render(
             for (i, (&v, &r)) in cards.iter().zip(&rects).enumerate() {
                 let r = motion.project(c, r);
                 let next = rects.get(i + 1).map(|&r| motion.project(c, r));
-                tableau_card(v.card, v.face_up, r, next.as_ref(), look);
+                tableau_card(v.card, v.face_up, r, next.as_ref(), look, true);
                 outline(table, Spot::Column(c, i), r, keys);
             }
         }
@@ -1301,12 +1308,14 @@ async fn main() {
     let mut switching = false;
     let mut catalog = None::<Catalog>;
     let mut free_down = None::<(FreeSpot, Vec2)>;
-    let reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
+    let cli_reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
+    let mut reduced_motion = cli_reduced_motion;
     let mut victory = Victory::default();
     let mut deal_motion = DealMotion::default();
     let mut foundation_motion = FoundationMotion::default();
     let mut deal_pointer = DealPointer::default();
     deal_motion.begin(reduced_motion);
+    card_flight::with(|f| f.reset());
     let mut keys = false;
     let history = History::for_user();
     let checkpoint_store = Store::for_user();
@@ -1323,6 +1332,7 @@ async fn main() {
     let mut next_auto = 0.;
     let mut down: Option<(Spot, Vec2)> = None;
     loop {
+        reduced_motion = cli_reduced_motion || look.reduced_motion;
         let viewport = Viewport::new(vec2(screen_width(), screen_height()), vec2(W, H));
         set_camera(&viewport.camera());
         let (mx, my) = mouse_position();
@@ -1374,13 +1384,13 @@ async fn main() {
             if panel == Some(Panel::Appearance) && next_panel == panel {
                 let pressed = is_key_pressed;
                 use KeyCode::*;
-                if let Some(index) = [F2, F3, F4].into_iter().position(pressed) {
+                if let Some(index) = [F2, F3, F4, M].into_iter().position(pressed) {
                     appearance_focus = index;
                     cycle_appearance(&mut look, index);
                 } else if pressed(Tab) || pressed(Left) || pressed(Right) {
                     let backward = pressed(Left)
                         || (pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift)));
-                    appearance_focus = (appearance_focus + if backward { 2 } else { 1 }) % 3;
+                    appearance_focus = (appearance_focus + if backward { 3 } else { 1 }) % 4;
                 } else if pressed(Enter) || pressed(Space) {
                     cycle_appearance(&mut look, appearance_focus);
                 } else if let Some(index) = left_pressed
@@ -1589,6 +1599,7 @@ async fn main() {
                     replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, variant);
                     foundation_motion.clear();
                     deal_motion.begin(reduced_motion || variant == CatalogVariant::Pyramid);
+                    card_flight::with(|f| f.reset());
                     confirm = None;
                     victory = Victory::default();
                     history_save_failed = false;
@@ -1838,6 +1849,7 @@ async fn main() {
                 history_save_failed = false;
                 switching = false;
                 deal_motion.begin(reduced_motion);
+                card_flight::with(|f| f.reset());
                 next_frame().await;
                 continue;
             }
@@ -1909,6 +1921,7 @@ async fn main() {
                 if free_command(free, action, &mut confirm) {
                     history_save_failed = false;
                     deal_motion.begin(reduced_motion);
+                    card_flight::with(|f| f.reset());
                 }
                 free_down = None;
             } else if left_pressed {
@@ -1920,6 +1933,7 @@ async fn main() {
                     if free_command(free, *action, &mut confirm) {
                         history_save_failed = false;
                         deal_motion.begin(reduced_motion);
+                        card_flight::with(|f| f.reset());
                     }
                 } else if confirm.is_none() {
                     free_down = free_hit(free, mouse).map(|spot| (spot, mouse));
@@ -1958,7 +1972,10 @@ async fn main() {
                 history_save_failed = !save_win(&history, win);
                 unrecorded_win |= history_save_failed;
             }
+            let gliding = !(reduced_motion || deal_motion.active());
+            card_flight::with(|f| f.begin(get_time(), gliding));
             render_free(free, keys, confirm, false, look, deal_motion);
+            draw_flights(look.face);
             if history_save_failed && free.game.is_won() {
                 checkpoint_message(
                     "You won! Could not save local history. Your deal is unchanged.",
@@ -1997,6 +2014,7 @@ async fn main() {
                 if spider_command(spider, action, &mut confirm) {
                     history_save_failed = false;
                     deal_motion.begin(reduced_motion);
+                    card_flight::with(|f| f.reset());
                 }
                 spider_down = None;
             } else if left_pressed {
@@ -2008,6 +2026,7 @@ async fn main() {
                     if spider_command(spider, *action, &mut confirm) {
                         history_save_failed = false;
                         deal_motion.begin(reduced_motion);
+                        card_flight::with(|f| f.reset());
                     }
                 } else if confirm.is_none() {
                     spider_down = spider_hit(spider, mouse).map(|spot| (spot, mouse));
@@ -2103,6 +2122,7 @@ async fn main() {
                 &mut confirm,
             ) {
                 deal_motion.begin(reduced_motion);
+                card_flight::with(|f| f.reset());
                 suppress_foundation_motion = true;
             }
             keyboard_handled = true;
@@ -2134,6 +2154,7 @@ async fn main() {
                 {
                     if command(&mut table, *a, &mut confirm) {
                         deal_motion.begin(reduced_motion);
+                        card_flight::with(|f| f.reset());
                         suppress_foundation_motion = true;
                     }
                     suppress_foundation_motion |= *a == Action::Undo;
@@ -2183,7 +2204,10 @@ async fn main() {
             unrecorded_win |= history_save_failed;
         }
         victory.update(table.game.is_won(), reduced_motion, skip, get_frame_time());
+        let gliding = !(reduced_motion || victory.active() || deal_motion.active());
+        card_flight::with(|f| f.begin(get_time(), gliding));
         render(&table, keys, confirm, mouse, look, &victory, deal_motion);
+        draw_flights(look.face);
         if suppress_foundation_motion || reduced_motion || victory.active() {
             foundation_motion.clear();
         } else {

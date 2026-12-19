@@ -84,6 +84,7 @@ pub fn klondike(draw: u8) -> Arc<GameSpec> {
         rules_revision: 1,
         shuffle_revision: 1,
         decks: 1,
+        run_suits: None,
         zones,
         deal: vec![
             DealStep::Staircase(ZoneRole::Tableau),
@@ -103,6 +104,8 @@ pub fn klondike(draw: u8) -> Arc<GameSpec> {
             draw,
             redeals: Redeals::Unlimited,
         }),
+        deal_row: None,
+        collect: None,
         flip_exposed: true,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };

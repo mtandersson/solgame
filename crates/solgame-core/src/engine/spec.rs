@@ -192,14 +192,34 @@ pub struct StockPolicy {
     pub redeals: Redeals,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DealStep {
     /// Zone `i` of the role gets `i + 1` cards, dealt row by row, last one face up.
     Staircase(ZoneRole),
+    /// Row by row, zone `i` of the role gets `heights[i]` cards; its last card is face up.
+    Heights { role: ZoneRole, heights: Vec<u8> },
     /// Deck order, one card at a time to each zone of the role in turn, until the deck is empty.
     RoundRobin { role: ZoneRole, face_up: bool },
     /// All remaining cards, in deck order, to the first zone of the role.
     Rest { role: ZoneRole, face_up: bool },
+}
+
+/// Deal one stock card face up onto every zone of a role (Spider).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DealRowRule {
+    pub to: ZoneRole,
+    /// Refuse the deal while any target zone is empty.
+    pub require_no_empty: bool,
+}
+
+/// Move a finished run (`len` cards, each `link`-ed on the one below, all face up)
+/// from the top of a zone of role `from` to the first empty zone of role `to`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CollectRule {
+    pub from: ZoneRole,
+    pub to: ZoneRole,
+    pub len: u8,
+    pub link: Link,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -217,10 +237,14 @@ pub struct GameSpec {
     /// Bumped whenever the shuffle changes.
     pub shuffle_revision: u8,
     pub decks: u8,
+    /// Replaces the standard four-suit deck: one A-to-K run per entry, in order.
+    pub run_suits: Option<Vec<Suit>>,
     pub zones: Vec<ZoneSpec>,
     pub deal: Vec<DealStep>,
     pub rules: Vec<MoveRule>,
     pub stock: Option<StockPolicy>,
+    pub deal_row: Option<DealRowRule>,
+    pub collect: Option<CollectRule>,
     /// Turn a face-down card face up when a move exposes it.
     pub flip_exposed: bool,
     pub win: WinRule,
@@ -287,9 +311,13 @@ impl GameSpec {
                 return err("a stock policy needs a stock zone and a waste zone");
             }
         }
+        if self.deal_row.is_some() && self.first_of(ZoneRole::Stock).is_none() {
+            return err("a deal-row rule needs a stock zone");
+        }
         for step in &self.deal {
             let role = match step {
                 DealStep::Staircase(r)
+                | DealStep::Heights { role: r, .. }
                 | DealStep::RoundRobin { role: r, .. }
                 | DealStep::Rest { role: r, .. } => *r,
             };

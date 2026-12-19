@@ -36,6 +36,7 @@ impl Variant {
                 | Profile::LanternWalk
                 | Profile::ThreeKeys
                 | Profile::SilverSpire
+                | Profile::CrownRelay
                 | Profile::CopperGate,
             ) => &[
                 ("D", "Draw from the stock"),

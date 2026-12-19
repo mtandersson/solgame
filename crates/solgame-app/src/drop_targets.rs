@@ -21,7 +21,7 @@ fn klondike_targets(table: &Table, source: Source) -> Vec<Spot> {
     };
     let game = &table.game;
     let mut targets = Vec::new();
-    for i in 0..solgame_core::Game::COLUMN_COUNT {
+    for i in 0..solgame_app::klondike_game::KlondikeGame::COLUMN_COUNT {
         if game.can_apply(Move::Transfer {
             from,
             to: Destination::Tableau(i),

@@ -124,9 +124,10 @@ impl GenericBoard {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::klondike_game::KlondikeGame as Game;
     use macroquad::prelude::vec2;
     use solgame_core::engine::{registry, Action, Game as _};
-    use solgame_core::{DrawProfile, Game, Move, Suit};
+    use solgame_core::{DrawProfile, Move, Suit};
 
     fn generic(id: &str, seed: u64) -> RuleGame {
         registry::lookup_str(id).unwrap().start(seed).unwrap()

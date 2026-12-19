@@ -41,11 +41,12 @@ use macroquad::prelude::*;
 #[cfg(test)]
 use solgame_app::history::Variant;
 use solgame_app::history::{AttemptId, History, Summary, Win};
+use solgame_app::klondike_game::KlondikeGame as Game;
 use solgame_app::pyramid_board::{self, PyramidTable, Spot as PyramidSpot};
 use solgame_app::resume::{Profile as CheckpointProfile, Resumed, Store};
 use solgame_app::session::{dispatch, Command as SessionCommand};
 use solgame_app::table::{Spot, Table};
-use solgame_core::{DrawProfile, Game, KlondikeLayout, Move, Suit};
+use solgame_core::{DrawProfile, KlondikeLayout, Move, Suit};
 use spider_table::{SpiderTable, Spot as SpiderSpot};
 use variant::Variant as CatalogVariant;
 use victory::{FreeVictory, Victory};
@@ -1824,14 +1825,22 @@ impl PreparedCheckpoint {
         history: &std::io::Result<History>,
         unrecorded_win: bool,
     ) -> Result<Self, String> {
-        let (checkpoint, restored) = store
-            .load()
+        let saved = store
+            .load_any()
             .map_err(|e| e.to_string())?
             .ok_or("No local checkpoint found")?;
         if unrecorded_win {
             return Err("A win could not be recorded this session".into());
         }
         let history = history.as_ref().map_err(ToString::to_string)?;
+        let (checkpoint, restored) = match saved {
+            solgame_app::resume::Saved::Generic(save) => {
+                return Table::from_save(save, history)
+                    .map(Self::Klondike)
+                    .map_err(|e| e.to_string());
+            }
+            solgame_app::resume::Saved::Legacy(checkpoint, restored) => (checkpoint, *restored),
+        };
         if history
             .get(checkpoint.attempt)
             .map_err(|e| e.to_string())?
@@ -1840,8 +1849,8 @@ impl PreparedCheckpoint {
             return Err("This saved attempt already won; start a fresh deal".into());
         }
         match restored {
-            Resumed::Klondike(game) => {
-                Table::from_checkpoint(checkpoint, game, history).map(Self::Klondike)
+            Resumed::Klondike(_) => {
+                return Err("Klondike saves resume through the shared engine".into());
             }
             Resumed::FreeCell(game) => {
                 FreeTable::from_checkpoint(checkpoint, game).map(Self::FreeCell)
@@ -2302,7 +2311,7 @@ fn history_replay_launches_exact_historical_profile_seed_and_fresh_attempt() {
     use solgame_app::history::{Attempt, Deal, Variant};
     let mut table = Table::with_draw_profile(42, DrawProfile::Three);
     table.draw();
-    let previous = table.checkpoint().unwrap();
+    let previous = table.save().unwrap();
     let original = Attempt::start(Deal {
         variant: Variant::GolfNonWrapping,
         shuffle_version: CheckpointProfile::GolfNonWrapping.shuffle_version(),
@@ -2331,7 +2340,10 @@ fn history_replay_launches_exact_historical_profile_seed_and_fresh_attempt() {
     assert_eq!(checkpoint.profile, CheckpointProfile::GolfNonWrapping);
     assert_eq!(checkpoint.seed, original.deal.seed);
     assert_ne!(checkpoint.attempt, original.attempt);
-    assert_ne!(checkpoint.attempt, previous.attempt);
+    assert_ne!(
+        checkpoint.attempt,
+        solgame_app::history::AttemptId::from_bytes(&previous.attempt).unwrap()
+    );
     assert!(checkpoint.actions.is_empty());
     assert_eq!(original.moves, 51);
 }
@@ -2395,7 +2407,7 @@ fn two_suit_history_replay_starts_fresh_attempt_and_abandons_only_the_old_one() 
 fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
     let mut table = Table::with_draw_profile(u64::MAX, DrawProfile::Three);
     table.draw();
-    let original = table.checkpoint().unwrap();
+    let original = table.save().unwrap();
     let mut free = None;
     let mut spider = None;
     let mut pyramid = None;
@@ -2441,7 +2453,7 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
     );
     assert_eq!(table.game.seed(), 3);
     assert_eq!(table.game.draw_profile(), DrawProfile::Three);
-    let new_attempt = table.checkpoint().unwrap();
+    let new_attempt = table.save().unwrap();
     assert_ne!(original.attempt, new_attempt.attempt);
     assert_eq!(original.actions.len(), 1);
     assert!(new_attempt.actions.is_empty());
@@ -2981,6 +2993,15 @@ async fn main() {
                         let store = checkpoint_store.as_ref().map_err(ToString::to_string)?;
                         match request {
                             CheckpointCommand::Save => {
+                                if golf.is_none()
+                                    && pyramid.is_none()
+                                    && spider.is_none()
+                                    && free.is_none()
+                                {
+                                    let save = table.save().map_err(|e| e.to_string())?;
+                                    store.save_generic(&save).map_err(|e| e.to_string())?;
+                                    return Ok(());
+                                }
                                 let checkpoint = if let Some(active) = &golf {
                                     active.checkpoint()
                                 } else if let Some(active) = &pyramid {
@@ -2990,7 +3011,7 @@ async fn main() {
                                 } else if let Some(active) = &free {
                                     active.checkpoint()
                                 } else {
-                                    table.checkpoint()
+                                    unreachable!("handled above")
                                 }
                                 .map_err(|e| e.to_string())?;
                                 store.save(&checkpoint).map_err(|e| e.to_string())?;
@@ -4609,7 +4630,7 @@ mod shortcut_tests {
         use solgame_core::spider::Action as SpiderAction;
         let mut table = Table::with_draw_profile(42, DrawProfile::Three);
         table.draw();
-        let klondike = table.checkpoint()?;
+        let klondike = table.save()?;
         let root =
             std::env::temp_dir().join(format!("solgame-two-suit-router-{:?}", klondike.attempt));
         let path = root.join("checkpoint");
@@ -4650,13 +4671,13 @@ mod shortcut_tests {
                 solgame_app::resume::Action::Spider(SpiderAction::DealRow),
             ]
         );
-        store.save(&klondike)?;
+        store.save_generic(&klondike)?;
         store.save(&checkpoint)?;
 
         let mut pending = None;
         assert!(!accept_checkpoint(&mut pending, CheckpointCommand::Resume));
         assert!(spider.is_none());
-        assert_eq!(table.checkpoint()?.attempt, klondike.attempt);
+        assert_eq!(table.save()?.attempt, klondike.attempt);
         assert!(accept_checkpoint(&mut pending, CheckpointCommand::Resume));
         PreparedCheckpoint::load(&store, &history, false)
             .unwrap()
@@ -4688,7 +4709,7 @@ mod shortcut_tests {
         corrupt.pop();
         std::fs::write(&path, &corrupt)?;
         assert!(PreparedCheckpoint::load(&store, &history, false).is_err());
-        assert!(store.save(&klondike).is_err());
+        assert!(store.save_generic(&klondike).is_err());
         assert_eq!(std::fs::read(&path)?, corrupt);
         assert_eq!(active.checkpoint()?.attempt, checkpoint.attempt);
         std::fs::remove_file(path)?;
@@ -4700,7 +4721,7 @@ mod shortcut_tests {
     ) -> std::io::Result<()> {
         let mut table = Table::with_draw_profile(42, DrawProfile::Three);
         table.draw();
-        let klondike = table.checkpoint()?;
+        let klondike = table.save()?;
         let root = std::env::temp_dir().join(format!(
             "solgame-golf-router-{}-{:?}",
             std::process::id(),
@@ -4723,13 +4744,13 @@ mod shortcut_tests {
         original.undo();
         let checkpoint = original.checkpoint()?;
         assert_eq!(checkpoint.actions.len(), 1);
-        store.save(&klondike)?;
+        store.save_generic(&klondike)?;
         store.save(&checkpoint)?;
 
         let mut pending = None;
         assert!(!accept_checkpoint(&mut pending, CheckpointCommand::Resume));
         assert!(golf.is_none());
-        assert_eq!(table.checkpoint()?.attempt, klondike.attempt);
+        assert_eq!(table.save()?.attempt, klondike.attempt);
         assert!(accept_checkpoint(&mut pending, CheckpointCommand::Resume));
         PreparedCheckpoint::load(&store, &history, false)
             .unwrap()
@@ -4746,14 +4767,14 @@ mod shortcut_tests {
         corrupt.pop();
         std::fs::write(&path, &corrupt)?;
         assert!(PreparedCheckpoint::load(&store, &history, false).is_err());
-        assert!(store.save(&klondike).is_err());
+        assert!(store.save_generic(&klondike).is_err());
         assert_eq!(std::fs::read(&path)?, corrupt);
         assert_eq!(
             golf.as_ref().unwrap().checkpoint()?.attempt,
             checkpoint.attempt
         );
         std::fs::remove_file(&path)?; // Only the test's own corrupted fixture.
-        store.save(&klondike)?;
+        store.save_generic(&klondike)?;
         assert!(!accept_checkpoint(&mut pending, CheckpointCommand::Resume));
         assert!(golf.is_some());
         assert!(accept_checkpoint(&mut pending, CheckpointCommand::Resume));
@@ -4764,7 +4785,7 @@ mod shortcut_tests {
         assert_eq!(table.game.seed(), 42);
         assert_eq!(table.game.draw_profile(), DrawProfile::Three);
         assert_eq!(table.game.waste().len(), 3);
-        assert_eq!(table.checkpoint()?.attempt, klondike.attempt);
+        assert_eq!(table.save()?.attempt, klondike.attempt);
         std::fs::remove_file(path)?;
         std::fs::remove_dir(root)
     }
@@ -5203,7 +5224,7 @@ fn help_key_and_menu_share_modal_transition_and_leave_deal_intact() {
     let mut table = Table::new(33);
     table.draw();
     let snapshot = table.game.clone();
-    let checkpoint = table.checkpoint().unwrap();
+    let checkpoint = table.save().unwrap();
     let keyboard = shortcut(true, false, Vec2::ZERO, HELP_RECT);
     let menu = shortcut(false, true, HELP_RECT.center(), HELP_RECT);
     assert!(keyboard && menu);
@@ -5221,7 +5242,7 @@ fn help_key_and_menu_share_modal_transition_and_leave_deal_intact() {
         table.set_clock_paused(help_clock_transition(entered, exited).unwrap());
     }
     assert_eq!(table.game, snapshot);
-    let after = table.checkpoint().unwrap();
+    let after = table.save().unwrap();
     assert_eq!(after.attempt, checkpoint.attempt);
     assert_eq!(after.actions, checkpoint.actions);
 }

@@ -593,3 +593,26 @@ pub fn redwood_trail() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const NORTH_WIND: &str = "north-wind";
+pub fn north_wind() -> Arc<GameSpec> {
+    build_table(
+        NORTH_WIND,
+        "North Wind",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            cells: 4,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [6, 5, 4, 3, 2, 1, 1, 2, 3, 4],
+            visible: 3,
+            draw: 2,
+            redeals: 1,
+            reverse: true,
+        },
+    )
+}

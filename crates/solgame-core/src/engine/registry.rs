@@ -6,11 +6,12 @@ use std::sync::{Arc, LazyLock};
 use super::{
     forty_thieves::{
         copper_gate, crown_relay, forty_thieves, glass_arcade, harbor_lights, high_meadow,
-        kingfisher, lantern_walk, mirror_hall, moon_ladder, painted_steps, pocket_parade,
-        redwood_trail, silk_road, silver_spire, snow_bridge, switchback, three_keys, tidal_ring,
-        COPPER_GATE, CROWN_RELAY, FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW,
-        KINGFISHER, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, PAINTED_STEPS, POCKET_PARADE,
-        REDWOOD_TRAIL, SILK_ROAD, SILVER_SPIRE, SNOW_BRIDGE, SWITCHBACK, THREE_KEYS, TIDAL_RING,
+        kingfisher, lantern_walk, mirror_hall, moon_ladder, north_wind, painted_steps,
+        pocket_parade, redwood_trail, silk_road, silver_spire, snow_bridge, switchback, three_keys,
+        tidal_ring, COPPER_GATE, CROWN_RELAY, FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS,
+        HIGH_MEADOW, KINGFISHER, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS,
+        POCKET_PARADE, REDWOOD_TRAIL, SILK_ROAD, SILVER_SPIRE, SNOW_BRIDGE, SWITCHBACK, THREE_KEYS,
+        TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -107,7 +108,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 37] = [
+const DEFINITIONS: [Definition; 38] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -574,6 +575,30 @@ const DEFINITIONS: [Definition; 37] = [
             },
             difficulty: Difficulty::Hard,
             tags: &["two decks", "alternating", "kings", "one pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: NORTH_WIND,
+        factory: north_wind,
+        metadata: Metadata {
+            name: "North Wind",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build up by alternating colour. Move single cards.",
+                layout: "4 holding cells. Deal across ten columns (6, 5, 4, 3, 2, 1, 1, 2, 3, 4 cards). Expose up to 3 per column.",
+                stock: "Draw 2 at a time from 21 cards. One redeal.",
+                tip: "Move a covered King into view before committing the last holding cell.",
+                objective: "Build four suited foundations from King down to Ace.",
+                moves: &[
+                    "Build up by alternating colour.",
+                    "Move single cards. Any card can lead into a space.",
+                    "Park a column or waste card in a free cell. Draw 2 at a time from 21 cards. One redeal.",
+                    "Build foundations by suit from King down to Ace.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "by alternating colour", "single card", "draw 2"],
             navigation: Navigation::Piles,
         },
     },
@@ -1088,6 +1113,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "north-wind",
                 "redwood-trail",
                 "crown-relay",
                 "silver-spire",
@@ -1154,6 +1180,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            north_wind(),
             redwood_trail(),
             crown_relay(),
             silver_spire(),

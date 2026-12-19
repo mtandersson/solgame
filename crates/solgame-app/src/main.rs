@@ -2174,6 +2174,7 @@ impl PreparedCheckpoint {
                         | "silver-spire"
                         | "crown-relay"
                         | "redwood-trail"
+                        | "north-wind"
                         | "copper-gate"
                 ) =>
             {
@@ -3032,6 +3033,7 @@ fn launch_deal(
         | CheckpointProfile::SilverSpire
         | CheckpointProfile::CrownRelay
         | CheckpointProfile::RedwoodTrail
+        | CheckpointProfile::NorthWind
         | CheckpointProfile::CopperGate => {
             let id = crate::variant::VARIANTS
                 .into_iter()

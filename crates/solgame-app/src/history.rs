@@ -91,6 +91,7 @@ pub enum Variant {
     Spiderette,
     FortyThieves,
     CopperGate,
+    TurningMill,
     TwinFalls,
     SunVault,
     HiddenBrook,
@@ -144,6 +145,7 @@ impl Variant {
         Some(match id {
             solgame_core::engine::forty_thieves::FORTY_THIEVES => Self::FortyThieves,
             solgame_core::engine::forty_thieves::COPPER_GATE => Self::CopperGate,
+            solgame_core::engine::forty_thieves::TURNING_MILL => Self::TurningMill,
             solgame_core::engine::forty_thieves::TWIN_FALLS => Self::TwinFalls,
             solgame_core::engine::forty_thieves::SUN_VAULT => Self::SunVault,
             solgame_core::engine::forty_thieves::HIDDEN_BROOK => Self::HiddenBrook,
@@ -197,7 +199,7 @@ impl Variant {
         })
     }
 
-    pub const ALL: [Self; 56] = [
+    pub const ALL: [Self; 57] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
@@ -217,6 +219,7 @@ impl Variant {
         Self::Spiderette,
         Self::FortyThieves,
         Self::CopperGate,
+        Self::TurningMill,
         Self::TwinFalls,
         Self::SunVault,
         Self::HiddenBrook,
@@ -275,6 +278,7 @@ impl Variant {
             Self::Spiderette => "Spiderette",
             Self::FortyThieves => "Forty Thieves",
             Self::CopperGate => "Copper Gate",
+            Self::TurningMill => "Turning Mill",
             Self::TwinFalls => "Twin Falls",
             Self::SunVault => "Sun Vault",
             Self::HiddenBrook => "Hidden Brook",
@@ -846,6 +850,7 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::Spiderette => "spiderette",
         Variant::FortyThieves => "forty-thieves",
         Variant::CopperGate => "copper-gate",
+        Variant::TurningMill => "turning-mill",
         Variant::TwinFalls => "twin-falls",
         Variant::SunVault => "sun-vault",
         Variant::HiddenBrook => "hidden-brook",
@@ -948,6 +953,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("spiderette") => Variant::Spiderette,
         Some("forty-thieves") => Variant::FortyThieves,
         Some("copper-gate") => Variant::CopperGate,
+        Some("turning-mill") => Variant::TurningMill,
         Some("twin-falls") => Variant::TwinFalls,
         Some("sun-vault") => Variant::SunVault,
         Some("hidden-brook") => Variant::HiddenBrook,

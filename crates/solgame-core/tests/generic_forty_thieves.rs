@@ -776,3 +776,17 @@ fn twin_falls_opening_and_replay() {
         |a, b| a.rank.value().abs_diff(b.rank.value()) == 1 && a.suit.is_red() == b.suit.is_red(),
     );
 }
+
+#[test]
+fn turning_mill_opening_and_replay() {
+    check_refill("turning-mill", ZoneRole::Stock);
+    check_cells("turning-mill", 4);
+    check_table(
+        "turning-mill",
+        [3, 2, 1, 2, 3, 4, 5, 4, 3, 2],
+        1,
+        1,
+        3,
+        |a, b| a.rank.value() % 13 + 1 == b.rank.value(),
+    );
+}

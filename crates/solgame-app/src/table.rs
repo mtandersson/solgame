@@ -51,6 +51,14 @@ impl Spot {
         }
     }
 
+    fn available(self, game: &Game) -> bool {
+        match self {
+            Self::Stock => game.has_stock(),
+            Self::Waste => game.has_waste(),
+            _ => true,
+        }
+    }
+
     fn ordinal(self) -> usize {
         match self {
             Self::Stock => 0,
@@ -103,15 +111,18 @@ impl Table {
         Self::from_game(Game::easthaven(seed))
     }
 
+    pub fn yukon(seed: u64) -> Self {
+        Self::from_game(Game::yukon(seed))
+    }
+
     fn profile(game: &Game) -> Profile {
-        if game.is_easthaven() {
-            Profile::Easthaven
-        } else if game.is_whitehead() {
-            Profile::Whitehead
-        } else if game.is_thoughtful() {
-            Profile::Thoughtful
-        } else {
-            Profile::Klondike(game.draw_profile())
+        use solgame_core::KlondikeLayout;
+        match game.layout() {
+            KlondikeLayout::Yukon => Profile::Yukon,
+            KlondikeLayout::Easthaven => Profile::Easthaven,
+            KlondikeLayout::Whitehead => Profile::Whitehead,
+            KlondikeLayout::Thoughtful => Profile::Thoughtful,
+            KlondikeLayout::Classic => Profile::Klondike(game.draw_profile()),
         }
     }
 
@@ -123,10 +134,16 @@ impl Table {
                 Profile::Thoughtful => Variant::Thoughtful,
                 Profile::Whitehead => Variant::Whitehead,
                 Profile::Easthaven => Variant::Easthaven,
+                Profile::Yukon => Variant::Yukon,
                 _ => unreachable!("Klondike controller profile"),
             },
             shuffle_version: Game::SHUFFLE_VERSION,
             seed: game.seed(),
+        };
+        let focus = if game.has_stock() {
+            Spot::Stock
+        } else {
+            Spot::Column(0, 0)
         };
         Self {
             game,
@@ -135,7 +152,7 @@ impl Table {
             observed_win: false,
             autoplay: false,
             finish: VecDeque::new(),
-            focus: Spot::Stock,
+            focus,
             selected: None,
             message: "Ready to play.",
         }
@@ -259,11 +276,15 @@ impl Table {
     }
 
     pub fn change_pile(&mut self, step: i32) {
-        let mut n = (self.focus.ordinal() as i32 + step).rem_euclid(13) as usize;
-        if self.game.is_easthaven() && n == Spot::Waste.ordinal() {
-            n = (n as i32 + step.signum()).rem_euclid(13) as usize;
+        let n = (self.focus.ordinal() as i32 + step).rem_euclid(13) as usize;
+        let mut spot = Spot::numbered(n, &self.game);
+        if step != 0 {
+            while !spot.available(&self.game) {
+                let next = (spot.ordinal() as i32 + step.signum()).rem_euclid(13) as usize;
+                spot = Spot::numbered(next, &self.game);
+            }
         }
-        self.focus = Spot::numbered(n, &self.game);
+        self.focus = spot;
     }
 
     pub fn change_depth(&mut self, step: i32) {
@@ -324,6 +345,9 @@ impl Table {
     }
 
     pub fn draw(&mut self) {
+        if !self.game.has_stock() {
+            return;
+        }
         self.stop_finish();
         self.selected = None;
         self.message = if self.apply(Move::Draw) {
@@ -351,7 +375,7 @@ impl Table {
     }
 
     pub fn activate(&mut self, spot: Spot) {
-        if self.game.is_easthaven() && spot == Spot::Waste {
+        if !spot.available(&self.game) {
             return;
         }
         self.stop_finish();

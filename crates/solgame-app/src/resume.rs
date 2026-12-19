@@ -25,6 +25,7 @@ pub enum Profile {
     Thoughtful,
     Whitehead,
     Easthaven,
+    Yukon,
     FreeCell,
     SpiderOne,
     SpiderTwo,
@@ -55,6 +56,7 @@ impl Profile {
             Self::Thoughtful => 8,
             Self::Whitehead => 9,
             Self::Easthaven => 10,
+            Self::Yukon => 11,
         }
     }
 
@@ -71,15 +73,18 @@ impl Profile {
             8 => Ok(Self::Thoughtful),
             9 => Ok(Self::Whitehead),
             10 => Ok(Self::Easthaven),
+            11 => Ok(Self::Yukon),
             _ => Err(invalid("Unsupported resume profile")),
         }
     }
 
     pub const fn shuffle_version(self) -> u8 {
         match self {
-            Self::Klondike(_) | Self::Thoughtful | Self::Whitehead | Self::Easthaven => {
-                Game::SHUFFLE_VERSION
-            }
+            Self::Klondike(_)
+            | Self::Thoughtful
+            | Self::Whitehead
+            | Self::Easthaven
+            | Self::Yukon => Game::SHUFFLE_VERSION,
             Self::FreeCell => freecell::Game::SHUFFLE_VERSION,
             Self::SpiderOne | Self::SpiderTwo => spider::Game::SHUFFLE_VERSION,
             Self::SpiderFour => solgame_core::engine::spider::SPIDER_4SUIT_SHUFFLE_REVISION,
@@ -278,6 +283,7 @@ impl Checkpoint {
             Profile::Thoughtful => Resumed::Klondike(Game::thoughtful(self.seed)),
             Profile::Whitehead => Resumed::Klondike(Game::whitehead(self.seed)),
             Profile::Easthaven => Resumed::Klondike(Game::easthaven(self.seed)),
+            Profile::Yukon => Resumed::Klondike(Game::yukon(self.seed)),
             Profile::FreeCell => Resumed::FreeCell(freecell::Game::new(self.seed)),
             Profile::SpiderOne => Resumed::Spider(SpiderGame::new(self.seed)),
             Profile::SpiderTwo => {
@@ -467,7 +473,11 @@ fn decode_action(profile: Profile, record: [u8; 4]) -> io::Result<Action> {
             Action::Spider(spider::Action::DealRow)
         }
         (
-            Profile::Klondike(_) | Profile::Thoughtful | Profile::Whitehead | Profile::Easthaven,
+            Profile::Klondike(_)
+            | Profile::Thoughtful
+            | Profile::Whitehead
+            | Profile::Easthaven
+            | Profile::Yukon,
             _,
         ) if op == 1 => {
             let from = match src {
@@ -787,6 +797,35 @@ mod tests {
             assert!(game.undo());
             assert!(game.waste().is_empty());
         }
+        Ok(())
+    }
+
+    #[test]
+    fn yukon_checkpoint_tag_and_no_stock_contract() -> io::Result<()> {
+        let mut checkpoint = Checkpoint::new(Profile::Yukon, 8);
+        checkpoint.actions = vec![Action::Klondike(Move::Transfer {
+            from: Source::Tableau {
+                column: 2,
+                index: 2,
+            },
+            to: Destination::Tableau(5),
+        })];
+        let bytes = checkpoint.encode()?;
+        let mut expected = MAGIC.to_vec();
+        expected.extend(checkpoint.attempt.key().bytes());
+        expected.extend([11, 1]);
+        expected.extend(checkpoint.seed.to_le_bytes());
+        expected.extend(checkpoint.elapsed_ms.to_le_bytes());
+        expected.extend([1, 0, 1, 2, 2, 5]);
+        assert_eq!(bytes, expected);
+        let (decoded, Resumed::Klondike(game)) = Checkpoint::decode(&bytes)? else {
+            panic!("Yukon resumes through the shared table");
+        };
+        assert_eq!(decoded, checkpoint);
+        assert_eq!(game.layout(), solgame_core::KlondikeLayout::Yukon);
+        checkpoint.actions = vec![Action::Klondike(Move::Draw)];
+        assert!(checkpoint.replay().is_err());
+        assert!(decode_action(Profile::Yukon, [0; 4]).is_err());
         Ok(())
     }
 

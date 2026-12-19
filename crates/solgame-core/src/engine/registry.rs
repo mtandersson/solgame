@@ -7,8 +7,8 @@ use super::{
     freecell::{freecell, FREECELL},
     golf::{golf, GOLF_NON_WRAPPING},
     klondike::{
-        easthaven, klondike, thoughtful, whitehead, EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3,
-        THOUGHTFUL, WHITEHEAD,
+        easthaven, klondike, thoughtful, whitehead, yukon, EASTHAVEN, KLONDIKE_DRAW1,
+        KLONDIKE_DRAW3, THOUGHTFUL, WHITEHEAD, YUKON,
     },
     pyramid::{pyramid, PYRAMID},
     spider::{
@@ -94,7 +94,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 11] = [
+const DEFINITIONS: [Definition; 12] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -327,6 +327,27 @@ const DEFINITIONS: [Definition; 11] = [
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: YUKON,
+        factory: yukon,
+        metadata: Metadata {
+            name: "Yukon",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Move whole groups of exposed cards without putting them in order first.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "The entire deck is on the tableau; there is no stock or waste.",
+                    "Lift any face-up card together with every card lying on it.",
+                    "Only the lead card must fit: one rank lower and the opposite colour.",
+                    "Only a King can lead a move into an empty column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "unordered groups", "no stock"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -407,6 +428,7 @@ mod tests {
                 "thoughtful",
                 "whitehead",
                 "easthaven",
+                "yukon",
             ]
         );
         for entry in entries() {
@@ -447,6 +469,7 @@ mod tests {
             thoughtful(DrawProfile::Three, Redeals::Unlimited),
             whitehead(),
             easthaven(),
+            yukon(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

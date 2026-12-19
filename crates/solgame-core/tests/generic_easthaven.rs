@@ -205,6 +205,7 @@ fn spider_still_needs_a_full_row_and_no_empty_columns() {
         modified.deal[0] = DealStep::Heights {
             role: ZoneRole::Tableau,
             heights,
+            face_up_tail: 1,
         };
         let mut game = RuleGame::new(Arc::new(modified), 4).unwrap();
         let untouched = game.clone();

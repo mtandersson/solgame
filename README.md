@@ -95,6 +95,11 @@ Click the stock or press **D** to deal onto the tableau, including empty
 columns; the last deal adds only three cards. Easthaven has no waste pile
 or redeal and keeps its own save and history identity.
 
+**Yukon**, in **F10**, has no stock or waste. A face-up card can carry every
+card lying on it, even when they are out of order. Only the lead card must
+fit: one lower and the opposite colour, or a King in an empty column.
+Yukon keeps its own save and history identity.
+
 In **FreeCell**, **Q** sends the selected or focused exposed card to its
 foundation if legal. **F7** or **Auto** moves safe cards to foundations one at
 a time. Other input, including Escape and Undo, stops Auto. FreeCell does

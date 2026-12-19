@@ -217,8 +217,12 @@ pub enum DealStep {
         count: u8,
         face_up: bool,
     },
-    /// Row by row, zone `i` of the role gets `heights[i]` cards; its last card is face up.
-    Heights { role: ZoneRole, heights: Vec<u8> },
+    /// Draw across the columns by row, exposing the final cards of each pile.
+    Heights {
+        role: ZoneRole,
+        heights: Vec<u8>,
+        face_up_tail: u8,
+    },
     /// Deck order, one card at a time to each zone of the role in turn, until the deck is empty.
     RoundRobin { role: ZoneRole, face_up: bool },
     /// All remaining cards, in deck order, to the first zone of the role.

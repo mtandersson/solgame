@@ -573,7 +573,11 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                     }
                 }
             }
-            DealStep::Heights { role, heights } => {
+            DealStep::Heights {
+                role,
+                heights,
+                face_up_tail,
+            } => {
                 let ids = spec.zones_of(*role);
                 if heights.len() != ids.len()
                     || heights
@@ -591,7 +595,7 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                     for (id, &h) in ids.iter().zip(heights) {
                         if row < h {
                             zones[id.index()].push(CardState {
-                                face_up: row + 1 == h,
+                                face_up: h - row <= *face_up_tail,
                                 ..deck.pop().expect("deck covers the deal")
                             });
                         }

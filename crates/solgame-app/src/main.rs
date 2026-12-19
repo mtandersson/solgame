@@ -835,6 +835,15 @@ fn render_free(
     }
     held::draw(look);
 }
+/// Only New may skip the abandon prompt. Use the engine outcome rather than
+/// the advisory stuck banner: a stock recycle can still be legal.
+fn replacement_allowed(game: &RuleGame, action: Action, confirm: Option<Action>) -> bool {
+    confirm == Some(action)
+        || !appearance::confirm_abandon()
+        || (action == Action::New
+            && matches!(game.outcome(), GenericOutcome::Won | GenericOutcome::Stuck))
+}
+
 fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Action>) -> bool {
     if action == Action::Redo && !table.can_redo() {
         return false;
@@ -849,7 +858,7 @@ fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Acti
         *confirm = None;
         table.undo();
     } else if matches!(action, Action::New | Action::Restart) {
-        if *confirm == Some(action) || !appearance::confirm_abandon() {
+        if replacement_allowed(table.game.rules(), action, *confirm) {
             let seed = if action == Action::Restart {
                 table.game.seed()
             } else {
@@ -1070,7 +1079,7 @@ fn spider_command(table: &mut SpiderTable, action: Action, confirm: &mut Option<
         *confirm = None;
         table.undo();
     } else if matches!(action, Action::New | Action::Restart) {
-        if *confirm == Some(action) || !appearance::confirm_abandon() {
+        if replacement_allowed(table.game.rules(), action, *confirm) {
             let seed = if action == Action::Restart {
                 table.game.seed()
             } else {
@@ -2240,7 +2249,7 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> b
         table.undo();
         return false;
     }
-    if *confirm != Some(action) && appearance::confirm_abandon() {
+    if !replacement_allowed(table.game.rules(), action, *confirm) {
         *confirm = Some(action);
         return false;
     }
@@ -4171,7 +4180,7 @@ async fn main() {
                         active.redo();
                         confirm = None;
                     }
-                    _ if confirm == Some(action) || !appearance::confirm_abandon() => {
+                    _ if replacement_allowed(&active.game, action, confirm) => {
                         let seed = active
                             .game
                             .seed()
@@ -4274,7 +4283,7 @@ async fn main() {
                 } else if action == Action::Undo {
                     active.undo();
                     confirm = None;
-                } else if confirm == Some(action) || !appearance::confirm_abandon() {
+                } else if replacement_allowed(active.game().rules(), action, confirm) {
                     native_redeal(
                         active,
                         action,
@@ -4367,7 +4376,7 @@ async fn main() {
                 } else if action == Action::Undo {
                     active.undo();
                     confirm = None;
-                } else if confirm == Some(action) || !appearance::confirm_abandon() {
+                } else if replacement_allowed(active.game().rules(), action, confirm) {
                     native_redeal(
                         active,
                         action,
@@ -5696,6 +5705,11 @@ mod shortcut_tests {
         };
         play(&mut resumed, last);
         assert_eq!(resumed.game().outcome(), Outcome::Won);
+        assert!(replacement_allowed(
+            resumed.game().rules(),
+            Action::New,
+            None
+        ));
         let win = resumed.observe_win().unwrap();
         assert_eq!(win.deal.variant, Variant::GolfNonWrapping);
         assert_eq!(win.deal.seed, 0);
@@ -5719,6 +5733,12 @@ mod shortcut_tests {
             play(&mut stuck, action);
         }
         assert_eq!(stuck.game().outcome(), Outcome::Stuck);
+        assert!(replacement_allowed(stuck.game().rules(), Action::New, None));
+        assert!(!replacement_allowed(
+            stuck.game().rules(),
+            Action::Restart,
+            None
+        ));
         assert_eq!(stuck.observe_win(), None);
         let stuck_state = stuck.attempt_state();
         assert_eq!(
@@ -5729,6 +5749,11 @@ mod shortcut_tests {
         assert_eq!((totals.wins, totals.abandoned, totals.played()), (1, 0, 1));
         stuck.undo();
         assert_eq!(stuck.game().outcome(), Outcome::InProgress);
+        assert!(!replacement_allowed(
+            stuck.game().rules(),
+            Action::New,
+            None
+        ));
         let before_replay = stuck.attempt_state();
         stuck.replay();
         let abandon =
@@ -6117,4 +6142,39 @@ fn ranked_hints_cycle_without_playing_and_reset_on_changes() {
     t.undo();
     hints.update(false, &t.game);
     assert!(hints.position.is_none());
+}
+
+#[test]
+fn terminal_russian_deal_skips_only_the_new_deal_prompt() {
+    let mut table = Table::russian(513);
+    assert_eq!(table.game.rules().outcome(), GenericOutcome::Stuck);
+    let mut confirm = None;
+    assert!(!command(&mut table, Action::Restart, &mut confirm));
+    assert!(confirm == Some(Action::Restart));
+    confirm = None;
+    assert!(command(&mut table, Action::New, &mut confirm));
+    assert!(confirm.is_none());
+    assert_eq!(table.game.seed(), 514);
+    assert_eq!(table.game.layout(), KlondikeLayout::Russian);
+}
+
+#[test]
+fn rejected_move_and_stock_only_escape_preserve_new_deal_confirmation() {
+    let mut table = Table::new(1);
+    assert_eq!(table.game.rules().legal_actions(), [EngineAction::Draw]);
+    assert!(!table.quick_move_at(Spot::Column(0, 0)));
+    table.draw();
+    table.undo();
+    assert!(table.can_redo());
+    let before = table.game.clone();
+    let mut confirm = None;
+    assert!(!command(&mut table, Action::New, &mut confirm));
+    assert!(confirm == Some(Action::New));
+    table.cancel();
+    assert_eq!(before, table.game);
+    assert!(table.can_redo());
+    table.redo();
+    assert_eq!(table.game.move_count(), 1);
+    table.undo();
+    assert_eq!(table.game.move_count(), 0);
 }

@@ -1,6 +1,6 @@
 //! Input translation only. Legality, dealing and undo belong to the rules engine.
-use solgame_app::history::{Attempt, AttemptId, Deal, History, Variant, Win};
-use solgame_app::resume::{Action as SavedAction, Checkpoint, Profile, MAX_ACTIONS};
+use crate::history::{Attempt, AttemptId, Deal, History, Variant, Win};
+use crate::resume::{Action as SavedAction, Checkpoint, Profile, MAX_ACTIONS};
 use solgame_core::{Destination, DrawProfile, Game, Move, Source, Suit};
 use std::collections::VecDeque;
 use std::io;
@@ -120,6 +120,22 @@ impl Table {
         Self::from_game(Game::russian(seed))
     }
 
+    /// Replace the board, preserving the explicit autoplay choice but not a
+    /// transient Finish plan or undo timeline. Confirmation is caller policy.
+    pub fn replace_deal(&mut self, seed: u64, draw_profile: DrawProfile) {
+        use solgame_core::KlondikeLayout;
+        let auto = self.autoplay_enabled();
+        *self = match self.game.layout() {
+            KlondikeLayout::Classic => Self::with_draw_profile(seed, draw_profile),
+            KlondikeLayout::Thoughtful => Self::thoughtful(seed),
+            KlondikeLayout::Whitehead => Self::whitehead(seed),
+            KlondikeLayout::Easthaven => Self::easthaven(seed),
+            KlondikeLayout::Yukon => Self::yukon(seed),
+            KlondikeLayout::Russian => Self::russian(seed),
+        };
+        self.inherit_autoplay(auto, true);
+    }
+
     fn profile(game: &Game) -> Profile {
         use solgame_core::KlondikeLayout;
         match game.layout() {
@@ -222,8 +238,8 @@ impl Table {
         Ok(table)
     }
 
-    #[cfg(test)]
-    pub(crate) fn history_deal(&self) -> Deal {
+    #[doc(hidden)]
+    pub fn history_deal(&self) -> Deal {
         self.attempt.deal()
     }
 
@@ -375,20 +391,47 @@ impl Table {
     }
 
     pub fn draw(&mut self) {
-        if !self.game.has_stock() {
-            return;
+        if !self.try_draw() {
+            self.report_draw_rejection();
+        }
+    }
+
+    pub(crate) fn try_draw(&mut self) -> bool {
+        if !self.game.has_stock() || !self.apply(Move::Draw) {
+            return false;
         }
         self.stop_finish();
         self.selected = None;
-        self.message = if self.apply(Move::Draw) {
-            if self.game.is_easthaven() {
-                "Stock row dealt."
-            } else {
-                "Stock played."
-            }
+        self.message = if self.game.is_easthaven() {
+            "Stock row dealt."
         } else {
-            "No cards to draw."
+            "Stock played."
         };
+        true
+    }
+
+    /// Keep a failed graphical draw's feedback separate from the typed action.
+    pub fn report_draw_rejection(&mut self) {
+        if self.game.has_stock() {
+            self.stop_finish();
+            self.selected = None;
+            self.message = "No cards to draw.";
+        }
+    }
+
+    pub(crate) fn try_transfer(&mut self, from: Source, to: Destination) -> bool {
+        if !self.apply(Move::Transfer { from, to }) {
+            return false;
+        }
+        self.stop_finish();
+        self.selected = None;
+        let target = match to {
+            Destination::Foundation(suit) => Spot::Base(suit),
+            Destination::Tableau(column) => Spot::Column(column, 0),
+        };
+        self.focus = Spot::numbered(target.ordinal(), &self.game);
+        self.message = "Card moved.";
+        true
     }
 
     pub fn undo(&mut self) {
@@ -441,10 +484,7 @@ impl Table {
             return;
         }
         if let (Some(from), Some(to)) = (picked.source(&self.game), spot.destination()) {
-            if self.apply(Move::Transfer { from, to }) {
-                self.selected = None;
-                self.focus = Spot::numbered(spot.ordinal(), &self.game);
-                self.message = "Card moved.";
+            if self.try_transfer(from, to) {
                 return;
             }
         }
@@ -455,7 +495,7 @@ impl Table {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solgame_app::resume::{Resumed, Store};
+    use crate::resume::{Resumed, Store};
     #[test]
     fn opt_in_undo_and_quick_move() {
         let mut t = Table::new(5);
@@ -652,13 +692,7 @@ mod tests {
         table.toggle_autoplay();
         table.toggle_finish();
         assert!(table.is_finishing() && table.autoplay_enabled() && !table.autoplay);
-        let mut confirm = None;
-        assert!(!crate::command(
-            &mut table,
-            crate::Action::New,
-            &mut confirm
-        ));
-        assert!(crate::command(&mut table, crate::Action::New, &mut confirm));
+        table.replace_deal(6, DrawProfile::One);
         assert_eq!(table.game.seed(), 6);
         assert!(table.autoplay_enabled() && table.autoplay);
         assert_eq!(table.finish_remaining(), 0);

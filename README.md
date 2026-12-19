@@ -149,3 +149,13 @@ outline does not move cards or affect clicks, and is off with `--reduced-motion`
 In **F5** history, press **Tab** or choose **Summary** to see recorded wins and
 the quickest recorded time per game. Only this device's verified native win
 records are counted; unfinished deals are not included.
+
+### Play Klondike without graphics
+
+Run `cargo run --locked -p solgame-app --bin solgame-play -- --seed 5`.
+Use `draw` (or `D`), `legal`, `show`, `undo`, `redo`, `restart`, and `quit`.
+For a move, enter a source and destination such as `W>H` (waste to hearts)
+or `3.2>7` (the face-up run starting at card 2 in column 3, to column 7).
+Column/card positions are one-based; an omitted card position selects the top.
+The optional `--draw 3` changes the draw profile. The terminal client uses the
+native Klondike controller; it does not open a window or save to desktop history.

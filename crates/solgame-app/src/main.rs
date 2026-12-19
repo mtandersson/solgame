@@ -15,7 +15,6 @@ mod recent_games;
 mod rules_help;
 mod shortcut_help;
 mod spider_table;
-mod table;
 mod table_theme;
 mod variant;
 mod victory;
@@ -37,9 +36,10 @@ use macroquad::prelude::*;
 use solgame_app::history::{AttemptId, History, Summary, Variant, Win};
 use solgame_app::pyramid_board::{self, PyramidTable, Spot as PyramidSpot};
 use solgame_app::resume::{Profile as CheckpointProfile, Resumed, Store};
+use solgame_app::session::{dispatch, Command as SessionCommand};
+use solgame_app::table::{Spot, Table};
 use solgame_core::{DrawProfile, Game, KlondikeLayout, Move, Suit};
 use spider_table::{SpiderTable, Spot as SpiderSpot};
-use table::{Spot, Table};
 use variant::Variant as CatalogVariant;
 use victory::{FreeVictory, Victory};
 use viewport::Viewport;
@@ -1939,16 +1939,7 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> b
     } else {
         seed.wrapping_add(1)
     };
-    let auto = table.autoplay_enabled();
-    *table = match table.game.layout() {
-        KlondikeLayout::Classic => Table::with_draw_profile(next_seed, profile),
-        KlondikeLayout::Thoughtful => Table::thoughtful(next_seed),
-        KlondikeLayout::Whitehead => Table::whitehead(next_seed),
-        KlondikeLayout::Easthaven => Table::easthaven(next_seed),
-        KlondikeLayout::Yukon => Table::yukon(next_seed),
-        KlondikeLayout::Russian => Table::russian(next_seed),
-    };
-    table.inherit_autoplay(auto, true);
+    table.replace_deal(next_seed, profile);
     *confirm = None;
     true
 }
@@ -1964,7 +1955,9 @@ fn play_keys(table: &mut Table, pressed: impl Fn(KeyCode) -> bool, shift: bool) 
     } else if pressed(Enter) || pressed(Space) {
         table.activate(table.focus);
     } else if table.game.has_stock() && pressed(D) {
-        table.draw();
+        if dispatch(table, SessionCommand::Draw).is_err() {
+            table.report_draw_rejection();
+        }
     } else if pressed(Tab) || pressed(Left) || pressed(Right) {
         table.change_pile(if pressed(Left) || (pressed(Tab) && shift) {
             -1

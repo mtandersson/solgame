@@ -84,6 +84,11 @@ Draw Three records use the same local history format and are labeled separately.
 Draw Three and unlimited stock recycling, with separate save and history identity.
 Choose it from **F10**; the Klondike **F6** draw-mode change is not offered there.
 
+**Whitehead**, also in **F10**, opens the tableau but builds down in matching
+colours. Only same-suit sequences can travel together. Any card or movable
+sequence can fill a vacancy, and the stock is drawn one at a time with no
+redeal. It has its own local save and history identity.
+
 In **FreeCell**, **Q** sends the selected or focused exposed card to its
 foundation if legal. **F7** or **Auto** moves safe cards to foundations one at
 a time. Other input, including Escape and Undo, stops Auto. FreeCell does

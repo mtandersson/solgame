@@ -3,10 +3,11 @@
 use std::sync::Arc;
 
 use super::spec::*;
-use crate::{DrawProfile, Rank, Suit};
+use crate::{DrawProfile, KlondikeLayout, Rank, Suit};
 
 pub const KLONDIKE_DRAW1: &str = "klondike-draw1";
 pub const KLONDIKE_DRAW3: &str = "klondike-draw3";
+pub const WHITEHEAD: &str = "whitehead";
 pub const THOUGHTFUL: &str = "thoughtful";
 
 const ANY_COLOUR_SUIT: Link = Link {
@@ -22,7 +23,13 @@ pub fn klondike(draw: u8) -> Arc<GameSpec> {
     } else {
         (KLONDIKE_DRAW1, "Klondike")
     };
-    build(GameId::new(id), title, draw, Redeals::Unlimited, false)
+    build(
+        GameId::new(id),
+        title,
+        draw,
+        Redeals::Unlimited,
+        KlondikeLayout::Classic,
+    )
 }
 
 /// Thoughtful keeps Klondike's layout and transfers, but opens every tableau
@@ -36,10 +43,59 @@ pub fn thoughtful(draw: DrawProfile, redeals: Redeals) -> Arc<GameSpec> {
             GameId::new(format!("thoughtful-draw{draw}-redeals{limit}"))
         }
     };
-    build(id, "Thoughtful", draw, redeals, true)
+    build(id, "Thoughtful", draw, redeals, KlondikeLayout::Thoughtful)
 }
 
-fn build(id: GameId, title: &str, draw: u8, redeals: Redeals, open: bool) -> Arc<GameSpec> {
+pub fn whitehead() -> Arc<GameSpec> {
+    build(
+        GameId::new(WHITEHEAD),
+        "Whitehead",
+        1,
+        Redeals::Limited(0),
+        KlondikeLayout::Whitehead,
+    )
+}
+
+impl KlondikeLayout {
+    pub(crate) const fn onto(self) -> Link {
+        Link {
+            rank: RankStep::Descending,
+            colour: if self.is_whitehead() {
+                ColourRule::Same
+            } else {
+                ColourRule::Alternating
+            },
+            suit: SuitRule::Any,
+        }
+    }
+
+    pub(crate) const fn run(self) -> Link {
+        Link {
+            suit: if self.is_whitehead() {
+                SuitRule::Same
+            } else {
+                SuitRule::Any
+            },
+            ..self.onto()
+        }
+    }
+
+    pub(crate) const fn vacancy(self) -> EmptyAccepts {
+        if self.is_whitehead() {
+            EmptyAccepts::Any
+        } else {
+            EmptyAccepts::Rank(Rank::King)
+        }
+    }
+}
+
+fn build(
+    id: GameId,
+    title: &str,
+    draw: u8,
+    redeals: Redeals,
+    layout: KlondikeLayout,
+) -> Arc<GameSpec> {
     let mut zones = vec![
         ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
         ZoneSpec::new("waste", ZoneRole::Waste, Layout::FanRight, (1, 0)),
@@ -63,11 +119,6 @@ fn build(id: GameId, title: &str, draw: u8, redeals: Redeals, open: bool) -> Arc
             (i, 1),
         ));
     }
-    let build_down = Link {
-        rank: RankStep::Descending,
-        colour: ColourRule::Alternating,
-        suit: SuitRule::Any,
-    };
     let build_up = Link {
         rank: RankStep::Ascending,
         colour: ColourRule::Any,
@@ -81,9 +132,9 @@ fn build(id: GameId, title: &str, draw: u8, redeals: Redeals, open: bool) -> Arc
         } else {
             MaxRun::One
         },
-        run: build_down,
-        onto: build_down,
-        empty: EmptyAccepts::Rank(Rank::King),
+        run: layout.run(),
+        onto: layout.onto(),
+        empty: layout.vacancy(),
     };
     let to_foundation = |from| MoveRule {
         from,
@@ -102,7 +153,7 @@ fn build(id: GameId, title: &str, draw: u8, redeals: Redeals, open: bool) -> Arc
         run_suits: None,
         zones,
         deal: vec![
-            if open {
+            if layout.open_tableau() {
                 DealStep::OpenStaircase(ZoneRole::Tableau)
             } else {
                 DealStep::Staircase(ZoneRole::Tableau)
@@ -112,13 +163,16 @@ fn build(id: GameId, title: &str, draw: u8, redeals: Redeals, open: bool) -> Arc
                 face_up: false,
             },
         ],
-        rules: vec![
-            to_tableau(ZoneRole::Tableau),
-            to_tableau(ZoneRole::Waste),
-            to_tableau(ZoneRole::Foundation),
-            to_foundation(ZoneRole::Tableau),
-            to_foundation(ZoneRole::Waste),
-        ],
+        rules: [
+            Some(to_tableau(ZoneRole::Tableau)),
+            Some(to_tableau(ZoneRole::Waste)),
+            (!layout.is_whitehead()).then(|| to_tableau(ZoneRole::Foundation)),
+            Some(to_foundation(ZoneRole::Tableau)),
+            Some(to_foundation(ZoneRole::Waste)),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
         stock: Some(StockPolicy { draw, redeals }),
         deal_row: None,
         collect: None,

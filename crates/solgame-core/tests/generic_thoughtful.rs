@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use solgame_core::engine::{
-    klondike::{thoughtful, THOUGHTFUL},
+    klondike::{thoughtful, whitehead, THOUGHTFUL, WHITEHEAD},
     Action, Game as _, Outcome, Redeals, RuleGame, ZoneId, ZoneRole,
 };
 use solgame_core::{Destination, DrawProfile, Game, Move, Source, Suit};
@@ -298,4 +298,115 @@ fn staircase_modes_reject_draws_larger_than_the_remaining_deck() {
         let error = RuleGame::new(Arc::new(depleted), 5).unwrap_err();
         assert!(error.0.contains("not enough cards for staircase"));
     }
+}
+
+#[test]
+fn whitehead_opening_recorded_moves_and_single_pass_rewind() {
+    let seed = 5;
+    let mut generic = RuleGame::new(whitehead(), seed).unwrap();
+    let mut native = Game::whitehead(seed);
+    assert_eq!(generic.spec().id.as_str(), WHITEHEAD);
+    let initial = generic.clone();
+    let native_initial = native.clone();
+    let mut fixture = include_str!("fixtures/thoughtful-seed-5.instances").lines();
+    for col in 0..7 {
+        let cards = generic.zone(zone(&generic, ZoneRole::Tableau, col));
+        assert_eq!(cards.len(), col + 1);
+        assert!(cards.iter().all(|card| card.face_up));
+        let ids = fixture.next().unwrap();
+        assert_eq!(
+            cards
+                .iter()
+                .map(|card| card.instance.0.to_string())
+                .collect::<Vec<_>>()
+                .join(" "),
+            ids
+        );
+    }
+    let stock = generic.zone(zone(&generic, ZoneRole::Stock, 0));
+    assert!(stock.iter().all(|card| !card.face_up));
+    assert_eq!(
+        stock
+            .iter()
+            .rev()
+            .map(|card| card.instance.0.to_string())
+            .collect::<Vec<_>>()
+            .join(" "),
+        fixture.next().unwrap()
+    );
+
+    let transfer = |column, index, to| Move::Transfer {
+        from: Source::Tableau { column, index },
+        to: Destination::Tableau(to),
+    };
+    let waste_to = |to| Move::Transfer {
+        from: Source::Waste,
+        to: Destination::Tableau(to),
+    };
+    // A♥ onto 2♥, then that suited run onto 3♦. Empty column 3 and fill it with J♣.
+    let foundation = |from, suit| Move::Transfer {
+        from,
+        to: Destination::Foundation(suit),
+    };
+    let recorded = [transfer(2, 2, 3), transfer(3, 3, 1), transfer(3, 2, 5)]
+        .into_iter()
+        .chain([Move::Draw; 8])
+        .chain([foundation(Source::Waste, Suit::Clubs)])
+        .chain([Move::Draw; 4])
+        .chain([foundation(Source::Waste, Suit::Clubs)])
+        .chain([Move::Draw; 2])
+        .chain([waste_to(5)])
+        .chain([Move::Draw; 4])
+        .chain([
+            waste_to(5),
+            transfer(3, 1, 5),
+            foundation(
+                Source::Tableau {
+                    column: 3,
+                    index: 0,
+                },
+                Suit::Clubs,
+            ),
+            transfer(0, 0, 3),
+            foundation(
+                Source::Tableau {
+                    column: 1,
+                    index: 3,
+                },
+                Suit::Hearts,
+            ),
+        ])
+        .chain([Move::Draw; 6]);
+    let invalid = transfer(0, 0, 4);
+    assert!(!native.can_apply(invalid));
+    assert!(!generic
+        .legal_actions()
+        .contains(&to_generic(&generic, invalid)));
+    for action in recorded {
+        let expected = candidates(&generic)
+            .into_iter()
+            .filter(|mv| native.can_apply(*mv))
+            .map(|mv| to_generic(&generic, mv))
+            .collect::<Vec<_>>();
+        let legal = generic.legal_actions();
+        assert_eq!(expected.len(), legal.len());
+        assert!(expected.iter().all(|mv| legal.contains(mv)));
+        generic.apply(to_generic(&generic, action)).unwrap();
+        native.apply(action).unwrap();
+        parity(&generic, &native);
+    }
+    assert!(!native.is_movable_run(1, 1)); // 3♦ + 2♥ is not a movable group.
+    assert!(!native.can_apply(Move::Transfer {
+        from: Source::Foundation(Suit::Hearts),
+        to: Destination::Tableau(0),
+    }));
+    assert_eq!(native.stock_len(), 0);
+    assert!(!native.can_apply(Move::Draw));
+    assert!(!generic.legal_actions().contains(&Action::Draw));
+    while native.undo() {
+        assert!(generic.undo());
+        parity(&generic, &native);
+    }
+    assert_eq!(generic, initial);
+    assert_eq!(native, native_initial);
 }

@@ -25,6 +25,11 @@ impl Variant {
                 ("Q", "Move the selected or focused card to a foundation"),
                 ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
             ],
+            Some(Profile::Whitehead) => &[
+                ("D", "Draw one card from the stock; no redeal"),
+                ("Q", "Move the selected or focused card to a foundation"),
+                ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
+            ],
             Some(Profile::FreeCell) => &[
                 ("Q", "Move the selected or focused card to a foundation"),
                 ("F7", "Toggle safe autoplay; other input stops it"),

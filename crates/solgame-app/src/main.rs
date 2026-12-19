@@ -35,7 +35,7 @@ use macroquad::prelude::*;
 use solgame_app::history::{AttemptId, History, Summary, Variant, Win};
 use solgame_app::pyramid_board::{self, PyramidTable, Spot as PyramidSpot};
 use solgame_app::resume::{Profile as CheckpointProfile, Resumed, Store};
-use solgame_core::{DrawProfile, Game, Suit};
+use solgame_core::{DrawProfile, Game, KlondikeLayout, Move, Suit};
 use spider_table::{SpiderTable, Spot as SpiderSpot};
 use table::{Spot, Table};
 use variant::Variant as CatalogVariant;
@@ -94,7 +94,13 @@ fn waste_top(game: &Game) -> Rect {
 /// Pick up the cards a press on `spot` would move, for drawing under the pointer.
 fn klondike_held(table: &Table, spot: Spot, press: Vec2) -> Option<held::Held> {
     match spot {
-        Spot::Column(c, i) if table.game.column(c).get(i).is_some_and(|t| t.face_up) => {
+        Spot::Column(c, i)
+            if if table.game.is_whitehead() {
+                table.game.is_movable_run(c, i)
+            } else {
+                table.game.column(c).get(i).is_some_and(|t| t.face_up)
+            } =>
+        {
             let rects = column_layout(&table.game, c);
             let cards: Vec<_> = table.game.column(c)[i..]
                 .iter()
@@ -876,7 +882,7 @@ fn render(
         chrome::Tool::Auto,
         chrome::Tool::Draw,
     ];
-    let count = tools.len() - usize::from(table.game.is_thoughtful());
+    let count = tools.len() - usize::from(!matches!(table.game.layout(), KlondikeLayout::Classic));
     toolbar(
         &tools[..count],
         confirm,
@@ -897,7 +903,7 @@ fn render(
             Spot::Stock => {
                 if table.game.stock_len() > 0 {
                     card_back_themed(r, look.back);
-                } else if table.game.waste().is_empty() {
+                } else if !table.game.can_apply(Move::Draw) {
                     empty(r, Some("Empty"));
                 } else {
                     empty(r, Some("Recycle"));
@@ -1056,10 +1062,9 @@ fn render(
         table.message
     };
     words(msg, 30., 651., 21., rgb(0xf0cd91));
-    let title = if table.game.is_thoughtful() {
-        "Thoughtful"
-    } else {
-        "Klondike"
+    let title = match table.game.layout() {
+        KlondikeLayout::Classic => "Klondike",
+        _ => CatalogVariant::from_klondike_game(&table.game).title(),
     };
     chrome::status(&format!("{title} · Deal #{}", table.game.seed()));
     held::draw(look);
@@ -1461,6 +1466,16 @@ fn render_history(
     words(status, 184., 552., 16., rgb(0xc3d4c2));
 }
 
+fn summary_row_baseline(index: usize) -> f32 {
+    257. + index as f32 * 29.
+}
+
+#[test]
+fn summary_rows_leave_room_above_close() {
+    // Include a margin for the descent of the 17-point labels and values.
+    assert!(summary_row_baseline(Variant::ALL.len() - 1) + 6. < HISTORY_CLOSE.y);
+}
+
 fn render_win_summary(summary: &Result<Summary, String>) {
     let Ok(summary) = summary else {
         words("Local totals unavailable.", 184., 243., 24., rgb(0xfbf5e4));
@@ -1485,7 +1500,7 @@ fn render_win_summary(summary: &Result<Summary, String>) {
         words(heading, x, 220., 18., rgb(0xf0cd91));
     }
     for (index, variant) in Variant::ALL.into_iter().enumerate() {
-        let y = 257. + index as f32 * 32.;
+        let y = summary_row_baseline(index);
         let row = summary.for_variant(variant);
         let quickest = row.quickest_ms.map_or_else(
             || "—".to_owned(),
@@ -1696,7 +1711,7 @@ fn checkpoint_message(message: &str) {
 }
 
 fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> bool {
-    if action == Action::Rules && table.game.is_thoughtful() {
+    if action == Action::Rules && !matches!(table.game.layout(), KlondikeLayout::Classic) {
         return false;
     }
     if action == Action::Finish {
@@ -1732,10 +1747,10 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> b
     } else {
         seed.wrapping_add(1)
     };
-    *table = if table.game.is_thoughtful() {
-        Table::thoughtful(next_seed)
-    } else {
-        Table::with_draw_profile(next_seed, profile)
+    *table = match table.game.layout() {
+        KlondikeLayout::Classic => Table::with_draw_profile(next_seed, profile),
+        KlondikeLayout::Thoughtful => Table::thoughtful(next_seed),
+        KlondikeLayout::Whitehead => Table::whitehead(next_seed),
     };
     *confirm = None;
     true
@@ -1871,6 +1886,7 @@ fn launch_deal(
         CheckpointProfile::SpiderOne => *spider = Some(SpiderTable::new(seed)),
         CheckpointProfile::Klondike(profile) => *table = Table::with_draw_profile(seed, profile),
         CheckpointProfile::Thoughtful => *table = Table::thoughtful(seed),
+        CheckpointProfile::Whitehead => *table = Table::whitehead(seed),
     }
 }
 
@@ -3183,7 +3199,8 @@ async fn main() {
             down = None;
         }
         let mut keyboard_handled = false;
-        let change_draw = !table.game.is_thoughtful() && is_key_pressed(KeyCode::F6);
+        let change_draw =
+            matches!(table.game.layout(), KlondikeLayout::Classic) && is_key_pressed(KeyCode::F6);
         if skip {
             table.autoplay = false;
             table.cancel();
@@ -3234,7 +3251,10 @@ async fn main() {
                 down = None;
             } else if let Some((a, _, _, _)) = BTNS
                 .iter()
-                .chain((!table.game.is_thoughtful()).then_some(&RULES_BUTTON))
+                .chain(
+                    (matches!(table.game.layout(), KlondikeLayout::Classic))
+                        .then_some(&RULES_BUTTON),
+                )
                 .find(|(_, _, x, w)| button_rect(*x, *w).contains(mouse))
             {
                 if board_enabled(confirm, celebration_active)

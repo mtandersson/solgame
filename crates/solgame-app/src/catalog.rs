@@ -72,7 +72,7 @@ const RULES_BUTTON: Rect = Rect::new(397., 553., 109., 42.);
 const RULES_CLOSE: Rect = Rect::new(622., 482., 172., 41.);
 
 fn row(index: usize) -> Rect {
-    Rect::new(236., 226. + index as f32 * 35., 528., 32.)
+    Rect::new(236., 226. + index as f32 * 32., 528., 30.)
 }
 
 fn favorite_button(row: Rect) -> Rect {
@@ -490,7 +490,7 @@ impl Catalog {
                 }),
             );
             words(variant.title(), r.x + 14., r.y + 15., 18., rgb(0xfff9e9));
-            words(variant.details(), r.x + 14., r.y + 28., 13., rgb(0xfff9e9));
+            words(variant.details(), r.x + 14., r.y + 27., 13., rgb(0xfff9e9));
             let star = favorite_button(r);
             plate(star, 5., rgb(0x15382f));
             centered(
@@ -679,7 +679,8 @@ mod tests {
         let mut catalog = Catalog::new(Variant::DrawThree);
         catalog.recent = vec![Variant::DrawThree, Variant::DrawOne];
         catalog.recent_only = true;
-        catalog.favorites = [true, true, false, false, false, false, false, false, false];
+        catalog.favorites[0] = true;
+        catalog.favorites[1] = true;
         catalog.favorites_only = true;
         catalog.query = "klondike".to_owned();
         catalog.rebuild();
@@ -714,10 +715,14 @@ mod tests {
             "Hearts and spades",
             "All four suits",
             "All 28 tableau cards",
+            "shares a suit",
         ]) {
             let rules = variant.metadata().rules;
             assert!(!rules.objective.is_empty());
-            assert_eq!(rules.moves.len(), 4);
+            assert_eq!(
+                rules.moves.len(),
+                if variant == Variant::Whitehead { 5 } else { 4 }
+            );
             assert!(rules.moves.iter().any(|rule| rule.contains(distinctive)));
         }
         let mut catalog = Catalog::new(Variant::Pyramid);
@@ -732,7 +737,8 @@ mod tests {
         let mut catalog = Catalog::new(Variant::DrawOne);
         catalog.recent = vec![Variant::Pyramid, Variant::DrawThree, Variant::DrawOne];
         catalog.recent_only = true;
-        catalog.favorites = [true, false, false, false, true, false, false, false, false];
+        catalog.favorites[0] = true;
+        catalog.favorites[4] = true;
         catalog.rebuild();
         assert_eq!(catalog.matches, [4, 1, 0]);
         catalog.favorites_only = true;
@@ -764,7 +770,8 @@ mod tests {
         let result = (|| {
             let path = dir.join("favorites.conf");
             assert_eq!(read_favorites(&path)?, [false; VARIANTS.len()]);
-            let favorites = [true, false, false, true, false, false, false, false, false];
+            let favorites = VARIANTS
+                .map(|variant| matches!(variant, Variant::DrawOne | Variant::SpiderOneSuit));
             std::fs::write(&path, "solgame-favorites-v1\nklondike-one\nspider-one\n")?;
             assert_eq!(read_favorites(&path)?, favorites);
             save_favorites(&path, favorites)?;
@@ -850,6 +857,9 @@ mod tests {
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::Thoughtful));
+        catalog.step(true);
+        assert!(catalog.start().is_none());
+        assert_eq!(catalog.start(), Some(Variant::Whitehead));
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::DrawOne));
@@ -1103,6 +1113,158 @@ mod tests {
             assert!(!command(&mut table, Action::New, &mut confirm));
             assert!(command(&mut table, Action::New, &mut confirm));
             assert!(table.game.is_thoughtful());
+            assert_eq!(table.game.seed(), 6);
+            Ok(())
+        })();
+        result.and(std::fs::remove_dir_all(dir))
+    }
+
+    #[test]
+    fn whitehead_catalog_restore_rules_and_history_keep_the_same_profile() -> io::Result<()> {
+        use crate::{
+            command, launch_deal, replace_catalog_deal, Action, PreparedCheckpoint, Table,
+        };
+        use solgame_app::{
+            history::{Attempt, Deal},
+            resume::{Profile, Store},
+        };
+        use solgame_core::DrawProfile;
+
+        let mut picker = Catalog::new(Variant::DrawOne);
+        picker.recent_only = false;
+        picker.favorites_only = false;
+        picker.query = "whitehead".into();
+        picker.rebuild();
+        assert_eq!(picker.matches.len(), 1);
+        assert!(picker.preview_input(true, false));
+        assert_eq!(picker.preview, Some(Variant::Whitehead));
+        picker.preview_input(false, true);
+        assert!(picker.start().is_none());
+        let chosen = picker.start().unwrap();
+
+        let mut table = Table::with_draw_profile(4, DrawProfile::One);
+        let mut free = None;
+        let mut spider = None;
+        let mut pyramid = None;
+        let mut golf = None;
+        replace_catalog_deal(
+            &mut table,
+            &mut free,
+            &mut spider,
+            &mut pyramid,
+            &mut golf,
+            chosen,
+        );
+        assert!(table.game.is_whitehead());
+        assert_eq!(table.game.draw_profile(), DrawProfile::One);
+        assert_eq!(table.game.seed(), 5);
+        assert!((0..7).all(|column| table.game.column(column).iter().all(|card| card.face_up)));
+
+        let mut confirm = None;
+        assert!(!command(&mut table, Action::Rules, &mut confirm));
+        assert!(confirm.is_none());
+        assert!(!command(&mut table, Action::Restart, &mut confirm));
+        assert!(command(&mut table, Action::Restart, &mut confirm));
+        assert!(table.game.is_whitehead());
+        assert_eq!(table.game.seed(), 5);
+
+        // Seed five has J♣ facing Q♦ and A♥ facing 2♥ in adjacent piles.
+        let spot = crate::Spot::Column;
+        table.activate(spot(0, 0));
+        table.activate(spot(4, 4));
+        assert_eq!(table.game.move_count(), 0);
+        table.cancel();
+        table.activate(spot(2, 2));
+        table.activate(spot(3, 3));
+        assert_eq!(table.game.move_count(), 1);
+        assert!(crate::klondike_held(&table, spot(3, 3), Vec2::ZERO).is_some());
+        table.draw();
+        assert_eq!(table.game.waste().len(), 1);
+        let checkpoint = table.checkpoint()?;
+        assert_eq!(checkpoint.profile, Profile::Whitehead);
+        let dir =
+            std::env::temp_dir().join(format!("solgame-whitehead-route-{:?}", checkpoint.attempt));
+        let store = Store::new(dir.join("checkpoint"));
+        let history = Ok(History::new(dir.join("history")));
+        let result = (|| {
+            store.save(&checkpoint)?;
+            launch_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                Profile::FreeCell,
+                901,
+            );
+            assert!(free.is_some());
+            PreparedCheckpoint::load(&store, &history, false)
+                .unwrap()
+                .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+            assert!(free.is_none());
+            assert!(table.game.is_whitehead());
+            assert_eq!(table.checkpoint()?.attempt, checkpoint.attempt);
+            assert_eq!(table.game.waste().len(), 1);
+            let (_, progress) = table.attempt_state();
+            assert_eq!(progress.unwrap().deal.variant, NativeVariant::Whitehead);
+            table.undo();
+            assert!(table.game.waste().is_empty());
+            assert_eq!(table.game.column(3).len(), 5);
+            table.undo();
+            assert_eq!(table.game.column(3).len(), 4);
+            for _ in 0..24 {
+                table.draw();
+            }
+            assert_eq!(table.game.stock_len(), 0);
+            let before = table.game.clone();
+            table.draw();
+            assert_eq!(table.game, before);
+
+            let history_ref = history.as_ref().unwrap();
+            let win = Attempt::resume_unwon(
+                checkpoint.attempt,
+                Deal {
+                    variant: NativeVariant::Whitehead,
+                    shuffle_version: checkpoint.shuffle_version,
+                    seed: 5,
+                },
+                5000,
+            )
+            .won(82);
+            assert!(history_ref.record(win)?);
+            assert_eq!(
+                history_ref
+                    .summary()?
+                    .for_variant(NativeVariant::Whitehead)
+                    .wins,
+                1
+            );
+            assert_eq!(
+                history_ref
+                    .summary()?
+                    .for_variant(NativeVariant::KlondikeDrawOne)
+                    .wins,
+                0
+            );
+            let wins = history_ref.recent()?;
+            let mut replay = crate::history_replay::Selection::default();
+            assert!(replay.request(&wins).is_none());
+            let (profile, seed) = replay.request(&wins).unwrap();
+            launch_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                profile,
+                seed,
+            );
+            assert!(table.game.is_whitehead());
+            assert_eq!(table.game.seed(), 5);
+            assert_ne!(table.checkpoint()?.attempt, checkpoint.attempt);
+            assert!(!command(&mut table, Action::New, &mut confirm));
+            assert!(command(&mut table, Action::New, &mut confirm));
+            assert!(table.game.is_whitehead());
             assert_eq!(table.game.seed(), 6);
             Ok(())
         })();

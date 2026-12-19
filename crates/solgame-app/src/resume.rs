@@ -23,6 +23,7 @@ const MAX_FILE: usize = MAGIC.len() + HEADER_LEN + 4 * MAX_ACTIONS;
 pub enum Profile {
     Klondike(DrawProfile),
     Thoughtful,
+    Whitehead,
     FreeCell,
     SpiderOne,
     SpiderTwo,
@@ -51,6 +52,7 @@ impl Profile {
             Self::SpiderTwo => 6,
             Self::SpiderFour => 7,
             Self::Thoughtful => 8,
+            Self::Whitehead => 9,
         }
     }
 
@@ -65,13 +67,14 @@ impl Profile {
             6 => Ok(Self::SpiderTwo),
             7 => Ok(Self::SpiderFour),
             8 => Ok(Self::Thoughtful),
+            9 => Ok(Self::Whitehead),
             _ => Err(invalid("Unsupported resume profile")),
         }
     }
 
     pub const fn shuffle_version(self) -> u8 {
         match self {
-            Self::Klondike(_) | Self::Thoughtful => Game::SHUFFLE_VERSION,
+            Self::Klondike(_) | Self::Thoughtful | Self::Whitehead => Game::SHUFFLE_VERSION,
             Self::FreeCell => freecell::Game::SHUFFLE_VERSION,
             Self::SpiderOne | Self::SpiderTwo => spider::Game::SHUFFLE_VERSION,
             Self::SpiderFour => solgame_core::engine::spider::SPIDER_4SUIT_SHUFFLE_REVISION,
@@ -268,6 +271,7 @@ impl Checkpoint {
                 Resumed::Klondike(Game::with_draw_profile(self.seed, profile))
             }
             Profile::Thoughtful => Resumed::Klondike(Game::thoughtful(self.seed)),
+            Profile::Whitehead => Resumed::Klondike(Game::whitehead(self.seed)),
             Profile::FreeCell => Resumed::FreeCell(freecell::Game::new(self.seed)),
             Profile::SpiderOne => Resumed::Spider(SpiderGame::new(self.seed)),
             Profile::SpiderTwo => {
@@ -449,11 +453,13 @@ fn decode_action(profile: Profile, record: [u8; 4]) -> io::Result<Action> {
     }
     let [op, src, index, dst] = record;
     let action = match (profile, record) {
-        (Profile::Klondike(_) | Profile::Thoughtful, [0, 0, 0, 0]) => Action::Klondike(Move::Draw),
+        (Profile::Klondike(_) | Profile::Thoughtful | Profile::Whitehead, [0, 0, 0, 0]) => {
+            Action::Klondike(Move::Draw)
+        }
         (Profile::SpiderOne | Profile::SpiderTwo | Profile::SpiderFour, [0, 0, 0, 0]) => {
             Action::Spider(spider::Action::DealRow)
         }
-        (Profile::Klondike(_) | Profile::Thoughtful, _) if op == 1 => {
+        (Profile::Klondike(_) | Profile::Thoughtful | Profile::Whitehead, _) if op == 1 => {
             let from = match src {
                 0..=6 => Source::Tableau {
                     column: src.into(),
@@ -726,11 +732,28 @@ mod tests {
     }
 
     #[test]
-    fn thoughtful_checkpoint_tag_does_not_change_legacy_klondike_bytes() -> io::Result<()> {
-        for (profile, tag, is_thoughtful) in [
-            (Profile::Klondike(DrawProfile::One), 0, false),
-            (Profile::Klondike(DrawProfile::Three), 1, false),
-            (Profile::Thoughtful, 8, true),
+    fn klondike_family_checkpoint_tags_stay_distinct_and_legacy_bytes_stable() -> io::Result<()> {
+        for (profile, tag, layout) in [
+            (
+                Profile::Klondike(DrawProfile::One),
+                0,
+                solgame_core::KlondikeLayout::Classic,
+            ),
+            (
+                Profile::Klondike(DrawProfile::Three),
+                1,
+                solgame_core::KlondikeLayout::Classic,
+            ),
+            (
+                Profile::Thoughtful,
+                8,
+                solgame_core::KlondikeLayout::Thoughtful,
+            ),
+            (
+                Profile::Whitehead,
+                9,
+                solgame_core::KlondikeLayout::Whitehead,
+            ),
         ] {
             let c = checkpoint(profile, vec![Action::Klondike(Move::Draw)]);
             let data = c.encode()?;
@@ -745,7 +768,7 @@ mod tests {
                 panic!("Klondike family");
             };
             assert_eq!(decoded, c);
-            assert_eq!(game.is_thoughtful(), is_thoughtful);
+            assert_eq!(game.layout(), layout);
             assert!(game.undo());
             assert!(game.waste().is_empty());
         }

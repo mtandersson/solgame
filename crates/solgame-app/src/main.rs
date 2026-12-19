@@ -1834,12 +1834,19 @@ impl PreparedCheckpoint {
         }
         let history = history.as_ref().map_err(ToString::to_string)?;
         let (checkpoint, restored) = match saved {
-            solgame_app::resume::Saved::Generic(save) => {
+            solgame_app::resume::Saved::Generic(save)
+                if solgame_app::save_bridge::profile_of(save.deal.game.as_str()).is_none() =>
+            {
                 return Table::from_save(save, history)
                     .map(Self::Klondike)
                     .map_err(|e| e.to_string());
             }
-            solgame_app::resume::Saved::Legacy(checkpoint, restored) => (checkpoint, *restored),
+            solgame_app::resume::Saved::Generic(save) => {
+                let checkpoint = solgame_app::save_bridge::save_to_checkpoint(&save)
+                    .map_err(|e| e.to_string())?;
+                let restored = checkpoint.replay().map_err(|e| e.to_string())?;
+                (checkpoint, restored)
+            }
         };
         if history
             .get(checkpoint.attempt)
@@ -3014,7 +3021,10 @@ async fn main() {
                                     unreachable!("handled above")
                                 }
                                 .map_err(|e| e.to_string())?;
-                                store.save(&checkpoint).map_err(|e| e.to_string())?;
+                                let save =
+                                    solgame_app::save_bridge::checkpoint_to_save(&checkpoint)
+                                        .map_err(|e| e.to_string())?;
+                                store.save_generic(&save).map_err(|e| e.to_string())?;
                             }
                             CheckpointCommand::Resume => {
                                 PreparedCheckpoint::load(store, &history, unrecorded_win)?.install(

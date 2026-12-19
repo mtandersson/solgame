@@ -34,7 +34,7 @@ use macroquad::prelude::*;
 use solgame_app::history::{AttemptId, History, Summary, Variant, Win};
 use solgame_app::pyramid_board::{self, PyramidTable, Spot as PyramidSpot};
 use solgame_app::resume::{Profile as CheckpointProfile, Resumed, Store};
-use solgame_core::{Card, DrawProfile, Game, Suit};
+use solgame_core::{DrawProfile, Game, Suit};
 use spider_table::{SpiderTable, Spot as SpiderSpot};
 use table::{Spot, Table};
 use variant::Variant as CatalogVariant;
@@ -320,6 +320,10 @@ fn shortcut_button(rect: Rect, label: &str, size: f32, mouse: Vec2) {
 }
 
 fn mode_button() {
+    mode_button_with_persistence(true);
+}
+
+fn mode_button_with_persistence(supported: bool) {
     use chrome::Tool;
     let mouse = pointer();
     for tool in [
@@ -331,7 +335,9 @@ fn mode_button() {
         Tool::Save,
         Tool::Resume,
     ] {
-        chrome::button(tool, None, false, mouse);
+        if supported || !matches!(tool, Tool::History | Tool::Save | Tool::Resume) {
+            chrome::button(tool, None, false, mouse);
+        }
     }
 }
 
@@ -481,7 +487,8 @@ fn render_spider(
     motion: DealMotion,
 ) {
     shell(look, "Spider");
-    mode_button();
+    let variant = CatalogVariant::from_spider(table.game.profile());
+    mode_button_with_persistence(variant.checkpoint_profile().is_some());
     toolbar(
         &[chrome::Tool::New, chrome::Tool::Replay, chrome::Tool::Undo],
         confirm,
@@ -527,10 +534,7 @@ fn render_spider(
             let rect = motion.project(col, rect);
             let next = rects.get(i + 1).map(|&r| motion.project(col, r));
             tableau_card(
-                Card {
-                    suit: Suit::Spades,
-                    rank: card.rank,
-                },
+                spider_table::card_face(card),
                 card.face_up,
                 rect,
                 next.as_ref(),
@@ -558,7 +562,12 @@ fn render_spider(
         21.,
         rgb(0xf0cd91),
     );
-    chrome::status(&format!("Spider · Deal #{}", table.game.seed()));
+    let title = if variant == CatalogVariant::SpiderOneSuit {
+        "Spider"
+    } else {
+        variant.title()
+    };
+    chrome::status(&format!("{title} · Deal #{}", table.game.seed()));
 }
 fn spider_command(table: &mut SpiderTable, action: Action, confirm: &mut Option<Action>) -> bool {
     if action == Action::Undo {
@@ -571,7 +580,7 @@ fn spider_command(table: &mut SpiderTable, action: Action, confirm: &mut Option<
             } else {
                 table.game.seed().wrapping_add(1)
             };
-            *table = SpiderTable::new(seed);
+            *table = SpiderTable::with_profile(seed, table.game.profile());
             *confirm = None;
             return true;
         } else {
@@ -1419,6 +1428,17 @@ fn start_seed() -> u64 {
         .unwrap_or_default()
         .as_secs()
 }
+enum LaunchProfile {
+    Persisted(CheckpointProfile),
+    SpiderTwo,
+}
+
+impl From<CheckpointProfile> for LaunchProfile {
+    fn from(value: CheckpointProfile) -> Self {
+        Self::Persisted(value)
+    }
+}
+
 fn replace_catalog_deal(
     table: &mut Table,
     free: &mut Option<FreeTable>,
@@ -1427,7 +1447,11 @@ fn replace_catalog_deal(
     golf: &mut Option<GolfTable>,
     variant: CatalogVariant,
 ) {
-    let Some(profile) = variant.checkpoint_profile() else {
+    let profile = if variant == CatalogVariant::SpiderTwoSuit {
+        LaunchProfile::SpiderTwo
+    } else if let Some(profile) = variant.checkpoint_profile() {
+        profile.into()
+    } else {
         return;
     };
     let seed = golf
@@ -1447,20 +1471,88 @@ fn launch_deal(
     spider: &mut Option<SpiderTable>,
     pyramid: &mut Option<PyramidTable>,
     golf: &mut Option<GolfTable>,
-    profile: CheckpointProfile,
+    profile: impl Into<LaunchProfile>,
     seed: u64,
 ) {
     *free = None;
     *spider = None;
     *pyramid = None;
     *golf = None;
-    match profile {
-        CheckpointProfile::GolfNonWrapping => *golf = Some(GolfTable::new(seed)),
-        CheckpointProfile::PyramidSinglePass => *pyramid = Some(PyramidTable::new(seed)),
-        CheckpointProfile::FreeCell => *free = Some(FreeTable::new(seed)),
-        CheckpointProfile::SpiderOne => *spider = Some(SpiderTable::new(seed)),
-        CheckpointProfile::Klondike(profile) => *table = Table::with_draw_profile(seed, profile),
+    match profile.into() {
+        LaunchProfile::SpiderTwo => {
+            *spider = Some(SpiderTable::with_profile(
+                seed,
+                solgame_core::spider::Profile::TwoSuit,
+            ))
+        }
+        LaunchProfile::Persisted(CheckpointProfile::GolfNonWrapping) => {
+            *golf = Some(GolfTable::new(seed))
+        }
+        LaunchProfile::Persisted(CheckpointProfile::PyramidSinglePass) => {
+            *pyramid = Some(PyramidTable::new(seed))
+        }
+        LaunchProfile::Persisted(CheckpointProfile::FreeCell) => *free = Some(FreeTable::new(seed)),
+        LaunchProfile::Persisted(CheckpointProfile::SpiderOne) => {
+            *spider = Some(SpiderTable::new(seed))
+        }
+        LaunchProfile::Persisted(CheckpointProfile::Klondike(profile)) => {
+            *table = Table::with_draw_profile(seed, profile)
+        }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn two_suit_catalog_and_new_replay_keep_profile_and_seed() {
+    use solgame_core::spider::{Game, Profile};
+    let mut table = Table::with_draw_profile(u64::MAX, DrawProfile::Three);
+    let mut free = None;
+    let mut spider = None;
+    let mut pyramid = None;
+    let mut golf = None;
+    replace_catalog_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        &mut golf,
+        CatalogVariant::SpiderTwoSuit,
+    );
+    let active = spider.as_mut().unwrap();
+    assert_eq!(active.game.profile(), Profile::TwoSuit);
+    assert_eq!(active.game.seed(), 0);
+    active.activate(SpiderSpot(Zone::Stock, 0));
+    let mut confirm = None;
+    assert!(!spider_command(active, Action::Restart, &mut confirm));
+    assert!(spider_command(active, Action::Restart, &mut confirm));
+    assert_eq!(active.game.seed(), 0);
+    assert_eq!(active.game.profile(), Profile::TwoSuit);
+    assert_eq!(
+        active.game.columns(),
+        Game::with_profile(0, Profile::TwoSuit).columns()
+    );
+    assert!(!spider_command(active, Action::New, &mut confirm));
+    assert!(spider_command(active, Action::New, &mut confirm));
+    assert_eq!(active.game.seed(), 1);
+    assert_eq!(active.game.profile(), Profile::TwoSuit);
+    assert_eq!(
+        active.game.columns(),
+        Game::with_profile(1, Profile::TwoSuit).columns()
+    );
+    assert!(active.attempt_state().is_none());
+    replace_catalog_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        &mut golf,
+        CatalogVariant::SpiderOneSuit,
+    );
+    let active = spider.as_ref().unwrap();
+    assert_eq!(active.game.seed(), 2);
+    assert_eq!(active.game.profile(), Profile::OneSuit);
+    assert_eq!(active.game.columns(), Game::new(2).columns());
+    assert!(active.attempt_state().is_some());
 }
 
 #[cfg(test)]
@@ -1643,8 +1735,8 @@ async fn main() {
             CatalogVariant::Golf
         } else if pyramid.is_some() {
             CatalogVariant::Pyramid
-        } else if spider.is_some() {
-            CatalogVariant::SpiderOneSuit
+        } else if let Some(active) = &spider {
+            CatalogVariant::from_spider(active.game.profile())
         } else if free.is_some() {
             CatalogVariant::FreeCell
         } else {
@@ -1657,7 +1749,7 @@ async fn main() {
         } else if let Some(active) = &pyramid {
             Some(active.attempt_state())
         } else if let Some(active) = &spider {
-            Some(active.attempt_state())
+            active.attempt_state()
         } else if let Some(active) = &free {
             Some(active.attempt_state())
         } else {
@@ -1753,7 +1845,7 @@ async fn main() {
                 CatalogVariant::Pyramid
             } else if let Some(active) = &spider {
                 render_spider(active, keys, confirm, false, look, DealMotion::default());
-                CatalogVariant::SpiderOneSuit
+                CatalogVariant::from_spider(active.game.profile())
             } else if let Some(active) = &free {
                 render_free(active, keys, confirm, false, look, DealMotion::default());
                 CatalogVariant::FreeCell
@@ -1787,7 +1879,8 @@ async fn main() {
             left_pressed,
             mouse,
         );
-        if catalog.is_none()
+        if active_variant.checkpoint_profile().is_some()
+            && catalog.is_none()
             && !switching
             && recent.is_none()
             && (pending_checkpoint.is_some()
@@ -1982,7 +2075,13 @@ async fn main() {
             },
         );
         let escape = is_key_pressed(KeyCode::Escape);
-        if recent.is_some() || (history_key && !escape && confirm.is_none() && !victory.active()) {
+        if recent.is_some()
+            || (active_variant.checkpoint_profile().is_some()
+                && history_key
+                && !escape
+                && confirm.is_none()
+                && !victory.active())
+        {
             down = None;
             free_down = None;
             spider_down = None;

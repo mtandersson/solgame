@@ -2276,6 +2276,71 @@ fn replace_catalog_deal(
 
 #[cfg(test)]
 #[test]
+fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> std::io::Result<()> {
+    let dir = std::env::temp_dir().join(format!("solgame-autosave-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let history = Ok(History::new(dir.join("history")));
+    let slot = |id: &str| Store::in_dir(&dir.join("saves"), id);
+    let mut table = Table::new(5);
+    let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+    macro_rules! go {
+        ($variant:expr) => {
+            switch_game_with_autosave(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                $variant,
+                &history,
+                false,
+                &slot,
+            )
+        };
+    }
+    // Klondike with one real move (a stock draw), then on to FreeCell.
+    table.draw();
+    let klondike = current_save(&table, &free, &spider, &pyramid, &golf).unwrap();
+    assert_eq!(klondike.actions.len(), 1);
+    let first = go!(CatalogVariant::FreeCell);
+    assert_eq!(
+        first,
+        SwitchOutcome {
+            saved: true,
+            resumed: false
+        }
+    );
+    assert!(free.is_some());
+    assert!(slot(klondike.deal.game.as_str())?.exists());
+    // An untouched deal is not worth keeping.
+    let second = go!(CatalogVariant::DrawOne);
+    assert_eq!(
+        second,
+        SwitchOutcome {
+            saved: false,
+            resumed: true
+        }
+    );
+    let back = current_save(&table, &free, &spider, &pyramid, &golf).unwrap();
+    assert_eq!(back, klondike, "same deal, actions and attempt come back");
+    assert!(free.is_none());
+    assert!(
+        !slot(klondike.deal.game.as_str())?.exists(),
+        "resumed slot is cleared"
+    );
+    // Choosing the game already on the table is a fresh deal, not a resume.
+    let same = go!(CatalogVariant::DrawOne);
+    assert_eq!(same, SwitchOutcome::default());
+    assert_ne!(
+        current_save(&table, &free, &spider, &pyramid, &golf).unwrap(),
+        klondike
+    );
+    assert!(Store::in_dir(&dir, "../escape").is_err());
+    std::fs::remove_dir_all(dir)
+}
+
+#[cfg(test)]
+#[test]
 fn unsupported_generic_checkpoint_does_not_replace_the_current_deal() -> std::io::Result<()> {
     let path = std::env::temp_dir().join(format!("solgame-reject-generic-{}", std::process::id()));
     let store = Store::new(path.join("checkpoint"));
@@ -2394,6 +2459,95 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
     assert_eq!(free.as_ref().unwrap().game.seed(), 72);
 
     Ok(())
+}
+
+/// The active deal in the generic save format, whichever table holds it.
+fn current_save(
+    table: &Table,
+    free: &Option<FreeTable>,
+    spider: &Option<SpiderTable>,
+    pyramid: &Option<PyramidTable>,
+    golf: &Option<GolfTable>,
+) -> Result<solgame_core::engine::save::SaveGame, String> {
+    if let Some(active) = &table.forty {
+        return active.save().map_err(|e| e.to_string());
+    }
+    let checkpoint = if let Some(active) = golf {
+        active.checkpoint()
+    } else if let Some(active) = pyramid {
+        active.checkpoint()
+    } else if let Some(active) = spider {
+        active.checkpoint()
+    } else if let Some(active) = free {
+        active.checkpoint()
+    } else {
+        return table.save().map_err(|e| e.to_string());
+    }
+    .map_err(|e| e.to_string())?;
+    solgame_app::save_bridge::checkpoint_to_save(&checkpoint).map_err(|e| e.to_string())
+}
+
+/// Result of switching games with automatic per-game saves.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct SwitchOutcome {
+    /// The deal being left was stored in its game's slot (so it is not abandoned).
+    saved: bool,
+    /// A stored deal of the target game was resumed instead of a fresh one.
+    resumed: bool,
+}
+
+/// Switch to `variant`. A different game keeps the deal in progress in its own
+/// slot and resumes the target game's slot when one exists; choosing the game
+/// already on the table starts a fresh deal as before.
+#[allow(clippy::too_many_arguments)]
+fn switch_game_with_autosave(
+    table: &mut Table,
+    free: &mut Option<FreeTable>,
+    spider: &mut Option<SpiderTable>,
+    pyramid: &mut Option<PyramidTable>,
+    golf: &mut Option<GolfTable>,
+    variant: CatalogVariant,
+    history: &std::io::Result<History>,
+    unrecorded_win: bool,
+    slot: &dyn Fn(&str) -> std::io::Result<Store>,
+) -> SwitchOutcome {
+    // Only unfinished deals with at least one move are worth keeping.
+    let leaving = current_save(table, free, spider, pyramid, golf)
+        .ok()
+        .filter(|save| !save.actions.is_empty());
+    replace_catalog_deal(table, free, spider, pyramid, golf, variant);
+    let mut outcome = SwitchOutcome::default();
+    let Ok(arrived) = current_save(table, free, spider, pyramid, golf) else {
+        return outcome;
+    };
+    let target = arrived.deal.game.as_str().to_owned();
+    if leaving
+        .as_ref()
+        .is_some_and(|save| save.deal.game.as_str() == target)
+    {
+        return outcome;
+    }
+    if let Some(save) = &leaving {
+        match slot(save.deal.game.as_str()).and_then(|store| store.save_generic(save)) {
+            Ok(()) => outcome.saved = true,
+            Err(error) => eprintln!("Could not keep the deal in progress: {error}"),
+        }
+    }
+    if let Ok(store) = slot(&target) {
+        if store.exists() {
+            match PreparedCheckpoint::load(&store, history, unrecorded_win) {
+                Ok(saved) => {
+                    saved.install(table, free, spider, pyramid, golf);
+                    if let Err(error) = store.clear() {
+                        eprintln!("Could not clear the resumed save slot: {error}");
+                    }
+                    outcome.resumed = true;
+                }
+                Err(error) => eprintln!("Saved deal for {target} kept, not resumed: {error}"),
+            }
+        }
+    }
+    outcome
 }
 
 fn launch_deal(
@@ -3265,35 +3419,7 @@ async fn main() {
                         let store = checkpoint_store.as_ref().map_err(ToString::to_string)?;
                         match request {
                             CheckpointCommand::Save => {
-                                if let Some(active) = &table.forty {
-                                    return store
-                                        .save_generic(&active.save().map_err(|e| e.to_string())?)
-                                        .map_err(|e| e.to_string());
-                                }
-                                if golf.is_none()
-                                    && pyramid.is_none()
-                                    && spider.is_none()
-                                    && free.is_none()
-                                {
-                                    let save = table.save().map_err(|e| e.to_string())?;
-                                    store.save_generic(&save).map_err(|e| e.to_string())?;
-                                    return Ok(());
-                                }
-                                let checkpoint = if let Some(active) = &golf {
-                                    active.checkpoint()
-                                } else if let Some(active) = &pyramid {
-                                    active.checkpoint()
-                                } else if let Some(active) = &spider {
-                                    active.checkpoint()
-                                } else if let Some(active) = &free {
-                                    active.checkpoint()
-                                } else {
-                                    unreachable!("handled above")
-                                }
-                                .map_err(|e| e.to_string())?;
-                                let save =
-                                    solgame_app::save_bridge::checkpoint_to_save(&checkpoint)
-                                        .map_err(|e| e.to_string())?;
+                                let save = current_save(&table, &free, &spider, &pyramid, &golf)?;
                                 store.save_generic(&save).map_err(|e| e.to_string())?;
                             }
                             CheckpointCommand::Resume => {
@@ -3389,14 +3515,21 @@ async fn main() {
                 }
                 CatalogAction::KeepOpen => {}
                 CatalogAction::Replace(variant) => {
-                    replace_catalog_deal(
+                    let switched = switch_game_with_autosave(
                         &mut table,
                         &mut free,
                         &mut spider,
                         &mut pyramid,
                         &mut golf,
                         variant,
+                        &history,
+                        unrecorded_win,
+                        &|id| Store::for_game(id),
                     );
+                    if switched.saved || switched.resumed {
+                        // The attempt moved to a save slot; it was not abandoned.
+                        open_attempt = None;
+                    }
                     inherit_active_autoplay(
                         &mut table,
                         free.as_mut(),
@@ -3405,7 +3538,7 @@ async fn main() {
                         true,
                     );
                     foundation_motion.clear();
-                    deal_motion.begin(reduced_motion);
+                    deal_motion.begin(reduced_motion || switched.resumed);
                     card_flight::with(|f| f.reset());
                     confirm = None;
                     victory = Victory::default();

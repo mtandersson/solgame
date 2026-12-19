@@ -122,7 +122,7 @@ For an unfinished **Klondike**, **FreeCell**, **one-suit Spider**, **Pyramid** o
 **F11** twice to save it locally or
 **F12** twice to replace the current deal with your saved one. Escape cancels
 either confirmation. Resume keeps the original attempt, elapsed play time and
-undoable moves. There is one save slot and no automatic saving.
+undoable moves. F11/F12 use one manual slot. Separately, switching to a different game from the catalog (F10) keeps the deal in progress in that game's own slot under `solgame/saves/` and resumes the target game's slot when one exists, without recording an abandoned deal; picking the game already on the table starts a fresh deal as before.
 
 Press **F10** for the game catalog. Type to filter variants, then use the arrow
 keys and Enter to choose one. Favorite markers are saved locally. Opening the

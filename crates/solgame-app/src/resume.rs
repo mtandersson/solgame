@@ -671,6 +671,37 @@ impl Store {
             .ok_or_else(|| io::Error::other("No user data directory"))
     }
 
+    /// The automatic-save slot of one game: `solgame/saves/<game id>.bin`.
+    /// Ids come from specs, but a slot path must never escape its directory.
+    pub fn for_game(game_id: &str) -> io::Result<Self> {
+        let main = Self::for_user()?;
+        Self::in_dir(&main.0.with_file_name("saves"), game_id)
+    }
+
+    pub fn in_dir(dir: &Path, game_id: &str) -> io::Result<Self> {
+        let safe = !game_id.is_empty()
+            && game_id.len() <= 64
+            && game_id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+        if !safe {
+            return Err(invalid("Unsafe game id for a save slot"));
+        }
+        Ok(Self::new(dir.join(format!("{game_id}.bin"))))
+    }
+
+    pub fn exists(&self) -> bool {
+        fs::symlink_metadata(&self.0).is_ok()
+    }
+
+    /// Delete the slot. A missing file is success.
+    pub fn clear(&self) -> io::Result<()> {
+        match fs::remove_file(&self.0) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
+    }
+
     fn read(&self) -> io::Result<Option<Vec<u8>>> {
         let meta = match fs::symlink_metadata(&self.0) {
             Ok(meta) => meta,

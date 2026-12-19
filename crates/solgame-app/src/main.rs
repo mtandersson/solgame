@@ -205,6 +205,12 @@ const HELP_CLOSE: Rect = Rect::new(722., 552., 100., 35.);
 const HISTORY_CLOSE: Rect = Rect::new(707., 528., 102., 35.);
 const HISTORY_VIEW: Rect = Rect::new(632., 124., 177., 36.);
 
+const SAVE_RECT: Rect = Rect::new(730., 5., 104., 19.);
+const RESUME_RECT: Rect = Rect::new(846., 5., 124., 19.);
+const CHECKPOINT_PANEL: Rect = Rect::new(240., 246., 520., 193.);
+const CHECKPOINT_CANCEL: Rect = Rect::new(265., 374., 142., 40.);
+const CHECKPOINT_CONFIRM: Rect = Rect::new(547., 374., 188., 40.);
+
 fn shortcut_button(rect: Rect, label: &str, size: f32, mouse: Vec2) {
     plate(
         rect,
@@ -235,6 +241,8 @@ fn mode_button() {
     shortcut_button(HISTORY_RECT, "History (F5)", 16., mouse);
     shortcut_button(HELP_RECT, "Shortcuts (F1)", 16., mouse);
     shortcut_button(appearance_panel::BUTTON, "Appearance (A)", 16., mouse);
+    shortcut_button(SAVE_RECT, "Save (F11)", 16., mouse);
+    shortcut_button(RESUME_RECT, "Continue (F12)", 16., mouse);
 }
 
 fn shortcut(pressed: bool, filtered_click: bool, mouse: Vec2, rect: Rect) -> bool {
@@ -753,6 +761,8 @@ fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, lo
     shortcut_button(HISTORY_RECT, "History (F5)", 16., mouse);
     shortcut_button(HELP_RECT, "Shortcuts (F1)", 16., mouse);
     shortcut_button(appearance_panel::BUTTON, "Appearance (A)", 16., mouse);
+    shortcut_button(SAVE_RECT, "Save (F11)", 16., mouse);
+    shortcut_button(RESUME_RECT, "Continue (F12)", 16., mouse);
     words(
         &format!("Deal {}", active.game().seed()),
         220.,
@@ -987,10 +997,68 @@ enum CheckpointCommand {
 impl CheckpointCommand {
     fn prompt(self) -> &'static str {
         match self {
-            Self::Save => "Save here and replace any prior save? F11 confirms; Esc cancels.",
-            Self::Resume => "Replace this deal with the saved one? F12 confirms; Esc cancels.",
+            Self::Save => "Save this deal and replace any previous save?",
+            Self::Resume => "Replace this deal with the saved one?",
         }
     }
+}
+
+fn checkpoint_input(
+    pending: Option<CheckpointCommand>,
+    save_key: bool,
+    resume_key: bool,
+    escape: bool,
+    filtered_click: bool,
+    mouse: Vec2,
+) -> (Option<CheckpointCommand>, bool) {
+    if escape {
+        return (None, true);
+    }
+    if filtered_click
+        && pending.is_some()
+        && (CHECKPOINT_CANCEL.contains(mouse) || !CHECKPOINT_PANEL.contains(mouse))
+    {
+        return (None, true);
+    }
+    if save_key {
+        (Some(CheckpointCommand::Save), false)
+    } else if resume_key {
+        (Some(CheckpointCommand::Resume), false)
+    } else if filtered_click {
+        if let Some(command) = pending {
+            (CHECKPOINT_CONFIRM.contains(mouse).then_some(command), false)
+        } else if SAVE_RECT.contains(mouse) {
+            (Some(CheckpointCommand::Save), false)
+        } else if RESUME_RECT.contains(mouse) {
+            (Some(CheckpointCommand::Resume), false)
+        } else {
+            (None, false)
+        }
+    } else {
+        (None, false)
+    }
+}
+
+fn checkpoint_dialog(request: CheckpointCommand, mouse: Vec2) {
+    draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
+    plate(CHECKPOINT_PANEL, 12., rgb(0x15382f));
+    let (heading, keys, confirm) = match request {
+        CheckpointCommand::Save => (
+            "Save current deal",
+            "F11 confirms · Esc cancels",
+            "Save deal",
+        ),
+        CheckpointCommand::Resume => (
+            "Continue saved deal",
+            "F12 confirms · Esc cancels",
+            "Continue deal",
+        ),
+    };
+    words(heading, 266., 289., 31., rgb(0xf0cd91));
+    words(request.prompt(), 266., 325., 20., rgb(0xfbf5e4));
+    words(keys, 266., 351., 17., rgb(0xc3d4c2));
+    shortcut_button(CHECKPOINT_CANCEL, "Cancel", 20., mouse);
+    shortcut_button(CHECKPOINT_CONFIRM, confirm, 20., mouse);
 }
 
 fn save_win(history: &std::io::Result<History>, win: Win) -> bool {
@@ -1362,13 +1430,14 @@ async fn main() {
             next_frame().await;
             continue;
         }
-        let checkpoint_key = if is_key_pressed(KeyCode::F11) {
-            Some(CheckpointCommand::Save)
-        } else if is_key_pressed(KeyCode::F12) {
-            Some(CheckpointCommand::Resume)
-        } else {
-            None
-        };
+        let (checkpoint_key, checkpoint_cancelled) = checkpoint_input(
+            pending_checkpoint,
+            is_key_pressed(KeyCode::F11),
+            is_key_pressed(KeyCode::F12),
+            is_key_pressed(KeyCode::Escape),
+            left_pressed,
+            mouse,
+        );
         if catalog.is_none()
             && !switching
             && recent.is_none()
@@ -1378,7 +1447,7 @@ async fn main() {
             down = None;
             free_down = None;
             spider_down = None;
-            if is_key_pressed(KeyCode::Escape) {
+            if checkpoint_cancelled {
                 pending_checkpoint = None;
                 checkpoint_status = None;
             } else if let Some(request) = checkpoint_key {
@@ -1495,7 +1564,7 @@ async fn main() {
                 );
             }
             if let Some(request) = pending_checkpoint {
-                checkpoint_message(request.prompt());
+                checkpoint_dialog(request, mouse);
             } else if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
@@ -2239,6 +2308,8 @@ mod shortcut_tests {
             HISTORY_RECT,
             HELP_RECT,
             appearance_panel::BUTTON,
+            SAVE_RECT,
+            RESUME_RECT,
         ];
         for (index, rect) in header.iter().enumerate() {
             assert!(rect.y + rect.h < button_rect(0., 1.).y);
@@ -2246,6 +2317,30 @@ mod shortcut_tests {
             for other in header.iter().skip(index + 1) {
                 assert!(rect.x + rect.w < other.x);
             }
+        }
+    }
+
+    #[test]
+    fn checkpoint_mouse_route_uses_same_confirmation_and_consumes_dismissal() {
+        let center = |r: Rect| vec2(r.x + r.w / 2., r.y + r.h / 2.);
+        for (rect, command, save_key, resume_key) in [
+            (SAVE_RECT, CheckpointCommand::Save, true, false),
+            (RESUME_RECT, CheckpointCommand::Resume, false, true),
+        ] {
+            let press =
+                |pending, mouse| checkpoint_input(pending, false, false, false, true, mouse);
+            let initial = press(None, center(rect));
+            assert!(
+                initial == checkpoint_input(None, save_key, resume_key, false, false, Vec2::ZERO)
+            );
+            assert!(initial == (Some(command), false));
+            assert!(press(Some(command), center(CHECKPOINT_CONFIRM)) == initial);
+            assert!(press(Some(command), center(CHECKPOINT_CANCEL)) == (None, true));
+            assert!(press(Some(command), center(rect)) == (None, true));
+            assert!(press(Some(command), vec2(30., 297.)) == (None, true));
+            assert!(
+                checkpoint_input(None, false, false, false, false, center(rect)) == (None, false)
+            );
         }
     }
 

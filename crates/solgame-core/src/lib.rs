@@ -1,7 +1,8 @@
-//! Draw-one Klondike. Every pile is stored bottom-to-top.
+//! Draw-one or draw-three Klondike. Every pile is stored bottom-to-top.
 //!
-//! The seed identifies a deal in shuffle version 1. Drawing either takes one
-//! card from the stock or, if empty, turns the entire waste over without
+//! The seed identifies a deal in shuffle version 1. Drawing takes one or
+//! up to three cards from the stock (depending on the profile) or, if empty,
+//! turns the entire waste over without
 //! drawing the first card. Redeals are unlimited. Reveals are automatic and
 //! undo together with the move that caused them.
 
@@ -139,9 +140,27 @@ struct Board {
     tableau: [Vec<TableauCard>; 7],
 }
 
+/// Stock rules for Klondike. Both profiles allow unlimited waste recycling.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DrawProfile {
+    #[default]
+    One,
+    Three,
+}
+
+impl DrawProfile {
+    const fn count(self) -> usize {
+        match self {
+            Self::One => 1,
+            Self::Three => 3,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Game {
     seed: u64,
+    draw_profile: DrawProfile,
     board: Board,
     /// Full snapshots make undo atomic, including flips and stock recycling.
     history: Vec<Board>,
@@ -173,6 +192,10 @@ impl Game {
     pub const COLUMN_COUNT: usize = 7;
 
     pub fn new(seed: u64) -> Self {
+        Self::with_draw_profile(seed, DrawProfile::One)
+    }
+
+    pub fn with_draw_profile(seed: u64, draw_profile: DrawProfile) -> Self {
         let mut stock: Vec<_> = Suit::ALL
             .into_iter()
             .flat_map(|suit| Rank::ALL.map(|rank| Card { suit, rank }))
@@ -193,6 +216,7 @@ impl Game {
         }
         Self {
             seed,
+            draw_profile,
             board: Board {
                 stock,
                 waste: Vec::new(),
@@ -205,6 +229,9 @@ impl Game {
 
     pub const fn seed(&self) -> u64 {
         self.seed
+    }
+    pub const fn draw_profile(&self) -> DrawProfile {
+        self.draw_profile
     }
     pub fn stock_len(&self) -> usize {
         self.board.stock.len()
@@ -342,10 +369,12 @@ impl Game {
         let b = &mut self.board;
         match mv {
             Move::Draw => {
-                if let Some(card) = b.stock.pop() {
-                    b.waste.push(card);
-                } else {
+                if b.stock.is_empty() {
                     b.stock.extend(b.waste.drain(..).rev());
+                } else {
+                    for _ in 0..b.stock.len().min(self.draw_profile.count()) {
+                        b.waste.push(b.stock.pop().expect("bounded by stock size"));
+                    }
                 }
             }
             Move::Transfer { from, to } => {
@@ -397,6 +426,7 @@ mod tests {
     fn blank() -> Game {
         Game {
             seed: 0,
+            draw_profile: DrawProfile::One,
             history: vec![],
             board: Board {
                 stock: vec![],
@@ -406,6 +436,64 @@ mod tests {
             },
         }
     }
+    #[test]
+    fn draw_three_uses_waste_top_and_undoes_batch() {
+        let mut game = blank();
+        game.draw_profile = DrawProfile::Three;
+        let first = card(Spades, Ace);
+        let last = card(Hearts, Ace);
+        game.board.stock = vec![last, card(Clubs, Ten), first];
+        let before = game.clone();
+        game.apply(Move::Draw).unwrap();
+        assert_eq!(game.waste().last(), Some(&last));
+        let transfer = |suit| Move::Transfer {
+            from: Source::Waste,
+            to: Destination::Foundation(suit),
+        };
+        assert!(!game.can_apply(transfer(Spades)));
+        game.apply(transfer(Hearts)).unwrap();
+        assert_eq!(game.waste().last(), Some(&card(Clubs, Ten)));
+        assert!(game.undo());
+        assert!(game.undo());
+        assert_eq!(game, before);
+    }
+
+    #[test]
+    fn draw_three_handles_short_stock_and_recycles_separately() {
+        for size in [1, 2] {
+            let mut game = blank();
+            game.draw_profile = DrawProfile::Three;
+            game.board.stock = vec![card(Hearts, Ace), card(Clubs, Ten)][..size].to_vec();
+            let oldest = card(Diamonds, Ace);
+            game.board.waste.push(oldest);
+            let before = game.clone();
+            game.apply(Move::Draw).unwrap();
+            let mut expected = vec![oldest];
+            expected.extend(before.board.stock.iter().rev());
+            assert_eq!(game.waste(), expected);
+            let after_draw = game.clone();
+            game.apply(Move::Draw).unwrap();
+            assert!(game.waste().is_empty());
+            assert_eq!(game.stock_len(), size + 1);
+            game.apply(Move::Draw).unwrap();
+            assert_eq!(game.waste(), expected);
+            assert!(game.undo());
+            assert!(game.undo());
+            assert_eq!(game, after_draw);
+            assert!(game.undo());
+            assert_eq!(game, before);
+        }
+    }
+
+    #[test]
+    fn draw_profile_does_not_change_seeded_deals() {
+        let one = Game::new(42);
+        let three = Game::with_draw_profile(42, DrawProfile::Three);
+        assert_eq!(one.draw_profile(), DrawProfile::One);
+        assert_eq!(three.draw_profile(), DrawProfile::Three);
+        assert_eq!(one.board, three.board);
+    }
+
     fn card(suit: Suit, rank: Rank) -> Card {
         Card { suit, rank }
     }

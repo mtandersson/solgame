@@ -13,6 +13,7 @@ impl Game {
         // Copy the position only: a long session's undo log is irrelevant.
         let mut sim = Self {
             seed: self.seed,
+            draw_profile: self.draw_profile,
             board: self.board.clone(),
             history: Vec::new(),
         };

@@ -1,0 +1,293 @@
+//! Native, local completed attempts. A future importer should use a separate
+//! store: imported observations do not have a native attempt identity.
+use std::{
+    fs::{self, File, OpenOptions},
+    io::{self, Read, Write},
+    path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
+    time::{Instant, SystemTime, UNIX_EPOCH},
+};
+
+const MAX_RECORD_BYTES: u64 = 256;
+static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct AttemptId {
+    nanos: u128,
+    process: u32,
+    serial: u64,
+}
+
+impl AttemptId {
+    fn new() -> Self {
+        Self {
+            nanos: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos(),
+            process: std::process::id(),
+            serial: SEQUENCE.fetch_add(1, Ordering::Relaxed),
+        }
+    }
+
+    fn key(self) -> String {
+        format!(
+            "{:032x}-{:08x}-{:016x}",
+            self.nanos, self.process, self.serial
+        )
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Variant {
+    KlondikeDrawOne,
+    KlondikeDrawThree,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Deal {
+    pub variant: Variant,
+    pub shuffle_version: u8,
+    pub seed: u64,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Win {
+    pub attempt: AttemptId,
+    pub deal: Deal,
+    pub elapsed_ms: u64,
+    pub moves: u64,
+}
+
+/// Own one per new/replayed deal; retain it across undo. First win is canonical.
+pub struct Attempt {
+    id: AttemptId,
+    deal: Deal,
+    started: Instant,
+    first_win: Option<Win>,
+}
+
+impl Attempt {
+    pub fn start(deal: Deal) -> Self {
+        Self {
+            id: AttemptId::new(),
+            deal,
+            started: Instant::now(),
+            first_win: None,
+        }
+    }
+
+    pub fn id(&self) -> AttemptId {
+        self.id
+    }
+
+    /// Call on a confirmed engine win. A later re-win (or retry after an I/O
+    /// error) returns the identical first record, not another completed game.
+    pub fn won(&mut self, moves: u64) -> Win {
+        *self.first_win.get_or_insert_with(|| Win {
+            attempt: self.id,
+            deal: self.deal,
+            elapsed_ms: self.started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64,
+            moves,
+        })
+    }
+}
+
+/// A history directory with one immutable record per native attempt.
+pub struct History {
+    dir: PathBuf,
+}
+
+impl History {
+    pub fn new(dir: PathBuf) -> Self {
+        Self { dir }
+    }
+
+    pub fn for_user() -> io::Result<Self> {
+        fn absolute(key: &str) -> Option<PathBuf> {
+            std::env::var_os(key)
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute())
+        }
+        let base = if cfg!(target_os = "windows") {
+            absolute("LOCALAPPDATA")
+        } else if cfg!(target_os = "macos") {
+            absolute("HOME").map(|p| p.join("Library/Application Support"))
+        } else {
+            absolute("XDG_DATA_HOME").or_else(|| absolute("HOME").map(|p| p.join(".local/share")))
+        };
+        base.map(|path| Self::new(path.join("solgame/history-v1/native")))
+            .ok_or_else(|| io::Error::other("No user data directory"))
+    }
+
+    pub fn get(&self, id: AttemptId) -> io::Result<Option<Win>> {
+        let path = self.dir.join(id.key());
+        let meta = match fs::symlink_metadata(&path) {
+            Ok(meta) => meta,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        if !meta.is_file() || meta.len() > MAX_RECORD_BYTES {
+            return Err(bad_record());
+        }
+        let mut bytes = Vec::new();
+        File::open(path)?
+            .take(MAX_RECORD_BYTES + 1)
+            .read_to_end(&mut bytes)?;
+        if bytes.len() as u64 > MAX_RECORD_BYTES {
+            return Err(bad_record());
+        }
+        decode(id, &bytes).map(Some)
+    }
+
+    /// True for a newly persisted win; false for an identical record already
+    /// on disk. Existing files are never replaced, even if unreadable.
+    pub fn record(&self, win: Win) -> io::Result<bool> {
+        fs::create_dir_all(&self.dir)?;
+        let dest = self.dir.join(win.attempt.key());
+        let scratch = self.dir.join(format!(
+            ".{}-{}.tmp",
+            win.attempt.key(),
+            AttemptId::new().key()
+        ));
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&scratch)?;
+        let ready = file
+            .write_all(encode(win).as_bytes())
+            .and_then(|_| file.sync_all());
+        drop(file);
+        // Link rather than rename so a concurrent writer cannot overwrite a
+        // prior record. A failed/interrupted write only leaves a hidden temp.
+        let result = ready.and_then(|_| fs::hard_link(&scratch, dest));
+        let _ = fs::remove_file(scratch);
+        match result {
+            Ok(()) => {
+                #[cfg(unix)]
+                File::open(&self.dir)?.sync_all()?;
+                Ok(true)
+            }
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                match self.get(win.attempt)? {
+                    Some(existing) if existing == win => Ok(false),
+                    _ => Err(error),
+                }
+            }
+            Err(error) => Err(error),
+        }
+    }
+}
+
+fn encode(win: Win) -> String {
+    let variant = match win.deal.variant {
+        Variant::KlondikeDrawOne => "klondike-1",
+        Variant::KlondikeDrawThree => "klondike-3",
+    };
+    format!(
+        "SOLGAME-WIN-1\n{}\n{variant}\n{}\n{}\n{}\n{}\n",
+        win.attempt.key(),
+        win.deal.shuffle_version,
+        win.deal.seed,
+        win.elapsed_ms,
+        win.moves
+    )
+}
+
+fn bad_record() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        "Invalid native game history record",
+    )
+}
+
+fn decode(id: AttemptId, bytes: &[u8]) -> io::Result<Win> {
+    let mut lines = std::str::from_utf8(bytes)
+        .map_err(|_| bad_record())?
+        .lines();
+    if lines.next() != Some("SOLGAME-WIN-1") || lines.next() != Some(id.key().as_str()) {
+        return Err(bad_record());
+    }
+    let variant = match lines.next() {
+        Some("klondike-1") => Variant::KlondikeDrawOne,
+        Some("klondike-3") => Variant::KlondikeDrawThree,
+        _ => return Err(bad_record()),
+    };
+    fn number<T: std::str::FromStr>(lines: &mut std::str::Lines<'_>) -> io::Result<T> {
+        lines
+            .next()
+            .ok_or_else(bad_record)?
+            .parse()
+            .map_err(|_| bad_record())
+    }
+    let win = Win {
+        attempt: id,
+        deal: Deal {
+            variant,
+            shuffle_version: number(&mut lines)?,
+            seed: number(&mut lines)?,
+        },
+        elapsed_ms: number(&mut lines)?,
+        moves: number(&mut lines)?,
+    };
+    // Reject noncanonical forms including missing final newline or trailing data.
+    if encode(win).as_bytes() == bytes {
+        Ok(win)
+    } else {
+        Err(bad_record())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn deal() -> Deal {
+        Deal {
+            variant: Variant::KlondikeDrawThree,
+            shuffle_version: 1,
+            seed: 5,
+        }
+    }
+
+    #[test]
+    fn undo_and_rewin_remain_one_attempt_but_replay_is_new() -> io::Result<()> {
+        let mut attempt = Attempt::start(deal());
+        let win = attempt.won(120);
+        let path = std::env::temp_dir().join(format!("solgame-history-{}", win.attempt.key()));
+        let history = History::new(path.clone());
+        assert_eq!(history.get(attempt.id())?, None);
+        assert!(history.record(win)?);
+        assert_eq!(attempt.won(124), win);
+        assert!(!history.record(attempt.won(124))?);
+        assert_eq!(history.get(attempt.id())?, Some(win));
+        let other = Attempt::start(deal()).won(120);
+        assert_ne!(other.attempt, win.attempt);
+        assert!(history.record(other)?);
+        assert_eq!(fs::read_dir(&path)?.count(), 2);
+        fs::remove_file(path.join(other.attempt.key()))?;
+        fs::remove_file(path.join(win.attempt.key()))?;
+        fs::remove_dir(path)
+    }
+
+    #[test]
+    fn corrupted_and_oversized_records_are_never_replaced() -> io::Result<()> {
+        let win = Attempt::start(deal()).won(25);
+        let path = std::env::temp_dir().join(format!("solgame-history-{}", win.attempt.key()));
+        fs::create_dir(&path)?;
+        let record = path.join(win.attempt.key());
+        let oversized = vec![b'x'; MAX_RECORD_BYTES as usize + 1];
+        let history = History::new(path.clone());
+        for bytes in [&b"not a record"[..], &oversized] {
+            fs::write(&record, bytes)?;
+            assert_eq!(
+                history.get(win.attempt).unwrap_err().kind(),
+                io::ErrorKind::InvalidData
+            );
+            assert!(history.record(win).is_err());
+            assert_eq!(fs::read(&record)?, bytes);
+            assert_eq!(fs::read_dir(&path)?.count(), 1);
+        }
+        fs::remove_file(record)?;
+        fs::remove_dir(path)
+    }
+}

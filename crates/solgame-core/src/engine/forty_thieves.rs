@@ -972,3 +972,28 @@ pub fn spring_well() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const ROYAL_FOUNTAIN: &str = "royal-fountain";
+pub fn royal_fountain() -> Arc<GameSpec> {
+    refill_table(
+        ROYAL_FOUNTAIN,
+        "Royal Fountain",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 3,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [4, 3, 2, 1, 1, 2, 3, 4, 5, 4],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 3,
+                redeals: 1,
+            },
+            reverse: true,
+        },
+    )
+}

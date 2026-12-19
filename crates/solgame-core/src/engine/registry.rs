@@ -8,14 +8,14 @@ use super::{
         amber_lock, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
         forty_thieves, glass_arcade, harbor_lights, high_meadow, kingfisher, kings_ferry,
         lantern_walk, mirror_hall, moon_ladder, north_wind, painted_steps, pocket_parade, rainfall,
-        redwood_trail, river_junction, silk_road, silver_spire, slate_quarry, snow_bridge,
-        spiral_court, spring_well, stone_orchard, sunrise_ridge, switchback, three_keys,
-        tidal_ring, AMBER_LOCK, AUTUMN_LOOP, COPPER_GATE, CROSSCURRENT, CROWN_RELAY, DAWN_CHORUS,
-        FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER, KINGS_FERRY,
-        LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS, POCKET_PARADE, RAINFALL,
-        REDWOOD_TRAIL, RIVER_JUNCTION, SILK_ROAD, SILVER_SPIRE, SLATE_QUARRY, SNOW_BRIDGE,
-        SPIRAL_COURT, SPRING_WELL, STONE_ORCHARD, SUNRISE_RIDGE, SWITCHBACK, THREE_KEYS,
-        TIDAL_RING,
+        redwood_trail, river_junction, royal_fountain, silk_road, silver_spire, slate_quarry,
+        snow_bridge, spiral_court, spring_well, stone_orchard, sunrise_ridge, switchback,
+        three_keys, tidal_ring, AMBER_LOCK, AUTUMN_LOOP, COPPER_GATE, CROSSCURRENT, CROWN_RELAY,
+        DAWN_CHORUS, FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER,
+        KINGS_FERRY, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS,
+        POCKET_PARADE, RAINFALL, REDWOOD_TRAIL, RIVER_JUNCTION, ROYAL_FOUNTAIN, SILK_ROAD,
+        SILVER_SPIRE, SLATE_QUARRY, SNOW_BRIDGE, SPIRAL_COURT, SPRING_WELL, STONE_ORCHARD,
+        SUNRISE_RIDGE, SWITCHBACK, THREE_KEYS, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -112,7 +112,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 50] = [
+const DEFINITIONS: [Definition; 51] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -579,6 +579,30 @@ const DEFINITIONS: [Definition; 50] = [
             },
             difficulty: Difficulty::Hard,
             tags: &["two decks", "alternating", "kings", "one pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: ROYAL_FOUNTAIN,
+        factory: royal_fountain,
+        metadata: Metadata {
+            name: "Royal Fountain",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build up by matching colour. Move ordered runs.",
+                layout: "3 holding cells. Deal across ten columns (4, 3, 2, 1, 1, 2, 3, 4, 5, 4 cards). Expose up to 2 per column.",
+                stock: "Waste fills gaps automatically. Draw 3 at a time from 23 cards. One redeal.",
+                tip: "Clear a column to bring the top waste card into play and reveal the one beneath.",
+                objective: "Build four suited foundations from King down to Ace.",
+                moves: &[
+                    "Build up by matching colour.",
+                    "Move ordered runs. Aces lead into spaces.",
+                    "Waste fills gaps first. Park a column or waste card in a cell.",
+                    "Build foundations by suit from King down to Ace.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "by matching colour", "runs", "draw 3"],
             navigation: Navigation::Piles,
         },
     },
@@ -1405,6 +1429,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "royal-fountain",
                 "spring-well",
                 "autumn-loop",
                 "dawn-chorus",
@@ -1484,6 +1509,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            royal_fountain(),
             spring_well(),
             autumn_loop(),
             dawn_chorus(),

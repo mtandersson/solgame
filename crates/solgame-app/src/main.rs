@@ -9,7 +9,7 @@ use art::{
     card_back_themed, centered, face_themed, frame, pip, plate, rgb, words, BackTheme, FaceTheme,
 };
 use macroquad::prelude::*;
-use solgame_core::{Game, Suit};
+use solgame_core::{DrawProfile, Game, Suit};
 use table::{Spot, Table};
 use victory::Victory;
 
@@ -53,12 +53,41 @@ fn column_layout(game: &Game, col: usize) -> Vec<Rect> {
         })
         .collect()
 }
+fn waste_rect(game: &Game, index: usize) -> Rect {
+    let mut r = slot(Spot::Waste);
+    if game.draw_profile() == DrawProfile::Three {
+        r.y = TOP - 19. + index as f32 * 25.;
+    }
+    r
+}
+
+fn waste_count(game: &Game) -> usize {
+    game.waste().len().min(match game.draw_profile() {
+        DrawProfile::One => 1,
+        DrawProfile::Three => 3,
+    })
+}
+
+fn waste_top(game: &Game) -> Rect {
+    if game.waste().is_empty() {
+        slot(Spot::Waste)
+    } else {
+        waste_rect(game, waste_count(game) - 1)
+    }
+}
+
 fn hit(table: &Table, p: Vec2) -> Option<Spot> {
     for s in [Spot::Stock, Spot::Waste]
         .into_iter()
         .chain(Suit::ALL.into_iter().map(Spot::Base))
     {
-        if slot(s).contains(p) {
+        if (if s == Spot::Waste {
+            waste_top(&table.game)
+        } else {
+            slot(s)
+        })
+        .contains(p)
+        {
             return Some(s);
         }
     }
@@ -100,6 +129,7 @@ enum Action {
     Undo,
     Restart,
     New,
+    Rules,
 }
 const BTNS: [(Action, &str, f32, f32); 5] = [
     (Action::Finish, "Finish (F8)", 324., 129.),
@@ -108,6 +138,7 @@ const BTNS: [(Action, &str, f32, f32); 5] = [
     (Action::Restart, "Replay (R)", 737., 105.),
     (Action::New, "New (N)", 851., 118.),
 ];
+const RULES_BUTTON: (Action, &str, f32, f32) = (Action::Rules, "", 192., 127.);
 fn button_rect(x: f32, w: f32) -> Rect {
     Rect::new(x, 28., w, 37.)
 }
@@ -138,15 +169,14 @@ fn render(
     draw_rectangle(0., 0., W, 87., rgb(0x15382f));
     words("S O L G A M E", 30., 35., 21., rgb(0xf0cd91));
     words("Klondike", 29., 71., 40., rgb(0xfff9e9));
-    words("DRAW ONE", 220., 36., 17., rgb(0xbed0ba));
     words(
         &format!("Deal {}", table.game.seed()),
         220.,
-        57.,
+        81.,
         16.,
         rgb(0xbed0ba),
     );
-    for (a, label, x, w) in BTNS {
+    for (a, label, x, w) in BTNS.into_iter().chain([RULES_BUTTON]) {
         let r = button_rect(x, w);
         plate(
             r,
@@ -161,7 +191,16 @@ fn render(
         );
         centered(
             if confirm == Some(a) {
-                "Confirm?"
+                if a == Action::Rules {
+                    "New deal?"
+                } else {
+                    "Confirm?"
+                }
+            } else if a == Action::Rules {
+                match table.game.draw_profile() {
+                    DrawProfile::One => "Draw 1 (F6)",
+                    DrawProfile::Three => "Draw 3 (F6)",
+                }
             } else if a == Action::Auto && table.autoplay {
                 "Auto: on (F7)"
             } else if a == Action::Finish && table.is_finishing() {
@@ -179,7 +218,11 @@ fn render(
         .into_iter()
         .chain(Suit::ALL.into_iter().map(Spot::Base))
     {
-        let r = slot(s);
+        let r = if s == Spot::Waste {
+            waste_top(&table.game)
+        } else {
+            slot(s)
+        };
         match s {
             Spot::Stock => {
                 if table.game.stock_len() > 0 {
@@ -198,12 +241,21 @@ fn render(
                 );
             }
             Spot::Waste => {
-                if let Some(&c) = table.game.waste().last() {
-                    face_themed(r, c, look.face);
-                } else {
+                let count = waste_count(&table.game);
+                if count == 0 {
                     empty(r, None);
                 }
-                centered("WASTE", r.x + CW / 2., r.y + CH + 21., 17., rgb(0xc3d4c2));
+                let cards = table.game.waste();
+                for (i, &card) in cards[cards.len() - count..].iter().enumerate() {
+                    face_themed(waste_rect(&table.game, i), card, look.face);
+                }
+                centered(
+                    "WASTE",
+                    r.x + CW / 2.,
+                    (r.y + CH + 21.).min(294.),
+                    15.,
+                    rgb(0xc3d4c2),
+                );
             }
             Spot::Base(suit) => {
                 let cards = table.game.foundation(suit);
@@ -281,7 +333,12 @@ fn render(
     }
     draw_rectangle(0., 626., W, H - 626., rgb(0x15382f));
     let progress;
-    let msg = if confirm.is_some() {
+    let msg = if confirm == Some(Action::Rules) {
+        match table.game.draw_profile() {
+            DrawProfile::One => "Start a new Draw 3 deal? Press F6 again or Esc to cancel.",
+            DrawProfile::Three => "Start a new Draw 1 deal? Press F6 again or Esc to cancel.",
+        }
+    } else if confirm.is_some() {
         "Press the same command again to replace this deal, or Esc to keep playing."
     } else if victory.active() {
         "You won! Press Esc to skip the celebration."
@@ -321,11 +378,21 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) {
         return;
     }
     let seed = table.game.seed();
-    *table = Table::new(if action == Action::New {
-        seed.wrapping_add(1)
-    } else {
-        seed
-    });
+    let mut profile = table.game.draw_profile();
+    if action == Action::Rules {
+        profile = match profile {
+            DrawProfile::One => DrawProfile::Three,
+            DrawProfile::Three => DrawProfile::One,
+        };
+    }
+    *table = Table::with_draw_profile(
+        if action == Action::Restart {
+            seed
+        } else {
+            seed.wrapping_add(1)
+        },
+        profile,
+    );
     *confirm = None;
 }
 /// At most one game action per keyboard frame, including simultaneous presses.
@@ -449,11 +516,16 @@ async fn main() {
         {
             command(&mut table, Action::Undo, &mut confirm);
             keyboard_handled = true;
-        } else if is_key_pressed(KeyCode::R) || is_key_pressed(KeyCode::N) {
+        } else if is_key_pressed(KeyCode::R)
+            || is_key_pressed(KeyCode::N)
+            || is_key_pressed(KeyCode::F6)
+        {
             command(
                 &mut table,
                 if is_key_pressed(KeyCode::R) {
                     Action::Restart
+                } else if is_key_pressed(KeyCode::F6) {
+                    Action::Rules
                 } else {
                     Action::New
                 },
@@ -480,6 +552,7 @@ async fn main() {
                 down = None;
             } else if let Some((a, _, _, _)) = BTNS
                 .iter()
+                .chain(std::iter::once(&RULES_BUTTON))
                 .find(|(_, _, x, w)| button_rect(*x, *w).contains(mouse))
             {
                 if board_enabled(confirm, celebration_active)
@@ -539,6 +612,43 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rules_require_confirmation_and_replay_keeps_profile() {
+        let mut table = Table::new(42);
+        let mut confirm = None;
+        table.activate(Spot::Stock);
+        let original = table.game.clone();
+        command(&mut table, Action::Rules, &mut confirm);
+        assert!(confirm == Some(Action::Rules));
+        assert_eq!(table.game, original);
+        command(&mut table, Action::Rules, &mut confirm);
+        assert!(confirm.is_none());
+        assert_eq!(table.game.draw_profile(), DrawProfile::Three);
+        assert_eq!(table.game.seed(), 43);
+        table.activate(Spot::Stock);
+        assert_eq!(table.game.waste().len(), 3);
+        command(&mut table, Action::Restart, &mut confirm);
+        command(&mut table, Action::Restart, &mut confirm);
+        assert_eq!(table.game.draw_profile(), DrawProfile::Three);
+        assert_eq!(table.game.seed(), 43);
+        assert!(table.game.waste().is_empty());
+    }
+
+    #[test]
+    fn only_waste_top_is_interactive() {
+        let mut table = Table::with_draw_profile(42, DrawProfile::Three);
+        table.activate(Spot::Stock);
+        table.activate(Spot::Stock);
+        assert_eq!(table.game.waste().len(), 6);
+        assert_eq!(waste_count(&table.game), 3);
+        for i in [0, 1] {
+            let r = waste_rect(&table.game, i);
+            assert_eq!(hit(&table, vec2(r.x + 10., r.y + 10.)), None);
+        }
+        let r = waste_top(&table.game);
+        assert_eq!(hit(&table, vec2(r.x + 10., r.y + 10.)), Some(Spot::Waste));
+    }
 
     #[test]
     fn board_actions_are_blocked_during_win_animation_or_confirmation() {

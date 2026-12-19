@@ -1,5 +1,5 @@
 //! Input translation only. Legality, dealing and undo belong to the rules engine.
-use solgame_core::{Destination, Game, Move, Source, Suit};
+use solgame_core::{Destination, DrawProfile, Game, Move, Source, Suit};
 use std::collections::VecDeque;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -70,8 +70,12 @@ pub struct Table {
 
 impl Table {
     pub fn new(seed: u64) -> Self {
+        Self::with_draw_profile(seed, DrawProfile::One)
+    }
+
+    pub fn with_draw_profile(seed: u64, profile: DrawProfile) -> Self {
         Self {
-            game: Game::new(seed),
+            game: Game::with_draw_profile(seed, profile),
             autoplay: false,
             finish: VecDeque::new(),
             focus: Spot::Stock,

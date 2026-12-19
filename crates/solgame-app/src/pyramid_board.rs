@@ -76,6 +76,40 @@ pub fn hit(view: &View, point: Vec2) -> Option<Spot> {
         .map(|tile| tile.spot)
 }
 
+// Prefer the nearest occupied row in the requested direction, then the
+// nearest column. Stable tile order resolves the equal-distance case.
+fn vertical_target(tiles: &[CardTile], focus: Spot, down: bool) -> Option<Spot> {
+    let source = tiles
+        .iter()
+        .find(|tile| tile.interactive && tile.spot == focus)?;
+    if !matches!(source.spot, Spot::Card(Source::Pyramid(_))) {
+        return None;
+    }
+    let distance = |tile: &CardTile| {
+        (
+            (tile.rect.y - source.rect.y).abs(),
+            (tile.rect.x - source.rect.x).abs(),
+        )
+    };
+    tiles
+        .iter()
+        .filter(|tile| {
+            tile.interactive
+                && matches!(tile.spot, Spot::Card(Source::Pyramid(_)))
+                && if down {
+                    tile.rect.y > source.rect.y
+                } else {
+                    tile.rect.y < source.rect.y
+                }
+        })
+        .min_by(|a, b| {
+            let (ay, ax) = distance(a);
+            let (by, bx) = distance(b);
+            ay.total_cmp(&by).then_with(|| ax.total_cmp(&bx))
+        })
+        .map(|tile| tile.spot)
+}
+
 pub struct PyramidTable {
     game: Game,
     timeline: Timeline,
@@ -174,6 +208,15 @@ impl PyramidTable {
         self.focus = Some(spots[next]);
     }
 
+    pub fn vertical(&mut self, down: bool) {
+        if let Some(focus) = self.focus {
+            let tiles: Vec<_> = tiles(&self.game.view()).collect();
+            if let Some(next) = vertical_target(&tiles, focus, down) {
+                self.focus = Some(next);
+            }
+        }
+    }
+
     fn keep_focus(&mut self) {
         if self.focus.is_none_or(|focus| {
             !tiles(&self.game.view()).any(|tile| tile.interactive && tile.spot == focus)
@@ -249,6 +292,80 @@ impl PyramidTable {
 mod tests {
     use super::*;
     use macroquad::prelude::vec2;
+
+    #[test]
+    fn vertical_navigation_reaches_a_newly_revealed_card_without_moving() {
+        let (mut table, action, reveal, bottom) =
+            (0..256)
+                .find_map(|seed| {
+                    let table = PyramidTable::new(seed);
+                    table.game().legal_actions().into_iter().find_map(|action| {
+                        let Action::RemovePair(_, _) = action else {
+                            return None;
+                        };
+                        let before = table.game().view();
+                        let mut after = table.game().clone();
+                        after.apply(action).ok()?;
+                        let view = after.view();
+                        let reveal = (0..6).filter_map(|column| Position::new(5, column)).find(
+                            |&position| !before.is_exposed(position) && view.is_exposed(position),
+                        )?;
+                        let bottom = (0..7)
+                            .filter_map(|column| Position::new(6, column))
+                            .find(|&position| view.is_exposed(position))?;
+                        Some((PyramidTable::new(seed), action, reveal, bottom))
+                    })
+                })
+                .expect("a seeded bottom pair reveals a card");
+        let Action::RemovePair(a, b) = action else {
+            unreachable!()
+        };
+        let bottom = Spot::Card(Source::Pyramid(bottom));
+        table.focus = Some(bottom);
+        table.vertical(false);
+        assert_eq!(table.focus(), Some(bottom));
+        table.activate(Spot::Card(a));
+        table.activate(Spot::Card(b));
+        table.focus = Some(bottom);
+        let move_count = table.game().move_count();
+        table.vertical(false);
+        assert_eq!(table.focus(), Some(Spot::Card(Source::Pyramid(reveal))));
+        assert_eq!(table.game().move_count(), move_count);
+    }
+
+    #[test]
+    fn vertical_navigation_prefers_nearest_exposed_row_and_column() {
+        let spots = [
+            (6, 3, true),
+            (5, 2, false),
+            (5, 4, true),
+            (5, 3, true),
+            (4, 2, true),
+        ];
+        let tiles: Vec<_> = spots
+            .into_iter()
+            .map(|(row, col, interactive)| {
+                let position = Position::new(row, col).unwrap();
+                let rect = pyramid_rects().find(|(pos, _)| *pos == position).unwrap().1;
+                CardTile {
+                    spot: Spot::Card(Source::Pyramid(position)),
+                    rect,
+                    card: None,
+                    interactive,
+                }
+            })
+            .collect();
+        assert_eq!(
+            vertical_target(&tiles, tiles[0].spot, false),
+            Some(tiles[3].spot)
+        );
+        assert_eq!(
+            vertical_target(&tiles, tiles[3].spot, true),
+            Some(tiles[0].spot)
+        );
+        assert_eq!(vertical_target(&tiles, tiles[0].spot, true), None);
+        assert_eq!(vertical_target(&tiles, Spot::Stock, false), None);
+    }
 
     #[test]
     fn seeded_pyramid_win_survives_resume_undo_and_is_counted_once() -> io::Result<()> {

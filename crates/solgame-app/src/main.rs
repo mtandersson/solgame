@@ -1716,6 +1716,9 @@ async fn main() {
                             1
                         },
                     );
+                } else if pressed(Up) || pressed(Down) {
+                    keys = true;
+                    active.vertical(pressed(Down) && !pressed(Up));
                 } else if pressed(D) {
                     active.activate(PyramidSpot::Stock);
                 } else if pressed(Enter) || pressed(Space) {

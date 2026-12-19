@@ -30,6 +30,10 @@ pub const PYRAMID_COMMON: &[(&str, &str)] = &[
         "Focus the next or previous exposed card or stock",
     ),
     (
+        "↑ / ↓",
+        "Focus the nearest exposed card in the row above or below",
+    ),
+    (
         "Enter / Space",
         "Select an exposed card, remove a king, or draw",
     ),
@@ -85,7 +89,7 @@ mod tests {
             assert!(common.iter().any(|(key, _)| *key == "F5"));
             assert!(common.len() + variant.specific().len() <= 14);
         }
-        assert!(!Variant::Pyramid
+        assert!(Variant::Pyramid
             .common_shortcuts()
             .iter()
             .any(|(key, _)| *key == "↑ / ↓"));

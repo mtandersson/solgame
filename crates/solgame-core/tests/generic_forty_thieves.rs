@@ -294,3 +294,15 @@ fn high_meadow_opening_and_replay() {
         |a, b| a.rank.value() == b.rank.value() + 1,
     );
 }
+
+#[test]
+fn harbor_lights_opening_and_replay() {
+    check_table(
+        "harbor-lights",
+        [3, 5, 3, 5, 3, 5, 3, 5, 3, 5],
+        3,
+        2,
+        3,
+        |a, b| a.rank.value().abs_diff(b.rank.value()) == 1 && a.suit == b.suit,
+    );
+}

@@ -295,3 +295,25 @@ pub fn high_meadow() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const HARBOR_LIGHTS: &str = "harbor-lights";
+pub fn harbor_lights() -> Arc<GameSpec> {
+    build_table(
+        HARBOR_LIGHTS,
+        "Harbor Lights",
+        TableRules {
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [3, 5, 3, 5, 3, 5, 3, 5, 3, 5],
+            visible: 3,
+            draw: 2,
+            redeals: 2,
+            reverse: false,
+        },
+    )
+}

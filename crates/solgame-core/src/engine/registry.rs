@@ -5,9 +5,9 @@ use std::sync::{Arc, LazyLock};
 
 use super::{
     forty_thieves::{
-        copper_gate, forty_thieves, high_meadow, moon_ladder, painted_steps, silk_road, switchback,
-        tidal_ring, COPPER_GATE, FORTY_THIEVES, HIGH_MEADOW, MOON_LADDER, PAINTED_STEPS, SILK_ROAD,
-        SWITCHBACK, TIDAL_RING,
+        copper_gate, forty_thieves, harbor_lights, high_meadow, moon_ladder, painted_steps,
+        silk_road, switchback, tidal_ring, COPPER_GATE, FORTY_THIEVES, HARBOR_LIGHTS, HIGH_MEADOW,
+        MOON_LADDER, PAINTED_STEPS, SILK_ROAD, SWITCHBACK, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -104,7 +104,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 26] = [
+const DEFINITIONS: [Definition; 27] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -575,6 +575,30 @@ const DEFINITIONS: [Definition; 26] = [
         },
     },
     Definition {
+        id: HARBOR_LIGHTS,
+        factory: harbor_lights,
+        metadata: Metadata {
+            name: "Harbor Lights",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build up or down in suit. Move ordered runs.",
+                layout: "Deal across ten columns (3, 5, 3, 5, 3, 5, 3, 5, 3, 5 cards). Expose up to 3 per column.",
+                stock: "Draw 2 at a time from 64 cards. Two redeals.",
+                tip: "Reverse direction within a suited run to free an outer card.",
+                objective: "Build eight suited foundations from Ace up to King.",
+                moves: &[
+                    "Build up or down in suit.",
+                    "Move ordered runs. Any card can lead into a space.",
+                    "Draw 2 at a time from 64 cards. Two redeals.",
+                    "Build foundations by suit from Ace up to King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["two decks", "in suit", "runs", "draw 2"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
         id: HIGH_MEADOW,
         factory: high_meadow,
         metadata: Metadata {
@@ -821,6 +845,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "harbor-lights",
                 "high-meadow",
                 "tidal-ring",
                 "painted-steps",
@@ -876,6 +901,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            harbor_lights(),
             high_meadow(),
             tidal_ring(),
             painted_steps(),

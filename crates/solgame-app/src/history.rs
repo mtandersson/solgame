@@ -91,6 +91,7 @@ pub enum Variant {
     Spiderette,
     FortyThieves,
     CopperGate,
+    HarborLights,
     HighMeadow,
     TidalRing,
     PaintedSteps,
@@ -113,6 +114,7 @@ impl Variant {
         Some(match id {
             solgame_core::engine::forty_thieves::FORTY_THIEVES => Self::FortyThieves,
             solgame_core::engine::forty_thieves::COPPER_GATE => Self::CopperGate,
+            solgame_core::engine::forty_thieves::HARBOR_LIGHTS => Self::HarborLights,
             solgame_core::engine::forty_thieves::HIGH_MEADOW => Self::HighMeadow,
             solgame_core::engine::forty_thieves::TIDAL_RING => Self::TidalRing,
             solgame_core::engine::forty_thieves::PAINTED_STEPS => Self::PaintedSteps,
@@ -135,7 +137,7 @@ impl Variant {
         })
     }
 
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 26] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
@@ -155,6 +157,7 @@ impl Variant {
         Self::Spiderette,
         Self::FortyThieves,
         Self::CopperGate,
+        Self::HarborLights,
         Self::HighMeadow,
         Self::TidalRing,
         Self::PaintedSteps,
@@ -182,6 +185,7 @@ impl Variant {
             Self::Spiderette => "Spiderette",
             Self::FortyThieves => "Forty Thieves",
             Self::CopperGate => "Copper Gate",
+            Self::HarborLights => "Harbor Lights",
             Self::HighMeadow => "High Meadow",
             Self::TidalRing => "Tidal Ring",
             Self::PaintedSteps => "Painted Steps",
@@ -722,6 +726,7 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::Spiderette => "spiderette",
         Variant::FortyThieves => "forty-thieves",
         Variant::CopperGate => "copper-gate",
+        Variant::HarborLights => "harbor-lights",
         Variant::HighMeadow => "high-meadow",
         Variant::TidalRing => "tidal-ring",
         Variant::PaintedSteps => "painted-steps",
@@ -793,6 +798,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("spiderette") => Variant::Spiderette,
         Some("forty-thieves") => Variant::FortyThieves,
         Some("copper-gate") => Variant::CopperGate,
+        Some("harbor-lights") => Variant::HarborLights,
         Some("high-meadow") => Variant::HighMeadow,
         Some("tidal-ring") => Variant::TidalRing,
         Some("painted-steps") => Variant::PaintedSteps,

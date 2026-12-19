@@ -27,6 +27,7 @@ impl Variant {
                 | Profile::PaintedSteps
                 | Profile::TidalRing
                 | Profile::HighMeadow
+                | Profile::HarborLights
                 | Profile::CopperGate,
             ) => &[
                 ("D", "Draw from the stock"),

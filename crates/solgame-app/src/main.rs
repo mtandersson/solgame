@@ -15,8 +15,8 @@ mod victory;
 use appearance::Appearance;
 use appearance_panel::Panel;
 use art::{
-    card_back_themed, centered, face_band, face_themed, frame, pip, plate, rgb, words, BackTheme,
-    FaceTheme,
+    card_back_themed, centered, face_band, face_themed, frame, heading, pip, plate, rgb, words,
+    BackTheme, FaceTheme,
 };
 use catalog::{Catalog, CatalogAction};
 use deal_motion::{DealMotion, DealPointer};
@@ -547,7 +547,7 @@ fn shell(look: Appearance, title: &str) {
     look.table.draw(Rect::new(0., 0., W, H));
     draw_rectangle(0., 0., W, 87., rgb(0x15382f));
     words("S O L G A M E", 30., 35., 21., rgb(0xf0cd91));
-    words(title, 29., 71., 40., rgb(0xfff9e9));
+    heading(title, 29., 71., 40., rgb(0xfff9e9));
 }
 fn render(
     table: &Table,
@@ -749,7 +749,7 @@ fn render(
         table.message
     };
     words(msg, 30., 651., 21., rgb(0xf0cd91));
-    words("Tab/arrows: navigate    Enter: move    D: draw    Q: foundation    F5: history    F6: rules    F7: auto    F8: finish    U: undo    Esc: stop",30.,674.,17.,rgb(0xc3d4c2));
+    words("Tab/arrows: navigate    Enter: move    D: draw    Q: foundation    U: undo    F1: shortcuts",30.,674.,17.,rgb(0xc3d4c2));
 }
 fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, look: Appearance) {
     shell(look, "Pyramid");
@@ -843,7 +843,7 @@ fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, lo
 fn render_shortcuts(variant: CatalogVariant, mouse: Vec2) {
     draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
     plate(Rect::new(152., 85., 696., 525.), 12., rgb(0x15382f));
-    words("Keyboard shortcuts", 183., 132., 36., rgb(0xf0cd91));
+    heading("Keyboard shortcuts", 183., 132., 36., rgb(0xf0cd91));
     words(variant.title(), 184., 162., 21., rgb(0xc3d4c2));
     for (index, &(key, action)) in variant
         .common_shortcuts()
@@ -877,7 +877,7 @@ fn render_history(
     } else {
         "Recent wins"
     };
-    words(title, 183., 148., 36., rgb(0xf0cd91));
+    heading(title, 183., 148., 36., rgb(0xf0cd91));
     words("Local history only", 184., 178., 18., rgb(0xc3d4c2));
     shortcut_button(
         HISTORY_VIEW,
@@ -1172,6 +1172,11 @@ fn board_enabled(confirm: Option<Action>, celebration_active: bool) -> bool {
 }
 
 fn settings() -> Conf {
+    if std::env::args_os().any(|arg| arg == "--font-licenses") {
+        print!("{}", include_str!("../assets/fonts/OFL.txt"));
+        std::process::exit(0);
+    }
+
     Conf {
         window_title: "Solgame".to_owned(),
         window_width: 1000,

@@ -1,5 +1,5 @@
 use crate::appearance::{atomic_save, user_config};
-use crate::art::{centered, plate, rgb, words};
+use crate::art::{body_width, centered, heading, plate, rgb, words};
 use crate::variant::{Variant, VARIANTS};
 use macroquad::prelude::*;
 use std::io::{self, Read};
@@ -245,7 +245,7 @@ impl Catalog {
     pub fn draw(&self) {
         draw_rectangle(0., 0., 1000., 685., Color::new(0.03, 0.06, 0.05, 0.78));
         plate(Rect::new(200., 81., 600., 573.), 14., rgb(0x15382f));
-        words("Choose a game", 236., 132., 36., rgb(0xfff9e9));
+        heading("Choose a game", 236., 132., 36., rgb(0xfff9e9));
         words(
             &format!("Current attempt: {}", self.current.title()),
             236.,
@@ -264,7 +264,7 @@ impl Catalog {
             }),
         );
         let mut query = self.query.as_str();
-        while measure_text(query, None, 18, 1.).width > FILTER.w - 20. {
+        while body_width(query, 18.) > FILTER.w - 20. {
             query = &query[1..]; // Query input is deliberately ASCII-only.
         }
         words(

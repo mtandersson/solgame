@@ -5,12 +5,75 @@ use solgame_core::{Card, Suit};
 pub fn rgb(n: u32) -> Color {
     Color::from_rgba((n >> 16) as u8, (n >> 8) as u8, n as u8, 255)
 }
-pub fn words(text: &str, x: f32, y: f32, size: f32, color: Color) {
-    draw_text(text, x, y, size, color);
+// Keep font atlases on the render thread: they are bound to its rendering context.
+thread_local! {
+    static BODY: Option<Font> = font(include_bytes!("../assets/fonts/NotoSans-Regular.ttf"));
+    static RANK: Option<Font> = font(include_bytes!("../assets/fonts/NotoSans-Bold.ttf"));
+    static DISPLAY: Option<Font> = font(include_bytes!("../assets/fonts/NotoSerif-Regular.ttf"));
 }
+
+fn font(bytes: &[u8]) -> Option<Font> {
+    match load_ttf_font_from_bytes(bytes) {
+        Ok(mut font) => {
+            font.set_filter(FilterMode::Linear);
+            Some(font)
+        }
+        Err(error) => {
+            eprintln!("Could not load bundled font: {error:?}");
+            None
+        }
+    }
+}
+
+fn raster_size(size: f32) -> (u16, f32) {
+    // Rasterize at two samples per logical pixel (before native backend DPI).
+    let px = (size * 2.).round().clamp(1., 192.) as u16;
+    (px, size / f32::from(px))
+}
+
+fn paint(font: Option<&Font>, text: &str, x: f32, y: f32, size: f32, color: Color) {
+    let (font_size, font_scale) = raster_size(size);
+    draw_text_ex(
+        text,
+        x,
+        y,
+        TextParams {
+            font,
+            font_size,
+            font_scale,
+            color,
+            ..Default::default()
+        },
+    );
+}
+
+fn width(font: Option<&Font>, text: &str, size: f32) -> f32 {
+    let (px, scale) = raster_size(size);
+    measure_text(text, font, px, scale).width
+}
+
+pub fn body_width(text: &str, size: f32) -> f32 {
+    BODY.with(|font| width(font.as_ref(), text, size))
+}
+
+pub fn words(text: &str, x: f32, y: f32, size: f32, color: Color) {
+    BODY.with(|font| paint(font.as_ref(), text, x, y, size, color));
+}
+
+pub fn heading(text: &str, x: f32, y: f32, size: f32, color: Color) {
+    DISPLAY.with(|font| paint(font.as_ref(), text, x, y, size, color));
+}
+
 pub fn centered(text: &str, x: f32, y: f32, size: f32, color: Color) {
-    let m = measure_text(text, None, size.round() as u16, 1.0);
-    words(text, x - m.width / 2., y, size, color);
+    words(text, x - body_width(text, size) / 2., y, size, color);
+}
+
+fn rank_index(text: &str, x: f32, y: f32, size: f32, color: Color) -> f32 {
+    RANK.with(|font| {
+        let font = font.as_ref();
+        paint(font, text, x, y, size, color);
+        width(font, text, size)
+    })
 }
 fn tri(x: f32, y: f32, s: f32, pts: [(f32, f32); 3], color: Color) {
     let [a, b, c] = pts.map(|(dx, dy)| vec2(x + dx * s, y + dy * s));
@@ -242,8 +305,7 @@ pub fn face_band(r: Rect, card: Card, theme: FaceTheme) {
     let ink = face_ink(card.suit, large);
     let label = rank_label(card.rank.value());
     let x = r.x + 6.;
-    words(label, x, r.y + baseline, font, ink);
-    let width = measure_text(label, None, font as u16, 1.).width;
+    let width = rank_index(label, x, r.y + baseline, font, ink);
     pip(
         card.suit,
         x + width + radius + 3.,
@@ -277,8 +339,7 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
     let index_size = if large { 32. } else { 25. } * u;
     let index_x = r.x + 5.5 * u;
     let baseline = r.y + if large { 24. } else { 20. } * u;
-    words(label, index_x, baseline, index_size, ink);
-    let extent = measure_text(label, None, index_size.round().max(1.) as u16, 1.).width;
+    let extent = rank_index(label, index_x, baseline, index_size, ink);
     pip(
         c.suit,
         index_x + extent + 9. * u,
@@ -338,6 +399,16 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn raster_sizes_preserve_logical_metrics_at_common_zoom_levels() {
+        for size in [11., 13.5, 17., 21., 24., 36., 40.] {
+            let (raster, scale) = raster_size(size);
+            for zoom in [0.72, 1., 1.5, 2.] {
+                assert!((f32::from(raster) * scale * zoom - size * zoom).abs() < 0.001);
+            }
+        }
+    }
+
     #[test]
     fn condensed_indices_fit_exposed_bands_at_nominal_and_narrow_scales() {
         for count in [7, 13] {

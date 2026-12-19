@@ -7,19 +7,32 @@ implementation status and the roadmap.
 
 ## Run locally
 
-From the repository root, enter the development shell and launch the app:
+With Nix flakes enabled and [direnv](https://direnv.net/docs/hook.html) plus
+[nix-direnv](https://github.com/nix-community/nix-direnv) already hooked into your
+shell, review the checked-in `.envrc` and `flake.nix`, then run once from the clone:
 
 ```sh
-nix develop
-test -f Cargo.lock || cargo generate-lockfile
+direnv allow
+```
+
+The pinned development shell loads when you enter the repository and unloads
+when you leave it. Verify the toolchain and start Solgame:
+
+```sh
+direnv exec . sh -c 'cargo --version && rustc --version'
 cargo run --locked -p solgame-app
 ```
 
-With direnv and nix-direnv installed and hooked into your shell, run
-`direnv allow` once after reviewing `.envrc` and `flake.nix`. The next time you
-enter this directory, the same Rust tools and desktop libraries are on your
-path. A graphical Linux desktop with OpenGL is needed to play; rules tests
-run without a display.
+Without a direnv hook, use the same shell explicitly:
+
+```sh
+nix develop --no-write-lock-file -c cargo run --locked -p solgame-app
+```
+
+The flake supplies Cargo, rustc, rustfmt, Clippy, pkg-config, and Linux
+X11/Wayland/OpenGL/audio libraries on x86-64 and AArch64. This is a development
+shell, not a system-wide Rust installation. Playing still requires a graphical
+Linux desktop and working graphics drivers; the rules tests need no display.
 
 ## Structure
 

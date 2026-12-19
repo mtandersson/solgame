@@ -73,27 +73,35 @@ fn tri(x: f32, y: f32, s: f32, pts: [(f32, f32); 3], color: Color) {
     draw_triangle(a, b, c, color);
 }
 pub fn pip(suit: Suit, x: f32, y: f32, s: f32, ink: Color) {
+    pip_dir(suit, x, y, s, ink, false);
+}
+/// A suit pip; `flip` turns it upside down (lower half of a card).
+pub fn pip_dir(suit: Suit, x: f32, y: f32, s: f32, ink: Color, flip: bool) {
+    let f = if flip { -1. } else { 1. };
+    let t = |x: f32, y: f32, pts: [(f32, f32); 3], color: Color| {
+        tri(x, y, s, pts.map(|(dx, dy)| (dx, dy * f)), color)
+    };
     match suit {
         Suit::Diamonds => {
-            tri(x, y, s, [(-0.77, 0.), (0., -1.), (0.77, 0.)], ink);
-            tri(x, y, s, [(-0.77, 0.), (0.77, 0.), (0., 1.)], ink);
+            t(x, y, [(-0.77, 0.), (0., -1.), (0.77, 0.)], ink);
+            t(x, y, [(-0.77, 0.), (0.77, 0.), (0., 1.)], ink);
         }
         Suit::Hearts => {
-            draw_circle(x - 0.39 * s, y - 0.31 * s, s * 0.52, ink);
-            draw_circle(x + 0.39 * s, y - 0.31 * s, s * 0.52, ink);
-            tri(x, y, s, [(-0.87, -0.13), (0.87, -0.13), (0., 1.)], ink);
+            draw_circle(x - 0.39 * s, y - 0.31 * s * f, s * 0.52, ink);
+            draw_circle(x + 0.39 * s, y - 0.31 * s * f, s * 0.52, ink);
+            t(x, y, [(-0.87, -0.13), (0.87, -0.13), (0., 1.)], ink);
         }
         Suit::Clubs => {
-            draw_circle(x, y - 0.48 * s, 0.49 * s, ink);
-            draw_circle(x - 0.48 * s, y + 0.04 * s, 0.49 * s, ink);
-            draw_circle(x + 0.48 * s, y + 0.04 * s, 0.49 * s, ink);
-            tri(x, y, s, [(0., -0.12), (-0.36, 0.93), (0.36, 0.93)], ink);
+            draw_circle(x, y - 0.48 * s * f, 0.49 * s, ink);
+            draw_circle(x - 0.48 * s, y + 0.04 * s * f, 0.49 * s, ink);
+            draw_circle(x + 0.48 * s, y + 0.04 * s * f, 0.49 * s, ink);
+            t(x, y, [(0., -0.12), (-0.36, 0.93), (0.36, 0.93)], ink);
         }
         Suit::Spades => {
-            tri(x, y, s, [(0., -1.), (-0.77, -0.01), (0.77, -0.01)], ink);
-            draw_circle(x - 0.35 * s, y + 0.11 * s, 0.49 * s, ink);
-            draw_circle(x + 0.35 * s, y + 0.11 * s, 0.49 * s, ink);
-            tri(x, y, s, [(0., 0.07), (-0.36, 1.), (0.36, 1.)], ink);
+            t(x, y, [(0., -1.), (-0.77, -0.01), (0.77, -0.01)], ink);
+            draw_circle(x - 0.35 * s, y + 0.11 * s * f, 0.49 * s, ink);
+            draw_circle(x + 0.35 * s, y + 0.11 * s * f, 0.49 * s, ink);
+            t(x, y, [(0., 0.07), (-0.36, 1.), (0.36, 1.)], ink);
         }
     }
 }
@@ -292,46 +300,56 @@ fn clip_diagonal(r: Rect, k: f32, mirror: bool) -> (f32, f32, f32, f32) {
         (r.x + x0, r.y + ya, r.x + x1, r.y + yb)
     }
 }
-const PIPS: [&[(i8, i8)]; 10] = [
-    &[(0, 0)],
-    &[(0, -2), (0, 2)],
-    &[(0, -2), (0, 0), (0, 2)],
-    &[(-1, -2), (1, -2), (-1, 2), (1, 2)],
-    &[(-1, -2), (1, -2), (0, 0), (-1, 2), (1, 2)],
-    &[(-1, -2), (1, -2), (-1, 0), (1, 0), (-1, 2), (1, 2)],
-    &[(-1, -2), (1, -2), (0, -1), (-1, 0), (1, 0), (-1, 2), (1, 2)],
+/// Pip positions as (column, row): column 0/1/2 is left/centre/right, row is the
+/// fraction (0..=1) down the pip field. Rows past the middle are drawn inverted.
+const PIPS: [&[(u8, f32)]; 10] = [
+    &[(1, 0.5)],
+    &[(1, 0.), (1, 1.)],
+    &[(1, 0.), (1, 0.5), (1, 1.)],
+    &[(0, 0.), (2, 0.), (0, 1.), (2, 1.)],
+    &[(0, 0.), (2, 0.), (1, 0.5), (0, 1.), (2, 1.)],
+    &[(0, 0.), (2, 0.), (0, 0.5), (2, 0.5), (0, 1.), (2, 1.)],
     &[
-        (-1, -2),
-        (1, -2),
-        (0, -1),
-        (-1, 0),
-        (1, 0),
-        (0, 1),
-        (-1, 2),
-        (1, 2),
+        (0, 0.),
+        (2, 0.),
+        (1, 0.25),
+        (0, 0.5),
+        (2, 0.5),
+        (0, 1.),
+        (2, 1.),
     ],
     &[
-        (-1, -3),
-        (1, -3),
-        (-1, -1),
-        (1, -1),
-        (0, 0),
-        (-1, 1),
-        (1, 1),
-        (-1, 3),
-        (1, 3),
+        (0, 0.),
+        (2, 0.),
+        (1, 0.25),
+        (0, 0.5),
+        (2, 0.5),
+        (1, 0.75),
+        (0, 1.),
+        (2, 1.),
     ],
     &[
-        (-1, -3),
-        (1, -3),
-        (0, -2),
-        (-1, -1),
-        (1, -1),
-        (-1, 1),
-        (1, 1),
-        (0, 2),
-        (-1, 3),
-        (1, 3),
+        (0, 0.),
+        (2, 0.),
+        (0, 0.333),
+        (2, 0.333),
+        (1, 0.5),
+        (0, 0.667),
+        (2, 0.667),
+        (0, 1.),
+        (2, 1.),
+    ],
+    &[
+        (0, 0.),
+        (2, 0.),
+        (1, 0.167),
+        (0, 0.333),
+        (2, 0.333),
+        (0, 0.667),
+        (2, 0.667),
+        (1, 0.833),
+        (0, 1.),
+        (2, 1.),
     ],
 ];
 fn face_ink(suit: Suit, theme: FaceTheme) -> Color {
@@ -398,86 +416,162 @@ pub fn face_band(r: Rect, card: Card, theme: FaceTheme) {
     );
 }
 
+/// Draw text rotated half a turn about its baseline origin `(x, y)`.
+fn strong_upside_down(text: &str, x: f32, y: f32, size: f32, color: Color) {
+    with_font(true, |font| {
+        let params = TextParams {
+            font,
+            font_size: size.round().max(1.) as u16,
+            color,
+            rotation: std::f32::consts::PI,
+            ..Default::default()
+        };
+        draw_text_ex(text, x, y, params);
+    });
+}
+
 pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
-    let u = r.w.min(r.h) / 100.;
-    if u <= 0. {
+    if r.w <= 0. || r.h <= 0. {
         return;
     }
+    // Everything is laid out on a 96 x 134 reference card and scaled to `r`.
+    let u = r.w / 96.;
+    let v = r.h / 134.;
     let large = theme == FaceTheme::LargeIndex;
     plate(
-        Rect::new(r.x, r.y + 2. * u, r.w, r.h),
-        6. * u,
+        Rect::new(r.x, r.y + 1.5 * u, r.w, r.h),
+        7. * u,
         rgb(0x142824),
     );
-    plate(r, 6. * u, rgb(theme.plate().0));
+    plate(r, 7. * u, rgb(theme.plate().0));
     plate(
-        Rect::new(r.x + 1.6 * u, r.y + 1.6 * u, r.w - 3.2 * u, r.h - 3.2 * u),
-        4.4 * u,
+        Rect::new(r.x + u, r.y + u, r.w - 2. * u, r.h - 2. * u),
+        6. * u,
         rgb(theme.plate().1),
     );
     let ink = face_ink(c.suit, theme);
     let rank = c.rank.value();
     let label = rank_label(rank);
-    // Keep rank and suit on the same scan line for a fanned tableau.
-    let index_size = if large { 32. } else { 25. } * u;
-    let index_x = r.x + 5.5 * u;
-    let baseline = r.y + if large { 24. } else { 20. } * u;
-    strong(label, index_x, baseline, index_size, ink);
-    let extent = text_width_bold(label, index_size);
-    pip(
-        c.suit,
-        index_x + extent + 9. * u,
-        baseline - 7. * u,
-        if large { 7.3 } else { 6.2 } * u,
+
+    // Corner index: rank over suit at the top left, repeated turned at the bottom right.
+    let size = (if large { 19. } else { 16. }) * u * if rank == 10 { 0.86 } else { 1. };
+    let col = if large { 11.5 } else { 10. } * u; // index column centre from the edge
+    let width = text_width_bold(label, size);
+    let rank_y = r.y + (if large { 5. + 19. } else { 5. + 15. }) * v;
+    let suit_y = r.y + (if large { 5. + 19. + 9. } else { 5. + 15. + 8. }) * v;
+    let pip_s = (if large { 5.2 } else { 4.4 }) * u;
+    strong(label, r.x + col - width / 2., rank_y, size, ink);
+    pip(c.suit, r.x + col, suit_y, pip_s, ink);
+    strong_upside_down(
+        label,
+        r.x + r.w - col + width / 2.,
+        r.y + r.h - (rank_y - r.y),
+        size,
         ink,
     );
-    let x = r.x + r.w / 2.;
-    let y = r.y + r.h * 0.59;
+    pip_dir(
+        c.suit,
+        r.x + r.w - col,
+        r.y + r.h - (suit_y - r.y),
+        pip_s,
+        ink,
+        true,
+    );
+
+    let cx = r.x + r.w / 2.;
     if rank <= 10 {
-        if large {
-            centered(label, x, y, index_size * 1.6, ink);
-            pip(c.suit, x, y + r.h * 0.15, 10. * u, ink);
-        } else {
-            for &(col, row) in PIPS[usize::from(rank - 1)] {
-                pip(
-                    c.suit,
-                    x + f32::from(col) * r.w * 0.19,
-                    y + f32::from(row) * r.h * 0.091,
-                    if rank == 1 { 17. } else { 7.3 } * u,
-                    ink,
-                );
-            }
+        if rank == 1 {
+            pip(c.suit, cx, r.y + r.h / 2., 22. * u, ink);
+            return;
+        }
+        let cols = [33., 48., 63.];
+        for &(col, row) in PIPS[usize::from(rank - 1)] {
+            pip_dir(
+                c.suit,
+                r.x + cols[usize::from(col)] * u,
+                r.y + (26. + 82. * row) * v,
+                7.6 * u,
+                ink,
+                row > 0.5,
+            );
         }
     } else {
-        // Original court emblems: a pennant, a flower and a three-point crown.
-        let gold = rgb(if large { 0x72531b } else { 0xac8035 });
+        court(r, rank, c.suit, ink, large);
+    }
+}
+
+/// A framed court panel with an original double-ended bust, in suit colours.
+fn court(r: Rect, rank: u8, suit: Suit, ink: Color, large: bool) {
+    let u = r.w / 96.;
+    let v = r.h / 134.;
+    let k = u.min(v); // uniform scale for the figure so it never leaves its panel
+    let red = matches!(suit, Suit::Diamonds | Suit::Hearts);
+    let panel = Rect::new(r.x + 22. * u, r.y + 20. * v, 52. * u, 94. * v);
+    draw_rectangle(
+        panel.x,
+        panel.y,
+        panel.w,
+        panel.h,
+        rgb(if red { 0xfbeedd } else { 0xeef1f6 }),
+    );
+    draw_rectangle_lines(panel.x, panel.y, panel.w, panel.h, 1.5 * u, ink);
+    let gold = rgb(if large { 0x8a6420 } else { 0xc49a3a });
+    let skin = rgb(0xf3d9b8);
+    let cx = panel.x + panel.w / 2.;
+    let cy = panel.y + panel.h / 2.;
+    for dir in [-1., 1.] {
+        // Local coordinates: dx right, dy away from the centre line towards the panel edge.
+        let p = |dx: f32, dy: f32| vec2(cx + dx * k, cy + dir * dy * k);
+        let t = |a: (f32, f32), b: (f32, f32), c: (f32, f32), col: Color| {
+            draw_triangle(p(a.0, a.1), p(b.0, b.1), p(c.0, c.1), col)
+        };
+        let quad = |a: (f32, f32), b: (f32, f32), c: (f32, f32), d: (f32, f32), col: Color| {
+            t(a, b, c, col);
+            t(a, c, d, col);
+        };
+        let disc = |dx: f32, dy: f32, rad: f32, col: Color| {
+            let q = p(dx, dy);
+            draw_circle(q.x, q.y, rad * k, col);
+        };
+        // Robe with a gold hem and a pale collar.
+        quad((-19., 3.), (19., 3.), (12., 19.), (-12., 19.), ink);
+        quad((-12., 19.), (12., 19.), (11., 21.), (-11., 21.), gold);
+        t((-6., 19.), (6., 19.), (0., 11.), rgb(0xfffbef));
+        // Hair for the queen sits behind the head.
+        if rank == 12 {
+            disc(-8., 28., 4.5, ink);
+            disc(8., 28., 4.5, ink);
+        }
+        disc(0., 28., 8., skin);
+        disc(-3., 29., 1., ink);
+        disc(3., 29., 1., ink);
         match rank {
-            11 => {
-                draw_line(
-                    x - 10. * u,
-                    y - 19. * u,
-                    x - 10. * u,
-                    y + 10. * u,
-                    3. * u,
-                    ink,
-                );
-                tri(x, y, u, [(-9., -19.), (15., -13.), (-9., -5.)], gold);
+            13 => {
+                quad((-9., 34.), (9., 34.), (9., 38.), (-9., 38.), gold);
+                for dx in [-9., 0., 9.] {
+                    t((dx - 4.5, 38.), (dx + 4.5, 38.), (dx, 45.), gold);
+                    disc(dx, 45.5, 1.4, ink);
+                }
             }
             12 => {
-                for (dx, dy) in [(0., -11.), (-8., -3.), (8., -3.), (0., 5.)] {
-                    draw_circle(x + dx * u, y + dy * u, 6.5 * u, ink);
+                quad((-8., 34.), (8., 34.), (8., 37.), (-8., 37.), gold);
+                for dx in [-7., 0., 7.] {
+                    disc(dx, 40., 2.6, gold);
                 }
-                draw_circle(x, y - 3. * u, 3.8 * u, gold);
+                disc(0., 44., 1.6, ink);
             }
             _ => {
-                for (left, tip, right) in [(-17., -17., -5.), (-9., 0., 9.), (5., 17., 17.)] {
-                    tri(x, y, u, [(left, 4.), (tip, -15.), (right, 4.)], ink);
-                }
-                draw_rectangle(x - 16. * u, y + 3. * u, 32. * u, 4. * u, gold);
+                t((-9., 34.), (9., 34.), (0., 43.), ink);
+                quad((-10., 34.), (10., 34.), (10., 36.), (-10., 36.), gold);
+                let a = p(5., 38.);
+                let b = p(18., 46.);
+                draw_line(a.x, a.y, b.x, b.y, 2. * k, gold);
             }
         }
-        pip(c.suit, x, y + 21. * u, 6.5 * u, ink);
+        let q = p(-16., 39.);
+        pip_dir(suit, q.x, q.y, 4.2 * k, ink, dir > 0.);
     }
+    draw_line(panel.x, cy, panel.x + panel.w, cy, 1. * u, ink);
 }
 
 /// Board-pass card drawing: reports the card to the shared glide queue and
@@ -524,7 +618,7 @@ mod tests {
     #[test]
     fn pip_counts_are_correct() {
         for (i, pips) in PIPS.iter().enumerate() {
-            assert_eq!(pips.len(), i + 1);
+            assert_eq!(pips.len(), if i == 0 { 1 } else { i + 1 });
         }
     }
     #[test]

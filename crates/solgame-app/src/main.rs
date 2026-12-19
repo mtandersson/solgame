@@ -1532,7 +1532,7 @@ fn foundation_label(active: &GenericTable) -> &'static str {
 
 #[test]
 fn empty_foundations_show_the_required_base() {
-    for (id, label) in [("moon-ladder", "K"), ("copper-gate", "A")] {
+    for (id, label) in [("moon-ladder", "K"), ("forty-thieves", "A")] {
         assert_eq!(foundation_label(&GenericTable::new(id, 33).unwrap()), label);
     }
 }
@@ -2152,7 +2152,12 @@ impl PreparedCheckpoint {
             solgame_app::resume::Saved::Generic(save)
                 if matches!(
                     save.deal.game.as_str(),
-                    "forty-thieves" | "silk-road" | "switchback" | "moon-ladder" | "copper-gate"
+                    "forty-thieves"
+                        | "silk-road"
+                        | "switchback"
+                        | "moon-ladder"
+                        | "painted-steps"
+                        | "copper-gate"
                 ) =>
             {
                 return GenericTable::from_save(save, history)
@@ -2996,6 +3001,7 @@ fn launch_deal(
         | CheckpointProfile::SilkRoad
         | CheckpointProfile::Switchback
         | CheckpointProfile::MoonLadder
+        | CheckpointProfile::PaintedSteps
         | CheckpointProfile::CopperGate => {
             let id = crate::variant::VARIANTS
                 .into_iter()

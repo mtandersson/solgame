@@ -229,3 +229,25 @@ pub fn moon_ladder() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const PAINTED_STEPS: &str = "painted-steps";
+pub fn painted_steps() -> Arc<GameSpec> {
+    build_table(
+        PAINTED_STEPS,
+        "Painted Steps",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [1, 2, 3, 4, 5, 6, 7, 6, 5, 4],
+            visible: 2,
+            draw: 3,
+            redeals: 2,
+            reverse: false,
+        },
+    )
+}

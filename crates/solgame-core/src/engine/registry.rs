@@ -5,8 +5,8 @@ use std::sync::{Arc, LazyLock};
 
 use super::{
     forty_thieves::{
-        copper_gate, forty_thieves, moon_ladder, silk_road, switchback, COPPER_GATE, FORTY_THIEVES,
-        MOON_LADDER, SILK_ROAD, SWITCHBACK,
+        copper_gate, forty_thieves, moon_ladder, painted_steps, silk_road, switchback, COPPER_GATE,
+        FORTY_THIEVES, MOON_LADDER, PAINTED_STEPS, SILK_ROAD, SWITCHBACK,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -103,7 +103,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 23] = [
+const DEFINITIONS: [Definition; 24] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -574,6 +574,30 @@ const DEFINITIONS: [Definition; 23] = [
         },
     },
     Definition {
+        id: PAINTED_STEPS,
+        factory: painted_steps,
+        metadata: Metadata {
+            name: "Painted Steps",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down by matching colour. Move ordered runs.",
+                layout: "Deal across ten columns (1, 2, 3, 4, 5, 6, 7, 6, 5, 4 cards). Expose up to 2 per column.",
+                stock: "Draw 3 at a time from 61 cards. Two redeals.",
+                tip: "Uncover the seventh card before spending your last open column.",
+                objective: "Build eight suited foundations from Ace up to King.",
+                moves: &[
+                    "Build down by matching colour.",
+                    "Move ordered runs. Any card can lead into a space.",
+                    "Draw 3 at a time from 61 cards. Two redeals.",
+                    "Build foundations by suit from Ace up to King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["two decks", "by matching colour", "runs", "draw 3"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
         id: MOON_LADDER,
         factory: moon_ladder,
         metadata: Metadata {
@@ -748,6 +772,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "painted-steps",
                 "moon-ladder",
                 "switchback",
                 "silk-road",
@@ -800,6 +825,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            painted_steps(),
             moon_ladder(),
             switchback(),
             silk_road(),

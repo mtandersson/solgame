@@ -84,6 +84,17 @@ impl Variant {
 pub struct WinStats {
     pub wins: usize,
     pub quickest_ms: Option<u64>,
+    /// Deals replaced after at least one move without being won.
+    pub abandoned: usize,
+    /// Consecutive wins ending at the newest recorded deal; abandoning resets it.
+    pub current_streak: usize,
+    pub best_streak: usize,
+}
+
+impl WinStats {
+    pub fn played(self) -> usize {
+        self.wins + self.abandoned
+    }
 }
 
 #[derive(Debug, Default)]
@@ -94,13 +105,21 @@ impl Summary {
         self.0.get(&variant).copied().unwrap_or_default()
     }
 
-    fn count(&mut self, win: Win) {
-        let row = self.0.entry(win.deal.variant).or_default();
-        row.wins += 1;
-        row.quickest_ms = Some(
-            row.quickest_ms
-                .map_or(win.elapsed_ms, |best| best.min(win.elapsed_ms)),
-        );
+    /// Record outcomes oldest first so streaks follow play order.
+    fn count(&mut self, variant: Variant, win: Option<Win>) {
+        let row = self.0.entry(variant).or_default();
+        if let Some(win) = win {
+            row.wins += 1;
+            row.current_streak += 1;
+            row.best_streak = row.best_streak.max(row.current_streak);
+            row.quickest_ms = Some(
+                row.quickest_ms
+                    .map_or(win.elapsed_ms, |best| best.min(win.elapsed_ms)),
+            );
+        } else {
+            row.abandoned += 1;
+            row.current_streak = 0;
+        }
     }
 }
 
@@ -152,6 +171,16 @@ impl Attempt {
     pub fn elapsed_ms(&self) -> u64 {
         self.elapsed_offset_ms
             .saturating_add(self.started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64)
+    }
+
+    /// An unfinished attempt's record, for the abandoned category.
+    pub fn progress(&self, moves: u64) -> Win {
+        Win {
+            attempt: self.id,
+            deal: self.deal,
+            elapsed_ms: self.elapsed_ms(),
+            moves,
+        }
     }
 
     pub fn has_won(&self) -> bool {
@@ -207,23 +236,7 @@ impl History {
     }
 
     pub fn get(&self, id: AttemptId) -> io::Result<Option<Win>> {
-        let path = self.dir.join(id.key());
-        let meta = match fs::symlink_metadata(&path) {
-            Ok(meta) => meta,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(error),
-        };
-        if !meta.is_file() || meta.len() > MAX_RECORD_BYTES {
-            return Err(bad_record());
-        }
-        let mut bytes = Vec::new();
-        File::open(path)?
-            .take(MAX_RECORD_BYTES + 1)
-            .read_to_end(&mut bytes)?;
-        if bytes.len() as u64 > MAX_RECORD_BYTES {
-            return Err(bad_record());
-        }
-        decode(id, &bytes).map(Some)
+        read_record(&self.dir.join(id.key()), id, WIN_MAGIC)
     }
 
     fn list_ids(&self) -> io::Result<Vec<AttemptId>> {
@@ -248,14 +261,63 @@ impl History {
     /// as recent history. A failed or concurrently missing record invalidates
     /// the summary instead of reporting silently partial totals.
     pub fn summary(&self) -> io::Result<Summary> {
-        let mut summary = Summary::default();
+        let mut outcomes = Vec::new();
+        let mut won = std::collections::HashSet::new();
         for id in self.list_ids()? {
             let win = self
                 .get(id)?
                 .ok_or_else(|| io::Error::other("Local history changed while reading totals"))?;
-            summary.count(win);
+            won.insert(id.key());
+            outcomes.push((id, win, true));
+        }
+        for id in self.list_abandoned_ids()? {
+            // A saved deal that was later resumed and won counts only as a win.
+            if won.contains(&id.key()) {
+                continue;
+            }
+            let record = self
+                .get_abandoned(id)?
+                .ok_or_else(|| io::Error::other("Local history changed while reading totals"))?;
+            outcomes.push((id, record, false));
+        }
+        outcomes.sort_unstable_by_key(|(id, _, _)| (id.nanos, id.process, id.serial));
+        let mut summary = Summary::default();
+        for (_, record, is_win) in outcomes {
+            summary.count(record.deal.variant, is_win.then_some(record));
         }
         Ok(summary)
+    }
+
+    fn abandoned_dir(&self) -> PathBuf {
+        self.dir.join("abandoned")
+    }
+
+    fn list_abandoned_ids(&self) -> io::Result<Vec<AttemptId>> {
+        let iter = match fs::read_dir(self.abandoned_dir()) {
+            Ok(iter) => iter,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(error),
+        };
+        let mut ids = Vec::new();
+        for (index, entry) in iter.enumerate() {
+            if index >= MAX_DIRECTORY_ENTRIES {
+                return Err(io::Error::other("History exceeds the directory scan limit"));
+            }
+            if let Some(id) = entry?.file_name().to_str().and_then(AttemptId::parse_key) {
+                ids.push(id);
+            }
+        }
+        Ok(ids)
+    }
+
+    fn get_abandoned(&self, id: AttemptId) -> io::Result<Option<Win>> {
+        read_record(&self.abandoned_dir().join(id.key()), id, ABANDON_MAGIC)
+    }
+
+    /// Persist an abandoned deal once. A second call for the same attempt is a
+    /// no-op: the first abandonment stands.
+    pub fn record_abandoned(&self, record: Win) -> io::Result<bool> {
+        write_record(&self.abandoned_dir(), record, ABANDON_MAGIC)
     }
 
     /// Newest native wins first. Fail rather than report a misleading partial
@@ -275,43 +337,71 @@ impl History {
     /// True for a newly persisted win; false for an identical record already
     /// on disk. Existing files are never replaced, even if unreadable.
     pub fn record(&self, win: Win) -> io::Result<bool> {
-        fs::create_dir_all(&self.dir)?;
-        let dest = self.dir.join(win.attempt.key());
-        let scratch = self.dir.join(format!(
-            ".{}-{}.tmp",
-            win.attempt.key(),
-            AttemptId::new().key()
-        ));
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&scratch)?;
-        let ready = file
-            .write_all(encode(win).as_bytes())
-            .and_then(|_| file.sync_all());
-        drop(file);
-        // Link rather than rename so a concurrent writer cannot overwrite a
-        // prior record. A failed/interrupted write only leaves a hidden temp.
-        let result = ready.and_then(|_| fs::hard_link(&scratch, dest));
-        let _ = fs::remove_file(scratch);
-        match result {
-            Ok(()) => {
-                #[cfg(unix)]
-                File::open(&self.dir)?.sync_all()?;
-                Ok(true)
-            }
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-                match self.get(win.attempt)? {
-                    Some(existing) if existing == win => Ok(false),
-                    _ => Err(error),
-                }
-            }
-            Err(error) => Err(error),
-        }
+        write_record(&self.dir, win, WIN_MAGIC)
     }
 }
 
-fn encode(win: Win) -> String {
+const WIN_MAGIC: &str = "SOLGAME-WIN-1";
+const ABANDON_MAGIC: &str = "SOLGAME-ABANDON-1";
+
+fn read_record(path: &std::path::Path, id: AttemptId, magic: &str) -> io::Result<Option<Win>> {
+    let meta = match fs::symlink_metadata(path) {
+        Ok(meta) => meta,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    if !meta.is_file() || meta.len() > MAX_RECORD_BYTES {
+        return Err(bad_record());
+    }
+    let mut bytes = Vec::new();
+    File::open(path)?
+        .take(MAX_RECORD_BYTES + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_RECORD_BYTES {
+        return Err(bad_record());
+    }
+    decode(id, &bytes, magic).map(Some)
+}
+
+fn write_record(dir: &std::path::Path, win: Win, magic: &str) -> io::Result<bool> {
+    fs::create_dir_all(dir)?;
+    let dest = dir.join(win.attempt.key());
+    let scratch = dir.join(format!(
+        ".{}-{}.tmp",
+        win.attempt.key(),
+        AttemptId::new().key()
+    ));
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&scratch)?;
+    let ready = file
+        .write_all(encode(win, magic).as_bytes())
+        .and_then(|_| file.sync_all());
+    drop(file);
+    // Link rather than rename so a concurrent writer cannot overwrite a
+    // prior record. A failed/interrupted write only leaves a hidden temp.
+    let result = ready.and_then(|_| fs::hard_link(&scratch, &dest));
+    let _ = fs::remove_file(scratch);
+    match result {
+        Ok(()) => {
+            #[cfg(unix)]
+            File::open(dir)?.sync_all()?;
+            Ok(true)
+        }
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+            match read_record(&dest, win.attempt, magic)? {
+                // Abandonment is first-wins; a win must match exactly.
+                Some(_) if magic == ABANDON_MAGIC => Ok(false),
+                Some(existing) if existing == win => Ok(false),
+                _ => Err(error),
+            }
+        }
+        Err(error) => Err(error),
+    }
+}
+
+fn encode(win: Win, magic: &str) -> String {
     let variant = match win.deal.variant {
         Variant::KlondikeDrawOne => "klondike-1",
         Variant::KlondikeDrawThree => "klondike-3",
@@ -320,7 +410,7 @@ fn encode(win: Win) -> String {
         Variant::PyramidSinglePass => "pyramid-1",
     };
     format!(
-        "SOLGAME-WIN-1\n{}\n{variant}\n{}\n{}\n{}\n{}\n",
+        "{magic}\n{}\n{variant}\n{}\n{}\n{}\n{}\n",
         win.attempt.key(),
         win.deal.shuffle_version,
         win.deal.seed,
@@ -336,11 +426,11 @@ fn bad_record() -> io::Error {
     )
 }
 
-fn decode(id: AttemptId, bytes: &[u8]) -> io::Result<Win> {
+fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
     let mut lines = std::str::from_utf8(bytes)
         .map_err(|_| bad_record())?
         .lines();
-    if lines.next() != Some("SOLGAME-WIN-1") || lines.next() != Some(id.key().as_str()) {
+    if lines.next() != Some(magic) || lines.next() != Some(id.key().as_str()) {
         return Err(bad_record());
     }
     let variant = match lines.next() {
@@ -369,7 +459,7 @@ fn decode(id: AttemptId, bytes: &[u8]) -> io::Result<Win> {
         moves: number(&mut lines)?,
     };
     // Reject noncanonical forms including missing final newline or trailing data.
-    if encode(win).as_bytes() == bytes {
+    if encode(win, magic).as_bytes() == bytes {
         Ok(win)
     } else {
         Err(bad_record())
@@ -424,6 +514,9 @@ mod tests {
             WinStats {
                 wins: RECENT_LIMIT + 2,
                 quickest_ms: Some(999),
+                current_streak: RECENT_LIMIT + 2,
+                best_streak: RECENT_LIMIT + 2,
+                ..WinStats::default()
             }
         );
         assert_eq!(
@@ -431,6 +524,9 @@ mod tests {
             WinStats {
                 wins: 1,
                 quickest_ms: Some(12_345),
+                current_streak: 1,
+                best_streak: 1,
+                ..WinStats::default()
             }
         );
         assert_eq!(summary.for_variant(Variant::FreeCell), WinStats::default());
@@ -440,6 +536,35 @@ mod tests {
             io::ErrorKind::InvalidData
         );
         assert!(history.recent().is_ok()); // Older corruption does not hide the recent list.
+        std::fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn abandoned_deals_count_as_played_and_reset_streaks_once() -> io::Result<()> {
+        let dir = std::env::temp_dir().join(format!("solgame-abandon-{}", AttemptId::new().key()));
+        let history = History::new(dir.clone());
+        let win = |moves| Attempt::start(deal()).won(moves);
+        let (w1, w2) = (win(30), win(31));
+        let gone = Attempt::start(deal()).progress(9);
+        let resumed_and_won = Attempt::start(deal());
+        let saved_then_abandoned = resumed_and_won.progress(4);
+        let w3 = win(32);
+        history.record(w1)?;
+        history.record(w2)?;
+        assert!(history.record_abandoned(gone)?);
+        assert!(
+            !history.record_abandoned(Win { moves: 99, ..gone })?,
+            "first abandonment stands"
+        );
+        history.record(w3)?;
+        // Abandoned once, then resumed and won: counts only as a win.
+        history.record_abandoned(saved_then_abandoned)?;
+        let mut again = resumed_and_won;
+        history.record(again.won(20))?;
+        let row = history.summary()?.for_variant(Variant::KlondikeDrawThree);
+        assert_eq!((row.wins, row.abandoned, row.played()), (4, 1, 5));
+        assert_eq!((row.current_streak, row.best_streak), (2, 2));
+        assert_eq!(history.recent()?.len(), 4);
         std::fs::remove_dir_all(dir)
     }
 
@@ -468,7 +593,7 @@ mod tests {
     fn old_draw_one_encoding_is_still_readable() -> io::Result<()> {
         let id = AttemptId::new();
         let data = format!("SOLGAME-WIN-1\n{}\nklondike-1\n1\n5\n1234\n42\n", id.key());
-        let win = decode(id, data.as_bytes())?;
+        let win = decode(id, data.as_bytes(), WIN_MAGIC)?;
         assert_eq!(win.deal.variant, Variant::KlondikeDrawOne);
         assert_eq!(win.deal.seed, 5);
         assert_eq!(win.elapsed_ms, 1234);

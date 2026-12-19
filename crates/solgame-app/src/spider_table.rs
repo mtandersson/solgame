@@ -1,5 +1,5 @@
 use solgame_app::board::Zone;
-use solgame_app::history::Win;
+use solgame_app::history::{AttemptId, Win};
 use solgame_app::resume::{Action as SavedAction, Checkpoint, HistoryProfile, Profile, Timeline};
 use solgame_core::spider::{Action, Game, COLUMN_COUNT};
 use std::io;
@@ -25,6 +25,10 @@ impl SpiderTable {
             message: "Move descending runs. Fill every column before dealing a stock row.",
         }
     }
+    pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {
+        self.timeline.attempt_state(self.game.is_won())
+    }
+
     pub fn observe_win(&mut self) -> Option<Win> {
         self.timeline.observe_win(self.game.is_won())
     }

@@ -960,13 +960,7 @@ fn render_history(
 
 fn render_win_summary(summary: &Result<Summary, String>) {
     let Ok(summary) = summary else {
-        words(
-            "Local win totals unavailable.",
-            184.,
-            243.,
-            24.,
-            rgb(0xfbf5e4),
-        );
+        words("Local totals unavailable.", 184., 243., 24., rgb(0xfbf5e4));
         words(
             "A record could not be verified, or the scan limit was exceeded.",
             184.,
@@ -976,9 +970,17 @@ fn render_win_summary(summary: &Result<Summary, String>) {
         );
         return;
     };
-    words("Game", 184., 220., 20., rgb(0xf0cd91));
-    words("Recorded wins", 437., 220., 20., rgb(0xf0cd91));
-    words("Quickest recorded", 633., 220., 20., rgb(0xf0cd91));
+    words("Game", 184., 220., 18., rgb(0xf0cd91));
+    for (x, heading) in [
+        (390., "Played"),
+        (460., "Won"),
+        (516., "Abandoned"),
+        (620., "Streak"),
+        (700., "Best"),
+        (760., "Quickest"),
+    ] {
+        words(heading, x, 220., 18., rgb(0xf0cd91));
+    }
     for (index, variant) in Variant::ALL.into_iter().enumerate() {
         let y = 257. + index as f32 * 36.;
         let row = summary.for_variant(variant);
@@ -989,9 +991,17 @@ fn render_win_summary(summary: &Result<Summary, String>) {
                 format!("{}:{:02}.{:03}", seconds / 60, seconds % 60, ms % 1_000)
             },
         );
-        words(variant.title(), 184., y, 18., rgb(0xfbf5e4));
-        words(&row.wins.to_string(), 437., y, 18., rgb(0xfbf5e4));
-        words(&quickest, 633., y, 18., rgb(0xfbf5e4));
+        words(variant.title(), 184., y, 17., rgb(0xfbf5e4));
+        for (x, text) in [
+            (390., row.played().to_string()),
+            (460., row.wins.to_string()),
+            (516., row.abandoned.to_string()),
+            (620., row.current_streak.to_string()),
+            (700., row.best_streak.to_string()),
+            (760., quickest),
+        ] {
+            words(&text, x, y, 17., rgb(0xfbf5e4));
+        }
     }
 }
 
@@ -1328,10 +1338,31 @@ async fn main() {
     let mut history_summary = None;
     let mut history_save_failed = false;
     let mut look = Appearance::load();
+    let mut open_attempt = None::<(solgame_app::history::AttemptId, Option<Win>)>;
     let mut confirm = None;
     let mut next_auto = 0.;
     let mut down: Option<(Spot, Vec2)> = None;
     loop {
+        // A deal replaced after at least one move, unwon, is recorded as abandoned.
+        let state = if let Some(active) = &pyramid {
+            active.attempt_state()
+        } else if let Some(active) = &spider {
+            active.attempt_state()
+        } else if let Some(active) = &free {
+            active.attempt_state()
+        } else {
+            table.attempt_state()
+        };
+        if let Some((previous, Some(record))) = open_attempt {
+            if previous != state.0 {
+                if let Ok(history) = &history {
+                    if let Err(error) = history.record_abandoned(record) {
+                        eprintln!("Could not save abandoned deal: {error}");
+                    }
+                }
+            }
+        }
+        open_attempt = Some(state);
         reduced_motion = cli_reduced_motion || look.reduced_motion;
         let viewport = Viewport::new(vec2(screen_width(), screen_height()), vec2(W, H));
         set_camera(&viewport.camera());

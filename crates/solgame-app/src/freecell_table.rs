@@ -1,5 +1,5 @@
 use solgame_app::board::{BoardLayout, Zone};
-use solgame_app::history::Win;
+use solgame_app::history::{AttemptId, Win};
 use solgame_app::resume::{Action as SavedAction, Checkpoint, HistoryProfile, Profile, Timeline};
 use solgame_core::freecell::{Game, Move, Pile};
 use std::io;
@@ -33,6 +33,10 @@ impl FreeTable {
             selected: None,
             message: "Ready to play.",
         }
+    }
+
+    pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {
+        self.timeline.attempt_state(self.game.is_won())
     }
 
     pub fn observe_win(&mut self) -> Option<Win> {

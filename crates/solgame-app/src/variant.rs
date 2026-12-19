@@ -37,6 +37,7 @@ pub enum Variant {
     Spiderette,
     FortyThieves,
     CopperGate,
+    EveningStar,
     TurningMill,
     TwinFalls,
     SunVault,
@@ -77,7 +78,7 @@ pub enum Variant {
     SilkRoad,
 }
 
-pub const VARIANTS: [Variant; 57] = [
+pub const VARIANTS: [Variant; 58] = [
     Variant::DrawOne,
     Variant::DrawThree,
     Variant::FreeCell,
@@ -97,6 +98,7 @@ pub const VARIANTS: [Variant; 57] = [
     Variant::Spiderette,
     Variant::FortyThieves,
     Variant::CopperGate,
+    Variant::EveningStar,
     Variant::TurningMill,
     Variant::TwinFalls,
     Variant::SunVault,
@@ -159,6 +161,7 @@ impl Variant {
             Self::Spiderette => SPIDERETTE,
             Self::FortyThieves => solgame_core::engine::forty_thieves::FORTY_THIEVES,
             Self::CopperGate => solgame_core::engine::forty_thieves::COPPER_GATE,
+            Self::EveningStar => solgame_core::engine::forty_thieves::EVENING_STAR,
             Self::TurningMill => solgame_core::engine::forty_thieves::TURNING_MILL,
             Self::TwinFalls => solgame_core::engine::forty_thieves::TWIN_FALLS,
             Self::SunVault => solgame_core::engine::forty_thieves::SUN_VAULT,
@@ -239,6 +242,7 @@ impl Variant {
             Self::Spiderette => "spiderette",
             Self::FortyThieves => "forty-thieves",
             Self::CopperGate => "copper-gate",
+            Self::EveningStar => "evening-star",
             Self::TurningMill => "turning-mill",
             Self::TwinFalls => "twin-falls",
             Self::SunVault => "sun-vault",
@@ -301,6 +305,7 @@ impl Variant {
             Self::Spiderette => Some(Profile::Spiderette),
             Self::FortyThieves => Some(Profile::FortyThieves),
             Self::CopperGate => Some(Profile::CopperGate),
+            Self::EveningStar => Some(Profile::EveningStar),
             Self::TurningMill => Some(Profile::TurningMill),
             Self::TwinFalls => Some(Profile::TwinFalls),
             Self::SunVault => Some(Profile::SunVault),
@@ -366,6 +371,7 @@ impl Variant {
             Self::Spiderette => Native::Spiderette,
             Self::FortyThieves => Native::FortyThieves,
             Self::CopperGate => Native::CopperGate,
+            Self::EveningStar => Native::EveningStar,
             Self::TurningMill => Native::TurningMill,
             Self::TwinFalls => Native::TwinFalls,
             Self::SunVault => Native::SunVault,
@@ -453,6 +459,35 @@ impl Variant {
 mod tests {
     use super::*;
     #[test]
+    fn ten_column_games_have_distinct_play_rules() {
+        use solgame_core::engine::ZoneRole;
+        let mut seen = Vec::new();
+        for variant in VARIANTS {
+            let game = variant.spec();
+            if game.zones_of(ZoneRole::Tableau).len() != 10
+                || game.first_of(ZoneRole::Foundation).is_none()
+            {
+                continue;
+            }
+            // Ignore display identity, version numbers and opening heights.
+            let rules = (
+                &game.rules,
+                game.stock,
+                game.deal_row,
+                game.refill,
+                game.zones_of(ZoneRole::Cell).len(),
+                game.decks,
+                &game.run_suits,
+            );
+            for (name, previous) in &seen {
+                assert_ne!(&rules, previous, "{} duplicates {name}", variant.title());
+            }
+            seen.push((variant.title(), rules));
+        }
+        assert!(seen.len() >= 41);
+    }
+
+    #[test]
     fn native_catalog_retains_its_order_and_explicit_registry_mapping() {
         let expected = [
             ("klondike-draw1", "Klondike · Draw 1", Navigation::Piles),
@@ -474,6 +509,7 @@ mod tests {
             ("spiderette", "Spiderette", Navigation::Piles),
             ("forty-thieves", "Forty Thieves", Navigation::Piles),
             ("copper-gate", "Copper Gate", Navigation::Piles),
+            ("evening-star", "Evening Star", Navigation::Piles),
             ("turning-mill", "Turning Mill", Navigation::Piles),
             ("twin-falls", "Twin Falls", Navigation::Piles),
             ("sun-vault", "Sun Vault", Navigation::Piles),
@@ -543,6 +579,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "evening-star",
                 "turning-mill",
                 "twin-falls",
                 "sun-vault",
@@ -605,6 +642,7 @@ mod tests {
                 Some(Profile::Spiderette),
                 Some(Profile::FortyThieves),
                 Some(Profile::CopperGate),
+                Some(Profile::EveningStar),
                 Some(Profile::TurningMill),
                 Some(Profile::TwinFalls),
                 Some(Profile::SunVault),

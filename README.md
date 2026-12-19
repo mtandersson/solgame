@@ -430,6 +430,11 @@ Holding cells: 2. Build four suited foundations from Ace up to King.
 Build down (King on Ace allowed) regardless of suit. Move single cards. Empty columns stay closed. Stock fills gaps automatically. Draw 1 at a time from 23 cards. Two redeals.
 Holding cells: 4. Build four suited foundations from Ace up to King.
 
+### Evening Star
+
+Build up in suit. Move single cards. Any card can lead into a space. Stock fills gaps automatically. Draw 2 at a time from 27 cards. No redeals.
+Holding cells: 3. Build four suited foundations from King down to Ace.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

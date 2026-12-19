@@ -1181,3 +1181,29 @@ pub fn turning_mill() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const EVENING_STAR: &str = "evening-star";
+pub fn evening_star() -> Arc<GameSpec> {
+    refill_table(
+        ZoneRole::Stock,
+        EVENING_STAR,
+        "Evening Star",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            cells: 3,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [1, 2, 3, 4, 3, 2, 1, 4, 3, 2],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 0,
+            },
+            reverse: true,
+        },
+    )
+}

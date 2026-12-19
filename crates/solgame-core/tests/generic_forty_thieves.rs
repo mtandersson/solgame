@@ -790,3 +790,17 @@ fn turning_mill_opening_and_replay() {
         |a, b| a.rank.value() % 13 + 1 == b.rank.value(),
     );
 }
+
+#[test]
+fn evening_star_opening_and_replay() {
+    check_refill("evening-star", ZoneRole::Stock);
+    check_cells("evening-star", 3);
+    check_table(
+        "evening-star",
+        [1, 2, 3, 4, 3, 2, 1, 4, 3, 2],
+        2,
+        2,
+        1,
+        |a, b| a.rank.value() == b.rank.value() + 1 && a.suit == b.suit,
+    );
+}

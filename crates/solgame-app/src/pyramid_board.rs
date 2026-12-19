@@ -1,7 +1,10 @@
 //! Pyramid desktop projection and input controller; the core owns legality.
+use crate::history::AttemptId;
+use crate::resume::{Action as SavedAction, Checkpoint, Profile as SavedProfile};
 use macroquad::prelude::{Rect, Vec2};
 use solgame_core::pyramid::{Action, Game, Outcome, Position, Profile, Source, View};
 use solgame_core::{Card, Rank};
+use std::{io, time::Instant};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Spot {
@@ -73,6 +76,8 @@ pub fn hit(view: &View, point: Vec2) -> Option<Spot> {
 
 pub struct PyramidTable {
     game: Game,
+    saved: Checkpoint,
+    started: Instant,
     focus: Option<Spot>,
     selection: Option<Source>,
     message: &'static str,
@@ -82,10 +87,55 @@ impl PyramidTable {
     pub fn new(seed: u64) -> Self {
         Self {
             game: Game::new(seed, Profile::SinglePass),
+            saved: Checkpoint {
+                attempt: AttemptId::fresh(),
+                profile: SavedProfile::PyramidSinglePass,
+                shuffle_version: Game::SHUFFLE_VERSION,
+                seed,
+                elapsed_ms: 0,
+                actions: Vec::new(),
+            },
+            started: Instant::now(),
             focus: Some(Spot::Stock),
             selection: None,
             message: "Match two cards that sum to 13. Remove kings alone.",
         }
+    }
+
+    pub fn checkpoint(&self) -> io::Result<Checkpoint> {
+        if self.game.outcome() != Outcome::InProgress {
+            return Err(io::Error::other(
+                "Only in-progress Pyramid deals can be saved",
+            ));
+        }
+        let mut saved = self.saved.clone();
+        saved.elapsed_ms = saved
+            .elapsed_ms
+            .saturating_add(self.started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64);
+        Ok(saved)
+    }
+
+    pub fn from_checkpoint(saved: Checkpoint, game: Game) -> io::Result<Self> {
+        if saved.profile != SavedProfile::PyramidSinglePass
+            || saved.seed != game.seed()
+            || saved.shuffle_version != Game::SHUFFLE_VERSION
+            || saved.actions.len() != game.move_count()
+            || game.outcome() != Outcome::InProgress
+        {
+            return Err(io::Error::other(
+                "Checkpoint does not match an in-progress Pyramid deal",
+            ));
+        }
+        let mut active = Self {
+            game,
+            saved,
+            started: Instant::now(),
+            focus: Some(Spot::Stock),
+            selection: None,
+            message: "Saved deal resumed.",
+        };
+        active.keep_focus();
+        Ok(active)
     }
 
     pub const fn game(&self) -> &Game {
@@ -162,6 +212,7 @@ impl PyramidTable {
             }
         };
         if self.game.apply(action).is_ok() {
+            self.saved.actions.push(SavedAction::Pyramid(action));
             self.selection = None;
             self.message = match action {
                 Action::Draw => "Drew a card to the waste.",
@@ -182,6 +233,7 @@ impl PyramidTable {
     pub fn undo(&mut self) {
         self.selection = None;
         if self.game.undo() {
+            self.saved.actions.pop();
             self.message = "Move undone.";
         }
         self.keep_focus();
@@ -199,6 +251,35 @@ impl PyramidTable {
 mod tests {
     use super::*;
     use macroquad::prelude::vec2;
+
+    #[test]
+    fn stored_pyramid_draws_restore_and_undo_without_changing_attempt() -> io::Result<()> {
+        use crate::resume::{Resumed, Store};
+        let mut table = PyramidTable::new(42);
+        table.activate(Spot::Stock);
+        table.activate(Spot::Stock);
+        table.undo();
+        let checkpoint = table.checkpoint()?;
+        assert_eq!(checkpoint.actions, vec![SavedAction::Pyramid(Action::Draw)]);
+        let path = std::env::temp_dir()
+            .join("solgame-pyramid-checkpoint")
+            .join(format!("{}-{:?}", std::process::id(), checkpoint.attempt));
+        let store = Store::new(path.clone());
+        store.save(&checkpoint)?;
+        let (stored, Resumed::Pyramid(game)) = store.load()?.unwrap() else {
+            panic!("wrong engine")
+        };
+        let mut restored = PyramidTable::from_checkpoint(stored, game)?;
+        assert_eq!(restored.game(), table.game());
+        assert_eq!(restored.checkpoint()?.attempt, checkpoint.attempt);
+        assert!(restored.checkpoint()?.elapsed_ms >= checkpoint.elapsed_ms);
+        restored.undo();
+        assert_eq!(restored.game().view().stock_count, 24);
+        assert!(restored.checkpoint()?.actions.is_empty());
+        restored.replay();
+        assert_ne!(restored.checkpoint()?.attempt, checkpoint.attempt);
+        std::fs::remove_file(path)
+    }
 
     #[test]
     fn component_rects_fit_default_viewport_and_do_not_overlap() {

@@ -3,7 +3,7 @@
 //! Undo opcode. Replay rebuilds engine history, so undo still works on resume.
 
 use crate::history::{Attempt, AttemptId, Deal, Variant, Win};
-use solgame_core::{freecell, spider, Destination, DrawProfile, Game, Move, Source, Suit};
+use solgame_core::{freecell, pyramid, spider, Destination, DrawProfile, Game, Move, Source, Suit};
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
@@ -21,6 +21,7 @@ pub enum Profile {
     Klondike(DrawProfile),
     FreeCell,
     SpiderOne,
+    PyramidSinglePass,
 }
 
 impl Profile {
@@ -30,6 +31,7 @@ impl Profile {
             Self::Klondike(DrawProfile::Three) => 1,
             Self::FreeCell => 2,
             Self::SpiderOne => 3,
+            Self::PyramidSinglePass => 4,
         }
     }
 
@@ -39,6 +41,7 @@ impl Profile {
             1 => Ok(Self::Klondike(DrawProfile::Three)),
             2 => Ok(Self::FreeCell),
             3 => Ok(Self::SpiderOne),
+            4 => Ok(Self::PyramidSinglePass),
             _ => Err(invalid("Unsupported resume profile")),
         }
     }
@@ -48,6 +51,7 @@ impl Profile {
             Self::Klondike(_) => Game::SHUFFLE_VERSION,
             Self::FreeCell => freecell::Game::SHUFFLE_VERSION,
             Self::SpiderOne => spider::Game::SHUFFLE_VERSION,
+            Self::PyramidSinglePass => pyramid::Game::SHUFFLE_VERSION,
         }
     }
 }
@@ -57,6 +61,7 @@ pub enum Action {
     Klondike(Move),
     FreeCell(freecell::Move),
     Spider(spider::Action),
+    Pyramid(pyramid::Action),
 }
 
 #[derive(Debug)]
@@ -64,6 +69,7 @@ pub enum Resumed {
     Klondike(Game),
     FreeCell(freecell::Game),
     Spider(spider::Game),
+    Pyramid(pyramid::Game),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -76,6 +82,21 @@ pub struct Checkpoint {
     pub actions: Vec<Action>,
 }
 
+#[derive(Clone, Copy)]
+pub enum HistoryProfile {
+    FreeCell,
+    SpiderOne,
+}
+
+impl From<HistoryProfile> for Profile {
+    fn from(profile: HistoryProfile) -> Self {
+        match profile {
+            HistoryProfile::FreeCell => Self::FreeCell,
+            HistoryProfile::SpiderOne => Self::SpiderOne,
+        }
+    }
+}
+
 /// Bounded applied-action timeline with native first-win accounting.
 pub struct Timeline {
     attempt: Attempt,
@@ -86,38 +107,39 @@ pub struct Timeline {
 }
 
 impl Timeline {
-    fn deal(profile: Profile, seed: u64) -> Deal {
+    fn deal(profile: HistoryProfile, seed: u64) -> Deal {
         let variant = match profile {
-            Profile::Klondike(DrawProfile::One) => Variant::KlondikeDrawOne,
-            Profile::Klondike(DrawProfile::Three) => Variant::KlondikeDrawThree,
-            Profile::FreeCell => Variant::FreeCell,
-            Profile::SpiderOne => Variant::SpiderOne,
+            HistoryProfile::FreeCell => Variant::FreeCell,
+            HistoryProfile::SpiderOne => Variant::SpiderOne,
         };
         Deal {
             variant,
             seed,
-            shuffle_version: profile.shuffle_version(),
+            shuffle_version: Profile::from(profile).shuffle_version(),
         }
     }
 
-    pub fn new(profile: Profile, seed: u64) -> Self {
+    pub fn new(profile: HistoryProfile, seed: u64) -> Self {
         Self {
             attempt: Attempt::start(Self::deal(profile, seed)),
-            profile,
+            profile: profile.into(),
             observed_win: false,
             actions: Vec::new(),
             depth: 0,
         }
     }
 
-    pub fn from_checkpoint(c: Checkpoint) -> Self {
-        Self {
-            attempt: Attempt::resume_unwon(c.attempt, Self::deal(c.profile, c.seed), c.elapsed_ms),
+    pub fn from_checkpoint(profile: HistoryProfile, c: Checkpoint) -> io::Result<Self> {
+        if Profile::from(profile) != c.profile {
+            return Err(invalid("Checkpoint is not for this history profile"));
+        }
+        Ok(Self {
+            attempt: Attempt::resume_unwon(c.attempt, Self::deal(profile, c.seed), c.elapsed_ms),
             profile: c.profile,
             observed_win: false,
             depth: c.actions.len(),
             actions: c.actions,
-        }
+        })
     }
 
     pub fn observe_win(&mut self, won: bool) -> Option<Win> {
@@ -171,17 +193,24 @@ impl Checkpoint {
             }
             Profile::FreeCell => Resumed::FreeCell(freecell::Game::new(self.seed)),
             Profile::SpiderOne => Resumed::Spider(spider::Game::new(self.seed)),
+            Profile::PyramidSinglePass => {
+                Resumed::Pyramid(pyramid::Game::new(self.seed, pyramid::Profile::SinglePass))
+            }
         };
         for action in &self.actions {
             let legal = match (&mut game, action) {
                 (Resumed::Klondike(g), Action::Klondike(a)) => g.apply(*a).is_ok(),
                 (Resumed::FreeCell(g), Action::FreeCell(a)) => g.apply(*a).is_ok(),
                 (Resumed::Spider(g), Action::Spider(a)) => g.apply(*a).is_ok(),
+                (Resumed::Pyramid(g), Action::Pyramid(a)) => g.apply(*a).is_ok(),
                 _ => false,
             };
             if !legal {
                 return Err(invalid("Illegal resume action"));
             }
+        }
+        if matches!(&game, Resumed::Pyramid(g) if g.outcome() != pyramid::Outcome::InProgress) {
+            return Err(invalid("Only in-progress Pyramid deals can be resumed"));
         }
         Ok(game)
     }
@@ -267,6 +296,12 @@ fn encode_action(action: Action) -> io::Result<[u8; 4]> {
             freecell::Pile::Foundation(suit) => Ok(12 + suit_code(suit)),
         }
     }
+    fn pyramid_source(source: pyramid::Source) -> u8 {
+        match source {
+            pyramid::Source::Pyramid(pos) => pos.index() as u8,
+            pyramid::Source::Waste => 28,
+        }
+    }
     Ok(match action {
         Action::Klondike(Move::Draw) | Action::Spider(spider::Action::DealRow) => [0, 0, 0, 0],
         Action::Klondike(Move::Transfer { from, to }) => {
@@ -287,6 +322,11 @@ fn encode_action(action: Action) -> io::Result<[u8; 4]> {
             bounded(mv.count, 53)?,
             freecell_pile(mv.to)?,
         ],
+        Action::Pyramid(pyramid::Action::Draw) => [0, 0, 0, 0],
+        Action::Pyramid(pyramid::Action::RemoveKing(source)) => [1, pyramid_source(source), 0, 0],
+        Action::Pyramid(pyramid::Action::RemovePair(first, second)) => {
+            [2, pyramid_source(first), pyramid_source(second), 0]
+        }
         Action::Spider(spider::Action::Move { from, index, to }) => [
             1,
             bounded(from, 10)?,
@@ -304,6 +344,14 @@ fn decode_action(profile: Profile, record: [u8; 4]) -> io::Result<Action> {
             12..=15 => freecell::Pile::Foundation(Suit::ALL[usize::from(code - 12)]),
             _ => return Err(invalid("Invalid resume FreeCell pile")),
         })
+    }
+    fn pyramid_source(code: u8) -> io::Result<pyramid::Source> {
+        if code == 28 {
+            return Ok(pyramid::Source::Waste);
+        }
+        pyramid::Position::from_index(code.into())
+            .map(pyramid::Source::Pyramid)
+            .ok_or_else(|| invalid("Invalid resume Pyramid source"))
     }
     let [op, src, index, dst] = record;
     let action = match (profile, record) {
@@ -336,6 +384,13 @@ fn decode_action(profile: Profile, record: [u8; 4]) -> io::Result<Action> {
             index: index.into(),
             to: dst.into(),
         }),
+        (Profile::PyramidSinglePass, [0, 0, 0, 0]) => Action::Pyramid(pyramid::Action::Draw),
+        (Profile::PyramidSinglePass, [1, source, 0, 0]) => {
+            Action::Pyramid(pyramid::Action::RemoveKing(pyramid_source(source)?))
+        }
+        (Profile::PyramidSinglePass, [2, first, second, 0]) if first != second => Action::Pyramid(
+            pyramid::Action::RemovePair(pyramid_source(first)?, pyramid_source(second)?),
+        ),
         _ => return Err(invalid("Unknown resume action")),
     };
     (encode_action(action)? == record)
@@ -473,6 +528,51 @@ mod tests {
     }
 
     #[test]
+    fn pyramid_v2_opcodes_roundtrip_and_bad_moves_fail_replay() -> io::Result<()> {
+        let p = Profile::PyramidSinglePass;
+        let source = pyramid::Source::Pyramid(pyramid::Position::new(6, 6).unwrap());
+        for (action, bytes) in [
+            (pyramid::Action::Draw, [0, 0, 0, 0]),
+            (pyramid::Action::RemoveKing(source), [1, 27, 0, 0]),
+            (
+                pyramid::Action::RemovePair(source, pyramid::Source::Waste),
+                [2, 27, 28, 0],
+            ),
+        ] {
+            assert_eq!(encode_action(Action::Pyramid(action))?, bytes);
+            assert_eq!(decode_action(p, bytes)?, Action::Pyramid(action));
+        }
+        for malformed in [[1, 29, 0, 0], [1, 27, 1, 0], [2, 27, 27, 0], [2, 27, 28, 1]] {
+            assert!(decode_action(p, malformed).is_err());
+        }
+        let mut c = checkpoint(p, vec![Action::Pyramid(pyramid::Action::Draw)]);
+        assert_eq!(c.encode()?[MAGIC.len() + KEY_LEN], 4);
+        c.actions = vec![Action::Pyramid(pyramid::Action::RemoveKing(
+            pyramid::Source::Pyramid(pyramid::Position::new(0, 0).unwrap()),
+        ))];
+        assert!(c.replay().is_err()); // Apex is covered, irrespective of rank.
+        c.actions = vec![Action::Pyramid(pyramid::Action::Draw); 25];
+        assert!(c.replay().is_err()); // No redeal.
+        c.actions.pop();
+        let seeded = pyramid::Game::new(c.seed, pyramid::Profile::SinglePass);
+        assert_eq!(seeded.outcome(), pyramid::Outcome::InProgress);
+        // Find a deck whose exhausted stock leaves a stuck board.
+        let (seed, terminal) = (0..4096)
+            .find_map(|seed| {
+                let mut game = pyramid::Game::new(seed, pyramid::Profile::SinglePass);
+                for _ in 0..24 {
+                    game.apply(pyramid::Action::Draw).unwrap();
+                }
+                (game.outcome() == pyramid::Outcome::Stuck).then_some((seed, game))
+            })
+            .expect("at least one seeded stuck state");
+        c.seed = seed;
+        assert_eq!(terminal.outcome(), pyramid::Outcome::Stuck);
+        assert!(c.replay().is_err());
+        Ok(())
+    }
+
+    #[test]
     fn native_variant_attempts_keep_canonical_first_win_after_resume_and_undo() -> io::Result<()> {
         use crate::history::History;
         for (profile, variant) in [
@@ -481,7 +581,12 @@ mod tests {
         ] {
             let mut checkpoint = checkpoint(profile, Vec::new());
             checkpoint.elapsed_ms = 31_000;
-            let mut timeline = Timeline::from_checkpoint(checkpoint.clone());
+            let history_profile = match profile {
+                Profile::FreeCell => HistoryProfile::FreeCell,
+                Profile::SpiderOne => HistoryProfile::SpiderOne,
+                _ => unreachable!(),
+            };
+            let mut timeline = Timeline::from_checkpoint(history_profile, checkpoint.clone())?;
             assert_eq!(timeline.observe_win(false), None);
             let win = timeline.observe_win(true).unwrap();
             assert_eq!(win.attempt, checkpoint.attempt);
@@ -502,7 +607,7 @@ mod tests {
             std::fs::remove_file(directory.join(win.attempt.key()))?;
             std::fs::remove_dir(directory)?;
             assert_ne!(
-                Timeline::new(profile, checkpoint.seed)
+                Timeline::new(history_profile, checkpoint.seed)
                     .checkpoint(false)?
                     .attempt,
                 win.attempt

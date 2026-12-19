@@ -18,6 +18,19 @@ pub enum Profile {
 pub struct Position(usize);
 
 impl Position {
+    /// Stable row-major position within the 28-card layout.
+    pub const fn from_index(index: usize) -> Option<Self> {
+        if index < CELLS {
+            Some(Self(index))
+        } else {
+            None
+        }
+    }
+
+    pub const fn index(self) -> usize {
+        self.0
+    }
+
     pub fn new(row: usize, column: usize) -> Option<Self> {
         (row < ROWS && column <= row).then(|| Self(row * (row + 1) / 2 + column))
     }

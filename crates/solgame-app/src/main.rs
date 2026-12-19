@@ -1266,7 +1266,6 @@ async fn main() {
             None
         };
         if catalog.is_none()
-            && pyramid.is_none()
             && !switching
             && recent.is_none()
             && (pending_checkpoint.is_some()
@@ -1288,7 +1287,9 @@ async fn main() {
                         let store = checkpoint_store.as_ref().map_err(ToString::to_string)?;
                         match request {
                             CheckpointCommand::Save => {
-                                let checkpoint = if let Some(active) = &spider {
+                                let checkpoint = if let Some(active) = &pyramid {
+                                    active.checkpoint()
+                                } else if let Some(active) = &spider {
                                     active.checkpoint()
                                 } else if let Some(active) = &free {
                                     active.checkpoint()
@@ -1303,25 +1304,33 @@ async fn main() {
                                     .load()
                                     .map_err(|e| e.to_string())?
                                     .ok_or("No local checkpoint found")?;
-                                if unrecorded_win {
-                                    return Err("A win could not be recorded this session".into());
-                                }
-                                let history = history.as_ref().map_err(ToString::to_string)?;
-                                if history
-                                    .get(checkpoint.attempt)
-                                    .map_err(|e| e.to_string())?
-                                    .is_some()
-                                {
-                                    return Err(
-                                        "This saved attempt already won; start a fresh deal".into(),
-                                    );
+                                if !matches!(&restored, Resumed::Pyramid(_)) {
+                                    if unrecorded_win {
+                                        return Err(
+                                            "A win could not be recorded this session".into()
+                                        );
+                                    }
+                                    let history = history.as_ref().map_err(ToString::to_string)?;
+                                    if history
+                                        .get(checkpoint.attempt)
+                                        .map_err(|e| e.to_string())?
+                                        .is_some()
+                                    {
+                                        return Err(
+                                            "This saved attempt already won; start a fresh deal"
+                                                .into(),
+                                        );
+                                    }
                                 }
                                 match restored {
                                     Resumed::Klondike(game) => {
+                                        let history =
+                                            history.as_ref().map_err(ToString::to_string)?;
                                         table = Table::from_checkpoint(checkpoint, game, history)
                                             .map_err(|e| e.to_string())?;
                                         free = None;
                                         spider = None;
+                                        pyramid = None;
                                     }
                                     Resumed::FreeCell(game) => {
                                         free = Some(
@@ -1329,6 +1338,7 @@ async fn main() {
                                                 .map_err(|e| e.to_string())?,
                                         );
                                         spider = None;
+                                        pyramid = None;
                                     }
                                     Resumed::Spider(game) => {
                                         spider = Some(
@@ -1336,6 +1346,15 @@ async fn main() {
                                                 .map_err(|e| e.to_string())?,
                                         );
                                         free = None;
+                                        pyramid = None;
+                                    }
+                                    Resumed::Pyramid(game) => {
+                                        pyramid = Some(
+                                            PyramidTable::from_checkpoint(checkpoint, game)
+                                                .map_err(|e| e.to_string())?,
+                                        );
+                                        free = None;
+                                        spider = None;
                                     }
                                 }
                                 victory = Victory::default();
@@ -1359,7 +1378,9 @@ async fn main() {
                     });
                 }
             }
-            if let Some(active) = &spider {
+            if let Some(active) = &pyramid {
+                render_pyramid(active, keys, confirm, look);
+            } else if let Some(active) = &spider {
                 render_spider(active, keys, confirm, false, look, DealMotion::default());
             } else if let Some(active) = &free {
                 render_free(active, keys, confirm, false, look, DealMotion::default());
@@ -1542,6 +1563,9 @@ async fn main() {
                 }
             }
             render_pyramid(active, keys, confirm, look);
+            if let Some(status) = checkpoint_status {
+                checkpoint_message(status);
+            }
             next_frame().await;
             continue;
         }

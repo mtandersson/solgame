@@ -71,7 +71,7 @@ F9 cycles Klondike → FreeCell → one-suit Spider. Repeat F9 to confirm,
 or press Escape to keep the current deal. In Spider, click the stock or
 focus it and press Enter to deal a row. Spider has no statistics or autoplay yet.
 
-For an unfinished **Klondike**, **FreeCell** or **one-suit Spider** deal, press
+For an unfinished **Klondike**, **FreeCell**, **one-suit Spider** or **Pyramid** deal, press
 **F11** twice to save it locally or
 **F12** twice to replace the current deal with your saved one. Escape cancels
 either confirmation. Resume keeps the original attempt, elapsed play time and

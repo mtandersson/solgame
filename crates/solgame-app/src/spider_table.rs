@@ -1,6 +1,6 @@
 use solgame_app::board::Zone;
 use solgame_app::history::Win;
-use solgame_app::resume::{Action as SavedAction, Checkpoint, Profile, Timeline};
+use solgame_app::resume::{Action as SavedAction, Checkpoint, HistoryProfile, Profile, Timeline};
 use solgame_core::spider::{Action, Game, COLUMN_COUNT};
 use std::io;
 
@@ -19,7 +19,7 @@ impl SpiderTable {
     pub fn new(seed: u64) -> Self {
         Self {
             game: Game::new(seed),
-            timeline: Timeline::new(Profile::SpiderOne, seed),
+            timeline: Timeline::new(HistoryProfile::SpiderOne, seed),
             focus: Spot(Zone::Stock, 0),
             selected: None,
             message: "Move descending runs. Fill every column before dealing a stock row.",
@@ -44,7 +44,7 @@ impl SpiderTable {
         }
         let mut table = Self::new(game.seed());
         table.game = game;
-        table.timeline = Timeline::from_checkpoint(checkpoint);
+        table.timeline = Timeline::from_checkpoint(HistoryProfile::SpiderOne, checkpoint)?;
         table.message = "Saved deal resumed.";
         Ok(table)
     }

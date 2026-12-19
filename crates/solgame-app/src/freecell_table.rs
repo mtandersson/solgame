@@ -1,6 +1,6 @@
 use solgame_app::board::{BoardLayout, Zone};
 use solgame_app::history::Win;
-use solgame_app::resume::{Action as SavedAction, Checkpoint, Profile, Timeline};
+use solgame_app::resume::{Action as SavedAction, Checkpoint, HistoryProfile, Profile, Timeline};
 use solgame_core::freecell::{Game, Move, Pile};
 use std::io;
 
@@ -28,7 +28,7 @@ impl FreeTable {
     pub fn new(seed: u64) -> Self {
         Self {
             game: Game::new(seed),
-            timeline: Timeline::new(Profile::FreeCell, seed),
+            timeline: Timeline::new(HistoryProfile::FreeCell, seed),
             focus: Spot(Zone::Column(0), 6),
             selected: None,
             message: "Ready to play.",
@@ -54,7 +54,7 @@ impl FreeTable {
         }
         let mut table = Self::new(game.seed());
         table.game = game;
-        table.timeline = Timeline::from_checkpoint(checkpoint);
+        table.timeline = Timeline::from_checkpoint(HistoryProfile::FreeCell, checkpoint)?;
         table.message = "Saved deal resumed.";
         table.depth(0);
         Ok(table)

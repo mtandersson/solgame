@@ -21,6 +21,11 @@ pub struct AttemptId {
 }
 
 impl AttemptId {
+    /// A native attempt can exist without recording a history row.
+    pub fn fresh() -> Self {
+        Self::new()
+    }
+
     pub(crate) fn new() -> Self {
         Self {
             nanos: SystemTime::now()

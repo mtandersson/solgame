@@ -1,7 +1,7 @@
 # Pyramid: single-pass profile
 
-Pyramid is a pairing puzzle rather than a tableau-building game. This
-rules-only probe defines one profile; it is not yet a playable catalog entry.
+Pyramid is a pairing puzzle rather than a tableau-building game. This document
+describes the single-pass profile available in the catalog.
 
 - Use one standard 52-card deck. Lay out 28 face-up cards in seven rows.
   A pyramid card is exposed only when neither of the two positions that
@@ -19,3 +19,18 @@ Other rules allow stock recycling or playing both stock and waste tops.
 Those are different conventions, not switches in this profile. Seeded
 replay uses a versioned deck order. The play view exposes face-up pyramid
 cards, waste top and pile counts, not hidden stock or buried waste cards.
+
+## Local checkpoint encoding
+
+Single-pass Pyramid uses profile ID **4** in the existing v2 checkpoint; IDs
+0–3 and their bytes are unchanged. The stock/waste layout is rebuilt entirely
+from the seed and accepted actions. Source codes 0–27 are row-major pyramid
+cells and 28 is the waste top. Each action consists of four bytes:
+
+- `[0, 0, 0, 0]`: draw one card.
+- `[1, source, 0, 0]`: remove an exposed king.
+- `[2, first, second, 0]`: remove a distinct exposed pair summing to 13.
+
+Only in-progress checkpoints can be opened or saved. Undo removes one applied
+action from the checkpoint timeline. Invalid source codes, reserved bytes and
+actions the rules engine would not accept are rejected.

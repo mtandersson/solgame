@@ -174,6 +174,30 @@ impl SpiderGame {
         }
         redone
     }
+    /// The engine action a legacy action stands for in the current position.
+    pub fn action_for(&self, action: Action) -> Option<engine::Action> {
+        self.0.to_generic(action).ok()
+    }
+
+    /// The legacy name of an engine action taken from the current position.
+    pub fn legacy_for(&self, action: engine::Action) -> Option<Action> {
+        match action {
+            engine::Action::DealRow => Some(Action::DealRow),
+            engine::Action::Move { from, count, to } => {
+                let from_column = self.0.tableau.iter().position(|&z| z == from)?;
+                let to_column = self.0.tableau.iter().position(|&z| z == to)?;
+                Some(Action::Move {
+                    from: from_column,
+                    index: self.columns()[from_column]
+                        .len()
+                        .checked_sub(usize::from(count))?,
+                    to: to_column,
+                })
+            }
+            _ => None,
+        }
+    }
+
     pub fn can_transfer(&self, from: usize, index: usize, to: usize) -> bool {
         let action = Action::Move { from, index, to };
         self.0

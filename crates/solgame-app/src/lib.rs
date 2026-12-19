@@ -11,6 +11,7 @@ pub mod klondike_game;
 pub mod pyramid_board;
 pub mod pyramid_game;
 pub mod resume;
+pub mod save_bridge;
 pub mod session;
 pub mod spider_game;
 #[doc(hidden)]

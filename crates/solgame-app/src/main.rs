@@ -1943,12 +1943,19 @@ impl PreparedCheckpoint {
                     .map(Self::FortyThieves)
                     .map_err(|e| e.to_string());
             }
-            solgame_app::resume::Saved::Generic(save) => {
+            solgame_app::resume::Saved::Generic(save)
+                if solgame_app::save_bridge::profile_of(save.deal.game.as_str()).is_none() =>
+            {
                 return Table::from_save(save, history)
                     .map(Self::Klondike)
                     .map_err(|e| e.to_string());
             }
-            solgame_app::resume::Saved::Legacy(checkpoint, restored) => (checkpoint, *restored),
+            solgame_app::resume::Saved::Generic(save) => {
+                let checkpoint = solgame_app::save_bridge::save_to_checkpoint(&save)
+                    .map_err(|e| e.to_string())?;
+                let restored = checkpoint.replay().map_err(|e| e.to_string())?;
+                (checkpoint, restored)
+            }
         };
         if history
             .get(checkpoint.attempt)
@@ -2285,10 +2292,11 @@ fn unsupported_generic_checkpoint_does_not_replace_the_current_deal() -> std::io
     let path = std::env::temp_dir().join(format!("solgame-reject-generic-{}", std::process::id()));
     let store = Store::new(path.join("checkpoint"));
     let history = Ok(History::new(path.join("history")));
-    let mut other = GenericTable::new("spiderette", 71)?;
-    other.draw();
-    let foreign = other.save()?;
-    store.save_generic(&foreign)?;
+    let mut foreign = GenericTable::new("forty-thieves", 71)?.save()?;
+    foreign.deal.game = solgame_core::engine::GameId::new("unregistered-test-profile");
+    let bytes = foreign.encode().map_err(std::io::Error::other)?;
+    std::fs::create_dir_all(&path)?;
+    std::fs::write(path.join("checkpoint"), &bytes)?;
     let mut table = Table::new(33);
     let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
     launch_deal(
@@ -2302,14 +2310,12 @@ fn unsupported_generic_checkpoint_does_not_replace_the_current_deal() -> std::io
     );
     let before = table.forty.as_ref().unwrap().save()?;
     let result = PreparedCheckpoint::load(&store, &history, false);
-    assert!(matches!(result, Err(ref e) if e.contains("not a Klondike-family game")));
+    assert!(result.is_err());
     if let Ok(saved) = result {
         saved.install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
     }
     assert_eq!(table.forty.as_ref().unwrap().save()?, before);
-    assert!(
-        matches!(store.load_any()?, Some(solgame_app::resume::Saved::Generic(save)) if save == foreign)
-    );
+    assert_eq!(std::fs::read(path.join("checkpoint"))?, bytes);
     Ok(())
 }
 
@@ -2386,6 +2392,13 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
     assert_eq!(legacy.save()?, klondike);
     let freecell = FreeTable::new(72).checkpoint()?;
     store.save(&freecell)?;
+    PreparedCheckpoint::load(&store, &history, false)
+        .map_err(std::io::Error::other)?
+        .install(&mut legacy, &mut free, &mut spider, &mut pyramid, &mut golf);
+    assert!(legacy.forty.is_none());
+    assert_eq!(free.as_ref().unwrap().game.seed(), 72);
+    let encoded = solgame_app::save_bridge::checkpoint_to_save(&freecell)?;
+    store.save_generic(&encoded)?;
     PreparedCheckpoint::load(&store, &history, false)
         .map_err(std::io::Error::other)?
         .install(&mut legacy, &mut free, &mut spider, &mut pyramid, &mut golf);
@@ -3271,7 +3284,10 @@ async fn main() {
                                     unreachable!("handled above")
                                 }
                                 .map_err(|e| e.to_string())?;
-                                store.save(&checkpoint).map_err(|e| e.to_string())?;
+                                let save =
+                                    solgame_app::save_bridge::checkpoint_to_save(&checkpoint)
+                                        .map_err(|e| e.to_string())?;
+                                store.save_generic(&save).map_err(|e| e.to_string())?;
                             }
                             CheckpointCommand::Resume => {
                                 PreparedCheckpoint::load(store, &history, unrecorded_win)?.install(

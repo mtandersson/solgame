@@ -106,3 +106,7 @@ same attempt; replay starts a distinct attempt.
 In Klondike, a brief outline confirms a card reaching a foundation, including
 manual placements and moves made by Quick Move, Autoplay, or Finish. The
 outline does not move cards or affect clicks, and is off with `--reduced-motion`.
+
+In **F5** history, press **Tab** or choose **Summary** to see recorded wins and
+the quickest recorded time per game. Only this device's verified native win
+records are counted; unfinished deals are not included.

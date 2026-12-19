@@ -23,7 +23,7 @@ use deal_motion::{DealMotion, DealPointer};
 use foundation_motion::FoundationMotion;
 use freecell_table::{FreeTable, Spot as FreeSpot};
 use macroquad::prelude::*;
-use solgame_app::history::{History, Variant, Win};
+use solgame_app::history::{History, Summary, Variant, Win};
 use solgame_app::pyramid_board::{self, PyramidTable, Spot as PyramidSpot};
 use solgame_app::resume::{Profile as CheckpointProfile, Resumed, Store};
 use solgame_core::{Card, DrawProfile, Game, Suit};
@@ -203,6 +203,7 @@ const HISTORY_RECT: Rect = Rect::new(322., 5., 118., 19.);
 const HELP_RECT: Rect = Rect::new(452., 5., 118., 19.);
 const HELP_CLOSE: Rect = Rect::new(722., 552., 100., 35.);
 const HISTORY_CLOSE: Rect = Rect::new(707., 528., 102., 35.);
+const HISTORY_VIEW: Rect = Rect::new(632., 124., 177., 36.);
 
 fn shortcut_button(rect: Rect, label: &str, size: f32, mouse: Vec2) {
     plate(
@@ -854,63 +855,80 @@ fn render_shortcuts(variant: CatalogVariant, mouse: Vec2) {
     shortcut_button(HELP_CLOSE, "Close", 20., mouse);
 }
 
-fn render_history(recent: &Result<Vec<Win>, String>, mouse: Vec2) {
+fn render_history(
+    recent: &Result<Vec<Win>, String>,
+    summary: Option<&Result<Summary, String>>,
+    mouse: Vec2,
+) {
     draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
     plate(Rect::new(152., 94., 696., 492.), 12., rgb(0x15382f));
-    words("Recent wins", 183., 148., 36., rgb(0xf0cd91));
+    let title = if summary.is_some() {
+        "Win summary"
+    } else {
+        "Recent wins"
+    };
+    words(title, 183., 148., 36., rgb(0xf0cd91));
     words("Local history only", 184., 178., 18., rgb(0xc3d4c2));
-    match recent {
-        Ok(wins) if wins.is_empty() => {
-            words(
-                "No finished wins recorded yet.",
-                184.,
-                240.,
-                24.,
-                rgb(0xfbf5e4),
-            );
-        }
-        Ok(wins) => {
-            words("Game", 184., 220., 20., rgb(0xf0cd91));
-            words("Deal", 370., 220., 20., rgb(0xf0cd91));
-            words("Time", 663., 220., 20., rgb(0xf0cd91));
-            words("Moves", 748., 220., 20., rgb(0xf0cd91));
-            for (index, win) in wins.iter().enumerate() {
-                let y = 257. + index as f32 * 33.;
-                let name = match win.deal.variant {
-                    Variant::KlondikeDrawOne => "Klondike · Draw one",
-                    Variant::KlondikeDrawThree => "Klondike · Draw three",
-                    Variant::FreeCell => "FreeCell",
-                    Variant::SpiderOne => "Spider · One suit",
-                    Variant::PyramidSinglePass => "Pyramid",
-                };
-                let seconds = win.elapsed_ms / 1000;
-                words(name, 184., y, 18., rgb(0xfbf5e4));
-                words(&win.deal.seed.to_string(), 370., y, 18., rgb(0xfbf5e4));
+    shortcut_button(
+        HISTORY_VIEW,
+        if summary.is_some() {
+            "Recent wins (Tab)"
+        } else {
+            "Summary (Tab)"
+        },
+        18.,
+        mouse,
+    );
+    if let Some(summary) = summary {
+        render_win_summary(summary);
+    } else {
+        match recent {
+            Ok(wins) if wins.is_empty() => {
                 words(
-                    &format!("{}:{:02}", seconds / 60, seconds % 60),
-                    663.,
-                    y,
-                    18.,
+                    "No finished wins recorded yet.",
+                    184.,
+                    240.,
+                    24.,
                     rgb(0xfbf5e4),
                 );
-                words(&win.moves.to_string(), 748., y, 18., rgb(0xfbf5e4));
             }
-        }
-        Err(_) => {
-            words(
-                "Could not read local history. Your deal is unchanged.",
-                184.,
-                240.,
-                21.,
-                rgb(0xfbf5e4),
-            );
-            words(
-                "Check accessibility of the Solgame data directory.",
-                184.,
-                270.,
-                18.,
-                rgb(0xc3d4c2),
-            );
+            Ok(wins) => {
+                words("Game", 184., 220., 20., rgb(0xf0cd91));
+                words("Deal", 370., 220., 20., rgb(0xf0cd91));
+                words("Time", 663., 220., 20., rgb(0xf0cd91));
+                words("Moves", 748., 220., 20., rgb(0xf0cd91));
+                for (index, win) in wins.iter().enumerate() {
+                    let y = 257. + index as f32 * 33.;
+                    let name = win.deal.variant.title();
+                    let seconds = win.elapsed_ms / 1000;
+                    words(name, 184., y, 18., rgb(0xfbf5e4));
+                    words(&win.deal.seed.to_string(), 370., y, 18., rgb(0xfbf5e4));
+                    words(
+                        &format!("{}:{:02}", seconds / 60, seconds % 60),
+                        663.,
+                        y,
+                        18.,
+                        rgb(0xfbf5e4),
+                    );
+                    words(&win.moves.to_string(), 748., y, 18., rgb(0xfbf5e4));
+                }
+            }
+            Err(_) => {
+                words(
+                    "Could not read local history. Your deal is unchanged.",
+                    184.,
+                    240.,
+                    21.,
+                    rgb(0xfbf5e4),
+                );
+                words(
+                    "Check accessibility of the Solgame data directory.",
+                    184.,
+                    270.,
+                    18.,
+                    rgb(0xc3d4c2),
+                );
+            }
         }
     }
     shortcut_button(HISTORY_CLOSE, "Close", 20., mouse);
@@ -921,6 +939,43 @@ fn render_history(recent: &Result<Vec<Win>, String>, mouse: Vec2) {
         20.,
         rgb(0xc3d4c2),
     );
+}
+
+fn render_win_summary(summary: &Result<Summary, String>) {
+    let Ok(summary) = summary else {
+        words(
+            "Local win totals unavailable.",
+            184.,
+            243.,
+            24.,
+            rgb(0xfbf5e4),
+        );
+        words(
+            "A record could not be verified, or the scan limit was exceeded.",
+            184.,
+            277.,
+            18.,
+            rgb(0xc3d4c2),
+        );
+        return;
+    };
+    words("Game", 184., 220., 20., rgb(0xf0cd91));
+    words("Recorded wins", 437., 220., 20., rgb(0xf0cd91));
+    words("Quickest recorded", 633., 220., 20., rgb(0xf0cd91));
+    for (index, variant) in Variant::ALL.into_iter().enumerate() {
+        let y = 257. + index as f32 * 36.;
+        let row = summary.for_variant(variant);
+        let quickest = row.quickest_ms.map_or_else(
+            || "—".to_owned(),
+            |ms| {
+                let seconds = ms / 1_000;
+                format!("{}:{:02}.{:03}", seconds / 60, seconds % 60, ms % 1_000)
+            },
+        );
+        words(variant.title(), 184., y, 18., rgb(0xfbf5e4));
+        words(&row.wins.to_string(), 437., y, 18., rgb(0xfbf5e4));
+        words(&quickest, 633., y, 18., rgb(0xfbf5e4));
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1192,6 +1247,7 @@ async fn main() {
     let mut checkpoint_status = None;
     let mut unrecorded_win = false;
     let mut recent = None;
+    let mut history_summary = None;
     let mut history_save_failed = false;
     let mut look = Appearance::load();
     let mut confirm = None;
@@ -1549,6 +1605,7 @@ async fn main() {
             spider_down = None;
             if recent.is_some() && (history_key || escape) {
                 recent = None;
+                history_summary = None;
                 next_auto = get_time() + 0.22;
             } else if recent.is_none() {
                 let loaded = history
@@ -1559,6 +1616,24 @@ async fn main() {
                     eprintln!("Could not read local game history: {error}");
                 }
                 recent = Some(loaded);
+            } else if shortcut(
+                is_key_pressed(KeyCode::Tab),
+                left_pressed,
+                mouse,
+                HISTORY_VIEW,
+            ) {
+                history_summary = if history_summary.is_some() {
+                    None
+                } else {
+                    let totals = history
+                        .as_ref()
+                        .map_err(ToString::to_string)
+                        .and_then(|store| store.summary().map_err(|error| error.to_string()));
+                    if let Err(error) = &totals {
+                        eprintln!("Could not summarize local game history: {error}");
+                    }
+                    Some(totals)
+                };
             }
             if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look);
@@ -1578,7 +1653,7 @@ async fn main() {
                 );
             }
             if let Some(loaded) = &recent {
-                render_history(loaded, mouse);
+                render_history(loaded, history_summary.as_ref(), mouse);
             }
             next_frame().await;
             continue;
@@ -2178,6 +2253,7 @@ mod shortcut_tests {
             catalog::BUTTON,
             HISTORY_RECT,
             HISTORY_CLOSE,
+            HISTORY_VIEW,
             HELP_RECT,
             HELP_CLOSE,
         ] {

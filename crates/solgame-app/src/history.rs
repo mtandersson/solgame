@@ -1,6 +1,7 @@
 //! Native, local completed attempts. A future importer should use a separate
 //! store: imported observations do not have a native attempt identity.
 use std::{
+    collections::HashMap,
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
     path::PathBuf,
@@ -50,13 +51,57 @@ impl AttemptId {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Variant {
     KlondikeDrawOne,
     KlondikeDrawThree,
     FreeCell,
     SpiderOne,
     PyramidSinglePass,
+}
+
+impl Variant {
+    pub const ALL: [Self; 5] = [
+        Self::KlondikeDrawOne,
+        Self::KlondikeDrawThree,
+        Self::FreeCell,
+        Self::SpiderOne,
+        Self::PyramidSinglePass,
+    ];
+
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::KlondikeDrawOne => "Klondike · Draw one",
+            Self::KlondikeDrawThree => "Klondike · Draw three",
+            Self::FreeCell => "FreeCell",
+            Self::SpiderOne => "Spider · One suit",
+            Self::PyramidSinglePass => "Pyramid",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WinStats {
+    pub wins: usize,
+    pub quickest_ms: Option<u64>,
+}
+
+#[derive(Debug, Default)]
+pub struct Summary(HashMap<Variant, WinStats>);
+
+impl Summary {
+    pub fn for_variant(&self, variant: Variant) -> WinStats {
+        self.0.get(&variant).copied().unwrap_or_default()
+    }
+
+    fn count(&mut self, win: Win) {
+        let row = self.0.entry(win.deal.variant).or_default();
+        row.wins += 1;
+        row.quickest_ms = Some(
+            row.quickest_ms
+                .map_or(win.elapsed_ms, |best| best.min(win.elapsed_ms)),
+        );
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -181,9 +226,7 @@ impl History {
         decode(id, &bytes).map(Some)
     }
 
-    /// Newest native wins first. Fail rather than report a misleading partial
-    /// order if an unusually large directory exceeds the scan budget.
-    pub fn recent(&self) -> io::Result<Vec<Win>> {
+    fn list_ids(&self) -> io::Result<Vec<AttemptId>> {
         let iter = match fs::read_dir(&self.dir) {
             Ok(iter) => iter,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -198,6 +241,27 @@ impl History {
                 ids.push(id);
             }
         }
+        Ok(ids)
+    }
+
+    /// Totals of validated native records only, under the same directory cap
+    /// as recent history. A failed or concurrently missing record invalidates
+    /// the summary instead of reporting silently partial totals.
+    pub fn summary(&self) -> io::Result<Summary> {
+        let mut summary = Summary::default();
+        for id in self.list_ids()? {
+            let win = self
+                .get(id)?
+                .ok_or_else(|| io::Error::other("Local history changed while reading totals"))?;
+            summary.count(win);
+        }
+        Ok(summary)
+    }
+
+    /// Newest native wins first. Fail rather than report a misleading partial
+    /// order if an unusually large directory exceeds the scan budget.
+    pub fn recent(&self) -> io::Result<Vec<Win>> {
+        let mut ids = self.list_ids()?;
         ids.sort_unstable_by_key(|id| std::cmp::Reverse((id.nanos, id.process, id.serial)));
         let mut wins = Vec::new();
         for id in ids.into_iter().take(RECENT_LIMIT) {
@@ -321,6 +385,62 @@ mod tests {
             shuffle_version: 1,
             seed: 5,
         }
+    }
+
+    #[test]
+    fn summary_counts_all_native_wins_not_just_recent_and_refuses_corruption() -> io::Result<()> {
+        let mut native = deal();
+        let first = Attempt::start(native).won(50);
+        let dir = std::env::temp_dir().join(format!("solgame-stats-{}", first.attempt.key()));
+        let history = History::new(dir.clone());
+        assert_eq!(
+            history.summary()?.for_variant(native.variant),
+            WinStats::default()
+        );
+        let mut wins = vec![Win {
+            elapsed_ms: 999,
+            ..first
+        }];
+        for i in 0..RECENT_LIMIT + 1 {
+            wins.push(Win {
+                elapsed_ms: 10_000 + i as u64,
+                ..Attempt::start(native).won(40)
+            });
+        }
+        native.variant = Variant::PyramidSinglePass;
+        wins.push(Win {
+            elapsed_ms: 12_345,
+            ..Attempt::start(native).won(45)
+        });
+        for &win in &wins {
+            assert!(history.record(win)?);
+        }
+        assert!(!history.record(wins[0])?);
+        std::fs::write(dir.join(".ignored.tmp"), b"not a native record")?;
+        assert_eq!(history.recent()?.len(), RECENT_LIMIT);
+        let summary = history.summary()?;
+        assert_eq!(
+            summary.for_variant(Variant::KlondikeDrawThree),
+            WinStats {
+                wins: RECENT_LIMIT + 2,
+                quickest_ms: Some(999),
+            }
+        );
+        assert_eq!(
+            summary.for_variant(Variant::PyramidSinglePass),
+            WinStats {
+                wins: 1,
+                quickest_ms: Some(12_345),
+            }
+        );
+        assert_eq!(summary.for_variant(Variant::FreeCell), WinStats::default());
+        std::fs::write(dir.join(first.attempt.key()), b"bad native record")?;
+        assert_eq!(
+            history.summary().unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        assert!(history.recent().is_ok()); // Older corruption does not hide the recent list.
+        std::fs::remove_dir_all(dir)
     }
 
     #[test]

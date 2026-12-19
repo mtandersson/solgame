@@ -81,6 +81,23 @@ pub struct View {
 }
 
 impl View {
+    /// A view assembled from an external position, such as the shared engine's.
+    pub fn new(
+        pyramid: [Option<Card>; CELLS],
+        stock_count: usize,
+        waste_top: Option<Card>,
+        waste_count: usize,
+        removed_count: usize,
+    ) -> Self {
+        Self {
+            pyramid,
+            stock_count,
+            waste_top,
+            waste_count,
+            removed_count,
+        }
+    }
+
     /// Covered pyramid cards are face up in this profile, but unplayable.
     pub fn card(&self, position: Position) -> Option<Card> {
         self.pyramid[position.0]

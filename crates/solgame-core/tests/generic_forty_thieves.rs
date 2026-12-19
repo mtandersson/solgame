@@ -472,3 +472,16 @@ fn north_wind_opening_and_replay() {
         |a, b| a.rank.value() == b.rank.value() + 1 && a.suit.is_red() != b.suit.is_red(),
     );
 }
+
+#[test]
+fn amber_lock_opening_and_replay() {
+    check_cells("amber-lock", 1);
+    check_table(
+        "amber-lock",
+        [4, 1, 4, 1, 4, 1, 4, 1, 4, 1],
+        1,
+        1,
+        2,
+        |a, b| a.rank.value() % 13 + 1 == b.rank.value() && a.suit.is_red() == b.suit.is_red(),
+    );
+}

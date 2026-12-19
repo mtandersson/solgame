@@ -616,3 +616,26 @@ pub fn north_wind() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const AMBER_LOCK: &str = "amber-lock";
+pub fn amber_lock() -> Arc<GameSpec> {
+    build_table(
+        AMBER_LOCK,
+        "Amber Lock",
+        TableRules {
+            build: Link {
+                rank: RankStep::DescendingWrap,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 1,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::King),
+            heights: [4, 1, 4, 1, 4, 1, 4, 1, 4, 1],
+            visible: 1,
+            draw: 1,
+            redeals: 1,
+            reverse: false,
+        },
+    )
+}

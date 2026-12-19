@@ -108,7 +108,14 @@ fn uniform_index(count: usize, mut next: impl FnMut() -> u32) -> Option<usize> {
     }
 }
 
+const CONTINUE_SAVED: Rect = Rect::new(267., 354., 252., 45.);
+const FRESH: Rect = Rect::new(535., 354., 194., 45.);
+
 pub struct Catalog {
+    saved: [bool; VARIANTS.len()],
+    choosing: bool,
+    pub resume: bool,
+    pub slot_error: bool,
     current: Variant,
     selected: usize,
     armed: bool,
@@ -136,6 +143,10 @@ impl Catalog {
         let result = user_config("favorites.conf")
             .map_or(Ok([false; VARIANTS.len()]), |path| read_favorites(&path));
         let mut catalog = Self {
+            saved: [false; VARIANTS.len()],
+            choosing: false,
+            resume: false,
+            slot_error: false,
             current,
             selected: VARIANTS.iter().position(|v| *v == current).unwrap_or(0),
             armed: false,
@@ -337,6 +348,26 @@ impl Catalog {
         }
     }
 
+    pub fn load_slots(&mut self, mode: solgame_core::scoring::Mode) {
+        if crate::view_options::current().autosave {
+            self.saved = VARIANTS.map(|v| {
+                solgame_app::resume::Store::for_game(crate::autosave::id(v, mode))
+                    .is_ok_and(|s| s.exists())
+            });
+        }
+    }
+
+    fn switch_hint(&self) -> &'static str {
+        if self.slot_error {
+            "Save failed. Deal kept. Esc returns to play."
+        } else if crate::view_options::current().autosave && VARIANTS[self.selected] != self.current
+        {
+            "Save current progress and switch games?"
+        } else {
+            "Replace current deal? Confirm to start."
+        }
+    }
+
     fn start(&mut self) -> Option<Variant> {
         if self.preview.is_some() || !self.matches.contains(&self.selected) {
             return None;
@@ -435,6 +466,20 @@ impl Catalog {
             }
         }
 
+        if self.choosing {
+            if is_key_pressed(Escape) {
+                self.choosing = false;
+                self.armed = false;
+            } else if is_key_pressed(Enter)
+                || is_key_pressed(N)
+                || click && (CONTINUE_SAVED.contains(mouse) || FRESH.contains(mouse))
+            {
+                self.resume = !(is_key_pressed(N) || click && FRESH.contains(mouse));
+                self.choosing = false;
+                return CatalogAction::Replace(VARIANTS[self.selected]);
+            }
+            return CatalogAction::KeepOpen;
+        }
         let rules_key = is_key_pressed(F2);
         if self.preview_input(
             rules_key || (click && control(RULES_BUTTON).contains(mouse)),
@@ -583,6 +628,12 @@ impl Catalog {
         }
         if is_key_pressed(Enter) || (click && control(START).contains(mouse)) {
             if let Some(variant) = self.start() {
+                self.slot_error = false;
+                self.resume = false;
+                if self.saved[self.selected] {
+                    self.choosing = true;
+                    return CatalogAction::KeepOpen;
+                }
                 return CatalogAction::Replace(variant);
             }
         }
@@ -591,6 +642,45 @@ impl Catalog {
 
     pub fn draw(&self) {
         gallery::draw(self);
+        if self.choosing {
+            draw_rectangle(0., 0., 1000., 685., Color::new(0., 0., 0., 0.7));
+            plate(
+                Rect::new(230., 244., 540., 200.),
+                12.,
+                rgb(palette().surface),
+            );
+            centered(
+                VARIANTS[self.selected].title(),
+                500.,
+                292.,
+                26.,
+                rgb(palette().ink),
+            );
+            centered(
+                "New deal replaces this save. Esc goes back.",
+                500.,
+                328.,
+                17.,
+                rgb(palette().muted),
+            );
+            for (r, label) in [
+                (CONTINUE_SAVED, "Continue saved deal (Enter)"),
+                (FRESH, "New deal (N)"),
+            ] {
+                plate(r, 5., rgb(palette().button));
+                centered(label, r.center().x, r.y + 28., 17., WHITE);
+            }
+        }
+        if self.slot_error {
+            plate(Rect::new(180., 303., 640., 66.), 8., rgb(palette().surface));
+            centered(
+                "Save or restore failed. Your deal and saved file were kept. Esc to return.",
+                500.,
+                343.,
+                16.,
+                rgb(palette().ink),
+            );
+        }
         if let Some(variant) = self.preview {
             draw_rectangle(0., 0., 1000., 685., Color::new(0.03, 0.06, 0.05, 0.85));
             plate(

@@ -6,6 +6,7 @@ use solgame_core::engine::{
 mod appearance;
 mod appearance_panel;
 mod art;
+mod autosave;
 mod board_render;
 mod card_flight;
 mod catalog;
@@ -2114,6 +2115,13 @@ impl PreparedCheckpoint {
             .load_any()
             .map_err(|e| e.to_string())?
             .ok_or("No local checkpoint found")?;
+        Self::prepare(saved, history, unrecorded_win)
+    }
+    fn prepare(
+        saved: solgame_app::resume::Saved,
+        history: &std::io::Result<History>,
+        unrecorded_win: bool,
+    ) -> Result<Self, String> {
         if unrecorded_win {
             return Err("A win could not be recorded this session".into());
         }
@@ -2532,7 +2540,9 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
         &history,
         false,
         &slot,
-    );
+        true,
+    )
+    .unwrap();
     assert!(change.saved && !change.resumed);
     let active_free = free.as_ref().unwrap();
     let free_variant = CatalogVariant::from_freecell(active_free.game.profile());
@@ -2553,7 +2563,9 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
         &history,
         false,
         &slot,
-    );
+        true,
+    )
+    .unwrap();
     assert!(!change.resumed);
     assert_eq!(table.scoring_mode(), ScoringMode::Standard);
     assert_eq!(table.save()?.deal.game.as_str(), KLONDIKE_DRAW3);
@@ -2597,7 +2609,9 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
         &history,
         false,
         &slot,
-    );
+        true,
+    )
+    .unwrap();
     let change = switch_game_with_autosave(
         &mut table,
         &mut free,
@@ -2608,7 +2622,9 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
         &history,
         false,
         &slot,
-    );
+        true,
+    )
+    .unwrap();
     assert!(change.resumed);
     assert_eq!(table.save()?.attempt, vegas.attempt);
     assert!(!slot(VEGAS_DRAW3)?.exists());
@@ -2636,7 +2652,9 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
                 &history,
                 false,
                 &slot,
+                true,
             )
+            .unwrap()
         };
     }
     // Klondike with one real move (a stock draw), then on to FreeCell.
@@ -2836,7 +2854,9 @@ fn active_attempt_state(
     pyramid: &Option<PyramidTable>,
     golf: &Option<GolfTable>,
 ) -> (solgame_app::history::AttemptId, Option<Win>) {
-    if let Some(active) = golf {
+    if let Some(active) = &table.forty {
+        active.attempt_state()
+    } else if let Some(active) = golf {
         active.attempt_state()
     } else if let Some(active) = pyramid {
         active.attempt_state()
@@ -2872,47 +2892,57 @@ fn switch_game_with_autosave(
     history: &std::io::Result<History>,
     unrecorded_win: bool,
     slot: &dyn Fn(&str) -> std::io::Result<Store>,
-) -> SwitchOutcome {
-    // Only unfinished deals with at least one move are worth keeping.
-    let unfinished = active_attempt_state(table, free, spider, pyramid, golf)
-        .1
-        .is_some();
-    let leaving = current_save(table, free, spider, pyramid, golf)
-        .ok()
-        .filter(|save| unfinished && !save.actions.is_empty());
-    replace_catalog_deal(table, free, spider, pyramid, golf, variant);
+    resume: bool,
+) -> Result<SwitchOutcome, String> {
     let mut outcome = SwitchOutcome::default();
-    let Ok(arrived) = current_save(table, free, spider, pyramid, golf) else {
-        return outcome;
-    };
-    let target = arrived.deal.game.as_str().to_owned();
-    if leaving
-        .as_ref()
-        .is_some_and(|save| save.deal.game.as_str() == target)
+    let target = autosave::id(variant, table.next_scoring());
+    let active = live_rules(table, free, spider, pyramid, golf);
+    let same = target == active.spec().id.as_str();
+    if !same
+        && active.outcome() == GenericOutcome::Playing
+        && active_attempt_state(table, free, spider, pyramid, golf)
+            .1
+            .is_some()
     {
-        return outcome;
+        let save = current_save(table, free, spider, pyramid, golf)?;
+        let store = slot(save.deal.game.as_str()).map_err(|e| e.to_string())?;
+        autosave::keep(&store, &save)?;
+        outcome.saved = true;
     }
-    if let Some(save) = &leaving {
-        match slot(save.deal.game.as_str()).and_then(|store| store.save_generic(save)) {
-            Ok(()) => outcome.saved = true,
-            Err(error) => eprintln!("Could not keep the deal in progress: {error}"),
+    let store = slot(target).map_err(|e| e.to_string())?;
+    if resume && !same {
+        if let Some(saved) = autosave::take(&store, target, history, unrecorded_win)? {
+            saved.install(table, free, spider, pyramid, golf);
+            outcome.resumed = true;
+            return Ok(outcome);
         }
+    } else if let Err(e) = autosave::discard(&store, target) {
+        eprintln!("Unreadable save preserved: {e}");
     }
-    if let Ok(store) = slot(&target) {
-        if store.exists() {
-            match PreparedCheckpoint::load(&store, history, unrecorded_win) {
-                Ok(saved) => {
-                    saved.install(table, free, spider, pyramid, golf);
-                    if let Err(error) = store.clear() {
-                        eprintln!("Could not clear the resumed save slot: {error}");
-                    }
-                    outcome.resumed = true;
-                }
-                Err(error) => eprintln!("Saved deal for {target} kept, not resumed: {error}"),
-            }
-        }
+    replace_catalog_deal(table, free, spider, pyramid, golf, variant);
+    Ok(outcome)
+}
+
+fn live_rules<'a>(
+    table: &'a Table,
+    free: &'a Option<FreeTable>,
+    spider: &'a Option<SpiderTable>,
+    pyramid: &'a Option<PyramidTable>,
+    golf: &'a Option<GolfTable>,
+) -> &'a RuleGame {
+    if let Some(t) = &table.forty {
+        &t.game
+    } else if let Some(t) = golf {
+        t.game().rules()
+    } else if let Some(t) = pyramid {
+        t.game().rules()
+    } else if let Some(t) = spider {
+        t.game.rules()
+    } else if let Some(t) = free {
+        t.game.rules()
+    } else {
+        table.game.rules()
     }
-    outcome
 }
 
 fn launch_deal(
@@ -3319,7 +3349,44 @@ async fn main() {
     let mut last_loss = None;
     let mut last_played = None;
     let mut hints = Hints::default();
+    let mut last_slot: Option<(String, bool)> = None;
+    prevent_quit();
+    if view_options::current().autosave && !std::env::args().any(|a| a == "--seed") {
+        if let Some((variant, game)) = autosave::last().or_else(|| {
+            recent_games::load()
+                .first()
+                .map(|&v| (v, autosave::id(v, look.scoring).to_owned()))
+        }) {
+            replace_catalog_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                variant,
+            );
+            let restored = Store::for_game(&game)
+                .map_err(|e| e.to_string())
+                .and_then(|store| autosave::take(&store, &game, &history, false));
+            match restored {
+                Ok(Some(saved)) => {
+                    saved.install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+                    deal_motion = DealMotion::default();
+                    checkpoint_status = Some("Continued the last saved deal.");
+                }
+                Err(error) => {
+                    eprintln!("Could not restore {game}: {error}");
+                    checkpoint_status =
+                        Some("Could not resume. Saved file preserved. Started a fresh deal.");
+                }
+                Ok(None) => {}
+            }
+        }
+    }
     loop {
+        if is_quit_requested() {
+            break;
+        }
         macroquad::input::utils::repeat_all_miniquad_input(&mut focus, subscriber);
         let pause = picker.is_some()
             || !focus.0
@@ -3378,19 +3445,9 @@ async fn main() {
         };
         recent_games::observe_launch(&mut last_played, active_variant);
         // A deal replaced after at least one move, unwon, is recorded as abandoned.
-        let state = if let Some(active) = &table.forty {
-            Some(active.attempt_state())
-        } else if let Some(active) = &golf {
-            Some(active.attempt_state())
-        } else if let Some(active) = &pyramid {
-            Some(active.attempt_state())
-        } else if let Some(active) = &spider {
-            Some(active.attempt_state())
-        } else if let Some(active) = &free {
-            Some(active.attempt_state())
-        } else {
-            Some(table.attempt_state())
-        };
+        let state = Some(active_attempt_state(
+            &table, &free, &spider, &pyramid, &golf,
+        ));
         if let Some(record) = abandoned_on_replacement(open_attempt, state) {
             if let Ok(history) = &history {
                 if let Err(error) = history.record_abandoned(record) {
@@ -3399,19 +3456,33 @@ async fn main() {
             }
         }
         if let Some((id, _)) = state {
-            let rules = if let Some(active) = &table.forty {
-                &active.game
-            } else if let Some(active) = &golf {
-                active.game().rules()
-            } else if let Some(active) = &pyramid {
-                active.game().rules()
-            } else if let Some(active) = &spider {
-                active.game.rules()
-            } else if let Some(active) = &free {
-                active.game.rules()
-            } else {
-                table.game.rules()
-            };
+            let rules = live_rules(&table, &free, &spider, &pyramid, &golf);
+            if view_options::current().autosave {
+                let game = rules.spec().id.as_str();
+                if let Some((previous, was_won)) = last_slot.as_ref() {
+                    if (previous == game && !was_won && rules.is_won())
+                        || (rules.move_count() == 0
+                            && open_attempt.is_some_and(|(old, _)| old != id))
+                    {
+                        if let Ok(store) = Store::for_game(game) {
+                            if let Err(e) = autosave::discard(&store, game) {
+                                eprintln!("Keeping unreadable save: {e}");
+                            }
+                        }
+                    }
+                }
+                if last_slot
+                    .as_ref()
+                    .is_none_or(|(previous, _)| previous != game)
+                {
+                    if let Err(e) = autosave::remember(game) {
+                        eprintln!("Could not remember current game: {e}");
+                    }
+                    last_slot = Some((game.to_owned(), rules.is_won()));
+                } else if let Some((_, won)) = &mut last_slot {
+                    *won = rules.is_won();
+                }
+            }
             audio.observe(id, rules.move_count(), stuck.is_some(), rules.is_won());
         }
         open_attempt = state;
@@ -3526,7 +3597,8 @@ async fn main() {
                 continue;
             }
             Some(
-                tool @ (chrome::Tool::Toolbar
+                tool @ (chrome::Tool::Autosave
+                | chrome::Tool::Toolbar
                 | chrome::Tool::Status
                 | chrome::Tool::Fullscreen
                 | chrome::Tool::Contrast
@@ -4023,20 +4095,42 @@ async fn main() {
                 }
                 CatalogAction::KeepOpen => {}
                 CatalogAction::Replace(variant) => {
-                    let switched = switch_game_with_autosave(
-                        &mut table,
-                        &mut free,
-                        &mut spider,
-                        &mut pyramid,
-                        &mut golf,
-                        variant,
-                        &history,
-                        unrecorded_win,
-                        &|id| Store::for_game(id),
-                    );
+                    let result = if view_options::current().autosave {
+                        switch_game_with_autosave(
+                            &mut table,
+                            &mut free,
+                            &mut spider,
+                            &mut pyramid,
+                            &mut golf,
+                            variant,
+                            &history,
+                            unrecorded_win,
+                            &|id| Store::for_game(id),
+                            picker.resume,
+                        )
+                    } else {
+                        replace_catalog_deal(
+                            &mut table,
+                            &mut free,
+                            &mut spider,
+                            &mut pyramid,
+                            &mut golf,
+                            variant,
+                        );
+                        Ok(SwitchOutcome::default())
+                    };
+                    let switched = match result {
+                        Ok(switched) => switched,
+                        Err(e) => {
+                            eprintln!("Catalog switch failed: {e}");
+                            picker.slot_error = true;
+                            picker.draw();
+                            present().await;
+                            continue;
+                        }
+                    };
                     if switched.saved {
                         // The attempt moved to a save slot; it was not abandoned.
-                        // A failed save keeps it, so it is still recorded as abandoned.
                         open_attempt = None;
                     }
                     inherit_active_autoplay(
@@ -4126,12 +4220,13 @@ async fn main() {
                 );
             }
             while get_char_pressed().is_some() {}
-            let picker = Catalog::new(match mode {
+            let mut picker = Catalog::new(match mode {
                 CatalogVariant::DrawOne | CatalogVariant::DrawThree => {
                     CatalogVariant::from_klondike(look.draw)
                 }
                 other => other,
             });
+            picker.load_slots(table.next_scoring());
             picker.draw();
             catalog = Some(picker);
             present().await;
@@ -5236,6 +5331,22 @@ async fn main() {
             Some(waste_top(&table.game)),
         );
         present().await;
+    }
+    if view_options::current().autosave {
+        let rules = live_rules(&table, &free, &spider, &pyramid, &golf);
+        if rules.outcome() == GenericOutcome::Playing
+            && active_attempt_state(&table, &free, &spider, &pyramid, &golf)
+                .1
+                .is_some()
+        {
+            let result = current_save(&table, &free, &spider, &pyramid, &golf).and_then(|save| {
+                let store = Store::for_game(save.deal.game.as_str()).map_err(|e| e.to_string())?;
+                autosave::keep(&store, &save)
+            });
+            if let Err(e) = result {
+                eprintln!("Could not save on exit: {e}");
+            }
+        }
     }
 }
 

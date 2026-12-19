@@ -408,7 +408,7 @@ fn compact_draw(c: &Catalog) {
         }
         diagram(v, Rect::new(r.x + 6., r.y + 5., 105., r.h - 10.));
         label(
-            v.title(),
+            &format!("{}{}", if c.saved[id] { "Saved · " } else { "" }, v.title()),
             r.x + 122.,
             r.y + 40.,
             26.,
@@ -476,7 +476,7 @@ fn compact_draw(c: &Catalog) {
         button(control(RULES_BUTTON), "Rules", false, false);
     }
     let hint = c.surprise.map(|s| s.message()).unwrap_or(if c.armed {
-        "Replace current deal? Confirm to start."
+        c.switch_hint()
     } else if c.save_failed {
         "Favorites could not be saved."
     } else {
@@ -486,7 +486,7 @@ fn compact_draw(c: &Catalog) {
     button(control(BACK), "Back", false, false);
     button(
         control(START),
-        if c.armed { "Replace" } else { "Start deal" },
+        if c.armed { "Confirm" } else { "Start deal" },
         n > 0,
         false,
     );
@@ -567,7 +567,7 @@ pub(super) fn draw(c: &Catalog) {
         }
         diagram(v, Rect::new(r.x + 6., r.y + 5., r.w - 12., r.h - 38.));
         label(
-            v.title(),
+            &format!("{}{}", if c.saved[id] { "Saved · " } else { "" }, v.title()),
             r.x + 9.,
             r.bottom() - 10.,
             16.,
@@ -613,7 +613,7 @@ pub(super) fn draw(c: &Catalog) {
     let msg = if let Some(s) = c.surprise {
         s.message()
     } else if c.armed {
-        "Switch game? Another game's deal is kept for later; this game's deal is replaced. Enter or click Replace."
+        c.switch_hint()
     } else if c.save_failed {
         "Favorites changed for now but could not be saved."
     } else {
@@ -623,11 +623,7 @@ pub(super) fn draw(c: &Catalog) {
     button(BACK, "Keep playing", false, false);
     button(
         START,
-        if c.armed {
-            "Replace current deal"
-        } else {
-            "Start new deal"
-        },
+        if c.armed { "Confirm" } else { "Open game" },
         !c.matches.is_empty(),
         false,
     );

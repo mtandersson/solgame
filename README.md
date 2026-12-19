@@ -129,11 +129,22 @@ F9 cycles Klondike → FreeCell → one-suit Spider. Repeat F9 to confirm,
 or press Escape to keep the current deal. In Spider, click the stock or
 focus it and press Enter to deal a row. Spider has no statistics or autoplay yet.
 
-For an unfinished **Klondike**, **FreeCell**, **one-suit Spider**, **Pyramid** or **Golf** deal, press
-**F11** twice to save it locally or
-**F12** twice to replace the current deal with your saved one. Escape cancels
-either confirmation. Resume keeps the original attempt, elapsed play time and
-undoable moves. F11/F12 use one manual slot. Separately, switching to a different game from the catalog (F10) keeps the deal in progress in that game's own slot under `solgame/saves/` and resumes the target game's slot when one exists, without recording an abandoned deal; picking the game already on the table starts a fresh deal as before.
+### Saving and continuing a deal
+
+Automatic saving is on by default. Change it in **Options** or press
+**Ctrl+S**. Closing the window or choosing Exit saves an unfinished deal
+with at least one move. Startup reopens the last game and restores its
+elapsed time and undo history. Passing `--seed` starts the requested deal
+instead. Unreadable saves are preserved and reported.
+
+Switching games through **F10** saves the current deal in its own local
+slot under `solgame/saves/`. The catalog marks saved games. Choose
+**Continue saved deal** (Enter) to move the save back onto the table or
+**New deal** (N) to replace it. Starting a new deal or winning clears that
+game's automatic slot. Closing and saving a game does not count as abandoning it.
+
+**F11** and **F12** still save and restore one separate manual checkpoint.
+Repeat the command to confirm or press Escape to cancel.
 
 Press **F10** for the game catalog. Type to filter variants, then use the arrow
 keys and Enter to choose one. Favorite markers are saved locally. Opening the

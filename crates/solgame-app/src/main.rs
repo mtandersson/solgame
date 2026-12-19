@@ -29,6 +29,7 @@ mod table_theme;
 mod variant;
 mod victory;
 mod viewport;
+mod win_dialog;
 mod window_size;
 
 use appearance::Appearance;
@@ -326,6 +327,7 @@ fn button_rect(x: f32, w: f32) -> Rect {
 }
 /// End a frame, drawing any open menu above the game first.
 async fn present() {
+    win_dialog::draw(pointer());
     chrome::draw_menu(pointer());
     next_frame().await
 }
@@ -2056,16 +2058,22 @@ fn abandoned_on_replacement(
 }
 
 fn save_win(history: &std::io::Result<History>, win: Win) -> bool {
+    let before = history
+        .as_ref()
+        .ok()
+        .and_then(|store| store.summary().ok())
+        .map(|summary| summary.for_variant(win.deal.variant));
     let saved = history
         .as_ref()
         .map_err(ToString::to_string)
         .and_then(|store| store.record(win).map_err(|error| error.to_string()));
+    let ok = saved.is_ok();
+    let recorded = matches!(saved, Ok(true));
     if let Err(error) = saved {
         eprintln!("Could not save local game history: {error}");
-        false
-    } else {
-        true
     }
+    win_dialog::open(win, before, ok, recorded);
+    ok
 }
 
 fn checkpoint_message(message: &str) {
@@ -2875,6 +2883,7 @@ async fn main() {
         free_victory.select(free.as_ref().map(|table| table.attempt_state().0));
         let free_celebrating = free_victory.busy();
         let victory_busy = victory.active() || free_celebrating;
+        win_dialog::set_celebrating(victory_busy);
         let raw_press = is_mouse_button_pressed(MouseButton::Left);
         if free_celebrating && (raw_press || is_key_pressed(KeyCode::Escape)) {
             free_victory.dismiss();
@@ -2893,7 +2902,21 @@ async fn main() {
             mouse,
             raw_press && !free_celebrating && picker.is_none() && face_picker.is_none(),
         );
-        let left_pressed = left_pressed && !menu.consumed;
+        let (win_used, win_choice) = win_dialog::input(mouse, raw_press);
+        let left_pressed = left_pressed && !menu.consumed && !win_used;
+        // A won deal needs no second press: pre-arm the confirmation, then click once.
+        let win_tool = match win_choice {
+            Some(win_dialog::Choice::New) => {
+                confirm = Some(Action::New);
+                Some(chrome::Tool::New)
+            }
+            Some(win_dialog::Choice::Replay) => {
+                confirm = Some(Action::Restart);
+                Some(chrome::Tool::Replay)
+            }
+            Some(win_dialog::Choice::Statistics) => Some(chrome::Tool::History),
+            _ => None,
+        };
         let exit = if left_pressed
             && stuck.is_some()
             && look.show_stuck
@@ -2904,7 +2927,7 @@ async fn main() {
         } else {
             None
         };
-        let (mouse, left_pressed) = match menu.tool.or(exit) {
+        let (mouse, left_pressed) = match menu.tool.or(exit).or(win_tool) {
             Some(chrome::Tool::SelectDeal | chrome::Tool::CopyDeal) => (mouse, false),
             Some(chrome::Tool::PileHelp) => {
                 if panel.is_none()

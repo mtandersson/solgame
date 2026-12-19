@@ -39,6 +39,7 @@ pub enum Profile {
     Spiderette,
     FortyThieves,
     CopperGate,
+    GlassArcade,
     Kingfisher,
     PocketParade,
     MirrorHall,
@@ -88,6 +89,7 @@ impl Profile {
             Self::Spiderette => 16,
             Self::FortyThieves => 17,
             Self::CopperGate => 18,
+            Self::GlassArcade => 30,
             Self::Kingfisher => 29,
             Self::PocketParade => 28,
             Self::MirrorHall => 27,
@@ -123,6 +125,7 @@ impl Profile {
             16 => Ok(Self::Spiderette),
             17 => Ok(Self::FortyThieves),
             18 => Ok(Self::CopperGate),
+            30 => Ok(Self::GlassArcade),
             29 => Ok(Self::Kingfisher),
             28 => Ok(Self::PocketParade),
             27 => Ok(Self::MirrorHall),
@@ -154,6 +157,7 @@ impl Profile {
             Self::Spiderette => solgame_core::engine::spider::SPIDERETTE_SHUFFLE_REVISION,
             Self::FortyThieves => 1,
             Self::CopperGate => 1,
+            Self::GlassArcade => 1,
             Self::Kingfisher => 1,
             Self::PocketParade => 1,
             Self::MirrorHall => 1,
@@ -409,6 +413,7 @@ impl Checkpoint {
             | Profile::MirrorHall
             | Profile::PocketParade
             | Profile::Kingfisher
+            | Profile::GlassArcade
             | Profile::CopperGate => {
                 return Err(io::Error::other(
                     "This game requires the generic save format",

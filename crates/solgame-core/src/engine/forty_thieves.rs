@@ -455,3 +455,26 @@ pub fn kingfisher() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const GLASS_ARCADE: &str = "glass-arcade";
+pub fn glass_arcade() -> Arc<GameSpec> {
+    build_table(
+        GLASS_ARCADE,
+        "Glass Arcade",
+        TableRules {
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 4,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::None,
+            heights: [4, 2, 4, 2, 4, 2, 4, 2, 4, 2],
+            visible: 4,
+            draw: 2,
+            redeals: 1,
+            reverse: false,
+        },
+    )
+}

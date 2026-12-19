@@ -228,6 +228,54 @@ impl Game {
         self.board.foundations.iter().all(|p| p.len() == 13)
     }
 
+    /// One exposed card to its matching foundation, if legal. Never draws.
+    pub fn foundation_move(&self, from: Source) -> Option<Move> {
+        let card = match from {
+            Source::Waste => self.waste().last()?,
+            Source::Tableau { column, index } => {
+                let pile = self.column(column);
+                if index != pile.len().checked_sub(1)? || !pile[index].face_up {
+                    return None;
+                }
+                &pile[index].card
+            }
+            Source::Foundation(_) => return None,
+        };
+        let mv = Move::Transfer {
+            from,
+            to: Destination::Foundation(card.suit),
+        };
+        self.can_apply(mv).then_some(mv)
+    }
+
+    /// Conservative Klondike assistance: both cards that could use this card
+    /// as a tableau parent are already home. Consider visible tops only.
+    pub fn safe_foundation_move(&self) -> Option<Move> {
+        let sources = std::iter::once(Source::Waste).chain((0..7).filter_map(|column| {
+            Some(Source::Tableau {
+                column,
+                index: self.column(column).len().checked_sub(1)?,
+            })
+        }));
+        sources
+            .filter_map(|src| self.foundation_move(src))
+            .find(|mv| {
+                let Move::Transfer {
+                    to: Destination::Foundation(suit),
+                    ..
+                } = *mv
+                else {
+                    unreachable!()
+                };
+                // Destination currently has rank r-1 (legal move). An ace requires zero.
+                let needed = self.foundation(suit).len();
+                Suit::ALL
+                    .into_iter()
+                    .filter(|s| s.is_red() != suit.is_red())
+                    .all(|s| self.foundation(s).len() >= needed)
+            })
+    }
+
     fn validate(&self, mv: Move) -> Result<(), MoveError> {
         use MoveError as E;
         let Move::Transfer { from, to } = mv else {
@@ -371,6 +419,26 @@ mod tests {
     fn src(column: usize, index: usize) -> Source {
         Source::Tableau { column, index }
     }
+    #[test]
+    fn auto_only_uses_safe_exposed_cards() {
+        let mut g = blank();
+        g.board.waste.push(card(Hearts, Three));
+        g.board.foundations[Hearts as usize] = vec![card(Hearts, Ace), card(Hearts, Two)];
+        assert!(g.foundation_move(Source::Waste).is_some());
+        assert_eq!(g.safe_foundation_move(), None);
+        for suit in [Clubs, Spades] {
+            g.board.foundations[suit as usize] = vec![card(suit, Ace), card(suit, Two)];
+        }
+        assert_eq!(g.safe_foundation_move(), g.foundation_move(Source::Waste));
+        g.board.waste.clear();
+        g.board.stock.push(card(Diamonds, Ace));
+        g.board.tableau[0].push(TableauCard {
+            card: card(Diamonds, Ace),
+            face_up: false,
+        });
+        assert_eq!(g.safe_foundation_move(), None);
+    }
+
     #[test]
     fn seeded_deal_has_valid_shape_and_all_cards() {
         use std::collections::HashSet;

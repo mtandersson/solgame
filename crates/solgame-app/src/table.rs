@@ -60,6 +60,7 @@ impl Spot {
 
 pub struct Table {
     pub game: Game,
+    pub autoplay: bool,
     pub focus: Spot,
     pub selected: Option<Spot>,
     pub message: &'static str,
@@ -69,6 +70,7 @@ impl Table {
     pub fn new(seed: u64) -> Self {
         Self {
             game: Game::new(seed),
+            autoplay: false,
             focus: Spot::Stock,
             selected: None,
             message: "Ready to play.",
@@ -93,6 +95,42 @@ impl Table {
         }
     }
 
+    pub fn toggle_autoplay(&mut self) {
+        self.autoplay = !self.autoplay;
+        self.selected = None;
+        self.message = if self.autoplay {
+            "Safe autoplay on."
+        } else {
+            "Safe autoplay off."
+        };
+    }
+
+    pub fn tick_autoplay(&mut self) {
+        if !self.autoplay || self.selected.is_some() {
+            return;
+        }
+        if let Some(mv) = self.game.safe_foundation_move() {
+            if self.game.apply(mv).is_ok() {
+                self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
+                self.message = "Safe card moved to foundation.";
+            }
+        }
+    }
+
+    pub fn quick_move(&mut self) {
+        let spot = self.selected.unwrap_or(self.focus);
+        if let Some(mv) = spot
+            .source(&self.game)
+            .and_then(|src| self.game.foundation_move(src))
+        {
+            if self.game.apply(mv).is_ok() {
+                self.selected = None;
+                self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
+                self.message = "Card moved to foundation.";
+            }
+        }
+    }
+
     pub fn cancel(&mut self) {
         self.selected = None;
         self.message = "Selection cleared.";
@@ -108,6 +146,7 @@ impl Table {
     }
 
     pub fn undo(&mut self) {
+        self.autoplay = false;
         self.selected = None;
         self.message = if self.game.undo() {
             "Move undone."
@@ -151,6 +190,24 @@ impl Table {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn opt_in_undo_and_quick_move() {
+        let mut t = Table::new(5);
+        t.tick_autoplay();
+        t.quick_move(); // Stock focus is never a foundation transfer.
+        assert_eq!(t.game.move_count(), 0);
+        t.toggle_autoplay();
+        t.tick_autoplay();
+        assert_eq!(t.game.move_count(), 1);
+        t.undo();
+        t.tick_autoplay();
+        assert_eq!(t.game.move_count(), 0);
+        t.activate(Spot::Column(2, 2)); // seed 5: exposed heart ace
+        t.change_pile(1);
+        t.quick_move();
+        assert_eq!(t.game.foundation(Suit::Hearts).len(), 1);
+        assert!(t.selected.is_none());
+    }
     #[test]
     fn traverses_all_piles_both_ways() {
         let mut t = Table::new(10);

@@ -48,3 +48,5 @@ subsequent builds should use the committed lockfile.
 Link pull requests to their issue, describe how to test the change, and use
 Conventional Commit titles. Keep Cargo.lock and flake.lock in version
 control so builds use the recorded dependency versions.
+
+Klondike starts in manual mode. F7 or the Auto button toggles safe foundation transfers, one card at a time; it never draws or guesses tableau moves. Esc stops it. Undo stops it and restores one move. Q sends the selected or focused card to its matching foundation when legal. D plays the stock manually.

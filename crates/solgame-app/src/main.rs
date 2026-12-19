@@ -88,11 +88,13 @@ fn empty(r: Rect, caption: Option<&str>) {
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Action {
+    Auto,
     Undo,
     Restart,
     New,
 }
-const BTNS: [(Action, &str, f32, f32); 3] = [
+const BTNS: [(Action, &str, f32, f32); 4] = [
+    (Action::Auto, "Auto: off (F7)", 463., 152.),
     (Action::Undo, "Undo (U)", 625., 103.),
     (Action::Restart, "Replay (R)", 737., 105.),
     (Action::New, "New (N)", 851., 118.),
@@ -106,11 +108,12 @@ fn render(table: &Table, keys: bool, confirm: Option<Action>, mouse: Vec2) {
     draw_rectangle(0., 0., W, 87., rgb(0x15382f));
     words("S O L G A M E", 30., 35., 21., rgb(0xf0cd91));
     words("Klondike", 29., 71., 40., rgb(0xfff9e9));
+    words("DRAW ONE", 220., 36., 17., rgb(0xbed0ba));
     words(
-        &format!("DRAW ONE   /   DEAL {}", table.game.seed()),
+        &format!("Deal {}", table.game.seed()),
         220.,
         57.,
-        20.,
+        16.,
         rgb(0xbed0ba),
     );
     for (a, label, x, w) in BTNS {
@@ -129,6 +132,8 @@ fn render(table: &Table, keys: bool, confirm: Option<Action>, mouse: Vec2) {
         centered(
             if confirm == Some(a) {
                 "Confirm?"
+            } else if a == Action::Auto && table.autoplay {
+                "Auto: on (F7)"
             } else {
                 label
             },
@@ -214,9 +219,14 @@ fn render(table: &Table, keys: bool, confirm: Option<Action>, mouse: Vec2) {
         table.message
     };
     words(msg, 30., 651., 21., rgb(0xf0cd91));
-    words("Tab / Left / Right: pile     Up / Down: card     Enter: select or move     D: draw     U: undo     Esc: cancel",30.,674.,17.,rgb(0xc3d4c2));
+    words("Tab / arrows: navigate    Enter: select/move    D: draw    Q: to foundation    F7: autoplay    U: undo    Esc: stop",30.,674.,17.,rgb(0xc3d4c2));
 }
 fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) {
+    if action == Action::Auto {
+        *confirm = None;
+        table.toggle_autoplay();
+        return;
+    }
     if action == Action::Undo {
         *confirm = None;
         table.undo();
@@ -233,6 +243,52 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) {
         seed
     });
     *confirm = None;
+}
+/// At most one game action per keyboard frame, including simultaneous presses.
+fn play_keys(table: &mut Table, pressed: impl Fn(KeyCode) -> bool, shift: bool) -> bool {
+    use KeyCode::*;
+    if pressed(F7) {
+        table.toggle_autoplay();
+    } else if pressed(Q) {
+        table.quick_move();
+    } else if pressed(Enter) || pressed(Space) {
+        table.activate(table.focus);
+    } else if pressed(D) {
+        table.draw();
+    } else if pressed(Tab) || pressed(Left) || pressed(Right) {
+        table.change_pile(if pressed(Left) || (pressed(Tab) && shift) {
+            -1
+        } else {
+            1
+        });
+    } else if pressed(Up) || pressed(Down) {
+        table.change_depth(if pressed(Up) { -1 } else { 1 });
+    } else {
+        return false;
+    }
+    true
+}
+
+#[cfg(test)]
+mod input_tests {
+    use super::*;
+    #[test]
+    fn concurrent_play_keys_cannot_draw_a_second_card() {
+        let mut table = Table::new(5);
+        let stock = table.game.stock_len();
+        table.focus = Spot::Column(2, 2);
+        play_keys(&mut table, |k| matches!(k, KeyCode::Q | KeyCode::D), false);
+        assert_eq!(table.game.move_count(), 1);
+        assert_eq!(table.game.stock_len(), stock);
+        table.focus = Spot::Stock;
+        play_keys(
+            &mut table,
+            |k| matches!(k, KeyCode::Enter | KeyCode::D),
+            false,
+        );
+        assert_eq!(table.game.move_count(), 2);
+        assert_eq!(table.game.stock_len(), stock - 1);
+    }
 }
 fn settings() -> Conf {
     Conf {
@@ -263,6 +319,7 @@ async fn main() {
     let mut table = Table::new(start_seed());
     let mut keys = false;
     let mut confirm = None;
+    let mut next_auto = 0.;
     let mut down: Option<(Spot, Vec2)> = None;
     loop {
         let scale = (screen_width() / W).min(screen_height() / H).max(0.01);
@@ -274,6 +331,7 @@ async fn main() {
         let (mx, my) = mouse_position();
         let mouse = vec2(mx, my) / scale - off;
         if is_key_pressed(KeyCode::Escape) {
+            table.autoplay = false;
             table.cancel();
             confirm = None;
             down = None;
@@ -295,29 +353,14 @@ async fn main() {
                 &mut confirm,
             );
             keys = true;
-        } else if confirm.is_none() {
-            if is_key_pressed(KeyCode::Tab)
-                || is_key_pressed(KeyCode::Left)
-                || is_key_pressed(KeyCode::Right)
-            {
-                let back = is_key_pressed(KeyCode::Left)
-                    || (is_key_pressed(KeyCode::Tab)
-                        && (is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift)));
-                table.change_pile(if back { -1 } else { 1 });
-                keys = true;
-            }
-            if is_key_pressed(KeyCode::Up) || is_key_pressed(KeyCode::Down) {
-                table.change_depth(if is_key_pressed(KeyCode::Up) { -1 } else { 1 });
-                keys = true;
-            }
-            if is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::Space) {
-                table.activate(table.focus);
-                keys = true;
-            }
-            if is_key_pressed(KeyCode::D) {
-                table.draw();
-                keys = true;
-            }
+        } else if confirm.is_none()
+            && play_keys(
+                &mut table,
+                is_key_pressed,
+                is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift),
+            )
+        {
+            keys = true;
         }
         if is_mouse_button_pressed(MouseButton::Left) {
             keys = false;
@@ -348,6 +391,17 @@ async fn main() {
                     }
                 }
             }
+        }
+        let now = get_time();
+        if get_last_key_pressed().is_some()
+            || is_mouse_button_down(MouseButton::Left)
+            || is_mouse_button_released(MouseButton::Left)
+            || confirm.is_some()
+        {
+            next_auto = now + 0.22;
+        } else if table.autoplay && now >= next_auto {
+            table.tick_autoplay();
+            next_auto = now + 0.22;
         }
         render(&table, keys, confirm, mouse);
         next_frame().await;

@@ -400,6 +400,11 @@ Holding cells: 3. Build four suited foundations from King down to Ace.
 Build up or down in suit. Move single cards. Any card can lead into a space. Waste fills gaps automatically. Draw 2 at a time from 22 cards. Two redeals.
 Holding cells: 4. Build four suited foundations from Ace up to King.
 
+### Echo Chamber
+
+Build down (King on Ace allowed) by matching colour. Move single cards. Kings lead into spaces. Waste fills gaps automatically. Draw 1 at a time from 22 cards. No redeals.
+Holding cells: 1. Build four suited foundations from Ace up to King.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

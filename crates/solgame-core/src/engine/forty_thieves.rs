@@ -1022,3 +1022,28 @@ pub fn archipelago() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const ECHO_CHAMBER: &str = "echo-chamber";
+pub fn echo_chamber() -> Arc<GameSpec> {
+    refill_table(
+        ECHO_CHAMBER,
+        "Echo Chamber",
+        TableRules {
+            build: Link {
+                rank: RankStep::DescendingWrap,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 1,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Rank(Rank::King),
+            heights: [5, 4, 3, 2, 1, 1, 2, 3, 4, 5],
+            visible: 5,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
+            reverse: false,
+        },
+    )
+}

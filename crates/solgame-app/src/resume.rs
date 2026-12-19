@@ -39,6 +39,7 @@ pub enum Profile {
     Spiderette,
     FortyThieves,
     CopperGate,
+    DawnChorus,
     RiverJunction,
     SlateQuarry,
     SpiralCourt,
@@ -104,6 +105,7 @@ impl Profile {
             Self::Spiderette => 16,
             Self::FortyThieves => 17,
             Self::CopperGate => 18,
+            Self::DawnChorus => 46,
             Self::RiverJunction => 45,
             Self::SlateQuarry => 44,
             Self::SpiralCourt => 43,
@@ -155,6 +157,7 @@ impl Profile {
             16 => Ok(Self::Spiderette),
             17 => Ok(Self::FortyThieves),
             18 => Ok(Self::CopperGate),
+            46 => Ok(Self::DawnChorus),
             45 => Ok(Self::RiverJunction),
             44 => Ok(Self::SlateQuarry),
             43 => Ok(Self::SpiralCourt),
@@ -202,6 +205,7 @@ impl Profile {
             Self::Spiderette => solgame_core::engine::spider::SPIDERETTE_SHUFFLE_REVISION,
             Self::FortyThieves => 1,
             Self::CopperGate => 1,
+            Self::DawnChorus => 1,
             Self::RiverJunction => 1,
             Self::SlateQuarry => 1,
             Self::SpiralCourt => 1,
@@ -489,6 +493,7 @@ impl Checkpoint {
             | Profile::SpiralCourt
             | Profile::SlateQuarry
             | Profile::RiverJunction
+            | Profile::DawnChorus
             | Profile::CopperGate => {
                 return Err(io::Error::other(
                     "This game requires the generic save format",

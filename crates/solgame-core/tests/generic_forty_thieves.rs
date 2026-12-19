@@ -606,3 +606,16 @@ fn river_junction_opening_and_replay() {
         |a, b| a.rank.value().abs_diff(b.rank.value()) == 1,
     );
 }
+
+#[test]
+fn dawn_chorus_opening_and_replay() {
+    check_cells("dawn-chorus", 3);
+    check_table(
+        "dawn-chorus",
+        [2, 3, 2, 3, 2, 3, 2, 3, 2, 3],
+        1,
+        10,
+        0,
+        |a, b| a.rank.value() == b.rank.value() + 1 && a.suit.is_red() == b.suit.is_red(),
+    );
+}

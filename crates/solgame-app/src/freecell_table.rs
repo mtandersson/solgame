@@ -62,8 +62,7 @@ impl FreeTable {
         self.timeline.progress()
     }
     pub fn set_clock_paused(&mut self, paused: bool) {
-        self.timeline
-            .set_clock_paused(paused || !self.game.has_legal_move());
+        self.timeline.set_clock_paused(paused || self.game.is_won());
     }
 
     pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {

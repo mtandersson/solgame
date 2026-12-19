@@ -305,6 +305,9 @@ impl Game {
                     .any(|to| self.can_apply(Move { from, to, count }))
         })
     }
+    pub fn is_stuck(&self) -> bool {
+        !self.is_won() && !self.has_legal_move()
+    }
     pub fn can_redo(&self) -> bool {
         !self.history.future.is_empty()
     }
@@ -335,6 +338,38 @@ mod tests {
         }
     }
 
+    #[test]
+    fn blocked_freecell_has_no_destination() {
+        let mut g = Game::new(1);
+        // Fill the cells and give each column an exposed card of a nonadjacent rank.
+        let mut cards: Vec<_> = g
+            .board
+            .columns
+            .iter_mut()
+            .flat_map(|c| c.drain(..))
+            .collect();
+        let mut blocked = Vec::new();
+        cards.retain(|c| {
+            if matches!(c.rank, Four | Seven | Ten) {
+                blocked.push(*c);
+                false
+            } else {
+                true
+            }
+        });
+        for (i, c) in cards.into_iter().enumerate() {
+            g.board.columns[i % 8].push(c);
+        }
+        for col in &mut g.board.columns[..8] {
+            col.push(blocked.pop().unwrap());
+        }
+        for cell in &mut g.board.cells[..4] {
+            *cell = blocked.pop();
+        }
+        assert!(g.is_stuck());
+        g.board.cells[0] = None;
+        assert!(!g.is_stuck());
+    }
     #[test]
     fn bakers_autoplay_uses_only_the_lower_rank_in_the_same_suit() {
         let mut game = blank();

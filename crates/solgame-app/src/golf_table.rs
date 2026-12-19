@@ -86,6 +86,9 @@ impl GolfTable {
         self.focus
     }
 
+    pub fn is_stuck(&self) -> bool {
+        self.game.outcome() == Outcome::Stuck
+    }
     pub fn status(&self) -> &'static str {
         match self.game.outcome() {
             Outcome::Won => "You won! Every column is clear.",

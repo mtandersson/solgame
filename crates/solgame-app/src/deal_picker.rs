@@ -1,0 +1,177 @@
+use crate::{
+    art::{plate, rgb, words},
+    shortcut_button,
+};
+use macroquad::prelude::*;
+
+const START: Rect = Rect::new(240., 379., 158., 38.);
+const RANDOM: Rect = Rect::new(414., 379., 164., 38.);
+const CANCEL: Rect = Rect::new(594., 379., 166., 38.);
+
+pub enum Outcome {
+    Waiting,
+    Cancel,
+    Start(u64),
+}
+pub struct Picker {
+    current: u64,
+    text: String,
+    replace: bool,
+    invalid: bool,
+    pending: Option<u64>,
+}
+impl Picker {
+    pub fn new(current: u64) -> Self {
+        Self {
+            current,
+            text: current.to_string(),
+            replace: true,
+            invalid: false,
+            pending: None,
+        }
+    }
+    fn edit(&mut self, c: Option<char>) {
+        self.pending = None;
+        self.invalid = false;
+        if self.replace {
+            self.text.clear();
+            self.replace = false;
+        }
+        if let Some(c) = c {
+            // Normalize leading zeroes, and keep an invalid sentinel for overflow
+            // so a truncated prefix can never start a different deal.
+            if self.text == "0" && c.is_ascii_digit() {
+                self.text.clear();
+            }
+            if self.text.len() < 21 {
+                self.text.push(c);
+            }
+        } else {
+            self.text.pop();
+        }
+    }
+    fn submit(&mut self, random: bool, confirm: bool) -> Outcome {
+        let seed = if random {
+            self.current.wrapping_add(1)
+        } else if let Some(n) = self.pending {
+            n
+        } else if let Some(n) = self
+            .text
+            .bytes()
+            .all(|c| c.is_ascii_digit())
+            .then(|| self.text.parse().ok())
+            .flatten()
+        {
+            n
+        } else {
+            self.invalid = true;
+            return Outcome::Waiting;
+        };
+        if confirm && self.pending != Some(seed) {
+            self.text = seed.to_string();
+            self.pending = Some(seed);
+            self.invalid = false;
+            self.replace = true;
+            Outcome::Waiting
+        } else {
+            Outcome::Start(seed)
+        }
+    }
+    pub fn input(&mut self, mouse: Vec2, click: bool, confirm: bool) -> Outcome {
+        if is_key_pressed(KeyCode::Escape) || click && CANCEL.contains(mouse) {
+            return Outcome::Cancel;
+        }
+        let random = is_key_pressed(KeyCode::F2) || click && RANDOM.contains(mouse);
+        if is_key_pressed(KeyCode::Backspace) {
+            self.edit(None);
+        }
+        while let Some(c) = get_char_pressed() {
+            if !c.is_control() {
+                self.edit(Some(c));
+            }
+        }
+        if random
+            || is_key_pressed(KeyCode::Enter)
+            || is_key_pressed(KeyCode::KpEnter)
+            || click && START.contains(mouse)
+        {
+            return self.submit(random, confirm);
+        }
+        Outcome::Waiting
+    }
+    pub fn draw(&self, title: &str, mouse: Vec2) {
+        draw_rectangle(
+            0.,
+            0.,
+            crate::W,
+            crate::H,
+            Color::new(0.03, 0.06, 0.04, 0.76),
+        );
+        plate(Rect::new(210., 192., 580., 254.), 12., rgb(0x15382f));
+        words(
+            &format!("Select deal · {title}"),
+            240.,
+            239.,
+            26.,
+            rgb(0xf0cd91),
+        );
+        plate(
+            Rect::new(240., 259., 520., 47.),
+            6.,
+            rgb(if self.replace { 0xcce3fb } else { 0xffffff }),
+        );
+        let visible: String = self
+            .text
+            .chars()
+            .rev()
+            .take(22)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        words(&visible, 254., 291., 24., rgb(0x15382f));
+        let prompt = if self.invalid {
+            "Enter digits only, from 0 to 18446744073709551615."
+        } else if self.pending.is_some() {
+            "Replace the current deal? Press Enter to confirm."
+        } else {
+            "Type a deal number, then press Enter."
+        };
+        words(prompt, 240., 344., 18., rgb(0xfbf5e4));
+        shortcut_button(
+            START,
+            if self.pending.is_some() {
+                "Confirm"
+            } else {
+                "Start deal"
+            },
+            18.,
+            mouse,
+        );
+        shortcut_button(RANDOM, "Random (F2)", 18., mouse);
+        shortcut_button(CANCEL, "Cancel (Esc)", 18., mouse);
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn invalid_or_out_of_range_input_cannot_replace_the_deal() {
+        for text in ["", "-2", "+3", " 5", "0x20", "18446744073709551616", "1a"] {
+            let mut p = Picker::new(37);
+            p.text = text.into();
+            assert!(matches!(p.submit(false, false), Outcome::Waiting));
+            assert!(p.invalid);
+        }
+    }
+    #[test]
+    fn edits_disarm_confirmation_and_random_matches_new() {
+        let mut p = Picker::new(u64::MAX);
+        assert_eq!(p.text, u64::MAX.to_string());
+        assert!(matches!(p.submit(false, true), Outcome::Waiting));
+        p.edit(Some('7'));
+        assert!(matches!(p.submit(false, true), Outcome::Waiting));
+        assert!(matches!(p.submit(false, true), Outcome::Start(7)));
+        assert!(matches!(p.submit(true, false), Outcome::Start(0)));
+    }
+}

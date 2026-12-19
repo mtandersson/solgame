@@ -178,3 +178,25 @@ fn redo_reproduces_every_registered_playout() {
         }
     }
 }
+
+#[test]
+fn stuck_never_hides_a_useful_action_in_registered_deals() {
+    for entry in registry::entries() {
+        for seed in [1, 42] {
+            let mut game = entry.start(seed).unwrap();
+            let mut rng = Lcg(seed);
+            for _ in 0..36 {
+                let actions = game.legal_actions();
+                if actions.iter().any(|&a| a != Action::Draw) || game.outcome() == Outcome::Won {
+                    assert!(!game.is_stuck(), "{} seed {seed}", entry.id());
+                } else if actions.is_empty() {
+                    assert!(game.is_stuck());
+                }
+                if actions.is_empty() {
+                    break;
+                }
+                game.apply(actions[rng.below(actions.len())]).unwrap();
+            }
+        }
+    }
+}

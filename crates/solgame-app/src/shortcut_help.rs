@@ -74,11 +74,12 @@ pub const PYRAMID_COMMON: &[(&str, &str)] = &[
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     ("R / N", "Replay this deal / start a new deal"),
+    ("Ctrl+G / Ctrl+C", "Select a numbered deal / copy this deal"),
     (
         "A / F2 / F3 / F4",
         "Appearance panel / change table, faces, or backs (M: reduced motion)",
     ),
-    ("F5", "Open local win history"),
+    ("F5", "Open statistics and recent wins"),
     ("F9 / F10", "Open the game catalog"),
     ("F11 / F12", "Save the current deal / resume the saved deal"),
     ("Esc", "Cancel a selection, confirmation, or overlay"),
@@ -92,11 +93,12 @@ const GOLF_COMMON: &[(&str, &str)] = &[
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     ("R / N", "Replay this deal / start a new deal"),
+    ("Ctrl+G / Ctrl+C", "Select a numbered deal / copy this deal"),
     (
         "A / F2 / F3 / F4",
         "Appearance panel / change table, faces, or backs",
     ),
-    ("F5", "Open local win history"),
+    ("F5", "Open statistics and recent wins"),
     ("F9 / F10", "Open the game catalog"),
     ("F11 / F12", "Save the current deal / resume the saved deal"),
     ("Esc", "Cancel a confirmation or overlay"),
@@ -108,11 +110,12 @@ pub const COMMON: &[(&str, &str)] = &[
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     ("R / N", "Replay this deal / start a new deal"),
+    ("Ctrl+G / Ctrl+C", "Select a numbered deal / copy this deal"),
     (
         "A / F2 / F3 / F4",
         "Appearance panel / change table, faces, or backs (M: reduced motion)",
     ),
-    ("F5", "Open local win history"),
+    ("F5", "Open statistics and recent wins"),
     ("F9 / F10", "Change game / browse the game catalog"),
     ("F11 / F12", "Save the current deal / resume the saved deal"),
     ("Esc", "Cancel a selection, confirmation, or overlay"),
@@ -148,7 +151,7 @@ mod tests {
             let common = variant.common_shortcuts();
             assert!(common.iter().any(|(key, _)| *key == "F11 / F12"));
             assert!(common.iter().any(|(key, _)| *key == "F5"));
-            assert!(common.len() + variant.specific().len() <= 15);
+            assert!(common.len() + variant.specific().len() <= 16);
             assert_eq!(
                 variant.specific().contains(&FOUNDATION_SHORTCUT),
                 matches!(

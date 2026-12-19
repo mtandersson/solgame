@@ -39,6 +39,8 @@ pub enum Tool {
     Finish,
     Draw,
     PileHelp,
+    SelectDeal,
+    CopyDeal,
 }
 
 impl Tool {
@@ -61,12 +63,14 @@ impl Tool {
             Self::Finish => "Finish",
             Self::Auto => "Auto",
             Self::Draw => "Draw",
-            Self::History => "History",
+            Self::History => "Stats",
             Self::Look => "Look",
             Self::Save => "Save",
             Self::Resume => "Continue",
             Self::Help => "Help",
             Self::PileHelp => "Pile help",
+            Self::SelectDeal => "Select deal…",
+            Self::CopyDeal => "Copy deal",
         }
     }
 
@@ -87,12 +91,16 @@ impl Tool {
             Self::Resume => "F12",
             Self::Help => "F1",
             Self::PileHelp => "",
+            Self::SelectDeal => "Ctrl+G",
+            Self::CopyDeal => "Ctrl+C",
         }
     }
 }
 
 /// Paint the header band behind the toolbar.
 pub fn header() {
+    note_shown(Tool::SelectDeal);
+    note_shown(Tool::CopyDeal);
     let v = crate::viewport::visible();
     draw_rectangle(v.x, v.y, v.w, HEADER - v.y, rgb(BAR));
     draw_line(v.x, HEADER, v.x + v.w, HEADER, 1., rgb(BORDER));
@@ -115,6 +123,8 @@ const MENUS: [(&str, &[Tool]); 5] = [
         &[
             Tool::New,
             Tool::Replay,
+            Tool::SelectDeal,
+            Tool::CopyDeal,
             Tool::Games,
             Tool::Change,
             Tool::Save,
@@ -386,7 +396,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32) {
                 c,
             );
         }
-        Tool::PileHelp => {} // Menu only; no toolbar hit target.
+        Tool::PileHelp | Tool::SelectDeal | Tool::CopyDeal => {} // Menu only; no toolbar hit target.
         Tool::Help => {
             draw_circle_lines(cx, cy, 9., 2., c);
             centered("?", cx, cy + 5., 15., c);
@@ -394,6 +404,22 @@ fn glyph(tool: Tool, cx: f32, cy: f32) {
     }
 }
 
+pub const STUCK: &str = "No more useful moves.";
+const EXITS: [(Tool, &str); 3] = [
+    (Tool::Undo, "Undo (U)"),
+    (Tool::Replay, "Replay deal (R)"),
+    (Tool::New, "New deal (N)"),
+];
+fn exit_rect(i: usize) -> Rect {
+    Rect::new(518. + i as f32 * 154., MESSAGE_TOP + 1., 148., 22.)
+}
+pub fn stuck_tool(mouse: Vec2) -> Option<Tool> {
+    EXITS
+        .iter()
+        .enumerate()
+        .find(|(i, _)| exit_rect(*i).contains(mouse))
+        .map(|(_, entry)| entry.0)
+}
 /// Live game feedback shares a slim band, separate from the deal identity.
 pub fn message(text: &str) {
     let v = crate::viewport::visible();
@@ -404,6 +430,13 @@ pub fn message(text: &str) {
         STATUS_TOP - MESSAGE_TOP,
         rgb(0x15382f),
     );
+    if text == STUCK {
+        for (i, (_, label)) in EXITS.iter().enumerate() {
+            let r = exit_rect(i);
+            draw_rectangle(r.x, r.y, r.w, r.h, rgb(BAR));
+            centered(label, r.center().x, r.y + 16., 15., rgb(INK));
+        }
+    }
     words(text, v.x + 14., MESSAGE_TOP + 17., 17., rgb(0xf0cd91));
 }
 
@@ -479,6 +512,15 @@ mod tests {
         Tool::Help,
     ];
 
+    #[test]
+    fn stuck_buttons_route_to_the_toolbar_without_covering_the_status() {
+        for (i, (tool, _)) in EXITS.iter().enumerate() {
+            let rect = exit_rect(i);
+            assert_eq!(stuck_tool(rect.center()), Some(*tool));
+            assert!(rect.y + rect.h <= STATUS_TOP);
+            assert!(rect.x + rect.w <= crate::W);
+        }
+    }
     #[test]
     fn edit_menu_pauses_real_klondike_scheduler_through_open_idle_and_close() {
         use crate::{command, play_keys, tick_klondike_automation, Action, Table};

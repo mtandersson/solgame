@@ -312,6 +312,44 @@ impl RuleGame {
         (cells + 1) << spare.min(32)
     }
 
+    pub fn is_stuck(&self) -> bool {
+        if self.is_won() {
+            return false;
+        }
+        let actions = self.legal_actions();
+        if actions.is_empty() {
+            return true;
+        }
+        if actions != [Action::Draw]
+            || !self
+                .spec
+                .stock
+                .is_some_and(|p| p.redeals == Redeals::Unlimited)
+        {
+            return false;
+        }
+        let Some(stock) = self.spec.first_of(ZoneRole::Stock) else {
+            return false;
+        };
+        let mut probe = Self {
+            spec: self.spec.clone(),
+            seed: self.seed,
+            state: self.state.clone(),
+            history: crate::History::new(),
+        };
+        let mut recycled = false;
+        loop {
+            if probe.zone(stock).is_empty() {
+                if recycled {
+                    return true;
+                }
+                recycled = true;
+            }
+            if probe.apply(Action::Draw).is_err() || probe.legal_actions() != [Action::Draw] {
+                return false;
+            }
+        }
+    }
     pub fn is_won(&self) -> bool {
         match self.spec.win {
             WinRule::ZonesEmpty(role) => self

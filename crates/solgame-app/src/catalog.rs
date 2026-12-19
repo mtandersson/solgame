@@ -983,6 +983,7 @@ mod tests {
             (Variant::Spiderette, "final three cards"),
             (Variant::FortyThieves, "four face-up cards"),
             (Variant::CopperGate, "ten columns"),
+            (Variant::SpiralCourt, "ten columns"),
             (Variant::KingsFerry, "ten columns"),
             (Variant::StoneOrchard, "ten columns"),
             (Variant::Crosscurrent, "ten columns"),
@@ -1190,6 +1191,9 @@ mod tests {
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::CopperGate));
+        catalog.step(true);
+        assert!(catalog.start().is_none());
+        assert_eq!(catalog.start(), Some(Variant::SpiralCourt));
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::KingsFerry));

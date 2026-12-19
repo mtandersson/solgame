@@ -2181,6 +2181,7 @@ impl PreparedCheckpoint {
                         | "crosscurrent"
                         | "stone-orchard"
                         | "kings-ferry"
+                        | "spiral-court"
                         | "copper-gate"
                 ) =>
             {
@@ -3046,6 +3047,7 @@ fn launch_deal(
         | CheckpointProfile::Crosscurrent
         | CheckpointProfile::StoneOrchard
         | CheckpointProfile::KingsFerry
+        | CheckpointProfile::SpiralCourt
         | CheckpointProfile::CopperGate => {
             let id = crate::variant::VARIANTS
                 .into_iter()

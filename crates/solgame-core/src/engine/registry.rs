@@ -8,12 +8,12 @@ use super::{
         amber_lock, copper_gate, crosscurrent, crown_relay, forty_thieves, glass_arcade,
         harbor_lights, high_meadow, kingfisher, kings_ferry, lantern_walk, mirror_hall,
         moon_ladder, north_wind, painted_steps, pocket_parade, rainfall, redwood_trail, silk_road,
-        silver_spire, snow_bridge, stone_orchard, sunrise_ridge, switchback, three_keys,
-        tidal_ring, AMBER_LOCK, COPPER_GATE, CROSSCURRENT, CROWN_RELAY, FORTY_THIEVES,
+        silver_spire, snow_bridge, spiral_court, stone_orchard, sunrise_ridge, switchback,
+        three_keys, tidal_ring, AMBER_LOCK, COPPER_GATE, CROSSCURRENT, CROWN_RELAY, FORTY_THIEVES,
         GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER, KINGS_FERRY, LANTERN_WALK,
         MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS, POCKET_PARADE, RAINFALL,
-        REDWOOD_TRAIL, SILK_ROAD, SILVER_SPIRE, SNOW_BRIDGE, STONE_ORCHARD, SUNRISE_RIDGE,
-        SWITCHBACK, THREE_KEYS, TIDAL_RING,
+        REDWOOD_TRAIL, SILK_ROAD, SILVER_SPIRE, SNOW_BRIDGE, SPIRAL_COURT, STONE_ORCHARD,
+        SUNRISE_RIDGE, SWITCHBACK, THREE_KEYS, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -110,7 +110,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 44] = [
+const DEFINITIONS: [Definition; 45] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -577,6 +577,30 @@ const DEFINITIONS: [Definition; 44] = [
             },
             difficulty: Difficulty::Hard,
             tags: &["two decks", "alternating", "kings", "one pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: SPIRAL_COURT,
+        factory: spiral_court,
+        metadata: Metadata {
+            name: "Spiral Court",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down (King on Ace allowed) in suit. Move ordered runs.",
+                layout: "3 holding cells. Deal across ten columns (2, 2, 2, 3, 3, 3, 3, 2, 2, 2 cards). All face up.",
+                stock: "Deal 28 stock cards in rows of ten, left to right. Fill gaps before dealing.",
+                tip: "Move a suited run through an Ace and onto a King to free space for a row.",
+                objective: "Build four suited foundations from Ace up to King.",
+                moves: &[
+                    "Build down (King on Ace allowed) in suit.",
+                    "Move ordered runs. Any card can lead into a space.",
+                    "Park a column card in each free cell.",
+                    "Build foundations by suit from Ace up to King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "in suit", "runs", "deal rows"],
             navigation: Navigation::Piles,
         },
     },
@@ -1259,6 +1283,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "spiral-court",
                 "kings-ferry",
                 "stone-orchard",
                 "crosscurrent",
@@ -1332,6 +1357,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            spiral_court(),
             kings_ferry(),
             stone_orchard(),
             crosscurrent(),

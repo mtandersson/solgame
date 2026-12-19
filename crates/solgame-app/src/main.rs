@@ -27,7 +27,9 @@ mod run_clear;
 mod shortcut_help;
 mod spider_table;
 mod statistics;
+mod table_input;
 mod table_theme;
+use table_input::{navigation, release, Gesture, Navigation};
 mod variant;
 mod victory;
 mod viewport;
@@ -213,7 +215,7 @@ fn drag_held(
     pointer: Vec2,
     lift: impl FnOnce(Vec2) -> Option<held::Held>,
 ) -> Option<held::Held> {
-    let press = press.filter(|p| p.distance(pointer) > 7.)?;
+    let press = press.filter(|p| p.distance(pointer) > table_input::DRAG_DISTANCE)?;
     let mut lifted = previous.or_else(|| lift(press))?;
     lifted.follow(pointer);
     Some(lifted)
@@ -622,17 +624,10 @@ fn shortcut(pressed: bool, filtered_click: bool, mouse: Vec2, rect: Rect) -> boo
     pressed || (filtered_click && rect.contains(mouse))
 }
 fn free_hit(table: &FreeTable, point: Vec2) -> Option<FreeSpot> {
-    let layout = table.layout();
-    layout
-        .top_zones()
-        .iter()
-        .find(|&&zone| layout.slot(zone).is_some_and(|r| r.contains(point)))
-        .map(|&zone| FreeSpot(zone, 0))
-        .or_else(|| {
-            layout
-                .hit_tableau(&table.game, point)
-                .map(|(col, idx)| FreeSpot(Zone::Column(col), idx))
-        })
+    table
+        .layout()
+        .hit_pile(&table.game, point)
+        .map(|(zone, index)| FreeSpot(zone, index))
 }
 fn right_click_freecell(table: &mut FreeTable, point: Vec2, allowed: bool) -> bool {
     allowed && free_hit(table, point).is_some_and(|spot| table.quick_move_at(spot))
@@ -869,17 +864,10 @@ fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Acti
 }
 
 fn spider_hit(table: &SpiderTable, point: Vec2) -> Option<SpiderSpot> {
-    let layout = table.layout();
-    layout
-        .top_zones()
-        .iter()
-        .find(|&&zone| layout.slot(zone).is_some_and(|r| r.contains(point)))
-        .map(|&zone| SpiderSpot(zone, 0))
-        .or_else(|| {
-            layout
-                .hit_tableau(&table.game, point)
-                .map(|(col, idx)| SpiderSpot(Zone::Column(col), idx))
-        })
+    table
+        .layout()
+        .hit_pile(&table.game, point)
+        .map(|(zone, index)| SpiderSpot(zone, index))
 }
 fn spider_outline(table: &SpiderTable, spot: SpiderSpot, rect: Rect, keys: bool) {
     if table.selected == Some(spot) {
@@ -2285,20 +2273,16 @@ fn play_keys(table: &mut Table, pressed: impl Fn(KeyCode) -> bool, shift: bool) 
         table.toggle_autoplay();
     } else if pressed(Q) {
         table.quick_move();
-    } else if pressed(Enter) || pressed(Space) {
-        table.activate(table.focus);
+    } else if let Some(nav) = navigation(&pressed, shift) {
+        match nav {
+            Navigation::Activate => table.activate(table.focus),
+            Navigation::Pile(d) => table.change_pile(d),
+            Navigation::Depth(d) => table.change_depth(d),
+        }
     } else if table.game.has_stock() && pressed(D) {
         if dispatch(table, SessionCommand::Draw).is_err() {
             table.report_draw_rejection();
         }
-    } else if pressed(Tab) || pressed(Left) || pressed(Right) {
-        table.change_pile(if pressed(Left) || (pressed(Tab) && shift) {
-            -1
-        } else {
-            1
-        });
-    } else if pressed(Up) || pressed(Down) {
-        table.change_depth(if pressed(Up) { -1 } else { 1 });
     } else {
         return false;
     }
@@ -4157,23 +4141,15 @@ async fn main() {
                     _ => confirm = Some(action),
                 }
             } else if confirm.is_none() {
-                if pressed(Left) || pressed(Right) || pressed(Tab) {
-                    active.change_pile(
-                        if pressed(Left)
-                            || (pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift)))
-                        {
-                            -1
-                        } else {
-                            1
-                        },
-                    );
+                if let Some(nav) =
+                    navigation(pressed, is_key_down(LeftShift) || is_key_down(RightShift))
+                {
                     keys = true;
-                } else if pressed(Up) || pressed(Down) {
-                    active.change_depth(if pressed(Up) { -1 } else { 1 });
-                    keys = true;
-                } else if pressed(Enter) || pressed(Space) {
-                    active.activate(active.focus);
-                    keys = true;
+                    match nav {
+                        Navigation::Pile(d) => active.change_pile(d),
+                        Navigation::Depth(d) => active.change_depth(d),
+                        Navigation::Activate => active.activate(active.focus),
+                    }
                 } else if pressed(D) {
                     active.draw();
                     keys = true;
@@ -4554,38 +4530,26 @@ async fn main() {
                     keys = true;
                     free_down = None;
                     free.quick_move();
-                } else if pressed(Tab) || pressed(Left) || pressed(Right) {
+                } else if let Some(nav) =
+                    navigation(pressed, is_key_down(LeftShift) || is_key_down(RightShift))
+                {
                     keys = true;
                     free_down = None;
-                    let shift = is_key_down(LeftShift) || is_key_down(RightShift);
-                    free.step(if pressed(Left) || (pressed(Tab) && shift) {
-                        -1
-                    } else {
-                        1
-                    });
-                } else if pressed(Up) || pressed(Down) {
-                    keys = true;
-                    free_down = None;
-                    free.depth(if pressed(Up) { -1 } else { 1 });
-                } else if pressed(Enter) || pressed(Space) {
-                    keys = true;
-                    free_down = None;
-                    free.activate(free.focus);
+                    match nav {
+                        Navigation::Pile(d) => free.step(d as isize),
+                        Navigation::Depth(d) => free.depth(d as isize),
+                        Navigation::Activate => free.activate(free.focus),
+                    }
                 } else if left_released {
-                    if let Some((source, origin)) = free_down.take() {
-                        if let Some(lifted) = &prev_held {
-                            launch_held(lifted, mouse);
-                        }
-                        let probes = prev_held.iter().flat_map(held::Held::probes);
-                        let target = free_hit(free, mouse)
-                            .or_else(|| probes.into_iter().find_map(|p| free_hit(free, p)));
-                        if let Some(target) = target {
-                            if source.0 != target.0 && origin.distance(mouse) > 7. {
-                                free.transfer(source, target);
-                            } else if source.0 == target.0 {
-                                free.activate(source);
-                            }
-                        }
+                    if let (Some(_), Some(lifted)) = (free_down, &prev_held) {
+                        launch_held(lifted, mouse);
+                    }
+                    match release(free_down.take(), mouse, prev_held.as_ref(), |p| {
+                        free_hit(free, p)
+                    }) {
+                        Some(Gesture::Activate(source)) => free.activate(source),
+                        Some(Gesture::Transfer(source, target)) => free.transfer(source, target),
+                        None => {}
                     }
                 }
             }
@@ -4709,35 +4673,27 @@ async fn main() {
                     spider_down = spider_hit(spider, mouse).map(|spot| (spot, mouse));
                 }
             } else if confirm.is_none() {
-                if pressed(Tab) || pressed(Left) || pressed(Right) {
+                if let Some(nav) =
+                    navigation(pressed, is_key_down(LeftShift) || is_key_down(RightShift))
+                {
                     keys = true;
                     spider_down = None;
-                    let shift = is_key_down(LeftShift) || is_key_down(RightShift);
-                    spider.step(if pressed(Left) || (pressed(Tab) && shift) {
-                        -1
-                    } else {
-                        1
-                    });
-                } else if pressed(Up) || pressed(Down) {
-                    keys = true;
-                    spider_down = None;
-                    spider.depth(if pressed(Up) { -1 } else { 1 });
-                } else if pressed(Enter) || pressed(Space) {
-                    keys = true;
-                    spider_down = None;
-                    spider_activate(spider, spider.focus, &mut deal_motion, reduced_motion);
-                } else if left_released {
-                    if let Some((source, origin)) = spider_down.take() {
-                        let probes = prev_held.iter().flat_map(held::Held::probes);
-                        let target = spider_hit(spider, mouse)
-                            .or_else(|| probes.into_iter().find_map(|p| spider_hit(spider, p)));
-                        if let Some(target) = target {
-                            if source.0 != target.0 && origin.distance(mouse) > 7. {
-                                spider.transfer(source, target);
-                            } else if source.0 == target.0 {
-                                spider_activate(spider, source, &mut deal_motion, reduced_motion);
-                            }
+                    match nav {
+                        Navigation::Pile(d) => spider.step(d),
+                        Navigation::Depth(d) => spider.depth(d),
+                        Navigation::Activate => {
+                            spider_activate(spider, spider.focus, &mut deal_motion, reduced_motion)
                         }
+                    }
+                } else if left_released {
+                    match release(spider_down.take(), mouse, prev_held.as_ref(), |p| {
+                        spider_hit(spider, p)
+                    }) {
+                        Some(Gesture::Activate(source)) => {
+                            spider_activate(spider, source, &mut deal_motion, reduced_motion)
+                        }
+                        Some(Gesture::Transfer(source, target)) => spider.transfer(source, target),
+                        None => {}
                     }
                 }
             }
@@ -4893,27 +4849,21 @@ async fn main() {
             }
         }
         if !keyboard_handled && board_enabled(confirm, celebration_active) && left_released {
-            if let Some((s, origin)) = down.take() {
-                if let Some(lifted) = &prev_held {
-                    launch_held(lifted, mouse);
-                }
-                let probes = prev_held.iter().flat_map(held::Held::probes);
-                if let Some(end) =
-                    hit(&table, mouse).or_else(|| probes.into_iter().find_map(|p| hit(&table, p)))
+            if let (Some(_), Some(lifted)) = (down, &prev_held) {
+                launch_held(lifted, mouse);
+            }
+            match release(down.take(), mouse, prev_held.as_ref(), |p| hit(&table, p)) {
+                Some(Gesture::Activate(source)) => table.activate(source),
+                Some(Gesture::Transfer(source, target))
+                    if source != Spot::Stock && target != Spot::Stock =>
                 {
-                    if origin.distance(mouse) > 7. && !s.same_pile(end) {
-                        // Drags transfer an actual face-up source only; never accidentally deal stock.
-                        if !matches!(s, Spot::Stock) && !matches!(end, Spot::Stock) {
-                            table.selected = None;
-                            table.activate(s);
-                            if table.selected == Some(s) {
-                                table.activate(end);
-                            }
-                        }
-                    } else if s.same_pile(end) {
-                        table.activate(s);
+                    table.selected = None;
+                    table.activate(source);
+                    if table.selected == Some(source) {
+                        table.activate(target);
                     }
                 }
+                _ => {}
             }
         }
         if left_down && !keyboard_handled && board_enabled(confirm, celebration_active) {

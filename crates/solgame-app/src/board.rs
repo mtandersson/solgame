@@ -313,6 +313,18 @@ impl BoardLayout {
         (compact_open, compact_hidden)
     }
 
+    /// Header piles are single targets. Columns address the exposed card band.
+    pub fn hit_pile(self, view: &impl TableauView, point: Vec2) -> Option<(Zone, usize)> {
+        self.top_zones()
+            .iter()
+            .find(|&&z| self.slot(z).is_some_and(|r| r.contains(point)))
+            .map(|&z| (z, 0))
+            .or_else(|| {
+                self.hit_tableau(view, point)
+                    .map(|(c, i)| (Zone::Column(c), i))
+            })
+    }
+
     pub fn hit_tableau(self, view: &impl TableauView, point: Vec2) -> Option<(usize, usize)> {
         for column in 0..self.columns.min(view.column_count()) {
             let rects = self.column(view, column);

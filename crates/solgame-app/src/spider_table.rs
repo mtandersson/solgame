@@ -9,7 +9,7 @@ use solgame_core::spider::{Action, TableauCard, COLUMN_COUNT};
 use solgame_core::Card;
 use std::io;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Spot(pub Zone, pub usize);
 
 pub struct SpiderTable {

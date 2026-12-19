@@ -156,6 +156,9 @@ impl GenericTable {
         if self.game.apply(action).is_err() {
             return false;
         }
+        if self.game.move_count() == 1 {
+            self.attempt.set_clock_paused(false);
+        }
         self.timeline.truncate(self.game.move_count() - 1);
         if self.timeline.len() < MAX_ACTIONS {
             self.timeline.push(action);

@@ -223,6 +223,12 @@ impl SpiderGame {
             }
         }
     }
+    pub fn has_legal_move(&self) -> bool {
+        match &self.0 {
+            Backend::Native(game) => game.legal_actions().next().is_some(),
+            Backend::Generic(four) => four.game.outcome() == engine::Outcome::Playing,
+        }
+    }
     pub fn can_redo(&self) -> bool {
         match &self.0 {
             Backend::Native(game) => game.can_redo(),

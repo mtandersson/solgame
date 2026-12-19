@@ -8,9 +8,8 @@ use solgame_core::{Card, Rank, Suit};
 pub const BUTTON: Rect = crate::chrome::Tool::Look.rect();
 pub const CLOSE: Rect = Rect::new(724., 612., 106., 30.);
 
-/// Setting rows under the previews: reduced motion, auto-move, drop hints, confirmation.
-/// Setting rows shown today; auto-move and drop hints are added when they work.
-const ROWS: usize = 2;
+/// Reduced motion, abandonment confirmation and elapsed time.
+const ROWS: usize = 3;
 
 pub const fn row_rect(index: usize) -> Rect {
     Rect::new(183., 484. + 34. * index as f32, 520., 28.)
@@ -148,6 +147,7 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
             look.confirm_abandon,
             "",
         ),
+        ("Show elapsed time", look.show_timer, ""),
     ];
     for (i, (label, on, key)) in rows.into_iter().enumerate() {
         let r = row_rect(i);

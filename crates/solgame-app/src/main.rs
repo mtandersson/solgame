@@ -410,6 +410,7 @@ fn cycle_appearance(look: &mut Appearance, index: usize) {
         1 => look.face = look.face.next(),
         2 => look.back = look.back.next(),
         3 => look.reduced_motion = !look.reduced_motion,
+        5 => look.show_timer = !look.show_timer,
         _ => look.confirm_abandon = !look.confirm_abandon,
     }
     look.publish();
@@ -766,7 +767,18 @@ fn render_free(
     } else {
         table.message
     });
-    chrome::status(&format!("{title} · Deal #{}", table.game.seed()));
+    chrome::status(
+        title,
+        table.progress(),
+        (
+            "Cards left",
+            52 - Suit::ALL
+                .iter()
+                .map(|&s| table.game.foundation(s).len())
+                .sum::<usize>(),
+        ),
+        look.show_timer,
+    );
     let board = pile_help::Board::FreeCell(&table.game);
     if board.supported() {
         chrome::note_shown(chrome::Tool::PileHelp);
@@ -991,7 +1003,15 @@ fn render_spider(
     } else {
         variant.title()
     };
-    chrome::status(&format!("{title} · Deal #{}", table.game.seed()));
+    chrome::status(
+        title,
+        table.progress(),
+        (
+            "Cards left",
+            13 * (table.game.required_runs() - table.game.completed_runs() as usize),
+        ),
+        look.show_timer,
+    );
     held::draw(look);
 }
 fn spider_redo(
@@ -1229,7 +1249,18 @@ fn render(
         table.message
     };
     chrome::message(msg);
-    chrome::status(&format!("{title} · Deal #{}", table.game.seed()));
+    chrome::status(
+        title,
+        table.progress(),
+        (
+            "Cards left",
+            52 - Suit::ALL
+                .iter()
+                .map(|&s| table.game.foundation(s).len())
+                .sum::<usize>(),
+        ),
+        look.show_timer,
+    );
     let board = pile_help::Board::Klondike(&table.game);
     if board.supported() {
         chrome::note_shown(chrome::Tool::PileHelp);
@@ -1381,7 +1412,12 @@ fn render_golf(
         active.status()
     });
     draw_dealing(look);
-    chrome::status(&format!("Golf · Deal #{}", active.game().seed()));
+    chrome::status(
+        "Golf",
+        active.progress(),
+        ("Stock", view.stock_count),
+        look.show_timer,
+    );
 }
 
 const PYRAMID_PILE_NAME_SIZE: f32 = 15.;
@@ -1479,7 +1515,25 @@ fn render_pyramid(
         active.status()
     });
     draw_dealing(look);
-    chrome::status(&format!("Pyramid · Deal #{}", active.game().seed()));
+    chrome::status(
+        "Pyramid",
+        active.progress(),
+        ("Stock", view.stock_count),
+        look.show_timer,
+    );
+}
+
+// Miniquad reports X11 FocusOut/FocusIn as minimized/restored.
+struct WindowFocus(bool);
+impl macroquad::miniquad::EventHandler for WindowFocus {
+    fn update(&mut self) {}
+    fn draw(&mut self) {}
+    fn window_minimized_event(&mut self) {
+        self.0 = false;
+    }
+    fn window_restored_event(&mut self) {
+        self.0 = true;
+    }
 }
 
 fn help_clock_transition(current: Option<Panel>, next: Option<Panel>) -> Option<bool> {
@@ -2454,8 +2508,29 @@ async fn main() {
     let mut session_auto = false;
     let mut down: Option<(Spot, Vec2)> = None;
     let mut last_click: Option<(f64, Vec2)> = None;
+    let subscriber = macroquad::input::utils::register_input_subscriber();
+    let mut focus = WindowFocus(true);
     let mut last_played = None;
     loop {
+        macroquad::input::utils::repeat_all_miniquad_input(&mut focus, subscriber);
+        let pause = !focus.0
+            || panel.is_some()
+            || catalog.is_some()
+            || recent.is_some()
+            || confirm.is_some()
+            || pending_checkpoint.is_some()
+            || switching;
+        if let Some(active) = &mut golf {
+            active.set_clock_paused(pause);
+        } else if let Some(active) = &mut pyramid {
+            active.set_clock_paused(pause);
+        } else if let Some(active) = &mut spider {
+            active.set_clock_paused(pause);
+        } else if let Some(active) = &mut free {
+            active.set_clock_paused(pause);
+        } else {
+            table.set_clock_paused(pause);
+        }
         let active_variant = if golf.is_some() {
             CatalogVariant::Golf
         } else if pyramid.is_some() {
@@ -2653,22 +2728,9 @@ async fn main() {
         if panel.is_some() || next_panel.is_some() {
             let was_help = panel == Some(Panel::Help);
             let show_help = next_panel == Some(Panel::Help);
-            if let Some(pause) = help_clock_transition(panel, next_panel) {
-                if let Some(active) = &mut golf {
-                    active.set_clock_paused(pause);
-                } else if let Some(active) = &mut pyramid {
-                    active.set_clock_paused(pause);
-                } else if let Some(active) = &mut spider {
-                    active.set_clock_paused(pause);
-                } else if let Some(active) = &mut free {
-                    active.set_clock_paused(pause);
-                } else {
-                    table.set_clock_paused(pause);
-                }
-                if pause {
-                    help_tab = rules_help::Tab::default();
-                    rules_scroll = rules_help::RulesScroll::default();
-                }
+            if help_clock_transition(panel, next_panel) == Some(true) {
+                help_tab = rules_help::Tab::default();
+                rules_scroll = rules_help::RulesScroll::default();
             }
             if was_help && show_help {
                 let clicked_tab = if left_pressed && HELP_RULES.contains(mouse) {
@@ -2692,7 +2754,7 @@ async fn main() {
                 } else if pressed(Tab) || pressed(Left) || pressed(Right) {
                     let backward = pressed(Left)
                         || (pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift)));
-                    appearance_focus = (appearance_focus + if backward { 4 } else { 1 }) % 5;
+                    appearance_focus = (appearance_focus + if backward { 5 } else { 1 }) % 6;
                 } else if pressed(Enter) || pressed(Space) {
                     cycle_appearance(&mut look, appearance_focus);
                 } else if let Some(index) = left_pressed

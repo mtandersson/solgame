@@ -58,8 +58,12 @@ impl FreeTable {
         }
     }
 
+    pub fn progress(&self) -> solgame_app::history::Win {
+        self.timeline.progress()
+    }
     pub fn set_clock_paused(&mut self, paused: bool) {
-        self.timeline.set_clock_paused(paused);
+        self.timeline
+            .set_clock_paused(paused || !self.game.has_legal_move());
     }
 
     pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {

@@ -32,6 +32,7 @@ pub struct Appearance {
     pub drop_hints: bool,
     /// Ask before replacing a deal in progress.
     pub confirm_abandon: bool,
+    pub show_timer: bool,
 }
 
 impl Default for Appearance {
@@ -44,6 +45,7 @@ impl Default for Appearance {
             auto_move: false,
             drop_hints: false,
             confirm_abandon: true,
+            show_timer: true,
         }
     }
 }
@@ -70,6 +72,7 @@ impl Appearance {
                 "motion=reduced" => result.reduced_motion = true,
                 "auto-move=on" => result.auto_move = true,
                 "drop-hints=on" => result.drop_hints = true,
+                "timer=off" => result.show_timer = false,
                 "confirm-abandon=off" => result.confirm_abandon = false,
                 _ => {}
             }
@@ -105,10 +108,10 @@ impl Appearance {
         };
         let on = |v: bool| if v { "on" } else { "off" };
         format!(
-            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\ndrop-hints={}\nconfirm-abandon={}\n",
+            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\n",
             on(self.auto_move),
             on(self.drop_hints),
-            on(self.confirm_abandon)
+            on(self.confirm_abandon),on(self.show_timer)
         )
     }
 
@@ -210,6 +213,7 @@ mod tests {
             auto_move: true,
             drop_hints: true,
             confirm_abandon: false,
+            show_timer: false,
         };
         assert_eq!(Appearance::parse(&appearance.encode()), appearance);
         let all = Appearance {

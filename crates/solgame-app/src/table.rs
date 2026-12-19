@@ -186,6 +186,9 @@ impl Table {
         if self.game.apply(mv).is_err() {
             return false;
         }
+        if self.game.move_count() == 1 {
+            self.attempt.set_clock_paused(false);
+        }
         self.timeline.truncate(self.game.move_count() - 1);
         if self.timeline.len() < MAX_ACTIONS {
             self.timeline.push(SavedAction::Klondike(mv));
@@ -251,9 +254,12 @@ impl Table {
         (won && !was_won).then(|| self.attempt.won(self.game.move_count() as u64))
     }
 
-    /// See `Timeline::attempt_state`.
+    pub fn progress(&self) -> Win {
+        self.attempt.progress(self.game.move_count() as u64)
+    }
     pub fn set_clock_paused(&mut self, paused: bool) {
-        self.attempt.set_clock_paused(paused);
+        self.attempt
+            .set_clock_paused(paused || self.game.move_count() == 0 || !self.game.has_legal_move());
     }
 
     pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {

@@ -159,3 +159,9 @@ or `3.2>7` (the face-up run starting at card 2 in column 3, to column 7).
 Column/card positions are one-based; an omitted card position selects the top.
 The optional `--draw 3` changes the draw profile. The terminal client uses the
 native Klondike controller; it does not open a window or save to desktop history.
+
+### Live status
+
+The status bar counts moves on the current line of play, just like history and saves. Undo subtracts a move and Redo restores it. Cards left excludes completed foundations and Spider runs. Golf and Pyramid show the remaining stock instead.
+
+Timing starts on the first move and pauses at the starting position, when the window loses focus, in dialogs, and when no legal move remains. The first win freezes the recorded time. Turn off **Show elapsed time** in Appearance to hide the clock while keeping timing in saves and history.

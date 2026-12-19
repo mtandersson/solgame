@@ -1416,17 +1416,21 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                 face_themed(*r, card.card, look.face);
             }
         }
-        for spot in [active.selected, keys.then_some(active.focus)]
+        for (spot, selected) in [(active.selected, true), (keys.then_some(active.focus), false)]
             .into_iter()
-            .flatten()
-            .filter(|s| s.zone == z.id)
+            .filter_map(|(spot, selected)| spot.map(|spot| (spot, selected)))
+            .filter(|(s, _)| s.zone == z.id)
         {
             let r = if role == ZoneRole::Tableau {
                 spots.get(spot.index).copied().unwrap_or(slot)
             } else {
                 slot
             };
-            focus_frame(r, rgb(0xa6e7dc));
+            if selected {
+                frame(r, rgb(0xffc967));
+            } else if active.selected != Some(spot) {
+                focus_frame(r, rgb(0xa6e7dc));
+            }
         }
     }
     chrome::message(if confirm.is_some() {

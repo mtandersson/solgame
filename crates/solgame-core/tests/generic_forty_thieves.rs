@@ -368,3 +368,16 @@ fn pocket_parade_opening_and_replay() {
         |a, b| a.rank.value() + 1 == b.rank.value() && a.suit == b.suit,
     );
 }
+
+#[test]
+fn kingfisher_opening_and_replay() {
+    check_cells("kingfisher", 1);
+    check_table(
+        "kingfisher",
+        [4, 3, 2, 1, 2, 2, 1, 2, 3, 4],
+        1,
+        1,
+        2,
+        |a, b| a.rank.value() == b.rank.value() + 1 && a.suit == b.suit,
+    );
+}

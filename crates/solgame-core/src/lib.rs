@@ -7,6 +7,7 @@
 //! undo together with the move that caused them.
 
 mod finish;
+pub mod spider;
 
 use std::{array, fmt};
 

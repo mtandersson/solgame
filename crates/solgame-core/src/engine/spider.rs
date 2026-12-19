@@ -1,4 +1,4 @@
-//! One- and two-suit Spider as data. Equivalent to the legacy [`crate::spider`] engine.
+//! Spider suit profiles as data. One and two suits match the legacy [`crate::spider`] engine.
 //! Finished runs go to the eight foundation zones, which accept no manual moves.
 
 use std::sync::Arc;
@@ -9,7 +9,25 @@ use crate::Suit;
 pub const SPIDER_1SUIT: &str = "spider-1suit";
 pub const SPIDER_2SUIT: &str = "spider-2suit";
 
+pub const SPIDER_4SUIT: &str = "spider-4suit";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpiderProfile {
+    OneSuit,
+    TwoSuit,
+    FourSuit,
+}
+
+/// Compatibility factory for the two original generic profiles.
 pub fn spider(two_suit: bool) -> Arc<GameSpec> {
+    spider_with_profile(if two_suit {
+        SpiderProfile::TwoSuit
+    } else {
+        SpiderProfile::OneSuit
+    })
+}
+
+pub fn spider_with_profile(profile: SpiderProfile) -> Arc<GameSpec> {
     let mut zones = vec![ZoneSpec::new(
         "stock",
         ZoneRole::Stock,
@@ -45,23 +63,27 @@ pub fn spider(two_suit: bool) -> Arc<GameSpec> {
         colour: ColourRule::Any,
         suit: SuitRule::Any,
     };
-    let run_suits = if two_suit {
-        [[Suit::Hearts; 4], [Suit::Spades; 4]].concat()
-    } else {
-        vec![Suit::Spades; 8]
+    let (id, title, run_suits) = match profile {
+        SpiderProfile::OneSuit => (
+            SPIDER_1SUIT,
+            "Spider (one suit)",
+            Some(vec![Suit::Spades; 8]),
+        ),
+        SpiderProfile::TwoSuit => (
+            SPIDER_2SUIT,
+            "Spider (two suits)",
+            Some([[Suit::Hearts; 4], [Suit::Spades; 4]].concat()),
+        ),
+        // The default two-deck order contains one of every rank/suit per deck.
+        SpiderProfile::FourSuit => (SPIDER_4SUIT, "Spider (four suits)", None),
     };
     let spec = GameSpec {
-        id: GameId::new(if two_suit { SPIDER_2SUIT } else { SPIDER_1SUIT }),
-        title: if two_suit {
-            "Spider (two suits)"
-        } else {
-            "Spider (one suit)"
-        }
-        .into(),
+        id: GameId::new(id),
+        title: title.into(),
         rules_revision: 1,
         shuffle_revision: 1,
         decks: 2,
-        run_suits: Some(run_suits),
+        run_suits,
         zones,
         deal: vec![
             DealStep::Heights {

@@ -145,6 +145,16 @@ impl Timeline {
         })
     }
 
+    /// The attempt's identity, plus its record when it is an unfinished deal
+    /// with at least one move on the board (a candidate for abandonment).
+    pub fn attempt_state(&self, won: bool) -> (AttemptId, Option<Win>) {
+        let open = !won && !self.attempt.has_won() && self.depth > 0;
+        (
+            self.attempt.id(),
+            open.then(|| self.attempt.progress(self.depth as u64)),
+        )
+    }
+
     pub fn observe_win(&mut self, won: bool) -> Option<Win> {
         let was_won = std::mem::replace(&mut self.observed_win, won);
         (won && !was_won).then(|| self.attempt.won(self.depth as u64))

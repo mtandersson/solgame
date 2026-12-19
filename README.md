@@ -75,7 +75,7 @@ Pass `--reduced-motion` to skip win animations, or press Escape during a celebra
 
 Press **F5** for up to eight recent wins stored locally. Replaying a deal
 starts a separate attempt; undoing and winning again keeps the first result.
-Leaving an unfinished deal does not count as a loss.
+Replacing a deal after at least one move without winning records it once as **abandoned** (its own category, not a loss); quitting the app does not. The F5 summary (Tab) shows played, won, abandoned, current and best win streak, and quickest win per game; abandoning resets the streak.
 
 Press **F6** twice to start a new deal using the other rule profile. Draw One and
 Draw Three records use the same local history format and are labeled separately.

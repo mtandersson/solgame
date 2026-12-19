@@ -1,5 +1,5 @@
 //! Input translation only. Legality, dealing and undo belong to the rules engine.
-use solgame_app::history::{Attempt, Deal, History, Variant, Win};
+use solgame_app::history::{Attempt, AttemptId, Deal, History, Variant, Win};
 use solgame_app::resume::{Action as SavedAction, Checkpoint, Profile, MAX_ACTIONS};
 use solgame_core::{Destination, DrawProfile, Game, Move, Source, Suit};
 use std::collections::VecDeque;
@@ -162,6 +162,16 @@ impl Table {
         let won = self.game.is_won();
         let was_won = std::mem::replace(&mut self.observed_win, won);
         (won && !was_won).then(|| self.attempt.won(self.game.move_count() as u64))
+    }
+
+    /// See `Timeline::attempt_state`.
+    pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {
+        let moves = self.game.move_count();
+        let open = !self.game.is_won() && !self.attempt.has_won() && moves > 0;
+        (
+            self.attempt.id(),
+            open.then(|| self.attempt.progress(moves as u64)),
+        )
     }
 
     pub fn is_finishing(&self) -> bool {

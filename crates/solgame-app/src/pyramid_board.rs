@@ -1,5 +1,5 @@
 //! Pyramid desktop projection and input controller; the core owns legality.
-use crate::history::{History, Win};
+use crate::history::{AttemptId, History, Win};
 use crate::resume::{
     Action as SavedAction, Checkpoint, HistoryProfile, Profile as SavedProfile, Timeline,
 };
@@ -136,6 +136,11 @@ impl PyramidTable {
             ));
         }
         self.timeline.checkpoint(false)
+    }
+
+    pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {
+        self.timeline
+            .attempt_state(self.game.outcome() == Outcome::Won)
     }
 
     pub fn observe_win(&mut self) -> Option<Win> {

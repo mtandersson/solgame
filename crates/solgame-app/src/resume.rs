@@ -39,6 +39,7 @@ pub enum Profile {
     Spiderette,
     FortyThieves,
     CopperGate,
+    HarborLights,
     HighMeadow,
     TidalRing,
     PaintedSteps,
@@ -83,6 +84,7 @@ impl Profile {
             Self::Spiderette => 16,
             Self::FortyThieves => 17,
             Self::CopperGate => 18,
+            Self::HarborLights => 25,
             Self::HighMeadow => 24,
             Self::TidalRing => 23,
             Self::PaintedSteps => 22,
@@ -113,6 +115,7 @@ impl Profile {
             16 => Ok(Self::Spiderette),
             17 => Ok(Self::FortyThieves),
             18 => Ok(Self::CopperGate),
+            25 => Ok(Self::HarborLights),
             24 => Ok(Self::HighMeadow),
             23 => Ok(Self::TidalRing),
             22 => Ok(Self::PaintedSteps),
@@ -139,6 +142,7 @@ impl Profile {
             Self::Spiderette => solgame_core::engine::spider::SPIDERETTE_SHUFFLE_REVISION,
             Self::FortyThieves => 1,
             Self::CopperGate => 1,
+            Self::HarborLights => 1,
             Self::HighMeadow => 1,
             Self::TidalRing => 1,
             Self::PaintedSteps => 1,
@@ -384,6 +388,7 @@ impl Checkpoint {
             | Profile::PaintedSteps
             | Profile::TidalRing
             | Profile::HighMeadow
+            | Profile::HarborLights
             | Profile::CopperGate => {
                 return Err(io::Error::other(
                     "This game requires the generic save format",

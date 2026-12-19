@@ -270,6 +270,11 @@ Build eight suited foundations from Ace up to King.
 Build up regardless of suit. Move single cards. Any card can lead into a space. Draw 1 at a time from 59 cards. One redeal.
 Build eight suited foundations from King down to Ace.
 
+### Harbor Lights
+
+Build up or down in suit. Move ordered runs. Any card can lead into a space. Draw 2 at a time from 64 cards. Two redeals.
+Build eight suited foundations from Ace up to King.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

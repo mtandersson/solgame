@@ -467,7 +467,7 @@ fn rank_label(rank: u8) -> &'static str {
 }
 
 fn band_metrics(height: f32, large: bool) -> (f32, f32, f32) {
-    let font = (height * if large { 0.96 } else { 0.87 }).floor();
+    let font = (height * if large { 0.96 } else { 0.87 }).round();
     let baseline = height * 0.81;
     let pip_radius = height * 0.26;
     (font, baseline, pip_radius)
@@ -735,16 +735,29 @@ mod tests {
     use super::*;
     #[test]
     fn condensed_indices_fit_exposed_bands_at_nominal_and_narrow_scales() {
-        for count in [7, 13] {
-            let band = (175_f32 / (count - 1) as f32).min(25.);
-            for scale in [1., 0.72] {
+        use solgame_app::board::{BoardLayout, TableauView};
+        struct Stack(usize, usize);
+        impl TableauView for Stack {
+            fn column_count(&self) -> usize {
+                1
+            }
+            fn face_up(&self, _: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
+                (0..self.0 + self.1).map(|i| i >= self.0)
+            }
+        }
+        let board = BoardLayout::KLONDIKE;
+        for stack in [Stack(0, 7), Stack(0, 13), Stack(6, 13)] {
+            let cards = board.column(&stack, 0);
+            let band = cards[stack.0 + 1].y - cards[stack.0].y;
+            for scale in [0.72, 0.8, 800. / 685., 1080. / 685.] {
                 for large in [false, true] {
                     let (font, baseline, radius) = band_metrics(band, large);
                     assert!(font * scale >= 8.);
+                    assert!(radius * 2. * scale >= 5.);
                     assert!(baseline < band);
                     let center = 0.54 * band;
                     assert!(center - radius > 0. && center + radius < band);
-                    assert!(6. + font * 2. + radius * 2. + 3. < 117.);
+                    assert!(6. + font * 2. + radius * 2. + 3. < board.card_width);
                 }
             }
         }

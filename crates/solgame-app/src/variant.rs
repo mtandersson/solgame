@@ -35,9 +35,10 @@ pub enum Variant {
     EightOff,
     Seahaven,
     Spiderette,
+    FortyThieves,
 }
 
-pub const VARIANTS: [Variant; 17] = [
+pub const VARIANTS: [Variant; 18] = [
     Variant::DrawOne,
     Variant::DrawThree,
     Variant::FreeCell,
@@ -55,6 +56,7 @@ pub const VARIANTS: [Variant; 17] = [
     Variant::EightOff,
     Variant::Seahaven,
     Variant::Spiderette,
+    Variant::FortyThieves,
 ];
 
 impl Variant {
@@ -77,6 +79,7 @@ impl Variant {
             Self::EightOff => EIGHT_OFF,
             Self::Seahaven => SEAHAVEN,
             Self::Spiderette => SPIDERETTE,
+            Self::FortyThieves => solgame_core::engine::forty_thieves::FORTY_THIEVES,
         }
     }
 
@@ -117,6 +120,7 @@ impl Variant {
             Self::EightOff => "eight-off",
             Self::Seahaven => "seahaven-towers",
             Self::Spiderette => "spiderette",
+            Self::FortyThieves => "forty-thieves",
             Self::Pyramid => "pyramid",
             Self::Golf => "golf",
         }
@@ -139,6 +143,7 @@ impl Variant {
             Self::EightOff => Some(Profile::EightOff),
             Self::Seahaven => Some(Profile::Seahaven),
             Self::Spiderette => Some(Profile::Spiderette),
+            Self::FortyThieves => Some(Profile::FortyThieves),
             Self::Pyramid => Some(Profile::PyramidSinglePass),
             Self::Golf => Some(Profile::GolfNonWrapping),
         }
@@ -164,6 +169,7 @@ impl Variant {
             Self::EightOff => Native::EightOff,
             Self::Seahaven => Native::Seahaven,
             Self::Spiderette => Native::Spiderette,
+            Self::FortyThieves => Native::FortyThieves,
         }
     }
 
@@ -232,6 +238,7 @@ mod tests {
             ("eight-off", "Eight Off", Navigation::Piles),
             ("seahaven-towers", "Seahaven Towers", Navigation::Piles),
             ("spiderette", "Spiderette", Navigation::Piles),
+            ("forty-thieves", "Forty Thieves", Navigation::Piles),
         ];
         assert_eq!(
             VARIANTS.map(|v| (v.registry_key(), v.title(), v.navigation())),
@@ -261,6 +268,7 @@ mod tests {
                 "eight-off",
                 "seahaven-towers",
                 "spiderette",
+                "forty-thieves",
             ]
         );
         assert_eq!(
@@ -283,6 +291,7 @@ mod tests {
                 Some(Profile::EightOff),
                 Some(Profile::Seahaven),
                 Some(Profile::Spiderette),
+                Some(Profile::FortyThieves),
             ]
         );
         for draw in [DrawProfile::One, DrawProfile::Three] {

@@ -883,6 +883,7 @@ mod tests {
             (Variant::EightOff, "four of eight reserve"),
             (Variant::Seahaven, "first two of four reserve"),
             (Variant::Spiderette, "final three cards"),
+            (Variant::FortyThieves, "four face-up cards"),
         ];
         assert_eq!(cases.map(|(variant, _)| variant), VARIANTS);
         for (variant, distinctive) in cases {
@@ -1057,6 +1058,9 @@ mod tests {
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::Spiderette));
+        catalog.step(true);
+        assert!(catalog.start().is_none());
+        assert_eq!(catalog.start(), Some(Variant::FortyThieves));
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::DrawOne));

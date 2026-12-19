@@ -204,6 +204,15 @@ impl GenericTable {
         (won && !was_won).then(|| self.attempt.won(self.game.move_count() as u64))
     }
 
+    pub fn set_clock_paused(&mut self, pause: bool) {
+        self.attempt
+            .set_clock_paused(pause || self.game.move_count() == 0);
+    }
+
+    pub fn progress(&self) -> Win {
+        self.attempt.progress(self.game.move_count() as u64)
+    }
+
     pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {
         let moves = self.game.move_count();
         let open = !self.game.is_won() && !self.attempt.has_won() && moves > 0;
@@ -631,6 +640,52 @@ mod tests {
             table.tick_finish();
         }
         assert!(table.game.is_won());
+    }
+
+    #[test]
+    fn forty_thieves_selects_duplicate_aces_by_zone_and_roundtrips_history() -> io::Result<()> {
+        let mut table = GenericTable::new("forty-thieves", 33)?;
+        let columns = table.game.spec().zones_of(ZoneRole::Tableau);
+        let foundations = table.game.spec().zones_of(ZoneRole::Foundation);
+        let first = *table.game.zone(columns[0]).last().unwrap();
+        let other = *table.game.zone(columns[6]).last().unwrap();
+        assert_eq!(first.card, other.card);
+        assert_ne!(first.instance, other.instance);
+        table.change_pile(10);
+        assert_eq!(table.focus.zone, columns[0]);
+        table.activate(table.focus);
+        assert_eq!(table.selected, Some(table.focus));
+        table.change_pile(-8);
+        table.activate(table.focus);
+        assert_eq!(table.game.zone(foundations[0]), &[first]);
+        let second = Spot {
+            zone: columns[6],
+            index: 3,
+        };
+        table.activate(second);
+        table.activate(Spot {
+            zone: foundations[7],
+            index: 0,
+        });
+        assert_eq!(table.game.zone(foundations[7]), &[other]);
+        table.undo();
+        assert!(table.game.zone(foundations[7]).is_empty());
+        table.redo();
+        assert_eq!(table.game.zone(foundations[7]), &[other]);
+        table.draw();
+        assert_eq!(table.game.move_count(), 3);
+        assert_eq!(table.observe_win(), None);
+        let save = table.save()?;
+        let temp =
+            std::env::temp_dir().join(format!("solgame-forty-generic-{}", std::process::id()));
+        let mut restored = GenericTable::from_save(save.clone(), &History::new(temp))?;
+        assert_eq!(restored.game.view(), table.game.view());
+        assert_eq!(restored.variant(), Variant::FortyThieves);
+        assert_eq!(restored.save()?.attempt, save.attempt);
+        restored.undo();
+        assert_eq!(restored.game.move_count(), 2);
+        assert_eq!(restored.observe_win(), None);
+        Ok(())
     }
 
     #[test]

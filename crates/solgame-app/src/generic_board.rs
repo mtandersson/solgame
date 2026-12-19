@@ -46,6 +46,7 @@ impl GenericBoard {
     pub fn new(game: &RuleGame, layout: BoardLayout) -> Self {
         let spec = game.spec();
         let tableau = spec.zones_of(ZoneRole::Tableau);
+        let foundations = spec.zones_of(ZoneRole::Foundation);
         let cells = spec.zones_of(ZoneRole::Cell);
         let zones = spec
             .zones
@@ -56,7 +57,12 @@ impl GenericBoard {
                 match z.role {
                     ZoneRole::Stock => Some(Zone::Stock),
                     ZoneRole::Waste => Some(Zone::Waste),
-                    ZoneRole::Foundation => z.fixed_suit.map(Zone::Foundation),
+                    ZoneRole::Foundation => z.fixed_suit.map(Zone::Foundation).or_else(|| {
+                        foundations
+                            .iter()
+                            .position(|&slot| slot == id)
+                            .map(Zone::FoundationPile)
+                    }),
                     ZoneRole::Tableau => tableau.iter().position(|&t| t == id).map(Zone::Column),
                     ZoneRole::Cell => cells.iter().position(|&c| c == id).map(Zone::Cell),
                     _ => None,
@@ -135,6 +141,26 @@ mod tests {
 
     fn assert_rect(a: Rect, b: Rect) {
         assert_eq!((a.x, a.y, a.w, a.h), (b.x, b.y, b.w, b.h));
+    }
+
+    #[test]
+    fn forty_thieves_has_twenty_independently_addressable_slots() {
+        let game = generic("forty-thieves", 33);
+        let board = GenericBoard::new(&game, BoardLayout::FORTY_THIEVES);
+        let cols = game.spec().zones_of(ZoneRole::Tableau);
+        for n in 0..game.spec().zones.len() {
+            let zone = ZoneId(n as u16);
+            let area = board.slot(zone).expect("all 20 piles fit");
+            let point = vec2(area.x + area.w * 0.5, area.y + 2.);
+            assert_eq!(board.hit(&game, point).unwrap().zone, zone);
+            if cols.contains(&zone) {
+                let top = board.card_rects(&game, zone)[3];
+                let hit = board
+                    .hit(&game, vec2(top.x + top.w * 0.5, top.y + 2.))
+                    .unwrap();
+                assert_eq!(hit, Hit { zone, index: 3 });
+            }
+        }
     }
 
     #[test]

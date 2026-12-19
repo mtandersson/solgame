@@ -89,6 +89,7 @@ pub enum Variant {
     EightOff,
     Seahaven,
     Spiderette,
+    FortyThieves,
 }
 
 impl Variant {
@@ -102,6 +103,7 @@ impl Variant {
             },
         };
         Some(match id {
+            solgame_core::engine::forty_thieves::FORTY_THIEVES => Self::FortyThieves,
             KLONDIKE_DRAW1 => Self::KlondikeDrawOne,
             KLONDIKE_DRAW3 => Self::KlondikeDrawThree,
             THOUGHTFUL => Self::Thoughtful,
@@ -118,7 +120,7 @@ impl Variant {
         })
     }
 
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
@@ -136,6 +138,7 @@ impl Variant {
         Self::EightOff,
         Self::Seahaven,
         Self::Spiderette,
+        Self::FortyThieves,
     ];
 
     pub const fn title(self) -> &'static str {
@@ -155,6 +158,7 @@ impl Variant {
             Self::EightOff => "Eight Off",
             Self::Seahaven => "Seahaven Towers",
             Self::Spiderette => "Spiderette",
+            Self::FortyThieves => "Forty Thieves",
             Self::PyramidSinglePass => "Pyramid",
             Self::GolfNonWrapping => "Golf",
         }
@@ -639,6 +643,7 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::EightOff => "eight-off",
         Variant::Seahaven => "seahaven-towers",
         Variant::Spiderette => "spiderette",
+        Variant::FortyThieves => "forty-thieves",
         Variant::PyramidSinglePass => "pyramid-1",
         Variant::GolfNonWrapping => "golf-1",
     };
@@ -682,6 +687,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("eight-off") => Variant::EightOff,
         Some("seahaven-towers") => Variant::Seahaven,
         Some("spiderette") => Variant::Spiderette,
+        Some("forty-thieves") => Variant::FortyThieves,
         Some("pyramid-1") => Variant::PyramidSinglePass,
         Some("golf-1") => Variant::GolfNonWrapping,
         _ => return Err(bad_record()),

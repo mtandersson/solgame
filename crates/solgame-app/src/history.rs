@@ -9,6 +9,8 @@ use std::{
 };
 
 const MAX_RECORD_BYTES: u64 = 256;
+const MAX_DIRECTORY_ENTRIES: usize = 10_000;
+pub const RECENT_LIMIT: usize = 8;
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -28,6 +30,16 @@ impl AttemptId {
             process: std::process::id(),
             serial: SEQUENCE.fetch_add(1, Ordering::Relaxed),
         }
+    }
+
+    fn parse_key(key: &str) -> Option<Self> {
+        let mut parts = key.split('-');
+        let id = Self {
+            nanos: u128::from_str_radix(parts.next()?, 16).ok()?,
+            process: u32::from_str_radix(parts.next()?, 16).ok()?,
+            serial: u64::from_str_radix(parts.next()?, 16).ok()?,
+        };
+        (id.key() == key).then_some(id)
     }
 
     fn key(self) -> String {
@@ -138,6 +150,33 @@ impl History {
             return Err(bad_record());
         }
         decode(id, &bytes).map(Some)
+    }
+
+    /// Newest native wins first. Fail rather than report a misleading partial
+    /// order if an unusually large directory exceeds the scan budget.
+    pub fn recent(&self) -> io::Result<Vec<Win>> {
+        let iter = match fs::read_dir(&self.dir) {
+            Ok(iter) => iter,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(error),
+        };
+        let mut ids = Vec::new();
+        for (index, entry) in iter.enumerate() {
+            if index >= MAX_DIRECTORY_ENTRIES {
+                return Err(io::Error::other("History exceeds the directory scan limit"));
+            }
+            if let Some(id) = entry?.file_name().to_str().and_then(AttemptId::parse_key) {
+                ids.push(id);
+            }
+        }
+        ids.sort_unstable_by_key(|id| std::cmp::Reverse((id.nanos, id.process, id.serial)));
+        let mut wins = Vec::new();
+        for id in ids.into_iter().take(RECENT_LIMIT) {
+            if let Some(win) = self.get(id)? {
+                wins.push(win);
+            }
+        }
+        Ok(wins)
     }
 
     /// True for a newly persisted win; false for an identical record already
@@ -263,6 +302,7 @@ mod tests {
         let other = Attempt::start(deal()).won(120);
         assert_ne!(other.attempt, win.attempt);
         assert!(history.record(other)?);
+        assert_eq!(history.recent()?, vec![other, win]);
         assert_eq!(fs::read_dir(&path)?.count(), 2);
         fs::remove_file(path.join(other.attempt.key()))?;
         fs::remove_file(path.join(win.attempt.key()))?;

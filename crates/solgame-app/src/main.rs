@@ -9,6 +9,7 @@ use art::{
     card_back_themed, centered, face_themed, frame, pip, plate, rgb, words, BackTheme, FaceTheme,
 };
 use macroquad::prelude::*;
+use solgame_app::history::{History, Variant, Win};
 use solgame_core::{Game, Suit};
 use table::{Spot, Table};
 use victory::Victory;
@@ -297,8 +298,73 @@ fn render(
         table.message
     };
     words(msg, 30., 651., 21., rgb(0xf0cd91));
-    words("Tab / arrows: navigate    Enter: select/move    D: draw    Q: to foundation    F7: autoplay    F8: finish    U: undo    Esc: stop",30.,674.,17.,rgb(0xc3d4c2));
+    words("Tab / arrows: navigate    Enter: select/move    D: draw    Q: to foundation    F7: autoplay    F8: finish    U: undo    F5: history    Esc: stop",30.,674.,17.,rgb(0xc3d4c2));
 }
+fn render_history(recent: &Result<Vec<Win>, String>) {
+    draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
+    plate(Rect::new(152., 94., 696., 492.), 12., rgb(0x15382f));
+    words("Recent wins", 183., 148., 36., rgb(0xf0cd91));
+    words("Local history only", 184., 178., 18., rgb(0xc3d4c2));
+    match recent {
+        Ok(wins) if wins.is_empty() => {
+            words(
+                "No finished wins recorded yet.",
+                184.,
+                240.,
+                24.,
+                rgb(0xfbf5e4),
+            );
+        }
+        Ok(wins) => {
+            words("Game", 184., 220., 20., rgb(0xf0cd91));
+            words("Deal", 370., 220., 20., rgb(0xf0cd91));
+            words("Time", 663., 220., 20., rgb(0xf0cd91));
+            words("Moves", 748., 220., 20., rgb(0xf0cd91));
+            for (index, win) in wins.iter().enumerate() {
+                let y = 257. + index as f32 * 33.;
+                let name = match win.deal.variant {
+                    Variant::KlondikeDrawOne => "Klondike · Draw one",
+                    Variant::KlondikeDrawThree => "Klondike · Draw three",
+                };
+                let seconds = win.elapsed_ms / 1000;
+                words(name, 184., y, 18., rgb(0xfbf5e4));
+                words(&win.deal.seed.to_string(), 370., y, 18., rgb(0xfbf5e4));
+                words(
+                    &format!("{}:{:02}", seconds / 60, seconds % 60),
+                    663.,
+                    y,
+                    18.,
+                    rgb(0xfbf5e4),
+                );
+                words(&win.moves.to_string(), 748., y, 18., rgb(0xfbf5e4));
+            }
+        }
+        Err(_) => {
+            words(
+                "Could not read local history. Your deal is unchanged.",
+                184.,
+                240.,
+                21.,
+                rgb(0xfbf5e4),
+            );
+            words(
+                "Check accessibility of the Solgame data directory.",
+                184.,
+                270.,
+                18.,
+                rgb(0xc3d4c2),
+            );
+        }
+    }
+    words(
+        "F5 or Esc: return to the deal",
+        184.,
+        552.,
+        20.,
+        rgb(0xc3d4c2),
+    );
+}
+
 fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) {
     if action == Action::Finish {
         *confirm = None;
@@ -410,6 +476,9 @@ async fn main() {
     let reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
     let mut victory = Victory::default();
     let mut keys = false;
+    let history = History::for_user();
+    let mut recent = None;
+    let mut history_save_failed = false;
     let mut look = Appearance::load();
     let mut confirm = None;
     let mut next_auto = 0.;
@@ -423,6 +492,36 @@ async fn main() {
         )));
         let (mx, my) = mouse_position();
         let mouse = vec2(mx, my) / scale - off;
+        let history_key = is_key_pressed(KeyCode::F5);
+        if recent.is_some() {
+            if history_key || is_key_pressed(KeyCode::Escape) {
+                recent = None;
+                next_auto = get_time() + 0.22;
+            } else {
+                victory.update(table.game.is_won(), reduced_motion, false, get_frame_time());
+                render(&table, keys, confirm, mouse, look, &victory);
+                if let Some(recent) = &recent {
+                    render_history(recent);
+                }
+            }
+            next_frame().await;
+            continue;
+        }
+        if history_key && !is_key_pressed(KeyCode::Escape) {
+            down = None;
+            let loaded = history
+                .as_ref()
+                .map_err(ToString::to_string)
+                .and_then(|store| store.recent().map_err(|error| error.to_string()));
+            if let Err(error) = &loaded {
+                eprintln!("Could not read local game history: {error}");
+            }
+            render(&table, keys, confirm, mouse, look, &victory);
+            render_history(&loaded);
+            recent = Some(loaded);
+            next_frame().await;
+            continue;
+        }
         for (index, key) in [KeyCode::F2, KeyCode::F3, KeyCode::F4]
             .into_iter()
             .enumerate()
@@ -530,8 +629,28 @@ async fn main() {
             }
             next_auto = now + 0.22;
         }
+        if let Some(win) = table.observe_win() {
+            let saved = history
+                .as_ref()
+                .map_err(ToString::to_string)
+                .and_then(|store| store.record(win).map_err(|error| error.to_string()));
+            history_save_failed = saved.is_err();
+            if let Err(error) = saved {
+                eprintln!("Could not save local game history: {error}");
+            }
+        }
         victory.update(table.game.is_won(), reduced_motion, skip, get_frame_time());
         render(&table, keys, confirm, mouse, look, &victory);
+        if history_save_failed && table.game.is_won() && confirm.is_none() && !victory.active() {
+            draw_rectangle(0., 626., W, 39., rgb(0x15382f));
+            words(
+                "You won! Could not save local history. Your deal is unchanged.",
+                30.,
+                651.,
+                21.,
+                rgb(0xf0cd91),
+            );
+        }
         next_frame().await;
     }
 }

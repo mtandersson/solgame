@@ -89,11 +89,13 @@ fn empty(r: Rect, caption: Option<&str>) {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Action {
     Auto,
+    Finish,
     Undo,
     Restart,
     New,
 }
-const BTNS: [(Action, &str, f32, f32); 4] = [
+const BTNS: [(Action, &str, f32, f32); 5] = [
+    (Action::Finish, "Finish (F8)", 324., 129.),
     (Action::Auto, "Auto: off (F7)", 463., 152.),
     (Action::Undo, "Undo (U)", 625., 103.),
     (Action::Restart, "Replay (R)", 737., 105.),
@@ -134,6 +136,8 @@ fn render(table: &Table, keys: bool, confirm: Option<Action>, mouse: Vec2) {
                 "Confirm?"
             } else if a == Action::Auto && table.autoplay {
                 "Auto: on (F7)"
+            } else if a == Action::Finish && table.is_finishing() {
+                "Stop (F8)"
             } else {
                 label
             },
@@ -211,17 +215,30 @@ fn render(table: &Table, keys: bool, confirm: Option<Action>, mouse: Vec2) {
         }
     }
     draw_rectangle(0., 626., W, H - 626., rgb(0x15382f));
+    let progress;
     let msg = if confirm.is_some() {
         "Press the same command again to replace this deal, or Esc to keep playing."
     } else if table.game.is_won() {
         "You won! Start a new deal, replay this one, or undo."
+    } else if table.is_finishing() {
+        progress = format!(
+            "Finishing: {} left. Esc or click to stop.",
+            table.finish_remaining()
+        );
+        &progress
     } else {
         table.message
     };
     words(msg, 30., 651., 21., rgb(0xf0cd91));
-    words("Tab / arrows: navigate    Enter: select/move    D: draw    Q: to foundation    F7: autoplay    U: undo    Esc: stop",30.,674.,17.,rgb(0xc3d4c2));
+    words("Tab / arrows: navigate    Enter: select/move    D: draw    Q: to foundation    F7: autoplay    F8: finish    U: undo    Esc: stop",30.,674.,17.,rgb(0xc3d4c2));
 }
 fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) {
+    if action == Action::Finish {
+        *confirm = None;
+        table.toggle_finish();
+        return;
+    }
+    table.stop_finish();
     if action == Action::Auto {
         *confirm = None;
         table.toggle_autoplay();
@@ -247,7 +264,9 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) {
 /// At most one game action per keyboard frame, including simultaneous presses.
 fn play_keys(table: &mut Table, pressed: impl Fn(KeyCode) -> bool, shift: bool) -> bool {
     use KeyCode::*;
-    if pressed(F7) {
+    if pressed(F8) {
+        table.toggle_finish();
+    } else if pressed(F7) {
         table.toggle_autoplay();
     } else if pressed(Q) {
         table.quick_move();
@@ -371,6 +390,7 @@ async fn main() {
                 command(&mut table, *a, &mut confirm);
                 down = None;
             } else if confirm.is_none() {
+                table.stop_finish();
                 down = hit(&table, mouse).map(|s| (s, mouse));
             }
         }
@@ -399,8 +419,12 @@ async fn main() {
             || confirm.is_some()
         {
             next_auto = now + 0.22;
-        } else if table.autoplay && now >= next_auto {
-            table.tick_autoplay();
+        } else if now >= next_auto && (table.is_finishing() || table.autoplay) {
+            if table.is_finishing() {
+                table.tick_finish();
+            } else {
+                table.tick_autoplay();
+            }
             next_auto = now + 0.22;
         }
         render(&table, keys, confirm, mouse);

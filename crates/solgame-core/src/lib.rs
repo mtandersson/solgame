@@ -5,6 +5,8 @@
 //! drawing the first card. Redeals are unlimited. Reveals are automatic and
 //! undo together with the move that caused them.
 
+mod finish;
+
 use std::{array, fmt};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

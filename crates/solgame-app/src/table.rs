@@ -1,5 +1,6 @@
 //! Input translation only. Legality, dealing and undo belong to the rules engine.
 use solgame_core::{Destination, Game, Move, Source, Suit};
+use std::collections::VecDeque;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Spot {
@@ -61,6 +62,7 @@ impl Spot {
 pub struct Table {
     pub game: Game,
     pub autoplay: bool,
+    finish: VecDeque<Move>,
     pub focus: Spot,
     pub selected: Option<Spot>,
     pub message: &'static str,
@@ -71,9 +73,49 @@ impl Table {
         Self {
             game: Game::new(seed),
             autoplay: false,
+            finish: VecDeque::new(),
             focus: Spot::Stock,
             selected: None,
             message: "Ready to play.",
+        }
+    }
+
+    pub fn is_finishing(&self) -> bool {
+        self.finish_remaining() != 0
+    }
+
+    pub fn finish_remaining(&self) -> usize {
+        self.finish.len()
+    }
+
+    pub fn stop_finish(&mut self) {
+        if self.is_finishing() {
+            self.finish.clear();
+            self.message = "Finish stopped.";
+        }
+    }
+
+    pub fn toggle_finish(&mut self) {
+        if self.is_finishing() {
+            self.stop_finish();
+        } else if let Some(plan) = self.game.finish_plan() {
+            self.finish = plan.into();
+            self.autoplay = false;
+            self.selected = None;
+            self.message = "Finishing. Press Esc or click to stop.";
+        } else {
+            self.message = "No complete finish available.";
+        }
+    }
+
+    pub fn tick_finish(&mut self) {
+        if let Some(mv) = self.finish.pop_front() {
+            if self.game.apply(mv).is_ok() {
+                self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
+            } else {
+                self.finish.clear();
+                self.message = "Finish stopped: the board has changed.";
+            }
         }
     }
 
@@ -96,6 +138,7 @@ impl Table {
     }
 
     pub fn toggle_autoplay(&mut self) {
+        self.stop_finish();
         self.autoplay = !self.autoplay;
         self.selected = None;
         self.message = if self.autoplay {
@@ -106,7 +149,7 @@ impl Table {
     }
 
     pub fn tick_autoplay(&mut self) {
-        if !self.autoplay || self.selected.is_some() {
+        if self.is_finishing() || !self.autoplay || self.selected.is_some() {
             return;
         }
         if let Some(mv) = self.game.safe_foundation_move() {
@@ -118,6 +161,7 @@ impl Table {
     }
 
     pub fn quick_move(&mut self) {
+        self.stop_finish();
         let spot = self.selected.unwrap_or(self.focus);
         if let Some(mv) = spot
             .source(&self.game)
@@ -132,11 +176,13 @@ impl Table {
     }
 
     pub fn cancel(&mut self) {
+        self.stop_finish();
         self.selected = None;
         self.message = "Selection cleared.";
     }
 
     pub fn draw(&mut self) {
+        self.stop_finish();
         self.selected = None;
         self.message = if self.game.apply(Move::Draw).is_ok() {
             "Stock played."
@@ -146,6 +192,7 @@ impl Table {
     }
 
     pub fn undo(&mut self) {
+        self.stop_finish();
         self.autoplay = false;
         self.selected = None;
         self.message = if self.game.undo() {
@@ -157,6 +204,7 @@ impl Table {
     }
 
     pub fn activate(&mut self, spot: Spot) {
+        self.stop_finish();
         self.focus = spot;
         if spot == Spot::Stock {
             self.draw();
@@ -263,13 +311,15 @@ mod tests {
         panic!("no move on any test deal");
     }
 
-    #[test]
-    fn complete_known_deal_via_keyboard_controls() {
+    fn replay_known_deal(stop_when_finishable: bool) -> Table {
         let mut table = Table::new(5);
         // Replay the shared winning deal using only actions exposed in the keyboard UI.
         for token in
             include_str!("../../solgame-core/tests/fixtures/seed-5.replay").split_whitespace()
         {
+            if stop_when_finishable && table.game.finish_plan().is_some_and(|p| p.len() >= 2) {
+                return table;
+            }
             if token == "D" {
                 table.draw();
                 continue;
@@ -308,6 +358,41 @@ mod tests {
             }
             table.activate(table.focus);
             assert_eq!(table.selected, None, "transfer rejected at {token}");
+        }
+        assert!(!stop_when_finishable, "no finishable position found");
+        table
+    }
+
+    #[test]
+    fn complete_known_deal_via_keyboard_controls() {
+        assert!(replay_known_deal(false).game.is_won());
+    }
+
+    #[test]
+    fn finish_is_explicit_steps_once_and_stays_stopped_after_manual_input() {
+        let mut table = replay_known_deal(true);
+        let before = table.game.clone();
+        let moves = before.move_count();
+        table.tick_finish();
+        assert_eq!(table.game, before);
+        table.toggle_autoplay();
+        table.toggle_finish();
+        assert!(!table.autoplay);
+        assert!(table.is_finishing());
+        assert_eq!(table.game, before);
+        table.tick_finish();
+        assert_eq!(table.game.move_count(), moves + 1);
+        table.cancel();
+        table.tick_finish();
+        assert_eq!(table.game.move_count(), moves + 1);
+        table.toggle_finish();
+        table.undo();
+        table.tick_finish();
+        assert!(!table.is_finishing());
+        assert_eq!(table.game, before);
+        table.toggle_finish();
+        while table.is_finishing() {
+            table.tick_finish();
         }
         assert!(table.game.is_won());
     }

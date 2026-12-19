@@ -195,6 +195,30 @@ fn silk_road_opening_and_replay() {
     assert_full_deck(&game);
 }
 
+fn check_refill(id: &str) {
+    let mut game = registry::lookup_str(id).unwrap().start(33).unwrap();
+    game.apply(Action::Draw).unwrap();
+    let before = game.clone();
+    let from = game
+        .spec()
+        .zones_of(ZoneRole::Tableau)
+        .into_iter()
+        .find(|&col| game.zone(col).len() == 1)
+        .unwrap();
+    let to = game.spec().first_of(ZoneRole::Cell).unwrap();
+    let waste = game.spec().first_of(ZoneRole::Waste).unwrap();
+    let top = *game.zone(waste).last().unwrap();
+    let action = Action::Move { from, to, count: 1 };
+    game.apply(action).unwrap();
+    assert_eq!(game.zone(from), &[top]);
+    assert!(game.undo());
+    assert_eq!(game.view(), before.view());
+    assert!(game.redo());
+    let mut save = SaveGame::new(game.deal_id());
+    save.actions = vec![Action::Draw, action];
+    assert_eq!(save.replay().unwrap(), game);
+}
+
 fn check_cells(id: &str, count: usize) {
     let mut game = registry::lookup_str(id).unwrap().start(33).unwrap();
     let cells = game.spec().zones_of(ZoneRole::Cell);
@@ -630,5 +654,19 @@ fn autumn_loop_opening_and_replay() {
         10,
         0,
         |a, b| a.rank.value() % 13 + 1 == b.rank.value() && a.suit.is_red() != b.suit.is_red(),
+    );
+}
+
+#[test]
+fn spring_well_opening_and_replay() {
+    check_refill("spring-well");
+    check_cells("spring-well", 2);
+    check_table(
+        "spring-well",
+        [1, 2, 3, 4, 4, 3, 2, 1, 2, 3],
+        1,
+        1,
+        1,
+        |a, b| a.rank.value() + 1 == b.rank.value() && a.suit.is_red() != b.suit.is_red(),
     );
 }

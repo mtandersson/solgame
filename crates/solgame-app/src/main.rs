@@ -1515,6 +1515,28 @@ fn hint_rects(
     }
 }
 
+fn foundation_label(active: &GenericTable) -> &'static str {
+    use solgame_core::{engine::EmptyAccepts, Rank};
+    if active
+        .game
+        .spec()
+        .rules
+        .iter()
+        .any(|rule| rule.to == ZoneRole::Foundation && rule.empty == EmptyAccepts::Rank(Rank::King))
+    {
+        "K"
+    } else {
+        "A"
+    }
+}
+
+#[test]
+fn empty_foundations_show_the_required_base() {
+    for (id, label) in [("moon-ladder", "K"), ("copper-gate", "A")] {
+        assert_eq!(foundation_label(&GenericTable::new(id, 33).unwrap()), label);
+    }
+}
+
 fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, look: Appearance) {
     shell(look, active.variant().title());
     toolbar(
@@ -1552,7 +1574,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
             empty(
                 slot,
                 Some(match role {
-                    ZoneRole::Foundation => "A",
+                    ZoneRole::Foundation => foundation_label(active),
                     ZoneRole::Stock => "Stock",
                     ZoneRole::Waste => "Waste",
                     _ => "",

@@ -54,7 +54,7 @@ impl Variant {
                 ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
             ],
             Some(Profile::Whitehead) => &[
-                ("D", "Draw from the stock; no redeal"),
+                ("D", "Draw one card from the stock; no redeal"),
                 FOUNDATION_SHORTCUT,
                 ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
             ],
@@ -62,11 +62,11 @@ impl Variant {
                 FOUNDATION_SHORTCUT,
                 ("F7", "Toggle safe autoplay; other input stops it"),
             ],
-            Some(Profile::PyramidSinglePass) => &[("D", "Draw from the stock; no redeal")],
+            Some(Profile::PyramidSinglePass) => &[("D", "Draw one card from the stock; no redeal")],
             Some(
                 Profile::SpiderOne | Profile::SpiderTwo | Profile::SpiderFour | Profile::Spiderette,
             ) => &[("Enter on stock", "Deal a row when allowed")],
-            Some(Profile::GolfNonWrapping) => &[("D", "Draw from the stock; no redeal")],
+            Some(Profile::GolfNonWrapping) => &[("D", "Draw one card from the stock; no redeal")],
             None => &[("Enter on stock", "Deal a row when allowed")],
         }
     }

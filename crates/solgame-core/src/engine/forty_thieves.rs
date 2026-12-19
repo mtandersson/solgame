@@ -432,3 +432,26 @@ pub fn pocket_parade() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const KINGFISHER: &str = "kingfisher";
+pub fn kingfisher() -> Arc<GameSpec> {
+    build_table(
+        KINGFISHER,
+        "Kingfisher",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            cells: 1,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [4, 3, 2, 1, 2, 2, 1, 2, 3, 4],
+            visible: 1,
+            draw: 1,
+            redeals: 1,
+            reverse: true,
+        },
+    )
+}

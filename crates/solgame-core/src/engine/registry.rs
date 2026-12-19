@@ -5,10 +5,10 @@ use std::sync::{Arc, LazyLock};
 
 use super::{
     forty_thieves::{
-        copper_gate, forty_thieves, harbor_lights, high_meadow, mirror_hall, moon_ladder,
-        painted_steps, pocket_parade, silk_road, snow_bridge, switchback, tidal_ring, COPPER_GATE,
-        FORTY_THIEVES, HARBOR_LIGHTS, HIGH_MEADOW, MIRROR_HALL, MOON_LADDER, PAINTED_STEPS,
-        POCKET_PARADE, SILK_ROAD, SNOW_BRIDGE, SWITCHBACK, TIDAL_RING,
+        copper_gate, forty_thieves, harbor_lights, high_meadow, kingfisher, mirror_hall,
+        moon_ladder, painted_steps, pocket_parade, silk_road, snow_bridge, switchback, tidal_ring,
+        COPPER_GATE, FORTY_THIEVES, HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER, MIRROR_HALL,
+        MOON_LADDER, PAINTED_STEPS, POCKET_PARADE, SILK_ROAD, SNOW_BRIDGE, SWITCHBACK, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -105,7 +105,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 30] = [
+const DEFINITIONS: [Definition; 31] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -576,6 +576,30 @@ const DEFINITIONS: [Definition; 30] = [
         },
     },
     Definition {
+        id: KINGFISHER,
+        factory: kingfisher,
+        metadata: Metadata {
+            name: "Kingfisher",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build up in suit. Move ordered runs.",
+                layout: "1 holding cell. Deal across ten columns (4, 3, 2, 1, 2, 2, 1, 2, 3, 4 cards). Expose up to 1 per column.",
+                stock: "Draw 1 at a time from 28 cards. One redeal.",
+                tip: "Keep the lone cell free for a King buried beneath a low card.",
+                objective: "Build four suited foundations from King down to Ace.",
+                moves: &[
+                    "Build up in suit.",
+                    "Move ordered runs. Aces lead into spaces.",
+                    "Park a column or waste card in a free cell. Draw 1 at a time from 28 cards. One redeal.",
+                    "Build foundations by suit from King down to Ace.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "in suit", "runs", "draw 1"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
         id: POCKET_PARADE,
         factory: pocket_parade,
         metadata: Metadata {
@@ -918,6 +942,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "kingfisher",
                 "pocket-parade",
                 "mirror-hall",
                 "snow-bridge",
@@ -977,6 +1002,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            kingfisher(),
             pocket_parade(),
             mirror_hall(),
             snow_bridge(),

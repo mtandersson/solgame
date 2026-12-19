@@ -290,6 +290,11 @@ Build eight suited foundations from King down to Ace.
 Build down in suit. Move single cards. Any card can lead into a space. Draw 1 at a time from 22 cards. No redeals.
 Holding cells: 2. Build four suited foundations from Ace up to King.
 
+### Kingfisher
+
+Build up in suit. Move ordered runs. Aces lead into spaces. Draw 1 at a time from 28 cards. One redeal.
+Holding cells: 1. Build four suited foundations from King down to Ace.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

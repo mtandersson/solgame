@@ -2130,7 +2130,7 @@ impl PreparedCheckpoint {
             solgame_app::resume::Saved::Generic(save)
                 if matches!(
                     save.deal.game.as_str(),
-                    "forty-thieves" | "silk-road" | "copper-gate"
+                    "forty-thieves" | "silk-road" | "switchback" | "copper-gate"
                 ) =>
             {
                 return GenericTable::from_save(save, history)
@@ -2972,6 +2972,7 @@ fn launch_deal(
     match profile {
         CheckpointProfile::FortyThieves
         | CheckpointProfile::SilkRoad
+        | CheckpointProfile::Switchback
         | CheckpointProfile::CopperGate => {
             let id = crate::variant::VARIANTS
                 .into_iter()

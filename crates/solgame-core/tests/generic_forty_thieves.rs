@@ -193,3 +193,56 @@ fn silk_road_opening_and_replay() {
     assert_eq!(save.replay().unwrap(), game);
     assert_full_deck(&game);
 }
+
+fn check_table(
+    id: &str,
+    heights: [usize; 10],
+    visible: usize,
+    draw: usize,
+    passes: usize,
+    accepts: impl Fn(solgame_core::Card, solgame_core::Card) -> bool,
+) {
+    let mut game = registry::lookup_str(id).unwrap().start(33).unwrap();
+    let columns = game.spec().zones_of(ZoneRole::Tableau);
+    for (&from, height) in columns.iter().zip(heights) {
+        let pile = game.zone(from);
+        assert_eq!(pile.len(), height);
+        assert_eq!(
+            pile.iter().filter(|card| card.face_up).count(),
+            height.min(visible)
+        );
+        for &to in &columns {
+            if from == to {
+                continue;
+            }
+            let a = pile.last().unwrap().card;
+            let b = game.zone(to).last().unwrap().card;
+            assert_eq!(
+                game.can_apply(Action::Move { from, to, count: 1 }),
+                accepts(a, b),
+                "{id}: {a:?} onto {b:?}"
+            );
+        }
+    }
+    let stock = 104 - heights.iter().sum::<usize>();
+    let mut save = SaveGame::new(game.deal_id());
+    for _ in 0..(stock.div_ceil(draw) + 1) * passes - 1 {
+        game.apply(Action::Draw).unwrap();
+        save.actions.push(Action::Draw);
+    }
+    assert_eq!(game.apply(Action::Draw), Err(IllegalMove::NoRedeals));
+    assert_full_deck(&game);
+    assert_eq!(save.replay().unwrap(), game);
+}
+
+#[test]
+fn switchback_opening_and_replay() {
+    check_table(
+        "switchback",
+        [2, 3, 4, 5, 6, 6, 5, 4, 3, 2],
+        6,
+        1,
+        1,
+        |a, b| a.rank.value().abs_diff(b.rank.value()) == 1 && a.suit.is_red() != b.suit.is_red(),
+    );
+}

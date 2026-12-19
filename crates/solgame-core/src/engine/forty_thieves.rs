@@ -185,3 +185,25 @@ pub fn silk_road() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const SWITCHBACK: &str = "switchback";
+pub fn switchback() -> Arc<GameSpec> {
+    build_table(
+        SWITCHBACK,
+        "Switchback",
+        TableRules {
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [2, 3, 4, 5, 6, 6, 5, 4, 3, 2],
+            visible: 6,
+            draw: 1,
+            redeals: 0,
+            reverse: false,
+        },
+    )
+}

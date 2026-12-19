@@ -40,7 +40,7 @@ use solgame_core::{DrawProfile, Game, KlondikeLayout, Move, Suit};
 use spider_table::{SpiderTable, Spot as SpiderSpot};
 use table::{Spot, Table};
 use variant::Variant as CatalogVariant;
-use victory::Victory;
+use victory::{FreeVictory, Victory};
 use viewport::Viewport;
 
 const W: f32 = 1000.;
@@ -598,6 +598,15 @@ fn freecell_cell_rank(
     )
 }
 
+fn free_victory_rect(layout: solgame_app::board::BoardLayout, card: &victory::FlyingCard) -> Rect {
+    let mut origin = layout
+        .slot(Zone::Foundation(Suit::ALL[card.foundation]))
+        .expect("FreeCell foundation");
+    origin.x += card.dx * origin.w;
+    origin.y += card.dy * origin.h;
+    origin
+}
+
 fn render_free(
     table: &FreeTable,
     keys: bool,
@@ -605,6 +614,7 @@ fn render_free(
     switching: bool,
     look: Appearance,
     motion: DealMotion,
+    victory: &Victory,
 ) {
     let title = CatalogVariant::from_freecell(table.game.profile()).title();
     shell(look, title);
@@ -637,7 +647,20 @@ fn render_free(
         let r = layout.slot(zone).expect("FreeCell zone");
         let value = match zone {
             Zone::Cell(i) => table.game.cells()[i],
-            Zone::Foundation(suit) => table.game.foundation(suit).last().copied(),
+            Zone::Foundation(suit) => table
+                .game
+                .foundation(suit)
+                .iter()
+                .rev()
+                .nth(
+                    victory.departed(
+                        Suit::ALL
+                            .iter()
+                            .position(|&s| s == suit)
+                            .expect("foundation suit"),
+                    ),
+                )
+                .copied(),
             _ => None,
         };
         let lifted = matches!(zone, Zone::Cell(i) if held::hides(held::Source::Cell(i)));
@@ -697,12 +720,21 @@ fn render_free(
         }
     }
     draw_dealing(look);
+    for card in victory.cards() {
+        let suit = Suit::ALL[card.foundation];
+        let r = free_victory_rect(layout, &card);
+        if let Some(&face) = table.game.foundation(suit).get(usize::from(card.rank - 1)) {
+            face_themed(r, face, look.face);
+        }
+    }
     chrome::message(if switching {
         "Start a new Spider deal? Press F9 again or Esc to cancel."
     } else if confirm.is_some() {
         "Repeat the command to confirm or Esc to cancel."
     } else if motion.active() {
         "Dealing… Click to skip, or use the keyboard to play."
+    } else if victory.active() {
+        "You won! Click or press Esc to skip the celebration."
     } else if table.game.is_won() {
         "You won! Start a new deal, replay, or undo."
     } else {
@@ -712,7 +744,7 @@ fn render_free(
     let board = pile_help::Board::FreeCell(&table.game);
     if board.supported() {
         chrome::note_shown(chrome::Tool::PileHelp);
-        if confirm.is_none() && !switching && !motion.active() {
+        if confirm.is_none() && !switching && !motion.active() && !victory.active() {
             pile_help::show(
                 board,
                 pile_help::Context {
@@ -2308,6 +2340,7 @@ async fn main() {
     let cli_reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
     let mut reduced_motion = cli_reduced_motion;
     let mut victory = Victory::default();
+    let mut free_victory = FreeVictory::default();
     let mut deal_motion = DealMotion::default();
     let mut foundation_motion = FoundationMotion::default();
     let mut deal_pointer = DealPointer::default();
@@ -2372,14 +2405,24 @@ async fn main() {
         set_camera(&viewport.camera());
         let (mx, my) = mouse_position();
         let mouse = viewport.pointer(vec2(mx, my));
+        free_victory.select(free.as_ref().map(|table| table.attempt_state().0));
+        let free_celebrating = free_victory.busy();
+        let victory_busy = victory.active() || free_celebrating;
         let raw_press = is_mouse_button_pressed(MouseButton::Left);
+        if free_celebrating && (raw_press || is_key_pressed(KeyCode::Escape)) {
+            free_victory.dismiss();
+        }
         let raw_hold = is_mouse_button_down(MouseButton::Left);
         let raw_release = is_mouse_button_released(MouseButton::Left);
-        let (left_pressed, left_down, left_released) =
-            deal_pointer.filter_left(deal_motion.active(), raw_press, raw_hold, raw_release);
+        let (left_pressed, left_down, left_released) = deal_pointer.filter_left(
+            deal_motion.active() || free_celebrating,
+            raw_press,
+            raw_hold,
+            raw_release,
+        );
         // The menu bar sits above the game: it consumes its own clicks, and a chosen
         // item acts as a click on the matching toolbar button.
-        let menu = chrome::menu_input(mouse, raw_press);
+        let menu = chrome::menu_input(mouse, raw_press && !free_celebrating);
         let left_pressed = left_pressed && !menu.consumed;
         let (mouse, left_pressed) = match menu.tool {
             Some(chrome::Tool::PileHelp) => {
@@ -2390,7 +2433,7 @@ async fn main() {
                     && confirm.is_none()
                     && !switching
                     && !deal_motion.active()
-                    && !victory.active()
+                    && !victory_busy
                 {
                     pile_help::toggle();
                 }
@@ -2439,7 +2482,7 @@ async fn main() {
                 || pending_checkpoint.is_some()
                 || confirm.is_some()
                 || switching
-                || victory.active(),
+                || victory_busy,
             raw_press
                 || raw_hold
                 || raw_release
@@ -2460,7 +2503,7 @@ async fn main() {
             && pending_checkpoint.is_none()
             && confirm.is_none()
             && !switching
-            && !victory.active()
+            && !victory_busy
             && !other_pointer_input
             && !left_released
             && ((keys_pressed.len() == 1
@@ -2515,7 +2558,7 @@ async fn main() {
             && recent.is_none()
             && confirm.is_none()
             && !switching
-            && !victory.active();
+            && !victory_busy;
         let next_panel =
             appearance_panel::route(panel, help_key, appearance_key, escape, help_can_open);
         if panel.is_some() || next_panel.is_some() {
@@ -2554,7 +2597,15 @@ async fn main() {
                 render_spider(active, keys, confirm, false, look, DealMotion::default());
                 CatalogVariant::from_spider(active.game.profile())
             } else if let Some(active) = &free {
-                render_free(active, keys, confirm, false, look, DealMotion::default());
+                render_free(
+                    active,
+                    keys,
+                    confirm,
+                    false,
+                    look,
+                    DealMotion::default(),
+                    &Victory::default(),
+                );
                 CatalogVariant::from_freecell(active.game.profile())
             } else {
                 render(
@@ -2591,7 +2642,7 @@ async fn main() {
             && !switching
             && recent.is_none()
             && (pending_checkpoint.is_some()
-                || (checkpoint_key.is_some() && confirm.is_none() && !victory.active()))
+                || (checkpoint_key.is_some() && confirm.is_none() && !victory_busy))
         {
             down = None;
             free_down = None;
@@ -2664,7 +2715,15 @@ async fn main() {
             } else if let Some(active) = &spider {
                 render_spider(active, keys, confirm, false, look, DealMotion::default());
             } else if let Some(active) = &free {
-                render_free(active, keys, confirm, false, look, DealMotion::default());
+                render_free(
+                    active,
+                    keys,
+                    confirm,
+                    false,
+                    look,
+                    DealMotion::default(),
+                    &Victory::default(),
+                );
             } else {
                 render(
                     &table,
@@ -2735,7 +2794,15 @@ async fn main() {
             } else if let Some(spider) = &spider {
                 render_spider(spider, keys, confirm, false, look, deal_motion);
             } else if let Some(free) = &free {
-                render_free(free, keys, confirm, false, look, deal_motion);
+                render_free(
+                    free,
+                    keys,
+                    confirm,
+                    false,
+                    look,
+                    deal_motion,
+                    &Victory::default(),
+                );
             } else {
                 render(&table, keys, confirm, mouse, look, &victory, deal_motion);
             }
@@ -2746,6 +2813,7 @@ async fn main() {
             continue;
         }
         if catalog_key
+            && !free_celebrating
             && recent.is_none()
             && pending_checkpoint.is_none()
             && confirm.is_none()
@@ -2763,7 +2831,15 @@ async fn main() {
             } else if let Some(spider) = &spider {
                 render_spider(spider, keys, confirm, false, look, DealMotion::default());
             } else if let Some(free) = &free {
-                render_free(free, keys, confirm, false, look, DealMotion::default());
+                render_free(
+                    free,
+                    keys,
+                    confirm,
+                    false,
+                    look,
+                    DealMotion::default(),
+                    &Victory::default(),
+                );
             } else {
                 render(
                     &table,
@@ -2798,7 +2874,7 @@ async fn main() {
                 && history_key
                 && !escape
                 && confirm.is_none()
-                && !victory.active())
+                && !victory_busy)
         {
             down = None;
             free_down = None;
@@ -2902,7 +2978,15 @@ async fn main() {
             } else if let Some(active) = &spider {
                 render_spider(active, keys, confirm, false, look, DealMotion::default());
             } else if let Some(active) = &free {
-                render_free(active, keys, confirm, false, look, DealMotion::default());
+                render_free(
+                    active,
+                    keys,
+                    confirm,
+                    false,
+                    look,
+                    DealMotion::default(),
+                    &Victory::default(),
+                );
             } else {
                 render(
                     &table,
@@ -3087,7 +3171,7 @@ async fn main() {
             continue;
         }
         let mode_key = is_key_pressed(KeyCode::F9) || (left_pressed && MODE_RECT.contains(mouse));
-        if recent.is_none() && !is_key_pressed(KeyCode::Escape) && mode_key {
+        if recent.is_none() && !is_key_pressed(KeyCode::Escape) && mode_key && !free_celebrating {
             confirm = None;
             down = None;
             free_down = None;
@@ -3136,7 +3220,15 @@ async fn main() {
                     DealMotion::default(),
                 );
             } else if let Some(free) = &free {
-                render_free(free, keys, confirm, switching, look, DealMotion::default());
+                render_free(
+                    free,
+                    keys,
+                    confirm,
+                    switching,
+                    look,
+                    DealMotion::default(),
+                    &Victory::default(),
+                );
             } else {
                 render(
                     &table,
@@ -3156,6 +3248,7 @@ async fn main() {
         }
         if let Some(free) = &mut free {
             use KeyCode::*;
+            let was_won = free.game.is_won();
             for (index, key) in [F2, F3, F4].into_iter().enumerate() {
                 if is_key_pressed(key) {
                     cycle_appearance(&mut look, index);
@@ -3183,6 +3276,8 @@ async fn main() {
                     deal_motion.begin(reduced_motion);
                     card_flight::with(|f| f.reset());
                 }
+                free_down = None;
+            } else if free_celebrating {
                 free_down = None;
             } else if free_autoplay_toggle {
                 keys = pressed(F7);
@@ -3273,13 +3368,34 @@ async fn main() {
                 history_save_failed = !save_win(&history, win);
                 unrecorded_win |= history_save_failed;
             }
-            let gliding = !(reduced_motion || deal_motion.active());
+            free_victory.select(Some(free.attempt_state().0));
+            if !free.game.is_won() {
+                free_victory.update(was_won, false, false, reduced_motion, 0.0);
+            }
+            let gliding =
+                !(reduced_motion || deal_motion.active() || free_victory.cascade.active());
             card_flight::with(|f| {
                 f.set_back(look.back);
                 f.begin(get_time(), gliding);
             });
-            render_free(free, keys, confirm, false, look, deal_motion);
+            render_free(
+                free,
+                keys,
+                confirm,
+                false,
+                look,
+                deal_motion,
+                &free_victory.cascade,
+            );
             draw_flights(look.face);
+            let flights_active = card_flight::with(|f| f.active());
+            free_victory.update(
+                was_won,
+                free.game.is_won(),
+                flights_active,
+                reduced_motion,
+                get_frame_time(),
+            );
             if history_save_failed && free.game.is_won() {
                 checkpoint_message(
                     "You won! Could not save local history. Your deal is unchanged.",
@@ -3587,6 +3703,76 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn freecell_reaches_victory_through_controller_and_waits_for_last_flight() {
+        use solgame_core::freecell::Profile;
+        let mut table = FreeTable::with_profile(3, Profile::Seahaven);
+        let mut animation = FreeVictory::default();
+        animation.select(Some(table.attempt_state().0));
+        let steps: Vec<_> = include_str!("../../solgame-core/tests/fixtures/seahaven-seed-3.moves")
+            .split_whitespace()
+            .collect();
+        let spot = |n: usize, table: &FreeTable| match n {
+            0..=9 => FreeSpot(
+                Zone::Column(n),
+                table.game.columns()[n].len().saturating_sub(1),
+            ),
+            10..=13 => FreeSpot(Zone::Cell(n - 10), 0),
+            14..=17 => FreeSpot(Zone::Foundation(Suit::ALL[n - 14]), 0),
+            _ => panic!("bad fixture pile"),
+        };
+        let mut final_move = None;
+        for (i, step) in steps.iter().enumerate() {
+            let (src, dst) = step.split_once(':').unwrap();
+            let from = spot(src.parse().unwrap(), &table);
+            let to = spot(dst.parse().unwrap(), &table);
+            let was_won = table.game.is_won();
+            table.transfer(from, to);
+            animation.update(was_won, table.game.is_won(), true, false, 1.0 / 60.0);
+            assert!(!animation.cascade.active());
+            if i + 1 == steps.len() {
+                final_move = Some((from, to));
+            } else {
+                assert!(!animation.busy());
+            }
+        }
+        assert!(table.game.is_won() && animation.busy());
+        let won_history = table.observe_win().unwrap();
+        animation.update(true, true, false, false, 1.0 / 60.0);
+        assert!(animation.cascade.active());
+        animation.update(true, true, false, false, 0.16);
+        let card = animation.cascade.cards().next().unwrap();
+        let actual = table
+            .layout()
+            .slot(Zone::Foundation(Suit::ALL[card.foundation]))
+            .unwrap();
+        let rendered = free_victory_rect(table.layout(), &card);
+        assert_eq!((rendered.w, rendered.h), (actual.w, actual.h));
+        assert_eq!(rendered.x, actual.x + card.dx * actual.w);
+        assert_eq!(rendered.y, actual.y + card.dy * actual.h);
+        animation.dismiss();
+        animation.update(true, true, false, false, 0.2);
+        assert!(!animation.busy());
+        assert!(table.observe_win().is_none());
+
+        // Undo is still atomic; moving the last card again can celebrate, but
+        // does not record a duplicate win for this attempt.
+        table.undo();
+        animation.update(true, false, false, false, 0.0);
+        let (from, to) = final_move.unwrap();
+        table.transfer(from, to);
+        assert!(table.game.is_won());
+        animation.update(false, true, false, true, 0.0);
+        animation.update(true, true, false, false, 0.2);
+        assert!(!animation.busy());
+        assert!(table.observe_win().is_none());
+        assert_eq!(table.attempt_state().0, won_history.attempt);
+
+        let mut restored_animation = FreeVictory::default();
+        restored_animation.update(true, true, false, false, 0.0);
+        assert!(!restored_animation.busy());
+    }
 
     #[test]
     fn spider_stock_row_uses_authoritative_cards_and_shared_endpoints() {

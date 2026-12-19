@@ -128,13 +128,16 @@ impl TableauView for solgame_core::golf::Game {
     }
 }
 
+/// Leave a ten-unit breathing gap before the live feedback band.
+pub const TABLEAU_BOTTOM: f32 = 631.;
+
 impl BoardLayout {
     pub const SPIDER: Self = Self {
         card_width: 86.,
         card_height: 108.,
         top: 108.,
         row: 250.,
-        bottom: 617.,
+        bottom: TABLEAU_BOTTOM,
         left: 30.,
         gap: 95.,
         columns: 10,
@@ -157,7 +160,7 @@ impl BoardLayout {
         card_height: 145.,
         top: 108.,
         row: 297.,
-        bottom: 617.,
+        bottom: TABLEAU_BOTTOM,
         left: 30.,
         gap: 137.,
         columns: 7,
@@ -171,7 +174,7 @@ impl BoardLayout {
         card_height: 132.,
         top: 108.,
         row: 297.,
-        bottom: 617.,
+        bottom: TABLEAU_BOTTOM,
         left: 30.,
         gap: 119.,
         columns: 8,

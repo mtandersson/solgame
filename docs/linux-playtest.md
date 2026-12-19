@@ -29,7 +29,30 @@ Solgame files. Do not copy test files back into your real profile.
 The Cargo test above verifies the seeded keyboard replay in the controller,
 not graphics, native input, Nix or direnv.
 
-## 2. Play the five catalog entries
+### Finish a known draw-one deal
+
+For a repeatable mouse or keyboard playthrough, leave automatic foundation
+moves off and follow the [seed 5 replay](../crates/solgame-core/tests/fixtures/seed-5.replay).
+Read each token as one action. A standalone `D` draws or recycles the stock.
+In a transfer, `W` means waste, numbers are columns from the left, and
+`C`, `D`, `H`, `S` are the four foundations by suit. Count rows from the
+top, including face-down cards. For example, `7.6>2` moves the run starting
+at the sixth card in column seven onto column two.
+
+1. For `3>H`, right-click the exposed ace in column three or focus it with
+   Tab and press **Q**. Undo with **U** and try the other input method.
+2. Continue with `4>H`. For tableau moves, click the source then the target,
+   or use Tab and the arrow keys to focus each and Enter to select it.
+3. After all 127 actions, check the win dialog for deal 5. Close it and
+   undo the last transfer. Press **F8** to finish again and check that
+   the same attempt appears only once in Statistics.
+4. Replay the deal and enable **F7** separately. Verify that safe foundation
+   moves run automatically and that switching it off stops the sequence.
+
+The checkout includes [card artwork credits](../crates/solgame-app/assets/cards/README.md)
+and [font sources and licence terms](../crates/solgame-app/assets/fonts/README.md).
+
+## 2. Sample the catalog
 
 Open **Games (F10)**; starting a game takes confirmation. Check that Escape
 before confirmation keeps the current board. Then try each entry:

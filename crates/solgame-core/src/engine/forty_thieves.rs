@@ -817,3 +817,27 @@ pub fn kings_ferry() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const SPIRAL_COURT: &str = "spiral-court";
+pub fn spiral_court() -> Arc<GameSpec> {
+    build_table(
+        SPIRAL_COURT,
+        "Spiral Court",
+        TableRules {
+            build: Link {
+                rank: RankStep::DescendingWrap,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            cells: 3,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [2, 2, 2, 3, 3, 3, 3, 2, 2, 2],
+            visible: 3,
+            supply: Supply::Rows {
+                fill_gaps_first: true,
+            },
+            reverse: false,
+        },
+    )
+}

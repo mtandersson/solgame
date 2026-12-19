@@ -567,3 +567,16 @@ fn kings_ferry_opening_and_replay() {
         |a, b| a.rank.value() == b.rank.value() + 1,
     );
 }
+
+#[test]
+fn spiral_court_opening_and_replay() {
+    check_cells("spiral-court", 3);
+    check_table(
+        "spiral-court",
+        [2, 2, 2, 3, 3, 3, 3, 2, 2, 2],
+        3,
+        10,
+        0,
+        |a, b| a.rank.value() % 13 + 1 == b.rank.value() && a.suit == b.suit,
+    );
+}

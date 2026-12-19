@@ -198,11 +198,11 @@ pub fn status(lead: &str) {
     let v = crate::viewport::visible();
     draw_rectangle(v.x, STATUS_TOP, v.w, v.y + v.h - STATUS_TOP, rgb(BAR));
     draw_line(v.x, STATUS_TOP, v.x + v.w, STATUS_TOP, 1., rgb(BORDER));
-    words(lead, 14., STATUS_TOP + 14., 14., rgb(INK));
+    words(lead, v.x + 14., STATUS_TOP + 14., 14., rgb(INK));
     let hint = "F1 Shortcuts";
     words(
         hint,
-        986. - crate::art::text_width(hint, 14.),
+        v.x + v.w - 14. - crate::art::text_width(hint, 14.),
         STATUS_TOP + 14.,
         14.,
         rgb(MUTED),

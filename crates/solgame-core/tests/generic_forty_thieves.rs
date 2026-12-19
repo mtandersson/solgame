@@ -684,3 +684,17 @@ fn royal_fountain_opening_and_replay() {
         |a, b| a.rank.value() == b.rank.value() + 1 && a.suit.is_red() == b.suit.is_red(),
     );
 }
+
+#[test]
+fn archipelago_opening_and_replay() {
+    check_refill("archipelago");
+    check_cells("archipelago", 4);
+    check_table(
+        "archipelago",
+        [1, 5, 1, 5, 1, 5, 1, 5, 1, 5],
+        1,
+        2,
+        3,
+        |a, b| a.rank.value().abs_diff(b.rank.value()) == 1 && a.suit == b.suit,
+    );
+}

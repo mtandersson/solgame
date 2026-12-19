@@ -60,7 +60,7 @@ fn save_favorites(path: &std::path::Path, value: [bool; 6]) -> io::Result<()> {
     atomic_save(path, text.as_bytes())
 }
 
-pub const BUTTON: Rect = Rect::new(192., 5., 118., 19.);
+pub const BUTTON: Rect = crate::chrome::Tool::Games.rect();
 const START: Rect = Rect::new(514., 553., 250., 42.);
 const BACK: Rect = Rect::new(236., 553., 153., 42.);
 

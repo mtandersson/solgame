@@ -5,7 +5,7 @@ use crate::{
 use macroquad::prelude::*;
 use solgame_core::{Card, Rank, Suit};
 
-pub const BUTTON: Rect = Rect::new(582., 5., 136., 19.);
+pub const BUTTON: Rect = crate::chrome::Tool::Look.rect();
 pub const MOTION: Rect = Rect::new(183., 484., 300., 28.);
 pub const CLOSE: Rect = Rect::new(704., 526., 106., 36.);
 

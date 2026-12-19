@@ -11,7 +11,8 @@ From the repository root, enter the development shell and launch the app:
 
 ```sh
 nix develop
-cargo run -p solgame-app
+test -f Cargo.lock || cargo generate-lockfile
+cargo run --locked -p solgame-app
 ```
 
 With direnv and nix-direnv installed and hooked into your shell, run

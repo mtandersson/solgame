@@ -70,7 +70,7 @@ fn render(table:&Table,keys:bool,confirm:Option<Action>,mouse:Vec2){
         let r=slot(s);
         match s{
             Spot::Stock=>{
-                if table.game.stock_len()>0{card_back(r);}else{empty(r,Some("Recycle"));}
+                if table.game.stock_len()>0{card_back(r);}else if table.game.waste().is_empty(){empty(r,Some("Empty"));}else{empty(r,Some("Recycle"));}
                 centered(&format!("STOCK  {}",table.game.stock_len()),r.x+CW/2.,r.y+CH+21.,17.,rgb(0xc3d4c2));
             }
             Spot::Waste=>{

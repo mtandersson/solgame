@@ -7,18 +7,19 @@ use std::cell::RefCell;
 const X0: f32 = 14.;
 const PITCH: f32 = 74.;
 const Y: f32 = 28.;
-pub const HEIGHT: f32 = 62.;
+pub const HEIGHT: f32 = 42.;
 const WIDTH: f32 = 70.;
 /// Header band height; game boards start below it.
-pub const HEADER: f32 = 96.;
+pub const HEADER: f32 = 74.;
 const MENU_H: f32 = 24.;
 pub const STATUS_TOP: f32 = 665.;
+pub const MESSAGE_TOP: f32 = 641.;
 
-const BAR: u32 = 0xeef3f9;
+const BAR: u32 = 0xe6eae9;
 const INK: u32 = 0x1b2430;
 const MUTED: u32 = 0x55606e;
 const BORDER: u32 = 0xc3cfdd;
-const ICON: u32 = 0x2a5ea8;
+const ICON: u32 = 0x3e5b61;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tool {
@@ -269,15 +270,14 @@ pub fn button(tool: Tool, label: Option<&str>, hot: bool, mouse: Vec2) {
         );
         draw_rectangle_lines(r.x, r.y, r.w, r.h, 1., Color::new(0.24, 0.47, 0.82, 0.55));
     }
-    glyph(tool, r.x + r.w / 2., r.y + 20.);
+    glyph(tool, r.x + r.w / 2., r.y + 13.);
     centered(
         label.unwrap_or(tool.label()),
         r.x + r.w / 2.,
-        r.y + 43.,
+        r.y + 35.,
         14.,
         rgb(INK),
     );
-    centered(tool.key(), r.x + r.w / 2., r.y + 57., 11., rgb(MUTED));
 }
 
 fn glyph(tool: Tool, cx: f32, cy: f32) {
@@ -353,6 +353,19 @@ fn glyph(tool: Tool, cx: f32, cy: f32) {
     }
 }
 
+/// Live game feedback shares a slim band, separate from the deal identity.
+pub fn message(text: &str) {
+    let v = crate::viewport::visible();
+    draw_rectangle(
+        v.x,
+        MESSAGE_TOP,
+        v.w,
+        STATUS_TOP - MESSAGE_TOP,
+        rgb(0x15382f),
+    );
+    words(text, v.x + 14., MESSAGE_TOP + 17., 17., rgb(0xf0cd91));
+}
+
 /// Bottom status bar: the game and deal on the left, a pointer to help on the right.
 pub fn status(lead: &str) {
     let v = crate::viewport::visible();
@@ -410,11 +423,26 @@ mod tests {
     }
 
     #[test]
+    fn dropdowns_keep_every_compact_toolbar_action_and_shortcut() {
+        for tool in ALL {
+            assert_eq!(
+                MENUS
+                    .iter()
+                    .flat_map(|(_, tools)| *tools)
+                    .filter(|&&t| t == tool)
+                    .count(),
+                1
+            );
+            assert!(!tool.key().is_empty());
+        }
+    }
+
+    #[test]
     fn slots_fit_the_header_and_never_overlap() {
         for (i, a) in ALL.iter().enumerate() {
             let r = a.rect();
             assert!(r.x >= 0. && r.x + r.w <= 1000.);
-            assert!(r.y >= 0. && r.y + r.h < HEADER);
+            assert!(r.y >= MENU_H && r.bottom() < HEADER);
             for b in &ALL[i + 1..] {
                 assert!(!r.overlaps(&b.rect()));
             }

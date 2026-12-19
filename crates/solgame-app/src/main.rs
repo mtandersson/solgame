@@ -658,30 +658,17 @@ fn render_free(
         }
     }
     draw_dealing(look);
-    draw_rectangle(
-        viewport::visible().x,
-        626.,
-        viewport::visible().w,
-        H - 626.,
-        rgb(0x15382f),
-    );
-    words(
-        if switching {
-            "Start a new Spider deal? Press F9 again or Esc to cancel."
-        } else if confirm.is_some() {
-            "Repeat the command to confirm or Esc to cancel."
-        } else if motion.active() {
-            "Dealing… Click to skip, or use the keyboard to play."
-        } else if table.game.is_won() {
-            "You won! Start a new deal, replay, or undo."
-        } else {
-            table.message
-        },
-        30.,
-        651.,
-        21.,
-        rgb(0xf0cd91),
-    );
+    chrome::message(if switching {
+        "Start a new Spider deal? Press F9 again or Esc to cancel."
+    } else if confirm.is_some() {
+        "Repeat the command to confirm or Esc to cancel."
+    } else if motion.active() {
+        "Dealing… Click to skip, or use the keyboard to play."
+    } else if table.game.is_won() {
+        "You won! Start a new deal, replay, or undo."
+    } else {
+        table.message
+    });
     chrome::status(&format!("{title} · Deal #{}", table.game.seed()));
     held::draw(look);
 }
@@ -861,30 +848,17 @@ fn render_spider(
         }
     }
     draw_dealing(look);
-    draw_rectangle(
-        viewport::visible().x,
-        626.,
-        viewport::visible().w,
-        H - 626.,
-        rgb(0x15382f),
-    );
-    words(
-        if switching {
-            "Start a new Klondike deal? Press F9 again or Esc to cancel."
-        } else if confirm.is_some() {
-            "Repeat the command to confirm or Esc to cancel."
-        } else if motion.active() {
-            "Dealing… Click to skip, or use the keyboard to play."
-        } else if table.game.is_won() {
-            "You won! Start a new deal, replay, or undo."
-        } else {
-            table.message
-        },
-        30.,
-        651.,
-        21.,
-        rgb(0xf0cd91),
-    );
+    chrome::message(if switching {
+        "Start a new Klondike deal? Press F9 again or Esc to cancel."
+    } else if confirm.is_some() {
+        "Repeat the command to confirm or Esc to cancel."
+    } else if motion.active() {
+        "Dealing… Click to skip, or use the keyboard to play."
+    } else if table.game.is_won() {
+        "You won! Start a new deal, replay, or undo."
+    } else {
+        table.message
+    });
     let title = if variant == CatalogVariant::SpiderOneSuit {
         "Spider"
     } else {
@@ -1088,13 +1062,6 @@ fn render(
             face_themed(r, c, look.face);
         }
     }
-    draw_rectangle(
-        viewport::visible().x,
-        626.,
-        viewport::visible().w,
-        H - 626.,
-        rgb(0x15382f),
-    );
     let progress;
     let msg = if confirm == Some(Action::Rules) {
         match table.game.draw_profile() {
@@ -1118,7 +1085,7 @@ fn render(
     } else {
         table.message
     };
-    words(msg, 30., 651., 21., rgb(0xf0cd91));
+    chrome::message(msg);
     chrome::status(&format!("{title} · Deal #{}", table.game.seed()));
     held::draw(look);
 }
@@ -1243,24 +1210,11 @@ fn render_golf(
             }
         }
     }
-    draw_rectangle(
-        viewport::visible().x,
-        626.,
-        viewport::visible().w,
-        H - 626.,
-        rgb(0x15382f),
-    );
-    words(
-        if confirm.is_some() {
-            "Repeat the command to confirm or Esc to cancel."
-        } else {
-            active.status()
-        },
-        30.,
-        651.,
-        21.,
-        rgb(0xf0cd91),
-    );
+    chrome::message(if confirm.is_some() {
+        "Repeat the command to confirm or Esc to cancel."
+    } else {
+        active.status()
+    });
     draw_dealing(look);
     chrome::status(&format!("Golf · Deal #{}", active.game().seed()));
 }
@@ -1352,24 +1306,11 @@ fn render_pyramid(
     }
     render_pyramid_pile_label(pyramid_board::STOCK_RECT, "Stock", view.stock_count);
     render_pyramid_pile_label(pyramid_board::WASTE_RECT, "Waste", view.waste_count);
-    draw_rectangle(
-        viewport::visible().x,
-        626.,
-        viewport::visible().w,
-        H - 626.,
-        rgb(0x15382f),
-    );
-    words(
-        if confirm.is_some() {
-            "Repeat the command to confirm or Esc to cancel."
-        } else {
-            active.status()
-        },
-        30.,
-        651.,
-        21.,
-        rgb(0xf0cd91),
-    );
+    chrome::message(if confirm.is_some() {
+        "Repeat the command to confirm or Esc to cancel."
+    } else {
+        active.status()
+    });
     draw_dealing(look);
     chrome::status(&format!("Pyramid · Deal #{}", active.game().seed()));
 }
@@ -1756,14 +1697,7 @@ fn save_win(history: &std::io::Result<History>, win: Win) -> bool {
 }
 
 fn checkpoint_message(message: &str) {
-    draw_rectangle(
-        viewport::visible().x,
-        626.,
-        viewport::visible().w,
-        39.,
-        rgb(0x15382f),
-    );
-    words(message, 30., 651., 21., rgb(0xf0cd91));
+    chrome::message(message);
 }
 
 fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> bool {
@@ -3020,20 +2954,7 @@ async fn main() {
                     DealMotion::default(),
                 );
                 if switching {
-                    draw_rectangle(
-                        viewport::visible().x,
-                        626.,
-                        viewport::visible().w,
-                        39.,
-                        rgb(0x15382f),
-                    );
-                    words(
-                        "Start a new FreeCell deal? Press F9 again or Esc to cancel.",
-                        30.,
-                        651.,
-                        21.,
-                        rgb(0xf0cd91),
-                    );
+                    chrome::message("Start a new FreeCell deal? Press F9 again or Esc to cancel.");
                 }
             }
             present().await;
@@ -3454,20 +3375,7 @@ async fn main() {
             checkpoint_message(status);
         }
         if history_save_failed && table.game.is_won() && confirm.is_none() && !victory.active() {
-            draw_rectangle(
-                viewport::visible().x,
-                626.,
-                viewport::visible().w,
-                39.,
-                rgb(0x15382f),
-            );
-            words(
-                "You won! Could not save local history. Your deal is unchanged.",
-                30.,
-                651.,
-                21.,
-                rgb(0xf0cd91),
-            );
+            chrome::message("You won! Could not save local history. Your deal is unchanged.");
         }
         present().await;
     }
@@ -3747,6 +3655,56 @@ mod tests {
 #[cfg(test)]
 mod shortcut_tests {
     use super::*;
+    #[test]
+    fn compact_chrome_leaves_playable_panels_clear_at_narrow_and_nominal_widths() {
+        use solgame_app::board::{BoardLayout, TableauView};
+
+        struct Dense;
+        impl TableauView for Dense {
+            fn column_count(&self) -> usize {
+                1
+            }
+            fn face_up(&self, _: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
+                std::iter::repeat_n(true, 13)
+            }
+        }
+
+        for screen in [vec2(640., 720.), vec2(W, H)] {
+            let viewport = Viewport::new(screen, vec2(W, H));
+            let visible = viewport::visible();
+            let screen_point =
+                |point: Vec2| (point - vec2(visible.x, visible.y)) * (screen.x / visible.w);
+            for tool in [chrome::Tool::New, chrome::Tool::Help, chrome::Tool::Draw] {
+                assert!(tool
+                    .rect()
+                    .contains(viewport.pointer(screen_point(tool.rect().center()))));
+            }
+
+            let draw_three = Table::with_draw_profile(42, DrawProfile::Three);
+            assert!(waste_rect(&draw_three.game, 0).top() > chrome::HEADER);
+            for layout in [
+                BoardLayout::KLONDIKE,
+                BoardLayout::FREECELL,
+                BoardLayout::SEAHAVEN,
+                BoardLayout::EIGHT_OFF,
+                BoardLayout::SPIDER,
+                BoardLayout::SPIDERETTE,
+            ] {
+                assert!(layout.top > chrome::HEADER);
+                let last = layout.column(&Dense, 0)[12];
+                assert!(last.bottom() < chrome::MESSAGE_TOP);
+                let near_bottom = vec2(last.center().x, last.bottom() - 0.5);
+                assert_eq!(
+                    layout.hit_tableau(&Dense, viewport.pointer(screen_point(near_bottom))),
+                    Some((0, 12))
+                );
+            }
+            assert!(pyramid_board::pyramid_rects().all(|(_, card)| {
+                card.top() > chrome::HEADER && card.bottom() < chrome::MESSAGE_TOP
+            }));
+        }
+    }
+
     #[test]
     fn header_targets_never_overlap_toolbar_or_each_other() {
         let header = [

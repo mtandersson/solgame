@@ -390,6 +390,11 @@ Holding cells: 2. Build four suited foundations from Ace up to King.
 Build down by alternating colour. Move ordered runs. Any card can lead into a space. Waste fills gaps automatically. Draw 1 at a time from 27 cards. No redeals.
 Holding cells: 2. Build four suited foundations from Ace up to King.
 
+### Royal Fountain
+
+Build up by matching colour. Move ordered runs. Aces lead into spaces. Waste fills gaps automatically. Draw 3 at a time from 23 cards. One redeal.
+Holding cells: 3. Build four suited foundations from King down to Ace.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

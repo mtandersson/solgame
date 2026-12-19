@@ -670,3 +670,17 @@ fn spring_well_opening_and_replay() {
         |a, b| a.rank.value() + 1 == b.rank.value() && a.suit.is_red() != b.suit.is_red(),
     );
 }
+
+#[test]
+fn royal_fountain_opening_and_replay() {
+    check_refill("royal-fountain");
+    check_cells("royal-fountain", 3);
+    check_table(
+        "royal-fountain",
+        [4, 3, 2, 1, 1, 2, 3, 4, 5, 4],
+        2,
+        3,
+        2,
+        |a, b| a.rank.value() == b.rank.value() + 1 && a.suit.is_red() == b.suit.is_red(),
+    );
+}

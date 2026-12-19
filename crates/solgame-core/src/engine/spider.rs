@@ -169,6 +169,7 @@ fn build(
         }),
         pair: None,
         flip_exposed: true,
+        refill: None,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
     spec.validate().expect("built-in spec is valid");

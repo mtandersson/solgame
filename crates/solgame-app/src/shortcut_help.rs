@@ -1,32 +1,25 @@
-#[derive(Clone, Copy)]
-pub enum Variant {
-    Klondike,
-    FreeCell,
-    Spider,
-    Pyramid,
-}
+use crate::variant::{Navigation, Variant};
+use solgame_app::resume::Profile;
 
 impl Variant {
-    pub const fn title(self) -> &'static str {
-        match self {
-            Self::Klondike => "Klondike",
-            Self::FreeCell => "FreeCell",
-            Self::Spider => "Spider · One suit",
-            Self::Pyramid => "Pyramid",
+    pub const fn common_shortcuts(self) -> &'static [(&'static str, &'static str)] {
+        match self.navigation() {
+            Navigation::Piles => COMMON,
+            Navigation::ExposedCards => PYRAMID_COMMON,
         }
     }
 
     pub const fn specific(self) -> &'static [(&'static str, &'static str)] {
-        match self {
-            Self::Klondike => &[
+        match self.checkpoint_profile() {
+            Profile::Klondike(_) => &[
                 ("D", "Draw or recycle the stock"),
                 ("Q", "Move the selected or focused card to a foundation"),
                 ("F6", "Switch Draw One / Draw Three for a new deal"),
                 ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
             ],
-            Self::FreeCell => &[],
-            Self::Pyramid => &[("D", "Draw one card from the stock; no redeal")],
-            Self::Spider => &[("Enter on stock", "Deal a row when allowed")],
+            Profile::FreeCell => &[],
+            Profile::PyramidSinglePass => &[("D", "Draw one card from the stock; no redeal")],
+            Profile::SpiderOne => &[("Enter on stock", "Deal a row when allowed")],
         }
     }
 }
@@ -46,7 +39,9 @@ pub const PYRAMID_COMMON: &[(&str, &str)] = &[
         "A / F2 / F3 / F4",
         "Appearance panel / change table, faces, or backs",
     ),
+    ("F5", "Open local win history"),
     ("F9 / F10", "Open the game catalog"),
+    ("F11 / F12", "Save the current deal / resume the saved deal"),
     ("Esc", "Cancel a selection, confirmation, or overlay"),
 ];
 pub const COMMON: &[(&str, &str)] = &[
@@ -71,7 +66,7 @@ mod tests {
     #[test]
     fn variant_specific_actions_are_not_advertised_on_other_games() {
         assert_eq!(
-            Variant::Klondike
+            Variant::DrawOne
                 .specific()
                 .iter()
                 .map(|row| row.0)
@@ -79,10 +74,20 @@ mod tests {
             ["D", "Q", "F6", "F7 / F8"]
         );
         assert!(Variant::FreeCell.specific().is_empty());
-        assert_eq!(Variant::Spider.specific()[0].0, "Enter on stock");
+        assert_eq!(Variant::SpiderOneSuit.specific()[0].0, "Enter on stock");
         assert!(!COMMON
             .iter()
             .any(|(key, _)| ["D", "Q", "F6", "F7 / F8"].contains(key)));
-        assert!(COMMON.len() + Variant::Klondike.specific().len() <= 14);
+        assert_eq!(Variant::DrawOne.specific(), Variant::DrawThree.specific());
+        for variant in crate::variant::VARIANTS {
+            let common = variant.common_shortcuts();
+            assert!(common.iter().any(|(key, _)| *key == "F11 / F12"));
+            assert!(common.iter().any(|(key, _)| *key == "F5"));
+            assert!(common.len() + variant.specific().len() <= 14);
+        }
+        assert!(!Variant::Pyramid
+            .common_shortcuts()
+            .iter()
+            .any(|(key, _)| *key == "↑ / ↓"));
     }
 }

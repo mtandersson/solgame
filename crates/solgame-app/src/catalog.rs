@@ -1,53 +1,9 @@
 use crate::appearance::{atomic_save, user_config};
 use crate::art::{centered, plate, rgb, words};
+use crate::variant::{Variant, VARIANTS};
 use macroquad::prelude::*;
 use std::io::{self, Read};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Variant {
-    DrawOne,
-    DrawThree,
-    FreeCell,
-    SpiderOneSuit,
-    Pyramid,
-}
-
-impl Variant {
-    fn title(self) -> &'static str {
-        match self {
-            Self::DrawOne => "Klondike · Draw 1",
-            Self::DrawThree => "Klondike · Draw 3",
-            Self::FreeCell => "FreeCell",
-            Self::SpiderOneSuit => "Spider · One Suit",
-            Self::Pyramid => "Pyramid",
-        }
-    }
-
-    fn details(self) -> &'static str {
-        match self {
-            Self::DrawOne => "Turn over the stock one card at a time.",
-            Self::DrawThree => "Turn over three stock cards at a time and play the top one.",
-            Self::FreeCell => "All cards are visible. Use four temporary cells to open up moves.",
-            Self::SpiderOneSuit => "Build same-suit runs from king to ace to clear them.",
-            Self::Pyramid => "Pair exposed cards to make 13. Remove kings alone.",
-        }
-    }
-}
-
-const VARIANTS: [Variant; 5] = [
-    Variant::DrawOne,
-    Variant::DrawThree,
-    Variant::FreeCell,
-    Variant::SpiderOneSuit,
-    Variant::Pyramid,
-];
-const IDS: [&str; 5] = [
-    "klondike-one",
-    "klondike-three",
-    "freecell",
-    "spider-one",
-    "pyramid",
-];
 const FILTER: Rect = Rect::new(236., 183., 306., 33.);
 const ONLY: Rect = Rect::new(550., 183., 214., 33.);
 const MAX_QUERY: usize = 32;
@@ -75,7 +31,10 @@ fn read_favorites(path: &std::path::Path) -> io::Result<[bool; 5]> {
     }
     let mut output = [false; 5];
     for line in lines {
-        let index = IDS.iter().position(|&id| id == line).ok_or_else(invalid)?;
+        let index = VARIANTS
+            .iter()
+            .position(|variant| variant.favorite_key() == line)
+            .ok_or_else(invalid)?;
         if std::mem::replace(&mut output[index], true) {
             return Err(invalid());
         }
@@ -91,9 +50,9 @@ fn save_favorites(path: &std::path::Path, value: [bool; 5]) -> io::Result<()> {
         std::fs::create_dir_all(parent)?;
     }
     let mut text = String::from("solgame-favorites-v1\n");
-    for (id, on) in IDS.into_iter().zip(value) {
+    for (variant, on) in VARIANTS.into_iter().zip(value) {
         if on {
-            text.push_str(id);
+            text.push_str(variant.favorite_key());
             text.push('\n');
         }
     }

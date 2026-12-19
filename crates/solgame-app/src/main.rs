@@ -9,6 +9,7 @@ mod shortcut_help;
 mod spider_table;
 mod table;
 mod table_theme;
+mod variant;
 mod victory;
 
 use appearance::Appearance;
@@ -17,17 +18,18 @@ use art::{
     card_back_themed, centered, face_band, face_themed, frame, pip, plate, rgb, words, BackTheme,
     FaceTheme,
 };
-use catalog::{Catalog, CatalogAction, Variant as CatalogVariant};
+use catalog::{Catalog, CatalogAction};
 use deal_motion::{DealMotion, DealPointer};
 use foundation_motion::FoundationMotion;
 use freecell_table::{FreeTable, Spot as FreeSpot};
 use macroquad::prelude::*;
 use solgame_app::history::{History, Variant, Win};
 use solgame_app::pyramid_board::{self, PyramidTable, Spot as PyramidSpot};
-use solgame_app::resume::{Resumed, Store};
+use solgame_app::resume::{Profile as CheckpointProfile, Resumed, Store};
 use solgame_core::{Card, DrawProfile, Game, Suit};
 use spider_table::{SpiderTable, Spot as SpiderSpot};
 use table::{Spot, Table};
+use variant::Variant as CatalogVariant;
 use victory::Victory;
 
 const W: f32 = 1000.;
@@ -824,20 +826,20 @@ fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, lo
         21.,
         rgb(0xf0cd91),
     );
-    words("Enter: select/move    D: draw    F1: shortcuts    F10: games    Saving and win history unavailable in Pyramid", 30., 674., 17., rgb(0xc3d4c2));
+    words("Enter: select/move    D: draw    F1: shortcuts    F5: history    F10: games    F11/F12: save/resume", 30., 674., 17., rgb(0xc3d4c2));
 }
 
-fn render_shortcuts(variant: shortcut_help::Variant, mouse: Vec2) {
+fn render_shortcuts(variant: CatalogVariant, mouse: Vec2) {
     draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
     plate(Rect::new(152., 85., 696., 525.), 12., rgb(0x15382f));
     words("Keyboard shortcuts", 183., 132., 36., rgb(0xf0cd91));
     words(variant.title(), 184., 162., 21., rgb(0xc3d4c2));
-    let common = if matches!(variant, shortcut_help::Variant::Pyramid) {
-        shortcut_help::PYRAMID_COMMON
-    } else {
-        shortcut_help::COMMON
-    };
-    for (index, &(key, action)) in common.iter().chain(variant.specific()).enumerate() {
+    for (index, &(key, action)) in variant
+        .common_shortcuts()
+        .iter()
+        .chain(variant.specific())
+        .enumerate()
+    {
         let y = 201. + index as f32 * 25.;
         words(key, 184., y, 18., rgb(0xf0cd91));
         words(action, 374., y, 18., rgb(0xfbf5e4));
@@ -1087,12 +1089,11 @@ fn replace_catalog_deal(
     *free = None;
     *spider = None;
     *pyramid = None;
-    match variant {
-        CatalogVariant::Pyramid => *pyramid = Some(PyramidTable::new(seed)),
-        CatalogVariant::FreeCell => *free = Some(FreeTable::new(seed)),
-        CatalogVariant::SpiderOneSuit => *spider = Some(SpiderTable::new(seed)),
-        CatalogVariant::DrawOne => *table = Table::with_draw_profile(seed, DrawProfile::One),
-        CatalogVariant::DrawThree => *table = Table::with_draw_profile(seed, DrawProfile::Three),
+    match variant.checkpoint_profile() {
+        CheckpointProfile::PyramidSinglePass => *pyramid = Some(PyramidTable::new(seed)),
+        CheckpointProfile::FreeCell => *free = Some(FreeTable::new(seed)),
+        CheckpointProfile::SpiderOne => *spider = Some(SpiderTable::new(seed)),
+        CheckpointProfile::Klondike(profile) => *table = Table::with_draw_profile(seed, profile),
     }
 }
 
@@ -1276,13 +1277,13 @@ async fn main() {
             next_auto = get_time() + 0.22;
             let variant = if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look);
-                shortcut_help::Variant::Pyramid
+                CatalogVariant::Pyramid
             } else if let Some(active) = &spider {
                 render_spider(active, keys, confirm, false, look, DealMotion::default());
-                shortcut_help::Variant::Spider
+                CatalogVariant::SpiderOneSuit
             } else if let Some(active) = &free {
                 render_free(active, keys, confirm, false, look, DealMotion::default());
-                shortcut_help::Variant::FreeCell
+                CatalogVariant::FreeCell
             } else {
                 render(
                     &table,
@@ -1293,7 +1294,7 @@ async fn main() {
                     &victory,
                     DealMotion::default(),
                 );
-                shortcut_help::Variant::Klondike
+                CatalogVariant::from_klondike(table.game.draw_profile())
             };
             match panel {
                 Some(Panel::Help) => render_shortcuts(variant, mouse),
@@ -1501,10 +1502,8 @@ async fn main() {
                 CatalogVariant::SpiderOneSuit
             } else if free.is_some() {
                 CatalogVariant::FreeCell
-            } else if table.game.draw_profile() == DrawProfile::One {
-                CatalogVariant::DrawOne
             } else {
-                CatalogVariant::DrawThree
+                CatalogVariant::from_klondike(table.game.draw_profile())
             };
             down = None;
             free_down = None;

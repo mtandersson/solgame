@@ -2194,6 +2194,7 @@ impl PreparedCheckpoint {
                         | "hidden-brook"
                         | "sun-vault"
                         | "twin-falls"
+                        | "turning-mill"
                         | "copper-gate"
                 ) =>
             {
@@ -3072,6 +3073,7 @@ fn launch_deal(
         | CheckpointProfile::HiddenBrook
         | CheckpointProfile::SunVault
         | CheckpointProfile::TwinFalls
+        | CheckpointProfile::TurningMill
         | CheckpointProfile::CopperGate => {
             let id = crate::variant::VARIANTS
                 .into_iter()

@@ -1155,3 +1155,29 @@ pub fn twin_falls() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const TURNING_MILL: &str = "turning-mill";
+pub fn turning_mill() -> Arc<GameSpec> {
+    refill_table(
+        ZoneRole::Stock,
+        TURNING_MILL,
+        "Turning Mill",
+        TableRules {
+            build: Link {
+                rank: RankStep::DescendingWrap,
+                colour: ColourRule::Any,
+                suit: SuitRule::Any,
+            },
+            cells: 4,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::None,
+            heights: [3, 2, 1, 2, 3, 4, 5, 4, 3, 2],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 2,
+            },
+            reverse: false,
+        },
+    )
+}

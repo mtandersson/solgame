@@ -1,4 +1,5 @@
 //! Optional sound effects, driven by what the board shows rather than by rules.
+#![cfg_attr(not(feature = "sound"), allow(dead_code))]
 //!
 //! Cues are decided from card movement observed by `card_flight` (plus the
 //! win and stuck notices), so every variant sounds the same way. Sound is off

@@ -17,6 +17,7 @@ mod rules;
 pub mod save;
 mod spec;
 pub mod spider;
+pub mod tripeaks;
 
 pub use model::*;
 pub use rules::RuleGame;

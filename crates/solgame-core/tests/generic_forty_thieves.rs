@@ -515,3 +515,16 @@ fn rainfall_opening_and_replay() {
         |a, b| a.rank.value() + 1 == b.rank.value() && a.suit.is_red() != b.suit.is_red(),
     );
 }
+
+#[test]
+fn sunrise_ridge_opening_and_replay() {
+    check_cells("sunrise-ridge", 3);
+    check_table(
+        "sunrise-ridge",
+        [1, 2, 3, 4, 5, 5, 4, 3, 2, 1],
+        2,
+        10,
+        0,
+        |a, b| a.rank.value() == b.rank.value() + 1 && a.suit == b.suit,
+    );
+}

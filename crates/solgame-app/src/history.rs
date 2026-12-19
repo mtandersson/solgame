@@ -91,6 +91,7 @@ pub enum Variant {
     Spiderette,
     FortyThieves,
     CopperGate,
+    SunriseRidge,
     Rainfall,
     AmberLock,
     NorthWind,
@@ -127,6 +128,7 @@ impl Variant {
         Some(match id {
             solgame_core::engine::forty_thieves::FORTY_THIEVES => Self::FortyThieves,
             solgame_core::engine::forty_thieves::COPPER_GATE => Self::CopperGate,
+            solgame_core::engine::forty_thieves::SUNRISE_RIDGE => Self::SunriseRidge,
             solgame_core::engine::forty_thieves::RAINFALL => Self::Rainfall,
             solgame_core::engine::forty_thieves::AMBER_LOCK => Self::AmberLock,
             solgame_core::engine::forty_thieves::NORTH_WIND => Self::NorthWind,
@@ -163,7 +165,7 @@ impl Variant {
         })
     }
 
-    pub const ALL: [Self; 39] = [
+    pub const ALL: [Self; 40] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
@@ -183,6 +185,7 @@ impl Variant {
         Self::Spiderette,
         Self::FortyThieves,
         Self::CopperGate,
+        Self::SunriseRidge,
         Self::Rainfall,
         Self::AmberLock,
         Self::NorthWind,
@@ -224,6 +227,7 @@ impl Variant {
             Self::Spiderette => "Spiderette",
             Self::FortyThieves => "Forty Thieves",
             Self::CopperGate => "Copper Gate",
+            Self::SunriseRidge => "Sunrise Ridge",
             Self::Rainfall => "Rainfall",
             Self::AmberLock => "Amber Lock",
             Self::NorthWind => "North Wind",
@@ -778,6 +782,7 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::Spiderette => "spiderette",
         Variant::FortyThieves => "forty-thieves",
         Variant::CopperGate => "copper-gate",
+        Variant::SunriseRidge => "sunrise-ridge",
         Variant::Rainfall => "rainfall",
         Variant::AmberLock => "amber-lock",
         Variant::NorthWind => "north-wind",
@@ -863,6 +868,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("spiderette") => Variant::Spiderette,
         Some("forty-thieves") => Variant::FortyThieves,
         Some("copper-gate") => Variant::CopperGate,
+        Some("sunrise-ridge") => Variant::SunriseRidge,
         Some("rainfall") => Variant::Rainfall,
         Some("amber-lock") => Variant::AmberLock,
         Some("north-wind") => Variant::NorthWind,

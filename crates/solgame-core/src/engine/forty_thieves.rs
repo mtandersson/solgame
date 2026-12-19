@@ -721,3 +721,27 @@ pub fn rainfall() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const SUNRISE_RIDGE: &str = "sunrise-ridge";
+pub fn sunrise_ridge() -> Arc<GameSpec> {
+    build_table(
+        SUNRISE_RIDGE,
+        "Sunrise Ridge",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            cells: 3,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [1, 2, 3, 4, 5, 5, 4, 3, 2, 1],
+            visible: 2,
+            supply: Supply::Rows {
+                fill_gaps_first: true,
+            },
+            reverse: true,
+        },
+    )
+}

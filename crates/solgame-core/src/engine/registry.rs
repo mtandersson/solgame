@@ -7,11 +7,12 @@ use super::{
     forty_thieves::{
         amber_lock, copper_gate, crown_relay, forty_thieves, glass_arcade, harbor_lights,
         high_meadow, kingfisher, lantern_walk, mirror_hall, moon_ladder, north_wind, painted_steps,
-        pocket_parade, rainfall, redwood_trail, silk_road, silver_spire, snow_bridge, switchback,
-        three_keys, tidal_ring, AMBER_LOCK, COPPER_GATE, CROWN_RELAY, FORTY_THIEVES, GLASS_ARCADE,
-        HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND,
-        PAINTED_STEPS, POCKET_PARADE, RAINFALL, REDWOOD_TRAIL, SILK_ROAD, SILVER_SPIRE,
-        SNOW_BRIDGE, SWITCHBACK, THREE_KEYS, TIDAL_RING,
+        pocket_parade, rainfall, redwood_trail, silk_road, silver_spire, snow_bridge,
+        sunrise_ridge, switchback, three_keys, tidal_ring, AMBER_LOCK, COPPER_GATE, CROWN_RELAY,
+        FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER, LANTERN_WALK,
+        MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS, POCKET_PARADE, RAINFALL,
+        REDWOOD_TRAIL, SILK_ROAD, SILVER_SPIRE, SNOW_BRIDGE, SUNRISE_RIDGE, SWITCHBACK, THREE_KEYS,
+        TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -108,7 +109,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 40] = [
+const DEFINITIONS: [Definition; 41] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -575,6 +576,30 @@ const DEFINITIONS: [Definition; 40] = [
             },
             difficulty: Difficulty::Hard,
             tags: &["two decks", "alternating", "kings", "one pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: SUNRISE_RIDGE,
+        factory: sunrise_ridge,
+        metadata: Metadata {
+            name: "Sunrise Ridge",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build up in suit. Move ordered runs.",
+                layout: "3 holding cells. Deal across ten columns (1, 2, 3, 4, 5, 5, 4, 3, 2, 1 cards). Expose up to 2 per column.",
+                stock: "Deal 22 stock cards in rows of ten, left to right. Fill gaps before dealing.",
+                tip: "Move low cards out of the cells to fill gaps before the next row.",
+                objective: "Build four suited foundations from King down to Ace.",
+                moves: &[
+                    "Build up in suit.",
+                    "Move ordered runs. Any card can lead into a space.",
+                    "Park a column card in each free cell.",
+                    "Build foundations by suit from King down to Ace.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "in suit", "runs", "deal rows"],
             navigation: Navigation::Piles,
         },
     },
@@ -1161,6 +1186,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "sunrise-ridge",
                 "rainfall",
                 "amber-lock",
                 "north-wind",
@@ -1230,6 +1256,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            sunrise_ridge(),
             rainfall(),
             amber_lock(),
             north_wind(),

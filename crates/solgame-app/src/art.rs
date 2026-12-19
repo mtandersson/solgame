@@ -5,12 +5,64 @@ use solgame_core::{Card, Suit};
 pub fn rgb(n: u32) -> Color {
     Color::from_rgba((n >> 16) as u8, (n >> 8) as u8, n as u8, 255)
 }
-pub fn words(text: &str, x: f32, y: f32, size: f32, color: Color) {
-    draw_text(text, x, y, size, color);
+thread_local! {
+    static FONTS: std::cell::RefCell<Option<(Font, Font)>> = const { std::cell::RefCell::new(None) };
 }
+
+/// Load the bundled typefaces. Call once after the window exists.
+/// Falls back to the built-in bitmap font if a face fails to parse.
+pub fn load_fonts() {
+    let regular = load_ttf_font_from_bytes(include_bytes!("../assets/fonts/DejaVuSans.ttf"));
+    let bold = load_ttf_font_from_bytes(include_bytes!("../assets/fonts/DejaVuSans-Bold.ttf"));
+    if let (Ok(mut regular), Ok(mut bold)) = (regular, bold) {
+        regular.set_filter(FilterMode::Linear);
+        bold.set_filter(FilterMode::Linear);
+        FONTS.with(|f| *f.borrow_mut() = Some((regular, bold)));
+    }
+}
+
+fn with_font<R>(bold: bool, f: impl FnOnce(Option<&Font>) -> R) -> R {
+    FONTS.with(|fonts| {
+        let fonts = fonts.borrow();
+        f(fonts.as_ref().map(|(r, b)| if bold { b } else { r }))
+    })
+}
+
+/// Text width in logical units, using the same face as `words`.
+pub fn text_width(text: &str, size: f32) -> f32 {
+    with_font(false, |font| {
+        measure_text(text, font, size.round().max(1.) as u16, 1.0).width
+    })
+}
+
+fn text_width_bold(text: &str, size: f32) -> f32 {
+    with_font(true, |font| {
+        measure_text(text, font, size.round().max(1.) as u16, 1.0).width
+    })
+}
+
+/// Draw regular text; `y` is the baseline.
+pub fn words(text: &str, x: f32, y: f32, size: f32, color: Color) {
+    with_font(false, |font| draw_face(text, x, y, size, color, font));
+}
+
+/// Draw bold text for card indices, headings and buttons.
+pub fn strong(text: &str, x: f32, y: f32, size: f32, color: Color) {
+    with_font(true, |font| draw_face(text, x, y, size, color, font));
+}
+
+fn draw_face(text: &str, x: f32, y: f32, size: f32, color: Color, font: Option<&Font>) {
+    let params = TextParams {
+        font,
+        font_size: size.round().max(1.) as u16,
+        color,
+        ..Default::default()
+    };
+    draw_text_ex(text, x, y, params);
+}
+
 pub fn centered(text: &str, x: f32, y: f32, size: f32, color: Color) {
-    let m = measure_text(text, None, size.round() as u16, 1.0);
-    words(text, x - m.width / 2., y, size, color);
+    words(text, x - text_width(text, size) / 2., y, size, color);
 }
 fn tri(x: f32, y: f32, s: f32, pts: [(f32, f32); 3], color: Color) {
     let [a, b, c] = pts.map(|(dx, dy)| vec2(x + dx * s, y + dy * s));
@@ -242,8 +294,8 @@ pub fn face_band(r: Rect, card: Card, theme: FaceTheme) {
     let ink = face_ink(card.suit, large);
     let label = rank_label(card.rank.value());
     let x = r.x + 6.;
-    words(label, x, r.y + baseline, font, ink);
-    let width = measure_text(label, None, font as u16, 1.).width;
+    strong(label, x, r.y + baseline, font, ink);
+    let width = text_width_bold(label, font);
     pip(
         card.suit,
         x + width + radius + 3.,
@@ -277,8 +329,8 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
     let index_size = if large { 32. } else { 25. } * u;
     let index_x = r.x + 5.5 * u;
     let baseline = r.y + if large { 24. } else { 20. } * u;
-    words(label, index_x, baseline, index_size, ink);
-    let extent = measure_text(label, None, index_size.round().max(1.) as u16, 1.).width;
+    strong(label, index_x, baseline, index_size, ink);
+    let extent = text_width_bold(label, index_size);
     pip(
         c.suit,
         index_x + extent + 9. * u,

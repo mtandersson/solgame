@@ -264,7 +264,7 @@ impl Catalog {
             }),
         );
         let mut query = self.query.as_str();
-        while measure_text(query, None, 18, 1.).width > FILTER.w - 20. {
+        while crate::art::text_width(query, 18.) > FILTER.w - 20. {
             query = &query[1..]; // Query input is deliberately ASCII-only.
         }
         words(

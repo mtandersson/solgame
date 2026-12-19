@@ -248,6 +248,10 @@ impl Timeline {
         Self::from_checkpoint(Self::spider_history_profile(profile), c)
     }
 
+    pub fn set_clock_paused(&mut self, paused: bool) {
+        self.attempt.set_clock_paused(paused);
+    }
+
     /// The attempt's identity, plus its record when it is an unfinished deal
     /// with at least one move on the board (a candidate for abandonment).
     pub fn attempt_state(&self, won: bool) -> (AttemptId, Option<Win>) {

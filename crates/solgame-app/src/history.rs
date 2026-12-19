@@ -6,7 +6,7 @@ use std::{
     io::{self, Read, Write},
     path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},
-    time::{Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 const MAX_RECORD_BYTES: u64 = 256;
@@ -223,8 +223,8 @@ pub struct Win {
 pub struct Attempt {
     id: AttemptId,
     deal: Deal,
-    started: Instant,
-    elapsed_offset_ms: u64,
+    running_since: Option<Instant>,
+    elapsed_before: Duration,
     first_win: Option<Win>,
 }
 
@@ -233,8 +233,8 @@ impl Attempt {
         Self {
             id: AttemptId::new(),
             deal,
-            started: Instant::now(),
-            elapsed_offset_ms: 0,
+            running_since: Some(Instant::now()),
+            elapsed_before: Duration::ZERO,
             first_win: None,
         }
     }
@@ -243,15 +243,38 @@ impl Attempt {
         Self {
             id,
             deal,
-            started: Instant::now(),
-            elapsed_offset_ms: elapsed_ms,
+            running_since: Some(Instant::now()),
+            elapsed_before: Duration::from_millis(elapsed_ms),
             first_win: None,
         }
     }
 
     pub fn elapsed_ms(&self) -> u64 {
-        self.elapsed_offset_ms
-            .saturating_add(self.started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64)
+        self.elapsed_at(Instant::now())
+            .as_millis()
+            .min(u128::from(u64::MAX)) as u64
+    }
+
+    fn elapsed_at(&self, now: Instant) -> Duration {
+        self.elapsed_before
+            .saturating_add(self.running_since.map_or(Duration::ZERO, |started| {
+                now.saturating_duration_since(started)
+            }))
+    }
+
+    /// Help is not part of the player's timed attempt. Each transition is
+    /// idempotent and preserves the same attempt and the existing save format.
+    pub fn set_clock_paused(&mut self, paused: bool) {
+        self.set_clock_paused_at(paused, Instant::now());
+    }
+
+    fn set_clock_paused_at(&mut self, paused: bool, now: Instant) {
+        if paused {
+            self.elapsed_before = self.elapsed_at(now);
+            self.running_since = None;
+        } else if self.running_since.is_none() {
+            self.running_since = Some(now);
+        }
     }
 
     /// An unfinished attempt's record, for the abandoned category.
@@ -586,6 +609,33 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn help_pause_excludes_wall_time_and_does_not_change_a_resumed_attempt() {
+        let start = Instant::now();
+        let deal = Deal {
+            variant: Variant::FreeCell,
+            seed: 33,
+            shuffle_version: 1,
+        };
+        let id = AttemptId::new();
+        let mut attempt = Attempt::resume_unwon(id, deal, 4000);
+        attempt.running_since = Some(start);
+        attempt.set_clock_paused_at(true, start + Duration::from_millis(1200));
+        attempt.set_clock_paused_at(true, start + Duration::from_secs(8));
+        assert_eq!(
+            attempt.elapsed_at(start + Duration::from_secs(20)),
+            Duration::from_millis(5200)
+        );
+        attempt.set_clock_paused_at(false, start + Duration::from_secs(20));
+        attempt.set_clock_paused_at(false, start + Duration::from_secs(22));
+        assert_eq!(
+            attempt.elapsed_at(start + Duration::from_secs(23)),
+            Duration::from_millis(8200)
+        );
+        assert_eq!(attempt.id(), id);
+        assert_eq!(attempt.deal(), deal);
+    }
+
     use super::*;
     fn deal() -> Deal {
         Deal {

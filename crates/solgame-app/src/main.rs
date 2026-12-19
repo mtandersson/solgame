@@ -12,6 +12,7 @@ mod held;
 mod history_replay;
 mod pile_help;
 mod recent_games;
+mod rules_help;
 mod shortcut_help;
 mod spider_table;
 mod table;
@@ -505,6 +506,9 @@ const MODE_RECT: Rect = chrome::Tool::Change.rect();
 const HISTORY_RECT: Rect = chrome::Tool::History.rect();
 const HELP_RECT: Rect = chrome::Tool::Help.rect();
 const HELP_CLOSE: Rect = Rect::new(722., 552., 100., 35.);
+const HELP_RULES: Rect = Rect::new(184., 171., 102., 37.);
+const HELP_SHORTCUTS: Rect = Rect::new(294., 171., 124., 37.);
+const HELP_BODY: Rect = Rect::new(184., 220., 622., 323.);
 const HISTORY_CLOSE: Rect = Rect::new(707., 528., 102., 35.);
 const HISTORY_VIEW: Rect = Rect::new(632., 124., 177., 36.);
 
@@ -1423,28 +1427,55 @@ fn render_pyramid(
     chrome::status(&format!("Pyramid · Deal #{}", active.game().seed()));
 }
 
-fn render_shortcuts(variant: CatalogVariant, mouse: Vec2) {
+fn help_clock_transition(current: Option<Panel>, next: Option<Panel>) -> Option<bool> {
+    let was_help = current == Some(Panel::Help);
+    let show_help = next == Some(Panel::Help);
+    (was_help != show_help).then_some(show_help)
+}
+
+fn render_help(
+    variant: CatalogVariant,
+    tab: rules_help::Tab,
+    scroll: &rules_help::RulesScroll,
+    mouse: Vec2,
+) {
+    use rules_help::Tab;
     draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
     plate(Rect::new(152., 85., 696., 525.), 12., rgb(0x15382f));
-    words("Controls", 183., 132., 36., rgb(0xf0cd91));
-    words(variant.title(), 184., 162., 21., rgb(0xc3d4c2));
-    for (index, &(key, action)) in variant
-        .common_shortcuts()
-        .iter()
-        .chain(variant.specific())
-        .enumerate()
-    {
-        let y = 201. + index as f32 * 25.;
-        words(key, 184., y, 18., rgb(0xf0cd91));
-        words(action, 374., y, 18., rgb(0xfbf5e4));
+    words("Help", 183., 132., 36., rgb(0xf0cd91));
+    words(variant.title(), 184., 161., 21., rgb(0xc3d4c2));
+    for (candidate, label, rect) in [
+        (Tab::Rules, "Rules", HELP_RULES),
+        (Tab::Shortcuts, "Shortcuts", HELP_SHORTCUTS),
+    ] {
+        shortcut_button(rect, label, 19., mouse);
+        if tab == candidate {
+            frame(rect, rgb(0xf0cd91));
+        }
     }
-    words(
-        "F1 or Esc: return to the deal",
-        184.,
-        577.,
-        20.,
-        rgb(0xc3d4c2),
-    );
+    match tab {
+        Tab::Rules => scroll.draw(variant.metadata().rules, HELP_BODY),
+        Tab::Shortcuts => {
+            for (index, &(key, action)) in variant
+                .common_shortcuts()
+                .iter()
+                .chain(variant.specific())
+                .enumerate()
+            {
+                let y = 233. + index as f32 * 23.;
+                words(key, 184., y, 18., rgb(0xf0cd91));
+                let width = art::text_width(action, 18.).max(1.);
+                let size = (18. * (428. / width).min(1.)).floor();
+                words(action, 374., y, size, rgb(0xfbf5e4));
+            }
+        }
+    }
+    let hint = if tab == Tab::Rules {
+        "Tab: Shortcuts · Wheel or arrows: scroll · F1 or Esc: close"
+    } else {
+        "Tab: Rules · F1 or Esc: close"
+    };
+    words(hint, 184., 576., 16., rgb(0xc3d4c2));
     shortcut_button(HELP_CLOSE, "Close", 20., mouse);
 }
 
@@ -2353,6 +2384,8 @@ async fn main() {
     let mut pending_checkpoint = None;
     let mut panel = None;
     let mut appearance_focus = 0usize;
+    let mut help_tab = rules_help::Tab::default();
+    let mut rules_scroll = rules_help::RulesScroll::default();
     let mut checkpoint_status = None;
     let mut unrecorded_win = false;
     let mut recent = None;
@@ -2562,6 +2595,38 @@ async fn main() {
         let next_panel =
             appearance_panel::route(panel, help_key, appearance_key, escape, help_can_open);
         if panel.is_some() || next_panel.is_some() {
+            let was_help = panel == Some(Panel::Help);
+            let show_help = next_panel == Some(Panel::Help);
+            if let Some(pause) = help_clock_transition(panel, next_panel) {
+                if let Some(active) = &mut golf {
+                    active.set_clock_paused(pause);
+                } else if let Some(active) = &mut pyramid {
+                    active.set_clock_paused(pause);
+                } else if let Some(active) = &mut spider {
+                    active.set_clock_paused(pause);
+                } else if let Some(active) = &mut free {
+                    active.set_clock_paused(pause);
+                } else {
+                    table.set_clock_paused(pause);
+                }
+                if pause {
+                    help_tab = rules_help::Tab::default();
+                    rules_scroll = rules_help::RulesScroll::default();
+                }
+            }
+            if was_help && show_help {
+                let clicked_tab = if left_pressed && HELP_RULES.contains(mouse) {
+                    Some(rules_help::Tab::Rules)
+                } else if left_pressed && HELP_SHORTCUTS.contains(mouse) {
+                    Some(rules_help::Tab::Shortcuts)
+                } else {
+                    None
+                };
+                help_tab.switch(is_key_pressed(KeyCode::Tab), clicked_tab);
+                if help_tab == rules_help::Tab::Rules {
+                    rules_scroll.input(active_variant.metadata().rules, HELP_BODY);
+                }
+            }
             if panel == Some(Panel::Appearance) && next_panel == panel {
                 let pressed = is_key_pressed;
                 use KeyCode::*;
@@ -2620,7 +2685,7 @@ async fn main() {
                 CatalogVariant::from_klondike_game(&table.game)
             };
             match panel {
-                Some(Panel::Help) => render_shortcuts(variant, mouse),
+                Some(Panel::Help) => render_help(variant, help_tab, &rules_scroll, mouse),
                 Some(Panel::Appearance) => {
                     appearance_panel::draw(look, appearance_focus, mouse, W, H)
                 }
@@ -4749,4 +4814,32 @@ mod right_click_tests {
         free.undo();
         assert_eq!(free.game, initial);
     }
+}
+
+#[test]
+fn help_key_and_menu_share_modal_transition_and_leave_deal_intact() {
+    let mut table = Table::new(33);
+    table.draw();
+    let snapshot = table.game.clone();
+    let checkpoint = table.checkpoint().unwrap();
+    let keyboard = shortcut(true, false, Vec2::ZERO, HELP_RECT);
+    let menu = shortcut(false, true, HELP_RECT.center(), HELP_RECT);
+    assert!(keyboard && menu);
+    for open in [keyboard, menu] {
+        let entered = appearance_panel::route(None, open, false, false, true);
+        assert!(entered == Some(Panel::Help));
+        table.set_clock_paused(help_clock_transition(None, entered).unwrap());
+        let mut tab = rules_help::Tab::default();
+        assert!(tab == rules_help::Tab::Rules);
+        tab.switch(true, None);
+        assert!(tab == rules_help::Tab::Shortcuts);
+        assert_eq!(help_clock_transition(entered, entered), None);
+        let exited = appearance_panel::route(entered, false, false, true, true);
+        assert!(exited.is_none());
+        table.set_clock_paused(help_clock_transition(entered, exited).unwrap());
+    }
+    assert_eq!(table.game, snapshot);
+    let after = table.checkpoint().unwrap();
+    assert_eq!(after.attempt, checkpoint.attempt);
+    assert_eq!(after.actions, checkpoint.actions);
 }

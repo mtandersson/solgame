@@ -3,6 +3,9 @@ use solgame_app::resume::Profile;
 
 impl Variant {
     pub const fn common_shortcuts(self) -> &'static [(&'static str, &'static str)] {
+        if matches!(self, Self::Golf) {
+            return GOLF_COMMON;
+        }
         match self.navigation() {
             Navigation::Piles => COMMON,
             Navigation::ExposedCards => PYRAMID_COMMON,
@@ -11,15 +14,16 @@ impl Variant {
 
     pub const fn specific(self) -> &'static [(&'static str, &'static str)] {
         match self.checkpoint_profile() {
-            Profile::Klondike(_) => &[
+            Some(Profile::Klondike(_)) => &[
                 ("D", "Draw or recycle the stock"),
                 ("Q", "Move the selected or focused card to a foundation"),
                 ("F6", "Switch Draw One / Draw Three for a new deal"),
                 ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
             ],
-            Profile::FreeCell => &[],
-            Profile::PyramidSinglePass => &[("D", "Draw one card from the stock; no redeal")],
-            Profile::SpiderOne => &[("Enter on stock", "Deal a row when allowed")],
+            Some(Profile::FreeCell) => &[],
+            Some(Profile::PyramidSinglePass) => &[("D", "Draw one card from the stock; no redeal")],
+            Some(Profile::SpiderOne) => &[("Enter on stock", "Deal a row when allowed")],
+            None => &[("D", "Draw one card from the stock; no redeal")],
         }
     }
 }
@@ -47,6 +51,21 @@ pub const PYRAMID_COMMON: &[(&str, &str)] = &[
     ("F9 / F10", "Open the game catalog"),
     ("F11 / F12", "Save the current deal / resume the saved deal"),
     ("Esc", "Cancel a selection, confirmation, or overlay"),
+];
+const GOLF_COMMON: &[(&str, &str)] = &[
+    ("Tab / Shift+Tab / ← →", "Focus the stock or a column"),
+    (
+        "Enter / Space",
+        "Play the focused end card or draw from stock",
+    ),
+    ("U / Ctrl+Z", "Undo the last move"),
+    ("R / N", "Replay this deal / start a new deal"),
+    (
+        "A / F2 / F3 / F4",
+        "Appearance panel / change table, faces, or backs",
+    ),
+    ("F9 / F10", "Open the game catalog"),
+    ("Esc", "Cancel a confirmation or overlay"),
 ];
 pub const COMMON: &[(&str, &str)] = &[
     ("Tab / Shift+Tab / ← →", "Move focus between piles"),
@@ -85,8 +104,14 @@ mod tests {
         assert_eq!(Variant::DrawOne.specific(), Variant::DrawThree.specific());
         for variant in crate::variant::VARIANTS {
             let common = variant.common_shortcuts();
-            assert!(common.iter().any(|(key, _)| *key == "F11 / F12"));
-            assert!(common.iter().any(|(key, _)| *key == "F5"));
+            assert_eq!(
+                common.iter().any(|(key, _)| *key == "F11 / F12"),
+                variant != Variant::Golf
+            );
+            assert_eq!(
+                common.iter().any(|(key, _)| *key == "F5"),
+                variant != Variant::Golf
+            );
             assert!(common.len() + variant.specific().len() <= 14);
         }
         assert!(Variant::Pyramid

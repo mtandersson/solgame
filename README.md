@@ -405,6 +405,11 @@ Holding cells: 4. Build four suited foundations from Ace up to King.
 Build down (King on Ace allowed) by matching colour. Move single cards. Kings lead into spaces. Waste fills gaps automatically. Draw 1 at a time from 22 cards. No redeals.
 Holding cells: 1. Build four suited foundations from Ace up to King.
 
+### Garden Maze
+
+Build up or down regardless of suit. Move ordered runs. Empty columns stay closed. Waste fills gaps automatically. Draw 3 at a time from 30 cards. No redeals.
+Holding cells: 2. Build four suited foundations from King down to Ace.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

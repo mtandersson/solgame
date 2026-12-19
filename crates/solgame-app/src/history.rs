@@ -91,6 +91,7 @@ pub enum Variant {
     Spiderette,
     FortyThieves,
     CopperGate,
+    GardenMaze,
     EchoChamber,
     Archipelago,
     RoyalFountain,
@@ -140,6 +141,7 @@ impl Variant {
         Some(match id {
             solgame_core::engine::forty_thieves::FORTY_THIEVES => Self::FortyThieves,
             solgame_core::engine::forty_thieves::COPPER_GATE => Self::CopperGate,
+            solgame_core::engine::forty_thieves::GARDEN_MAZE => Self::GardenMaze,
             solgame_core::engine::forty_thieves::ECHO_CHAMBER => Self::EchoChamber,
             solgame_core::engine::forty_thieves::ARCHIPELAGO => Self::Archipelago,
             solgame_core::engine::forty_thieves::ROYAL_FOUNTAIN => Self::RoyalFountain,
@@ -189,7 +191,7 @@ impl Variant {
         })
     }
 
-    pub const ALL: [Self; 52] = [
+    pub const ALL: [Self; 53] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
@@ -209,6 +211,7 @@ impl Variant {
         Self::Spiderette,
         Self::FortyThieves,
         Self::CopperGate,
+        Self::GardenMaze,
         Self::EchoChamber,
         Self::Archipelago,
         Self::RoyalFountain,
@@ -263,6 +266,7 @@ impl Variant {
             Self::Spiderette => "Spiderette",
             Self::FortyThieves => "Forty Thieves",
             Self::CopperGate => "Copper Gate",
+            Self::GardenMaze => "Garden Maze",
             Self::EchoChamber => "Echo Chamber",
             Self::Archipelago => "Archipelago",
             Self::RoyalFountain => "Royal Fountain",
@@ -830,6 +834,7 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::Spiderette => "spiderette",
         Variant::FortyThieves => "forty-thieves",
         Variant::CopperGate => "copper-gate",
+        Variant::GardenMaze => "garden-maze",
         Variant::EchoChamber => "echo-chamber",
         Variant::Archipelago => "archipelago",
         Variant::RoyalFountain => "royal-fountain",
@@ -928,6 +933,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("spiderette") => Variant::Spiderette,
         Some("forty-thieves") => Variant::FortyThieves,
         Some("copper-gate") => Variant::CopperGate,
+        Some("garden-maze") => Variant::GardenMaze,
         Some("echo-chamber") => Variant::EchoChamber,
         Some("archipelago") => Variant::Archipelago,
         Some("royal-fountain") => Variant::RoyalFountain,

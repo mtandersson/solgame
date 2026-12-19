@@ -5,4 +5,7 @@ pub mod generic_table;
 pub mod history;
 pub mod pyramid_board;
 pub mod resume;
+pub mod session;
 pub mod spider_game;
+#[doc(hidden)]
+pub mod table;

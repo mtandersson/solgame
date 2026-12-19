@@ -91,6 +91,7 @@ pub enum Variant {
     Spiderette,
     FortyThieves,
     CopperGate,
+    SilverSpire,
     ThreeKeys,
     LanternWalk,
     GlassArcade,
@@ -121,6 +122,7 @@ impl Variant {
         Some(match id {
             solgame_core::engine::forty_thieves::FORTY_THIEVES => Self::FortyThieves,
             solgame_core::engine::forty_thieves::COPPER_GATE => Self::CopperGate,
+            solgame_core::engine::forty_thieves::SILVER_SPIRE => Self::SilverSpire,
             solgame_core::engine::forty_thieves::THREE_KEYS => Self::ThreeKeys,
             solgame_core::engine::forty_thieves::LANTERN_WALK => Self::LanternWalk,
             solgame_core::engine::forty_thieves::GLASS_ARCADE => Self::GlassArcade,
@@ -151,7 +153,7 @@ impl Variant {
         })
     }
 
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 34] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
@@ -171,6 +173,7 @@ impl Variant {
         Self::Spiderette,
         Self::FortyThieves,
         Self::CopperGate,
+        Self::SilverSpire,
         Self::ThreeKeys,
         Self::LanternWalk,
         Self::GlassArcade,
@@ -206,6 +209,7 @@ impl Variant {
             Self::Spiderette => "Spiderette",
             Self::FortyThieves => "Forty Thieves",
             Self::CopperGate => "Copper Gate",
+            Self::SilverSpire => "Silver Spire",
             Self::ThreeKeys => "Three Keys",
             Self::LanternWalk => "Lantern Walk",
             Self::GlassArcade => "Glass Arcade",
@@ -754,6 +758,7 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::Spiderette => "spiderette",
         Variant::FortyThieves => "forty-thieves",
         Variant::CopperGate => "copper-gate",
+        Variant::SilverSpire => "silver-spire",
         Variant::ThreeKeys => "three-keys",
         Variant::LanternWalk => "lantern-walk",
         Variant::GlassArcade => "glass-arcade",
@@ -833,6 +838,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("spiderette") => Variant::Spiderette,
         Some("forty-thieves") => Variant::FortyThieves,
         Some("copper-gate") => Variant::CopperGate,
+        Some("silver-spire") => Variant::SilverSpire,
         Some("three-keys") => Variant::ThreeKeys,
         Some("lantern-walk") => Variant::LanternWalk,
         Some("glass-arcade") => Variant::GlassArcade,

@@ -5,9 +5,15 @@ use std::fmt;
 use super::spec::{Layout, ZoneId, ZoneRole};
 use crate::Card;
 
+/// Stable identity of a physical card within one deal. Assigned before
+/// shuffling, so equal rank/suit cards remain distinguishable through undo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct CardInstanceId(pub usize);
+
 /// A card with its facing. The only card-in-zone representation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CardState {
+    pub instance: CardInstanceId,
     pub card: Card,
     pub face_up: bool,
 }

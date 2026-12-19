@@ -2,7 +2,9 @@
 
 use std::sync::Arc;
 
-use super::model::{Action, CardState, Event, Events, Game, IllegalMove, Outcome, View, ZoneView};
+use super::model::{
+    Action, CardInstanceId, CardState, Event, Events, Game, IllegalMove, Outcome, View, ZoneView,
+};
 use super::spec::{
     DealId, DealStep, EmptyAccepts, GameSpec, MaxRun, MoveRule, Redeals, SpecError, WinRule,
     ZoneId, ZoneRole,
@@ -494,9 +496,15 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
         .run_suits
         .clone()
         .unwrap_or_else(|| (0..spec.decks).flat_map(|_| Suit::ALL).collect());
-    let mut deck: Vec<Card> = run_suits
+    let mut deck: Vec<_> = run_suits
         .into_iter()
         .flat_map(|suit| Rank::ALL.map(|rank| Card { suit, rank }))
+        .enumerate()
+        .map(|(index, card)| CardState {
+            instance: CardInstanceId(index),
+            card,
+            face_up: false,
+        })
         .collect();
     let mut rng = DealRng(seed);
     for i in (1..deck.len()).rev() {
@@ -511,8 +519,8 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                 for row in 0..ids.len() {
                     for (col, id) in ids.iter().enumerate().skip(row) {
                         zones[id.index()].push(CardState {
-                            card: deck.pop().expect("deck covers the staircase"),
                             face_up: row == col,
+                            ..deck.pop().expect("deck covers the staircase")
                         });
                     }
                 }
@@ -520,8 +528,8 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
             DealStep::OneEach { role, face_up } => {
                 for id in spec.zones_of(*role) {
                     zones[id.index()].push(CardState {
-                        card: deck.pop().expect("deck covers the deal"),
                         face_up: *face_up,
+                        ..deck.pop().expect("deck covers the deal")
                     });
                 }
             }
@@ -540,8 +548,8 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                 for id in ids {
                     for _ in 0..*count {
                         zones[id.index()].push(CardState {
-                            card: deck.pop().expect("deck covers the deal batch"),
                             face_up: *face_up,
+                            ..deck.pop().expect("deck covers the deal batch")
                         });
                     }
                 }
@@ -552,8 +560,8 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                     for (id, &h) in ids.iter().zip(heights) {
                         if row < h {
                             zones[id.index()].push(CardState {
-                                card: deck.pop().expect("deck covers the deal"),
                                 face_up: row + 1 == h,
+                                ..deck.pop().expect("deck covers the deal")
                             });
                         }
                     }
@@ -563,19 +571,84 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                 let ids = spec.zones_of(*role);
                 for (i, card) in deck.drain(..).rev().enumerate() {
                     zones[ids[i % ids.len()].index()].push(CardState {
-                        card,
                         face_up: *face_up,
+                        ..card
                     });
                 }
             }
             DealStep::Rest { role, face_up } => {
                 let id = spec.first_of(*role).expect("validated");
                 zones[id.index()].extend(deck.drain(..).map(|card| CardState {
-                    card,
                     face_up: *face_up,
+                    ..card
                 }));
             }
         }
     }
     Ok(zones)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::spider::{spider_with_profile, SpiderProfile};
+
+    #[test]
+    fn four_suit_last_run_requires_a_single_suit_and_wins_atomically() {
+        let mut game = RuleGame::new(spider_with_profile(SpiderProfile::FourSuit), 42).unwrap();
+        let columns = game.spec.zones_of(ZoneRole::Tableau);
+        let foundations = game.spec.zones_of(ZoneRole::Foundation);
+        let mut deck: Vec<_> = game
+            .state
+            .zones
+            .iter_mut()
+            .flat_map(|pile| pile.drain(..))
+            .collect();
+        deck.sort_unstable_by_key(|card| card.instance);
+        for card in &mut deck {
+            card.face_up = true;
+        }
+        let ace = deck[91];
+        // Six completed runs, one exposed descending heart run and one
+        // exposed spade run. Their aces are still in separate piles.
+        for (i, &foundation) in foundations[..6].iter().enumerate() {
+            game.state.zones[foundation.index()] =
+                deck[i * 13..(i + 1) * 13].iter().rev().copied().collect();
+        }
+        // Use the two remaining suits' genuine, distinct physical cards.
+        let other_ace = deck[78];
+        game.state.zones[columns[0].index()] = deck[92..104].iter().rev().copied().collect();
+        game.state.zones[columns[1].index()] = vec![other_ace];
+        game.state.zones[columns[2].index()] = deck[79..91].iter().rev().copied().collect();
+        game.state.zones[columns[3].index()] = vec![ace];
+
+        let play = |from: usize, to: usize| Action::Move {
+            from: columns[from],
+            count: 1,
+            to: columns[to],
+        };
+        let before = game.clone();
+        assert!(game.can_apply(play(1, 0)));
+        game.apply(play(1, 0)).unwrap();
+        assert_eq!(game.zone(columns[0]).len(), 13);
+        assert!(game.zone(foundations[6]).is_empty());
+        assert_eq!(game.outcome(), Outcome::Playing);
+        assert!(game.undo());
+        assert_eq!(game, before);
+
+        game.apply(play(1, 2)).unwrap();
+        assert_eq!(game.zone(foundations[6]).len(), 13);
+        assert_eq!(game.outcome(), Outcome::Playing);
+        let before_win = game.clone();
+        let events = game.apply(play(3, 0)).unwrap();
+        assert!(events.contains(&Event::Won));
+        assert_eq!(game.outcome(), Outcome::Won);
+        assert!(game.legal_actions().is_empty());
+        assert_eq!(
+            game.zone(foundations[7]).last().unwrap().instance,
+            ace.instance
+        );
+        assert!(game.undo());
+        assert_eq!(game, before_win);
+    }
 }

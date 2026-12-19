@@ -3827,7 +3827,8 @@ async fn main() {
                 suppress_foundation_motion = true;
             }
             keyboard_handled = true;
-        } else if board_enabled(confirm, celebration_active)
+        } else if table.accepts_moves()
+            && board_enabled(confirm, celebration_active)
             && play_keys(
                 &mut table,
                 is_key_pressed,
@@ -3868,7 +3869,7 @@ async fn main() {
                     suppress_foundation_motion |= *a == Action::Undo;
                 }
                 down = None;
-            } else if board_enabled(confirm, celebration_active) {
+            } else if table.accepts_moves() && board_enabled(confirm, celebration_active) {
                 table.stop_finish();
                 down = hit(&table, mouse).map(|s| (s, mouse));
                 // Double-click sends a card to its foundation.

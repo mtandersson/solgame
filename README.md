@@ -80,6 +80,11 @@ Replacing a deal after at least one move without winning records it once as **ab
 Press **F6** twice to start a new deal using the other rule profile. Draw One and
 Draw Three records use the same local history format and are labeled separately.
 
+In **FreeCell**, **Q** sends the selected or focused exposed card to its
+foundation if legal. **F7** or **Auto** moves safe cards to foundations one at
+a time. Other input, including Escape and Undo, stops Auto. FreeCell does
+not offer **Finish**.
+
 F9 cycles Klondike → FreeCell → one-suit Spider. Repeat F9 to confirm,
 or press Escape to keep the current deal. In Spider, click the stock or
 focus it and press Enter to deal a row. Spider has no statistics or autoplay yet.

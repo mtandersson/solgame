@@ -130,6 +130,40 @@ impl Game {
         }
     }
 
+    /// One exposed card to its matching foundation, if legal.
+    pub fn foundation_move(&self, from: Pile) -> Option<Move> {
+        let card = match from {
+            Pile::Column(column) => self.columns().get(column)?.last()?,
+            Pile::Cell(cell) => self.cells().get(cell)?.as_ref()?,
+            Pile::Foundation(_) => return None,
+        };
+        let mv = Move {
+            from,
+            to: Pile::Foundation(card.suit),
+            count: 1,
+        };
+        self.can_apply(mv).then_some(mv)
+    }
+
+    /// Take only a legal foundation move whose opposite-color lower ranks are
+    /// already home. Consider exposed column ends and occupied cells only.
+    pub fn safe_foundation_move(&self) -> Option<Move> {
+        (0..self.cells().len())
+            .map(Pile::Cell)
+            .chain((0..self.columns().len()).map(Pile::Column))
+            .filter_map(|from| self.foundation_move(from))
+            .find(|mv| {
+                let Pile::Foundation(suit) = mv.to else {
+                    return false;
+                };
+                let needed = self.foundation(suit).len();
+                Suit::ALL
+                    .into_iter()
+                    .filter(|s| s.is_red() != suit.is_red())
+                    .all(|s| self.foundation(s).len() >= needed)
+            })
+    }
+
     pub fn apply(&mut self, mv: Move) -> Result<(), IllegalMove> {
         if !self.can_apply(mv) {
             return Err(IllegalMove);
@@ -180,6 +214,30 @@ mod tests {
             board: Board::default(),
             history: Vec::new(),
         }
+    }
+
+    #[test]
+    fn foundation_assistance_requires_exposure_and_both_opposite_colors_lower() {
+        let mut game = blank();
+        game.board.columns[0] = vec![card(Diamonds, Ace), card(Clubs, Two)];
+        game.board.foundations[Clubs as usize] = vec![card(Clubs, Ace)];
+        let legal = mv(Column(0), Foundation(Clubs), 1);
+        assert_eq!(game.foundation_move(Column(0)), Some(legal));
+        assert_eq!(game.safe_foundation_move(), None);
+        game.board.foundations[Hearts as usize] = vec![card(Hearts, Ace)];
+        assert_eq!(game.safe_foundation_move(), None);
+        game.board.columns[0].remove(0);
+        game.board.foundations[Diamonds as usize] = vec![card(Diamonds, Ace)];
+        assert_eq!(game.safe_foundation_move(), Some(legal));
+        assert_eq!(game.foundation_move(Column(8)), None);
+        assert_eq!(game.foundation_move(Cell(4)), None);
+        assert_eq!(game.foundation_move(Foundation(Clubs)), None);
+        game.board.columns[0].clear();
+        game.board.cells[0] = Some(card(Spades, Ace));
+        assert_eq!(
+            game.safe_foundation_move(),
+            Some(mv(Cell(0), Foundation(Spades), 1))
+        );
     }
 
     #[test]

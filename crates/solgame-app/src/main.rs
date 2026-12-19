@@ -374,9 +374,14 @@ fn render_free(
     shell(look, "FreeCell");
     mode_button();
     toolbar(
-        &[chrome::Tool::New, chrome::Tool::Replay, chrome::Tool::Undo],
+        &[
+            chrome::Tool::New,
+            chrome::Tool::Replay,
+            chrome::Tool::Undo,
+            chrome::Tool::Auto,
+        ],
         confirm,
-        false,
+        table.autoplay(),
         false,
         None,
     );
@@ -438,6 +443,7 @@ fn render_free(
     chrome::status(&format!("FreeCell · Deal #{}", table.game.seed()));
 }
 fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Action>) -> bool {
+    table.stop_autoplay();
     if action == Action::Undo {
         *confirm = None;
         table.undo();
@@ -1735,6 +1741,7 @@ async fn main() {
     let mut switching = false;
     let mut catalog = None::<Catalog>;
     let mut free_down = None::<(FreeSpot, Vec2)>;
+    let mut free_auto_click = false;
     let cli_reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
     let mut reduced_motion = cli_reduced_motion;
     let mut victory = Victory::default();
@@ -1806,12 +1813,46 @@ async fn main() {
             is_mouse_button_down(MouseButton::Left),
             is_mouse_button_released(MouseButton::Left),
         );
-        let interrupted = !get_keys_pressed().is_empty()
-            || raw_press
-            || [MouseButton::Middle, MouseButton::Right]
-                .into_iter()
-                .any(|button| is_mouse_button_pressed(button) || is_mouse_button_released(button))
+        let keys_pressed = get_keys_pressed();
+        let other_pointer_input = [MouseButton::Middle, MouseButton::Right]
+            .into_iter()
+            .any(|button| is_mouse_button_pressed(button) || is_mouse_button_released(button))
             || mouse_wheel() != (0., 0.);
+        let interrupted = !keys_pressed.is_empty() || raw_press || other_pointer_input;
+
+        // Stop FreeCell even when input is consumed by a global overlay.
+        // Only a deliberate, isolated toggle reaches the FreeCell toolbar below.
+        let free_autoplay_toggle = free.is_some()
+            && panel.is_none()
+            && catalog.is_none()
+            && recent.is_none()
+            && pending_checkpoint.is_none()
+            && confirm.is_none()
+            && !switching
+            && !victory.active()
+            && !other_pointer_input
+            && !left_released
+            && ((keys_pressed.len() == 1
+                && keys_pressed.contains(&KeyCode::F7)
+                && !raw_press
+                && !left_down)
+                || (keys_pressed.is_empty()
+                    && left_pressed
+                    && chrome::Tool::Auto.rect().contains(mouse)));
+        // The release (or hold) belonging to the Auto button click is not a
+        // new interruption. Every other pointer action still cancels it.
+        if raw_press {
+            free_auto_click = free_autoplay_toggle && left_pressed;
+        }
+        let other_left_input = (left_down || left_released) && !free_auto_click;
+        if left_released || !is_mouse_button_down(MouseButton::Left) {
+            free_auto_click = false;
+        }
+        if !free_autoplay_toggle && (interrupted || other_left_input) {
+            if let Some(active) = &mut free {
+                active.stop_autoplay();
+            }
+        }
         deal_motion.advance(get_frame_time(), interrupted);
         let help_key = shortcut(
             is_key_pressed(KeyCode::F1),
@@ -2490,6 +2531,10 @@ async fn main() {
                     card_flight::with(|f| f.reset());
                 }
                 free_down = None;
+            } else if free_autoplay_toggle {
+                keys = pressed(F7);
+                free_down = None;
+                free.toggle_autoplay(get_time());
             } else if left_pressed {
                 keys = false;
                 if let Some((action, _, _, _)) = BTNS.iter().find(|(a, _, x, w)| {
@@ -2505,7 +2550,11 @@ async fn main() {
                     free_down = free_hit(free, mouse).map(|spot| (spot, mouse));
                 }
             } else if confirm.is_none() {
-                if pressed(Tab) || pressed(Left) || pressed(Right) {
+                if pressed(Q) {
+                    keys = true;
+                    free_down = None;
+                    free.quick_move();
+                } else if pressed(Tab) || pressed(Left) || pressed(Right) {
                     keys = true;
                     free_down = None;
                     let shift = is_key_down(LeftShift) || is_key_down(RightShift);
@@ -2533,6 +2582,14 @@ async fn main() {
                         }
                     }
                 }
+            }
+            if !interrupted
+                && !left_down
+                && !left_released
+                && confirm.is_none()
+                && !deal_motion.active()
+            {
+                free.tick_autoplay(get_time());
             }
             if let Some(win) = free.observe_win() {
                 history_save_failed = !save_win(&history, win);

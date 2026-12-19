@@ -20,7 +20,10 @@ impl Variant {
                 ("F6", "Switch Draw One / Draw Three for a new deal"),
                 ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
             ],
-            Some(Profile::FreeCell) => &[],
+            Some(Profile::FreeCell) => &[
+                ("Q", "Move the selected or focused card to a foundation"),
+                ("F7", "Toggle safe autoplay; other input stops it"),
+            ],
             Some(Profile::PyramidSinglePass) => &[("D", "Draw one card from the stock; no redeal")],
             Some(Profile::SpiderOne | Profile::SpiderTwo) => {
                 &[("Enter on stock", "Deal a row when allowed")]
@@ -101,7 +104,14 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["D", "Q", "F6", "F7 / F8"]
         );
-        assert!(Variant::FreeCell.specific().is_empty());
+        assert_eq!(
+            Variant::FreeCell
+                .specific()
+                .iter()
+                .map(|row| row.0)
+                .collect::<Vec<_>>(),
+            ["Q", "F7"],
+        );
         assert_eq!(Variant::SpiderOneSuit.specific()[0].0, "Enter on stock");
         assert!(!COMMON
             .iter()

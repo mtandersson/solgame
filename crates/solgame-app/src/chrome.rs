@@ -32,8 +32,8 @@ pub enum Tool {
     Undo,
     History,
     Change,
-    Finish,
     Auto,
+    Finish,
     Draw,
 }
 
@@ -231,11 +231,14 @@ mod tests {
     #[test]
     fn each_game_toolbar_is_contiguous() {
         use Tool::*;
-        let sets: [&[Tool]; 4] = [
+        let sets: [&[Tool]; 5] = [
             &[Games, Save, Resume, Help, Look, New, Replay, Undo],
             &[Games, Save, Resume, Help, Look, New, Replay, Undo, History],
             &[
                 Games, Save, Resume, Help, Look, New, Replay, Undo, History, Change,
+            ],
+            &[
+                Games, Save, Resume, Help, Look, New, Replay, Undo, History, Change, Auto,
             ],
             &ALL,
         ];

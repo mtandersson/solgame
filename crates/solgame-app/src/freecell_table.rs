@@ -7,9 +7,12 @@ use std::io;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Spot(pub Zone, pub usize);
 
+const AUTO_INTERVAL: f64 = 0.22;
+
 pub struct FreeTable {
     pub game: Game,
     timeline: Timeline,
+    autoplay_due: Option<f64>,
     pub focus: Spot,
     pub selected: Option<Spot>,
     pub message: &'static str,
@@ -29,6 +32,7 @@ impl FreeTable {
         Self {
             game: Game::new(seed),
             timeline: Timeline::new(HistoryProfile::FreeCell, seed),
+            autoplay_due: None,
             focus: Spot(Zone::Column(0), 6),
             selected: None,
             message: "Ready to play.",
@@ -65,6 +69,7 @@ impl FreeTable {
     }
 
     pub fn step(&mut self, step: isize) {
+        self.stop_autoplay();
         let zones: Vec<_> = BoardLayout::FREECELL
             .top_zones()
             .iter()
@@ -85,6 +90,7 @@ impl FreeTable {
     }
 
     pub fn depth(&mut self, delta: isize) {
+        self.stop_autoplay();
         if let Zone::Column(col) = self.focus.0 {
             self.focus.1 = self
                 .focus
@@ -95,6 +101,7 @@ impl FreeTable {
     }
 
     pub fn cancel(&mut self) {
+        self.stop_autoplay();
         self.selected = None;
     }
     pub fn undo(&mut self) {
@@ -121,6 +128,7 @@ impl FreeTable {
     }
 
     pub fn activate(&mut self, spot: Spot) {
+        self.stop_autoplay();
         self.focus = spot;
         match self.selected {
             Some(source) if source.0 != spot.0 => {
@@ -138,14 +146,85 @@ impl FreeTable {
         }
     }
 
+    pub fn autoplay(&self) -> bool {
+        self.autoplay_due.is_some()
+    }
+
+    pub fn stop_autoplay(&mut self) {
+        if self.autoplay_due.take().is_some() {
+            self.message = "Safe autoplay off.";
+        }
+    }
+
+    pub fn toggle_autoplay(&mut self, now: f64) {
+        if self.autoplay() {
+            self.stop_autoplay();
+        } else if !self.game.is_won() {
+            self.selected = None;
+            self.autoplay_due = Some(now + AUTO_INTERVAL);
+            self.message = "Safe autoplay on.";
+        }
+    }
+
+    pub fn tick_autoplay(&mut self, now: f64) {
+        if !self.autoplay_due.is_some_and(|due| now >= due) {
+            return;
+        }
+        let Some(mv) = self.game.safe_foundation_move() else {
+            self.autoplay_due = None;
+            self.message = "No safe foundation moves.";
+            return;
+        };
+        if self.apply_foundation(mv) && !self.game.is_won() {
+            self.autoplay_due = Some(now + AUTO_INTERVAL);
+            self.message = "Safe card moved to foundation.";
+        } else {
+            self.stop_autoplay();
+        }
+    }
+
+    pub fn quick_move(&mut self) {
+        self.stop_autoplay();
+        let spot = self.selected.unwrap_or(self.focus);
+        let move_to_foundation = (self.count(spot) == Some(1))
+            .then(|| pile(spot.0))
+            .flatten()
+            .and_then(|source| self.game.foundation_move(source));
+        self.message = if move_to_foundation.is_some_and(|mv| self.apply_foundation(mv)) {
+            "Card moved to foundation."
+        } else {
+            "That card cannot move to its foundation."
+        };
+    }
+
+    fn apply_foundation(&mut self, mv: Move) -> bool {
+        let Pile::Foundation(suit) = mv.to else {
+            return false;
+        };
+        if !self.apply(mv) {
+            return false;
+        }
+        self.selected = None;
+        self.focus = Spot(Zone::Foundation(suit), 0);
+        true
+    }
+
+    fn apply(&mut self, mv: Move) -> bool {
+        if self.game.apply(mv).is_err() {
+            return false;
+        }
+        self.timeline.applied(SavedAction::FreeCell(mv));
+        true
+    }
+
     pub fn transfer(&mut self, source: Spot, target: Spot) {
+        self.stop_autoplay();
         let mv = self
             .count(source)
             .zip(pile(source.0))
             .zip(pile(target.0))
             .map(|((count, from), to)| Move { from, to, count });
-        if let Some(mv) = mv.filter(|&mv| self.game.apply(mv).is_ok()) {
-            self.timeline.applied(SavedAction::FreeCell(mv));
+        if mv.is_some_and(|mv| self.apply(mv)) {
             self.selected = None;
             self.focus = target;
             if let Zone::Column(col) = target.0 {
@@ -161,6 +240,106 @@ impl FreeTable {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn two_aces() -> (FreeTable, [Spot; 2]) {
+        use solgame_core::Rank;
+        (0..256)
+            .find_map(|seed| {
+                let table = FreeTable::new(seed);
+                let aces: Vec<_> = table
+                    .game
+                    .columns()
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(column, cards)| {
+                        (cards.last()?.rank == Rank::Ace)
+                            .then_some(Spot(Zone::Column(column), cards.len() - 1))
+                    })
+                    .collect();
+                (aces.len() >= 2).then(|| (table, [aces[0], aces[1]]))
+            })
+            .expect("fixture with two exposed aces")
+    }
+
+    #[test]
+    fn autoplay_paces_single_foundation_moves_through_checkpoint_and_undo() -> io::Result<()> {
+        let (mut table, [a, _]) = two_aces();
+        table.transfer(a, Spot(Zone::Cell(0), 0));
+        table.toggle_autoplay(1.);
+        assert!(table.autoplay());
+        table.tick_autoplay(1.21);
+        assert_eq!(table.checkpoint()?.actions.len(), 1);
+        let before = table.game.clone();
+        let mv = table.game.safe_foundation_move().unwrap();
+        assert_eq!(mv.from, Pile::Cell(0));
+        table.tick_autoplay(4.0);
+        let mut expected = before.clone();
+        expected.apply(mv).unwrap();
+        assert_eq!(table.game, expected);
+        table.tick_autoplay(4.0);
+        assert_eq!(table.checkpoint()?.actions.len(), 2);
+        let mv = table.game.safe_foundation_move().unwrap();
+        assert!(matches!(mv.from, Pile::Column(_)));
+        table.tick_autoplay(5.0);
+        assert_eq!(table.checkpoint()?.actions.len(), 3);
+        let saved = table.checkpoint()?;
+        let solgame_app::resume::Resumed::FreeCell(game) = saved.replay()? else {
+            panic!("wrong engine");
+        };
+        let resumed = FreeTable::from_checkpoint(saved, game)?;
+        assert_eq!(resumed.game, table.game);
+        assert!(!resumed.autoplay());
+        table.undo();
+        assert_eq!(table.game, expected);
+        assert!(!table.autoplay());
+        table.tick_autoplay(10.0);
+        assert_eq!(table.game, expected);
+        Ok(())
+    }
+
+    #[test]
+    fn quick_move_prefers_selection_rejects_buried_cards_and_interrupts_auto() {
+        let (mut table, [first, second]) = two_aces();
+        let initial = table.game.clone();
+        table.toggle_autoplay(0.);
+        table.cancel();
+        table.tick_autoplay(99.);
+        assert_eq!(table.game, initial);
+        assert!(!table.autoplay());
+
+        table.focus = Spot(first.0, first.1 - 1);
+        table.quick_move();
+        assert_eq!(table.game, initial);
+        table.focus = first;
+        table.selected = Some(second);
+        table.quick_move();
+        let mut expected = initial.clone();
+        let selected = initial.foundation_move(pile(second.0).unwrap()).unwrap();
+        expected.apply(selected).unwrap();
+        assert_eq!(table.game, expected);
+        assert_eq!(table.selected, None);
+        table.toggle_autoplay(100.);
+        table.focus = first;
+        table.quick_move();
+        expected
+            .apply(initial.foundation_move(pile(first.0).unwrap()).unwrap())
+            .unwrap();
+        assert_eq!(table.game, expected);
+        assert!(!table.autoplay());
+    }
+
+    #[test]
+    fn autoplay_holds_when_no_safe_move_available_and_does_not_shuffle() {
+        let mut table = (0..256)
+            .map(FreeTable::new)
+            .find(|table| table.game.safe_foundation_move().is_none())
+            .unwrap();
+        let initial = table.game.clone();
+        table.toggle_autoplay(0.);
+        table.tick_autoplay(1.);
+        assert_eq!(table.game, initial);
+        assert!(!table.autoplay());
+    }
+
     #[test]
     fn checkpoint_restores_applied_moves_and_undo() -> io::Result<()> {
         use solgame_app::resume::{Resumed, Store};

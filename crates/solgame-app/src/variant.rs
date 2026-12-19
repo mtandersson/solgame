@@ -69,7 +69,7 @@ impl Variant {
             Self::FreeCell => Some(Profile::FreeCell),
             Self::SpiderOneSuit => Some(Profile::SpiderOne),
             Self::Pyramid => Some(Profile::PyramidSinglePass),
-            Self::Golf => None,
+            Self::Golf => Some(Profile::GolfNonWrapping),
         }
     }
 
@@ -114,7 +114,7 @@ mod tests {
                 Some(Profile::FreeCell),
                 Some(Profile::SpiderOne),
                 Some(Profile::PyramidSinglePass),
-                None,
+                Some(Profile::GolfNonWrapping),
             ]
         );
         for draw in [DrawProfile::One, DrawProfile::Three] {

@@ -23,7 +23,8 @@ impl Variant {
             Some(Profile::FreeCell) => &[],
             Some(Profile::PyramidSinglePass) => &[("D", "Draw one card from the stock; no redeal")],
             Some(Profile::SpiderOne) => &[("Enter on stock", "Deal a row when allowed")],
-            None => &[("D", "Draw one card from the stock; no redeal")],
+            Some(Profile::GolfNonWrapping) => &[("D", "Draw one card from the stock; no redeal")],
+            None => &[],
         }
     }
 }
@@ -65,6 +66,7 @@ const GOLF_COMMON: &[(&str, &str)] = &[
         "Appearance panel / change table, faces, or backs",
     ),
     ("F9 / F10", "Open the game catalog"),
+    ("F11 / F12", "Save the current deal / resume the saved deal"),
     ("Esc", "Cancel a confirmation or overlay"),
 ];
 pub const COMMON: &[(&str, &str)] = &[
@@ -104,10 +106,7 @@ mod tests {
         assert_eq!(Variant::DrawOne.specific(), Variant::DrawThree.specific());
         for variant in crate::variant::VARIANTS {
             let common = variant.common_shortcuts();
-            assert_eq!(
-                common.iter().any(|(key, _)| *key == "F11 / F12"),
-                variant != Variant::Golf
-            );
+            assert!(common.iter().any(|(key, _)| *key == "F11 / F12"));
             assert_eq!(
                 common.iter().any(|(key, _)| *key == "F5"),
                 variant != Variant::Golf

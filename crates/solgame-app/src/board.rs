@@ -62,7 +62,7 @@ impl TableauView for freecell::Game {
         self.columns().len()
     }
     fn face_up(&self, column: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
-        std::iter::repeat_n(true, self.columns()[column].len())
+        std::iter::repeat_n(true, self.columns().get(column).map_or(0, Vec::len))
     }
 }
 

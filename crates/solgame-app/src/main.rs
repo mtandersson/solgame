@@ -1,5 +1,6 @@
 mod appearance;
 mod art;
+mod freecell_table;
 mod table;
 mod table_theme;
 mod victory;
@@ -9,6 +10,7 @@ use art::{
     card_back_themed, centered, face_band, face_themed, frame, pip, plate, rgb, words, BackTheme,
     FaceTheme,
 };
+use freecell_table::{FreeTable, Spot as FreeSpot};
 use macroquad::prelude::*;
 use solgame_app::history::{History, Variant, Win};
 use solgame_core::{DrawProfile, Game, Suit};
@@ -135,6 +137,174 @@ fn cycle_appearance(look: &mut Appearance, index: usize) {
         eprintln!("Could not save appearance: {error}");
     }
 }
+fn tableau_card(
+    card: solgame_core::Card,
+    face_up: bool,
+    rect: Rect,
+    next: Option<&Rect>,
+    look: Appearance,
+) {
+    if !face_up {
+        card_back_themed(rect, look.back);
+    } else if let Some(next) = next {
+        face_band(
+            Rect::new(rect.x, rect.y, rect.w, next.y - rect.y),
+            card,
+            look.face,
+        );
+    } else {
+        face_themed(rect, card, look.face);
+    }
+}
+
+const FREE_LAYOUT: solgame_app::board::BoardLayout = solgame_app::board::BoardLayout::FREECELL;
+const MODE_RECT: Rect = Rect::new(30., 5., 147., 19.);
+fn mode_button() {
+    centered(
+        "Change game (F9)",
+        MODE_RECT.x + MODE_RECT.w / 2.,
+        19.,
+        16.,
+        rgb(0xf0cd91),
+    );
+}
+fn free_hit(table: &FreeTable, point: Vec2) -> Option<FreeSpot> {
+    FREE_LAYOUT
+        .top_zones()
+        .iter()
+        .find(|&&zone| FREE_LAYOUT.slot(zone).is_some_and(|r| r.contains(point)))
+        .map(|&zone| FreeSpot(zone, 0))
+        .or_else(|| {
+            FREE_LAYOUT
+                .hit_tableau(&table.game, point)
+                .map(|(col, idx)| FreeSpot(Zone::Column(col), idx))
+        })
+}
+fn free_outline(table: &FreeTable, spot: FreeSpot, rect: Rect, keys: bool) {
+    if table.selected == Some(spot) {
+        frame(rect, rgb(0xffc967));
+    } else if keys && table.focus == spot {
+        frame(rect, rgb(0xa6e7dc));
+    }
+}
+fn render_free(
+    table: &FreeTable,
+    keys: bool,
+    confirm: Option<Action>,
+    switching: bool,
+    look: Appearance,
+) {
+    shell(look, "FreeCell");
+    mode_button();
+    words(
+        &format!("Deal {}", table.game.seed()),
+        220.,
+        81.,
+        16.,
+        rgb(0xbed0ba),
+    );
+    for (a, label, x, w) in BTNS {
+        if matches!(a, Action::Auto | Action::Finish) {
+            continue;
+        }
+        let r = button_rect(x, w);
+        plate(
+            r,
+            6.,
+            rgb(if confirm == Some(a) {
+                0x876634
+            } else {
+                0x2b5246
+            }),
+        );
+        centered(
+            if confirm == Some(a) {
+                "Confirm?"
+            } else {
+                label
+            },
+            r.x + r.w / 2.,
+            r.y + 24.,
+            21.,
+            rgb(0xfbf5e4),
+        );
+    }
+    for &zone in FREE_LAYOUT.top_zones() {
+        let r = FREE_LAYOUT.slot(zone).expect("FreeCell zone");
+        let value = match zone {
+            Zone::Cell(i) => table.game.cells()[i],
+            Zone::Foundation(suit) => table.game.foundation(suit).last().copied(),
+            _ => None,
+        };
+        if let Some(card) = value {
+            face_themed(r, card, look.face);
+        } else {
+            empty(r, None);
+            if let Zone::Foundation(suit) = zone {
+                pip(suit, r.x + r.w / 2., r.y + r.h / 2., 15., rgb(0x6a9080));
+            }
+        }
+        free_outline(table, FreeSpot(zone, 0), r, keys);
+    }
+    words("FREE CELLS", 30., 263., 17., rgb(0xc3d4c2));
+    words("FOUNDATIONS", 506., 263., 17., rgb(0xc3d4c2));
+    for (col, cards) in table.game.columns().iter().enumerate() {
+        let zone = Zone::Column(col);
+        let rects = FREE_LAYOUT.column(&table.game, col);
+        if cards.is_empty() {
+            let rect = FREE_LAYOUT.slot(zone).expect("FreeCell column");
+            empty(rect, None);
+            free_outline(table, FreeSpot(zone, 0), rect, keys);
+        }
+        for (i, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
+            tableau_card(card, true, rect, rects.get(i + 1), look);
+            free_outline(table, FreeSpot(zone, i), rect, keys);
+        }
+    }
+    draw_rectangle(0., 626., W, H - 626., rgb(0x15382f));
+    words(
+        if switching {
+            "Start a new Klondike deal? Press F9 again or Esc to cancel."
+        } else if confirm.is_some() {
+            "Repeat the command to confirm or Esc to cancel."
+        } else if table.game.is_won() {
+            "You won! Start a new deal, replay, or undo."
+        } else {
+            table.message
+        },
+        30.,
+        651.,
+        21.,
+        rgb(0xf0cd91),
+    );
+    words("Tab/arrows: navigate    Enter: move    U: undo    R: replay    N: new    F2/F3/F4: appearance    F9: change game",30.,674.,17.,rgb(0xc3d4c2));
+}
+fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Action>) {
+    if action == Action::Undo {
+        *confirm = None;
+        table.undo();
+    } else if matches!(action, Action::New | Action::Restart) {
+        if *confirm == Some(action) {
+            let seed = if action == Action::Restart {
+                table.game.seed()
+            } else {
+                table.game.seed().wrapping_add(1)
+            };
+            *table = FreeTable::new(seed);
+            *confirm = None;
+        } else {
+            *confirm = Some(action);
+        }
+    }
+}
+
+fn shell(look: Appearance, title: &str) {
+    clear_background(look.table.margin());
+    look.table.draw(Rect::new(0., 0., W, H));
+    draw_rectangle(0., 0., W, 87., rgb(0x15382f));
+    words("S O L G A M E", 30., 35., 21., rgb(0xf0cd91));
+    words(title, 29., 71., 40., rgb(0xfff9e9));
+}
 fn render(
     table: &Table,
     keys: bool,
@@ -143,11 +313,8 @@ fn render(
     look: Appearance,
     victory: &Victory,
 ) {
-    clear_background(look.table.margin());
-    look.table.draw(Rect::new(0., 0., W, H));
-    draw_rectangle(0., 0., W, 87., rgb(0x15382f));
-    words("S O L G A M E", 30., 35., 21., rgb(0xf0cd91));
-    words("Klondike", 29., 71., 40., rgb(0xfff9e9));
+    shell(look, "Klondike");
+    mode_button();
     words(
         &format!("Deal {}", table.game.seed()),
         220.,
@@ -267,15 +434,7 @@ fn render(
         } else {
             let rects = column_layout(&table.game, c);
             for (i, (&v, &r)) in cards.iter().zip(&rects).enumerate() {
-                if v.face_up {
-                    if let Some(next) = rects.get(i + 1) {
-                        face_band(Rect::new(r.x, r.y, r.w, next.y - r.y), v.card, look.face);
-                    } else {
-                        face_themed(r, v.card, look.face);
-                    }
-                } else {
-                    card_back_themed(r, look.back);
-                }
+                tableau_card(v.card, v.face_up, r, rects.get(i + 1), look);
                 outline(table, Spot::Column(c, i), r, keys);
             }
         }
@@ -498,7 +657,7 @@ fn board_enabled(confirm: Option<Action>, celebration_active: bool) -> bool {
 
 fn settings() -> Conf {
     Conf {
-        window_title: "Solgame | Klondike".to_owned(),
+        window_title: "Solgame".to_owned(),
         window_width: 1000,
         window_height: 685,
         window_resizable: true,
@@ -523,6 +682,9 @@ fn start_seed() -> u64 {
 #[macroquad::main(settings)]
 async fn main() {
     let mut table = Table::new(start_seed());
+    let mut free = None::<FreeTable>;
+    let mut switching = false;
+    let mut free_down = None::<(FreeSpot, Vec2)>;
     let reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
     let mut victory = Victory::default();
     let mut keys = false;
@@ -542,6 +704,121 @@ async fn main() {
         )));
         let (mx, my) = mouse_position();
         let mouse = vec2(mx, my) / scale - off;
+        let mode_key = is_key_pressed(KeyCode::F9)
+            || (is_mouse_button_pressed(MouseButton::Left) && MODE_RECT.contains(mouse));
+        if recent.is_none() && !is_key_pressed(KeyCode::Escape) && mode_key {
+            confirm = None;
+            down = None;
+            free_down = None;
+            if switching {
+                if let Some(previous) = free.take() {
+                    table = Table::with_draw_profile(
+                        previous.game.seed().wrapping_add(1),
+                        table.game.draw_profile(),
+                    );
+                } else {
+                    free = Some(FreeTable::new(table.game.seed().wrapping_add(1)));
+                }
+                victory = Victory::default();
+                history_save_failed = false;
+                switching = false;
+                next_frame().await;
+                continue;
+            }
+            switching = true;
+        }
+        if switching {
+            if is_key_pressed(KeyCode::Escape) {
+                switching = false;
+            }
+            if let Some(free) = &free {
+                render_free(free, keys, confirm, switching, look);
+            } else {
+                render(&table, keys, confirm, mouse, look, &victory);
+                if switching {
+                    draw_rectangle(0., 626., W, 39., rgb(0x15382f));
+                    words(
+                        "Start a new FreeCell deal? Press F9 again or Esc to cancel.",
+                        30.,
+                        651.,
+                        21.,
+                        rgb(0xf0cd91),
+                    );
+                }
+            }
+            next_frame().await;
+            continue;
+        }
+        if let Some(free) = &mut free {
+            use KeyCode::*;
+            for (index, key) in [F2, F3, F4].into_iter().enumerate() {
+                if is_key_pressed(key) {
+                    cycle_appearance(&mut look, index);
+                }
+            }
+            let pressed = is_key_pressed;
+            let undo = pressed(U)
+                || ((is_key_down(LeftControl) || is_key_down(RightControl)) && pressed(Z));
+            let action = if undo {
+                Some(Action::Undo)
+            } else if pressed(R) {
+                Some(Action::Restart)
+            } else if pressed(N) {
+                Some(Action::New)
+            } else {
+                None
+            };
+            if pressed(Escape) {
+                confirm = None;
+                free.cancel();
+                free_down = None;
+            } else if let Some(action) = action {
+                free_command(free, action, &mut confirm);
+                free_down = None;
+            } else if is_mouse_button_pressed(MouseButton::Left) {
+                keys = false;
+                if let Some((action, _, _, _)) = BTNS.iter().find(|(a, _, x, w)| {
+                    !matches!(a, Action::Auto | Action::Finish)
+                        && button_rect(*x, *w).contains(mouse)
+                }) {
+                    free_command(free, *action, &mut confirm);
+                } else if confirm.is_none() {
+                    free_down = free_hit(free, mouse).map(|spot| (spot, mouse));
+                }
+            } else if confirm.is_none() {
+                if pressed(Tab) || pressed(Left) || pressed(Right) {
+                    keys = true;
+                    free_down = None;
+                    let shift = is_key_down(LeftShift) || is_key_down(RightShift);
+                    free.step(if pressed(Left) || (pressed(Tab) && shift) {
+                        -1
+                    } else {
+                        1
+                    });
+                } else if pressed(Up) || pressed(Down) {
+                    keys = true;
+                    free_down = None;
+                    free.depth(if pressed(Up) { -1 } else { 1 });
+                } else if pressed(Enter) || pressed(Space) {
+                    keys = true;
+                    free_down = None;
+                    free.activate(free.focus);
+                } else if is_mouse_button_released(MouseButton::Left) {
+                    if let Some((source, origin)) = free_down.take() {
+                        if let Some(target) = free_hit(free, mouse) {
+                            if source.0 != target.0 && origin.distance(mouse) > 7. {
+                                free.transfer(source, target);
+                            } else if source.0 == target.0 {
+                                free.activate(source);
+                            }
+                        }
+                    }
+                }
+            }
+            render_free(free, keys, confirm, false, look);
+            next_frame().await;
+            continue;
+        }
         let history_key = is_key_pressed(KeyCode::F5);
         if recent.is_some() {
             if history_key || is_key_pressed(KeyCode::Escape) {

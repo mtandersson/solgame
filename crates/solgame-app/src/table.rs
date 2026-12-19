@@ -1,5 +1,5 @@
 //! Input translation only. Legality, dealing and undo belong to the rules engine.
-use crate::history::{Attempt, AttemptId, Deal, History, Variant, Win};
+use crate::history::{Attempt, AttemptId, Deal, History, RecordedScore, Variant, Win};
 pub use crate::klondike_game::KlondikeGame as Game;
 use solgame_core::engine::{
     save::{SaveGame, MAX_ACTIONS},
@@ -129,8 +129,18 @@ impl Table {
     }
 
     pub fn standard_score(&self) -> Option<i64> {
-        let score = self.scoring.as_ref()?.get(self.game.move_count())?;
-        Some(score.points(std::time::Duration::from_millis(self.attempt.elapsed_ms())))
+        self.score_snapshot()
+            .map(|score| score.points(std::time::Duration::from_millis(self.attempt.elapsed_ms())))
+    }
+
+    fn score_snapshot(&self) -> Option<Score> {
+        self.scoring.as_ref()?.get(self.game.move_count()).copied()
+    }
+
+    fn recorded_score(score: Option<Score>, elapsed_ms: u64) -> Option<RecordedScore> {
+        score.map(|score| {
+            RecordedScore::Standard(score.points(std::time::Duration::from_millis(elapsed_ms)))
+        })
     }
 
     pub fn thoughtful(seed: u64) -> Self {
@@ -308,11 +318,19 @@ impl Table {
     pub fn observe_win(&mut self) -> Option<Win> {
         let won = self.game.is_won();
         let was_won = std::mem::replace(&mut self.observed_win, won);
-        (won && !was_won).then(|| self.attempt.won(self.game.move_count() as u64))
+        (won && !was_won).then(|| {
+            let score = self.score_snapshot();
+            self.attempt
+                .won_with_score(self.game.move_count() as u64, |elapsed_ms| {
+                    Self::recorded_score(score, elapsed_ms)
+                })
+        })
     }
 
     pub fn progress(&self) -> Win {
-        self.attempt.progress(self.game.move_count() as u64)
+        let mut record = self.attempt.progress(self.game.move_count() as u64);
+        record.score = Self::recorded_score(self.score_snapshot(), record.elapsed_ms);
+        record
     }
     pub fn set_clock_paused(&mut self, paused: bool) {
         self.attempt
@@ -322,10 +340,7 @@ impl Table {
     pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {
         let moves = self.game.move_count();
         let open = !self.game.is_won() && !self.attempt.has_won() && moves > 0;
-        (
-            self.attempt.id(),
-            open.then(|| self.attempt.progress(moves as u64)),
-        )
+        (self.attempt.id(), open.then(|| self.progress()))
     }
 
     pub fn is_finishing(&self) -> bool {
@@ -721,6 +736,43 @@ mod tests {
         }
         assert!(finish.game.is_won());
         assert!(finish.standard_score().unwrap() > prior);
+    }
+
+    #[test]
+    fn scored_win_records_frozen_points_once_and_replay_starts_a_new_attempt() -> io::Result<()> {
+        let mut table = Table::classic(5, DrawProfile::One, true);
+        let id = table.attempt.id();
+        table.attempt = Attempt::resume_unwon(id, table.history_deal(), 25_000);
+        table.attempt.set_clock_paused(true);
+        let mut table = replay_into(table, false);
+        assert!(table.game.is_won());
+        let win = table.observe_win().unwrap();
+        assert_eq!(win.score, Some(RecordedScore::Standard(486)));
+        let dir = std::env::temp_dir().join(format!("solgame-scored-win-{}", id.key()));
+        let history = History::new(dir.clone());
+        assert!(history.record(win)?);
+        table.undo();
+        assert_eq!(table.observe_win(), None);
+        assert!(table.attempt_state().1.is_none());
+        table.redo();
+        assert_eq!(table.observe_win(), Some(win));
+        assert!(!history.record(win)?);
+        assert_eq!(history.all_wins()?, vec![win]);
+
+        table.replace_deal(5, DrawProfile::One);
+        let mut replayed = replay_into(table, false);
+        let replayed_win = replayed.observe_win().unwrap();
+        assert_ne!(replayed_win.attempt, id);
+        assert_eq!(replayed_win.score, Some(RecordedScore::Standard(490)));
+        assert!(history.record(replayed_win)?);
+        assert_eq!(
+            history
+                .summary()?
+                .for_variant(Variant::KlondikeDrawOne)
+                .best_standard_score,
+            Some(490)
+        );
+        std::fs::remove_dir_all(dir)
     }
 
     fn replay_known_deal(stop_when_finishable: bool) -> Table {

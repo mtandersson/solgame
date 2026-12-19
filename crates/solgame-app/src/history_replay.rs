@@ -8,7 +8,7 @@ use solgame_core::DrawProfile;
 pub const BUTTON: Rect = Rect::new(495., 528., 200., 35.);
 
 pub fn row(index: usize) -> Rect {
-    Rect::new(174., 234. + index as f32 * 33., 648., 29.)
+    Rect::new(174., 234. + index as f32 * 33., 770., 29.)
 }
 
 pub fn row_at(wins: &[Win], mouse: Vec2) -> Option<usize> {

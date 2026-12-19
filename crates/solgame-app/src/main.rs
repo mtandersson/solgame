@@ -48,7 +48,7 @@ use golf_table::{GolfTable, Spot as GolfSpot};
 use macroquad::prelude::*;
 #[cfg(test)]
 use solgame_app::history::Variant;
-use solgame_app::history::{AttemptId, History, Summary, Win};
+use solgame_app::history::{AttemptId, History, RecordedScore, Summary, Win};
 use solgame_app::klondike_game::KlondikeGame as Game;
 use solgame_app::pyramid_board::{self, PyramidTable, Spot as PyramidSpot};
 use solgame_app::resume::{Profile as CheckpointProfile, Resumed, Store};
@@ -1898,6 +1898,7 @@ fn render_history(
                 words("Time", 663., 220., 20., rgb(palette().accent));
                 words("Moves", 748., 220., 20., rgb(palette().accent));
                 words("Date (UTC)", 539., 220., 18., rgb(palette().accent));
+                words("Standard score", 812., 220., 16., rgb(palette().accent));
                 let start = replay.start();
                 for (index, win) in wins
                     .iter()
@@ -1940,6 +1941,13 @@ fn render_history(
                         rgb(palette().ink),
                     );
                     words(&win.moves.to_string(), 748., y, 18., rgb(palette().ink));
+                    let score = match win.score {
+                        Some(RecordedScore::Standard(points)) => points.to_string(),
+                        None => "—".into(),
+                    };
+                    let size =
+                        (16. * (128. / art::text_width(&score, 16.).max(1.)).min(1.)).floor();
+                    words(&score, 812., y, size, rgb(palette().ink));
                 }
             }
             Err(_) => {

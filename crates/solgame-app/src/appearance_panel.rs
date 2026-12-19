@@ -348,6 +348,12 @@ mod tests {
             assert!(!rect.overlaps(&CLOSE));
             assert!(!rect.overlaps(&row_rect(0)));
         }
+        for i in 0..2 {
+            let r = segment(14, i);
+            assert_eq!(segment_at(r.center()), Some((14, i)));
+            assert!(!r.overlaps(&segment(9, 0)) && !r.overlaps(&choice_rect(1)));
+            assert!(!r.overlaps(&CLOSE) && !r.overlaps(&row_rect(0)));
+        }
         for i in 0..ROWS {
             let row = row_rect(i);
             assert!(!row.overlaps(&CLOSE));

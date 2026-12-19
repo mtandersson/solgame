@@ -4,6 +4,7 @@
 //! `spec` the declarative rule vocabulary, `rules` the one interpreter, and
 //! per-game modules (`klondike`) the specs themselves.
 
+pub mod freecell;
 pub mod klondike;
 mod model;
 mod rules;

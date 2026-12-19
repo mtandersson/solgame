@@ -268,7 +268,10 @@ mod tests {
         set_visible_span(-200., 1400.);
         let (first, last) = (board.card_rect(0, 0.), board.card_rect(6, 0.));
         assert!(first.x - -200. > nominal, "piles keep a margin");
-        assert!((first.x + 200. - (1200. - last.right())).abs() < 2., "centred");
+        assert!(
+            (first.x + 200. - (1200. - last.right())).abs() < 2.,
+            "centred"
+        );
         assert!(board.card_rect(1, 0.).x - first.x > board.gap);
         assert!(board.card_rect(1, 0.).x - first.x <= board.gap * MAX_GAP_GROWTH + 0.01);
         set_visible_span(0., 1000.);

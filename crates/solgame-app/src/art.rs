@@ -5,8 +5,10 @@ use solgame_core::{Card, Suit};
 pub fn rgb(n: u32) -> Color {
     Color::from_rgba((n >> 16) as u8, (n >> 8) as u8, n as u8, 255)
 }
+// The fonts are never dropped: their atlas textures would call glDeleteTextures at
+// thread exit, after the window's GL context is gone, which segfaults on Linux.
 thread_local! {
-    static FONTS: std::cell::RefCell<Option<(Font, Font)>> = const { std::cell::RefCell::new(None) };
+    static FONTS: std::cell::RefCell<Option<std::mem::ManuallyDrop<(Font, Font)>>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Load the bundled typefaces. Call once after the window exists.
@@ -17,14 +19,14 @@ pub fn load_fonts() {
     if let (Ok(mut regular), Ok(mut bold)) = (regular, bold) {
         regular.set_filter(FilterMode::Linear);
         bold.set_filter(FilterMode::Linear);
-        FONTS.with(|f| *f.borrow_mut() = Some((regular, bold)));
+        FONTS.with(|f| *f.borrow_mut() = Some(std::mem::ManuallyDrop::new((regular, bold))));
     }
 }
 
 fn with_font<R>(bold: bool, f: impl FnOnce(Option<&Font>) -> R) -> R {
     FONTS.with(|fonts| {
         let fonts = fonts.borrow();
-        f(fonts.as_ref().map(|(r, b)| if bold { b } else { r }))
+        f(fonts.as_ref().map(|pair| if bold { &pair.1 } else { &pair.0 }))
     })
 }
 

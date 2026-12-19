@@ -38,6 +38,7 @@ pub enum Tool {
     Auto,
     Finish,
     Draw,
+    PileHelp,
 }
 
 impl Tool {
@@ -64,6 +65,7 @@ impl Tool {
             Self::Save => "Save",
             Self::Resume => "Continue",
             Self::Help => "Help",
+            Self::PileHelp => "Pile help",
         }
     }
 
@@ -82,6 +84,7 @@ impl Tool {
             Self::Save => "F11",
             Self::Resume => "F12",
             Self::Help => "F1",
+            Self::PileHelp => "",
         }
     }
 }
@@ -119,7 +122,7 @@ const MENUS: [(&str, &[Tool]); 5] = [
     ("Edit", &[Tool::Undo, Tool::Finish, Tool::Auto, Tool::Draw]),
     ("View", &[Tool::History]),
     ("Options", &[Tool::Look]),
-    ("Help", &[Tool::Help]),
+    ("Help", &[Tool::Help, Tool::PileHelp]),
 ];
 
 #[derive(Default)]
@@ -176,6 +179,7 @@ fn item_label(tool: Tool) -> &'static str {
         Tool::Resume => "Continue saved game",
         Tool::Look => "Appearance…",
         Tool::Help => "Keyboard shortcuts",
+        Tool::PileHelp => crate::pile_help::menu_label(),
         Tool::Auto => "Auto-play",
         Tool::Draw => "Draw 1 / Draw 3",
         other => other.label(),
@@ -269,8 +273,10 @@ pub fn draw_menu(mouse: Vec2) {
             };
             words(item_label(tool), r.x + 12., r.y + 18., 14., ink);
             let key = tool.key();
-            let key_x = r.x + r.w - 12. - crate::art::text_width(key, 12.);
-            words(key, key_x, r.y + 18., 12., ink);
+            if !key.is_empty() {
+                let key_x = r.x + r.w - 12. - crate::art::text_width(key, 12.);
+                words(key, key_x, r.y + 18., 12., ink);
+            }
         }
     });
 }
@@ -370,6 +376,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32) {
                 c,
             );
         }
+        Tool::PileHelp => {} // Menu only; no toolbar hit target.
         Tool::Help => {
             draw_circle_lines(cx, cy, 9., 2., c);
             centered("?", cx, cy + 5., 15., c);

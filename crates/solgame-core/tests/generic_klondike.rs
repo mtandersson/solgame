@@ -353,3 +353,52 @@ mod assist {
         assert!(finish_seen > 0, "the replay should become finishable");
     }
 }
+
+#[test]
+fn seed_five_scores_standard_and_vegas_without_affecting_the_rules() {
+    use solgame_core::scoring::{Mode, Score};
+    use std::time::Duration;
+
+    let (mut legacy, mut generic, layout) = pair(5, DrawProfile::One);
+    let initial_standard = Score::start(generic.spec(), Mode::Standard).unwrap();
+    let initial_vegas = Score::start(generic.spec(), Mode::Vegas).unwrap();
+    let mut scores = vec![(initial_standard, initial_vegas)];
+    let mut replay = Vec::new();
+    for token in include_str!("fixtures/seed-5.replay").split_whitespace() {
+        let mv = parse(&legacy, token);
+        let action = to_action(&layout, &legacy, mv);
+        let events = generic.apply(action).unwrap();
+        let &(standard, vegas) = scores.last().unwrap();
+        scores.push((
+            standard.after(generic.spec(), &events).unwrap(),
+            vegas.after(generic.spec(), &events).unwrap(),
+        ));
+        assert_eq!(generic.move_count() + 1, scores.len());
+        legacy.apply(mv).unwrap();
+        replay.push(action);
+    }
+    assert_eq!(generic.outcome(), Outcome::Won);
+    let &(standard, vegas) = scores.last().unwrap();
+    // 52 foundation cards, 21 tableau reveals, 13 waste→tableau moves,
+    // two stock recycles (with enough points to absorb their full penalty).
+    assert_eq!(standard.points(Duration::ZERO), 490);
+    assert_eq!(standard.points(Duration::from_secs(25)), 486);
+    assert_eq!(vegas.points(Duration::from_secs(25)), 208);
+    let won = generic.view();
+    let mut replayed = RuleGame::new(klondike(1), 5).unwrap();
+    for action in replay {
+        replayed.apply(action).unwrap();
+    }
+    assert_eq!(replayed.view(), won);
+
+    let mut cursor = scores.len() - 1;
+    while generic.undo() {
+        cursor -= 1;
+    }
+    assert_eq!(scores[cursor], (initial_standard, initial_vegas));
+    while generic.redo() {
+        cursor += 1;
+    }
+    assert_eq!(scores[cursor], (standard, vegas));
+    assert_eq!(generic.outcome(), Outcome::Won);
+}

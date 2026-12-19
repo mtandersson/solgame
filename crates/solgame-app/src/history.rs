@@ -167,6 +167,7 @@ pub struct WinStats {
     pub quickest_ms: Option<u64>,
     /// Deals replaced after at least one move without being won.
     pub abandoned: usize,
+    pub lost: usize,
     /// Consecutive wins ending at the newest recorded deal; abandoning resets it.
     pub current_streak: usize,
     pub best_streak: usize,
@@ -174,7 +175,7 @@ pub struct WinStats {
 
 impl WinStats {
     pub fn played(self) -> usize {
-        self.wins + self.abandoned
+        self.wins + self.abandoned + self.lost
     }
 }
 
@@ -187,7 +188,7 @@ impl Summary {
     }
 
     /// Record outcomes oldest first so streaks follow play order.
-    fn count(&mut self, variant: Variant, win: Option<Win>) {
+    fn count(&mut self, variant: Variant, win: Option<Win>, lost: bool) {
         let row = self.0.entry(variant).or_default();
         if let Some(win) = win {
             row.wins += 1;
@@ -198,7 +199,11 @@ impl Summary {
                     .map_or(win.elapsed_ms, |best| best.min(win.elapsed_ms)),
             );
         } else {
-            row.abandoned += 1;
+            if lost {
+                row.lost += 1;
+            } else {
+                row.abandoned += 1;
+            }
             row.current_streak = 0;
         }
     }
@@ -380,28 +385,38 @@ impl History {
     /// the summary instead of reporting silently partial totals.
     pub fn summary(&self) -> io::Result<Summary> {
         let mut outcomes = Vec::new();
-        let mut won = std::collections::HashSet::new();
+        let mut counted = std::collections::HashSet::new();
         for id in self.list_ids()? {
             let win = self
                 .get(id)?
                 .ok_or_else(|| io::Error::other("Local history changed while reading totals"))?;
-            won.insert(id.key());
-            outcomes.push((id, win, true));
+            counted.insert(id.key());
+            outcomes.push((id, win, true, false));
         }
-        for id in self.list_abandoned_ids()? {
+        // A later win supersedes a loss. Leaving a stuck board is not abandonment.
+        let lost_dir = self.dir.join("lost");
+        for id in Self::outcome_ids(&lost_dir)? {
+            if !counted.insert(id.key()) {
+                continue;
+            }
+            let record = read_record(&lost_dir.join(id.key()), id, LOST_MAGIC)?
+                .ok_or_else(|| io::Error::other("Local history changed while reading totals"))?;
+            outcomes.push((id, record, false, true));
+        }
+        for id in Self::outcome_ids(&self.abandoned_dir())? {
             // A saved deal that was later resumed and won counts only as a win.
-            if won.contains(&id.key()) {
+            if counted.contains(&id.key()) {
                 continue;
             }
             let record = self
                 .get_abandoned(id)?
                 .ok_or_else(|| io::Error::other("Local history changed while reading totals"))?;
-            outcomes.push((id, record, false));
+            outcomes.push((id, record, false, false));
         }
-        outcomes.sort_unstable_by_key(|(id, _, _)| (id.nanos, id.process, id.serial));
+        outcomes.sort_unstable_by_key(|(id, _, _, _)| (id.nanos, id.process, id.serial));
         let mut summary = Summary::default();
-        for (_, record, is_win) in outcomes {
-            summary.count(record.deal.variant, is_win.then_some(record));
+        for (_, record, is_win, lost) in outcomes {
+            summary.count(record.deal.variant, is_win.then_some(record), lost);
         }
         Ok(summary)
     }
@@ -410,8 +425,11 @@ impl History {
         self.dir.join("abandoned")
     }
 
-    fn list_abandoned_ids(&self) -> io::Result<Vec<AttemptId>> {
-        let iter = match fs::read_dir(self.abandoned_dir()) {
+    pub fn record_lost(&self, record: Win) -> io::Result<bool> {
+        write_record(&self.dir.join("lost"), record, LOST_MAGIC)
+    }
+    fn outcome_ids(dir: &std::path::Path) -> io::Result<Vec<AttemptId>> {
+        let iter = match fs::read_dir(dir) {
             Ok(iter) => iter,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
             Err(error) => return Err(error),
@@ -435,6 +453,15 @@ impl History {
     /// Persist an abandoned deal once. A second call for the same attempt is a
     /// no-op: the first abandonment stands.
     pub fn record_abandoned(&self, record: Win) -> io::Result<bool> {
+        if read_record(
+            &self.dir.join("lost").join(record.attempt.key()),
+            record.attempt,
+            LOST_MAGIC,
+        )?
+        .is_some()
+        {
+            return Ok(false);
+        }
         write_record(&self.abandoned_dir(), record, ABANDON_MAGIC)
     }
 
@@ -460,6 +487,7 @@ impl History {
 }
 
 const WIN_MAGIC: &str = "SOLGAME-WIN-1";
+const LOST_MAGIC: &str = "SOLGAME-LOST-1";
 const ABANDON_MAGIC: &str = "SOLGAME-ABANDON-1";
 
 fn read_record(path: &std::path::Path, id: AttemptId, magic: &str) -> io::Result<Option<Win>> {
@@ -510,7 +538,7 @@ fn write_record(dir: &std::path::Path, win: Win, magic: &str) -> io::Result<bool
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
             match read_record(&dest, win.attempt, magic)? {
                 // Abandonment is first-wins; a win must match exactly.
-                Some(_) if magic == ABANDON_MAGIC => Ok(false),
+                Some(_) if magic == ABANDON_MAGIC || magic == LOST_MAGIC => Ok(false),
                 Some(existing) if existing == win => Ok(false),
                 _ => Err(error),
             }
@@ -748,6 +776,21 @@ mod tests {
         std::fs::remove_dir_all(dir)
     }
 
+    #[test]
+    fn a_loss_counts_once_and_a_later_win_supersedes_it() -> io::Result<()> {
+        let mut attempt = Attempt::start(deal());
+        let dir = std::env::temp_dir().join(format!("solgame-lost-{}", attempt.id().key()));
+        let history = History::new(dir.clone());
+        assert!(history.record_lost(attempt.progress(4))?);
+        assert!(!history.record_lost(attempt.progress(8))?);
+        assert!(!history.record_abandoned(attempt.progress(6))?);
+        let row = history.summary()?.for_variant(deal().variant);
+        assert_eq!((row.lost, row.abandoned, row.played()), (1, 0, 1));
+        history.record(attempt.won(9))?;
+        let row = history.summary()?.for_variant(deal().variant);
+        assert_eq!((row.lost, row.wins, row.played()), (0, 1, 1));
+        std::fs::remove_dir_all(dir)
+    }
     #[test]
     fn abandoned_deals_count_as_played_and_reset_streaks_once() -> io::Result<()> {
         let dir = std::env::temp_dir().join(format!("solgame-abandon-{}", AttemptId::new().key()));

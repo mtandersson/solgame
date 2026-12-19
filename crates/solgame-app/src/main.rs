@@ -410,6 +410,7 @@ fn cycle_appearance(look: &mut Appearance, index: usize) {
         1 => look.face = look.face.next(),
         2 => look.back = look.back.next(),
         3 => look.reduced_motion = !look.reduced_motion,
+        6 => look.show_stuck = !look.show_stuck,
         5 => look.show_timer = !look.show_timer,
         _ => look.confirm_abandon = !look.confirm_abandon,
     }
@@ -764,6 +765,8 @@ fn render_free(
         "You won! Click or press Esc to skip the celebration."
     } else if table.game.is_won() {
         "You won! Start a new deal, replay, or undo."
+    } else if look.show_stuck && table.game.is_stuck() {
+        chrome::STUCK
     } else {
         table.message
     });
@@ -995,6 +998,8 @@ fn render_spider(
         "Dealing… Click to skip, or use the keyboard to play."
     } else if table.game.is_won() {
         "You won! Start a new deal, replay, or undo."
+    } else if look.show_stuck && table.game.is_stuck() {
+        chrome::STUCK
     } else {
         table.message
     });
@@ -1245,6 +1250,8 @@ fn render(
             table.finish_remaining()
         );
         &progress
+    } else if look.show_stuck && table.game.is_stuck() {
+        chrome::STUCK
     } else {
         table.message
     };
@@ -1409,7 +1416,15 @@ fn render_golf(
     chrome::message(if confirm.is_some() {
         "Repeat the command to confirm or Esc to cancel."
     } else {
-        active.status()
+        if active.is_stuck() {
+            if look.show_stuck {
+                chrome::STUCK
+            } else {
+                ""
+            }
+        } else {
+            active.status()
+        }
     });
     draw_dealing(look);
     chrome::status(
@@ -1512,7 +1527,15 @@ fn render_pyramid(
     chrome::message(if confirm.is_some() {
         "Repeat the command to confirm or Esc to cancel."
     } else {
-        active.status()
+        if active.is_stuck() {
+            if look.show_stuck {
+                chrome::STUCK
+            } else {
+                ""
+            }
+        } else {
+            active.status()
+        }
     });
     draw_dealing(look);
     chrome::status(
@@ -1737,12 +1760,13 @@ fn render_win_summary(summary: &Result<Summary, String>) {
     for (x, heading) in [
         (390., "Played"),
         (460., "Won"),
-        (516., "Abandoned"),
-        (620., "Streak"),
-        (700., "Best"),
+        (507., "Lost"),
+        (553., "Abandoned"),
+        (650., "Streak"),
+        (709., "Best"),
         (760., "Quickest"),
     ] {
-        words(heading, x, 220., 18., rgb(0xf0cd91));
+        words(heading, x, 220., 16., rgb(0xf0cd91));
     }
     for (index, variant) in Variant::ALL.into_iter().enumerate() {
         let y = summary_row_baseline(index);
@@ -1758,9 +1782,10 @@ fn render_win_summary(summary: &Result<Summary, String>) {
         for (x, text) in [
             (390., row.played().to_string()),
             (460., row.wins.to_string()),
-            (516., row.abandoned.to_string()),
-            (620., row.current_streak.to_string()),
-            (700., row.best_streak.to_string()),
+            (507., row.lost.to_string()),
+            (553., row.abandoned.to_string()),
+            (650., row.current_streak.to_string()),
+            (709., row.best_streak.to_string()),
             (760., quickest),
         ] {
             words(&text, x, y, 17., rgb(0xfbf5e4));
@@ -2510,6 +2535,7 @@ async fn main() {
     let mut last_click: Option<(f64, Vec2)> = None;
     let subscriber = macroquad::input::utils::register_input_subscriber();
     let mut focus = WindowFocus(true);
+    let mut last_loss = None;
     let mut last_played = None;
     loop {
         macroquad::input::utils::repeat_all_miniquad_input(&mut focus, subscriber);
@@ -2520,16 +2546,35 @@ async fn main() {
             || confirm.is_some()
             || pending_checkpoint.is_some()
             || switching;
-        if let Some(active) = &mut golf {
-            active.set_clock_paused(pause);
-        } else if let Some(active) = &mut pyramid {
-            active.set_clock_paused(pause);
-        } else if let Some(active) = &mut spider {
-            active.set_clock_paused(pause);
-        } else if let Some(active) = &mut free {
-            active.set_clock_paused(pause);
+        let stuck = if let Some(active) = &golf {
+            active.is_stuck().then(|| active.progress())
+        } else if let Some(active) = &pyramid {
+            active.is_stuck().then(|| active.progress())
+        } else if let Some(active) = &spider {
+            active.game.is_stuck().then(|| active.progress())
+        } else if let Some(active) = &free {
+            active.game.is_stuck().then(|| active.progress())
         } else {
-            table.set_clock_paused(pause);
+            table.game.is_stuck().then(|| table.progress())
+        };
+        if let Some(active) = &mut golf {
+            active.set_clock_paused(pause || stuck.is_some());
+        } else if let Some(active) = &mut pyramid {
+            active.set_clock_paused(pause || stuck.is_some());
+        } else if let Some(active) = &mut spider {
+            active.set_clock_paused(pause || stuck.is_some());
+        } else if let Some(active) = &mut free {
+            active.set_clock_paused(pause || stuck.is_some());
+        } else {
+            table.set_clock_paused(pause || stuck.is_some());
+        }
+        if let Some(record) = stuck.filter(|r| Some(r.attempt) != last_loss) {
+            last_loss = Some(record.attempt);
+            if let Ok(history) = &history {
+                if let Err(error) = history.record_lost(record) {
+                    eprintln!("Could not record stuck deal: {error}");
+                }
+            }
         }
         let active_variant = if golf.is_some() {
             CatalogVariant::Golf
@@ -2588,7 +2633,17 @@ async fn main() {
         // item acts as a click on the matching toolbar button.
         let menu = chrome::menu_input(mouse, raw_press && !free_celebrating);
         let left_pressed = left_pressed && !menu.consumed;
-        let (mouse, left_pressed) = match menu.tool {
+        let exit = if left_pressed
+            && stuck.is_some()
+            && look.show_stuck
+            && !pause
+            && !deal_motion.active()
+        {
+            chrome::stuck_tool(mouse)
+        } else {
+            None
+        };
+        let (mouse, left_pressed) = match menu.tool.or(exit) {
             Some(chrome::Tool::PileHelp) => {
                 if panel.is_none()
                     && catalog.is_none()
@@ -2754,7 +2809,7 @@ async fn main() {
                 } else if pressed(Tab) || pressed(Left) || pressed(Right) {
                     let backward = pressed(Left)
                         || (pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift)));
-                    appearance_focus = (appearance_focus + if backward { 5 } else { 1 }) % 6;
+                    appearance_focus = (appearance_focus + if backward { 6 } else { 1 }) % 7;
                 } else if pressed(Enter) || pressed(Space) {
                     cycle_appearance(&mut look, appearance_focus);
                 } else if let Some(index) = left_pressed

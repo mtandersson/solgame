@@ -259,7 +259,7 @@ impl Table {
     }
     pub fn set_clock_paused(&mut self, paused: bool) {
         self.attempt
-            .set_clock_paused(paused || self.game.move_count() == 0 || !self.game.has_legal_move());
+            .set_clock_paused(paused || self.game.move_count() == 0 || self.game.is_won());
     }
 
     pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {

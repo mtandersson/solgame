@@ -84,6 +84,7 @@ pub struct Table {
     timeline: Vec<SavedAction>,
     observed_win: bool,
     pub autoplay: bool,
+    autoplay_enabled: bool,
     finish: VecDeque<Move>,
     pub focus: Spot,
     pub selected: Option<Spot>,
@@ -157,6 +158,7 @@ impl Table {
             timeline: Vec::new(),
             observed_win: false,
             autoplay: false,
+            autoplay_enabled: false,
             finish: VecDeque::new(),
             focus,
             selected: None,
@@ -306,11 +308,20 @@ impl Table {
         }
     }
 
+    pub fn autoplay_enabled(&self) -> bool {
+        self.autoplay_enabled
+    }
+
+    pub fn inherit_autoplay(&mut self, enabled: bool, start: bool) {
+        self.autoplay_enabled = enabled;
+        self.autoplay = enabled && start && !self.game.is_won();
+    }
+
     pub fn toggle_autoplay(&mut self) {
         self.stop_finish();
-        self.autoplay = !self.autoplay;
+        self.inherit_autoplay(!self.autoplay_enabled, true);
         self.selected = None;
-        self.message = if self.autoplay {
+        self.message = if self.autoplay_enabled {
             "Safe autoplay on."
         } else {
             "Safe autoplay off."
@@ -602,6 +613,26 @@ mod tests {
         assert_eq!(table.observe_win(), Some(win));
         let mut replay = replay_known_deal(false);
         assert_ne!(replay.observe_win().unwrap().attempt, win.attempt);
+    }
+
+    #[test]
+    fn new_deal_discards_an_actual_finish_plan_but_keeps_explicit_auto_choice() {
+        let mut table = replay_known_deal(true);
+        table.toggle_autoplay();
+        table.toggle_finish();
+        assert!(table.is_finishing() && table.autoplay_enabled() && !table.autoplay);
+        let mut confirm = None;
+        assert!(!crate::command(
+            &mut table,
+            crate::Action::New,
+            &mut confirm
+        ));
+        assert!(crate::command(&mut table, crate::Action::New, &mut confirm));
+        assert_eq!(table.game.seed(), 6);
+        assert!(table.autoplay_enabled() && table.autoplay);
+        assert_eq!(table.finish_remaining(), 0);
+        table.tick_finish();
+        assert_eq!(table.game.move_count(), 0);
     }
 
     #[test]

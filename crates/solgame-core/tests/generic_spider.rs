@@ -30,9 +30,9 @@ fn candidates(legacy: &Game) -> Vec<Legacy> {
 fn assert_same_board(g: &RuleGame, legacy: &Game) {
     let s = g.spec();
     let tab = s.zones_of(ZoneRole::Tableau);
-    for c in 0..10 {
+    for (c, &zone) in tab[..10].iter().enumerate() {
         let got: Vec<_> = g
-            .zone(tab[c])
+            .zone(zone)
             .iter()
             .map(|x| (x.card.rank, x.card.suit, x.face_up))
             .collect();

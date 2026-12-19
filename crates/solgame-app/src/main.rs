@@ -2487,6 +2487,27 @@ fn current_save(
     solgame_app::save_bridge::checkpoint_to_save(&checkpoint).map_err(|e| e.to_string())
 }
 
+/// Identity and, for an unfinished deal with moves, the record of the active attempt.
+fn active_attempt_state(
+    table: &Table,
+    free: &Option<FreeTable>,
+    spider: &Option<SpiderTable>,
+    pyramid: &Option<PyramidTable>,
+    golf: &Option<GolfTable>,
+) -> (solgame_app::history::AttemptId, Option<Win>) {
+    if let Some(active) = golf {
+        active.attempt_state()
+    } else if let Some(active) = pyramid {
+        active.attempt_state()
+    } else if let Some(active) = spider {
+        active.attempt_state()
+    } else if let Some(active) = free {
+        active.attempt_state()
+    } else {
+        table.attempt_state()
+    }
+}
+
 /// Result of switching games with automatic per-game saves.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct SwitchOutcome {
@@ -2512,9 +2533,12 @@ fn switch_game_with_autosave(
     slot: &dyn Fn(&str) -> std::io::Result<Store>,
 ) -> SwitchOutcome {
     // Only unfinished deals with at least one move are worth keeping.
+    let unfinished = active_attempt_state(table, free, spider, pyramid, golf)
+        .1
+        .is_some();
     let leaving = current_save(table, free, spider, pyramid, golf)
         .ok()
-        .filter(|save| !save.actions.is_empty());
+        .filter(|save| unfinished && !save.actions.is_empty());
     replace_catalog_deal(table, free, spider, pyramid, golf, variant);
     let mut outcome = SwitchOutcome::default();
     let Ok(arrived) = current_save(table, free, spider, pyramid, golf) else {
@@ -3526,8 +3550,9 @@ async fn main() {
                         unrecorded_win,
                         &|id| Store::for_game(id),
                     );
-                    if switched.saved || switched.resumed {
+                    if switched.saved {
                         // The attempt moved to a save slot; it was not abandoned.
+                        // A failed save keeps it, so it is still recorded as abandoned.
                         open_attempt = None;
                     }
                     inherit_active_autoplay(

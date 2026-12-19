@@ -39,10 +39,18 @@ pub enum Navigation {
 pub struct Metadata {
     pub name: &'static str,
     pub family: Family,
-    pub rules: &'static str,
+    pub rules: RuleText,
     pub difficulty: Difficulty,
     pub tags: &'static [&'static str],
     pub navigation: Navigation,
+}
+
+/// Short catalog description and complete compact rules preview.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RuleText {
+    pub summary: &'static str,
+    pub objective: &'static str,
+    pub moves: &'static [&'static str],
 }
 
 /// An immutable catalog entry that shares its spec with created games.
@@ -76,6 +84,10 @@ struct Definition {
     metadata: Metadata,
 }
 
+const FOUNDATIONS: &str = "Build all four suit foundations from ace through king.";
+const ALTERNATE: &str = "Build columns downward in alternating colors.";
+const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
+
 const DEFINITIONS: [Definition; 7] = [
     Definition {
         id: KLONDIKE_DRAW1,
@@ -83,7 +95,16 @@ const DEFINITIONS: [Definition; 7] = [
         metadata: Metadata {
             name: "Klondike · Draw 1",
             family: Family::Klondike,
-            rules: "Build alternating columns down and foundations up by suit. Turn one stock card at a time.",
+            rules: RuleText {
+                summary: "Turn over the stock one card at a time.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    ALTERNATE,
+                    KINGS,
+                    "Draw one card and play only the top waste card.",
+                    "When the stock is empty, turn the waste over to reuse it.",
+                ],
+            },
             difficulty: Difficulty::Easy,
             tags: &["foundations", "alternating colors", "draw one"],
             navigation: Navigation::Piles,
@@ -95,7 +116,16 @@ const DEFINITIONS: [Definition; 7] = [
         metadata: Metadata {
             name: "Klondike · Draw 3",
             family: Family::Klondike,
-            rules: "Build four suit foundations. Turn up to three stock cards, but play only the top of the waste.",
+            rules: RuleText {
+                summary: "Turn over three stock cards at a time and play the top one.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    ALTERNATE,
+                    KINGS,
+                    "Draw up to three cards; only the top waste card is playable.",
+                    "When the stock is empty, turn the waste over to reuse it.",
+                ],
+            },
             difficulty: Difficulty::Moderate,
             tags: &["foundations", "alternating colors", "draw three"],
             navigation: Navigation::Piles,
@@ -107,7 +137,16 @@ const DEFINITIONS: [Definition; 7] = [
         metadata: Metadata {
             name: "FreeCell",
             family: Family::FreeCell,
-            rules: "Use four temporary cells and spare columns to move alternating runs. Build up all four suit foundations.",
+            rules: RuleText {
+                summary: "All cards are visible. Use four temporary cells to open up moves.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    ALTERNATE,
+                    "Each of the four free cells holds one card.",
+                    "An empty column accepts any rank.",
+                    "Free cells and spare columns limit how long a run can move.",
+                ],
+            },
             difficulty: Difficulty::Moderate,
             tags: &["foundations", "open information", "temporary cells"],
             navigation: Navigation::Piles,
@@ -119,7 +158,16 @@ const DEFINITIONS: [Definition; 7] = [
         metadata: Metadata {
             name: "Spider · One Suit",
             family: Family::Spider,
-            rules: "Clear eight descending spade runs from king to ace. Fill all columns before dealing another row.",
+            rules: RuleText {
+                summary: "Build same-suit runs from king to ace to clear them.",
+                objective: "Clear all eight complete king-to-ace runs.",
+                moves: &[
+                    "Build downward by rank. All cards are of one suit.",
+                    "Move an exposed descending run together.",
+                    "An empty column accepts any rank.",
+                    "Deal a stock row only if all ten columns contain a card.",
+                ],
+            },
             difficulty: Difficulty::Moderate,
             tags: &["runs", "one suit", "stock rows"],
             navigation: Navigation::Piles,
@@ -131,7 +179,16 @@ const DEFINITIONS: [Definition; 7] = [
         metadata: Metadata {
             name: "Pyramid",
             family: Family::Pyramid,
-            rules: "Remove exposed pairs that add to 13, or remove kings on their own. Clear the pyramid in one pass through the stock.",
+            rules: RuleText {
+                summary: "Pair exposed cards to make 13. Remove kings alone.",
+                objective: "Win by clearing all cards in the pyramid.",
+                moves: &[
+                    "Pair two exposed cards that add up to 13.",
+                    "Remove an exposed king on its own.",
+                    "The top waste card can pair with an exposed pyramid card.",
+                    "Draw from the stock one card at a time; no redeal.",
+                ],
+            },
             difficulty: Difficulty::Easy,
             tags: &["pairing", "single pass", "sum 13"],
             navigation: Navigation::ExposedCards,
@@ -143,7 +200,16 @@ const DEFINITIONS: [Definition; 7] = [
         metadata: Metadata {
             name: "Golf",
             family: Family::Golf,
-            rules: "Clear all seven columns by playing one rank above or below the waste. Ace and king do not connect.",
+            rules: RuleText {
+                summary: "Clear the columns by moving a card one rank from the waste.",
+                objective: "Clear all seven columns.",
+                moves: &[
+                    "Move the exposed card one rank above or below the waste.",
+                    "Suits do not matter. Ace and king do not wrap.",
+                    "Draw one card from the stock whenever you choose.",
+                    "There is no redeal or move back from the waste.",
+                ],
+            },
             difficulty: Difficulty::Easy,
             tags: &["adjacent ranks", "single pass", "no wrapping"],
             navigation: Navigation::ExposedCards,
@@ -155,7 +221,16 @@ const DEFINITIONS: [Definition; 7] = [
         metadata: Metadata {
             name: "Spider · Two Suits",
             family: Family::Spider,
-            rules: "Hearts and spades can build on each other, but only one-suit runs can move together and clear.",
+            rules: RuleText {
+                summary: "Build runs of hearts or spades from king to ace.",
+                objective: "Clear all eight complete king-to-ace runs.",
+                moves: &[
+                    "Build downward by rank. Hearts and spades can mix in a pile.",
+                    "Only a descending run of one suit can move or be cleared.",
+                    "An empty column accepts any rank.",
+                    "Deal a stock row only if all ten columns contain a card.",
+                ],
+            },
             difficulty: Difficulty::Hard,
             tags: &["runs", "two suits", "stock rows"],
             navigation: Navigation::Piles,
@@ -184,7 +259,14 @@ fn validate<const N: usize>(definitions: [Definition; N]) -> Result<[Entry; N], 
             return Err(invalid("duplicate game ID"));
         }
         if metadata.name.trim().is_empty()
-            || metadata.rules.trim().is_empty()
+            || metadata.rules.summary.trim().is_empty()
+            || metadata.rules.objective.trim().is_empty()
+            || metadata.rules.moves.is_empty()
+            || metadata
+                .rules
+                .moves
+                .iter()
+                .any(|rule| rule.trim().is_empty())
             || metadata.tags.is_empty()
             || metadata.tags.iter().any(|tag| tag.trim().is_empty())
         {

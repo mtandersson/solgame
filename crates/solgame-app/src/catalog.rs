@@ -71,77 +71,6 @@ const BACK: Rect = Rect::new(236., 553., 153., 42.);
 const RULES_BUTTON: Rect = Rect::new(397., 553., 109., 42.);
 const RULES_CLOSE: Rect = Rect::new(622., 482., 172., 41.);
 
-fn rules(variant: Variant) -> (&'static str, [&'static str; 4]) {
-    const FOUNDATIONS: &str = "Build all four suit foundations from ace through king.";
-    const ALTERNATE: &str = "Build columns downward in alternating colors.";
-    const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
-    match variant {
-        Variant::DrawOne => (
-            FOUNDATIONS,
-            [
-                ALTERNATE,
-                KINGS,
-                "Draw one card and play only the top waste card.",
-                "When the stock is empty, turn the waste over to reuse it.",
-            ],
-        ),
-        Variant::DrawThree => (
-            FOUNDATIONS,
-            [
-                ALTERNATE,
-                KINGS,
-                "Draw up to three cards; only the top waste card is playable.",
-                "When the stock is empty, turn the waste over to reuse it.",
-            ],
-        ),
-        Variant::FreeCell => (
-            FOUNDATIONS,
-            [
-                ALTERNATE,
-                "Each of the four free cells holds one card.",
-                "An empty column accepts any rank.",
-                "Free cells and spare columns limit how long a run can move.",
-            ],
-        ),
-        Variant::SpiderOneSuit => (
-            "Clear all eight complete king-to-ace runs.",
-            [
-                "Build downward by rank. All cards are of one suit.",
-                "Move an exposed descending run together.",
-                "An empty column accepts any rank.",
-                "Deal a stock row only if all ten columns contain a card.",
-            ],
-        ),
-        Variant::SpiderTwoSuit => (
-            "Clear all eight complete king-to-ace runs.",
-            [
-                "Build downward by rank. Hearts and spades can mix in a pile.",
-                "Only a descending run of one suit can move or be cleared.",
-                "An empty column accepts any rank.",
-                "Deal a stock row only if all ten columns contain a card.",
-            ],
-        ),
-        Variant::Pyramid => (
-            "Win by clearing all cards in the pyramid.",
-            [
-                "Pair two exposed cards that add up to 13.",
-                "Remove an exposed king on its own.",
-                "The top waste card can pair with an exposed pyramid card.",
-                "Draw from the stock one card at a time; no redeal.",
-            ],
-        ),
-        Variant::Golf => (
-            "Clear all seven columns.",
-            [
-                "Move the exposed card one rank above or below the waste.",
-                "Suits do not matter. Ace and king do not wrap.",
-                "Draw one card from the stock whenever you choose.",
-                "There is no redeal or move back from the waste.",
-            ],
-        ),
-    }
-}
-
 fn row(index: usize) -> Rect {
     Rect::new(236., 226. + index as f32 * 46., 528., 43.)
 }
@@ -650,9 +579,9 @@ impl Catalog {
             plate(Rect::new(178., 143., 644., 407.), 14., rgb(0x15382f));
             words("Rules", 208., 199., 38., rgb(0xfff9e9));
             words(variant.title(), 208., 236., 25., rgb(0xf0cd91));
-            let (goal, moves) = rules(variant);
-            words(goal, 208., 286., 21., rgb(0xfff9e9));
-            for (index, line) in moves.into_iter().enumerate() {
+            let rules = variant.metadata().rules;
+            words(rules.objective, 208., 286., 21., rgb(0xfff9e9));
+            for (index, line) in rules.moves.iter().enumerate() {
                 words(line, 208., 334. + index as f32 * 33., 19., rgb(0xfff9e9));
             }
             words(
@@ -779,9 +708,10 @@ mod tests {
             "do not wrap",
             "Hearts and spades",
         ]) {
-            let (objective, moves) = rules(variant);
-            assert!(!objective.is_empty());
-            assert!(moves.into_iter().any(|rule| rule.contains(distinctive)));
+            let rules = variant.metadata().rules;
+            assert!(!rules.objective.is_empty());
+            assert_eq!(rules.moves.len(), 4);
+            assert!(rules.moves.iter().any(|rule| rule.contains(distinctive)));
         }
         let mut catalog = Catalog::new(Variant::Pyramid);
         catalog.query = "unmatched".to_owned();
@@ -828,6 +758,8 @@ mod tests {
             let path = dir.join("favorites.conf");
             assert_eq!(read_favorites(&path)?, [false; 7]);
             let favorites = [true, false, false, true, false, false, false];
+            std::fs::write(&path, "solgame-favorites-v1\nklondike-one\nspider-one\n")?;
+            assert_eq!(read_favorites(&path)?, favorites);
             save_favorites(&path, favorites)?;
             assert_eq!(read_favorites(&path)?, favorites);
             for corrupt in [b"invalid".to_vec(), vec![b'x'; 257]] {

@@ -5,11 +5,19 @@ use crate::{
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::palette::Style;
+use solgame_core::DrawProfile;
+thread_local! {static DEFAULT_DRAW:std::cell::Cell<DrawProfile>=const{std::cell::Cell::new(DrawProfile::One)};}
+pub fn default_draw() -> DrawProfile {
+    DEFAULT_DRAW.get()
+}
 static CONFIRM_ABANDON: AtomicBool = AtomicBool::new(true);
 
 impl Appearance {
     /// Publish the setting that command handlers read without threading `Appearance` through.
     pub fn publish(self) {
+        self.style.publish();
+        DEFAULT_DRAW.set(self.draw);
         CONFIRM_ABANDON.store(self.confirm_abandon, Ordering::Relaxed);
     }
 }
@@ -21,6 +29,8 @@ pub fn confirm_abandon() -> bool {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Appearance {
+    pub style: Style,
+    pub draw: DrawProfile,
     pub table: TableTheme,
     pub face: FaceTheme,
     pub back: BackTheme,
@@ -39,6 +49,8 @@ pub struct Appearance {
 impl Default for Appearance {
     fn default() -> Self {
         Self {
+            style: Style::Light,
+            draw: DrawProfile::One,
             table: TableTheme::default(),
             face: FaceTheme::default(),
             back: BackTheme::default(),
@@ -57,6 +69,9 @@ impl Appearance {
         let mut result = Self::default();
         for line in input.lines() {
             match line {
+                "style=Classic" => result.style = Style::Classic,
+                "style=Dark" => result.style = Style::Dark,
+                "draw=3" => result.draw = DrawProfile::Three,
                 "table=felt" => result.table = TableTheme::Felt,
                 "table=midnight" => result.table = TableTheme::Midnight,
                 "table=walnut" => result.table = TableTheme::Walnut,
@@ -107,10 +122,10 @@ impl Appearance {
         };
         let on = |v: bool| if v { "on" } else { "off" };
         format!(
-            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\n",
+            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nstyle={}\ndraw={}\n",
             on(self.auto_move),
             on(self.drop_hints),
-            on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck)
+            on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),self.style.name(),if self.draw==DrawProfile::Three{3}else{1}
         )
     }
 
@@ -205,6 +220,8 @@ mod tests {
     #[test]
     fn preferences_round_trip() {
         let appearance = Appearance {
+            style: Style::Dark,
+            draw: DrawProfile::Three,
             table: TableTheme::Walnut,
             face: FaceTheme::LargeIndex,
             back: BackTheme::Beacon,

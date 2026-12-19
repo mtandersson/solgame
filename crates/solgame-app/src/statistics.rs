@@ -1,3 +1,4 @@
+use crate::palette::palette;
 use crate::{
     art::{plate, rgb, text_width, words},
     shortcut_button,
@@ -109,11 +110,11 @@ impl Statistics {
                 80.,
                 230.,
                 22.,
-                rgb(0xfbf5e4),
+                rgb(palette().ink),
             );
             return;
         };
-        let gold = rgb(0xf0cd91);
+        let gold = rgb(palette().accent);
         cells(
             209.,
             [
@@ -138,13 +139,13 @@ impl Statistics {
         {
             let r = row(i);
             if self.selected == self.start() + i {
-                plate(r, 4., rgb(0x426c5c));
+                plate(r, 4., rgb(palette().selected));
             }
             stats(
                 r.y + 18.,
                 game.title(),
                 summary.for_variant(game),
-                rgb(0xfbf5e4),
+                rgb(palette().ink),
             );
         }
         stats(503., "All games", summary.total, gold);
@@ -182,7 +183,7 @@ impl Statistics {
                 Variant::ALL.len()
             )
         };
-        words(&hint, 62., 551., 16., rgb(0xc3d4c2));
+        words(&hint, 62., 551., 16., rgb(palette().muted));
     }
 }
 fn row(i: usize) -> Rect {

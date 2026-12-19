@@ -1,6 +1,7 @@
 //! Shared rules document used in the current game's Help and catalog preview.
 
 use crate::art::{plate, rgb, text_width, words};
+use crate::palette::palette;
 use macroquad::prelude::{is_key_pressed, mouse_wheel, KeyCode, Rect};
 use solgame_core::engine::registry::RuleText;
 
@@ -128,9 +129,9 @@ impl RulesScroll {
         for (i, line) in rows.iter().skip(start).take(visible).enumerate() {
             let y = rect.y + SIZE + i as f32 * ROW;
             let (x, color) = match line.style {
-                Style::Heading => (rect.x, rgb(0xf0cd91)),
-                Style::Body => (rect.x, rgb(0xfff9e9)),
-                Style::Move => (rect.x + 18., rgb(0xfff9e9)),
+                Style::Heading => (rect.x, rgb(palette().accent)),
+                Style::Body => (rect.x, rgb(palette().ink)),
+                Style::Move => (rect.x + 18., rgb(palette().ink)),
             };
             words(&line.text, x, y, SIZE, color);
         }
@@ -139,8 +140,8 @@ impl RulesScroll {
             let track = rect.h;
             let thumb = (track * visible as f32 / rows.len() as f32).max(16.);
             let y = rect.y + (track - thumb) * start as f32 / limit as f32;
-            plate(Rect::new(x, rect.y, 5., track), 2., rgb(0x35685c));
-            plate(Rect::new(x, y, 5., thumb), 2., rgb(0xc3d4c2));
+            plate(Rect::new(x, rect.y, 5., track), 2., rgb(palette().border));
+            plate(Rect::new(x, y, 5., thumb), 2., rgb(palette().muted));
         }
     }
 }

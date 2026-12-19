@@ -15,6 +15,7 @@ mod recent_games;
 mod rules_help;
 mod shortcut_help;
 mod spider_table;
+mod statistics;
 mod table_theme;
 mod variant;
 mod victory;
@@ -33,7 +34,9 @@ use foundation_motion::FoundationMotion;
 use freecell_table::{FreeTable, Spot as FreeSpot};
 use golf_table::{GolfTable, Spot as GolfSpot};
 use macroquad::prelude::*;
-use solgame_app::history::{AttemptId, History, Summary, Variant, Win};
+#[cfg(test)]
+use solgame_app::history::Variant;
+use solgame_app::history::{AttemptId, History, Summary, Win};
 use solgame_app::pyramid_board::{self, PyramidTable, Spot as PyramidSpot};
 use solgame_app::resume::{Profile as CheckpointProfile, Resumed, Store};
 use solgame_app::session::{dispatch, Command as SessionCommand};
@@ -764,7 +767,7 @@ fn render_free(
     } else if victory.active() {
         "You won! Click or press Esc to skip the celebration."
     } else if table.game.is_won() {
-        "You won! Start a new deal, replay, or undo."
+        "You won! F5 for statistics, N for a new deal, R to replay or U to undo."
     } else if look.show_stuck && table.game.is_stuck() {
         chrome::STUCK
     } else {
@@ -997,7 +1000,7 @@ fn render_spider(
     } else if motion.active() {
         "Dealing… Click to skip, or use the keyboard to play."
     } else if table.game.is_won() {
-        "You won! Start a new deal, replay, or undo."
+        "You won! F5 for statistics, N for a new deal, R to replay or U to undo."
     } else if look.show_stuck && table.game.is_stuck() {
         chrome::STUCK
     } else {
@@ -1243,7 +1246,7 @@ fn render(
     } else if victory.active() {
         "You won! Press Esc to skip the celebration."
     } else if table.game.is_won() {
-        "You won! Start a new deal, replay this one, or undo."
+        "You won! F5 for statistics, N for a new deal, R to replay or U to undo."
     } else if table.is_finishing() {
         progress = format!(
             "Finishing: {} left. Esc or click to stop.",
@@ -1612,15 +1615,16 @@ fn render_help(
 }
 
 fn render_history(
+    statistics: &statistics::Statistics,
     recent: &Result<Vec<Win>, String>,
     summary: Option<&Result<Summary, String>>,
     replay: &history_replay::Selection,
     mouse: Vec2,
 ) {
     draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
-    plate(Rect::new(152., 94., 696., 492.), 12., rgb(0x15382f));
+    plate(Rect::new(38., 94., 924., 492.), 12., rgb(0x15382f));
     let title = if summary.is_some() {
-        "Win summary"
+        "Statistics"
     } else {
         "Recent wins"
     };
@@ -1637,7 +1641,9 @@ fn render_history(
         mouse,
     );
     if let Some(summary) = summary {
-        render_win_summary(summary);
+        statistics.draw(summary, mouse);
+        shortcut_button(HISTORY_CLOSE, "Close", 20., mouse);
+        return;
     } else {
         match recent {
             Ok(wins) if wins.is_empty() => {
@@ -1654,8 +1660,15 @@ fn render_history(
                 words("Deal", 370., 220., 20., rgb(0xf0cd91));
                 words("Time", 663., 220., 20., rgb(0xf0cd91));
                 words("Moves", 748., 220., 20., rgb(0xf0cd91));
-                for (index, win) in wins.iter().enumerate() {
-                    let rect = history_replay::row(index);
+                words("Date (UTC)", 539., 220., 18., rgb(0xf0cd91));
+                let start = replay.start();
+                for (index, win) in wins
+                    .iter()
+                    .enumerate()
+                    .skip(start)
+                    .take(history_replay::PAGE)
+                {
+                    let rect = history_replay::row(index - start);
                     if replay.index() == index || rect.contains(mouse) {
                         plate(
                             rect,
@@ -1671,7 +1684,17 @@ fn render_history(
                     let name = win.deal.variant.title();
                     let seconds = win.elapsed_ms / 1000;
                     words(name, 184., y, 18., rgb(0xfbf5e4));
-                    words(&win.deal.seed.to_string(), 370., y, 18., rgb(0xfbf5e4));
+                    let seed = win.deal.seed.to_string();
+                    words(
+                        &seed,
+                        370.,
+                        y,
+                        (16. * (155. / art::text_width(&seed, 16.).max(1.)).min(1.)).floor(),
+                        rgb(0xfbf5e4),
+                    );
+                    if let Some(date) = statistics.dates.get(index) {
+                        words(date, 539., y, 16., rgb(0xfbf5e4));
+                    }
                     words(
                         &format!("{}:{:02}", seconds / 60, seconds % 60),
                         663.,
@@ -1701,6 +1724,7 @@ fn render_history(
         }
     }
     shortcut_button(HISTORY_CLOSE, "Close", 20., mouse);
+    let page_hint;
     let status = if let (None, Ok(wins)) = (summary, recent) {
         if let Some(win) = wins.get(replay.index()) {
             if history_replay::replay_profile(win.deal).is_some() {
@@ -1717,7 +1741,12 @@ fn render_history(
                 if replay.armed() {
                     "Replace the current deal? Esc cancels."
                 } else {
-                    "↑ / ↓ or click to select a win"
+                    page_hint = format!(
+                        "↑ ↓ or scroll · Win {} of {}",
+                        replay.index() + 1,
+                        wins.len()
+                    );
+                    &page_hint
                 }
             } else {
                 "This older shuffle version cannot be replayed."
@@ -1729,68 +1758,6 @@ fn render_history(
         "F5 or Esc: return to the deal"
     };
     words(status, 184., 552., 16., rgb(0xc3d4c2));
-}
-
-fn summary_row_baseline(index: usize) -> f32 {
-    let top = 257.;
-    let bottom = HISTORY_CLOSE.y - 12.;
-    let pitch = ((bottom - top) / Variant::ALL.len().saturating_sub(1).max(1) as f32).min(32.);
-    top + index as f32 * pitch
-}
-
-#[test]
-fn summary_rows_leave_room_above_close() {
-    // Include a margin for the descent of the 17-point labels and values.
-    assert!(summary_row_baseline(Variant::ALL.len() - 1) + 6. < HISTORY_CLOSE.y);
-}
-
-fn render_win_summary(summary: &Result<Summary, String>) {
-    let Ok(summary) = summary else {
-        words("Local totals unavailable.", 184., 243., 24., rgb(0xfbf5e4));
-        words(
-            "A record could not be verified, or the scan limit was exceeded.",
-            184.,
-            277.,
-            18.,
-            rgb(0xc3d4c2),
-        );
-        return;
-    };
-    words("Game", 184., 220., 18., rgb(0xf0cd91));
-    for (x, heading) in [
-        (390., "Played"),
-        (460., "Won"),
-        (507., "Lost"),
-        (553., "Abandoned"),
-        (650., "Streak"),
-        (709., "Best"),
-        (760., "Quickest"),
-    ] {
-        words(heading, x, 220., 16., rgb(0xf0cd91));
-    }
-    for (index, variant) in Variant::ALL.into_iter().enumerate() {
-        let y = summary_row_baseline(index);
-        let row = summary.for_variant(variant);
-        let quickest = row.quickest_ms.map_or_else(
-            || "—".to_owned(),
-            |ms| {
-                let seconds = ms / 1_000;
-                format!("{}:{:02}.{:03}", seconds / 60, seconds % 60, ms % 1_000)
-            },
-        );
-        words(variant.title(), 184., y, 17., rgb(0xfbf5e4));
-        for (x, text) in [
-            (390., row.played().to_string()),
-            (460., row.wins.to_string()),
-            (507., row.lost.to_string()),
-            (553., row.abandoned.to_string()),
-            (650., row.current_streak.to_string()),
-            (709., row.best_streak.to_string()),
-            (760., quickest),
-        ] {
-            words(&text, x, y, 17., rgb(0xfbf5e4));
-        }
-    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -2525,6 +2492,7 @@ async fn main() {
     let mut unrecorded_win = false;
     let mut recent = None;
     let mut history_summary = None;
+    let mut stats = statistics::Statistics::default();
     let mut history_selection = history_replay::Selection::default();
     let mut history_save_failed = false;
     let mut open_attempt = None;
@@ -3112,22 +3080,29 @@ async fn main() {
                 && history_key
                 && !escape
                 && confirm.is_none()
-                && !victory_busy)
+                && (!victory_busy || is_key_pressed(KeyCode::F5)))
         {
             down = None;
             free_down = None;
             spider_down = None;
-            let cancelled_replay = escape && history_selection.cancel();
+            let cancelled_replay = escape && (stats.cancel() || history_selection.cancel());
             if recent.is_some() && (history_key || (escape && !cancelled_replay)) {
                 recent = None;
                 history_summary = None;
                 history_selection = history_replay::Selection::default();
                 next_auto = get_time() + 0.22;
             } else if recent.is_none() {
+                stats.open(active_variant.history_variant());
+                history_summary = Some(
+                    history
+                        .as_ref()
+                        .map_err(ToString::to_string)
+                        .and_then(|store| store.summary().map_err(|e| e.to_string())),
+                );
                 let loaded = history
                     .as_ref()
                     .map_err(ToString::to_string)
-                    .and_then(|store| store.recent().map_err(|error| error.to_string()));
+                    .and_then(|store| stats.load(store));
                 if let Err(error) = &loaded {
                     eprintln!("Could not read local game history: {error}");
                 }
@@ -3141,6 +3116,7 @@ async fn main() {
                 )
             {
                 history_selection.cancel();
+                stats.cancel();
                 history_summary = if history_summary.is_some() {
                     None
                 } else {
@@ -3153,32 +3129,47 @@ async fn main() {
                     }
                     Some(totals)
                 };
+            } else if matches!(history_summary, Some(Ok(_))) && !escape {
+                if let Ok(store) = &history {
+                    if stats.input(mouse, left_pressed, store) {
+                        history_summary = Some(store.summary().map_err(|e| e.to_string()));
+                        recent = Some(stats.load(store));
+                        history_selection = history_replay::Selection::default();
+                    }
+                }
             } else if history_summary.is_none() && !escape {
                 if let Some(Ok(wins)) = &recent {
-                    let up = is_key_pressed(KeyCode::Up);
-                    let down_key = is_key_pressed(KeyCode::Down);
-                    let replay_action = if up || down_key {
-                        history_selection.step(wins.len(), !up);
-                        None
-                    } else if let Some(index) = left_pressed
-                        .then(|| history_replay::row_at(wins, mouse))
-                        .flatten()
-                    {
-                        history_selection.select(index);
-                        None
-                    } else if shortcut(
-                        is_key_pressed(KeyCode::Enter),
-                        left_pressed,
-                        mouse,
-                        history_replay::BUTTON,
-                    ) {
-                        history_selection.request(wins)
-                    } else {
-                        if left_pressed {
-                            history_selection.cancel();
-                        }
-                        None
-                    };
+                    let up = is_key_pressed(KeyCode::Up) || mouse_wheel().1 > 0.;
+                    let down_key = is_key_pressed(KeyCode::Down) || mouse_wheel().1 < 0.;
+                    let replay_action =
+                        if is_key_pressed(KeyCode::PageUp) || is_key_pressed(KeyCode::PageDown) {
+                            history_selection.page(wins.len(), is_key_pressed(KeyCode::PageDown));
+                            None
+                        } else if up || down_key {
+                            history_selection.step(wins.len(), !up);
+                            None
+                        } else if let Some(index) = left_pressed
+                            .then(|| {
+                                history_replay::row_at(&wins[history_selection.start()..], mouse)
+                                    .map(|i| i + history_selection.start())
+                            })
+                            .flatten()
+                        {
+                            history_selection.select(index);
+                            None
+                        } else if shortcut(
+                            is_key_pressed(KeyCode::Enter),
+                            left_pressed,
+                            mouse,
+                            history_replay::BUTTON,
+                        ) {
+                            history_selection.request(wins)
+                        } else {
+                            if left_pressed {
+                                history_selection.cancel();
+                            }
+                            None
+                        };
                     if let Some((profile, seed)) = replay_action {
                         launch_deal(
                             &mut table,
@@ -3237,7 +3228,13 @@ async fn main() {
                 );
             }
             if let Some(loaded) = &recent {
-                render_history(loaded, history_summary.as_ref(), &history_selection, mouse);
+                render_history(
+                    &stats,
+                    loaded,
+                    history_summary.as_ref(),
+                    &history_selection,
+                    mouse,
+                );
             }
             present().await;
             continue;

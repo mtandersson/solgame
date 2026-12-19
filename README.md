@@ -146,9 +146,16 @@ In Klondike, a brief outline confirms a card reaching a foundation, including
 manual placements and moves made by Quick Move, Autoplay, or Finish. The
 outline does not move cards or affect clicks, and is off with `--reduced-motion`.
 
-In **F5** history, press **Tab** or choose **Summary** to see recorded wins and
-the quickest recorded time per game. Only this device's verified native win
-records are counted; unfinished deals are not included.
+**F5** opens local statistics with the current game selected. Use the wheel,
+arrow keys or Page Up and Page Down to browse. **Tab** switches to recent
+wins. Select a deal and press Enter twice to confirm replay. Win percentage
+includes wins, losses and abandoned attempts. Dates use the win record's
+modification time in UTC, so copying files without timestamps can change them.
+
+Reset selected or all games by clicking the same reset button twice. Esc
+cancels the request. Solgame keeps the original records in a unique
+`reset-backup-*` directory under the native history folder. Backups remain
+available after later writes and are excluded from statistics.
 
 ### Play Klondike without graphics
 

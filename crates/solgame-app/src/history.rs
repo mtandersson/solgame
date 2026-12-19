@@ -165,6 +165,8 @@ impl Variant {
 pub struct WinStats {
     pub wins: usize,
     pub quickest_ms: Option<u64>,
+    pub fewest_moves: Option<u64>,
+    pub last_win: Option<SystemTime>,
     /// Deals replaced after at least one move without being won.
     pub abandoned: usize,
     pub lost: usize,
@@ -174,37 +176,49 @@ pub struct WinStats {
 }
 
 impl WinStats {
+    pub fn percent(self) -> String {
+        if self.played() == 0 {
+            return "—".into();
+        }
+        format!("{:.1}%", self.wins as f64 * 100. / self.played() as f64)
+    }
     pub fn played(self) -> usize {
         self.wins + self.abandoned + self.lost
     }
 }
 
 #[derive(Debug, Default)]
-pub struct Summary(HashMap<Variant, WinStats>);
+pub struct Summary {
+    by_game: HashMap<Variant, WinStats>,
+    pub total: WinStats,
+}
 
 impl Summary {
     pub fn for_variant(&self, variant: Variant) -> WinStats {
-        self.0.get(&variant).copied().unwrap_or_default()
+        self.by_game.get(&variant).copied().unwrap_or_default()
     }
 
     /// Record outcomes oldest first so streaks follow play order.
-    fn count(&mut self, variant: Variant, win: Option<Win>, lost: bool) {
-        let row = self.0.entry(variant).or_default();
-        if let Some(win) = win {
-            row.wins += 1;
-            row.current_streak += 1;
-            row.best_streak = row.best_streak.max(row.current_streak);
-            row.quickest_ms = Some(
-                row.quickest_ms
-                    .map_or(win.elapsed_ms, |best| best.min(win.elapsed_ms)),
-            );
-        } else {
-            if lost {
-                row.lost += 1;
+    fn count(&mut self, variant: Variant, win: Option<Win>, lost: bool, date: Option<SystemTime>) {
+        for row in [self.by_game.entry(variant).or_default(), &mut self.total] {
+            if let Some(win) = win {
+                row.wins += 1;
+                row.fewest_moves = Some(row.fewest_moves.map_or(win.moves, |n| n.min(win.moves)));
+                row.last_win = row.last_win.max(date);
+                row.current_streak += 1;
+                row.best_streak = row.best_streak.max(row.current_streak);
+                row.quickest_ms = Some(
+                    row.quickest_ms
+                        .map_or(win.elapsed_ms, |best| best.min(win.elapsed_ms)),
+                );
             } else {
-                row.abandoned += 1;
+                if lost {
+                    row.lost += 1;
+                } else {
+                    row.abandoned += 1;
+                }
+                row.current_streak = 0;
             }
-            row.current_streak = 0;
         }
     }
 }
@@ -416,7 +430,12 @@ impl History {
         outcomes.sort_unstable_by_key(|(id, _, _, _)| (id.nanos, id.process, id.serial));
         let mut summary = Summary::default();
         for (_, record, is_win, lost) in outcomes {
-            summary.count(record.deal.variant, is_win.then_some(record), lost);
+            summary.count(
+                record.deal.variant,
+                is_win.then_some(record),
+                lost,
+                is_win.then(|| self.win_date(record.attempt)).flatten(),
+            );
         }
         Ok(summary)
     }
@@ -465,13 +484,69 @@ impl History {
         write_record(&self.abandoned_dir(), record, ABANDON_MAGIC)
     }
 
+    pub fn win_date(&self, id: AttemptId) -> Option<SystemTime> {
+        fs::symlink_metadata(self.dir.join(id.key()))
+            .ok()?
+            .modified()
+            .ok()
+    }
+
+    /// Validate every candidate before moving any records. Retain the original
+    /// native directory structure inside each independently recoverable backup.
+    pub fn reset(&self, game: Option<Variant>) -> io::Result<()> {
+        let mut files = Vec::new();
+        for (folder, magic) in [
+            ("", WIN_MAGIC),
+            ("lost", LOST_MAGIC),
+            ("abandoned", ABANDON_MAGIC),
+        ] {
+            let dir = self.dir.join(folder);
+            for id in Self::outcome_ids(&dir)? {
+                let path = dir.join(id.key());
+                let record = read_record(&path, id, magic)?
+                    .ok_or_else(|| io::Error::other("History changed during reset"))?;
+                if game.is_none_or(|v| record.deal.variant == v) {
+                    files.push((path, folder, id.key()));
+                }
+            }
+        }
+        if files.is_empty() {
+            return Ok(());
+        }
+        let backup = self
+            .dir
+            .join(format!("reset-backup-{}", AttemptId::new().key()));
+        fs::create_dir(&backup)?;
+        for folder in ["lost", "abandoned"] {
+            fs::create_dir(backup.join(folder))?;
+        }
+        let mut moved = Vec::new();
+        for (source, folder, name) in files {
+            let target = backup.join(folder).join(name);
+            if let Err(error) = fs::rename(&source, &target) {
+                for (old, new) in moved.into_iter().rev() {
+                    fs::rename(new, old)?;
+                }
+                return Err(error);
+            }
+            moved.push((source, target));
+        }
+        Ok(())
+    }
+
+    pub fn recent(&self) -> io::Result<Vec<Win>> {
+        self.wins(RECENT_LIMIT)
+    }
+    pub fn all_wins(&self) -> io::Result<Vec<Win>> {
+        self.wins(MAX_DIRECTORY_ENTRIES)
+    }
     /// Newest native wins first. Fail rather than report a misleading partial
     /// order if an unusually large directory exceeds the scan budget.
-    pub fn recent(&self) -> io::Result<Vec<Win>> {
+    fn wins(&self, limit: usize) -> io::Result<Vec<Win>> {
         let mut ids = self.list_ids()?;
         ids.sort_unstable_by_key(|id| std::cmp::Reverse((id.nanos, id.process, id.serial)));
         let mut wins = Vec::new();
-        for id in ids.into_iter().take(RECENT_LIMIT) {
+        for id in ids.into_iter().take(limit) {
             if let Some(win) = self.get(id)? {
                 wins.push(win);
             }
@@ -715,6 +790,41 @@ mod tests {
     }
 
     #[test]
+    fn reset_keeps_backups_preserves_other_games_and_refuses_corrupt_records() -> io::Result<()> {
+        let dir = std::env::temp_dir().join(format!("solgame-stats-{}", AttemptId::new().key()));
+        let history = History::new(dir.clone());
+        let first = Attempt::start(deal()).won(11);
+        let other = Attempt::start(Deal {
+            variant: Variant::GolfNonWrapping,
+            ..deal()
+        })
+        .won(7);
+        history.record(first)?;
+        history.record(other)?;
+        history.record_lost(Attempt::start(deal()).progress(3))?;
+        history.record_abandoned(Attempt::start(deal()).progress(1))?;
+        let summary = history.summary()?;
+        assert_eq!(summary.total.percent(), "50.0%");
+        assert_eq!(summary.total.fewest_moves, Some(7));
+        assert!(summary.total.last_win.is_some());
+        let bad = dir.join(AttemptId::new().key());
+        fs::write(&bad, b"bad")?;
+        assert!(history.reset(None).is_err());
+        assert_eq!(history.get(first.attempt)?, Some(first));
+        fs::remove_file(bad)?;
+        history.reset(Some(deal().variant))?;
+        assert_eq!(history.all_wins()?, vec![other]);
+        assert_eq!(history.summary()?.total.played(), 1);
+        let backup = fs::read_dir(&dir)?
+            .flatten()
+            .find(|f| f.file_name().to_string_lossy().starts_with("reset-backup-"))
+            .unwrap();
+        assert_eq!(History::new(backup.path()).summary()?.total.played(), 3);
+        history.reset(None)?;
+        assert_eq!(history.summary()?.total.played(), 0);
+        fs::remove_dir_all(dir)
+    }
+    #[test]
     fn summary_counts_all_native_wins_not_just_recent_and_refuses_corruption() -> io::Result<()> {
         let mut native = deal();
         let first = Attempt::start(native).won(50);
@@ -745,12 +855,18 @@ mod tests {
         assert!(!history.record(wins[0])?);
         std::fs::write(dir.join(".ignored.tmp"), b"not a native record")?;
         assert_eq!(history.recent()?.len(), RECENT_LIMIT);
+        assert_eq!(history.all_wins()?.len(), RECENT_LIMIT + 3);
         let summary = history.summary()?;
         assert_eq!(
             summary.for_variant(Variant::KlondikeDrawThree),
             WinStats {
                 wins: RECENT_LIMIT + 2,
                 quickest_ms: Some(999),
+                fewest_moves: Some(40),
+                last_win: wins[..wins.len() - 1]
+                    .iter()
+                    .filter_map(|w| history.win_date(w.attempt))
+                    .max(),
                 current_streak: RECENT_LIMIT + 2,
                 best_streak: RECENT_LIMIT + 2,
                 ..WinStats::default()
@@ -761,6 +877,8 @@ mod tests {
             WinStats {
                 wins: 1,
                 quickest_ms: Some(12_345),
+                fewest_moves: Some(45),
+                last_win: history.win_date(wins.last().unwrap().attempt),
                 current_streak: 1,
                 best_streak: 1,
                 ..WinStats::default()

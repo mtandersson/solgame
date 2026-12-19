@@ -433,3 +433,16 @@ fn silver_spire_opening_and_replay() {
         |a, b| a.rank.value() % 13 + 1 == b.rank.value() && a.suit == b.suit,
     );
 }
+
+#[test]
+fn crown_relay_opening_and_replay() {
+    check_cells("crown-relay", 2);
+    check_table(
+        "crown-relay",
+        [5, 4, 3, 2, 1, 2, 3, 4, 5, 6],
+        2,
+        3,
+        1,
+        |a, b| a.rank.value().abs_diff(b.rank.value()) == 1,
+    );
+}

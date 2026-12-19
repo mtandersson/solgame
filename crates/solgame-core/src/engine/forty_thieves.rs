@@ -547,3 +547,26 @@ pub fn silver_spire() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const CROWN_RELAY: &str = "crown-relay";
+pub fn crown_relay() -> Arc<GameSpec> {
+    build_table(
+        CROWN_RELAY,
+        "Crown Relay",
+        TableRules {
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Any,
+                suit: SuitRule::Any,
+            },
+            cells: 2,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [5, 4, 3, 2, 1, 2, 3, 4, 5, 6],
+            visible: 2,
+            draw: 3,
+            redeals: 0,
+            reverse: true,
+        },
+    )
+}

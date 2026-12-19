@@ -5,12 +5,12 @@ use std::sync::{Arc, LazyLock};
 
 use super::{
     forty_thieves::{
-        copper_gate, forty_thieves, glass_arcade, harbor_lights, high_meadow, kingfisher,
-        lantern_walk, mirror_hall, moon_ladder, painted_steps, pocket_parade, silk_road,
-        silver_spire, snow_bridge, switchback, three_keys, tidal_ring, COPPER_GATE, FORTY_THIEVES,
-        GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER, LANTERN_WALK, MIRROR_HALL,
-        MOON_LADDER, PAINTED_STEPS, POCKET_PARADE, SILK_ROAD, SILVER_SPIRE, SNOW_BRIDGE,
-        SWITCHBACK, THREE_KEYS, TIDAL_RING,
+        copper_gate, crown_relay, forty_thieves, glass_arcade, harbor_lights, high_meadow,
+        kingfisher, lantern_walk, mirror_hall, moon_ladder, painted_steps, pocket_parade,
+        silk_road, silver_spire, snow_bridge, switchback, three_keys, tidal_ring, COPPER_GATE,
+        CROWN_RELAY, FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER,
+        LANTERN_WALK, MIRROR_HALL, MOON_LADDER, PAINTED_STEPS, POCKET_PARADE, SILK_ROAD,
+        SILVER_SPIRE, SNOW_BRIDGE, SWITCHBACK, THREE_KEYS, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -107,7 +107,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 35] = [
+const DEFINITIONS: [Definition; 36] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -578,6 +578,30 @@ const DEFINITIONS: [Definition; 35] = [
         },
     },
     Definition {
+        id: CROWN_RELAY,
+        factory: crown_relay,
+        metadata: Metadata {
+            name: "Crown Relay",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build up or down regardless of suit. Move ordered runs.",
+                layout: "2 holding cells. Deal across ten columns (5, 4, 3, 2, 1, 2, 3, 4, 5, 6 cards). Expose up to 2 per column.",
+                stock: "Draw 3 at a time from 17 cards. No redeals.",
+                tip: "Turn a run back toward a King to make it easier to reach the foundations.",
+                objective: "Build four suited foundations from King down to Ace.",
+                moves: &[
+                    "Build up or down regardless of suit.",
+                    "Move ordered runs. Aces lead into spaces.",
+                    "Park a column or waste card in a free cell. Draw 3 at a time from 17 cards. No redeals.",
+                    "Build foundations by suit from King down to Ace.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "regardless of suit", "runs", "draw 3"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
         id: SILVER_SPIRE,
         factory: silver_spire,
         metadata: Metadata {
@@ -1040,6 +1064,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "crown-relay",
                 "silver-spire",
                 "three-keys",
                 "lantern-walk",
@@ -1104,6 +1129,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            crown_relay(),
             silver_spire(),
             three_keys(),
             lantern_walk(),

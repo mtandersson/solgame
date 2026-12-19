@@ -305,6 +305,11 @@ Holding cells: 4. Build four suited foundations from Ace up to King.
 Build down (King on Ace allowed) by alternating colour. Move ordered runs. Any card can lead into a space. Draw 3 at a time from 22 cards. One redeal.
 Holding cells: 1. Build four suited foundations from Ace up to King.
 
+### Three Keys
+
+Build down regardless of suit. Move single cards. Kings lead into spaces. Draw 1 at a time from 19 cards. No redeals.
+Holding cells: 3. Build four suited foundations from Ace up to King.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

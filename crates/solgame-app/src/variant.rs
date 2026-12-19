@@ -173,7 +173,7 @@ impl Variant {
         }
     }
 
-    pub const fn from_klondike_game(game: &solgame_core::Game) -> Self {
+    pub const fn from_klondike_game(game: &solgame_app::klondike_game::KlondikeGame) -> Self {
         use solgame_core::KlondikeLayout;
         match game.layout() {
             KlondikeLayout::Yukon => Self::Yukon,

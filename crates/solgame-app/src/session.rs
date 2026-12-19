@@ -1,9 +1,9 @@
 //! Typed, renderer-free access to the native Klondike controller.
 //! A snapshot contains only information a player may see on the board.
-use crate::table::{Spot, Table};
+use crate::table::{Game, Spot, Table};
 
+use solgame_core::Move;
 pub use solgame_core::{Card, Destination, DrawProfile, Source, Suit};
-use solgame_core::{Game, Move};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Command {

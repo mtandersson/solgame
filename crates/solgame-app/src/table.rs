@@ -1,7 +1,11 @@
 //! Input translation only. Legality, dealing and undo belong to the rules engine.
 use crate::history::{Attempt, AttemptId, Deal, History, Variant, Win};
-use crate::resume::{Action as SavedAction, Checkpoint, Profile, MAX_ACTIONS};
-use solgame_core::{Destination, DrawProfile, Game, Move, Source, Suit};
+pub use crate::klondike_game::KlondikeGame as Game;
+use solgame_core::engine::{
+    save::{SaveGame, MAX_ACTIONS},
+    Action as SavedAction,
+};
+use solgame_core::{Destination, DrawProfile, Move, Source, Suit};
 use std::collections::VecDeque;
 use std::io;
 
@@ -80,7 +84,7 @@ impl Spot {
 
 pub struct Table {
     pub game: Game,
-    pub shared: Option<Box<crate::generic_table::GenericTable>>,
+    pub forty: Option<Box<crate::generic_table::GenericTable>>,
     attempt: Attempt,
     timeline: Vec<SavedAction>,
     observed_win: bool,
@@ -137,31 +141,11 @@ impl Table {
         self.inherit_autoplay(auto, true);
     }
 
-    fn profile(game: &Game) -> Profile {
-        use solgame_core::KlondikeLayout;
-        match game.layout() {
-            KlondikeLayout::Yukon => Profile::Yukon,
-            KlondikeLayout::Russian => Profile::Russian,
-            KlondikeLayout::Easthaven => Profile::Easthaven,
-            KlondikeLayout::Whitehead => Profile::Whitehead,
-            KlondikeLayout::Thoughtful => Profile::Thoughtful,
-            KlondikeLayout::Classic => Profile::Klondike(game.draw_profile()),
-        }
-    }
-
     fn from_game(game: Game) -> Self {
         let deal = Deal {
-            variant: match Self::profile(&game) {
-                Profile::Klondike(DrawProfile::One) => Variant::KlondikeDrawOne,
-                Profile::Klondike(DrawProfile::Three) => Variant::KlondikeDrawThree,
-                Profile::Thoughtful => Variant::Thoughtful,
-                Profile::Whitehead => Variant::Whitehead,
-                Profile::Easthaven => Variant::Easthaven,
-                Profile::Yukon => Variant::Yukon,
-                Profile::Russian => Variant::Russian,
-                _ => unreachable!("Klondike controller profile"),
-            },
-            shuffle_version: Game::SHUFFLE_VERSION,
+            variant: Variant::from_game_id(game.game_id().as_str())
+                .expect("Klondike family has a history identity"),
+            shuffle_version: game.rules().spec().shuffle_revision,
             seed: game.seed(),
         };
         let focus = if game.has_stock() {
@@ -170,7 +154,7 @@ impl Table {
             Spot::Column(0, 0)
         };
         Self {
-            shared: None,
+            forty: None,
             game,
             attempt: Attempt::start(deal),
             timeline: Vec::new(),
@@ -191,6 +175,9 @@ impl Table {
     }
 
     fn apply(&mut self, mv: Move) -> bool {
+        let Some(action) = self.game.action_for(mv) else {
+            return false;
+        };
         if !self.accepts_moves() || self.game.apply(mv).is_err() {
             return false;
         }
@@ -199,12 +186,13 @@ impl Table {
         }
         self.timeline.truncate(self.game.move_count() - 1);
         if self.timeline.len() < MAX_ACTIONS {
-            self.timeline.push(SavedAction::Klondike(mv));
+            self.timeline.push(action);
         }
         true
     }
 
-    pub fn checkpoint(&self) -> io::Result<Checkpoint> {
+    /// The unfinished attempt as a generic save.
+    pub fn save(&self) -> io::Result<SaveGame> {
         if self.attempt.has_won() || self.game.is_won() {
             return Err(io::Error::other("Only unfinished attempts can be saved"));
         }
@@ -213,38 +201,28 @@ impl Table {
                 "This deal exceeds the checkpoint move limit",
             ));
         }
-        Ok(Checkpoint {
-            attempt: self.attempt.id(),
-            profile: Self::profile(&self.game),
-            shuffle_version: Game::SHUFFLE_VERSION,
-            seed: self.game.seed(),
+        Ok(SaveGame {
+            deal: self.game.rules().deal_id(),
+            attempt: self.attempt.id().to_bytes(),
             elapsed_ms: self.attempt.elapsed_ms(),
             actions: self.timeline[..self.game.move_count()].to_vec(),
         })
     }
 
-    pub fn from_checkpoint(
-        checkpoint: Checkpoint,
-        game: Game,
-        history: &History,
-    ) -> io::Result<Self> {
-        if game.is_won() || history.get(checkpoint.attempt)?.is_some() {
+    pub fn from_save(save: SaveGame, history: &History) -> io::Result<Self> {
+        let attempt = AttemptId::from_bytes(&save.attempt)
+            .ok_or_else(|| io::Error::other("Save has no attempt id"))?;
+        let rules = save.replay().map_err(|e| io::Error::other(e.to_string()))?;
+        let game = Game::from_rules(rules)
+            .ok_or_else(|| io::Error::other("Save is not a Klondike-family game"))?;
+        if game.is_won() || history.get(attempt)?.is_some() {
             return Err(io::Error::other(
                 "This saved attempt already won; start a fresh deal",
             ));
         }
-        if Self::profile(&game) != checkpoint.profile || game.seed() != checkpoint.seed {
-            return Err(io::Error::other(
-                "Checkpoint does not match the resumed game",
-            ));
-        }
         let mut table = Self::from_game(game);
-        table.attempt = Attempt::resume_unwon(
-            checkpoint.attempt,
-            table.attempt.deal(),
-            checkpoint.elapsed_ms,
-        );
-        table.timeline = checkpoint.actions;
+        table.attempt = Attempt::resume_unwon(attempt, table.attempt.deal(), save.elapsed_ms);
+        table.timeline = save.actions;
         table.message = "Saved deal resumed.";
         Ok(table)
     }
@@ -509,7 +487,7 @@ impl Table {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::resume::{Resumed, Store};
+    use crate::resume::{Saved, Store};
     #[test]
     fn opt_in_undo_and_quick_move() {
         let mut t = Table::new(5);
@@ -641,8 +619,8 @@ mod tests {
         table.draw();
         table.draw();
         table.undo();
-        let checkpoint = table.checkpoint()?;
-        assert_eq!(checkpoint.actions, vec![SavedAction::Klondike(Move::Draw)]);
+        let checkpoint = table.save()?;
+        assert_eq!(checkpoint.actions, vec![SavedAction::Draw]);
         let dir = std::env::temp_dir().join(format!(
             "solgame-checkpoint-table-{}-{:?}",
             std::process::id(),
@@ -651,28 +629,28 @@ mod tests {
         let path = dir.join("checkpoint");
         let store = Store::new(path.clone());
         let history = History::new(dir.join("history"));
-        store.save(&checkpoint)?;
-        let (checkpoint_disk, Resumed::Klondike(game)) = store.load()?.unwrap() else {
-            panic!("wrong engine")
+        store.save_generic(&checkpoint)?;
+        let Some(Saved::Generic(on_disk)) = store.load_any()? else {
+            panic!("wrong save kind")
         };
-        let mut resumed = Table::from_checkpoint(checkpoint_disk, game, &history)?;
+        let mut resumed = Table::from_save(on_disk, &history)?;
         assert_eq!(resumed.game, table.game);
         assert!(!resumed.can_redo());
         assert!(table.can_redo());
         table.redo();
-        assert_eq!(table.checkpoint()?.actions.len(), 2);
+        assert_eq!(table.save()?.actions.len(), 2);
         table.undo();
-        assert_eq!(resumed.checkpoint()?.attempt, checkpoint.attempt);
-        assert!(resumed.checkpoint()?.elapsed_ms >= checkpoint.elapsed_ms);
+        assert_eq!(resumed.save()?.attempt, checkpoint.attempt);
+        assert!(resumed.save()?.elapsed_ms >= checkpoint.elapsed_ms);
         resumed.undo();
         assert_eq!(
             resumed.game,
             Game::with_draw_profile(42, DrawProfile::Three)
         );
-        assert!(resumed.checkpoint()?.actions.is_empty());
+        assert!(resumed.save()?.actions.is_empty());
         assert_ne!(
             Table::with_draw_profile(42, DrawProfile::Three)
-                .checkpoint()?
+                .save()?
                 .attempt,
             checkpoint.attempt
         );
@@ -710,9 +688,9 @@ mod tests {
         assert_eq!(win.deal.variant, Variant::KlondikeDrawOne);
         assert_eq!(win.moves, table.game.move_count() as u64);
         assert_eq!(table.observe_win(), None);
-        assert!(table.checkpoint().is_err());
+        assert!(table.save().is_err());
         table.undo();
-        assert!(table.checkpoint().is_err());
+        assert!(table.save().is_err());
         assert_eq!(table.observe_win(), None);
         table.toggle_finish();
         table.tick_finish();

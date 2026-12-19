@@ -1239,14 +1239,14 @@ mod tests {
 
         table.draw();
         assert_eq!(table.game.waste().len(), 3);
-        let checkpoint = table.checkpoint()?;
-        assert_eq!(checkpoint.profile, Profile::Thoughtful);
+        let checkpoint = table.save()?;
+        assert_eq!(checkpoint.deal.game.as_str(), "thoughtful");
         let dir =
             std::env::temp_dir().join(format!("solgame-thoughtful-route-{:?}", checkpoint.attempt));
         let store = Store::new(dir.join("checkpoint"));
         let history = Ok(History::new(dir.join("history")));
         let result = (|| {
-            store.save(&checkpoint)?;
+            store.save_generic(&checkpoint)?;
             launch_deal(
                 &mut table,
                 &mut free,
@@ -1262,7 +1262,7 @@ mod tests {
                 .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
             assert!(free.is_none());
             assert!(table.game.is_thoughtful());
-            assert_eq!(table.checkpoint()?.attempt, checkpoint.attempt);
+            assert_eq!(table.save()?.attempt, checkpoint.attempt);
             assert_eq!(table.game.waste().len(), 3);
             let (_, progress) = table.attempt_state();
             assert_eq!(progress.unwrap().deal.variant, NativeVariant::Thoughtful);
@@ -1271,10 +1271,10 @@ mod tests {
 
             let history_ref = history.as_ref().unwrap();
             let win = Attempt::resume_unwon(
-                checkpoint.attempt,
+                solgame_app::history::AttemptId::from_bytes(&checkpoint.attempt).unwrap(),
                 Deal {
                     variant: NativeVariant::Thoughtful,
-                    shuffle_version: checkpoint.shuffle_version,
+                    shuffle_version: checkpoint.deal.shuffle_revision,
                     seed: 5,
                 },
                 5000,
@@ -1310,7 +1310,7 @@ mod tests {
             );
             assert!(table.game.is_thoughtful());
             assert_eq!(table.game.seed(), 5);
-            assert_ne!(table.checkpoint()?.attempt, checkpoint.attempt);
+            assert_ne!(table.save()?.attempt, checkpoint.attempt);
             assert!(!command(&mut table, Action::New, &mut confirm));
             assert!(command(&mut table, Action::New, &mut confirm));
             assert!(table.game.is_thoughtful());
@@ -1381,14 +1381,14 @@ mod tests {
         assert!(crate::klondike_held(&table, spot(3, 3), Vec2::ZERO).is_some());
         table.draw();
         assert_eq!(table.game.waste().len(), 1);
-        let checkpoint = table.checkpoint()?;
-        assert_eq!(checkpoint.profile, Profile::Whitehead);
+        let checkpoint = table.save()?;
+        assert_eq!(checkpoint.deal.game.as_str(), "whitehead");
         let dir =
             std::env::temp_dir().join(format!("solgame-whitehead-route-{:?}", checkpoint.attempt));
         let store = Store::new(dir.join("checkpoint"));
         let history = Ok(History::new(dir.join("history")));
         let result = (|| {
-            store.save(&checkpoint)?;
+            store.save_generic(&checkpoint)?;
             launch_deal(
                 &mut table,
                 &mut free,
@@ -1404,7 +1404,7 @@ mod tests {
                 .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
             assert!(free.is_none());
             assert!(table.game.is_whitehead());
-            assert_eq!(table.checkpoint()?.attempt, checkpoint.attempt);
+            assert_eq!(table.save()?.attempt, checkpoint.attempt);
             assert_eq!(table.game.waste().len(), 1);
             let (_, progress) = table.attempt_state();
             assert_eq!(progress.unwrap().deal.variant, NativeVariant::Whitehead);
@@ -1423,10 +1423,10 @@ mod tests {
 
             let history_ref = history.as_ref().unwrap();
             let win = Attempt::resume_unwon(
-                checkpoint.attempt,
+                solgame_app::history::AttemptId::from_bytes(&checkpoint.attempt).unwrap(),
                 Deal {
                     variant: NativeVariant::Whitehead,
-                    shuffle_version: checkpoint.shuffle_version,
+                    shuffle_version: checkpoint.deal.shuffle_revision,
                     seed: 5,
                 },
                 5000,
@@ -1462,7 +1462,7 @@ mod tests {
             );
             assert!(table.game.is_whitehead());
             assert_eq!(table.game.seed(), 5);
-            assert_ne!(table.checkpoint()?.attempt, checkpoint.attempt);
+            assert_ne!(table.save()?.attempt, checkpoint.attempt);
             assert!(!command(&mut table, Action::New, &mut confirm));
             assert!(command(&mut table, Action::New, &mut confirm));
             assert!(table.game.is_whitehead());
@@ -1535,15 +1535,15 @@ mod tests {
             assert!(table.game.waste().is_empty());
         }
         let board = table.game.clone();
-        let checkpoint = table.checkpoint()?;
-        assert_eq!(checkpoint.profile, Profile::Easthaven);
+        let checkpoint = table.save()?;
+        assert_eq!(checkpoint.deal.game.as_str(), "easthaven");
         assert_eq!(checkpoint.actions.len(), 5);
         let dir =
             std::env::temp_dir().join(format!("solgame-easthaven-route-{:?}", checkpoint.attempt));
         let store = Store::new(dir.join("checkpoint"));
         let history = Ok(History::new(dir.join("history")));
         let result = (|| {
-            store.save(&checkpoint)?;
+            store.save_generic(&checkpoint)?;
             launch_deal(
                 &mut table,
                 &mut free,
@@ -1559,7 +1559,7 @@ mod tests {
                 .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
             assert!(free.is_none());
             assert_eq!(table.game, board);
-            assert_eq!(table.checkpoint()?.attempt, checkpoint.attempt);
+            assert_eq!(table.save()?.attempt, checkpoint.attempt);
             assert_eq!(table.history_deal().variant, NativeVariant::Easthaven);
             table.undo();
             assert_eq!(table.game.stock_len(), 3);
@@ -1568,11 +1568,11 @@ mod tests {
 
             let history_ref = history.as_ref().unwrap();
             let seeded_record = Attempt::resume_unwon(
-                checkpoint.attempt,
+                solgame_app::history::AttemptId::from_bytes(&checkpoint.attempt).unwrap(),
                 Deal {
                     variant: NativeVariant::Easthaven,
-                    shuffle_version: checkpoint.shuffle_version,
-                    seed: checkpoint.seed,
+                    shuffle_version: checkpoint.deal.shuffle_revision,
+                    seed: checkpoint.deal.seed,
                 },
                 5000,
             )
@@ -1608,7 +1608,7 @@ mod tests {
             assert!(table.game.is_easthaven());
             assert_eq!(table.game.seed(), 4);
             assert_eq!(table.game.stock_len(), 31);
-            assert_ne!(table.checkpoint()?.attempt, checkpoint.attempt);
+            assert_ne!(table.save()?.attempt, checkpoint.attempt);
             assert!(!command(&mut table, Action::New, &mut confirm));
             assert!(command(&mut table, Action::New, &mut confirm));
             assert!(table.game.is_easthaven());
@@ -1686,14 +1686,14 @@ mod tests {
         assert!(table.game.column(2)[1].face_up);
 
         let board = table.game.clone();
-        let checkpoint = table.checkpoint()?;
-        assert_eq!(checkpoint.profile, Profile::Yukon);
+        let checkpoint = table.save()?;
+        assert_eq!(checkpoint.deal.game.as_str(), "yukon");
         let dir =
             std::env::temp_dir().join(format!("solgame-yukon-route-{:?}", checkpoint.attempt));
         let store = Store::new(dir.join("checkpoint"));
         let history = Ok(History::new(dir.join("history")));
         let result = (|| {
-            store.save(&checkpoint)?;
+            store.save_generic(&checkpoint)?;
             launch_deal(
                 &mut table,
                 &mut free,
@@ -1709,18 +1709,21 @@ mod tests {
                 .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
             assert!(free.is_none());
             assert_eq!(table.game, board);
-            assert_eq!(table.checkpoint()?.attempt, checkpoint.attempt);
+            assert_eq!(table.save()?.attempt, checkpoint.attempt);
             assert_eq!(table.history_deal().variant, NativeVariant::Yukon);
             table.undo();
-            assert_eq!(table.game, solgame_core::Game::yukon(8));
+            assert_eq!(
+                table.game,
+                solgame_app::klondike_game::KlondikeGame::yukon(8)
+            );
 
             let history_ref = history.as_ref().unwrap();
             let seeded_record = Attempt::resume_unwon(
-                checkpoint.attempt,
+                solgame_app::history::AttemptId::from_bytes(&checkpoint.attempt).unwrap(),
                 Deal {
                     variant: NativeVariant::Yukon,
-                    shuffle_version: checkpoint.shuffle_version,
-                    seed: checkpoint.seed,
+                    shuffle_version: checkpoint.deal.shuffle_revision,
+                    seed: checkpoint.deal.seed,
                 },
                 5000,
             )
@@ -1753,8 +1756,11 @@ mod tests {
                 profile,
                 seed,
             );
-            assert_eq!(table.game, solgame_core::Game::yukon(8));
-            assert_ne!(table.checkpoint()?.attempt, checkpoint.attempt);
+            assert_eq!(
+                table.game,
+                solgame_app::klondike_game::KlondikeGame::yukon(8)
+            );
+            assert_ne!(table.save()?.attempt, checkpoint.attempt);
             Ok(())
         })();
         result.and(std::fs::remove_dir_all(dir))
@@ -1795,7 +1801,10 @@ mod tests {
             &mut golf,
             chosen,
         );
-        assert_eq!(table.game, solgame_core::Game::russian(8));
+        assert_eq!(
+            table.game,
+            solgame_app::klondike_game::KlondikeGame::russian(8)
+        );
         assert!(klondike_top_spots(&table.game).all(|spot| matches!(spot, Spot::Base(_))));
         // The opposite-colour Yukon transfer fails, while the same-suit group lands.
         table.activate(Spot::Column(2, 2));
@@ -1809,17 +1818,17 @@ mod tests {
         assert_eq!(table.game.column(6).len(), 13);
 
         let board = table.game.clone();
-        let checkpoint = table.checkpoint()?;
-        assert_eq!(checkpoint.profile, Profile::Russian);
+        let checkpoint = table.save()?;
+        assert_eq!(checkpoint.deal.game.as_str(), "russian");
         let mut wrong_profile = checkpoint.clone();
-        wrong_profile.profile = Profile::Yukon;
+        wrong_profile.deal.game = solgame_core::engine::GameId::new("yukon");
         assert!(wrong_profile.replay().is_err());
         let dir =
             std::env::temp_dir().join(format!("solgame-russian-route-{:?}", checkpoint.attempt));
         let store = Store::new(dir.join("checkpoint"));
         let history = Ok(History::new(dir.join("history")));
         let result = (|| {
-            store.save(&checkpoint)?;
+            store.save_generic(&checkpoint)?;
             launch_deal(
                 &mut table,
                 &mut free,
@@ -1829,23 +1838,29 @@ mod tests {
                 Profile::Yukon,
                 8,
             );
-            assert_eq!(table.game, solgame_core::Game::yukon(8));
+            assert_eq!(
+                table.game,
+                solgame_app::klondike_game::KlondikeGame::yukon(8)
+            );
             PreparedCheckpoint::load(&store, &history, false)
                 .unwrap()
                 .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
             assert_eq!(table.game, board);
-            assert_eq!(table.checkpoint()?.attempt, checkpoint.attempt);
+            assert_eq!(table.save()?.attempt, checkpoint.attempt);
             assert_eq!(table.history_deal().variant, NativeVariant::Russian);
             table.undo();
-            assert_eq!(table.game, solgame_core::Game::russian(8));
+            assert_eq!(
+                table.game,
+                solgame_app::klondike_game::KlondikeGame::russian(8)
+            );
 
             let history_ref = history.as_ref().unwrap();
             let seeded_record = Attempt::resume_unwon(
-                checkpoint.attempt,
+                solgame_app::history::AttemptId::from_bytes(&checkpoint.attempt).unwrap(),
                 Deal {
                     variant: NativeVariant::Russian,
-                    shuffle_version: checkpoint.shuffle_version,
-                    seed: checkpoint.seed,
+                    shuffle_version: checkpoint.deal.shuffle_revision,
+                    seed: checkpoint.deal.seed,
                 },
                 5000,
             )
@@ -1878,8 +1893,11 @@ mod tests {
                 profile,
                 seed,
             );
-            assert_eq!(table.game, solgame_core::Game::russian(8));
-            assert_ne!(table.checkpoint()?.attempt, checkpoint.attempt);
+            assert_eq!(
+                table.game,
+                solgame_app::klondike_game::KlondikeGame::russian(8)
+            );
+            assert_ne!(table.save()?.attempt, checkpoint.attempt);
             Ok(())
         })();
         result.and(std::fs::remove_dir_all(dir))
@@ -1890,11 +1908,12 @@ mod tests {
             free_command, free_held, launch_deal, replace_catalog_deal, Action, FreeSpot,
             PreparedCheckpoint, Table, Zone,
         };
+        use solgame_app::freecell_game::FreecellGame as Game;
         use solgame_app::{
             history::{Attempt, Deal},
             resume::{Profile, Store},
         };
-        use solgame_core::freecell::{Game, Profile as RulesProfile};
+        use solgame_core::freecell::Profile as RulesProfile;
 
         let mut picker = Catalog::new(Variant::FreeCell);
         picker.recent_only = false;
@@ -2021,11 +2040,12 @@ mod tests {
             free_held, free_hit, freecell_cell_rank, launch_deal, replace_catalog_deal, DealMotion,
             FreeSpot, PreparedCheckpoint, Table, Zone,
         };
+        use solgame_app::freecell_game::FreecellGame as Game;
         use solgame_app::{
             history::{Attempt, Deal},
             resume::{Profile, Store},
         };
-        use solgame_core::freecell::{Game, Profile as RulesProfile};
+        use solgame_core::freecell::Profile as RulesProfile;
 
         let mut picker = Catalog::new(Variant::FreeCell);
         picker.recent_only = false;
@@ -2193,14 +2213,12 @@ mod tests {
             FreeSpot, PreparedCheckpoint, Table, Zone,
         };
         use macroquad::prelude::Vec2;
+        use solgame_app::freecell_game::FreecellGame as Game;
         use solgame_app::{
             history::{History, Variant as NativeVariant},
             resume::{Profile, Store},
         };
-        use solgame_core::{
-            freecell::{Game, Profile as RulesProfile},
-            Suit,
-        };
+        use solgame_core::{freecell::Profile as RulesProfile, Suit};
 
         let mut picker = Catalog::new(Variant::FreeCell);
         picker.recent_only = false;

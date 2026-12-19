@@ -1,10 +1,13 @@
 //! Local Solgame application services.
 pub mod board;
+pub mod freecell_game;
 pub mod freecell_session;
 pub mod freecell_table;
 pub mod generic_board;
 pub mod generic_table;
+pub mod golf_game;
 pub mod history;
+pub mod klondike_game;
 pub mod pyramid_board;
 pub mod resume;
 pub mod session;

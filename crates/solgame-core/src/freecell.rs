@@ -60,7 +60,7 @@ impl Profile {
         }
     }
 
-    pub(crate) const fn tableau_link(self) -> Link {
+    pub const fn tableau_link(self) -> Link {
         Link {
             rank: RankStep::Descending,
             colour: match self {

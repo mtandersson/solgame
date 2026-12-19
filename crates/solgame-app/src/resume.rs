@@ -695,16 +695,6 @@ impl Store {
         }
     }
 
-    pub fn load_generic(&self) -> io::Result<Option<SaveGame>> {
-        let Some(bytes) = self.read()? else {
-            return Ok(None);
-        };
-        if !bytes.starts_with(save::MAGIC) {
-            return Ok(None);
-        }
-        SaveGame::decode(&bytes).map(Some).map_err(io::Error::other)
-    }
-
     /// Whatever the file holds. Legacy Klondike-family checkpoints are converted
     /// to the generic format; other legacy games load as before.
     pub fn load_any(&self) -> io::Result<Option<Saved>> {

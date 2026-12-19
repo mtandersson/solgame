@@ -1,5 +1,6 @@
 //! View-only confirmation of successful Klondike foundation transfers.
-use solgame_core::{Game, Suit};
+use solgame_app::klondike_game::KlondikeGame as Game;
+use solgame_core::Suit;
 use std::cmp::Ordering;
 
 const DURATION: f64 = 0.26;

@@ -3,7 +3,8 @@
 use crate::art::{rgb, text_width, words};
 use macroquad::prelude::{draw_rectangle, Rect, Vec2};
 use solgame_app::board::Zone;
-use solgame_core::{freecell, DrawProfile, Game, KlondikeLayout};
+use solgame_app::klondike_game::KlondikeGame as Game;
+use solgame_core::{freecell, DrawProfile, KlondikeLayout};
 
 #[derive(Debug, Default)]
 pub struct PileHelp {
@@ -33,7 +34,7 @@ impl PileHelp {
 
 pub enum Board<'a> {
     Klondike(&'a Game),
-    FreeCell(&'a freecell::Game),
+    FreeCell(&'a solgame_app::freecell_game::FreecellGame),
 }
 
 impl Board<'_> {
@@ -244,7 +245,7 @@ fn klondike(game: &Game, zone: Zone) -> Option<Guidance> {
     })
 }
 
-fn freecell(game: &freecell::Game, zone: Zone) -> Option<Guidance> {
+fn freecell(game: &solgame_app::freecell_game::FreecellGame, zone: Zone) -> Option<Guidance> {
     if game.profile() != freecell::Profile::Classic {
         return None;
     }
@@ -354,7 +355,7 @@ mod tests {
 
     #[test]
     fn freecell_public_counts_and_utf8_narrow_fit() {
-        let game = freecell::Game::new(42);
+        let game = solgame_app::freecell_game::FreecellGame::new(42);
         let before = game.clone();
         let help = PileHelp { enabled: true };
         let info = help

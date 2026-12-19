@@ -1,6 +1,7 @@
 //! Shared board geometry. Rule commands and card selection stay in controllers.
+use crate::klondike_game::KlondikeGame as Game;
 use macroquad::prelude::{Rect, Vec2};
-use solgame_core::{freecell, Game, Suit};
+use solgame_core::Suit;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Zone {
@@ -97,7 +98,7 @@ impl TableauView for Game {
     }
 }
 
-impl TableauView for freecell::Game {
+impl TableauView for crate::freecell_game::FreecellGame {
     fn column_count(&self) -> usize {
         self.columns().len()
     }
@@ -120,7 +121,7 @@ impl TableauView for crate::spider_game::SpiderGame {
     }
 }
 
-impl TableauView for solgame_core::golf::Game {
+impl TableauView for crate::golf_game::GolfGame {
     fn column_count(&self) -> usize {
         self.view().columns.len()
     }
@@ -439,7 +440,7 @@ mod tests {
         let klondike = Game::new(42);
         assert_eq!(k.column(&klondike, 6)[1].y, k.row + 13.);
         let f = BoardLayout::FREECELL;
-        let freecell = freecell::Game::new(42);
+        let freecell = crate::freecell_game::FreecellGame::new(42);
         let rects = f.column(&freecell, 7);
         assert_eq!(rects.len(), 6);
         assert_eq!(rects[1].y, f.row + 25.);

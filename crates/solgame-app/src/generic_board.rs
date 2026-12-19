@@ -130,9 +130,10 @@ impl GenericBoard {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::klondike_game::KlondikeGame as Game;
     use macroquad::prelude::vec2;
     use solgame_core::engine::{registry, Action, Game as _};
-    use solgame_core::{DrawProfile, Game, Move, Suit};
+    use solgame_core::{DrawProfile, Move, Suit};
 
     fn generic(id: &str, seed: u64) -> RuleGame {
         registry::lookup_str(id).unwrap().start(seed).unwrap()
@@ -204,7 +205,7 @@ mod tests {
     #[test]
     fn freecell_zones_land_on_the_legacy_rectangles() {
         let layout = BoardLayout::FREECELL;
-        let legacy = solgame_core::freecell::Game::new(7);
+        let legacy = crate::freecell_game::FreecellGame::new(7);
         let game = generic("freecell", 7);
         let board = GenericBoard::new(&game, layout);
         let spec = game.spec();

@@ -8,7 +8,7 @@ use macroquad::prelude::*;
 use solgame_core::freecell::{Move as FreeMove, Pile};
 use solgame_core::{Destination, Move, Suit};
 
-fn mark(r: Rect) {
+pub fn mark(r: Rect) {
     frame(r, BLACK);
     frame(Rect::new(r.x + 3., r.y + 3., r.w - 6., r.h - 6.), YELLOW);
 }

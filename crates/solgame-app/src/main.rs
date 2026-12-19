@@ -688,6 +688,7 @@ fn render_free(
             chrome::Tool::Replay,
             chrome::Tool::Undo,
             chrome::Tool::Redo,
+            chrome::Tool::Hint,
             chrome::Tool::Auto,
         ],
         confirm,
@@ -950,6 +951,7 @@ fn render_spider(
             chrome::Tool::Replay,
             chrome::Tool::Undo,
             chrome::Tool::Redo,
+            chrome::Tool::Hint,
         ],
         confirm,
         AutoIndicator::Off,
@@ -1119,6 +1121,7 @@ fn render(
         chrome::Tool::Replay,
         chrome::Tool::Undo,
         chrome::Tool::Redo,
+        chrome::Tool::Hint,
         chrome::Tool::Finish,
         chrome::Tool::Auto,
         chrome::Tool::Draw,
@@ -1361,15 +1364,96 @@ fn generic_layout() -> solgame_app::board::BoardLayout {
     solgame_app::board::BoardLayout::FORTY_THIEVES
 }
 
+#[derive(Default)]
+struct Hints {
+    position: Option<RuleGame>,
+    actions: Vec<EngineAction>,
+    index: usize,
+}
+impl Hints {
+    fn clear(&mut self) {
+        *self = Self::default();
+    }
+    fn update(&mut self, request: bool, game: &RuleGame) {
+        if self.position.as_ref().is_some_and(|p| p != game) {
+            self.clear();
+        }
+        if request {
+            if self.position.is_none() {
+                self.position = Some(game.clone());
+                self.actions = solgame_core::engine::assist::hints(game);
+            } else if !self.actions.is_empty() {
+                self.index = (self.index + 1) % self.actions.len();
+            }
+        }
+    }
+    fn render(
+        &mut self,
+        request: bool,
+        game: &RuleGame,
+        layout: Option<solgame_app::board::BoardLayout>,
+        waste: Option<Rect>,
+    ) {
+        self.update(request, game);
+        if self.position.is_none() {
+            return;
+        }
+        if let Some(&hint) = self.actions.get(self.index) {
+            for r in hint_rects(game, layout, waste, hint) {
+                drop_targets::mark(r);
+            }
+            chrome::message(
+                if matches!(hint, EngineAction::Draw | EngineAction::DealRow) {
+                    "Hint: use the stock."
+                } else {
+                    "Hint: press H again for another move."
+                },
+            );
+        } else {
+            chrome::message("No legal moves left.");
+        }
+    }
+}
+
 /// Rectangles that show a hint: the cards to move and the pile they go to.
-fn hint_rects(game: &RuleGame, board: &GenericBoard, hint: EngineAction) -> Vec<Rect> {
+fn hint_rects(
+    game: &RuleGame,
+    layout: Option<solgame_app::board::BoardLayout>,
+    waste: Option<Rect>,
+    hint: EngineAction,
+) -> Vec<Rect> {
+    let board = layout.map(|l| GenericBoard::new(game, l));
     let top = |zone: ZoneId| {
-        let spots = board.card_rects(game, zone);
-        spots.last().copied().or_else(|| board.slot(zone))
+        if let Some(board) = &board {
+            if Some(zone) == game.spec().first_of(ZoneRole::Waste) && waste.is_some() {
+                return waste;
+            }
+            return board
+                .card_rects(game, zone)
+                .last()
+                .copied()
+                .or_else(|| board.slot(zone));
+        }
+        match game.spec().zones[zone.index()].role {
+            ZoneRole::Stock => Some(pyramid_board::STOCK_RECT),
+            ZoneRole::Waste => Some(pyramid_board::WASTE_RECT),
+            _ => game
+                .spec()
+                .zones_of(ZoneRole::Pyramid)
+                .iter()
+                .position(|z| *z == zone)
+                .and_then(|i| pyramid_board::pyramid_rects().nth(i).map(|(_, r)| r)),
+        }
     };
     let stock = || game.spec().first_of(ZoneRole::Stock).and_then(top);
     match hint {
         EngineAction::Move { from, count, to } => {
+            if count == 1 {
+                return top(from).into_iter().chain(top(to)).collect();
+            }
+            let Some(board) = board.as_ref() else {
+                return top(from).into_iter().chain(top(to)).collect();
+            };
             let spots = board.card_rects(game, from);
             let at = spots.len().saturating_sub(usize::from(count));
             let source = if spots.is_empty() {
@@ -1400,6 +1484,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
             chrome::Tool::Replay,
             chrome::Tool::Undo,
             chrome::Tool::Redo,
+            chrome::Tool::Hint,
         ],
         confirm,
         AutoIndicator::Off,
@@ -1444,10 +1529,13 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                 face_themed(*r, card.card, look.face);
             }
         }
-        for (spot, selected) in [(active.selected, true), (keys.then_some(active.focus), false)]
-            .into_iter()
-            .filter_map(|(spot, selected)| spot.map(|spot| (spot, selected)))
-            .filter(|(s, _)| s.zone == z.id)
+        for (spot, selected) in [
+            (active.selected, true),
+            (keys.then_some(active.focus), false),
+        ]
+        .into_iter()
+        .filter_map(|(spot, selected)| spot.map(|spot| (spot, selected)))
+        .filter(|(s, _)| s.zone == z.id)
         {
             let r = if role == ZoneRole::Tableau {
                 spots.get(spot.index).copied().unwrap_or(slot)
@@ -1459,11 +1547,6 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
             } else if active.selected != Some(spot) {
                 focus_frame(r, rgb(0xa6e7dc));
             }
-        }
-    }
-    if let Some(hint) = active.hint() {
-        for r in hint_rects(&active.game, &b, hint) {
-            frame(r, rgb(0xf2c94c));
         }
     }
     chrome::message(if confirm.is_some() {
@@ -1508,6 +1591,7 @@ fn render_golf(
             chrome::Tool::Replay,
             chrome::Tool::Undo,
             chrome::Tool::Redo,
+            chrome::Tool::Hint,
         ],
         confirm,
         AutoIndicator::Off,
@@ -1621,6 +1705,7 @@ fn render_pyramid(
             chrome::Tool::Replay,
             chrome::Tool::Undo,
             chrome::Tool::Redo,
+            chrome::Tool::Hint,
         ],
         confirm,
         AutoIndicator::Off,
@@ -1744,7 +1829,7 @@ fn render_help(
                 .chain(variant.specific())
                 .enumerate()
             {
-                let y = 233. + index as f32 * 20.;
+                let y = 233. + index as f32 * 19.;
                 words(key, 184., y, 18., rgb(palette().accent));
                 let width = art::text_width(action, 18.).max(1.);
                 let size = (18. * (428. / width).min(1.)).floor();
@@ -3017,6 +3102,7 @@ async fn main() {
     let mut focus = WindowFocus(true);
     let mut last_loss = None;
     let mut last_played = None;
+    let mut hints = Hints::default();
     loop {
         macroquad::input::utils::repeat_all_miniquad_input(&mut focus, subscriber);
         let pause = picker.is_some()
@@ -3107,6 +3193,9 @@ async fn main() {
         let free_celebrating = free_victory.busy();
         let victory_busy = victory.active() || free_celebrating;
         win_dialog::set_celebrating(victory_busy);
+        if pause || is_key_pressed(KeyCode::Escape) {
+            hints.clear();
+        }
         let raw_press = is_mouse_button_pressed(MouseButton::Left);
         if free_celebrating && (raw_press || is_key_pressed(KeyCode::Escape)) {
             free_victory.dismiss();
@@ -3919,6 +4008,18 @@ async fn main() {
             present().await;
             continue;
         }
+        let request_hint = !pause
+            && !victory_busy
+            && !deal_motion.active()
+            && (is_key_pressed(KeyCode::H)
+                || left_pressed && chrome::Tool::Hint.rect().contains(mouse));
+        if request_hint {
+            table.stop_finish();
+            if let Some(active) = &mut table.forty {
+                active.stop_finish();
+            }
+        }
+        let left_pressed = left_pressed && !request_hint;
         if let Some(active) = &mut table.forty {
             use KeyCode::*;
             for (index, key) in [F2, F3, F4].into_iter().enumerate() {
@@ -3937,10 +4038,6 @@ async fn main() {
                 Some(Action::Restart)
             } else if pressed(N) {
                 Some(Action::New)
-            } else if pressed(H) && confirm.is_none() {
-                active.show_hint();
-                keys = true;
-                None
             } else {
                 BTNS.iter()
                     .find(|(action, _, x, w)| {
@@ -4029,6 +4126,7 @@ async fn main() {
             if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
+            hints.render(request_hint, &active.game, Some(generic_layout()), None);
             present().await;
             continue;
         }
@@ -4109,6 +4207,12 @@ async fn main() {
             if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
+            hints.render(
+                request_hint,
+                active.game().rules(),
+                Some(golf_table::LAYOUT),
+                None,
+            );
             present().await;
             continue;
         }
@@ -4213,6 +4317,7 @@ async fn main() {
             if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
+            hints.render(request_hint, active.game().rules(), None, None);
             present().await;
             continue;
         }
@@ -4462,6 +4567,7 @@ async fn main() {
             if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
+            hints.render(request_hint, free.game.rules(), Some(free.layout()), None);
             present().await;
             continue;
         }
@@ -4576,6 +4682,12 @@ async fn main() {
             if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
+            hints.render(
+                request_hint,
+                spider.game.rules(),
+                Some(spider.layout()),
+                None,
+            );
             present().await;
             continue;
         }
@@ -4774,6 +4886,12 @@ async fn main() {
         if history_save_failed && table.game.is_won() && confirm.is_none() && !victory.active() {
             chrome::message("You won! Could not save local history. Your deal is unchanged.");
         }
+        hints.render(
+            request_hint,
+            table.game.rules(),
+            Some(LAYOUT),
+            Some(waste_top(&table.game)),
+        );
         present().await;
     }
 }
@@ -5883,4 +6001,30 @@ fn option_preview_and_default_draw_leave_replay_and_current_deal_intact() {
     preview_choice(&mut look, 11, false);
     assert_eq!(look, Appearance::default());
     look.publish();
+}
+
+#[test]
+fn ranked_hints_cycle_without_playing_and_reset_on_changes() {
+    use solgame_core::engine::{assist, klondike::KLONDIKE_DRAW1};
+    let mut t = GenericTable::new(KLONDIKE_DRAW1, 5).unwrap();
+    let before = t.game.clone();
+    let mut hints = Hints::default();
+    let ranked = assist::hints(&before);
+    assert!(ranked.len() > 1);
+    for &expected in ranked.iter().chain(ranked.first()) {
+        hints.update(true, &t.game);
+        assert_eq!(hints.actions[hints.index], expected);
+        assert!(!hint_rects(&t.game, Some(LAYOUT), None, expected).is_empty());
+    }
+    assert_eq!(before, t.game);
+    hints.clear();
+    assert!(hints.position.is_none());
+    hints.update(true, &t.game);
+    t.draw();
+    hints.update(false, &t.game);
+    assert!(hints.position.is_none());
+    hints.update(true, &t.game);
+    t.undo();
+    hints.update(false, &t.game);
+    assert!(hints.position.is_none());
 }

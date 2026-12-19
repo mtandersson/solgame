@@ -3,6 +3,8 @@
 mod forty_thieves;
 #[path = "solgame-play/freecell.rs"]
 mod freecell;
+#[path = "solgame-play/golf.rs"]
+mod golf;
 use solgame_app::session::{
     Card, Command, Destination, DrawProfile, Session, Source, Suit, VisibleCard,
 };
@@ -136,6 +138,24 @@ fn action_name(command: Command) -> String {
     }
 }
 
+fn command_lines(
+    input: impl BufRead,
+    mut out: impl Write,
+    mut command: impl FnMut(&str, &mut dyn Write) -> io::Result<()>,
+) -> io::Result<()> {
+    out.flush()?;
+    for line in input.lines() {
+        let line = line?.trim().to_ascii_uppercase();
+        match line.as_str() {
+            "" => continue,
+            "QUIT" => break,
+            line => command(line, &mut out)?,
+        }
+        out.flush()?;
+    }
+    Ok(())
+}
+
 fn run(mut session: Session, input: impl BufRead, mut out: impl Write) -> io::Result<()> {
     writeln!(out, "{HELP}")?;
     show(&session, &mut out)?;
@@ -199,6 +219,7 @@ fn main() -> io::Result<()> {
         Klondike,
         FreeCell,
         FortyThieves,
+        Golf,
     }
     let mut game = Game::Klondike;
     let mut draw = None;
@@ -209,6 +230,7 @@ fn main() -> io::Result<()> {
                     Some("freecell") => Game::FreeCell,
                     Some("klondike") => Game::Klondike,
                     Some("forty-thieves") => Game::FortyThieves,
+                    Some("golf") => Game::Golf,
                     _ => return Err(usage()),
                 }
             }
@@ -227,10 +249,11 @@ fn main() -> io::Result<()> {
             }
             "--help" => {
                 println!(
-                    "{}\n{HELP}\n{}\n{}",
+                    "{}\n{HELP}\n{}\n{}\n{}",
                     usage(),
                     freecell::HELP,
-                    forty_thieves::HELP
+                    forty_thieves::HELP,
+                    golf::HELP
                 );
                 return Ok(());
             }
@@ -249,6 +272,7 @@ fn main() -> io::Result<()> {
         Game::FortyThieves if draw.is_none() => {
             forty_thieves::run(seed, io::stdin().lock(), io::stdout().lock())
         }
+        Game::Golf if draw.is_none() => golf::run(seed, io::stdin().lock(), io::stdout().lock()),
         _ => Err(usage()),
     }
 }
@@ -256,6 +280,6 @@ fn main() -> io::Result<()> {
 fn usage() -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidInput,
-        "usage: solgame-play [--game klondike|freecell|forty-thieves] [--seed N] [--draw 1|3]",
+        "usage: solgame-play [--game klondike|freecell|forty-thieves|golf] [--seed N] [--draw 1|3]",
     )
 }

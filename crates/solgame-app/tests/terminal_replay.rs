@@ -153,3 +153,67 @@ fn forty_thieves_seed_five_is_deterministic_without_a_display() {
     assert!(first.contains("F7=- F8=-\n"));
     assert!(first.contains("\n10:"));
 }
+
+fn golf(seed: &str, input: String) -> String {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_solgame-play"))
+        .args(["--game", "golf", "--seed", seed])
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let writer = std::thread::spawn(move || stdin.write_all(input.as_bytes()).unwrap());
+    let output = child.wait_with_output().unwrap();
+    writer.join().unwrap();
+    assert!(output.status.success());
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn golf_real_cli_replays_the_desktop_win_and_does_not_consume_redo_on_rejection() {
+    let fixture = include_str!("../../solgame-core/tests/fixtures/golf-seed-0.replay");
+    let mut script = "legal\n".to_owned();
+    for token in fixture.split_whitespace() {
+        if token == "D" {
+            script.push_str("D\n");
+        } else {
+            script.push_str(&format!("play {}\n", token.parse::<usize>().unwrap() + 1));
+        }
+    }
+    script.push_str("legal\nundo\n8\nshow\nredo\nlegal\nrestart\nquit\n");
+    let output = golf("0", script);
+    assert!(output.lines().any(
+        |line| line.starts_with("Legal: ") && line.split_whitespace().any(|token| token == "D")
+    ));
+    assert_eq!(output.matches("Golf · Deal 0 · Moves 51 · WON").count(), 2);
+    assert_eq!(output.matches("Golf · Deal 0 · Moves 50\n").count(), 3);
+    assert_eq!(output.matches("Golf · Deal 0 · Moves 0\n").count(), 2);
+    assert_eq!(output.matches("Rejected: InvalidColumn").count(), 1);
+    assert!(!output.contains("Unknown command"));
+}
+
+#[test]
+fn golf_seed_five_is_stable_and_does_not_print_the_stock_order() {
+    let input = "show\nlegal\ndraw\nundo\nredo\nquit\n";
+    let output = golf("5", input.into());
+    assert_eq!(output, golf("5", input.into()));
+    assert_eq!(output.matches("Golf · Deal 5 · Moves 0\n").count(), 3);
+    assert_eq!(output.matches("Golf · Deal 5 · Moves 1\n").count(), 2);
+    assert!(output.contains("\n7:"));
+    for line in output.lines().filter(|line| line.starts_with("Stock: ")) {
+        let (stock, waste) = line
+            .strip_prefix("Stock: ")
+            .unwrap()
+            .split_once(" | Waste: ")
+            .unwrap();
+        assert!(stock.parse::<usize>().is_ok());
+        assert_eq!(waste.split_whitespace().count(), 1);
+    }
+    let help = Command::new(env!("CARGO_BIN_EXE_solgame-play"))
+        .arg("--help")
+        .output()
+        .unwrap();
+    assert!(help.status.success() && String::from_utf8(help.stdout).unwrap().contains("|golf]"));
+}

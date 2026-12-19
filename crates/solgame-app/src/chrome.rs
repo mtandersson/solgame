@@ -45,6 +45,7 @@ pub enum Tool {
     Exit,
     Sound,
     Volume,
+    Autosave,
     Contrast,
     ZoomIn,
     ZoomOut,
@@ -85,6 +86,7 @@ impl Tool {
             Self::Fullscreen => ("Fullscreen", KeyCode::F, true),
             Self::About => ("About Solgame", KeyCode::I, true),
             Self::Sound => ("Sound", KeyCode::M, true),
+            Self::Autosave => ("Automatic saving", KeyCode::S, true),
             Self::Volume => ("Volume", KeyCode::L, true),
             Self::ZoomIn => ("Zoom in", KeyCode::Equal, true),
             Self::ZoomOut => ("Zoom out", KeyCode::Minus, true),
@@ -127,6 +129,7 @@ pub fn header() {
         Tool::About,
         Tool::Sound,
         Tool::Volume,
+        Tool::Autosave,
         Tool::Contrast,
         Tool::ZoomIn,
         Tool::ZoomOut,
@@ -207,7 +210,10 @@ const MENUS: [(&str, &[Tool]); 5] = [
             Tool::ZoomReset,
         ],
     ),
-    ("Options", &[Tool::Look, Tool::Sound, Tool::Volume]),
+    (
+        "Options",
+        &[Tool::Look, Tool::Sound, Tool::Volume, Tool::Autosave],
+    ),
     ("Help", &[Tool::Help, Tool::PileHelp, Tool::About]),
 ];
 
@@ -277,6 +283,13 @@ fn item_label(tool: Tool) -> &'static str {
             _ => "Reset zoom (100%)",
         },
         Tool::Sound => crate::sound::label(false),
+        Tool::Autosave => {
+            if crate::view_options::current().autosave {
+                "Autosave: On"
+            } else {
+                "Autosave: Off"
+            }
+        }
         Tool::Volume => crate::sound::label(true),
         Tool::History => "Statistics",
         Tool::Games => "Choose game…",
@@ -660,6 +673,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::Fullscreen
         | Tool::Sound
         | Tool::Volume
+        | Tool::Autosave
         | Tool::Contrast
         | Tool::ZoomIn
         | Tool::ZoomOut

@@ -5,10 +5,10 @@ use macroquad::prelude::*;
 use std::cell::RefCell;
 
 const X0: f32 = 14.;
-const PITCH: f32 = 74.;
+const PITCH: f32 = 70.;
 const Y: f32 = 28.;
 pub const HEIGHT: f32 = 42.;
-const WIDTH: f32 = 70.;
+const WIDTH: f32 = 68.;
 /// Header band height; game boards start below it.
 pub const HEADER: f32 = 74.;
 const MENU_H: f32 = 24.;
@@ -33,6 +33,7 @@ pub enum Tool {
     New,
     Replay,
     Undo,
+    Redo,
     History,
     Change,
     Auto,
@@ -57,6 +58,7 @@ impl Tool {
             Self::New => "New",
             Self::Replay => "Replay",
             Self::Undo => "Undo",
+            Self::Redo => "Redo",
             Self::Finish => "Finish",
             Self::Auto => "Auto",
             Self::Draw => "Draw",
@@ -76,6 +78,7 @@ impl Tool {
             Self::New => "N",
             Self::Replay => "R",
             Self::Undo => "U",
+            Self::Redo => "Ctrl+Y",
             Self::Finish => "F8",
             Self::Auto => "F7",
             Self::Draw => "F6",
@@ -119,7 +122,10 @@ const MENUS: [(&str, &[Tool]); 5] = [
             Tool::Resume,
         ],
     ),
-    ("Edit", &[Tool::Undo, Tool::Finish, Tool::Auto, Tool::Draw]),
+    (
+        "Edit",
+        &[Tool::Undo, Tool::Redo, Tool::Finish, Tool::Auto, Tool::Draw],
+    ),
     ("View", &[Tool::History]),
     ("Options", &[Tool::Look]),
     ("Help", &[Tool::Help, Tool::PileHelp]),
@@ -328,6 +334,11 @@ fn glyph(tool: Tool, cx: f32, cy: f32) {
                 c,
             );
         }
+        Tool::Redo => {
+            line(-8., 0., 8., 0.);
+            line(8., 0., 2., -6.);
+            line(8., 0., 2., 6.);
+        }
         Tool::Undo => {
             line(-8., 0., 8., 0.);
             line(-8., 0., -2., -6.);
@@ -416,12 +427,13 @@ pub fn status(lead: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ALL: [Tool; 13] = [
+    const ALL: [Tool; 14] = [
         Tool::Games,
         Tool::Change,
         Tool::New,
         Tool::Replay,
         Tool::Undo,
+        Tool::Redo,
         Tool::Finish,
         Tool::Auto,
         Tool::Draw,
@@ -491,13 +503,15 @@ mod tests {
     fn each_game_toolbar_is_contiguous() {
         use Tool::*;
         let sets: [&[Tool]; 5] = [
-            &[Games, Save, Resume, Help, Look, New, Replay, Undo],
-            &[Games, Save, Resume, Help, Look, New, Replay, Undo, History],
+            &[Games, Save, Resume, Help, Look, New, Replay, Undo, Redo],
             &[
-                Games, Save, Resume, Help, Look, New, Replay, Undo, History, Change,
+                Games, Save, Resume, Help, Look, New, Replay, Undo, Redo, History,
             ],
             &[
-                Games, Save, Resume, Help, Look, New, Replay, Undo, History, Change, Auto,
+                Games, Save, Resume, Help, Look, New, Replay, Undo, Redo, History, Change,
+            ],
+            &[
+                Games, Save, Resume, Help, Look, New, Replay, Undo, Redo, History, Change, Auto,
             ],
             &ALL,
         ];

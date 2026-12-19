@@ -259,11 +259,18 @@ enum Action {
     Auto,
     Finish,
     Undo,
+    Redo,
     Restart,
     New,
     Rules,
 }
-const BTNS: [(Action, &str, f32, f32); 5] = [
+const BTNS: [(Action, &str, f32, f32); 6] = [
+    (
+        Action::Redo,
+        "Redo (Ctrl+Y)",
+        chrome::Tool::Redo.rect().x,
+        chrome::Tool::Redo.rect().w,
+    ),
     (
         Action::Finish,
         "Finish (F8)",
@@ -339,7 +346,14 @@ impl AutoIndicator {
 }
 
 /// Draw the toolbar buttons a game offers. A pending confirmation highlights its button.
+fn redo_pressed() -> bool {
+    use KeyCode::*;
+    (is_key_down(LeftControl) || is_key_down(RightControl))
+        && (is_key_pressed(Y)
+            || ((is_key_down(LeftShift) || is_key_down(RightShift)) && is_key_pressed(Z)))
+}
 fn toolbar(
+    can_redo: bool,
     tools: &[chrome::Tool],
     confirm: Option<Action>,
     auto: AutoIndicator,
@@ -371,6 +385,12 @@ fn toolbar(
                 _ => None,
             }
         };
+        if tool == Tool::Redo && !can_redo {
+            let r = tool.rect();
+            chrome::button(tool, None, false, vec2(-1., -1.));
+            draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.90, 0.92, 0.91, 0.65));
+            continue;
+        }
         chrome::note_shown(tool);
         chrome::button(
             tool,
@@ -624,10 +644,12 @@ fn render_free(
     shell(look, title);
     mode_button();
     toolbar(
+        table.can_redo(),
         &[
             chrome::Tool::New,
             chrome::Tool::Replay,
             chrome::Tool::Undo,
+            chrome::Tool::Redo,
             chrome::Tool::Auto,
         ],
         confirm,
@@ -762,7 +784,15 @@ fn render_free(
     held::draw(look);
 }
 fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Action>) -> bool {
+    if action == Action::Redo && !table.can_redo() {
+        return false;
+    }
     table.stop_autoplay();
+    if action == Action::Redo {
+        table.redo();
+        *confirm = None;
+        return false;
+    }
     if action == Action::Undo {
         *confirm = None;
         table.undo();
@@ -862,7 +892,13 @@ fn render_spider(
     );
     mode_button_with_persistence(variant.checkpoint_profile().is_some());
     toolbar(
-        &[chrome::Tool::New, chrome::Tool::Replay, chrome::Tool::Undo],
+        table.can_redo(),
+        &[
+            chrome::Tool::New,
+            chrome::Tool::Replay,
+            chrome::Tool::Undo,
+            chrome::Tool::Redo,
+        ],
         confirm,
         AutoIndicator::Off,
         false,
@@ -958,6 +994,19 @@ fn render_spider(
     chrome::status(&format!("{title} · Deal #{}", table.game.seed()));
     held::draw(look);
 }
+fn spider_redo(
+    table: &mut SpiderTable,
+    confirm: &mut Option<Action>,
+    motion: &mut DealMotion,
+    reduced_motion: bool,
+) {
+    if table.can_redo() {
+        *confirm = None;
+        if table.redo() {
+            motion.begin_spider_stock_row(reduced_motion);
+        }
+    }
+}
 fn spider_command(table: &mut SpiderTable, action: Action, confirm: &mut Option<Action>) -> bool {
     if action == Action::Undo {
         *confirm = None;
@@ -1003,12 +1052,14 @@ fn render(
         chrome::Tool::New,
         chrome::Tool::Replay,
         chrome::Tool::Undo,
+        chrome::Tool::Redo,
         chrome::Tool::Finish,
         chrome::Tool::Auto,
         chrome::Tool::Draw,
     ];
     let count = tools.len() - usize::from(!matches!(table.game.layout(), KlondikeLayout::Classic));
     toolbar(
+        table.can_redo(),
         &tools[..count],
         confirm,
         AutoIndicator::new(table.autoplay_enabled(), table.autoplay),
@@ -1237,6 +1288,7 @@ fn render_golf(
 ) {
     shell(look, "Golf");
     toolbar(
+        active.can_redo(),
         &[
             chrome::Tool::Games,
             chrome::Tool::History,
@@ -1247,6 +1299,7 @@ fn render_golf(
             chrome::Tool::New,
             chrome::Tool::Replay,
             chrome::Tool::Undo,
+            chrome::Tool::Redo,
         ],
         confirm,
         AutoIndicator::Off,
@@ -1361,6 +1414,7 @@ fn render_pyramid(
 ) {
     shell(look, "Pyramid");
     toolbar(
+        active.can_redo(),
         &[
             chrome::Tool::Games,
             chrome::Tool::History,
@@ -1371,6 +1425,7 @@ fn render_pyramid(
             chrome::Tool::New,
             chrome::Tool::Replay,
             chrome::Tool::Undo,
+            chrome::Tool::Redo,
         ],
         confirm,
         AutoIndicator::Off,
@@ -1462,7 +1517,7 @@ fn render_help(
                 .chain(variant.specific())
                 .enumerate()
             {
-                let y = 233. + index as f32 * 23.;
+                let y = 233. + index as f32 * 21.;
                 words(key, 184., y, 18., rgb(0xf0cd91));
                 let width = art::text_width(action, 18.).max(1.);
                 let size = (18. * (428. / width).min(1.)).floor();
@@ -1840,6 +1895,9 @@ fn checkpoint_message(message: &str) {
 }
 
 fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> bool {
+    if action == Action::Redo && !table.can_redo() {
+        return false;
+    }
     if action == Action::Rules && !matches!(table.game.layout(), KlondikeLayout::Classic) {
         return false;
     }
@@ -1852,6 +1910,11 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> b
     if action == Action::Auto {
         *confirm = None;
         table.toggle_autoplay();
+        return false;
+    }
+    if action == Action::Redo {
+        table.redo();
+        *confirm = None;
         return false;
     }
     if action == Action::Undo {
@@ -3083,12 +3146,18 @@ async fn main() {
                 BTNS.iter()
                     .find(|(action, _, x, w)| {
                         left_pressed
-                            && matches!(action, Action::Undo | Action::Restart | Action::New)
+                            && (*action != Action::Redo || active.can_redo())
+                            && matches!(
+                                action,
+                                Action::Undo | Action::Redo | Action::Restart | Action::New
+                            )
                             && button_rect(*x, *w).contains(mouse)
                     })
                     .map(|button| button.0)
             };
-            let action = if undo {
+            let action = if redo_pressed() {
+                Some(Action::Redo)
+            } else if undo {
                 Some(Action::Undo)
             } else if pressed(R) {
                 Some(Action::Restart)
@@ -3100,7 +3169,10 @@ async fn main() {
             if pressed(Escape) {
                 confirm = None;
             } else if let Some(action) = action {
-                if action == Action::Undo {
+                if action == Action::Redo {
+                    active.redo();
+                    confirm = None;
+                } else if action == Action::Undo {
                     active.undo();
                     confirm = None;
                 } else if confirm == Some(action) || !appearance::confirm_abandon() {
@@ -3154,12 +3226,18 @@ async fn main() {
                 BTNS.iter()
                     .find(|(action, _, x, w)| {
                         left_pressed
-                            && matches!(action, Action::Undo | Action::Restart | Action::New)
+                            && (*action != Action::Redo || active.can_redo())
+                            && matches!(
+                                action,
+                                Action::Undo | Action::Redo | Action::Restart | Action::New
+                            )
                             && button_rect(*x, *w).contains(mouse)
                     })
                     .map(|button| button.0)
             };
-            let action = if undo {
+            let action = if redo_pressed() {
+                Some(Action::Redo)
+            } else if undo {
                 Some(Action::Undo)
             } else if pressed(R) {
                 Some(Action::Restart)
@@ -3172,7 +3250,10 @@ async fn main() {
                 confirm = None;
                 active.cancel();
             } else if let Some(action) = action {
-                if action == Action::Undo {
+                if action == Action::Redo {
+                    active.redo();
+                    confirm = None;
+                } else if action == Action::Undo {
                     active.undo();
                     confirm = None;
                 } else if confirm == Some(action) || !appearance::confirm_abandon() {
@@ -3322,7 +3403,9 @@ async fn main() {
             let pressed = is_key_pressed;
             let undo = pressed(U)
                 || ((is_key_down(LeftControl) || is_key_down(RightControl)) && pressed(Z));
-            let action = if undo {
+            let action = if redo_pressed() {
+                Some(Action::Redo)
+            } else if undo {
                 Some(Action::Undo)
             } else if pressed(R) {
                 Some(Action::Restart)
@@ -3482,7 +3565,9 @@ async fn main() {
             let pressed = is_key_pressed;
             let undo = pressed(U)
                 || ((is_key_down(LeftControl) || is_key_down(RightControl)) && pressed(Z));
-            let action = if undo {
+            let action = if redo_pressed() {
+                Some(Action::Redo)
+            } else if undo {
                 Some(Action::Undo)
             } else if pressed(R) {
                 Some(Action::Restart)
@@ -3496,7 +3581,9 @@ async fn main() {
                 spider.cancel();
                 spider_down = None;
             } else if let Some(action) = action {
-                if spider_command(spider, action, &mut confirm) {
+                if action == Action::Redo {
+                    spider_redo(spider, &mut confirm, &mut deal_motion, reduced_motion);
+                } else if spider_command(spider, action, &mut confirm) {
                     history_save_failed = false;
                     deal_motion.begin(reduced_motion);
                     card_flight::with(|f| f.reset());
@@ -3508,7 +3595,9 @@ async fn main() {
                     !matches!(a, Action::Auto | Action::Finish)
                         && button_rect(*x, *w).contains(mouse)
                 }) {
-                    if spider_command(spider, *action, &mut confirm) {
+                    if *action == Action::Redo {
+                        spider_redo(spider, &mut confirm, &mut deal_motion, reduced_motion);
+                    } else if spider_command(spider, *action, &mut confirm) {
                         history_save_failed = false;
                         deal_motion.begin(reduced_motion);
                         card_flight::with(|f| f.reset());
@@ -3602,6 +3691,9 @@ async fn main() {
             table.cancel();
             confirm = None;
             down = None;
+            keyboard_handled = true;
+        } else if redo_pressed() {
+            command(&mut table, Action::Redo, &mut confirm);
             keyboard_handled = true;
         } else if is_key_pressed(KeyCode::U)
             || ((is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl))
@@ -3825,6 +3917,11 @@ mod tests {
         // does not record a duplicate win for this attempt.
         table.undo();
         animation.update(true, false, false, false, 0.0);
+        assert!(table.can_redo());
+        free_command(&mut table, Action::Redo, &mut None);
+        assert!(table.game.is_won());
+        assert!(table.observe_win().is_none());
+        table.undo();
         let (from, to) = final_move.unwrap();
         table.transfer(from, to);
         assert!(table.game.is_won());

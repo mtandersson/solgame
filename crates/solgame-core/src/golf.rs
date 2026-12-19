@@ -54,7 +54,7 @@ pub struct Game {
     seed: u64,
     profile: Profile,
     board: Board,
-    undo: Vec<Board>,
+    history: crate::History<Board>,
 }
 
 // Do not expose hidden stock and old waste identities through Debug.
@@ -102,7 +102,7 @@ impl Game {
                 stock,
                 waste,
             },
-            undo: Vec::new(),
+            history: crate::History::new(),
         }
     }
 
@@ -113,7 +113,7 @@ impl Game {
         self.profile
     }
     pub fn move_count(&self) -> usize {
-        self.undo.len()
+        self.history.past.len()
     }
 
     pub fn view(&self) -> View<'_> {
@@ -174,7 +174,8 @@ impl Game {
 
     pub fn apply(&mut self, action: Action) -> Result<(), MoveError> {
         self.validate(action)?;
-        self.undo.push(self.board.clone());
+
+        self.history.push(self.board.clone());
         let card = match action {
             Action::Draw => self.board.stock.pop(),
             Action::Play { column } => self.board.columns[column].pop(),
@@ -186,12 +187,13 @@ impl Game {
     }
 
     pub fn undo(&mut self) -> bool {
-        if let Some(board) = self.undo.pop() {
-            self.board = board;
-            true
-        } else {
-            false
-        }
+        self.history.undo(&mut self.board)
+    }
+    pub fn can_redo(&self) -> bool {
+        !self.history.future.is_empty()
+    }
+    pub fn redo(&mut self) -> bool {
+        self.history.redo(&mut self.board)
     }
 }
 

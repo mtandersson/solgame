@@ -72,6 +72,7 @@ pub const PYRAMID_COMMON: &[(&str, &str)] = &[
         "Select an exposed card, remove a king, or draw",
     ),
     ("U / Ctrl+Z", "Undo the last move"),
+    ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     ("R / N", "Replay this deal / start a new deal"),
     (
         "A / F2 / F3 / F4",
@@ -89,6 +90,7 @@ const GOLF_COMMON: &[(&str, &str)] = &[
         "Play the focused end card or draw from stock",
     ),
     ("U / Ctrl+Z", "Undo the last move"),
+    ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     ("R / N", "Replay this deal / start a new deal"),
     (
         "A / F2 / F3 / F4",
@@ -104,6 +106,7 @@ pub const COMMON: &[(&str, &str)] = &[
     ("↑ / ↓", "Move focus within a pile"),
     ("Enter / Space", "Select or move a card or sequence"),
     ("U / Ctrl+Z", "Undo the last move"),
+    ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     ("R / N", "Replay this deal / start a new deal"),
     (
         "A / F2 / F3 / F4",
@@ -145,7 +148,7 @@ mod tests {
             let common = variant.common_shortcuts();
             assert!(common.iter().any(|(key, _)| *key == "F11 / F12"));
             assert!(common.iter().any(|(key, _)| *key == "F5"));
-            assert!(common.len() + variant.specific().len() <= 14);
+            assert!(common.len() + variant.specific().len() <= 15);
             assert_eq!(
                 variant.specific().contains(&FOUNDATION_SHORTCUT),
                 matches!(

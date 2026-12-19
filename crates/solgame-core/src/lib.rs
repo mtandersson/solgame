@@ -183,6 +183,46 @@ impl KlondikeLayout {
     }
 }
 
+#[derive(Debug, Clone)]
+struct History<T> {
+    past: Vec<T>,
+    future: Vec<T>,
+}
+
+// Saves reproduce the played line. Unplayed redo choices are session-local.
+impl<T: PartialEq> PartialEq for History<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.past == other.past
+    }
+}
+impl<T: Eq> Eq for History<T> {}
+impl<T> History<T> {
+    fn new() -> Self {
+        Self {
+            past: vec![],
+            future: vec![],
+        }
+    }
+    fn push(&mut self, before: T) {
+        self.future.clear();
+        self.past.push(before);
+    }
+    fn undo(&mut self, current: &mut T) -> bool {
+        let Some(previous) = self.past.pop() else {
+            return false;
+        };
+        self.future.push(std::mem::replace(current, previous));
+        true
+    }
+    fn redo(&mut self, current: &mut T) -> bool {
+        let Some(next) = self.future.pop() else {
+            return false;
+        };
+        self.past.push(std::mem::replace(current, next));
+        true
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Game {
     seed: u64,
@@ -190,7 +230,7 @@ pub struct Game {
     layout: KlondikeLayout,
     board: Board,
     /// Full snapshots make undo atomic, including flips and stock recycling.
-    history: Vec<Board>,
+    history: crate::History<Board>,
 }
 
 /// SplitMix64 for deterministic deals (not for security applications).
@@ -285,7 +325,7 @@ impl Game {
                 tableau,
                 foundations: array::from_fn(|_| Vec::new()),
             },
-            history: Vec::new(),
+            history: crate::History::new(),
         }
     }
 
@@ -332,7 +372,7 @@ impl Game {
             .unwrap_or_default()
     }
     pub fn move_count(&self) -> usize {
-        self.history.len()
+        self.history.past.len()
     }
     pub fn is_won(&self) -> bool {
         self.board.foundations.iter().all(|p| p.len() == 13)
@@ -470,6 +510,7 @@ impl Game {
 
     pub fn apply(&mut self, mv: Move) -> Result<(), MoveError> {
         self.validate(mv)?;
+
         self.history.push(self.board.clone());
         let b = &mut self.board;
         match mv {
@@ -524,12 +565,13 @@ impl Game {
 
     /// Restore the previous board. A rejected move never consumes an undo step.
     pub fn undo(&mut self) -> bool {
-        if let Some(board) = self.history.pop() {
-            self.board = board;
-            true
-        } else {
-            false
-        }
+        self.history.undo(&mut self.board)
+    }
+    pub fn can_redo(&self) -> bool {
+        !self.history.future.is_empty()
+    }
+    pub fn redo(&mut self) -> bool {
+        self.history.redo(&mut self.board)
     }
 }
 
@@ -544,7 +586,7 @@ mod tests {
             seed: 0,
             draw_profile: DrawProfile::One,
             layout: KlondikeLayout::Classic,
-            history: vec![],
+            history: crate::History::new(),
             board: Board {
                 stock: vec![],
                 waste: vec![],

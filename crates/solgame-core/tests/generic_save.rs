@@ -153,3 +153,28 @@ fn limits_and_future_schemas_are_enforced() {
         Err(SaveError::NotASave)
     );
 }
+
+#[test]
+fn redo_reproduces_every_registered_playout() {
+    for entry in registry::entries() {
+        for seed in [1, 42] {
+            let (save, mut game) = playout(entry, seed, 120);
+            let end = game.clone();
+            for _ in &save.actions {
+                assert!(game.undo());
+            }
+            assert!(!game.undo());
+            for _ in &save.actions {
+                assert!(game.can_redo());
+                assert!(game.redo());
+            }
+            assert_eq!(game, end, "{}", entry.id());
+            assert!(!game.redo());
+            if let Some(&last) = save.actions.last() {
+                assert!(game.undo());
+                game.apply(last).unwrap();
+                assert!(!game.can_redo());
+            }
+        }
+    }
+}

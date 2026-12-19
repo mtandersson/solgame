@@ -23,7 +23,7 @@ pub struct RuleGame {
     seed: u64,
     state: Snapshot,
     /// Full snapshots make undo atomic, including flips and recycling.
-    history: Vec<Snapshot>,
+    history: crate::History<Snapshot>,
 }
 
 impl RuleGame {
@@ -37,7 +37,7 @@ impl RuleGame {
                 zones,
                 redeals_used: 0,
             },
-            history: Vec::new(),
+            history: crate::History::new(),
         })
     }
 
@@ -490,6 +490,7 @@ impl Game for RuleGame {
             }
         }
         self.settle(&mut events);
+
         self.history.push(before);
         if self.is_won() {
             events.push(Event::Won);
@@ -498,17 +499,17 @@ impl Game for RuleGame {
     }
 
     fn undo(&mut self) -> bool {
-        match self.history.pop() {
-            Some(s) => {
-                self.state = s;
-                true
-            }
-            None => false,
-        }
+        self.history.undo(&mut self.state)
+    }
+    fn can_redo(&self) -> bool {
+        !self.history.future.is_empty()
+    }
+    fn redo(&mut self) -> bool {
+        self.history.redo(&mut self.state)
     }
 
     fn move_count(&self) -> usize {
-        self.history.len()
+        self.history.past.len()
     }
 
     fn outcome(&self) -> Outcome {

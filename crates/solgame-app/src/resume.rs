@@ -268,6 +268,7 @@ impl Timeline {
     }
 
     pub fn applied(&mut self, action: Action) {
+        self.actions.truncate(self.depth);
         self.depth += 1;
         if self.actions.len() < MAX_ACTIONS {
             self.actions.push(action);
@@ -276,14 +277,16 @@ impl Timeline {
 
     pub fn undone(&mut self) {
         self.depth = self.depth.saturating_sub(1);
-        self.actions.truncate(self.depth);
+    }
+    pub fn redone(&mut self) {
+        self.depth += 1;
     }
 
     pub fn checkpoint(&self, won: bool) -> io::Result<Checkpoint> {
         if won || self.attempt.has_won() {
             return Err(io::Error::other("Only unfinished attempts can be saved"));
         }
-        if self.depth != self.actions.len() {
+        if self.depth > self.actions.len() {
             return Err(io::Error::other(
                 "This deal exceeds the checkpoint move limit",
             ));
@@ -294,7 +297,7 @@ impl Timeline {
             seed: self.attempt.deal().seed,
             shuffle_version: self.profile.shuffle_version(),
             elapsed_ms: self.attempt.elapsed_ms(),
-            actions: self.actions.clone(),
+            actions: self.actions[..self.depth].to_vec(),
         })
     }
 }

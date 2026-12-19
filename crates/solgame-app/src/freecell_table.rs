@@ -145,6 +145,17 @@ impl FreeTable {
             self.message = "Move undone.";
         }
     }
+    pub fn redo(&mut self) {
+        self.cancel();
+        if self.game.redo() {
+            self.timeline.redone();
+            self.depth(0);
+            self.message = "Move redone.";
+        }
+    }
+    pub fn can_redo(&self) -> bool {
+        self.game.can_redo()
+    }
 
     fn count(&self, Spot(zone, index): Spot) -> Option<usize> {
         match zone {

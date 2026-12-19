@@ -291,6 +291,17 @@ impl PyramidTable {
         }
         self.keep_focus();
     }
+    pub fn redo(&mut self) {
+        self.selection = None;
+        if self.game.redo() {
+            self.timeline.redone();
+            self.message = "Move redone.";
+        }
+        self.keep_focus();
+    }
+    pub fn can_redo(&self) -> bool {
+        self.game.can_redo()
+    }
 
     pub fn replay(&mut self) {
         *self = Self::new(self.game.seed());

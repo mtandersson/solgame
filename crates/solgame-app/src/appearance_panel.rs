@@ -1,3 +1,4 @@
+use crate::palette::palette;
 use crate::{
     appearance::Appearance,
     art::{card_back_themed, centered, face_themed, plate, rgb, words, BackTheme, FaceTheme},
@@ -6,13 +7,35 @@ use macroquad::prelude::*;
 use solgame_core::{Card, Rank, Suit};
 
 pub const BUTTON: Rect = crate::chrome::Tool::Look.rect();
-pub const CLOSE: Rect = Rect::new(724., 612., 106., 30.);
+pub const CLOSE: Rect = Rect::new(712., 608., 104., 33.);
+pub const CANCEL: Rect = Rect::new(592., 608., 104., 33.);
+pub const RESTORE: Rect = Rect::new(183., 608., 172., 33.);
+pub const COUNT: usize = 12;
+fn segment(group: usize, i: usize) -> Rect {
+    let width = if group == 7 { 80. } else { 120. };
+    Rect::new(
+        574. + width * i as f32,
+        if group == 7 { 497. } else { 557. },
+        width - 3.,
+        32.,
+    )
+}
+pub fn segment_at(mouse: Vec2) -> Option<(usize, usize)> {
+    for (group, n) in [(7, 3), (8, 2)] {
+        for i in 0..n {
+            if segment(group, i).contains(mouse) {
+                return Some((group, i));
+            }
+        }
+    }
+    None
+}
 
 /// Reduced motion, abandonment confirmation and elapsed time.
 const ROWS: usize = 4;
 
 pub const fn row_rect(index: usize) -> Rect {
-    Rect::new(183., 484. + 34. * index as f32, 520., 28.)
+    Rect::new(183., 477. + 31. * index as f32, 377., 26.)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -41,10 +64,15 @@ pub fn route(
 }
 
 fn choice_rect(index: usize) -> Rect {
-    Rect::new(183. + 217. * index as f32, 215., 198., 261.)
+    Rect::new(183. + 217. * index as f32, 201., 198., 261.)
 }
 
 pub fn choice_at(mouse: Vec2) -> Option<usize> {
+    for (i, r) in [RESTORE, CANCEL, CLOSE].into_iter().enumerate() {
+        if r.contains(mouse) {
+            return Some(9 + i);
+        }
+    }
     (0..3)
         .find(|&index| choice_rect(index).contains(mouse))
         .or_else(|| {
@@ -56,17 +84,17 @@ pub fn choice_at(mouse: Vec2) -> Option<usize> {
 
 pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32) {
     draw_rectangle(0., 0., width, height, Color::new(0.03, 0.06, 0.04, 0.83));
-    plate(Rect::new(152., 93., 696., 557.), 6., rgb(0xc3cfdd));
-    plate(Rect::new(153., 94., 694., 555.), 5., rgb(0xf7f9fc));
-    plate(Rect::new(153., 94., 694., 34.), 5., rgb(0xdce7f4));
-    words("Options", 169., 117., 16., rgb(0x1b2a3a));
-    words("Appearance", 183., 160., 30., rgb(0x1b2430));
+    plate(Rect::new(152., 93., 696., 557.), 6., rgb(palette().border));
+    plate(Rect::new(153., 94., 694., 555.), 5., rgb(palette().surface));
+    plate(Rect::new(153., 94., 694., 34.), 5., rgb(palette().bar));
+    words("Options", 169., 117., 16., rgb(palette().ink));
+    words("Appearance", 183., 160., 30., rgb(palette().ink));
     words(
-        "Preview your current choices. Changes apply immediately.",
+        "Preview changes here. OK saves them. Esc cancels.",
         184.,
         190.,
         18.,
-        rgb(0x55606e),
+        rgb(palette().muted),
     );
     let faces = look.face.label();
     let backs = match look.back {
@@ -91,19 +119,19 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
             plate(
                 Rect::new(r.x - 2., r.y - 2., r.w + 4., r.h + 4.),
                 8.,
-                rgb(0x2a6fd6),
+                rgb(palette().button),
             );
         }
         plate(
             r,
             5.,
             rgb(if r.contains(mouse) {
-                0xe3ecf8
+                palette().selected
             } else {
-                0xffffff
+                palette().surface
             }),
         );
-        centered(heading, x, r.y + 32., 22., rgb(0x1b2430));
+        centered(heading, x, r.y + 32., 22., rgb(palette().ink));
         if index == 0 {
             look.table
                 .draw(Rect::new(r.x + 18., r.y + 80., r.w - 36., 93.));
@@ -122,7 +150,7 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
                 card_back_themed(card, look.back);
             }
         }
-        centered(label, x, r.y + 215., 20., rgb(0x1b2430));
+        centered(label, x, r.y + 215., 20., rgb(palette().ink));
         centered(
             &if index == 1 {
                 "Choose deck · F3 cycles".to_owned()
@@ -132,26 +160,14 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
             x,
             r.y + 244.,
             16.,
-            rgb(0x2a5ea8),
+            rgb(palette().accent),
         );
     }
     let rows = [
-        (
-            "Reduced motion (no deal or win animations)",
-            look.reduced_motion,
-            "M",
-        ),
-        (
-            "Ask before abandoning a deal in progress",
-            look.confirm_abandon,
-            "",
-        ),
+        ("Reduced motion", look.reduced_motion, "M"),
+        ("Confirm before abandoning a deal", look.confirm_abandon, ""),
         ("Show elapsed time", look.show_timer, ""),
-        (
-            "Show a notice when no useful moves remain",
-            look.show_stuck,
-            "",
-        ),
+        ("Show the no-moves notice", look.show_stuck, ""),
     ];
     for (i, (label, on, key)) in rows.into_iter().enumerate() {
         let r = row_rect(i);
@@ -159,30 +175,30 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
             plate(
                 Rect::new(r.x - 2., r.y - 2., r.w + 4., r.h + 4.),
                 6.,
-                rgb(0x2a6fd6),
+                rgb(palette().button),
             );
         }
         plate(
             Rect::new(r.x - 1., r.y - 1., r.w + 2., r.h + 2.),
             4.,
-            rgb(0xc3cfdd),
+            rgb(palette().border),
         );
         plate(
             r,
             4.,
             rgb(if r.contains(mouse) {
-                0xe3ecf8
+                palette().selected
             } else {
-                0xffffff
+                palette().surface
             }),
         );
         let boxr = Rect::new(r.x + 8., r.y + 6., 16., 16.);
-        plate(boxr, 2., rgb(if on { 0x2a6fd6 } else { 0x8a96a5 }));
+        plate(boxr, 2., rgb(if on { palette().button } else { 0x8a96a5 }));
         if !on {
             plate(
                 Rect::new(boxr.x + 1., boxr.y + 1., 14., 14.),
                 1.,
-                rgb(0xffffff),
+                rgb(palette().surface),
             );
         } else {
             draw_line(
@@ -191,7 +207,7 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
                 boxr.x + 7.,
                 boxr.y + 12.,
                 2.,
-                rgb(0xffffff),
+                WHITE,
             );
             draw_line(
                 boxr.x + 7.,
@@ -199,36 +215,98 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
                 boxr.x + 13.,
                 boxr.y + 4.,
                 2.,
-                rgb(0xffffff),
+                WHITE,
             );
         }
-        words(label, r.x + 34., r.y + 20., 17., rgb(0x1b2430));
+        words(label, r.x + 34., r.y + 20., 17., rgb(palette().ink));
         if !key.is_empty() {
-            words(key, r.x + r.w - 22., r.y + 20., 15., rgb(0x55606e));
+            words(key, r.x + r.w - 22., r.y + 20., 15., rgb(palette().muted));
         }
     }
-    words(
-        "Tab / arrows: choose    Enter: change    A or Esc: return",
-        184.,
-        638.,
-        16.,
-        rgb(0x55606e),
-    );
-    plate(
-        CLOSE,
-        4.,
-        rgb(if CLOSE.contains(mouse) {
-            0x1f5fbf
-        } else {
-            0x2a6fd6
-        }),
-    );
-    centered(
-        "Close",
-        CLOSE.x + CLOSE.w / 2.,
-        CLOSE.y + 21.,
-        17.,
-        rgb(0xffffff),
+    for (group, title, labels, selected) in [
+        (
+            7,
+            "Window style",
+            &["Light", "Classic", "Dark"][..],
+            look.style as usize,
+        ),
+        (
+            8,
+            "Klondike · next deal",
+            &["Draw 1", "Draw 3"][..],
+            usize::from(look.draw == solgame_core::DrawProfile::Three),
+        ),
+    ] {
+        let r = segment(group, 0);
+        words(title, r.x, r.y - 7., 16., rgb(palette().ink));
+        for (i, label) in labels.iter().enumerate() {
+            let r = segment(group, i);
+            if focus == group && i == selected {
+                frame_focus(r);
+            }
+            plate(
+                r,
+                4.,
+                rgb(if i == selected {
+                    palette().button
+                } else {
+                    palette().bar
+                }),
+            );
+            centered(
+                label,
+                r.center().x,
+                r.y + 21.,
+                16.,
+                if i == selected {
+                    WHITE
+                } else {
+                    rgb(palette().ink)
+                },
+            );
+        }
+    }
+    for (i, (r, label)) in [
+        (RESTORE, "Restore defaults"),
+        (CANCEL, "Cancel"),
+        (CLOSE, "OK"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if focus == 9 + i {
+            frame_focus(r);
+        }
+        plate(
+            r,
+            4.,
+            rgb(if r.contains(mouse) || r == CLOSE {
+                palette().button
+            } else {
+                palette().bar
+            }),
+        );
+        centered(
+            label,
+            r.center().x,
+            r.y + 22.,
+            17.,
+            if r.contains(mouse) || r == CLOSE {
+                WHITE
+            } else {
+                rgb(palette().ink)
+            },
+        );
+    }
+}
+fn frame_focus(r: Rect) {
+    draw_rectangle_lines(
+        r.x - 3.,
+        r.y - 3.,
+        r.w + 6.,
+        r.h + 6.,
+        2.,
+        rgb(palette().accent),
     );
 }
 
@@ -350,14 +428,14 @@ impl FacePicker {
             view.h,
             Color::new(0.03, 0.06, 0.04, 0.83),
         );
-        plate(Rect::new(152., 75., 696., 570.), 7., rgb(0xf7f9fc));
-        words("Choose card faces", 170., 121., 31., rgb(0x1b2430));
+        plate(Rect::new(152., 75., 696., 570.), 7., rgb(palette().surface));
+        words("Choose card faces", 170., 121., 31., rgb(palette().ink));
         words(
             "Arrow keys or click to preview · Enter to apply · Esc to go back",
             170.,
             153.,
             17.,
-            rgb(0x55606e),
+            rgb(palette().muted),
         );
         let theme = FaceTheme::ALL[self.selected];
         let field = Rect::new(169., 175., 662., 239.);
@@ -378,11 +456,11 @@ impl FacePicker {
                 r,
                 5.,
                 rgb(if selected {
-                    0x28598e
+                    palette().button
                 } else if r.contains(mouse) {
-                    0xe3ecf8
+                    palette().selected
                 } else {
-                    0xeef2f6
+                    palette().bar
                 }),
             );
             centered(
@@ -390,19 +468,14 @@ impl FacePicker {
                 r.center().x,
                 r.center().y + 8.,
                 23.,
-                rgb(if selected { 0xffffff } else { 0x1b2430 }),
+                rgb(if selected { 0xFFFFFF } else { palette().ink }),
             );
         }
         for (rect, label) in [(DECK_BACK, "Back"), (DECK_APPLY, "Use deck")] {
-            plate(
-                rect,
-                5.,
-                rgb(if rect.contains(mouse) {
-                    0x336ca7
-                } else {
-                    0x28598e
-                }),
-            );
+            if rect.contains(mouse) {
+                frame_focus(rect);
+            }
+            plate(rect, 5., rgb(palette().button));
             centered(label, rect.center().x, rect.center().y + 8., 23., WHITE);
         }
     }

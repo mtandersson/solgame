@@ -1,3 +1,4 @@
+use crate::palette::palette;
 use crate::{
     art::{plate, rgb, words},
     shortcut_button,
@@ -107,18 +108,26 @@ impl Picker {
             crate::H,
             Color::new(0.03, 0.06, 0.04, 0.76),
         );
-        plate(Rect::new(210., 192., 580., 254.), 12., rgb(0x15382f));
+        plate(
+            Rect::new(210., 192., 580., 254.),
+            12.,
+            rgb(palette().surface),
+        );
         words(
             &format!("Select deal · {title}"),
             240.,
             239.,
             26.,
-            rgb(0xf0cd91),
+            rgb(palette().accent),
         );
         plate(
             Rect::new(240., 259., 520., 47.),
             6.,
-            rgb(if self.replace { 0xcce3fb } else { 0xffffff }),
+            rgb(if self.replace {
+                palette().selected
+            } else {
+                palette().bar
+            }),
         );
         let visible: String = self
             .text
@@ -129,7 +138,7 @@ impl Picker {
             .into_iter()
             .rev()
             .collect();
-        words(&visible, 254., 291., 24., rgb(0x15382f));
+        words(&visible, 254., 291., 24., rgb(palette().ink));
         let prompt = if self.invalid {
             "Enter digits only, from 0 to 18446744073709551615."
         } else if self.pending.is_some() {
@@ -137,7 +146,7 @@ impl Picker {
         } else {
             "Type a deal number, then press Enter."
         };
-        words(prompt, 240., 344., 18., rgb(0xfbf5e4));
+        words(prompt, 240., 344., 18., rgb(palette().ink));
         shortcut_button(
             START,
             if self.pending.is_some() {

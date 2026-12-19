@@ -2,6 +2,7 @@
 //! They illustrate zones, not particular shuffled deals.
 use super::{Catalog, Variant, VARIANTS};
 use crate::art::{plate, rgb, strong, text_width, words};
+use crate::palette::palette;
 use macroquad::prelude::*;
 use solgame_core::engine::{registry::Family, GameSpec, Layout, ZoneRole};
 thread_local! {static COMPACT:std::cell::Cell<bool>=const { std::cell::Cell::new(false) };}
@@ -60,9 +61,6 @@ pub(super) const BACK: Rect = Rect::new(50., 584., 132., 36.);
 pub(super) const RULES_BUTTON: Rect = Rect::new(748., 477., 200., 35.);
 pub(super) const STAR: Rect = Rect::new(748., 431., 200., 35.);
 pub(super) const START: Rect = Rect::new(747., 578., 201., 44.);
-const INK: u32 = 0x20342e;
-const MUTED: u32 = 0x455b52;
-const GREEN: u32 = 0x205845;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Focus {
     Search,
@@ -189,9 +187,17 @@ fn label(t: &str, x: f32, y: f32, size: f32, max: f32, ink: u32) {
     words(&format!("{}…", &t[..end]), x, y, size, rgb(ink));
 }
 fn button(r: Rect, t: &str, active: bool, focused: bool) {
-    plate(r, 5., rgb(if active { GREEN } else { 0xe7e9dd }));
+    plate(
+        r,
+        5.,
+        rgb(if active {
+            palette().button
+        } else {
+            palette().bar
+        }),
+    );
     if focused {
-        draw_rectangle_lines(r.x, r.y, r.w, r.h, 2., rgb(0x9b691d));
+        draw_rectangle_lines(r.x, r.y, r.w, r.h, 2., rgb(palette().accent));
     }
     label(
         t,
@@ -199,7 +205,7 @@ fn button(r: Rect, t: &str, active: bool, focused: bool) {
         r.center().y + if compact() { 8. } else { 5. },
         if compact() { 24. } else { 15. },
         r.w - 20.,
-        if active { 0xffffff } else { INK },
+        if active { 0xffffff } else { palette().ink },
     );
 }
 fn category(c: &Catalog, i: usize) -> (&'static str, usize) {
@@ -276,12 +282,12 @@ fn detail(c: &Catalog) {
     let x = 748.;
     let w = 200.;
     if c.matches.is_empty() {
-        words("No selection", x, 203., 17., rgb(MUTED));
+        words("No selection", x, 203., 17., rgb(palette().muted));
         return;
     }
     let v = VARIANTS[c.selected];
     let m = v.metadata();
-    label(v.title(), x, 197., 19., w, INK);
+    label(v.title(), x, 197., 19., w, palette().ink);
     diagram(v, Rect::new(x, 210., w, 84.));
     let decks = v.spec().decks;
     label(
@@ -295,7 +301,7 @@ fn detail(c: &Catalog) {
         317.,
         15.,
         w,
-        INK,
+        palette().ink,
     );
     label(
         &format!("Difficulty: {:?}", m.difficulty),
@@ -303,7 +309,7 @@ fn detail(c: &Catalog) {
         339.,
         15.,
         w,
-        INK,
+        palette().ink,
     );
     let stats = c
         .stats
@@ -319,7 +325,7 @@ fn detail(c: &Catalog) {
         361.,
         15.,
         w,
-        MUTED,
+        palette().muted,
     );
     let mut line = String::new();
     let mut y = 385.;
@@ -330,7 +336,7 @@ fn detail(c: &Catalog) {
             format!("{line} {word}")
         };
         if text_width(&next, 14.) > w && !line.is_empty() {
-            words(&line, x, y, 14., rgb(MUTED));
+            words(&line, x, y, 14., rgb(palette().muted));
             line = word.into();
             y += 16.;
         } else {
@@ -340,7 +346,7 @@ fn detail(c: &Catalog) {
             break;
         }
     }
-    label(&line, x, y, 14., w, MUTED);
+    label(&line, x, y, 14., w, palette().muted);
     button(
         STAR,
         if c.favorites[c.selected] {
@@ -354,8 +360,8 @@ fn detail(c: &Catalog) {
     button(RULES_BUTTON, "Read rules (F2)", false, false);
 }
 fn compact_draw(c: &Catalog) {
-    plate(Rect::new(10., 4., 980., 676.), 10., rgb(0xf5f2e9));
-    strong("Game library", 25., 41., 35., rgb(INK));
+    plate(Rect::new(10., 4., 980., 676.), 10., rgb(palette().surface));
+    strong("Game library", 25., 41., 35., rgb(palette().ink));
     button(
         control(FILTER),
         if c.query.is_empty() {
@@ -381,19 +387,41 @@ fn compact_draw(c: &Catalog) {
         let r = row(i);
         let v = VARIANTS[id];
         let sel = id == c.selected;
-        plate(r, 5., rgb(if sel { 0xe6eacb } else { 0xe1e6db }));
+        plate(
+            r,
+            5.,
+            rgb(if sel {
+                palette().selected
+            } else {
+                palette().bar
+            }),
+        );
         if sel {
-            draw_rectangle_lines(r.x + 1., r.y + 1., r.w - 2., r.h - 2., 3., rgb(GREEN));
+            draw_rectangle_lines(
+                r.x + 1.,
+                r.y + 1.,
+                r.w - 2.,
+                r.h - 2.,
+                3.,
+                rgb(palette().accent),
+            );
         }
         diagram(v, Rect::new(r.x + 6., r.y + 5., 105., r.h - 10.));
-        label(v.title(), r.x + 122., r.y + 40., 26., r.w - 130., INK);
+        label(
+            v.title(),
+            r.x + 122.,
+            r.y + 40.,
+            26.,
+            r.w - 130.,
+            palette().ink,
+        );
         label(
             family_name(v.metadata().family),
             r.x + 122.,
             r.y + 71.,
             23.,
             r.w - 130.,
-            MUTED,
+            palette().muted,
         );
     }
     let n = c.matches.len();
@@ -406,13 +434,13 @@ fn compact_draw(c: &Catalog) {
             (c.first_visible + capacity()).min(n)
         )
     };
-    label(&range, 25., 453., 24., 660., INK);
+    label(&range, 25., 453., 24., 660., palette().ink);
     button(control(PREV), "Prev", false, false);
     button(control(NEXT), "Next", false, false);
     if n > 0 {
         let v = VARIANTS[c.selected];
         let m = v.metadata();
-        label(v.title(), 25., 506., 30., 940., INK);
+        label(v.title(), 25., 506., 30., 940., palette().ink);
         let stats = c
             .stats
             .as_ref()
@@ -433,7 +461,7 @@ fn compact_draw(c: &Catalog) {
             544.,
             24.,
             940.,
-            MUTED,
+            palette().muted,
         );
         button(
             control(STAR),
@@ -454,7 +482,7 @@ fn compact_draw(c: &Catalog) {
     } else {
         "Tab: focus   Arrows: browse   Enter: play   Esc: close"
     });
-    label(hint, 25., 594., 24., 945., INK);
+    label(hint, 25., 594., 24., 945., palette().ink);
     button(control(BACK), "Back", false, false);
     button(
         control(START),
@@ -476,18 +504,18 @@ pub(super) fn draw(c: &Catalog) {
         compact_draw(c);
         return;
     }
-    plate(Rect::new(29., 50., 942., 587.), 12., rgb(0xf5f2e9));
-    strong("Game library", 50., 91., 29., rgb(INK));
+    plate(Rect::new(29., 50., 942., 587.), 12., rgb(palette().surface));
+    strong("Game library", 50., 91., 29., rgb(palette().ink));
     label(
         &format!("Current: {}", c.current.title()),
         305.,
         89.,
         16.,
         610.,
-        MUTED,
+        palette().muted,
     );
-    draw_line(50., 153., 949., 153., 1., rgb(0xc8cec0));
-    strong("Browse", 50., 137., 17., rgb(INK));
+    draw_line(50., 153., 949., 153., 1., rgb(palette().border));
+    strong("Browse", 50., 137., 17., rgb(palette().ink));
     button(
         FILTER,
         if c.query.is_empty() {
@@ -518,7 +546,15 @@ pub(super) fn draw(c: &Catalog) {
         let v = VARIANTS[id];
         let r = row(i);
         let sel = id == c.selected;
-        plate(r, 6., rgb(if sel { 0xe6eacb } else { 0xe1e6db }));
+        plate(
+            r,
+            6.,
+            rgb(if sel {
+                palette().selected
+            } else {
+                palette().bar
+            }),
+        );
         if sel {
             draw_rectangle_lines(
                 r.x + 1.,
@@ -526,13 +562,20 @@ pub(super) fn draw(c: &Catalog) {
                 r.w - 2.,
                 r.h - 2.,
                 if c.focus == Focus::Gallery { 3. } else { 2. },
-                rgb(GREEN),
+                rgb(palette().accent),
             );
         }
         diagram(v, Rect::new(r.x + 6., r.y + 5., r.w - 12., r.h - 38.));
-        label(v.title(), r.x + 9., r.bottom() - 10., 16., r.w - 18., INK);
+        label(
+            v.title(),
+            r.x + 9.,
+            r.bottom() - 10.,
+            16.,
+            r.w - 18.,
+            palette().ink,
+        );
         if c.favorites[id] {
-            words("★", r.right() - 19., r.y + 20., 15., rgb(0xffdf83));
+            words("★", r.right() - 19., r.y + 20., 15., rgb(palette().accent));
         }
     }
     if c.matches.is_empty() {
@@ -541,14 +584,14 @@ pub(super) fn draw(c: &Catalog) {
             GALLERY.x + 8.,
             GALLERY.y + 50.,
             21.,
-            rgb(INK),
+            rgb(palette().ink),
         );
         words(
             "Try another search or collection.",
             GALLERY.x + 8.,
             GALLERY.y + 78.,
             16.,
-            rgb(MUTED),
+            rgb(palette().muted),
         );
     }
     detail(c);
@@ -563,10 +606,10 @@ pub(super) fn draw(c: &Catalog) {
             n
         )
     };
-    label(&range, GALLERY.x, 542., 14., 350., MUTED);
+    label(&range, GALLERY.x, 542., 14., 350., palette().muted);
     button(PREV, "◀ Prev", false, false);
     button(NEXT, "Next ▶", false, false);
-    draw_line(50., 554., 949., 554., 1., rgb(0xc8cec0));
+    draw_line(50., 554., 949., 554., 1., rgb(palette().border));
     let msg = if let Some(s) = c.surprise {
         s.message()
     } else if c.armed {
@@ -576,7 +619,7 @@ pub(super) fn draw(c: &Catalog) {
     } else {
         "Tab: change area    Arrows: browse    Enter: play    Esc: close"
     };
-    label(msg, 50., 575., 15., 682., INK);
+    label(msg, 50., 575., 15., 682., palette().ink);
     button(BACK, "Keep playing", false, false);
     button(
         START,

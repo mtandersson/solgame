@@ -1,5 +1,6 @@
 use crate::appearance::{atomic_save, user_config};
 use crate::art::{centered, plate, rgb, words};
+use crate::palette::palette;
 use crate::variant::{Variant, VARIANTS};
 use macroquad::prelude::*;
 use solgame_app::history::{History, Variant as NativeVariant};
@@ -592,9 +593,13 @@ impl Catalog {
         gallery::draw(self);
         if let Some(variant) = self.preview {
             draw_rectangle(0., 0., 1000., 685., Color::new(0.03, 0.06, 0.05, 0.85));
-            plate(Rect::new(178., 143., 644., 407.), 14., rgb(0x15382f));
-            words("Rules", 208., 199., 38., rgb(0xfff9e9));
-            words(variant.title(), 208., 236., 25., rgb(0xf0cd91));
+            plate(
+                Rect::new(178., 143., 644., 407.),
+                14.,
+                rgb(palette().surface),
+            );
+            words("Rules", 208., 199., 38., rgb(palette().ink));
+            words(variant.title(), 208., 236., 25., rgb(palette().accent));
             self.preview_scroll
                 .draw(variant.metadata().rules, RULES_BODY);
             words(
@@ -602,15 +607,15 @@ impl Catalog {
                 208.,
                 510.,
                 16.,
-                rgb(0xc3d4c2),
+                rgb(palette().muted),
             );
-            plate(RULES_CLOSE, 6., rgb(0x426c5c));
+            plate(RULES_CLOSE, 6., rgb(palette().selected));
             centered(
                 "Back to games",
                 RULES_CLOSE.x + RULES_CLOSE.w / 2.,
                 RULES_CLOSE.y + 28.,
                 19.,
-                rgb(0xfff9e9),
+                rgb(palette().ink),
             );
         }
     }

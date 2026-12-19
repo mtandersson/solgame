@@ -3,10 +3,11 @@
 use std::sync::Arc;
 
 use super::spec::*;
-use crate::{Rank, Suit};
+use crate::{DrawProfile, Rank, Suit};
 
 pub const KLONDIKE_DRAW1: &str = "klondike-draw1";
 pub const KLONDIKE_DRAW3: &str = "klondike-draw3";
+pub const THOUGHTFUL: &str = "thoughtful";
 
 const ANY_COLOUR_SUIT: Link = Link {
     rank: RankStep::Any,
@@ -16,6 +17,29 @@ const ANY_COLOUR_SUIT: Link = Link {
 
 /// Klondike with `draw` cards turned per stock click (1 or 3) and unlimited redeals.
 pub fn klondike(draw: u8) -> Arc<GameSpec> {
+    let (id, title) = if draw == 3 {
+        (KLONDIKE_DRAW3, "Klondike (draw three)")
+    } else {
+        (KLONDIKE_DRAW1, "Klondike")
+    };
+    build(GameId::new(id), title, draw, Redeals::Unlimited, false)
+}
+
+/// Thoughtful keeps Klondike's layout and transfers, but opens every tableau
+/// card. The default catalog ID is reserved for Draw Three with unlimited redeals.
+pub fn thoughtful(draw: DrawProfile, redeals: Redeals) -> Arc<GameSpec> {
+    let draw = draw.count() as u8;
+    let id = match (draw, redeals) {
+        (3, Redeals::Unlimited) => GameId::new(THOUGHTFUL),
+        (_, Redeals::Unlimited) => GameId::new(format!("thoughtful-draw{draw}")),
+        (_, Redeals::Limited(limit)) => {
+            GameId::new(format!("thoughtful-draw{draw}-redeals{limit}"))
+        }
+    };
+    build(id, "Thoughtful", draw, redeals, true)
+}
+
+fn build(id: GameId, title: &str, draw: u8, redeals: Redeals, open: bool) -> Arc<GameSpec> {
     let mut zones = vec![
         ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
         ZoneSpec::new("waste", ZoneRole::Waste, Layout::FanRight, (1, 0)),
@@ -70,24 +94,19 @@ pub fn klondike(draw: u8) -> Arc<GameSpec> {
         empty: EmptyAccepts::Rank(Rank::Ace),
     };
     let spec = GameSpec {
-        id: GameId::new(if draw == 3 {
-            KLONDIKE_DRAW3
-        } else {
-            KLONDIKE_DRAW1
-        }),
-        title: if draw == 3 {
-            "Klondike (draw three)"
-        } else {
-            "Klondike"
-        }
-        .into(),
+        id,
+        title: title.into(),
         rules_revision: 1,
         shuffle_revision: 1,
         decks: 1,
         run_suits: None,
         zones,
         deal: vec![
-            DealStep::Staircase(ZoneRole::Tableau),
+            if open {
+                DealStep::OpenStaircase(ZoneRole::Tableau)
+            } else {
+                DealStep::Staircase(ZoneRole::Tableau)
+            },
             DealStep::Rest {
                 role: ZoneRole::Stock,
                 face_up: false,
@@ -100,10 +119,7 @@ pub fn klondike(draw: u8) -> Arc<GameSpec> {
             to_foundation(ZoneRole::Tableau),
             to_foundation(ZoneRole::Waste),
         ],
-        stock: Some(StockPolicy {
-            draw,
-            redeals: Redeals::Unlimited,
-        }),
+        stock: Some(StockPolicy { draw, redeals }),
         deal_row: None,
         collect: None,
         pair: None,

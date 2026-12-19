@@ -166,6 +166,7 @@ impl DrawProfile {
 pub struct Game {
     seed: u64,
     draw_profile: DrawProfile,
+    thoughtful: bool,
     board: Board,
     /// Full snapshots make undo atomic, including flips and stock recycling.
     history: Vec<Board>,
@@ -201,6 +202,15 @@ impl Game {
     }
 
     pub fn with_draw_profile(seed: u64, draw_profile: DrawProfile) -> Self {
+        Self::deal(seed, draw_profile, false)
+    }
+
+    /// The public Thoughtful profile: Draw Three, unlimited redeals, open tableau.
+    pub fn thoughtful(seed: u64) -> Self {
+        Self::deal(seed, DrawProfile::Three, true)
+    }
+
+    fn deal(seed: u64, draw_profile: DrawProfile, thoughtful: bool) -> Self {
         let mut stock: Vec<_> = Suit::ALL
             .into_iter()
             .flat_map(|suit| Rank::ALL.map(|rank| Card { suit, rank }))
@@ -215,13 +225,14 @@ impl Game {
             for (col, pile) in tableau.iter_mut().enumerate().skip(row) {
                 pile.push(TableauCard {
                     card: stock.pop().expect("52 cards cover the 28-card deal"),
-                    face_up: row == col,
+                    face_up: thoughtful || row == col,
                 });
             }
         }
         Self {
             seed,
             draw_profile,
+            thoughtful,
             board: Board {
                 stock,
                 waste: Vec::new(),
@@ -238,6 +249,10 @@ impl Game {
     pub const fn draw_profile(&self) -> DrawProfile {
         self.draw_profile
     }
+    pub const fn is_thoughtful(&self) -> bool {
+        self.thoughtful
+    }
+
     pub fn stock_len(&self) -> usize {
         self.board.stock.len()
     }
@@ -432,6 +447,7 @@ mod tests {
         Game {
             seed: 0,
             draw_profile: DrawProfile::One,
+            thoughtful: false,
             history: vec![],
             board: Board {
                 stock: vec![],

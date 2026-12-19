@@ -868,15 +868,17 @@ fn render(
 ) {
     shell(look, "Klondike");
     mode_button();
+    let tools = [
+        chrome::Tool::New,
+        chrome::Tool::Replay,
+        chrome::Tool::Undo,
+        chrome::Tool::Finish,
+        chrome::Tool::Auto,
+        chrome::Tool::Draw,
+    ];
+    let count = tools.len() - usize::from(table.game.is_thoughtful());
     toolbar(
-        &[
-            chrome::Tool::New,
-            chrome::Tool::Replay,
-            chrome::Tool::Undo,
-            chrome::Tool::Finish,
-            chrome::Tool::Auto,
-            chrome::Tool::Draw,
-        ],
+        &tools[..count],
         confirm,
         table.autoplay,
         table.is_finishing(),
@@ -1054,7 +1056,12 @@ fn render(
         table.message
     };
     words(msg, 30., 651., 21., rgb(0xf0cd91));
-    chrome::status(&format!("Klondike · Deal #{}", table.game.seed()));
+    let title = if table.game.is_thoughtful() {
+        "Thoughtful"
+    } else {
+        "Klondike"
+    };
+    chrome::status(&format!("{title} · Deal #{}", table.game.seed()));
     held::draw(look);
 }
 fn native_redeal<T>(
@@ -1478,7 +1485,7 @@ fn render_win_summary(summary: &Result<Summary, String>) {
         words(heading, x, 220., 18., rgb(0xf0cd91));
     }
     for (index, variant) in Variant::ALL.into_iter().enumerate() {
-        let y = 257. + index as f32 * 36.;
+        let y = 257. + index as f32 * 32.;
         let row = summary.for_variant(variant);
         let quickest = row.quickest_ms.map_or_else(
             || "—".to_owned(),
@@ -1689,6 +1696,9 @@ fn checkpoint_message(message: &str) {
 }
 
 fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> bool {
+    if action == Action::Rules && table.game.is_thoughtful() {
+        return false;
+    }
     if action == Action::Finish {
         *confirm = None;
         table.toggle_finish();
@@ -1717,14 +1727,16 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> b
             DrawProfile::Three => DrawProfile::One,
         };
     }
-    *table = Table::with_draw_profile(
-        if action == Action::Restart {
-            seed
-        } else {
-            seed.wrapping_add(1)
-        },
-        profile,
-    );
+    let next_seed = if action == Action::Restart {
+        seed
+    } else {
+        seed.wrapping_add(1)
+    };
+    *table = if table.game.is_thoughtful() {
+        Table::thoughtful(next_seed)
+    } else {
+        Table::with_draw_profile(next_seed, profile)
+    };
     *confirm = None;
     true
 }
@@ -1858,6 +1870,7 @@ fn launch_deal(
         CheckpointProfile::FreeCell => *free = Some(FreeTable::new(seed)),
         CheckpointProfile::SpiderOne => *spider = Some(SpiderTable::new(seed)),
         CheckpointProfile::Klondike(profile) => *table = Table::with_draw_profile(seed, profile),
+        CheckpointProfile::Thoughtful => *table = Table::thoughtful(seed),
     }
 }
 
@@ -2184,7 +2197,7 @@ async fn main() {
         } else if free.is_some() {
             CatalogVariant::FreeCell
         } else {
-            CatalogVariant::from_klondike(table.game.draw_profile())
+            CatalogVariant::from_klondike_game(&table.game)
         };
         recent_games::observe_launch(&mut last_played, active_variant);
         // A deal replaced after at least one move, unwon, is recorded as abandoned.
@@ -2343,7 +2356,7 @@ async fn main() {
                     &victory,
                     DealMotion::default(),
                 );
-                CatalogVariant::from_klondike(table.game.draw_profile())
+                CatalogVariant::from_klondike_game(&table.game)
             };
             match panel {
                 Some(Panel::Help) => render_shortcuts(variant, mouse),
@@ -3170,6 +3183,7 @@ async fn main() {
             down = None;
         }
         let mut keyboard_handled = false;
+        let change_draw = !table.game.is_thoughtful() && is_key_pressed(KeyCode::F6);
         if skip {
             table.autoplay = false;
             table.cancel();
@@ -3183,15 +3197,12 @@ async fn main() {
             command(&mut table, Action::Undo, &mut confirm);
             suppress_foundation_motion = true;
             keyboard_handled = true;
-        } else if is_key_pressed(KeyCode::R)
-            || is_key_pressed(KeyCode::N)
-            || is_key_pressed(KeyCode::F6)
-        {
+        } else if is_key_pressed(KeyCode::R) || is_key_pressed(KeyCode::N) || (change_draw) {
             if command(
                 &mut table,
                 if is_key_pressed(KeyCode::R) {
                     Action::Restart
-                } else if is_key_pressed(KeyCode::F6) {
+                } else if change_draw {
                     Action::Rules
                 } else {
                     Action::New
@@ -3223,7 +3234,7 @@ async fn main() {
                 down = None;
             } else if let Some((a, _, _, _)) = BTNS
                 .iter()
-                .chain(std::iter::once(&RULES_BUTTON))
+                .chain((!table.game.is_thoughtful()).then_some(&RULES_BUTTON))
                 .find(|(_, _, x, w)| button_rect(*x, *w).contains(mouse))
             {
                 if board_enabled(confirm, celebration_active)

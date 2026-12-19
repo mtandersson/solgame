@@ -20,6 +20,11 @@ impl Variant {
                 ("F6", "Switch Draw One / Draw Three for a new deal"),
                 ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
             ],
+            Some(Profile::Thoughtful) => &[
+                ("D", "Draw or recycle the stock"),
+                ("Q", "Move the selected or focused card to a foundation"),
+                ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
+            ],
             Some(Profile::FreeCell) => &[
                 ("Q", "Move the selected or focused card to a foundation"),
                 ("F7", "Toggle safe autoplay; other input stops it"),

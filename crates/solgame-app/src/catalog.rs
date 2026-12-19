@@ -72,11 +72,11 @@ const RULES_BUTTON: Rect = Rect::new(397., 553., 109., 42.);
 const RULES_CLOSE: Rect = Rect::new(622., 482., 172., 41.);
 
 fn row(index: usize) -> Rect {
-    Rect::new(236., 226. + index as f32 * 40., 528., 37.)
+    Rect::new(236., 226. + index as f32 * 35., 528., 32.)
 }
 
 fn favorite_button(row: Rect) -> Rect {
-    Rect::new(row.x + row.w - 70., row.y + 5., 62., 30.)
+    Rect::new(row.x + row.w - 70., row.y + 3., 62., 26.)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -489,8 +489,8 @@ impl Catalog {
                     0x224b3f
                 }),
             );
-            words(variant.title(), r.x + 14., r.y + 17., 19., rgb(0xfff9e9));
-            words(variant.details(), r.x + 14., r.y + 32., 14., rgb(0xfff9e9));
+            words(variant.title(), r.x + 14., r.y + 15., 18., rgb(0xfff9e9));
+            words(variant.details(), r.x + 14., r.y + 28., 13., rgb(0xfff9e9));
             let star = favorite_button(r);
             plate(star, 5., rgb(0x15382f));
             centered(
@@ -500,7 +500,7 @@ impl Catalog {
                     "Star"
                 },
                 star.x + star.w / 2.,
-                star.y + 20.,
+                star.y + 18.,
                 16.,
                 rgb(0xf0cd91),
             );
@@ -679,7 +679,7 @@ mod tests {
         let mut catalog = Catalog::new(Variant::DrawThree);
         catalog.recent = vec![Variant::DrawThree, Variant::DrawOne];
         catalog.recent_only = true;
-        catalog.favorites = [true, true, false, false, false, false, false, false];
+        catalog.favorites = [true, true, false, false, false, false, false, false, false];
         catalog.favorites_only = true;
         catalog.query = "klondike".to_owned();
         catalog.rebuild();
@@ -713,6 +713,7 @@ mod tests {
             "do not wrap",
             "Hearts and spades",
             "All four suits",
+            "All 28 tableau cards",
         ]) {
             let rules = variant.metadata().rules;
             assert!(!rules.objective.is_empty());
@@ -731,7 +732,7 @@ mod tests {
         let mut catalog = Catalog::new(Variant::DrawOne);
         catalog.recent = vec![Variant::Pyramid, Variant::DrawThree, Variant::DrawOne];
         catalog.recent_only = true;
-        catalog.favorites = [true, false, false, false, true, false, false, false];
+        catalog.favorites = [true, false, false, false, true, false, false, false, false];
         catalog.rebuild();
         assert_eq!(catalog.matches, [4, 1, 0]);
         catalog.favorites_only = true;
@@ -763,7 +764,7 @@ mod tests {
         let result = (|| {
             let path = dir.join("favorites.conf");
             assert_eq!(read_favorites(&path)?, [false; VARIANTS.len()]);
-            let favorites = [true, false, false, true, false, false, false, false];
+            let favorites = [true, false, false, true, false, false, false, false, false];
             std::fs::write(&path, "solgame-favorites-v1\nklondike-one\nspider-one\n")?;
             assert_eq!(read_favorites(&path)?, favorites);
             save_favorites(&path, favorites)?;
@@ -846,6 +847,9 @@ mod tests {
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::SpiderFourSuit));
+        catalog.step(true);
+        assert!(catalog.start().is_none());
+        assert_eq!(catalog.start(), Some(Variant::Thoughtful));
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::DrawOne));
@@ -971,5 +975,137 @@ mod tests {
             Ok(())
         })();
         result.and(std::fs::remove_dir_all(root))
+    }
+
+    #[test]
+    fn thoughtful_catalog_restore_rules_and_history_keep_the_same_profile() -> io::Result<()> {
+        use crate::{
+            command, launch_deal, replace_catalog_deal, Action, PreparedCheckpoint, Table,
+        };
+        use solgame_app::{
+            history::{Attempt, Deal},
+            resume::{Profile, Store},
+        };
+        use solgame_core::DrawProfile;
+
+        let mut picker = Catalog::new(Variant::DrawOne);
+        picker.recent_only = false;
+        picker.favorites_only = false;
+        picker.query = "thoughtful".into();
+        picker.rebuild();
+        assert_eq!(picker.matches.len(), 1);
+        assert!(picker.preview_input(true, false));
+        assert_eq!(picker.preview, Some(Variant::Thoughtful));
+        picker.preview_input(false, true);
+        assert!(picker.start().is_none());
+        let chosen = picker.start().unwrap();
+
+        let mut table = Table::with_draw_profile(4, DrawProfile::One);
+        let mut free = None;
+        let mut spider = None;
+        let mut pyramid = None;
+        let mut golf = None;
+        replace_catalog_deal(
+            &mut table,
+            &mut free,
+            &mut spider,
+            &mut pyramid,
+            &mut golf,
+            chosen,
+        );
+        assert!(table.game.is_thoughtful());
+        assert_eq!(table.game.draw_profile(), DrawProfile::Three);
+        assert_eq!(table.game.seed(), 5);
+        assert!((0..7).all(|column| table.game.column(column).iter().all(|card| card.face_up)));
+
+        let mut confirm = None;
+        assert!(!command(&mut table, Action::Rules, &mut confirm));
+        assert!(confirm.is_none());
+        assert!(!command(&mut table, Action::Restart, &mut confirm));
+        assert!(command(&mut table, Action::Restart, &mut confirm));
+        assert!(table.game.is_thoughtful());
+        assert_eq!(table.game.seed(), 5);
+
+        table.draw();
+        assert_eq!(table.game.waste().len(), 3);
+        let checkpoint = table.checkpoint()?;
+        assert_eq!(checkpoint.profile, Profile::Thoughtful);
+        let dir =
+            std::env::temp_dir().join(format!("solgame-thoughtful-route-{:?}", checkpoint.attempt));
+        let store = Store::new(dir.join("checkpoint"));
+        let history = Ok(History::new(dir.join("history")));
+        let result = (|| {
+            store.save(&checkpoint)?;
+            launch_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                Profile::FreeCell,
+                901,
+            );
+            assert!(free.is_some());
+            PreparedCheckpoint::load(&store, &history, false)
+                .unwrap()
+                .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+            assert!(free.is_none());
+            assert!(table.game.is_thoughtful());
+            assert_eq!(table.checkpoint()?.attempt, checkpoint.attempt);
+            assert_eq!(table.game.waste().len(), 3);
+            let (_, progress) = table.attempt_state();
+            assert_eq!(progress.unwrap().deal.variant, NativeVariant::Thoughtful);
+            table.undo();
+            assert!(table.game.waste().is_empty());
+
+            let history_ref = history.as_ref().unwrap();
+            let win = Attempt::resume_unwon(
+                checkpoint.attempt,
+                Deal {
+                    variant: NativeVariant::Thoughtful,
+                    shuffle_version: checkpoint.shuffle_version,
+                    seed: 5,
+                },
+                5000,
+            )
+            .won(82);
+            assert!(history_ref.record(win)?);
+            assert_eq!(
+                history_ref
+                    .summary()?
+                    .for_variant(NativeVariant::Thoughtful)
+                    .wins,
+                1
+            );
+            assert_eq!(
+                history_ref
+                    .summary()?
+                    .for_variant(NativeVariant::KlondikeDrawThree)
+                    .wins,
+                0
+            );
+            let wins = history_ref.recent()?;
+            let mut replay = crate::history_replay::Selection::default();
+            assert!(replay.request(&wins).is_none());
+            let (profile, seed) = replay.request(&wins).unwrap();
+            launch_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                profile,
+                seed,
+            );
+            assert!(table.game.is_thoughtful());
+            assert_eq!(table.game.seed(), 5);
+            assert_ne!(table.checkpoint()?.attempt, checkpoint.attempt);
+            assert!(!command(&mut table, Action::New, &mut confirm));
+            assert!(command(&mut table, Action::New, &mut confirm));
+            assert!(table.game.is_thoughtful());
+            assert_eq!(table.game.seed(), 6);
+            Ok(())
+        })();
+        result.and(std::fs::remove_dir_all(dir))
     }
 }

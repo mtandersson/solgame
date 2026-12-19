@@ -80,16 +80,35 @@ impl Table {
     }
 
     pub fn with_draw_profile(seed: u64, profile: DrawProfile) -> Self {
+        Self::from_game(Game::with_draw_profile(seed, profile))
+    }
+
+    pub fn thoughtful(seed: u64) -> Self {
+        Self::from_game(Game::thoughtful(seed))
+    }
+
+    fn profile(game: &Game) -> Profile {
+        if game.is_thoughtful() {
+            Profile::Thoughtful
+        } else {
+            Profile::Klondike(game.draw_profile())
+        }
+    }
+
+    fn from_game(game: Game) -> Self {
+        let deal = Deal {
+            variant: match Self::profile(&game) {
+                Profile::Klondike(DrawProfile::One) => Variant::KlondikeDrawOne,
+                Profile::Klondike(DrawProfile::Three) => Variant::KlondikeDrawThree,
+                Profile::Thoughtful => Variant::Thoughtful,
+                _ => unreachable!("Klondike controller profile"),
+            },
+            shuffle_version: Game::SHUFFLE_VERSION,
+            seed: game.seed(),
+        };
         Self {
-            game: Game::with_draw_profile(seed, profile),
-            attempt: Attempt::start(Deal {
-                variant: match profile {
-                    DrawProfile::One => Variant::KlondikeDrawOne,
-                    DrawProfile::Three => Variant::KlondikeDrawThree,
-                },
-                shuffle_version: Game::SHUFFLE_VERSION,
-                seed,
-            }),
+            game,
+            attempt: Attempt::start(deal),
             timeline: Vec::new(),
             observed_win: false,
             autoplay: false,
@@ -121,7 +140,7 @@ impl Table {
         }
         Ok(Checkpoint {
             attempt: self.attempt.id(),
-            profile: Profile::Klondike(self.game.draw_profile()),
+            profile: Self::profile(&self.game),
             shuffle_version: Game::SHUFFLE_VERSION,
             seed: self.game.seed(),
             elapsed_ms: self.attempt.elapsed_ms(),
@@ -139,13 +158,17 @@ impl Table {
                 "This saved attempt already won; start a fresh deal",
             ));
         }
-        let mut table = Self::with_draw_profile(game.seed(), game.draw_profile());
+        if Self::profile(&game) != checkpoint.profile || game.seed() != checkpoint.seed {
+            return Err(io::Error::other(
+                "Checkpoint does not match the resumed game",
+            ));
+        }
+        let mut table = Self::from_game(game);
         table.attempt = Attempt::resume_unwon(
             checkpoint.attempt,
             table.attempt.deal(),
             checkpoint.elapsed_ms,
         );
-        table.game = game;
         table.timeline = checkpoint.actions;
         table.message = "Saved deal resumed.";
         Ok(table)

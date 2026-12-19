@@ -14,6 +14,7 @@ impl Game {
         let mut sim = Self {
             seed: self.seed,
             draw_profile: self.draw_profile,
+            thoughtful: self.thoughtful,
             board: self.board.clone(),
             history: Vec::new(),
         };

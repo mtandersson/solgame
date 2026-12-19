@@ -404,7 +404,7 @@ impl Game for RuleGame {
                         face_up: false,
                         ..c
                     }));
-                    self.state.redeals_used += 1;
+                    self.state.redeals_used = self.state.redeals_used.saturating_add(1);
                     events.push(Event::StockRecycled);
                 } else {
                     let n = zones[stock.index()].len().min(policy.draw as usize);
@@ -514,12 +514,22 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
     let mut zones: Vec<Vec<CardState>> = vec![Vec::new(); spec.zones.len()];
     for step in &spec.deal {
         match step {
-            DealStep::Staircase(role) => {
+            DealStep::Staircase(role) | DealStep::OpenStaircase(role) => {
+                let open = matches!(step, DealStep::OpenStaircase(_));
                 let ids = spec.zones_of(*role);
+                let n = ids.len();
+                if n.checked_mul(n + 1)
+                    .is_none_or(|twice| twice / 2 > deck.len())
+                {
+                    return Err(SpecError(format!(
+                        "{}: not enough cards for staircase deal",
+                        spec.id
+                    )));
+                }
                 for row in 0..ids.len() {
                     for (col, id) in ids.iter().enumerate().skip(row) {
                         zones[id.index()].push(CardState {
-                            face_up: row == col,
+                            face_up: open || row == col,
                             ..deck.pop().expect("deck covers the staircase")
                         });
                     }

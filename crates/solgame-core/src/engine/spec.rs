@@ -207,6 +207,8 @@ pub struct StockPolicy {
 pub enum DealStep {
     /// Zone `i` of the role gets `i + 1` cards, dealt row by row, last one face up.
     Staircase(ZoneRole),
+    /// Same staircase order, with every dealt card face up.
+    OpenStaircase(ZoneRole),
     /// One card to each zone of the role, in zone order.
     OneEach { role: ZoneRole, face_up: bool },
     /// Fill each zone with a complete batch before dealing to the next zone.
@@ -357,6 +359,7 @@ impl GameSpec {
             }
             let role = match step {
                 DealStep::Staircase(r)
+                | DealStep::OpenStaircase(r)
                 | DealStep::OneEach { role: r, .. }
                 | DealStep::BatchEach { role: r, .. }
                 | DealStep::Heights { role: r, .. }

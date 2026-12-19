@@ -4,6 +4,11 @@
 
 use crate::history::{Attempt, AttemptId, Deal, Variant, Win};
 use crate::spider_game::{SpiderGame, SpiderProfile};
+use solgame_core::engine::{
+    self, registry,
+    save::{self, SaveGame},
+    Game as _, RuleGame, ZoneRole,
+};
 use solgame_core::{
     freecell, golf, pyramid, spider, Destination, DrawProfile, Game, Move, Source, Suit,
 };
@@ -277,6 +282,15 @@ impl Checkpoint {
             elapsed_ms: 0,
             actions: Vec::new(),
         }
+    }
+
+    /// The profile's initial legacy game, before any action.
+    fn replay_empty(&self) -> io::Result<Resumed> {
+        Checkpoint {
+            actions: Vec::new(),
+            ..self.clone()
+        }
+        .replay()
     }
 
     pub fn replay(&self) -> io::Result<Resumed> {
@@ -586,27 +600,67 @@ impl Store {
             .ok_or_else(|| io::Error::other("No user data directory"))
     }
 
-    pub fn load(&self) -> io::Result<Option<(Checkpoint, Resumed)>> {
+    fn read(&self) -> io::Result<Option<Vec<u8>>> {
         let meta = match fs::symlink_metadata(&self.0) {
             Ok(meta) => meta,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error),
         };
-        if !meta.is_file() || meta.len() > MAX_FILE as u64 {
+        if !meta.is_file() || meta.len() > MAX_FILE.max(save::MAX_FILE) as u64 {
             return Err(invalid("Not a bounded regular resume file"));
         }
         let mut bytes = Vec::new();
         File::open(&self.0)?
-            .take(MAX_FILE as u64 + 1)
+            .take(MAX_FILE.max(save::MAX_FILE) as u64 + 1)
             .read_to_end(&mut bytes)?;
-        Checkpoint::decode(&bytes).map(Some)
+        Ok(Some(bytes))
+    }
+
+    /// The legacy-format checkpoint, if that is what the file holds.
+    pub fn load(&self) -> io::Result<Option<(Checkpoint, Resumed)>> {
+        match self.read()? {
+            None => Ok(None),
+            Some(bytes) => Checkpoint::decode(&bytes).map(Some),
+        }
+    }
+
+    /// Whatever the file holds. Legacy Klondike-family checkpoints are converted
+    /// to the generic format; other legacy games load as before.
+    pub fn load_any(&self) -> io::Result<Option<Saved>> {
+        let Some(bytes) = self.read()? else {
+            return Ok(None);
+        };
+        if bytes.starts_with(save::MAGIC) {
+            let save = SaveGame::decode(&bytes)
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+            return Ok(Some(Saved::Generic(save)));
+        }
+        let (checkpoint, resumed) = Checkpoint::decode(&bytes)?;
+        if klondike_game_id(checkpoint.profile).is_some() {
+            return legacy_klondike_to_generic(&checkpoint).map(|s| Some(Saved::Generic(s)));
+        }
+        Ok(Some(Saved::Legacy(checkpoint, resumed)))
     }
 
     /// Cooperating writers serialize with an exclusive sibling lock. A stale
     /// lock (e.g. after a crash) intentionally fails closed instead of risking
     /// another process's checkpoint. Caller must surface I/O errors.
     pub fn save(&self, checkpoint: &Checkpoint) -> io::Result<()> {
-        let bytes = checkpoint.encode()?;
+        self.write_atomic(&checkpoint.encode()?, &checkpoint.attempt.key())
+    }
+
+    pub fn save_generic(&self, save: &SaveGame) -> io::Result<()> {
+        let bytes = save
+            .encode()
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        // Refuse anything the registry cannot replay, as the legacy writer does.
+        save.replay()
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        let label: String = save.attempt.iter().map(|b| format!("{b:02x}")).collect();
+        self.write_atomic(&bytes, &label)
+    }
+
+    fn write_atomic(&self, bytes: &[u8], label: &str) -> io::Result<()> {
         let dir = self
             .0
             .parent()
@@ -626,14 +680,14 @@ impl Store {
                 .open(&lock)?,
         );
         let _lock = Cleanup(&lock);
-        self.load()?; // Preserve any unreadable or unsupported prior checkpoint.
-        let scratch = add_suffix(&self.0, &format!(".{}.tmp", checkpoint.attempt.key()));
+        self.load_any()?; // Preserve any unreadable or unsupported prior checkpoint.
+        let scratch = add_suffix(&self.0, &format!(".{label}.tmp"));
         let mut file = OpenOptions::new()
             .write(true)
             .create_new(true)
             .open(&scratch)?;
         let _scratch = Cleanup(&scratch);
-        let ready = file.write_all(&bytes).and_then(|_| file.sync_all());
+        let ready = file.write_all(bytes).and_then(|_| file.sync_all());
         drop(file);
         ready?;
         fs::rename(&scratch, &self.0)?;
@@ -641,6 +695,88 @@ impl Store {
         File::open(dir)?.sync_all()?;
         Ok(())
     }
+}
+
+/// What a checkpoint file holds.
+#[derive(Debug)]
+pub enum Saved {
+    Legacy(Checkpoint, Resumed),
+    Generic(SaveGame),
+}
+
+/// Registry id of a Klondike-family profile, which now saves in the generic format.
+pub fn klondike_game_id(profile: Profile) -> Option<&'static str> {
+    use engine::klondike::*;
+    Some(match profile {
+        Profile::Klondike(DrawProfile::One) => KLONDIKE_DRAW1,
+        Profile::Klondike(DrawProfile::Three) => KLONDIKE_DRAW3,
+        Profile::Thoughtful => THOUGHTFUL,
+        Profile::Whitehead => WHITEHEAD,
+        Profile::Easthaven => EASTHAVEN,
+        Profile::Yukon => YUKON,
+        Profile::Russian => RUSSIAN,
+        _ => return None,
+    })
+}
+
+/// Replay a legacy Klondike-family checkpoint on the legacy and shared engines
+/// in lockstep, translating each action; fails if the two ever disagree.
+pub fn legacy_klondike_to_generic(checkpoint: &Checkpoint) -> io::Result<SaveGame> {
+    let id = klondike_game_id(checkpoint.profile)
+        .ok_or_else(|| invalid("Not a Klondike-family checkpoint"))?;
+    let entry = registry::lookup_str(id).ok_or_else(|| invalid("Unknown game"))?;
+    let mut generic: RuleGame = entry
+        .start(checkpoint.seed)
+        .map_err(|_| invalid("Unknown game"))?;
+    let Resumed::Klondike(mut legacy) = checkpoint.replay_empty()? else {
+        return Err(invalid("Not a Klondike-family checkpoint"));
+    };
+    let spec = entry.spec().clone();
+    let tableau = spec.zones_of(ZoneRole::Tableau);
+    let foundations = spec.zones_of(ZoneRole::Foundation);
+    let mut actions = Vec::new();
+    for action in &checkpoint.actions {
+        let Action::Klondike(mv) = *action else {
+            return Err(invalid("Illegal resume action"));
+        };
+        let translated = match mv {
+            Move::Draw => [engine::Action::Draw, engine::Action::DealRow]
+                .into_iter()
+                .find(|&a| generic.can_apply(a))
+                .ok_or_else(|| invalid("Illegal resume action"))?,
+            Move::Transfer { from, to } => {
+                let (from_zone, count) = match from {
+                    Source::Waste => (spec.first_of(ZoneRole::Waste), 1),
+                    Source::Foundation(s) => (foundations.get(s as usize).copied(), 1),
+                    Source::Tableau { column, index } => (
+                        tableau.get(column).copied(),
+                        legacy.column(column).len().saturating_sub(index),
+                    ),
+                };
+                let to_zone = match to {
+                    Destination::Tableau(c) => tableau.get(c).copied(),
+                    Destination::Foundation(s) => foundations.get(s as usize).copied(),
+                };
+                match (from_zone, to_zone, u8::try_from(count)) {
+                    (Some(from), Some(to), Ok(count)) => engine::Action::Move { from, count, to },
+                    _ => return Err(invalid("Illegal resume action")),
+                }
+            }
+        };
+        legacy
+            .apply(mv)
+            .map_err(|_| invalid("Illegal resume action"))?;
+        generic
+            .apply(translated)
+            .map_err(|_| invalid("Resume action differs between engines"))?;
+        actions.push(translated);
+    }
+    Ok(SaveGame {
+        deal: generic.deal_id(),
+        attempt: checkpoint.attempt.to_bytes(),
+        elapsed_ms: checkpoint.elapsed_ms,
+        actions,
+    })
 }
 
 #[cfg(test)]
@@ -1072,5 +1208,110 @@ mod tests {
         assert_eq!(fs::read_dir(&dir)?.count(), 1);
         fs::remove_file(path)?;
         fs::remove_dir(dir)
+    }
+
+    fn legacy_playout(profile: Profile, seed: u64, steps: usize) -> Checkpoint {
+        let Resumed::Klondike(mut game) = Checkpoint::new(profile, seed).replay().unwrap() else {
+            panic!("klondike")
+        };
+        let mut c = Checkpoint::new(profile, seed);
+        c.elapsed_ms = 777;
+        let mut rng = seed
+            .wrapping_mul(2862933555777941757)
+            .wrapping_add(3037000493);
+        for _ in 0..steps {
+            let mut moves = vec![Move::Draw];
+            let sources = std::iter::once(Source::Waste)
+                .chain(Suit::ALL.map(Source::Foundation))
+                .chain((0..7).flat_map(|column| {
+                    (0..game.column(column).len())
+                        .map(move |index| Source::Tableau { column, index })
+                }));
+            for from in sources {
+                for to in (0..7)
+                    .map(Destination::Tableau)
+                    .chain(Suit::ALL.map(Destination::Foundation))
+                {
+                    moves.push(Move::Transfer { from, to });
+                }
+            }
+            let legal: Vec<_> = moves.into_iter().filter(|m| game.can_apply(*m)).collect();
+            if legal.is_empty() {
+                break;
+            }
+            rng = rng
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let mv = legal[(rng >> 33) as usize % legal.len()];
+            game.apply(mv).unwrap();
+            c.actions.push(Action::Klondike(mv));
+        }
+        c
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("solgame-resume-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        dir.join("checkpoint")
+    }
+
+    #[test]
+    fn legacy_klondike_family_checkpoints_load_as_generic_saves() -> io::Result<()> {
+        for profile in [
+            Profile::Klondike(DrawProfile::One),
+            Profile::Klondike(DrawProfile::Three),
+            Profile::Thoughtful,
+            Profile::Whitehead,
+            Profile::Easthaven,
+            Profile::Yukon,
+            Profile::Russian,
+        ] {
+            let legacy = legacy_playout(profile, 11, 60);
+            assert!(legacy.actions.len() > 3, "{profile:?}");
+            let path = scratch(&format!("{profile:?}").replace(['(', ')'], ""));
+            fs::create_dir_all(path.parent().unwrap())?;
+            fs::write(&path, legacy.encode()?)?;
+            let Some(Saved::Generic(save)) = Store::new(path.clone()).load_any()? else {
+                panic!("{profile:?} should load as generic");
+            };
+            assert_eq!(save.actions.len(), legacy.actions.len());
+            assert_eq!(save.elapsed_ms, 777);
+            assert_eq!(AttemptId::from_bytes(&save.attempt), Some(legacy.attempt));
+            assert_eq!(save.deal.seed, 11);
+            let game = save.replay().map_err(io::Error::other)?;
+            assert_eq!(game.move_count(), legacy.actions.len());
+            fs::remove_dir_all(path.parent().unwrap())?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn generic_saves_round_trip_through_the_store_and_old_files_are_preserved() -> io::Result<()> {
+        let path = scratch("generic");
+        let store = Store::new(path.clone());
+        let legacy = legacy_playout(Profile::Yukon, 4, 30);
+        let save = legacy_klondike_to_generic(&legacy)?;
+        store.save_generic(&save)?;
+        let Some(Saved::Generic(back)) = store.load_any()? else {
+            panic!("generic file")
+        };
+        assert_eq!(back, save);
+        // A different game replaces it; other legacy games still load as legacy.
+        let free = Checkpoint::new(Profile::FreeCell, 3);
+        store.save(&free)?;
+        assert!(matches!(store.load_any()?, Some(Saved::Legacy(c, _)) if c == free));
+        store.save_generic(&save)?;
+        // An unreadable prior file is never overwritten.
+        fs::write(&path, b"garbage")?;
+        assert!(store.save_generic(&save).is_err());
+        assert_eq!(fs::read(&path)?, b"garbage");
+        // Corrupt generic content is refused rather than guessed.
+        let mut bytes = save.encode().unwrap();
+        let last = bytes.len() - 1;
+        bytes[last] ^= 1;
+        fs::write(&path, bytes)?;
+        assert!(store.load_any().is_err());
+        fs::remove_dir_all(path.parent().unwrap())
     }
 }

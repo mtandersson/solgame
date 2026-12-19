@@ -37,6 +37,7 @@ pub enum Profile {
     EightOff,
     Seahaven,
     Spiderette,
+    FortyThieves,
     SpiderOne,
     SpiderTwo,
     SpiderFour,
@@ -73,6 +74,7 @@ impl Profile {
             Self::EightOff => 14,
             Self::Seahaven => 15,
             Self::Spiderette => 16,
+            Self::FortyThieves => 17,
         }
     }
 
@@ -95,6 +97,7 @@ impl Profile {
             14 => Ok(Self::EightOff),
             15 => Ok(Self::Seahaven),
             16 => Ok(Self::Spiderette),
+            17 => Ok(Self::FortyThieves),
             _ => Err(invalid("Unsupported resume profile")),
         }
     }
@@ -113,6 +116,7 @@ impl Profile {
             Self::SpiderOne | Self::SpiderTwo => spider::Game::SHUFFLE_VERSION,
             Self::SpiderFour => solgame_core::engine::spider::SPIDER_4SUIT_SHUFFLE_REVISION,
             Self::Spiderette => solgame_core::engine::spider::SPIDERETTE_SHUFFLE_REVISION,
+            Self::FortyThieves => 1,
             Self::PyramidSinglePass => pyramid::Game::SHUFFLE_VERSION,
             Self::GolfNonWrapping => golf::Game::SHUFFLE_VERSION,
         }
@@ -345,6 +349,11 @@ impl Checkpoint {
             Profile::Easthaven => Resumed::Klondike(Game::easthaven(self.seed)),
             Profile::Yukon => Resumed::Klondike(Game::yukon(self.seed)),
             Profile::Russian => Resumed::Klondike(Game::russian(self.seed)),
+            Profile::FortyThieves => {
+                return Err(io::Error::other(
+                    "Forty Thieves requires the generic save format",
+                ))
+            }
             Profile::FreeCell => Resumed::FreeCell(freecell::Game::new(self.seed)),
             Profile::Bakers => Resumed::FreeCell(freecell::Game::with_profile(
                 self.seed,
@@ -684,6 +693,16 @@ impl Store {
             None => Ok(None),
             Some(bytes) => Checkpoint::decode(&bytes).map(Some),
         }
+    }
+
+    pub fn load_generic(&self) -> io::Result<Option<SaveGame>> {
+        let Some(bytes) = self.read()? else {
+            return Ok(None);
+        };
+        if !bytes.starts_with(save::MAGIC) {
+            return Ok(None);
+        }
+        SaveGame::decode(&bytes).map(Some).map_err(io::Error::other)
     }
 
     /// Whatever the file holds. Legacy Klondike-family checkpoints are converted

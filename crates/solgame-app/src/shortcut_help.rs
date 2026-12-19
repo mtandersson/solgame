@@ -19,6 +19,13 @@ impl Variant {
 
     pub const fn specific(self) -> &'static [(&'static str, &'static str)] {
         match self.checkpoint_profile() {
+            Some(Profile::FortyThieves) => &[
+                ("D", "Draw one card from the stock"),
+                (
+                    "Q",
+                    "Move the selected or focused card to a legal foundation",
+                ),
+            ],
             Some(Profile::Klondike(_)) => &[
                 ("D", "Draw or recycle the stock"),
                 FOUNDATION_SHORTCUT,

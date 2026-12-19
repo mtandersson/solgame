@@ -1,3 +1,6 @@
+use solgame_app::generic_board::GenericBoard;
+use solgame_app::generic_table::{GenericTable, Spot as GenericSpot};
+use solgame_core::engine::{Game as _, Outcome as GenericOutcome, ZoneRole};
 mod appearance;
 mod appearance_panel;
 mod art;
@@ -1343,6 +1346,103 @@ fn golf_deal_piles(layout: solgame_app::board::BoardLayout) -> (Rect, Rect) {
     )
 }
 
+fn generic_layout() -> solgame_app::board::BoardLayout {
+    solgame_app::board::BoardLayout::FORTY_THIEVES
+}
+
+fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, look: Appearance) {
+    shell(look, active.variant().title());
+    toolbar(
+        active.can_redo(),
+        &[
+            chrome::Tool::Games,
+            chrome::Tool::History,
+            chrome::Tool::Save,
+            chrome::Tool::Resume,
+            chrome::Tool::Help,
+            chrome::Tool::Look,
+            chrome::Tool::New,
+            chrome::Tool::Replay,
+            chrome::Tool::Undo,
+            chrome::Tool::Redo,
+        ],
+        confirm,
+        AutoIndicator::Off,
+        false,
+        None,
+    );
+    let b = GenericBoard::new(&active.game, generic_layout());
+    let mut stock = 0;
+    for z in active.game.view().zones {
+        let Some(slot) = b.slot(z.id) else { continue };
+        let role = active.game.spec().zones[z.id.index()].role;
+        let spots = b.card_rects(&active.game, z.id);
+        let start = if role == ZoneRole::Tableau {
+            0
+        } else {
+            z.cards.len().saturating_sub(1)
+        };
+        if z.cards.is_empty() {
+            empty(
+                slot,
+                Some(match role {
+                    ZoneRole::Foundation => "A",
+                    ZoneRole::Stock => "Stock",
+                    ZoneRole::Waste => "Waste",
+                    _ => "",
+                }),
+            );
+        }
+        if role == ZoneRole::Stock {
+            stock = z.cards.len();
+        }
+        for (i, (card, r)) in z.cards.iter().zip(&spots).enumerate().skip(start) {
+            if !card.face_up {
+                card_back_themed(*r, look.back);
+            } else if role == ZoneRole::Tableau && i + 1 < spots.len() {
+                face_band(
+                    Rect::new(r.x, r.y, r.w, spots[i + 1].y - r.y),
+                    card.card,
+                    look.face,
+                );
+            } else {
+                face_themed(*r, card.card, look.face);
+            }
+        }
+        for spot in [active.selected, keys.then_some(active.focus)]
+            .into_iter()
+            .flatten()
+            .filter(|s| s.zone == z.id)
+        {
+            let r = if role == ZoneRole::Tableau {
+                spots.get(spot.index).copied().unwrap_or(slot)
+            } else {
+                slot
+            };
+            frame(r, rgb(0xa6e7dc));
+        }
+    }
+    chrome::message(if confirm.is_some() {
+        "Repeat the command to confirm or Esc to cancel."
+    } else if active.game.outcome() == GenericOutcome::Won {
+        "You won!"
+    } else if active.game.outcome() == GenericOutcome::Stuck {
+        if look.show_stuck {
+            chrome::STUCK
+        } else {
+            ""
+        }
+    } else {
+        active.message
+    });
+    chrome::status(
+        active.variant().title(),
+        active.progress(),
+        ("Stock", stock),
+        look.show_timer,
+    );
+}
+
 fn render_golf(
     active: &GolfTable,
     keys: bool,
@@ -1816,6 +1916,7 @@ enum PreparedCheckpoint {
     Spider(SpiderTable),
     Pyramid(PyramidTable),
     Golf(GolfTable),
+    Generic(GenericTable),
 }
 
 impl PreparedCheckpoint {
@@ -1824,6 +1925,19 @@ impl PreparedCheckpoint {
         history: &std::io::Result<History>,
         unrecorded_win: bool,
     ) -> Result<Self, String> {
+        if let Some(save) = store.load_generic().map_err(|e| e.to_string())? {
+            if save.deal.game.as_str() != solgame_core::engine::forty_thieves::FORTY_THIEVES {
+                return Err(
+                    "This generic checkpoint game is not supported by the native app".into(),
+                );
+            }
+            if unrecorded_win {
+                return Err("A win could not be recorded this session".into());
+            }
+            return GenericTable::from_save(save, history.as_ref().map_err(ToString::to_string)?)
+                .map(Self::Generic)
+                .map_err(|e| e.to_string());
+        }
         let (checkpoint, restored) = store
             .load()
             .map_err(|e| e.to_string())?
@@ -1869,7 +1983,9 @@ impl PreparedCheckpoint {
         *spider = None;
         *pyramid = None;
         *golf = None;
+        table.shared = None;
         match self {
+            Self::Generic(active) => table.shared = Some(Box::new(active)),
             Self::Klondike(active) => *table = active,
             Self::FreeCell(active) => *free = Some(active),
             Self::Spider(active) => *spider = Some(active),
@@ -2123,7 +2239,10 @@ fn inherit_active_autoplay(
     // When another controller owns the board, the dormant Klondike
     // table must not retain an armed timer or an unfinished plan.
     klondike.stop_finish();
-    klondike.inherit_autoplay(choice, new_deal && free.is_none() && !other_game);
+    klondike.inherit_autoplay(
+        choice,
+        new_deal && free.is_none() && !other_game && klondike.shared.is_none(),
+    );
     if let Some(free) = free {
         free.inherit_autoplay(choice, new_deal);
     }
@@ -2146,9 +2265,112 @@ fn replace_catalog_deal(
         .or_else(|| pyramid.as_ref().map(|active| active.game().seed()))
         .or_else(|| spider.as_ref().map(|active| active.game.seed()))
         .or_else(|| free.as_ref().map(|active| active.game.seed()))
-        .unwrap_or_else(|| table.game.seed())
+        .unwrap_or_else(|| {
+            table
+                .shared
+                .as_ref()
+                .map_or_else(|| table.game.seed(), |active| active.game.seed())
+        })
         .wrapping_add(1);
     launch_deal(table, free, spider, pyramid, golf, profile, seed);
+}
+
+#[cfg(test)]
+#[test]
+fn unsupported_generic_checkpoint_does_not_replace_the_current_deal() -> std::io::Result<()> {
+    let path = std::env::temp_dir().join(format!("solgame-reject-generic-{}", std::process::id()));
+    let store = Store::new(path.join("checkpoint"));
+    let history = Ok(History::new(path.join("history")));
+    let mut other = GenericTable::new("klondike-draw1", 71)?;
+    other.draw();
+    let foreign = other.save()?;
+    store.save_generic(&foreign)?;
+    let mut table = Table::new(33);
+    let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+    launch_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        &mut golf,
+        CheckpointProfile::FortyThieves,
+        33,
+    );
+    let before = table.shared.as_ref().unwrap().save()?;
+    let result = PreparedCheckpoint::load(&store, &history, false);
+    assert!(matches!(result, Err(ref e) if e.contains("not supported")));
+    if let Ok(saved) = result {
+        saved.install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+    }
+    assert_eq!(table.shared.as_ref().unwrap().save()?, before);
+    assert_eq!(store.load_generic()?, Some(foreign));
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity(
+) -> std::io::Result<()> {
+    use solgame_app::history::{Attempt, Deal};
+    let root = std::env::temp_dir().join(format!("solgame-forty-launch-{}", std::process::id()));
+    let history = Ok(History::new(root.join("history")));
+    let store = Store::new(root.join("checkpoint"));
+    let mut legacy = Table::new(0);
+    let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+    replace_catalog_deal(
+        &mut legacy,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        &mut golf,
+        CatalogVariant::FortyThieves,
+    );
+    assert_eq!(legacy.shared.as_ref().unwrap().game.seed(), 1);
+    launch_deal(
+        &mut legacy,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        &mut golf,
+        CheckpointProfile::FortyThieves,
+        33,
+    );
+    let active = legacy.shared.as_mut().unwrap();
+    active.draw();
+    let save = active.save()?;
+    store.save_generic(&save)?;
+    let saved = PreparedCheckpoint::load(&store, &history, false).map_err(std::io::Error::other)?;
+    launch_deal(
+        &mut legacy,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        &mut golf,
+        CheckpointProfile::FreeCell,
+        8,
+    );
+    assert!(free.is_some());
+    assert!(legacy.shared.is_none());
+    saved.install(&mut legacy, &mut free, &mut spider, &mut pyramid, &mut golf);
+    assert!(free.is_none());
+    let active = legacy.shared.as_ref().unwrap();
+    assert_eq!(active.game.seed(), 33);
+    assert_eq!(active.game.move_count(), 1);
+    assert_eq!(active.save()?.attempt, save.attempt);
+    let deal = Deal {
+        variant: Variant::FortyThieves,
+        seed: 33,
+        shuffle_version: 1,
+    };
+    assert_eq!(
+        history_replay::replay_profile(deal),
+        Some(CheckpointProfile::FortyThieves)
+    );
+    let win = Attempt::start(deal).won(104);
+    let history = history?;
+    history.record(win)?;
+    assert_eq!(history.get(win.attempt)?, Some(win));
+    Ok(())
 }
 
 fn launch_deal(
@@ -2164,7 +2386,13 @@ fn launch_deal(
     *spider = None;
     *pyramid = None;
     *golf = None;
+    table.shared = None;
     match profile {
+        CheckpointProfile::FortyThieves => {
+            table.shared = Some(Box::new(
+                GenericTable::new("forty-thieves", seed).expect("registered Forty Thieves"),
+            ))
+        }
         CheckpointProfile::SpiderTwo => {
             *spider = Some(SpiderTable::with_profile(
                 seed,
@@ -2550,7 +2778,9 @@ async fn main() {
             || confirm.is_some()
             || pending_checkpoint.is_some()
             || switching;
-        let stuck = if let Some(active) = &golf {
+        let stuck = if let Some(active) = &table.shared {
+            (active.game.outcome() == GenericOutcome::Stuck).then(|| active.progress())
+        } else if let Some(active) = &golf {
             active.is_stuck().then(|| active.progress())
         } else if let Some(active) = &pyramid {
             active.is_stuck().then(|| active.progress())
@@ -2561,7 +2791,9 @@ async fn main() {
         } else {
             table.game.is_stuck().then(|| table.progress())
         };
-        if let Some(active) = &mut golf {
+        if let Some(active) = &mut table.shared {
+            active.set_clock_paused(pause || stuck.is_some());
+        } else if let Some(active) = &mut golf {
             active.set_clock_paused(pause || stuck.is_some());
         } else if let Some(active) = &mut pyramid {
             active.set_clock_paused(pause || stuck.is_some());
@@ -2580,7 +2812,9 @@ async fn main() {
                 }
             }
         }
-        let active_variant = if golf.is_some() {
+        let active_variant = if table.shared.is_some() {
+            CatalogVariant::FortyThieves
+        } else if golf.is_some() {
             CatalogVariant::Golf
         } else if pyramid.is_some() {
             CatalogVariant::Pyramid
@@ -2593,7 +2827,9 @@ async fn main() {
         };
         recent_games::observe_launch(&mut last_played, active_variant);
         // A deal replaced after at least one move, unwon, is recorded as abandoned.
-        let state = if let Some(active) = &golf {
+        let state = if let Some(active) = &table.shared {
+            Some(active.attempt_state())
+        } else if let Some(active) = &golf {
             Some(active.attempt_state())
         } else if let Some(active) = &pyramid {
             Some(active.attempt_state())
@@ -2905,7 +3141,10 @@ async fn main() {
             spider_down = None;
             panel = next_panel;
             next_auto = get_time() + 0.22;
-            let variant = if let Some(active) = &golf {
+            let variant = if let Some(active) = &table.shared {
+                render_generic(active, keys, confirm, look);
+                CatalogVariant::FortyThieves
+            } else if let Some(active) = &golf {
                 render_golf(active, keys, confirm, look, DealMotion::default());
                 CatalogVariant::Golf
             } else if let Some(active) = &pyramid {
@@ -2981,6 +3220,11 @@ async fn main() {
                         let store = checkpoint_store.as_ref().map_err(ToString::to_string)?;
                         match request {
                             CheckpointCommand::Save => {
+                                if let Some(active) = &table.shared {
+                                    return store
+                                        .save_generic(&active.save().map_err(|e| e.to_string())?)
+                                        .map_err(|e| e.to_string());
+                                }
                                 let checkpoint = if let Some(active) = &golf {
                                     active.checkpoint()
                                 } else if let Some(active) = &pyramid {
@@ -3031,7 +3275,9 @@ async fn main() {
                     });
                 }
             }
-            if let Some(active) = &golf {
+            if let Some(active) = &table.shared {
+                render_generic(active, keys, confirm, look);
+            } else if let Some(active) = &golf {
                 render_golf(active, keys, confirm, look, DealMotion::default());
             } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look, DealMotion::default());
@@ -3072,7 +3318,8 @@ async fn main() {
         }
         let catalog_key = shortcut(
             is_key_pressed(KeyCode::F10)
-                || ((pyramid.is_some() || golf.is_some()) && is_key_pressed(KeyCode::F9)),
+                || ((pyramid.is_some() || golf.is_some() || table.shared.is_some())
+                    && is_key_pressed(KeyCode::F9)),
             left_pressed,
             mouse,
             catalog::BUTTON,
@@ -3110,7 +3357,9 @@ async fn main() {
                     catalog = None;
                 }
             }
-            if let Some(active) = &golf {
+            if let Some(active) = &table.shared {
+                render_generic(active, keys, confirm, look);
+            } else if let Some(active) = &golf {
                 render_golf(active, keys, confirm, look, deal_motion);
             } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look, deal_motion);
@@ -3148,7 +3397,9 @@ async fn main() {
             down = None;
             free_down = None;
             spider_down = None;
-            if let Some(active) = &golf {
+            if let Some(active) = &table.shared {
+                render_generic(active, keys, confirm, look);
+            } else if let Some(active) = &golf {
                 render_golf(active, keys, confirm, look, DealMotion::default());
             } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look, DealMotion::default());
@@ -3219,7 +3470,12 @@ async fn main() {
                     .or_else(|| pyramid.as_ref().map(|t| t.game().seed()))
                     .or_else(|| spider.as_ref().map(|t| t.game.seed()))
                     .or_else(|| free.as_ref().map(|t| t.game.seed()))
-                    .unwrap_or_else(|| table.game.seed());
+                    .unwrap_or_else(|| {
+                        table
+                            .shared
+                            .as_ref()
+                            .map_or_else(|| table.game.seed(), |active| active.game.seed())
+                    });
                 if let Some(dialog) = &mut picker {
                     match dialog.input(mouse, left_pressed, appearance::confirm_abandon()) {
                         deal_picker::Outcome::Cancel => picker = None,
@@ -3353,7 +3609,9 @@ async fn main() {
                 history_summary = None;
                 history_selection = history_replay::Selection::default();
             }
-            if let Some(active) = &golf {
+            if let Some(active) = &table.shared {
+                render_generic(active, keys, confirm, look);
+            } else if let Some(active) = &golf {
                 render_golf(active, keys, confirm, look, deal_motion);
             } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look, deal_motion);
@@ -3394,6 +3652,115 @@ async fn main() {
                     &history_selection,
                     mouse,
                 );
+            }
+            present().await;
+            continue;
+        }
+        if let Some(active) = &mut table.shared {
+            use KeyCode::*;
+            for (index, key) in [F2, F3, F4].into_iter().enumerate() {
+                if is_key_pressed(key) {
+                    cycle_appearance(&mut look, index);
+                }
+            }
+            let pressed = is_key_pressed;
+            let undo = pressed(U)
+                || ((is_key_down(LeftControl) || is_key_down(RightControl)) && pressed(Z));
+            let action = if redo_pressed() {
+                Some(Action::Redo)
+            } else if undo {
+                Some(Action::Undo)
+            } else if pressed(R) {
+                Some(Action::Restart)
+            } else if pressed(N) {
+                Some(Action::New)
+            } else {
+                BTNS.iter()
+                    .find(|(action, _, x, w)| {
+                        left_pressed
+                            && (*action != Action::Redo || active.can_redo())
+                            && matches!(
+                                action,
+                                Action::Undo | Action::Redo | Action::Restart | Action::New
+                            )
+                            && button_rect(*x, *w).contains(mouse)
+                    })
+                    .map(|button| button.0)
+            };
+            if pressed(Escape) {
+                if confirm.take().is_none() {
+                    active.cancel();
+                }
+            } else if let Some(action) = action {
+                match action {
+                    Action::Undo => {
+                        active.undo();
+                        confirm = None;
+                    }
+                    Action::Redo => {
+                        active.redo();
+                        confirm = None;
+                    }
+                    _ if confirm == Some(action) || !appearance::confirm_abandon() => {
+                        let seed = active
+                            .game
+                            .seed()
+                            .wrapping_add(u64::from(action == Action::New));
+                        **active = GenericTable::new("forty-thieves", seed)
+                            .expect("registered Forty Thieves");
+                        confirm = None;
+                        history_save_failed = false;
+                    }
+                    _ => confirm = Some(action),
+                }
+            } else if confirm.is_none() {
+                if pressed(Left) || pressed(Right) || pressed(Tab) {
+                    active.change_pile(
+                        if pressed(Left)
+                            || (pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift)))
+                        {
+                            -1
+                        } else {
+                            1
+                        },
+                    );
+                    keys = true;
+                } else if pressed(Up) || pressed(Down) {
+                    active.change_depth(if pressed(Up) { -1 } else { 1 });
+                    keys = true;
+                } else if pressed(Enter) || pressed(Space) {
+                    active.activate(active.focus);
+                    keys = true;
+                } else if pressed(D) {
+                    active.draw();
+                    keys = true;
+                } else if pressed(Q) {
+                    active.quick_move();
+                    keys = true;
+                } else if left_pressed {
+                    if let Some(hit) =
+                        GenericBoard::new(&active.game, generic_layout()).hit(&active.game, mouse)
+                    {
+                        active.activate(GenericSpot {
+                            zone: hit.zone,
+                            index: hit.index,
+                        });
+                        keys = false;
+                    }
+                }
+            }
+            if let Some(win) = active.observe_win() {
+                history_save_failed = !save_win(&history, win);
+                unrecorded_win |= history_save_failed;
+            }
+            render_generic(active, keys, confirm, look);
+            if history_save_failed {
+                checkpoint_message(
+                    "You won! Could not save local history. Your deal is unchanged.",
+                );
+            }
+            if let Some(status) = checkpoint_status {
+                checkpoint_message(status);
             }
             present().await;
             continue;

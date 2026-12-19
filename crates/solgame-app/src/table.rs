@@ -80,6 +80,7 @@ impl Spot {
 
 pub struct Table {
     pub game: Game,
+    pub shared: Option<Box<crate::generic_table::GenericTable>>,
     attempt: Attempt,
     timeline: Vec<SavedAction>,
     observed_win: bool,
@@ -169,6 +170,7 @@ impl Table {
             Spot::Column(0, 0)
         };
         Self {
+            shared: None,
             game,
             attempt: Attempt::start(deal),
             timeline: Vec::new(),

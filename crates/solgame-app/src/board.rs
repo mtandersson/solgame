@@ -8,6 +8,7 @@ pub enum Zone {
     Waste,
     Cell(usize),
     Foundation(Suit),
+    FoundationPile(usize),
     Column(usize),
 }
 
@@ -144,6 +145,22 @@ impl BoardLayout {
         top_zones: &[Zone::Stock],
         top_strip: None,
         compact_hidden_first: false,
+    };
+
+    pub const FORTY_THIEVES: Self = Self {
+        top_zones: &[
+            Zone::Stock,
+            Zone::Waste,
+            Zone::FoundationPile(0),
+            Zone::FoundationPile(1),
+            Zone::FoundationPile(2),
+            Zone::FoundationPile(3),
+            Zone::FoundationPile(4),
+            Zone::FoundationPile(5),
+            Zone::FoundationPile(6),
+            Zone::FoundationPile(7),
+        ],
+        ..Self::SPIDER
     };
 
     pub const SPIDERETTE: Self = Self {

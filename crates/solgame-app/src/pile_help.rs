@@ -34,7 +34,7 @@ impl PileHelp {
 
 pub enum Board<'a> {
     Klondike(&'a Game),
-    FreeCell(&'a freecell::Game),
+    FreeCell(&'a solgame_app::freecell_game::FreecellGame),
 }
 
 impl Board<'_> {
@@ -245,7 +245,7 @@ fn klondike(game: &Game, zone: Zone) -> Option<Guidance> {
     })
 }
 
-fn freecell(game: &freecell::Game, zone: Zone) -> Option<Guidance> {
+fn freecell(game: &solgame_app::freecell_game::FreecellGame, zone: Zone) -> Option<Guidance> {
     if game.profile() != freecell::Profile::Classic {
         return None;
     }
@@ -355,7 +355,7 @@ mod tests {
 
     #[test]
     fn freecell_public_counts_and_utf8_narrow_fit() {
-        let game = freecell::Game::new(42);
+        let game = solgame_app::freecell_game::FreecellGame::new(42);
         let before = game.clone();
         let help = PileHelp { enabled: true };
         let info = help

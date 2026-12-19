@@ -179,7 +179,7 @@ mod tests {
     #[test]
     fn freecell_zones_land_on_the_legacy_rectangles() {
         let layout = BoardLayout::FREECELL;
-        let legacy = solgame_core::freecell::Game::new(7);
+        let legacy = crate::freecell_game::FreecellGame::new(7);
         let game = generic("freecell", 7);
         let board = GenericBoard::new(&game, layout);
         let spec = game.spec();

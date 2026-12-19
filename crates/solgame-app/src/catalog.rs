@@ -1904,11 +1904,12 @@ mod tests {
             free_command, free_held, launch_deal, replace_catalog_deal, Action, FreeSpot,
             PreparedCheckpoint, Table, Zone,
         };
+        use solgame_app::freecell_game::FreecellGame as Game;
         use solgame_app::{
             history::{Attempt, Deal},
             resume::{Profile, Store},
         };
-        use solgame_core::freecell::{Game, Profile as RulesProfile};
+        use solgame_core::freecell::Profile as RulesProfile;
 
         let mut picker = Catalog::new(Variant::FreeCell);
         picker.recent_only = false;
@@ -2035,11 +2036,12 @@ mod tests {
             free_held, free_hit, freecell_cell_rank, launch_deal, replace_catalog_deal, DealMotion,
             FreeSpot, PreparedCheckpoint, Table, Zone,
         };
+        use solgame_app::freecell_game::FreecellGame as Game;
         use solgame_app::{
             history::{Attempt, Deal},
             resume::{Profile, Store},
         };
-        use solgame_core::freecell::{Game, Profile as RulesProfile};
+        use solgame_core::freecell::Profile as RulesProfile;
 
         let mut picker = Catalog::new(Variant::FreeCell);
         picker.recent_only = false;
@@ -2207,14 +2209,12 @@ mod tests {
             FreeSpot, PreparedCheckpoint, Table, Zone,
         };
         use macroquad::prelude::Vec2;
+        use solgame_app::freecell_game::FreecellGame as Game;
         use solgame_app::{
             history::{History, Variant as NativeVariant},
             resume::{Profile, Store},
         };
-        use solgame_core::{
-            freecell::{Game, Profile as RulesProfile},
-            Suit,
-        };
+        use solgame_core::{freecell::Profile as RulesProfile, Suit};
 
         let mut picker = Catalog::new(Variant::FreeCell);
         picker.recent_only = false;

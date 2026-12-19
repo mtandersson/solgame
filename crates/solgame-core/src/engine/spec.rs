@@ -321,7 +321,8 @@ pub struct GameSpec {
     pub pair: Option<PairRule>,
     /// Fill emptied zones automatically from a reserve.
     pub refill: Option<RefillRule>,
-    /// Turn a face-down card face up when a move exposes it.
+    /// Turn a face-down card face up when a move exposes it, including covered zones
+    /// (`blocked_by`) whose covering zones have just emptied.
     pub flip_exposed: bool,
     pub win: WinRule,
 }

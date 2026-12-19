@@ -1,5 +1,30 @@
 //! FreeCell rules. Moves are atomic, and foundations never return cards.
-use crate::{Card, DealRng, Rank, Suit};
+use crate::{
+    engine::{ColourRule, Link, RankStep, SuitRule},
+    Card, DealRng, Rank, Suit,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Profile {
+    Classic,
+    Bakers,
+}
+
+impl Profile {
+    pub(crate) const fn tableau_link(self) -> Link {
+        Link {
+            rank: RankStep::Descending,
+            colour: match self {
+                Self::Classic => ColourRule::Alternating,
+                Self::Bakers => ColourRule::Any,
+            },
+            suit: match self {
+                Self::Classic => SuitRule::Any,
+                Self::Bakers => SuitRule::Same,
+            },
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pile {
@@ -28,22 +53,19 @@ struct Board {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Game {
     seed: u64,
+    profile: Profile,
     board: Board,
     history: Vec<Board>,
-}
-
-fn is_red(card: Card) -> bool {
-    matches!(card.suit, Suit::Hearts | Suit::Diamonds)
-}
-
-fn builds_on(above: Card, below: Card) -> bool {
-    below.rank.value() == above.rank.value() + 1 && is_red(above) != is_red(below)
 }
 
 impl Game {
     pub const SHUFFLE_VERSION: u8 = 1;
 
     pub fn new(seed: u64) -> Self {
+        Self::with_profile(seed, Profile::Classic)
+    }
+
+    pub fn with_profile(seed: u64, profile: Profile) -> Self {
         let mut deck: Vec<_> = Suit::ALL
             .into_iter()
             .flat_map(|suit| Rank::ALL.map(|rank| Card { suit, rank }))
@@ -58,6 +80,7 @@ impl Game {
         }
         Self {
             seed,
+            profile,
             board,
             history: Vec::new(),
         }
@@ -66,6 +89,17 @@ impl Game {
     pub const fn seed(&self) -> u64 {
         self.seed
     }
+    pub const fn profile(&self) -> Profile {
+        self.profile
+    }
+
+    pub fn is_ordered_run(&self, cards: &[Card]) -> bool {
+        !cards.is_empty()
+            && cards
+                .windows(2)
+                .all(|pair| self.profile.tableau_link().holds(pair[1], pair[0]))
+    }
+
     pub fn columns(&self) -> &[Vec<Card>; 8] {
         &self.board.columns
     }
@@ -116,8 +150,10 @@ impl Game {
         match mv.to {
             Pile::Column(column) => self.columns().get(column).is_some_and(|dest| {
                 mv.count <= self.sequence_capacity(column).expect("known column")
-                    && cards.windows(2).all(|pair| builds_on(pair[1], pair[0]))
-                    && dest.last().is_none_or(|&top| builds_on(bottom, top))
+                    && self.is_ordered_run(cards)
+                    && dest
+                        .last()
+                        .is_none_or(|&top| self.profile.tableau_link().holds(bottom, top))
             }),
             Pile::Cell(cell) => {
                 mv.count == 1 && self.cells().get(cell).is_some_and(Option::is_none)
@@ -145,7 +181,7 @@ impl Game {
         self.can_apply(mv).then_some(mv)
     }
 
-    /// Take only a legal foundation move whose opposite-color lower ranks are
+    /// Take only a legal foundation move whose possible tableau children are
     /// already home. Consider exposed column ends and occupied cells only.
     pub fn safe_foundation_move(&self) -> Option<Move> {
         (0..self.cells().len())
@@ -156,6 +192,11 @@ impl Game {
                 let Pile::Foundation(suit) = mv.to else {
                     return false;
                 };
+                // In Baker's, only the previous rank of this suit can use the card as
+                // a tableau parent, and a legal foundation move proves it is home.
+                if self.profile == Profile::Bakers {
+                    return true;
+                }
                 let needed = self.foundation(suit).len();
                 Suit::ALL
                     .into_iter()
@@ -211,9 +252,26 @@ mod tests {
     fn blank() -> Game {
         Game {
             seed: 0,
+            profile: Profile::Classic,
             board: Board::default(),
             history: Vec::new(),
         }
+    }
+
+    #[test]
+    fn bakers_autoplay_uses_only_the_lower_rank_in_the_same_suit() {
+        let mut game = blank();
+        game.board.foundations[Clubs as usize].push(card(Clubs, Ace));
+        game.board.columns[0].push(card(Clubs, Two));
+        let home = mv(Column(0), Foundation(Clubs), 1);
+        assert_eq!(game.foundation_move(Column(0)), Some(home));
+        assert_eq!(game.safe_foundation_move(), None);
+        game.profile = Profile::Bakers;
+        assert_eq!(game.safe_foundation_move(), Some(home));
+        assert!(game.apply(home).is_ok());
+        assert_eq!(game.foundation(Clubs), [card(Clubs, Ace), card(Clubs, Two)]);
+        assert!(game.undo());
+        assert_eq!(game.safe_foundation_move(), Some(home));
     }
 
     #[test]

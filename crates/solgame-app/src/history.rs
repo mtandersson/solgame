@@ -66,10 +66,11 @@ pub enum Variant {
     Easthaven,
     Yukon,
     Russian,
+    Bakers,
 }
 
 impl Variant {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
@@ -83,6 +84,7 @@ impl Variant {
         Self::Easthaven,
         Self::Yukon,
         Self::Russian,
+        Self::Bakers,
     ];
 
     pub const fn title(self) -> &'static str {
@@ -98,6 +100,7 @@ impl Variant {
             Self::Easthaven => "Easthaven",
             Self::Yukon => "Yukon",
             Self::Russian => "Russian Solitaire",
+            Self::Bakers => "Baker’s Game",
             Self::PyramidSinglePass => "Pyramid",
             Self::GolfNonWrapping => "Golf",
         }
@@ -451,6 +454,7 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::Easthaven => "easthaven",
         Variant::Yukon => "yukon",
         Variant::Russian => "russian",
+        Variant::Bakers => "bakers",
         Variant::PyramidSinglePass => "pyramid-1",
         Variant::GolfNonWrapping => "golf-1",
     };
@@ -490,6 +494,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("easthaven") => Variant::Easthaven,
         Some("yukon") => Variant::Yukon,
         Some("russian") => Variant::Russian,
+        Some("bakers") => Variant::Bakers,
         Some("pyramid-1") => Variant::PyramidSinglePass,
         Some("golf-1") => Variant::GolfNonWrapping,
         _ => return Err(bad_record()),

@@ -69,6 +69,7 @@ const START: Rect = Rect::new(514., 553., 250., 42.);
 const BACK: Rect = Rect::new(236., 553., 153., 42.);
 
 const RULES_BUTTON: Rect = Rect::new(397., 553., 109., 42.);
+const VISIBLE_ROWS: usize = 13;
 const RULES_CLOSE: Rect = Rect::new(622., 482., 172., 41.);
 
 fn row(index: usize) -> Rect {
@@ -124,6 +125,7 @@ pub struct Catalog {
     armed: bool,
     preview: Option<Variant>,
     matches: Vec<usize>,
+    first_visible: usize,
     query: String,
     favorites: [bool; VARIANTS.len()],
     favorites_only: bool,
@@ -138,12 +140,13 @@ impl Catalog {
     pub fn new(current: Variant) -> Self {
         let result = user_config("favorites.conf")
             .map_or(Ok([false; VARIANTS.len()]), |path| read_favorites(&path));
-        Self {
+        let mut catalog = Self {
             current,
             selected: VARIANTS.iter().position(|v| *v == current).unwrap_or(0),
             armed: false,
             preview: None,
             matches: (0..VARIANTS.len()).collect(),
+            first_visible: 0,
             query: String::new(),
             favorites: result.unwrap_or_default(),
             favorites_only: false,
@@ -152,17 +155,82 @@ impl Catalog {
             search_focused: true,
             save_failed: false,
             surprise: None,
+        };
+        catalog.follow_selection();
+        catalog
+    }
+
+    fn visible(&self) -> impl Iterator<Item = (usize, &usize)> {
+        self.matches
+            .iter()
+            .skip(self.first_visible)
+            .take(VISIBLE_ROWS)
+            .enumerate()
+    }
+
+    fn row_under_pointer(&self, mouse: Vec2) -> Option<(usize, usize)> {
+        self.visible()
+            .find_map(|(visible, &index)| row(visible).contains(mouse).then_some((visible, index)))
+    }
+
+    fn follow_selection(&mut self) {
+        self.first_visible = self
+            .first_visible
+            .min(self.matches.len().saturating_sub(VISIBLE_ROWS));
+        if let Some(selected) = self
+            .matches
+            .iter()
+            .position(|&index| index == self.selected)
+        {
+            if selected < self.first_visible {
+                self.first_visible = selected;
+            } else if selected >= self.first_visible + VISIBLE_ROWS {
+                self.first_visible = selected + 1 - VISIBLE_ROWS;
+            }
         }
+    }
+
+    fn scroll(&mut self, mouse: Vec2, wheel_y: f32) -> bool {
+        let board = Rect::new(
+            row(0).x,
+            row(0).y,
+            row(0).w,
+            row(VISIBLE_ROWS - 1).bottom() - row(0).y,
+        );
+        if self.matches.len() <= VISIBLE_ROWS
+            || !board.contains(mouse)
+            || !wheel_y.is_finite()
+            || wheel_y == 0.
+        {
+            return false;
+        }
+        let Some(selected) = self
+            .matches
+            .iter()
+            .position(|&index| index == self.selected)
+        else {
+            return false;
+        };
+        let last = self.matches.len() - VISIBLE_ROWS;
+        self.first_visible = if wheel_y < 0. {
+            (self.first_visible + 1).min(last)
+        } else {
+            self.first_visible.saturating_sub(1)
+        };
+        let selected = selected.clamp(self.first_visible, self.first_visible + VISIBLE_ROWS - 1);
+        self.select(self.matches[selected]);
+        true
     }
 
     fn select(&mut self, index: usize) {
         self.selected = index;
+        self.follow_selection();
         self.armed = false;
         self.surprise = None;
     }
 
     fn rebuild(&mut self) {
-        let query = self.query.to_ascii_lowercase();
+        let query = self.query.to_ascii_lowercase().replace(['’', '\''], "");
         let order = if self.recent_only {
             &self.recent[..]
         } else {
@@ -172,16 +240,19 @@ impl Catalog {
             .iter()
             .filter_map(|variant| {
                 let index = VARIANTS.iter().position(|v| v == variant)?;
+                let title = variant
+                    .title()
+                    .to_ascii_lowercase()
+                    .replace(['’', '\''], "");
                 ((!self.favorites_only || self.favorites[index])
-                    && query
-                        .split_whitespace()
-                        .all(|word| variant.title().to_ascii_lowercase().contains(word)))
+                    && query.split_whitespace().all(|word| title.contains(word)))
                 .then_some(index)
             })
             .collect();
         if !self.matches.contains(&self.selected) {
             self.selected = self.matches.first().copied().unwrap_or(0);
         }
+        self.follow_selection();
         self.armed = false;
         self.surprise = None;
     }
@@ -334,12 +405,7 @@ impl Catalog {
                 self.surprise = None;
                 return CatalogAction::KeepOpen;
             }
-            if let Some((visible, &index)) = self
-                .matches
-                .iter()
-                .enumerate()
-                .find(|(visible, _)| row(*visible).contains(mouse))
-            {
+            if let Some((visible, index)) = self.row_under_pointer(mouse) {
                 let r = row(visible);
                 if favorite_button(r).contains(mouse) {
                     self.toggle_favorite(index);
@@ -348,6 +414,9 @@ impl Catalog {
                 }
                 return CatalogAction::KeepOpen;
             }
+        }
+        if self.scroll(mouse, mouse_wheel().1) {
+            return CatalogAction::KeepOpen;
         }
         if is_key_pressed(F3) {
             self.search_focused = true;
@@ -477,7 +546,7 @@ impl Catalog {
                 rgb(0xfff9e9),
             );
         }
-        for (visible, &index) in self.matches.iter().enumerate() {
+        for (visible, &index) in self.visible() {
             let variant = VARIANTS[index];
             let r = row(visible);
             plate(
@@ -574,6 +643,20 @@ impl Catalog {
             15.,
             rgb(0xc3d4c2),
         );
+        if self.matches.len() > VISIBLE_ROWS {
+            words(
+                &format!(
+                    "{}–{} / {} · wheel to scroll",
+                    self.first_visible + 1,
+                    self.first_visible + VISIBLE_ROWS,
+                    self.matches.len()
+                ),
+                559.,
+                641.,
+                14.,
+                rgb(0xc3d4c2),
+            );
+        }
         if let Some(variant) = self.preview {
             draw_rectangle(0., 0., 1000., 685., Color::new(0.03, 0.06, 0.05, 0.85));
             plate(Rect::new(178., 143., 644., 407.), 14., rgb(0x15382f));
@@ -663,15 +746,57 @@ mod tests {
     }
 
     #[test]
-    fn all_variant_rows_fit_before_catalog_controls() {
-        for index in 0..VARIANTS.len() {
+    fn visible_variant_rows_fit_before_catalog_controls() {
+        for index in 0..VISIBLE_ROWS {
             let item = row(index);
             assert!(item.bottom() < START.y);
             assert!(item.bottom() < RULES_BUTTON.y);
-            if index + 1 < VARIANTS.len() {
+            if index + 1 < VISIBLE_ROWS {
                 assert!(!item.overlaps(&row(index + 1)));
             }
         }
+    }
+
+    #[test]
+    fn catalog_scroll_hit_window_follows_selection_and_clamps_after_filtering() {
+        let mut catalog = Catalog::new(Variant::DrawOne);
+        let last = VARIANTS.len() - 1;
+        let bottom = row(VISIBLE_ROWS - 1);
+        let hit = vec2(bottom.x + 5., bottom.y + 5.);
+        assert_eq!(
+            catalog.row_under_pointer(hit),
+            Some((VISIBLE_ROWS - 1, VISIBLE_ROWS - 1))
+        );
+        assert!(!catalog.scroll(vec2(0., 0.), -1.));
+        for _ in 0..VARIANTS.len() {
+            assert!(catalog.scroll(hit, -1.));
+        }
+        assert_eq!(catalog.first_visible, VARIANTS.len() - VISIBLE_ROWS);
+        assert_eq!(
+            catalog.row_under_pointer(hit),
+            Some((VISIBLE_ROWS - 1, last))
+        );
+        let (_, selected) = catalog.row_under_pointer(hit).unwrap();
+        catalog.select(selected);
+        catalog.step(true);
+        assert_eq!(catalog.first_visible, 0);
+        assert_eq!(catalog.selected, 0);
+        catalog.step(false);
+        assert_eq!(
+            catalog.row_under_pointer(hit),
+            Some((VISIBLE_ROWS - 1, last))
+        );
+        catalog.query = "Baker's".into();
+        catalog.rebuild();
+        assert_eq!(catalog.matches, [last]);
+        assert_eq!(catalog.first_visible, 0);
+        assert!(catalog.row_under_pointer(hit).is_none());
+        assert!(!catalog.scroll(hit, 1.));
+        let top = row(0);
+        assert_eq!(
+            catalog.row_under_pointer(vec2(top.x + 5., top.y + 5.)),
+            Some((0, last))
+        );
     }
 
     #[test]
@@ -719,6 +844,7 @@ mod tests {
             "The last row has three cards",
             "no stock or waste",
             "same suit",
+            "spare columns",
         ]) {
             let rules = variant.metadata().rules;
             assert!(!rules.objective.is_empty());
@@ -872,6 +998,9 @@ mod tests {
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::Russian));
+        catalog.step(true);
+        assert!(catalog.start().is_none());
+        assert_eq!(catalog.start(), Some(Variant::Bakers));
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::DrawOne));
@@ -1691,6 +1820,137 @@ mod tests {
             );
             assert_eq!(table.game, solgame_core::Game::russian(8));
             assert_ne!(table.checkpoint()?.attempt, checkpoint.attempt);
+            Ok(())
+        })();
+        result.and(std::fs::remove_dir_all(dir))
+    }
+    #[test]
+    fn bakers_catalog_render_save_replay_and_new_preserve_the_freecell_profile() -> io::Result<()> {
+        use crate::{
+            free_command, free_held, launch_deal, replace_catalog_deal, Action, FreeSpot,
+            PreparedCheckpoint, Table, Zone,
+        };
+        use solgame_app::{
+            history::{Attempt, Deal},
+            resume::{Profile, Store},
+        };
+        use solgame_core::freecell::{Game, Profile as RulesProfile};
+
+        let mut picker = Catalog::new(Variant::FreeCell);
+        picker.recent_only = false;
+        picker.favorites_only = false;
+        picker.query = "Bakers".into();
+        picker.rebuild();
+        assert_eq!(picker.matches.len(), 1);
+        assert!(picker.preview_input(true, false));
+        assert_eq!(picker.preview, Some(Variant::Bakers));
+        picker.preview_input(false, true);
+        assert!(picker.start().is_none());
+        let chosen = picker.start().unwrap();
+
+        let mut table = Table::new(0);
+        let mut free = None;
+        let mut spider = None;
+        let mut pyramid = None;
+        let mut golf = None;
+        replace_catalog_deal(
+            &mut table,
+            &mut free,
+            &mut spider,
+            &mut pyramid,
+            &mut golf,
+            chosen,
+        );
+        let active = free.as_mut().unwrap();
+        assert_eq!(active.game, Game::with_profile(1, RulesProfile::Bakers));
+        let spot = |column, index| FreeSpot(Zone::Column(column), index);
+        assert!(free_held(active, spot(1, 5), Vec2::ZERO).is_some());
+        // Ordinary FreeCell can move the 8♥ onto 9♣; Baker's refuses it.
+        active.activate(spot(0, 6));
+        active.activate(spot(2, 6));
+        assert_eq!(active.checkpoint()?.actions.len(), 0);
+        active.cancel();
+        active.activate(spot(1, 5));
+        active.activate(spot(4, 5));
+        assert_eq!(active.game.columns()[4].len(), 8);
+
+        let board = active.game.clone();
+        let checkpoint = active.checkpoint()?;
+        assert_eq!(checkpoint.profile, Profile::Bakers);
+        let mut wrong_profile = checkpoint.clone();
+        wrong_profile.profile = Profile::FreeCell;
+        assert!(wrong_profile.replay().is_err());
+        let dir =
+            std::env::temp_dir().join(format!("solgame-bakers-route-{:?}", checkpoint.attempt));
+        let store = Store::new(dir.join("checkpoint"));
+        let history = Ok(History::new(dir.join("history")));
+        let result = (|| {
+            store.save(&checkpoint)?;
+            launch_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                Profile::FreeCell,
+                1,
+            );
+            assert_eq!(free.as_ref().unwrap().game, Game::new(1));
+            PreparedCheckpoint::load(&store, &history, false)
+                .unwrap()
+                .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+            let restored = free.as_mut().unwrap();
+            assert_eq!(restored.game, board);
+            assert_eq!(restored.checkpoint()?.attempt, checkpoint.attempt);
+            restored.undo();
+            assert_eq!(restored.game, Game::with_profile(1, RulesProfile::Bakers));
+
+            let history_ref = history.as_ref().unwrap();
+            let seeded_record = Attempt::resume_unwon(
+                checkpoint.attempt,
+                Deal {
+                    variant: NativeVariant::Bakers,
+                    shuffle_version: checkpoint.shuffle_version,
+                    seed: checkpoint.seed,
+                },
+                5000,
+            )
+            .won(82);
+            assert!(history_ref.record(seeded_record)?);
+            assert_eq!(
+                history_ref
+                    .summary()?
+                    .for_variant(NativeVariant::Bakers)
+                    .wins,
+                1
+            );
+            assert_eq!(
+                history_ref
+                    .summary()?
+                    .for_variant(NativeVariant::FreeCell)
+                    .wins,
+                0
+            );
+            let wins = history_ref.recent()?;
+            let mut replay = crate::history_replay::Selection::default();
+            assert!(replay.request(&wins).is_none());
+            let (profile, seed) = replay.request(&wins).unwrap();
+            launch_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                profile,
+                seed,
+            );
+            let active = free.as_mut().unwrap();
+            assert_eq!(active.game, Game::with_profile(1, RulesProfile::Bakers));
+            assert_ne!(active.checkpoint()?.attempt, checkpoint.attempt);
+            let mut confirm = None;
+            assert!(!free_command(active, Action::New, &mut confirm));
+            assert!(free_command(active, Action::New, &mut confirm));
+            assert_eq!(active.game, Game::with_profile(2, RulesProfile::Bakers));
             Ok(())
         })();
         result.and(std::fs::remove_dir_all(dir))

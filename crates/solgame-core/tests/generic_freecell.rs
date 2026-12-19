@@ -3,9 +3,10 @@
 //! capacity formula), same boards and undo. Cell-to-cell moves are the one
 //! deliberate difference and are excluded from candidates.
 use solgame_core::engine::{
-    freecell::freecell, Action, Game as _, Outcome, RuleGame, ZoneId, ZoneRole,
+    freecell::{bakers, freecell, BAKERS},
+    Action, Game as _, Outcome, RuleGame, ZoneId, ZoneRole,
 };
-use solgame_core::freecell::{Game, Move, Pile};
+use solgame_core::freecell::{Game, Move, Pile, Profile};
 use solgame_core::Suit;
 
 fn zone(g: &RuleGame, p: Pile) -> ZoneId {
@@ -168,4 +169,213 @@ fn illegal_actions_change_nothing() {
         assert!(g.apply(bad).is_err());
         assert_eq!(g, before);
     }
+}
+
+#[test]
+fn bakers_changes_destination_and_sequence_but_preserves_seed_layout_capacity_and_undo() {
+    let seed = 1;
+    let mut generic = RuleGame::new(bakers(), seed).unwrap();
+    let mut native = Game::with_profile(seed, Profile::Bakers);
+    let ordinary = Game::new(seed);
+    assert_eq!(generic.spec().id.as_str(), BAKERS);
+    assert_eq!(native.columns(), ordinary.columns());
+    assert_same_board(&generic, &native);
+    let initial = (native.clone(), generic.clone());
+    let fixture = include_str!("fixtures/bakers-seed-1.instances")
+        .lines()
+        .map(|line| {
+            line.split_whitespace()
+                .map(|word| word.parse::<usize>().unwrap())
+                .collect::<Vec<_>>()
+        });
+    let tab = generic.spec().zones_of(ZoneRole::Tableau);
+    for (column, pinned) in tab.into_iter().zip(fixture) {
+        assert!(generic
+            .zone(column)
+            .iter()
+            .map(|card| card.instance.0)
+            .eq(pinned));
+    }
+    let mv = |from, to, count| Move {
+        from: Pile::Column(from),
+        to: Pile::Column(to),
+        count,
+    };
+    // 7♦ on 8♦ fits only Baker's; 8♥ on 9♣ fits only classic.
+    for (action, legal) in [
+        (mv(3, 7, 1), true),
+        (mv(0, 2, 1), false),
+        (mv(1, 4, 2), true),
+    ] {
+        assert_eq!(native.can_apply(action), legal);
+        assert_eq!(generic.can_apply(to_action(&generic, action)), legal);
+        assert_eq!(ordinary.can_apply(action), !legal);
+    }
+    // A two-card same-suit sequence fits within the existing spare-space formula.
+    assert_eq!(native.sequence_capacity(4), Some(5));
+    for action in [
+        mv(1, 4, 2),
+        Move {
+            from: Pile::Column(0),
+            to: Pile::Cell(0),
+            count: 1,
+        },
+        mv(3, 7, 1),
+    ] {
+        for candidate in candidates(&native) {
+            assert_eq!(
+                native.can_apply(candidate),
+                generic.can_apply(to_action(&generic, candidate))
+            );
+        }
+        generic.apply(to_action(&generic, action)).unwrap();
+        native.apply(action).unwrap();
+        assert_same_board(&generic, &native);
+    }
+    while native.undo() {
+        assert!(generic.undo());
+        assert_same_board(&generic, &native);
+    }
+    assert_eq!((native, generic), initial);
+}
+
+#[derive(Hash, PartialEq, Eq)]
+struct BakerPosition {
+    columns: [Vec<u8>; 8],
+    cells: [Option<u8>; 4],
+    homes: [usize; 4],
+}
+
+impl From<&Game> for BakerPosition {
+    fn from(g: &Game) -> Self {
+        let index = |card: solgame_core::Card| card.suit as u8 * 13 + card.rank.value();
+        // Equivalent choices of column/cell slots are the same search state.
+        let mut columns = g
+            .columns()
+            .each_ref()
+            .map(|cards| cards.iter().copied().map(index).collect());
+        let mut cells = g.cells().map(|card| card.map(index));
+        columns.sort();
+        cells.sort();
+        Self {
+            columns,
+            cells,
+            homes: Suit::ALL.map(|suit| g.foundation(suit).len()),
+        }
+    }
+}
+
+fn bounded_bakers_search(
+    game: &mut Game,
+    remaining: &mut usize,
+    seen: &mut std::collections::HashSet<BakerPosition>,
+    path: &mut Vec<Move>,
+) -> bool {
+    if game.is_won() {
+        return true;
+    }
+    if *remaining == 0 || path.len() == 135 || !seen.insert(BakerPosition::from(&*game)) {
+        return false;
+    }
+    *remaining -= 1;
+    let slot_code = |p| match p {
+        Pile::Column(i) => i,
+        Pile::Cell(i) => 8 + i,
+        Pile::Foundation(s) => 12 + s as usize,
+    };
+    let sources = (0..8).map(Pile::Column).chain((0..4).map(Pile::Cell));
+    let safe_home = sources.filter_map(|from| game.foundation_move(from)).next();
+    let mut ranked = Vec::new();
+    if let Some(action) = safe_home {
+        // Legal Baker's foundation moves cannot remove a needed same-suit parent.
+        ranked.push((0, action));
+    } else {
+        let empty_column = game.columns().iter().position(Vec::is_empty);
+        let empty_cell = game.cells().iter().position(Option::is_none);
+        for action in candidates(game) {
+            let from_empties = match action.from {
+                Pile::Column(i) => game.columns()[i].len() == action.count,
+                Pile::Cell(_) => true,
+                Pile::Foundation(_) => unreachable!(),
+            };
+            let score = match action.to {
+                Pile::Column(i) => {
+                    let occupied = !game.columns()[i].is_empty();
+                    if !occupied
+                        && (Some(i) != empty_column
+                            || (from_empties && matches!(action.from, Pile::Column(_))))
+                    {
+                        continue;
+                    }
+                    12 * i32::from(from_empties) + 5 * i32::from(occupied) + action.count as i32
+                }
+                Pile::Cell(i) if Some(i) == empty_cell => {
+                    if from_empties {
+                        0
+                    } else {
+                        -5
+                    }
+                }
+                _ => continue,
+            };
+            if game.can_apply(action) {
+                ranked.push((score, action));
+            }
+        }
+        ranked.sort_by_key(|&(score, a)| (-score, slot_code(a.from), slot_code(a.to), a.count));
+    }
+
+    for (_, action) in ranked {
+        game.apply(action).unwrap();
+        path.push(action);
+        let solved = bounded_bakers_search(game, remaining, seen, path);
+        assert!(game.undo());
+        if solved {
+            return true;
+        }
+        path.pop();
+        if *remaining == 0 {
+            return false;
+        }
+    }
+    false
+}
+
+#[test]
+fn bounded_bakers_solver_finds_and_replays_a_pinned_seed_without_promising_every_deal() {
+    let seed = 4;
+    let mut native = Game::with_profile(seed, Profile::Bakers);
+    let initial = native.clone();
+    let mut budget = 2_500;
+    let mut found = Vec::new();
+    assert!(bounded_bakers_search(
+        &mut native,
+        &mut budget,
+        &mut Default::default(),
+        &mut found
+    ));
+    assert_eq!(native, initial);
+    assert!(!found.is_empty());
+    assert!(budget < 2_500);
+    let mut generic = RuleGame::new(bakers(), seed).unwrap();
+    let start = generic.clone();
+    for action in found {
+        generic.apply(to_action(&generic, action)).unwrap();
+        native.apply(action).unwrap();
+        assert_same_board(&generic, &native);
+    }
+    assert!(native.is_won());
+    assert_eq!(generic.outcome(), Outcome::Won);
+    assert_eq!(
+        Suit::ALL
+            .into_iter()
+            .map(|suit| native.foundation(suit).len())
+            .sum::<usize>(),
+        52
+    );
+    while native.undo() {
+        assert!(generic.undo());
+    }
+    assert_eq!(native, initial);
+    assert_eq!(generic, start);
 }

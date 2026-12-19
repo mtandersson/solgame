@@ -105,7 +105,9 @@ card of the same suit. It has separate saves and records from Yukon.
 In **FreeCell**, **Q** sends the selected or focused exposed card to its
 foundation if legal. **F7** or **Auto** moves safe cards to foundations one at
 a time. Other input, including Escape and Undo, stops Auto. FreeCell does
-not offer **Finish**.
+not offer **Finish**. **Baker’s Game** shares the FreeCell controls and
+spare-space limits, but tableau cards and moved groups build down in one suit.
+It keeps its own saves and records. A random deal is not guaranteed to be solvable.
 
 F9 cycles Klondike → FreeCell → one-suit Spider. Repeat F9 to confirm,
 or press Escape to keep the current deal. In Spider, click the stock or

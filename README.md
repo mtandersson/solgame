@@ -340,6 +340,11 @@ Holding cells: 1. Build four suited foundations from Ace up to King.
 Build down by alternating colour. Move ordered runs. Any card can lead into a space. Deal 32 stock cards in rows of ten, left to right. Gaps allowed.
 Holding cells: 2. Build four suited foundations from Ace up to King.
 
+### Sunrise Ridge
+
+Build up in suit. Move ordered runs. Any card can lead into a space. Deal 22 stock cards in rows of ten, left to right. Fill gaps before dealing.
+Holding cells: 3. Build four suited foundations from King down to Ace.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

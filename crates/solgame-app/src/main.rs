@@ -2177,6 +2177,7 @@ impl PreparedCheckpoint {
                         | "north-wind"
                         | "amber-lock"
                         | "rainfall"
+                        | "sunrise-ridge"
                         | "copper-gate"
                 ) =>
             {
@@ -3038,6 +3039,7 @@ fn launch_deal(
         | CheckpointProfile::NorthWind
         | CheckpointProfile::AmberLock
         | CheckpointProfile::Rainfall
+        | CheckpointProfile::SunriseRidge
         | CheckpointProfile::CopperGate => {
             let id = crate::variant::VARIANTS
                 .into_iter()

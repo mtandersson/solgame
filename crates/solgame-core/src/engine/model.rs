@@ -19,6 +19,10 @@ pub enum Action {
     Move { from: ZoneId, count: u8, to: ZoneId },
     /// Stock to waste, or recycle the waste when the stock is empty.
     Draw,
+    /// Remove the playable top card of a zone (a lone king in Pyramid).
+    Remove(ZoneId),
+    /// Remove the playable top cards of two zones together.
+    Pair(ZoneId, ZoneId),
     /// Deal one stock card onto every zone the game's deal-row rule names.
     DealRow,
 }
@@ -64,6 +68,8 @@ pub enum IllegalMove {
     NoStock,
     NoRedeals,
     BlockedByEmptyZone,
+    GameOver,
+    NotPlayable,
 }
 
 impl fmt::Display for IllegalMove {
@@ -80,6 +86,8 @@ impl fmt::Display for IllegalMove {
             Self::DoesNotFit => "cards do not fit the destination",
             Self::NoStock => "this game has no stock",
             Self::NoRedeals => "no redeals remain",
+            Self::GameOver => "the game is over",
+            Self::NotPlayable => "that card is covered or not on top",
             Self::BlockedByEmptyZone => "fill every empty zone first",
         })
     }

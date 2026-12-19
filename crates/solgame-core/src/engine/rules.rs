@@ -88,6 +88,42 @@ impl RuleGame {
         }
     }
 
+    /// A zone's top card can be played unless covering zones still hold cards.
+    fn playable_top(&self, id: ZoneId) -> Option<Card> {
+        let spec = self.spec.zones.get(id.index())?;
+        if spec.blocked_by.iter().any(|&b| !self.zone(b).is_empty()) {
+            return None;
+        }
+        self.zone(id).last().map(|c| c.card)
+    }
+
+    fn check_remove(&self, zones: &[ZoneId]) -> Result<(), IllegalMove> {
+        let rule = self.spec.pair.as_ref().ok_or(IllegalMove::NoRule)?;
+        let mut cards = Vec::new();
+        for &z in zones {
+            let role = self.role(z).ok_or(IllegalMove::UnknownZone)?;
+            if !rule.from.contains(&role) {
+                return Err(IllegalMove::NoRule);
+            }
+            cards.push(self.playable_top(z).ok_or(IllegalMove::NotPlayable)?);
+        }
+        let ok = match cards[..] {
+            [a] => rule.single == Some(a.rank),
+            [a, b] => {
+                if zones[0] == zones[1] {
+                    return Err(IllegalMove::SameZone);
+                }
+                a.rank.value() + b.rank.value() == rule.sum
+            }
+            _ => false,
+        };
+        if ok {
+            Ok(())
+        } else {
+            Err(IllegalMove::DoesNotFit)
+        }
+    }
+
     fn check_deal_row(&self) -> Result<(), IllegalMove> {
         let rule = self.spec.deal_row.ok_or(IllegalMove::NoStock)?;
         let stock = self
@@ -166,6 +202,13 @@ impl RuleGame {
 
     fn check_move(&self, from: ZoneId, count: u8, to: ZoneId) -> Result<(), IllegalMove> {
         let from_role = self.role(from).ok_or(IllegalMove::UnknownZone)?;
+        if self.spec.zones[from.index()]
+            .blocked_by
+            .iter()
+            .any(|&b| !self.zone(b).is_empty())
+        {
+            return Err(IllegalMove::NotPlayable);
+        }
         let to_role = self.role(to).ok_or(IllegalMove::UnknownZone)?;
         if from == to {
             return Err(IllegalMove::SameZone);
@@ -242,6 +285,12 @@ impl RuleGame {
 
     fn is_won(&self) -> bool {
         match self.spec.win {
+            WinRule::ZonesEmpty(role) => self
+                .spec
+                .zones
+                .iter()
+                .zip(&self.state.zones)
+                .all(|(z, cards)| z.role != role || cards.is_empty()),
             WinRule::AllCardsIn(role) => {
                 let total: usize = self.state.zones.iter().map(Vec::len).sum();
                 let home: usize = self
@@ -284,6 +333,19 @@ impl Game for RuleGame {
         if self.check_draw().is_ok() {
             out.push(Action::Draw);
         }
+        if self.spec.pair.is_some() {
+            let n = self.spec.zones.len() as u16;
+            for a in (0..n).map(ZoneId) {
+                if self.check_remove(&[a]).is_ok() {
+                    out.push(Action::Remove(a));
+                }
+                for b in (a.0 + 1..n).map(ZoneId) {
+                    if self.check_remove(&[a, b]).is_ok() {
+                        out.push(Action::Pair(a, b));
+                    }
+                }
+            }
+        }
         if self.check_deal_row().is_ok() {
             out.push(Action::DealRow);
         }
@@ -309,7 +371,12 @@ impl Game for RuleGame {
     }
 
     fn check(&self, action: Action) -> Result<(), IllegalMove> {
+        if self.is_won() {
+            return Err(IllegalMove::GameOver);
+        }
         match action {
+            Action::Remove(z) => self.check_remove(&[z]),
+            Action::Pair(a, b) => self.check_remove(&[a, b]),
             Action::Draw => self.check_draw(),
             Action::DealRow => self.check_deal_row(),
             Action::Move { from, count, to } => self.check_move(from, count, to),
@@ -355,6 +422,20 @@ impl Game for RuleGame {
                 zones[to.index()].extend(run);
                 events.push(Event::CardsMoved { from, to, count });
                 self.flip_top(from, &mut events);
+            }
+            Action::Remove(_) | Action::Pair(..) => {
+                let rule = self.spec.pair.as_ref().expect("checked");
+                let to = self.spec.first_of(rule.to).expect("validated");
+                let zones: Vec<ZoneId> = match action {
+                    Action::Remove(z) => vec![z],
+                    Action::Pair(a, b) => vec![a, b],
+                    _ => unreachable!(),
+                };
+                for from in zones {
+                    let c = self.state.zones[from.index()].pop().expect("checked");
+                    self.state.zones[to.index()].push(c);
+                    events.push(Event::CardsMoved { from, to, count: 1 });
+                }
             }
             Action::DealRow => {
                 let rule = self.spec.deal_row.expect("checked");
@@ -431,6 +512,14 @@ fn deal(spec: &GameSpec, seed: u64) -> Vec<Vec<CardState>> {
                             face_up: row == col,
                         });
                     }
+                }
+            }
+            DealStep::OneEach { role, face_up } => {
+                for id in spec.zones_of(*role) {
+                    zones[id.index()].push(CardState {
+                        card: deck.pop().expect("deck covers the deal"),
+                        face_up: *face_up,
+                    });
                 }
             }
             DealStep::Heights { role, heights } => {

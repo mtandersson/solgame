@@ -54,6 +54,7 @@ pub enum ZoneRole {
     Reserve,
     Cell,
     Discard,
+    Pyramid,
 }
 
 /// How a renderer should draw the zone's cards.
@@ -76,6 +77,8 @@ pub struct ZoneSpec {
     pub fixed_suit: Option<Suit>,
     /// Most cards the zone can hold (a free cell holds one).
     pub capacity: Option<u8>,
+    /// Zones that cover this one: its cards are playable only once all of them are empty.
+    pub blocked_by: Vec<ZoneId>,
 }
 
 impl ZoneSpec {
@@ -87,7 +90,12 @@ impl ZoneSpec {
             grid,
             fixed_suit: None,
             capacity: None,
+            blocked_by: Vec::new(),
         }
+    }
+    pub fn blocked_by(mut self, zones: Vec<ZoneId>) -> Self {
+        self.blocked_by = zones;
+        self
     }
     pub fn capacity(mut self, capacity: u8) -> Self {
         self.capacity = Some(capacity);
@@ -196,6 +204,8 @@ pub struct StockPolicy {
 pub enum DealStep {
     /// Zone `i` of the role gets `i + 1` cards, dealt row by row, last one face up.
     Staircase(ZoneRole),
+    /// One card to each zone of the role, in zone order.
+    OneEach { role: ZoneRole, face_up: bool },
     /// Row by row, zone `i` of the role gets `heights[i]` cards; its last card is face up.
     Heights { role: ZoneRole, heights: Vec<u8> },
     /// Deck order, one card at a time to each zone of the role in turn, until the deck is empty.
@@ -222,8 +232,20 @@ pub struct CollectRule {
     pub link: Link,
 }
 
+/// Pyramid-style removal: playable top cards (of zones whose role is in `from`)
+/// whose ranks sum to `sum` leave play together; a card of rank `single` leaves alone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PairRule {
+    pub sum: u8,
+    pub single: Option<Rank>,
+    pub from: Vec<ZoneRole>,
+    pub to: ZoneRole,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WinRule {
+    /// Every zone of this role is empty.
+    ZonesEmpty(ZoneRole),
     /// Every card is in a zone of this role.
     AllCardsIn(ZoneRole),
 }
@@ -245,6 +267,7 @@ pub struct GameSpec {
     pub stock: Option<StockPolicy>,
     pub deal_row: Option<DealRowRule>,
     pub collect: Option<CollectRule>,
+    pub pair: Option<PairRule>,
     /// Turn a face-down card face up when a move exposes it.
     pub flip_exposed: bool,
     pub win: WinRule,
@@ -314,9 +337,15 @@ impl GameSpec {
         if self.deal_row.is_some() && self.first_of(ZoneRole::Stock).is_none() {
             return err("a deal-row rule needs a stock zone");
         }
+        if let Some(pair) = &self.pair {
+            if self.first_of(pair.to).is_none() {
+                return err("a pair rule needs a destination zone");
+            }
+        }
         for step in &self.deal {
             let role = match step {
                 DealStep::Staircase(r)
+                | DealStep::OneEach { role: r, .. }
                 | DealStep::Heights { role: r, .. }
                 | DealStep::RoundRobin { role: r, .. }
                 | DealStep::Rest { role: r, .. } => *r,

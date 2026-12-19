@@ -1,6 +1,7 @@
 mod appearance;
 mod appearance_panel;
 mod art;
+mod board_render;
 mod card_flight;
 mod catalog;
 mod chrome;
@@ -1376,25 +1377,32 @@ fn render_golf(
     let (stock, waste) = golf_deal_piles(layout);
     let lens = view.columns.each_ref().map(Vec::len);
     let waste_rank = lens.iter().sum::<usize>();
-    let total = waste_rank + 1;
-    if view.stock_count > 0 {
-        card_back_themed(stock, look.back);
-    } else {
-        empty(stock, Some("Empty"));
-    }
-    if paint_dealt(
-        motion,
-        stock,
-        (waste_rank, total),
-        waste,
-        view.waste_top,
-        true,
-    ) {
-        face_themed(waste, view.waste_top, look.face);
-    }
-    if keys && active.focus() == GolfSpot::Stock {
-        frame(stock, rgb(0xa6e7dc));
-    }
+    let rules = active.game().rules();
+    let board = solgame_app::generic_board::GenericBoard::new(rules, layout);
+    let spec = rules.spec();
+    let tableau = spec.zones_of(solgame_core::engine::ZoneRole::Tableau);
+    let focus = match active.focus() {
+        GolfSpot::Stock => spec.first_of(solgame_core::engine::ZoneRole::Stock),
+        GolfSpot::Column(column) => tableau.get(column).copied(),
+    };
+    board_render::draw_cards(
+        rules,
+        &board,
+        &board_render::Paint {
+            look,
+            motion,
+            keys,
+            focus,
+            deal_from: stock,
+            deal_order: &|zone, index| {
+                tableau
+                    .iter()
+                    .position(|&z| z == zone)
+                    .map_or(waste_rank, |column| golf_deal_rank(&lens, column, index))
+            },
+            deal_total: waste_rank + 1,
+        },
+    );
     centered(
         &format!("STOCK  {}", view.stock_count),
         stock.center().x,
@@ -1409,37 +1417,6 @@ fn render_golf(
         17.,
         rgb(0xc3d4c2),
     );
-    for (column, cards) in view.columns.iter().enumerate() {
-        let rects = layout.column(active.game(), column);
-        if rects.is_empty() {
-            let placeholder = layout.slot(Zone::Column(column)).expect("Golf column");
-            empty(placeholder, None);
-            if keys && active.focus() == GolfSpot::Column(column) {
-                frame(placeholder, rgb(0xa6e7dc));
-            }
-        }
-        for (index, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
-            let ordinal = golf_deal_rank(&lens, column, index);
-            if !paint_dealt(motion, stock, (ordinal, total), rect, card, true) {
-                continue;
-            }
-            if let Some(next) = rects
-                .get(index + 1)
-                .filter(|_| motion.landed(ordinal + 1, total))
-            {
-                face_band(
-                    Rect::new(rect.x, rect.y, rect.w, next.y - rect.y),
-                    card,
-                    look.face,
-                );
-            } else {
-                face_themed(rect, card, look.face);
-            }
-            if index + 1 == cards.len() && keys && active.focus() == GolfSpot::Column(column) {
-                frame(rect, rgb(0xa6e7dc));
-            }
-        }
-    }
     chrome::message(if confirm.is_some() {
         "Repeat the command to confirm or Esc to cancel."
     } else if active.is_stuck() {

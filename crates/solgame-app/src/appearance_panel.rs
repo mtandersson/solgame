@@ -10,18 +10,22 @@ pub const BUTTON: Rect = crate::chrome::Tool::Look.rect();
 pub const CLOSE: Rect = Rect::new(712., 608., 104., 33.);
 pub const CANCEL: Rect = Rect::new(592., 608., 104., 33.);
 pub const RESTORE: Rect = Rect::new(183., 608., 172., 33.);
-pub const COUNT: usize = 14;
+pub const COUNT: usize = 15;
 fn segment(group: usize, i: usize) -> Rect {
     let width = if group == 9 { 80. } else { 120. };
     Rect::new(
         574. + width * i as f32,
-        if group == 9 { 497. } else { 557. },
+        match group {
+            14 => 437.,
+            9 => 497.,
+            _ => 557.,
+        },
         width - 3.,
         32.,
     )
 }
 pub fn segment_at(mouse: Vec2) -> Option<(usize, usize)> {
-    for (group, n) in [(9, 3), (10, 2)] {
+    for (group, n) in [(9, 3), (10, 2), (14, 2)] {
         for i in 0..n {
             if segment(group, i).contains(mouse) {
                 return Some((group, i));
@@ -230,6 +234,12 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
             "Window style",
             &["Light", "Classic", "Dark"][..],
             look.style as usize,
+        ),
+        (
+            14,
+            "Suit colours",
+            &["Red / black", "Four colours"][..],
+            usize::from(look.four_colour),
         ),
         (
             10,

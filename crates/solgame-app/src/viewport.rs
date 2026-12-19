@@ -21,11 +21,19 @@ pub struct Viewport {
 
 impl Viewport {
     pub fn new(screen: Vec2, board: Vec2) -> Self {
+        Self::with_view(screen, board, crate::view_options::current())
+    }
+    fn with_view(screen: Vec2, mut board: Vec2, view: crate::view_options::View) -> Self {
+        let top = crate::chrome::menu_y(view);
+        board.y -= top;
+        if !view.status {
+            board.y -= crate::H - crate::chrome::STATUS_TOP;
+        }
         let scale = (screen.x / board.x).min(screen.y / board.y).max(0.01);
         let full = screen / scale;
         let visible = Rect::new(
             -(full.x - board.x) / 2.,
-            -(full.y - board.y) / 2.,
+            top - (full.y - board.y) / 2.,
             full.x,
             full.y,
         );
@@ -34,7 +42,7 @@ impl Viewport {
         Self {
             scale,
             full,
-            offset: (full - board) / 2.,
+            offset: (full - board) / 2. - vec2(0., top),
         }
     }
 
@@ -70,6 +78,29 @@ mod tests {
             (actual - expected).abs().max_element() < 0.001,
             "{actual:?} != {expected:?}"
         );
+    }
+
+    #[test]
+    fn hiding_bars_reclaims_height_and_keeps_pointer_aligned() {
+        let screen = vec2(1920., 1080.);
+        let board = vec2(crate::W, crate::H);
+        let full = Viewport::new(screen, board);
+        let compact = Viewport::with_view(
+            screen,
+            board,
+            crate::view_options::View {
+                toolbar: false,
+                status: false,
+                fullscreen: false,
+            },
+        );
+        assert!(compact.scale > full.scale);
+        let point = vec2(100., 300.);
+        assert_close(
+            compact.pointer(projected(compact.camera(), screen, point)),
+            point,
+        );
+        Viewport::new(screen, board);
     }
 
     #[test]

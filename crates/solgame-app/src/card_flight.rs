@@ -5,6 +5,7 @@
 //! it glides from the old place (or its current glide position) to the new one.
 //! Gliding cards are held back from the board pass and drawn on top at the end.
 use crate::art::BackTheme;
+use crate::audio::{self, Tally};
 use macroquad::prelude::Rect;
 use solgame_core::Card;
 use std::{
@@ -47,6 +48,14 @@ pub struct Flights {
     flips: HashMap<Key, f64>,
     spawn: Option<Rect>,
     back: BackTheme,
+    /// Sound bookkeeping. It ignores `enabled`: reduced motion is not mute.
+    rest: HashMap<Card, Rect>,
+    backs: HashSet<Key>,
+    backs_seen: HashSet<Key>,
+    homes: HashMap<Card, Rect>,
+    tally: Tally,
+    fresh: bool,
+    cue: Option<audio::Cue>,
 }
 
 fn ease(t: f64) -> f32 {
@@ -72,6 +81,8 @@ impl Flights {
         self.overlay.clear();
         self.spawn = None;
         self.last = std::mem::take(&mut self.seen);
+        self.backs = std::mem::take(&mut self.backs_seen);
+        self.tally = Tally::default();
         self.down_last = std::mem::take(&mut self.down_seen);
         self.flips.retain(|_, start| enabled && now - *start < FLIP);
         if !enabled {
@@ -93,11 +104,19 @@ impl Flights {
         self.down_last.clear();
         self.down_seen.clear();
         self.flips.clear();
+        self.rest.clear();
+        self.backs.clear();
+        self.backs_seen.clear();
+        self.homes.clear();
+        self.fresh = true;
     }
 
     /// A card released at `rect` (dragged, then dropped or refused): the next
     /// pass glides it from there to wherever the board puts it.
     pub fn launch(&mut self, card: Card, rect: Rect) {
+        if let Some(&home) = self.rest.get(&card) {
+            self.homes.insert(card, home);
+        }
         self.seen.insert(card, rect);
     }
 
@@ -118,6 +137,9 @@ impl Flights {
 
     /// Report a face-down card drawn at `rect`.
     pub fn note_down(&mut self, rect: Rect) {
+        if self.capturing {
+            self.backs_seen.insert(key(rect));
+        }
         if self.capturing && self.enabled {
             self.down_seen.insert(key(rect));
         }
@@ -155,6 +177,7 @@ impl Flights {
         } else if rect.w > 0.0 {
             self.aspect = rect.h / rect.w;
         }
+        self.hear(card, rect);
         let visual = |f: &Flight, now: f64| {
             let t = ((now - f.start) / DURATION).clamp(0.0, 1.0);
             lerp(f.from, f.to, ease(t))
@@ -221,8 +244,43 @@ impl Flights {
         false
     }
 
+    /// Count what this card's resting place says happened, for sound.
+    fn hear(&mut self, card: Card, rect: Rect) {
+        let near = |a: Rect, b: Rect| (a.x - b.x).abs().max((a.y - b.y).abs()) <= MIN_TRAVEL;
+        if self.fresh {
+            self.tally.dealt += 1;
+        } else if let Some(home) = self.homes.remove(&card) {
+            if near(home, rect) {
+                self.tally.refused += 1;
+            } else {
+                self.tally.dropped += 1;
+            }
+        } else if self.rest.get(&card).is_some_and(|&prev| !near(prev, rect)) {
+            self.tally.moved += 1;
+        }
+        if self.backs.contains(&key(rect)) {
+            self.tally.flipped += 1;
+        }
+        self.rest.insert(card, rect);
+    }
+
+    /// The sound the last finished pass called for, if any.
+    #[cfg(test)]
+    pub fn cue(&self) -> Option<audio::Cue> {
+        self.cue
+    }
+
     /// Cards gliding this frame, to be drawn above the board.
     pub fn finish(&mut self) -> Vec<(Card, Rect, Option<f32>)> {
+        if self.capturing {
+            self.cue = audio::plan(self.tally);
+            if let Some(cue) = self.cue {
+                audio::play(cue, self.now);
+            }
+            if self.tally.dealt > 0 {
+                self.fresh = false;
+            }
+        }
         self.capturing = false;
         std::mem::take(&mut self.overlay)
     }
@@ -373,5 +431,81 @@ mod tests {
         let frame = f.finish();
         assert_eq!(frame.len(), 1);
         assert!(frame[0].1.x > home.x);
+    }
+
+    fn pass(
+        f: &mut Flights,
+        now: f64,
+        enabled: bool,
+        cards: &[(Card, Rect)],
+    ) -> Option<audio::Cue> {
+        f.begin(now, enabled);
+        for &(card, rect) in cards {
+            f.observe(card, rect, false);
+        }
+        f.finish();
+        f.cue()
+    }
+
+    fn many(n: u8, x: f32) -> Vec<(Card, Rect)> {
+        use solgame_core::Rank;
+        (1..=n)
+            .map(|v| {
+                let c = Card {
+                    suit: Suit::Spades,
+                    rank: Rank::ALL[v as usize - 1],
+                };
+                (c, Rect::new(x + v as f32 * 20., 0., 10., 14.))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn sound_cues_follow_the_board_even_with_reduced_motion() {
+        use crate::audio::Cue;
+        for enabled in [true, false] {
+            let mut f = Flights::default();
+            f.reset();
+            let board = many(10, 0.);
+            assert_eq!(pass(&mut f, 0.0, enabled, &board), Some(Cue::Deal));
+            assert_eq!(pass(&mut f, 0.1, enabled, &board), None);
+            let mut moved = board.clone();
+            moved[0].1.y += 100.;
+            assert_eq!(pass(&mut f, 0.2, enabled, &moved), Some(Cue::Place));
+            assert_eq!(pass(&mut f, 0.3, enabled, &moved), None);
+        }
+    }
+
+    #[test]
+    fn a_refused_drag_is_invalid_and_an_accepted_drag_is_a_placement() {
+        use crate::audio::Cue;
+        let mut f = Flights::default();
+        f.reset();
+        let board = many(10, 0.);
+        pass(&mut f, 0.0, true, &board);
+        let (held, home) = board[0];
+        // Lift: the card is not drawn on the board while dragged.
+        pass(&mut f, 0.1, true, &board[1..]);
+        f.launch(held, Rect::new(500., 500., 10., 14.));
+        let mut back = board.clone();
+        back[0] = (held, home);
+        assert_eq!(pass(&mut f, 0.2, true, &back), Some(Cue::Invalid));
+
+        pass(&mut f, 0.3, true, &board[1..]);
+        f.launch(held, Rect::new(500., 500., 10., 14.));
+        let mut elsewhere = board.clone();
+        elsewhere[0].1 = Rect::new(400., 300., 10., 14.);
+        assert_eq!(pass(&mut f, 0.4, true, &elsewhere), Some(Cue::Place));
+    }
+
+    #[test]
+    fn turning_a_card_over_makes_a_flip_cue() {
+        use crate::audio::Cue;
+        let mut f = Flights::default();
+        let (slot, c) = (Rect::new(40., 40., 10., 14.), card());
+        f.begin(0.0, false);
+        f.note_down(slot);
+        f.finish();
+        assert_eq!(pass(&mut f, 0.1, false, &[(c, slot)]), Some(Cue::Flip));
     }
 }

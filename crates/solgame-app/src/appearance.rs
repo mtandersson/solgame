@@ -19,6 +19,7 @@ impl Appearance {
         self.style.publish();
         DEFAULT_DRAW.set(self.draw);
         CONFIRM_ABANDON.store(self.confirm_abandon, Ordering::Relaxed);
+        crate::audio::configure(self.sound, self.volume);
     }
 }
 
@@ -44,6 +45,10 @@ pub struct Appearance {
     pub confirm_abandon: bool,
     pub show_timer: bool,
     pub show_stuck: bool,
+    /// Sound effects; off until chosen.
+    pub sound: bool,
+    /// Playback volume, 0..=100.
+    pub volume: u8,
 }
 
 impl Default for Appearance {
@@ -60,6 +65,8 @@ impl Default for Appearance {
             confirm_abandon: true,
             show_timer: true,
             show_stuck: true,
+            sound: false,
+            volume: crate::audio::DEFAULT_VOLUME,
         }
     }
 }
@@ -93,6 +100,12 @@ impl Appearance {
                 "stuck=off" => result.show_stuck = false,
                 "timer=off" => result.show_timer = false,
                 "confirm-abandon=off" => result.confirm_abandon = false,
+                "sound=on" => result.sound = true,
+                line if line.starts_with("volume=") => {
+                    if let Ok(v) = line[7..].parse::<u8>() {
+                        result.volume = v.min(100);
+                    }
+                }
                 _ => {}
             }
         }
@@ -122,10 +135,10 @@ impl Appearance {
         };
         let on = |v: bool| if v { "on" } else { "off" };
         format!(
-            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nstyle={}\ndraw={}\n",
+            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nstyle={}\ndraw={}\nsound={}\nvolume={}\n",
             on(self.auto_move),
             on(self.drop_hints),
-            on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),self.style.name(),if self.draw==DrawProfile::Three{3}else{1}
+            on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),self.style.name(),if self.draw==DrawProfile::Three{3}else{1},on(self.sound),self.volume
         )
     }
 
@@ -231,8 +244,13 @@ mod tests {
             confirm_abandon: false,
             show_timer: false,
             show_stuck: false,
+            sound: true,
+            volume: 35,
         };
         assert_eq!(Appearance::parse(&appearance.encode()), appearance);
+        let fresh = Appearance::default();
+        assert!(!fresh.sound, "sound is off until chosen");
+        assert_eq!(Appearance::parse(""), fresh);
         let all = Appearance {
             table: TableTheme::ClassicGreen,
             face: FaceTheme::Traditional,

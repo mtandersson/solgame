@@ -10,7 +10,7 @@ pub const BUTTON: Rect = crate::chrome::Tool::Look.rect();
 pub const CLOSE: Rect = Rect::new(712., 608., 104., 33.);
 pub const CANCEL: Rect = Rect::new(592., 608., 104., 33.);
 pub const RESTORE: Rect = Rect::new(183., 608., 172., 33.);
-pub const COUNT: usize = 14;
+pub const COUNT: usize = 16;
 fn segment(group: usize, i: usize) -> Rect {
     let width = if group == 9 { 80. } else { 120. };
     Rect::new(
@@ -33,6 +33,12 @@ pub fn segment_at(mouse: Vec2) -> Option<(usize, usize)> {
 
 /// Reduced motion, abandonment confirmation and elapsed time.
 const ROWS: usize = 6;
+
+/// Sound switch and volume sit in the right column above the segments.
+pub const SOUND_ROWS: usize = 2;
+pub const fn sound_rect(index: usize) -> Rect {
+    Rect::new(574., 421. + 30. * index as f32, 240., 26.)
+}
 
 pub const fn row_rect(index: usize) -> Rect {
     Rect::new(183., 421. + 30. * index as f32, 377., 26.)
@@ -73,8 +79,10 @@ pub fn choice_at(mouse: Vec2) -> Option<usize> {
             return Some(11 + i);
         }
     }
-    (0..3)
-        .find(|&index| choice_rect(index).contains(mouse))
+    (0..SOUND_ROWS)
+        .find(|&i| sound_rect(i).contains(mouse))
+        .map(|i| 14 + i)
+        .or_else(|| (0..3).find(|&index| choice_rect(index).contains(mouse)))
         .or_else(|| {
             (0..ROWS)
                 .find(|&i| row_rect(i).contains(mouse))
@@ -162,17 +170,23 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
             rgb(palette().accent),
         );
     }
-    let rows = [
+    let volume = crate::audio::volume_label(look.volume);
+    let mut rows: Vec<_> = [
         ("Reduced motion", look.reduced_motion, "M"),
         ("Confirm before abandoning a deal", look.confirm_abandon, ""),
         ("Show elapsed time", look.show_timer, ""),
         ("Show the no-moves notice", look.show_stuck, ""),
         ("Move safe cards to foundations", look.auto_move, ""),
         ("Highlight legal drop targets", look.drop_hints, ""),
-    ];
-    for (i, (label, on, key)) in rows.into_iter().enumerate() {
-        let r = row_rect(i);
-        if focus == i + 3 {
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, (label, on, key))| (row_rect(i), i + 3, label, Some(on), key))
+    .collect();
+    rows.push((sound_rect(0), 14, "Sound effects", Some(look.sound), ""));
+    rows.push((sound_rect(1), 15, "Sound volume", None, volume));
+    for (r, index, label, on, key) in rows {
+        if focus == index {
             plate(
                 Rect::new(r.x - 2., r.y - 2., r.w + 4., r.h + 4.),
                 6.,
@@ -194,8 +208,13 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
             }),
         );
         let boxr = Rect::new(r.x + 8., r.y + 6., 16., 16.);
-        plate(boxr, 2., rgb(if on { palette().button } else { 0x8a96a5 }));
-        if !on {
+        let on = on.unwrap_or(false);
+        let checkbox = !matches!(index, 15);
+        if checkbox {
+            plate(boxr, 2., rgb(if on { palette().button } else { 0x8a96a5 }));
+        }
+        if !checkbox {
+        } else if !on {
             plate(
                 Rect::new(boxr.x + 1., boxr.y + 1., 14., 14.),
                 1.,
@@ -219,9 +238,22 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
                 WHITE,
             );
         }
-        words(label, r.x + 34., r.y + 20., 17., rgb(palette().ink));
+        words(
+            label,
+            r.x + if checkbox { 34. } else { 10. },
+            r.y + 20.,
+            17.,
+            rgb(palette().ink),
+        );
         if !key.is_empty() {
-            words(key, r.x + r.w - 22., r.y + 20., 15., rgb(palette().muted));
+            let width = crate::art::text_width(key, 15.);
+            words(
+                key,
+                r.x + r.w - 8. - width.max(14.),
+                r.y + 20.,
+                15.,
+                rgb(palette().muted),
+            );
         }
     }
     for (group, title, labels, selected) in [

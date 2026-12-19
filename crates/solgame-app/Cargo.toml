@@ -12,6 +12,12 @@ path = "src/main.rs"
 [dependencies]
 macroquad = { version = "0.4", default-features = false }
 solgame-core = { path = "../solgame-core" }
+quad-snd = { version = "0.2", optional = true }
+
+[features]
+default = ["sound"]
+# Optional sound effects. Needs ALSA development files on Linux (the Nix shell has them).
+sound = ["dep:quad-snd"]
 
 [target.'cfg(target_os = "linux")'.dependencies]
 x11rb = { version = "0.13", features = ["randr"] }

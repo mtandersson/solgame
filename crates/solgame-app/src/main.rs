@@ -4,6 +4,7 @@ use solgame_core::engine::{Game as _, Outcome as GenericOutcome, ZoneRole};
 mod appearance;
 mod appearance_panel;
 mod art;
+mod audio;
 mod board_render;
 mod card_flight;
 mod catalog;
@@ -437,6 +438,8 @@ fn preview_choice(look: &mut Appearance, index: usize, back: bool) {
             }
         }
         11 => *look = Appearance::default(),
+        14 => look.sound = !look.sound,
+        15 => look.volume = audio::next_volume(look.volume),
         4 => look.confirm_abandon = !look.confirm_abandon,
         _ => {}
     }
@@ -2053,6 +2056,7 @@ fn abandoned_on_replacement(
 }
 
 fn save_win(history: &std::io::Result<History>, win: Win) -> bool {
+    audio::play(audio::Cue::Win, get_time());
     let saved = history
         .as_ref()
         .map_err(ToString::to_string)
@@ -2821,6 +2825,7 @@ async fn main() {
         }
         if let Some(record) = stuck.filter(|r| Some(r.attempt) != last_loss) {
             last_loss = Some(record.attempt);
+            audio::play(audio::Cue::Stuck, get_time());
             if let Ok(history) = &history {
                 if let Err(error) = history.record_lost(record) {
                     eprintln!("Could not record stuck deal: {error}");

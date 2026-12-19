@@ -170,7 +170,11 @@ impl SpiderTable {
     }
     fn apply(&mut self, action: Action, target: Spot) {
         let old_runs = self.game.completed_runs();
-        match self.game.apply(action) {
+        let result = self.game.apply(action);
+        if result.is_err() {
+            solgame_app::feedback::rejected();
+        }
+        match result {
             Ok(()) => {
                 self.start_clear_animation();
                 self.timeline.applied(SavedAction::Spider(action));

@@ -25,6 +25,7 @@ mod recent_games;
 mod rules_help;
 mod run_clear;
 mod shortcut_help;
+mod sound;
 mod spider_table;
 mod statistics;
 mod table_input;
@@ -3225,6 +3226,7 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
 async fn main() {
     art::load_fonts();
     view_options::load();
+    let mut audio = sound::Player::load();
     let mut look = Appearance::load();
     let mut original = look;
     let mut table = Table::classic(start_seed(), look.draw, look.scoring);
@@ -3356,6 +3358,22 @@ async fn main() {
                 }
             }
         }
+        if let Some((id, _)) = state {
+            let rules = if let Some(active) = &table.forty {
+                &active.game
+            } else if let Some(active) = &golf {
+                active.game().rules()
+            } else if let Some(active) = &pyramid {
+                active.game().rules()
+            } else if let Some(active) = &spider {
+                active.game.rules()
+            } else if let Some(active) = &free {
+                active.game.rules()
+            } else {
+                table.game.rules()
+            };
+            audio.observe(id, rules.move_count(), stuck.is_some(), rules.is_won());
+        }
         open_attempt = state;
         look.publish();
         reduced_motion = cli_reduced_motion || look.reduced_motion;
@@ -3460,6 +3478,12 @@ async fn main() {
         );
         match menu.tool {
             Some(chrome::Tool::Exit) => break,
+            Some(tool @ (chrome::Tool::Sound | chrome::Tool::Volume)) => {
+                audio.change(tool == chrome::Tool::Volume);
+                draw_board!();
+                present().await;
+                continue;
+            }
             Some(
                 tool @ (chrome::Tool::Toolbar | chrome::Tool::Status | chrome::Tool::Fullscreen),
             ) => {

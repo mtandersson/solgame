@@ -277,6 +277,7 @@ impl FreeTable {
     pub fn quick_move(&mut self) {
         self.stop_autoplay();
         if !self.quick_move_at(self.selected.unwrap_or(self.focus)) {
+            crate::feedback::rejected();
             self.message = "That card cannot move to its foundation.";
         }
     }
@@ -323,6 +324,7 @@ impl FreeTable {
             .zip(pile(target.0))
             .map(|((count, from), to)| Move { from, to, count });
         if !mv.is_some_and(|mv| self.try_move(mv)) {
+            crate::feedback::rejected();
             self.message = "That move is not legal.";
         }
     }

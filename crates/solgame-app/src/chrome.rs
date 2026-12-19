@@ -43,6 +43,8 @@ pub enum Tool {
     Fullscreen,
     About,
     Exit,
+    Sound,
+    Volume,
 }
 
 impl Tool {
@@ -78,6 +80,8 @@ impl Tool {
             Self::Status => ("Status bar", KeyCode::B, true),
             Self::Fullscreen => ("Fullscreen", KeyCode::F, true),
             Self::About => ("About Solgame", KeyCode::I, true),
+            Self::Sound => ("Sound", KeyCode::M, true),
+            Self::Volume => ("Volume", KeyCode::L, true),
             Self::Exit => ("Exit", KeyCode::Q, true),
         }
     }
@@ -108,6 +112,8 @@ pub fn header() {
         Tool::Status,
         Tool::Fullscreen,
         Tool::About,
+        Tool::Sound,
+        Tool::Volume,
         Tool::Exit,
     ] {
         note_shown(tool);
@@ -175,7 +181,7 @@ const MENUS: [(&str, &[Tool]); 5] = [
         "View",
         &[Tool::History, Tool::Toolbar, Tool::Status, Tool::Fullscreen],
     ),
-    ("Options", &[Tool::Look]),
+    ("Options", &[Tool::Look, Tool::Sound, Tool::Volume]),
     ("Help", &[Tool::Help, Tool::PileHelp, Tool::About]),
 ];
 
@@ -236,6 +242,8 @@ fn item_label(tool: Tool) -> &'static str {
         Tool::Toolbar if crate::view_options::current().toolbar => "Hide toolbar",
         Tool::Status if crate::view_options::current().status => "Hide status bar",
         Tool::Fullscreen if crate::view_options::current().fullscreen => "Leave fullscreen",
+        Tool::Sound => crate::sound::label(false),
+        Tool::Volume => crate::sound::label(true),
         Tool::History => "Statistics",
         Tool::Games => "Choose game…",
         Tool::Change => "Change game",
@@ -616,6 +624,8 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::Toolbar
         | Tool::Status
         | Tool::Fullscreen
+        | Tool::Sound
+        | Tool::Volume
         | Tool::About
         | Tool::Exit => {} // Menu only; no toolbar hit target.
         Tool::Help => {

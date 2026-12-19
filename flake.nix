@@ -13,7 +13,7 @@
       in
       {
         default = pkgs.mkShell {
-          packages = with pkgs; [ cargo rustc rustfmt clippy pkg-config ];
+          packages = with pkgs; [ cargo rustc rustfmt clippy pkg-config alsa-utils ];
           buildInputs = desktopLibs;
           # Some window-system and graphics libraries are loaded at runtime.
           LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath desktopLibs;

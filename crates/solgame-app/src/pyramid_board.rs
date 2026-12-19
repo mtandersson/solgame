@@ -295,6 +295,7 @@ impl PyramidTable {
             };
             self.keep_focus();
         } else {
+            crate::feedback::rejected();
             self.message = "Those cards cannot be removed together.";
         }
     }

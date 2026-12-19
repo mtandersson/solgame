@@ -238,6 +238,7 @@ impl Table {
         let Ok(events) = self.game.apply_with_events(mv) else {
             return false;
         };
+        crate::feedback::applied(self.game.rules(), &events);
         if let Some(scores) = &mut self.scoring {
             scores.truncate(self.game.move_count());
             let next = scores
@@ -511,6 +512,7 @@ impl Table {
         if self.game.has_stock() {
             self.stop_finish();
             self.selected = None;
+            crate::feedback::rejected();
             self.message = if self.vegas_stock_exhausted() {
                 "All Vegas stock passes used."
             } else {
@@ -575,6 +577,7 @@ impl Table {
                 self.selected = Some(spot);
                 self.message = "Choose a destination.";
             } else {
+                crate::feedback::rejected();
                 self.message = "No face-up card here.";
             }
             return;
@@ -588,6 +591,7 @@ impl Table {
                 return;
             }
         }
+        crate::feedback::rejected();
         self.message = "Not a legal move. Choose another pile or press Esc.";
     }
 }

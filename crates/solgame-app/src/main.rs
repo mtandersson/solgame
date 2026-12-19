@@ -8,6 +8,7 @@ mod deal_motion;
 mod foundation_motion;
 mod freecell_table;
 mod golf_table;
+mod history_replay;
 mod recent_games;
 mod shortcut_help;
 mod spider_table;
@@ -954,6 +955,7 @@ fn render_shortcuts(variant: CatalogVariant, mouse: Vec2) {
 fn render_history(
     recent: &Result<Vec<Win>, String>,
     summary: Option<&Result<Summary, String>>,
+    replay: &history_replay::Selection,
     mouse: Vec2,
 ) {
     draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
@@ -994,7 +996,19 @@ fn render_history(
                 words("Time", 663., 220., 20., rgb(0xf0cd91));
                 words("Moves", 748., 220., 20., rgb(0xf0cd91));
                 for (index, win) in wins.iter().enumerate() {
-                    let y = 257. + index as f32 * 33.;
+                    let rect = history_replay::row(index);
+                    if replay.index() == index || rect.contains(mouse) {
+                        plate(
+                            rect,
+                            4.,
+                            rgb(if replay.index() == index {
+                                0x426c5c
+                            } else {
+                                0x224b3f
+                            }),
+                        );
+                    }
+                    let y = rect.y + 23.;
                     let name = win.deal.variant.title();
                     let seconds = win.elapsed_ms / 1000;
                     words(name, 184., y, 18., rgb(0xfbf5e4));
@@ -1028,13 +1042,34 @@ fn render_history(
         }
     }
     shortcut_button(HISTORY_CLOSE, "Close", 20., mouse);
-    words(
-        "F5 or Esc: return to the deal",
-        184.,
-        552.,
-        20.,
-        rgb(0xc3d4c2),
-    );
+    let status = if let (None, Ok(wins)) = (summary, recent) {
+        if let Some(win) = wins.get(replay.index()) {
+            if history_replay::replay_profile(win.deal).is_some() {
+                shortcut_button(
+                    history_replay::BUTTON,
+                    if replay.armed() {
+                        "Confirm replay"
+                    } else {
+                        "Replay deal (Enter)"
+                    },
+                    18.,
+                    mouse,
+                );
+                if replay.armed() {
+                    "Replace the current deal? Esc cancels."
+                } else {
+                    "↑ / ↓ or click to select a win"
+                }
+            } else {
+                "This older shuffle version cannot be replayed."
+            }
+        } else {
+            "F5 or Esc: return to the deal"
+        }
+    } else {
+        "F5 or Esc: return to the deal"
+    };
+    words(status, 184., 552., 16., rgb(0xc3d4c2));
 }
 
 fn render_win_summary(summary: &Result<Summary, String>) {
@@ -1400,6 +1435,18 @@ fn replace_catalog_deal(
         .or_else(|| free.as_ref().map(|active| active.game.seed()))
         .unwrap_or_else(|| table.game.seed())
         .wrapping_add(1);
+    launch_deal(table, free, spider, pyramid, golf, profile, seed);
+}
+
+fn launch_deal(
+    table: &mut Table,
+    free: &mut Option<FreeTable>,
+    spider: &mut Option<SpiderTable>,
+    pyramid: &mut Option<PyramidTable>,
+    golf: &mut Option<GolfTable>,
+    profile: CheckpointProfile,
+    seed: u64,
+) {
     *free = None;
     *spider = None;
     *pyramid = None;
@@ -1411,6 +1458,46 @@ fn replace_catalog_deal(
         CheckpointProfile::SpiderOne => *spider = Some(SpiderTable::new(seed)),
         CheckpointProfile::Klondike(profile) => *table = Table::with_draw_profile(seed, profile),
     }
+}
+
+#[cfg(test)]
+#[test]
+fn history_replay_launches_exact_historical_profile_seed_and_fresh_attempt() {
+    use solgame_app::history::{Attempt, Deal, Variant};
+    let mut table = Table::with_draw_profile(42, DrawProfile::Three);
+    table.draw();
+    let previous = table.checkpoint().unwrap();
+    let original = Attempt::start(Deal {
+        variant: Variant::GolfNonWrapping,
+        shuffle_version: CheckpointProfile::GolfNonWrapping.shuffle_version(),
+        seed: 0,
+    })
+    .won(51);
+    let mut free = None;
+    let mut spider = None;
+    let mut pyramid = None;
+    let mut golf = None;
+    let mut replay = history_replay::Selection::default();
+    assert!(replay.request(&[original]).is_none());
+    let (profile, seed) = replay.request(&[original]).unwrap();
+    launch_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        &mut golf,
+        profile,
+        seed,
+    );
+    let active = golf.unwrap();
+    assert_eq!(active.game(), GolfTable::new(0).game());
+    let checkpoint = active.checkpoint().unwrap();
+    assert_eq!(checkpoint.profile, CheckpointProfile::GolfNonWrapping);
+    assert_eq!(checkpoint.seed, original.deal.seed);
+    assert_ne!(checkpoint.attempt, original.attempt);
+    assert_ne!(checkpoint.attempt, previous.attempt);
+    assert!(checkpoint.actions.is_empty());
+    assert_eq!(original.moves, 51);
 }
 
 #[cfg(test)]
@@ -1540,6 +1627,7 @@ async fn main() {
     let mut unrecorded_win = false;
     let mut recent = None;
     let mut history_summary = None;
+    let mut history_selection = history_replay::Selection::default();
     let mut history_save_failed = false;
     let mut look = Appearance::load();
     let mut open_attempt = None;
@@ -1895,9 +1983,11 @@ async fn main() {
             down = None;
             free_down = None;
             spider_down = None;
-            if recent.is_some() && (history_key || escape) {
+            let cancelled_replay = escape && history_selection.cancel();
+            if recent.is_some() && (history_key || (escape && !cancelled_replay)) {
                 recent = None;
                 history_summary = None;
+                history_selection = history_replay::Selection::default();
                 next_auto = get_time() + 0.22;
             } else if recent.is_none() {
                 let loaded = history
@@ -1908,12 +1998,15 @@ async fn main() {
                     eprintln!("Could not read local game history: {error}");
                 }
                 recent = Some(loaded);
-            } else if shortcut(
-                is_key_pressed(KeyCode::Tab),
-                left_pressed,
-                mouse,
-                HISTORY_VIEW,
-            ) {
+            } else if !escape
+                && shortcut(
+                    is_key_pressed(KeyCode::Tab),
+                    left_pressed,
+                    mouse,
+                    HISTORY_VIEW,
+                )
+            {
+                history_selection.cancel();
                 history_summary = if history_summary.is_some() {
                     None
                 } else {
@@ -1926,6 +2019,61 @@ async fn main() {
                     }
                     Some(totals)
                 };
+            } else if history_summary.is_none() && !escape {
+                if let Some(Ok(wins)) = &recent {
+                    let up = is_key_pressed(KeyCode::Up);
+                    let down_key = is_key_pressed(KeyCode::Down);
+                    let replay_action = if up || down_key {
+                        history_selection.step(wins.len(), !up);
+                        None
+                    } else if let Some(index) = left_pressed
+                        .then(|| history_replay::row_at(wins, mouse))
+                        .flatten()
+                    {
+                        history_selection.select(index);
+                        None
+                    } else if shortcut(
+                        is_key_pressed(KeyCode::Enter),
+                        left_pressed,
+                        mouse,
+                        history_replay::BUTTON,
+                    ) {
+                        history_selection.request(wins)
+                    } else {
+                        if left_pressed {
+                            history_selection.cancel();
+                        }
+                        None
+                    };
+                    if let Some((profile, seed)) = replay_action {
+                        launch_deal(
+                            &mut table,
+                            &mut free,
+                            &mut spider,
+                            &mut pyramid,
+                            &mut golf,
+                            profile,
+                            seed,
+                        );
+                        foundation_motion.clear();
+                        deal_motion.begin(
+                            reduced_motion
+                                || matches!(
+                                    profile,
+                                    CheckpointProfile::PyramidSinglePass
+                                        | CheckpointProfile::GolfNonWrapping
+                                ),
+                        );
+                        card_flight::with(|f| f.reset());
+                        confirm = None;
+                        victory = Victory::default();
+                        history_save_failed = false;
+                        next_auto = get_time() + 0.22;
+                        recent = None;
+                        history_summary = None;
+                        history_selection = history_replay::Selection::default();
+                    }
+                }
             }
             if let Some(active) = &golf {
                 render_golf(active, keys, confirm, look, mouse);
@@ -1947,7 +2095,7 @@ async fn main() {
                 );
             }
             if let Some(loaded) = &recent {
-                render_history(loaded, history_summary.as_ref(), mouse);
+                render_history(loaded, history_summary.as_ref(), &history_selection, mouse);
             }
             next_frame().await;
             continue;

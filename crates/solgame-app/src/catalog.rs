@@ -4,8 +4,9 @@ use crate::variant::{Variant, VARIANTS};
 use macroquad::prelude::*;
 use std::io::{self, Read};
 
-const FILTER: Rect = Rect::new(236., 183., 306., 33.);
-const ONLY: Rect = Rect::new(550., 183., 214., 33.);
+const FILTER: Rect = Rect::new(236., 183., 214., 33.);
+const ONLY: Rect = Rect::new(458., 183., 171., 33.);
+const RECENT: Rect = Rect::new(637., 183., 127., 33.);
 const MAX_QUERY: usize = 32;
 
 fn read_favorites(path: &std::path::Path) -> io::Result<[bool; 5]> {
@@ -79,6 +80,8 @@ pub struct Catalog {
     query: String,
     favorites: [bool; 5],
     favorites_only: bool,
+    recent: Vec<Variant>,
+    recent_only: bool,
     search_focused: bool,
     save_failed: bool,
 }
@@ -95,6 +98,8 @@ impl Catalog {
             query: String::new(),
             favorites: result.unwrap_or_default(),
             favorites_only: false,
+            recent: crate::recent_games::load(),
+            recent_only: false,
             search_focused: true,
             save_failed: false,
         }
@@ -107,16 +112,21 @@ impl Catalog {
 
     fn rebuild(&mut self) {
         let query = self.query.to_ascii_lowercase();
-        self.matches = VARIANTS
+        let order = if self.recent_only {
+            &self.recent[..]
+        } else {
+            &VARIANTS[..]
+        };
+        self.matches = order
             .iter()
-            .enumerate()
-            .filter(|(index, variant)| {
-                (!self.favorites_only || self.favorites[*index])
+            .filter_map(|variant| {
+                let index = VARIANTS.iter().position(|v| v == variant)?;
+                ((!self.favorites_only || self.favorites[index])
                     && query
                         .split_whitespace()
-                        .all(|word| variant.title().to_ascii_lowercase().contains(word))
+                        .all(|word| variant.title().to_ascii_lowercase().contains(word)))
+                .then_some(index)
             })
-            .map(|(index, _)| index)
             .collect();
         if !self.matches.contains(&self.selected) {
             self.selected = self.matches.first().copied().unwrap_or(0);
@@ -173,6 +183,11 @@ impl Catalog {
         }
         if click && BACK.contains(mouse) {
             return CatalogAction::Close;
+        }
+        if is_key_pressed(F4) || (click && RECENT.contains(mouse)) {
+            self.recent_only = !self.recent_only;
+            self.rebuild();
+            return CatalogAction::KeepOpen;
         }
         if is_key_pressed(F5) || (click && ONLY.contains(mouse)) {
             self.favorites_only = !self.favorites_only;
@@ -289,17 +304,39 @@ impl Catalog {
         );
         centered(
             if self.favorites_only {
-                "Favorites only (F5)"
+                "Favorites: on (F5)"
             } else {
-                "All games (F5)"
+                "Favorites: off (F5)"
             },
-            657.,
+            ONLY.x + ONLY.w / 2.,
             205.,
-            18.,
+            16.,
+            rgb(0xfff9e9),
+        );
+        plate(
+            RECENT,
+            5.,
+            rgb(if self.recent_only { 0x426c5c } else { 0x224b3f }),
+        );
+        centered(
+            "Recent (F4)",
+            RECENT.x + RECENT.w / 2.,
+            205.,
+            16.,
             rgb(0xfff9e9),
         );
         if self.matches.is_empty() {
-            words("No games match this filter", 245., 258., 23., rgb(0xfff9e9));
+            words(
+                if self.recent_only && self.recent.is_empty() {
+                    "No recently played games"
+                } else {
+                    "No games match this filter"
+                },
+                245.,
+                258.,
+                23.,
+                rgb(0xfff9e9),
+            );
         }
         for (visible, &index) in self.matches.iter().enumerate() {
             let variant = VARIANTS[index];
@@ -385,6 +422,31 @@ pub enum CatalogAction {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn recent_view_keeps_order_and_combines_search_and_favorites() {
+        let mut catalog = Catalog::new(Variant::DrawOne);
+        catalog.recent = vec![Variant::Pyramid, Variant::DrawThree, Variant::DrawOne];
+        catalog.recent_only = true;
+        catalog.favorites = [true, false, false, false, true];
+        catalog.rebuild();
+        assert_eq!(catalog.matches, [4, 1, 0]);
+        catalog.favorites_only = true;
+        catalog.rebuild();
+        assert_eq!(catalog.matches, [4, 0]);
+        catalog.query = "klondike".to_owned();
+        catalog.rebuild();
+        assert_eq!(catalog.matches, [0]);
+        // Selecting or arming does not add a recent entry.
+        assert!(catalog.start().is_none());
+        assert_eq!(
+            catalog.recent,
+            [Variant::Pyramid, Variant::DrawThree, Variant::DrawOne]
+        );
+        for rect in [FILTER, ONLY] {
+            assert!(!rect.overlaps(&RECENT));
+        }
+    }
+
     #[test]
     fn favorites_round_trip_without_overwriting_bad_data() -> std::io::Result<()> {
         let nonce = std::time::SystemTime::now()

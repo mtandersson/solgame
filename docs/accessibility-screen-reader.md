@@ -38,3 +38,16 @@ Do option 3 first, then option 1 once Miniquad access is confirmed.
 
 Note: this is an assessment from the libraries' documented designs, not yet verified
 against a prototype; the spike in step 2 should confirm Miniquad window-handle access.
+
+## Desktop acceptance checks for the bridge
+
+Test with Orca on Linux and a disposable draw-one deal. Tab from stock to
+waste, focus a face-down card, select an exposed run, cancel it, and undo a
+move. Announce the pile and visible card or count, keeping concealed ranks
+private. Send one result per action and suppress duplicate announcements
+during redraws, camera scrolling, and animation. When a dialog opens, move
+accessible focus into it and restore the previous pile on dismissal.
+
+The current magnifier changes the camera transform. An AccessKit adapter
+will need the same transform for node bounds and should scroll a newly
+focused node into view. The magnifier alone supplies no accessible tree.

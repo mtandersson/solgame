@@ -119,9 +119,20 @@ pub fn plate(r: Rect, rad: f32, color: Color) {
 pub fn frame(r: Rect, color: Color) {
     draw_rectangle_lines(r.x - 3., r.y - 3., r.w + 6., r.h + 6., 3., color);
 }
+/// An inset solid edge remains visible inside the dashed focus marker.
+pub fn selection_frame(r: Rect) {
+    draw_rectangle_lines(r.x, r.y, r.w, r.h, 8., BLACK);
+    draw_rectangle_lines(r.x + 1., r.y + 1., r.w - 2., r.h - 2., 5., rgb(0xffc967));
+}
+
 /// The keyboard focus marker: a dashed frame on a dark underlay. Selection and
 /// drop targets use solid frames, so focus differs by shape, not only by colour.
 pub fn focus_frame(r: Rect, color: Color) {
+    let color = if crate::view_options::current().contrast {
+        WHITE
+    } else {
+        color
+    };
     const DASH: f32 = 10.;
     const GAP: f32 = 6.;
     let (x0, y0, x1, y1) = (r.x - 3., r.y - 3., r.x + r.w + 3., r.y + r.h + 3.);
@@ -244,6 +255,31 @@ impl BackTheme {
 pub fn card_back_themed(r: Rect, theme: BackTheme) {
     let u = r.w.min(r.h) / 100.;
     if u <= 0. {
+        return;
+    }
+    if crate::view_options::current().contrast {
+        plate(r, 6. * u, WHITE);
+        plate(
+            Rect::new(r.x + 3. * u, r.y + 3. * u, r.w - 6. * u, r.h - 6. * u),
+            4. * u,
+            BLACK,
+        );
+        draw_line(
+            r.x + 9. * u,
+            r.y + 9. * u,
+            r.right() - 9. * u,
+            r.bottom() - 9. * u,
+            3. * u,
+            WHITE,
+        );
+        draw_line(
+            r.right() - 9. * u,
+            r.y + 9. * u,
+            r.x + 9. * u,
+            r.bottom() - 9. * u,
+            3. * u,
+            WHITE,
+        );
         return;
     }
     let (field, thread) = match theme {
@@ -429,7 +465,10 @@ const PIPS: [&[(u8, f32)]; 10] = [
     ],
 ];
 fn face_ink(suit: Suit, theme: FaceTheme) -> Color {
-    if crate::appearance::four_colour_suits() {
+    suit_ink(suit, theme, crate::appearance::four_colour_suits())
+}
+fn suit_ink(suit: Suit, theme: FaceTheme, four: bool) -> Color {
+    if four {
         // Hue as well as shape: green clubs and blue diamonds, dark enough to stay readable.
         match suit {
             Suit::Clubs => return rgb(0x14692e),
@@ -518,24 +557,39 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
     if r.w <= 0. || r.h <= 0. {
         return;
     }
-    if illustrated::draw(r, c, theme) {
+    let contrast = crate::view_options::current().contrast;
+    if contrast {
+        draw_rectangle_lines(r.x - 1., r.y - 1., r.w + 2., r.h + 2., 5., WHITE);
+    }
+    let illustrated = illustrated::draw(r, c, theme);
+    if illustrated && !(contrast || crate::appearance::four_colour_suits()) {
         return;
     }
     // Everything is laid out on a 96 x 134 reference card and scaled to `r`.
     let u = r.w / 96.;
     let v = r.h / 134.;
     let large = theme == FaceTheme::LargeIndex;
-    plate(
-        Rect::new(r.x, r.y + 1.5 * u, r.w, r.h),
-        7. * u,
-        rgb(0x142824),
-    );
-    plate(r, 7. * u, rgb(theme.plate().0));
-    plate(
-        Rect::new(r.x + u, r.y + u, r.w - 2. * u, r.h - 2. * u),
-        6. * u,
-        rgb(theme.plate().1),
-    );
+    if illustrated {
+        // Keep the original centre illustration and replace both baked-in indices.
+        for (x, y) in [
+            (r.x + u, r.y + v),
+            (r.right() - 21. * u, r.bottom() - 36. * v),
+        ] {
+            plate(Rect::new(x, y, 20. * u, 35. * v), 3. * u, WHITE);
+        }
+    } else {
+        plate(
+            Rect::new(r.x, r.y + 1.5 * u, r.w, r.h),
+            7. * u,
+            rgb(0x142824),
+        );
+        plate(r, 7. * u, rgb(theme.plate().0));
+        plate(
+            Rect::new(r.x + u, r.y + u, r.w - 2. * u, r.h - 2. * u),
+            6. * u,
+            rgb(theme.plate().1),
+        );
+    }
     let ink = face_ink(c.suit, theme);
     let rank = c.rank.value();
     let label = rank_label(rank);
@@ -565,6 +619,9 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
         true,
     );
 
+    if illustrated {
+        return;
+    }
     let cx = r.x + r.w / 2.;
     if rank <= 10 {
         if rank == 1 {
@@ -792,5 +849,15 @@ mod tests {
         }
         assert_eq!(face, FaceTheme::Classic);
         assert_eq!(back, BackTheme::Lattice);
+    }
+}
+
+#[test]
+fn four_suit_indices_are_distinct_on_every_deck() {
+    for deck in FaceTheme::ALL {
+        let colours = Suit::ALL.map(|s| suit_ink(s, deck, true));
+        for (i, c) in colours.iter().enumerate() {
+            assert!(!colours[..i].contains(c));
+        }
     }
 }

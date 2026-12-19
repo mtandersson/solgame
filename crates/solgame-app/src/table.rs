@@ -1,7 +1,11 @@
 //! Input translation only. Legality, dealing and undo belong to the rules engine.
-use solgame_app::history::{Attempt, Deal, Variant, Win};
+use solgame_app::history::{Attempt, Deal, History, Variant, Win};
+use solgame_app::resume::{
+    Action as SavedAction, Checkpoint, Profile, Resumed, Store, MAX_ACTIONS,
+};
 use solgame_core::{Destination, DrawProfile, Game, Move, Source, Suit};
 use std::collections::VecDeque;
+use std::io;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Spot {
@@ -63,6 +67,7 @@ impl Spot {
 pub struct Table {
     pub game: Game,
     attempt: Attempt,
+    timeline: Vec<SavedAction>,
     observed_win: bool,
     pub autoplay: bool,
     finish: VecDeque<Move>,
@@ -87,6 +92,7 @@ impl Table {
                 shuffle_version: Game::SHUFFLE_VERSION,
                 seed,
             }),
+            timeline: Vec::new(),
             observed_win: false,
             autoplay: false,
             finish: VecDeque::new(),
@@ -94,6 +100,61 @@ impl Table {
             selected: None,
             message: "Ready to play.",
         }
+    }
+
+    fn apply(&mut self, mv: Move) -> bool {
+        if self.game.apply(mv).is_err() {
+            return false;
+        }
+        if self.timeline.len() < MAX_ACTIONS {
+            self.timeline.push(SavedAction::Klondike(mv));
+        }
+        true
+    }
+
+    pub fn checkpoint(&self) -> io::Result<Checkpoint> {
+        if self.attempt.has_won() || self.game.is_won() {
+            return Err(io::Error::other("Only unfinished attempts can be saved"));
+        }
+        if self.timeline.len() != self.game.move_count() {
+            return Err(io::Error::other(
+                "This deal exceeds the checkpoint move limit",
+            ));
+        }
+        Ok(Checkpoint {
+            attempt: self.attempt.id(),
+            profile: Profile::Klondike(self.game.draw_profile()),
+            shuffle_version: Game::SHUFFLE_VERSION,
+            seed: self.game.seed(),
+            elapsed_ms: self.attempt.elapsed_ms(),
+            actions: self.timeline.clone(),
+        })
+    }
+
+    pub fn resume(store: &Store, history: &History) -> io::Result<Self> {
+        let (checkpoint, game) = store
+            .load()?
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "No local checkpoint found"))?;
+        let Resumed::Klondike(game) = game else {
+            return Err(io::Error::other(
+                "Only Klondike checkpoints can be opened here",
+            ));
+        };
+        if game.is_won() || history.get(checkpoint.attempt)?.is_some() {
+            return Err(io::Error::other(
+                "This saved attempt already won; start a fresh deal",
+            ));
+        }
+        let mut table = Self::with_draw_profile(game.seed(), game.draw_profile());
+        table.attempt = Attempt::resume_unwon(
+            checkpoint.attempt,
+            table.attempt.deal(),
+            checkpoint.elapsed_ms,
+        );
+        table.game = game;
+        table.timeline = checkpoint.actions;
+        table.message = "Saved deal resumed.";
+        Ok(table)
     }
 
     #[cfg(test)]
@@ -139,7 +200,7 @@ impl Table {
 
     pub fn tick_finish(&mut self) {
         if let Some(mv) = self.finish.pop_front() {
-            if self.game.apply(mv).is_ok() {
+            if self.apply(mv) {
                 self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
             } else {
                 self.finish.clear();
@@ -182,7 +243,7 @@ impl Table {
             return;
         }
         if let Some(mv) = self.game.safe_foundation_move() {
-            if self.game.apply(mv).is_ok() {
+            if self.apply(mv) {
                 self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
                 self.message = "Safe card moved to foundation.";
             }
@@ -196,7 +257,7 @@ impl Table {
             .source(&self.game)
             .and_then(|src| self.game.foundation_move(src))
         {
-            if self.game.apply(mv).is_ok() {
+            if self.apply(mv) {
                 self.selected = None;
                 self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
                 self.message = "Card moved to foundation.";
@@ -213,7 +274,7 @@ impl Table {
     pub fn draw(&mut self) {
         self.stop_finish();
         self.selected = None;
-        self.message = if self.game.apply(Move::Draw).is_ok() {
+        self.message = if self.apply(Move::Draw) {
             "Stock played."
         } else {
             "No cards to draw."
@@ -225,6 +286,7 @@ impl Table {
         self.autoplay = false;
         self.selected = None;
         self.message = if self.game.undo() {
+            self.timeline.truncate(self.game.move_count());
             "Move undone."
         } else {
             "Nothing to undo."
@@ -253,7 +315,7 @@ impl Table {
             return;
         }
         if let (Some(from), Some(to)) = (picked.source(&self.game), spot.destination()) {
-            if self.game.apply(Move::Transfer { from, to }).is_ok() {
+            if self.apply(Move::Transfer { from, to }) {
                 self.selected = None;
                 self.focus = Spot::numbered(spot.ordinal(), &self.game);
                 self.message = "Card moved.";
@@ -393,6 +455,43 @@ mod tests {
     }
 
     #[test]
+    fn draw_three_save_resume_keeps_board_undo_time_and_attempt_id() -> io::Result<()> {
+        let mut table = Table::with_draw_profile(42, DrawProfile::Three);
+        table.draw();
+        table.draw();
+        table.undo();
+        let checkpoint = table.checkpoint()?;
+        assert_eq!(checkpoint.actions, vec![SavedAction::Klondike(Move::Draw)]);
+        let dir = std::env::temp_dir().join(format!(
+            "solgame-checkpoint-table-{}-{:?}",
+            std::process::id(),
+            checkpoint.attempt
+        ));
+        let path = dir.join("checkpoint");
+        let store = Store::new(path.clone());
+        let history = History::new(dir.join("history"));
+        store.save(&checkpoint)?;
+        let mut resumed = Table::resume(&store, &history)?;
+        assert_eq!(resumed.game, table.game);
+        assert_eq!(resumed.checkpoint()?.attempt, checkpoint.attempt);
+        assert!(resumed.checkpoint()?.elapsed_ms >= checkpoint.elapsed_ms);
+        resumed.undo();
+        assert_eq!(
+            resumed.game,
+            Game::with_draw_profile(42, DrawProfile::Three)
+        );
+        assert!(resumed.checkpoint()?.actions.is_empty());
+        assert_ne!(
+            Table::with_draw_profile(42, DrawProfile::Three)
+                .checkpoint()?
+                .attempt,
+            checkpoint.attempt
+        );
+        std::fs::remove_file(path)?;
+        std::fs::remove_dir(dir)
+    }
+
+    #[test]
     fn complete_known_deal_via_keyboard_controls() {
         let mut table = replay_known_deal(false);
         assert!(table.game.is_won());
@@ -401,7 +500,9 @@ mod tests {
         assert_eq!(win.deal.variant, Variant::KlondikeDrawOne);
         assert_eq!(win.moves, table.game.move_count() as u64);
         assert_eq!(table.observe_win(), None);
+        assert!(table.checkpoint().is_err());
         table.undo();
+        assert!(table.checkpoint().is_err());
         assert_eq!(table.observe_win(), None);
         table.toggle_finish();
         table.tick_finish();

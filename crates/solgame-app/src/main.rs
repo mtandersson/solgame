@@ -14,6 +14,7 @@ use art::{
 use freecell_table::{FreeTable, Spot as FreeSpot};
 use macroquad::prelude::*;
 use solgame_app::history::{History, Variant, Win};
+use solgame_app::resume::Store;
 use solgame_core::{Card, DrawProfile, Game, Suit};
 use spider_table::{SpiderTable, Spot as SpiderSpot};
 use table::{Spot, Table};
@@ -710,6 +711,26 @@ fn render_history(recent: &Result<Vec<Win>, String>) {
     );
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CheckpointCommand {
+    Save,
+    Resume,
+}
+
+impl CheckpointCommand {
+    fn prompt(self) -> &'static str {
+        match self {
+            Self::Save => "Save here and replace any prior save? F11 confirms; Esc cancels.",
+            Self::Resume => "Replace this deal with the saved one? F12 confirms; Esc cancels.",
+        }
+    }
+}
+
+fn checkpoint_message(message: &str) {
+    draw_rectangle(0., 626., W, 39., rgb(0x15382f));
+    words(message, 30., 651., 21., rgb(0xf0cd91));
+}
+
 fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) {
     if action == Action::Finish {
         *confirm = None;
@@ -837,6 +858,10 @@ async fn main() {
     let mut victory = Victory::default();
     let mut keys = false;
     let history = History::for_user();
+    let checkpoint_store = Store::for_user();
+    let mut pending_checkpoint = None;
+    let mut checkpoint_status = None;
+    let mut unrecorded_win = false;
     let mut recent = None;
     let mut history_save_failed = false;
     let mut look = Appearance::load();
@@ -852,6 +877,79 @@ async fn main() {
         )));
         let (mx, my) = mouse_position();
         let mouse = vec2(mx, my) / scale - off;
+        let checkpoint_key = if is_key_pressed(KeyCode::F11) {
+            Some(CheckpointCommand::Save)
+        } else if is_key_pressed(KeyCode::F12) {
+            Some(CheckpointCommand::Resume)
+        } else {
+            None
+        };
+        if free.is_none()
+            && spider.is_none()
+            && !switching
+            && recent.is_none()
+            && (pending_checkpoint.is_some()
+                || (checkpoint_key.is_some() && confirm.is_none() && !victory.active()))
+        {
+            down = None;
+            if is_key_pressed(KeyCode::Escape) {
+                pending_checkpoint = None;
+                checkpoint_status = None;
+            } else if let Some(request) = checkpoint_key {
+                if pending_checkpoint != Some(request) {
+                    pending_checkpoint = Some(request);
+                    checkpoint_status = None;
+                } else {
+                    pending_checkpoint = None;
+                    let result: Result<(), String> = (|| {
+                        let store = checkpoint_store.as_ref().map_err(ToString::to_string)?;
+                        match request {
+                            CheckpointCommand::Save => {
+                                let checkpoint = table.checkpoint().map_err(|e| e.to_string())?;
+                                store.save(&checkpoint).map_err(|e| e.to_string())?;
+                            }
+                            CheckpointCommand::Resume => {
+                                if unrecorded_win {
+                                    return Err(
+                                        "A win could not be recorded in this session".into()
+                                    );
+                                }
+                                let history = history.as_ref().map_err(ToString::to_string)?;
+                                let restored =
+                                    Table::resume(store, history).map_err(|e| e.to_string())?;
+                                table = restored;
+                                victory = Victory::default();
+                                history_save_failed = false;
+                            }
+                        }
+                        Ok(())
+                    })();
+                    checkpoint_status = Some(match result {
+                        Ok(()) if request == CheckpointCommand::Save => "Deal saved locally.",
+                        Ok(()) => "Saved deal resumed.",
+                        Err(error) => {
+                            eprintln!("Checkpoint: {error}");
+                            match request {
+                                CheckpointCommand::Save => "Could not confirm the save. This deal is unchanged.",
+                                CheckpointCommand::Resume => "Could not resume a saved unfinished deal. This deal is unchanged.",
+                            }
+                        }
+                    });
+                }
+            }
+            render(&table, keys, confirm, mouse, look, &victory);
+            if let Some(request) = pending_checkpoint {
+                checkpoint_message(request.prompt());
+            } else if let Some(status) = checkpoint_status {
+                checkpoint_message(status);
+            }
+            next_auto = get_time() + 0.22;
+            next_frame().await;
+            continue;
+        }
+        if get_last_key_pressed().is_some() || is_mouse_button_pressed(MouseButton::Left) {
+            checkpoint_status = None;
+        }
         let mode_key = is_key_pressed(KeyCode::F9)
             || (is_mouse_button_pressed(MouseButton::Left) && MODE_RECT.contains(mouse));
         if recent.is_none() && !is_key_pressed(KeyCode::Escape) && mode_key {
@@ -1191,12 +1289,16 @@ async fn main() {
                 .map_err(ToString::to_string)
                 .and_then(|store| store.record(win).map_err(|error| error.to_string()));
             history_save_failed = saved.is_err();
+            unrecorded_win |= history_save_failed;
             if let Err(error) = saved {
                 eprintln!("Could not save local game history: {error}");
             }
         }
         victory.update(table.game.is_won(), reduced_motion, skip, get_frame_time());
         render(&table, keys, confirm, mouse, look, &victory);
+        if let Some(status) = checkpoint_status {
+            checkpoint_message(status);
+        }
         if history_save_failed && table.game.is_won() && confirm.is_none() && !victory.active() {
             draw_rectangle(0., 626., W, 39., rgb(0x15382f));
             words(

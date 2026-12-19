@@ -10,9 +10,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const MAGIC: &[u8] = b"SOLGAME-RESUME-1\n";
+const MAGIC: &[u8] = b"SOLGAME-RESUME-2\n";
 const KEY_LEN: usize = 58;
-const HEADER_LEN: usize = KEY_LEN + 12;
+const HEADER_LEN: usize = KEY_LEN + 20;
 pub const MAX_ACTIONS: usize = 2048;
 const MAX_FILE: usize = MAGIC.len() + HEADER_LEN + 4 * MAX_ACTIONS;
 
@@ -72,6 +72,7 @@ pub struct Checkpoint {
     pub profile: Profile,
     pub shuffle_version: u8,
     pub seed: u64,
+    pub elapsed_ms: u64,
     pub actions: Vec<Action>,
 }
 
@@ -112,6 +113,7 @@ impl Checkpoint {
         bytes.push(self.profile.code());
         bytes.push(self.shuffle_version);
         bytes.extend(self.seed.to_le_bytes());
+        bytes.extend(self.elapsed_ms.to_le_bytes());
         let count = u16::try_from(self.actions.len())
             .map_err(|_| invalid("Resume action limit exceeded"))?;
         bytes.extend(count.to_le_bytes());
@@ -132,7 +134,7 @@ impl Checkpoint {
             .split_at_checked(HEADER_LEN)
             .ok_or_else(|| invalid("Truncated resume header"))?;
         let count = usize::from(u16::from_le_bytes(
-            header[KEY_LEN + 10..HEADER_LEN]
+            header[KEY_LEN + 18..HEADER_LEN]
                 .try_into()
                 .expect("fixed action count"),
         ));
@@ -152,6 +154,11 @@ impl Checkpoint {
                 header[KEY_LEN + 2..KEY_LEN + 10]
                     .try_into()
                     .expect("fixed header"),
+            ),
+            elapsed_ms: u64::from_le_bytes(
+                header[KEY_LEN + 10..KEY_LEN + 18]
+                    .try_into()
+                    .expect("fixed elapsed field"),
             ),
             actions: actions
                 .chunks_exact(4)
@@ -375,6 +382,7 @@ mod tests {
             profile,
             shuffle_version,
             seed,
+            elapsed_ms: 1234,
             actions,
         }
     }

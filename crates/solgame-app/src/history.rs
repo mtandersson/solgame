@@ -76,6 +76,7 @@ pub struct Attempt {
     id: AttemptId,
     deal: Deal,
     started: Instant,
+    elapsed_offset_ms: u64,
     first_win: Option<Win>,
 }
 
@@ -85,8 +86,28 @@ impl Attempt {
             id: AttemptId::new(),
             deal,
             started: Instant::now(),
+            elapsed_offset_ms: 0,
             first_win: None,
         }
+    }
+
+    pub fn resume_unwon(id: AttemptId, deal: Deal, elapsed_ms: u64) -> Self {
+        Self {
+            id,
+            deal,
+            started: Instant::now(),
+            elapsed_offset_ms: elapsed_ms,
+            first_win: None,
+        }
+    }
+
+    pub fn elapsed_ms(&self) -> u64 {
+        self.elapsed_offset_ms
+            .saturating_add(self.started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64)
+    }
+
+    pub fn has_won(&self) -> bool {
+        self.first_win.is_some()
     }
 
     pub fn deal(&self) -> Deal {
@@ -100,10 +121,11 @@ impl Attempt {
     /// Call on a confirmed engine win. A later re-win (or retry after an I/O
     /// error) returns the identical first record, not another completed game.
     pub fn won(&mut self, moves: u64) -> Win {
-        *self.first_win.get_or_insert_with(|| Win {
+        let elapsed_ms = self.elapsed_ms();
+        *self.first_win.get_or_insert(Win {
             attempt: self.id,
             deal: self.deal,
-            elapsed_ms: self.started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64,
+            elapsed_ms,
             moves,
         })
     }

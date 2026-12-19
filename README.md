@@ -70,3 +70,8 @@ Draw Three records use the same local history format and are labeled separately.
 F9 cycles Klondike → FreeCell → one-suit Spider. Repeat F9 to confirm,
 or press Escape to keep the current deal. In Spider, click the stock or
 focus it and press Enter to deal a row. Spider has no statistics or autoplay yet.
+
+For an unfinished **Klondike** deal, press **F11** twice to save it locally or
+**F12** twice to replace the current deal with your saved one. Escape cancels
+either confirmation. Resume keeps the original attempt, elapsed play time and
+undoable moves. There is one save slot and no automatic saving.

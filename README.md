@@ -1,2 +1,49 @@
-# solgame
-A native solitaire collection for Linux, written in Rust.
+# Solgame
+
+Solgame is a native Rust solitaire project for Linux. The first milestone is
+draw-one Klondike: a complete deal playable by mouse or keyboard. Follow the
+[playable-game epic](../../issues/1) and the [open issues](../../issues) for
+implementation status and the roadmap.
+
+## Run locally
+
+From the repository root, enter the development shell and launch the app:
+
+```sh
+nix develop
+cargo run -p solgame-app
+```
+
+With direnv and nix-direnv installed and hooked into your shell, run
+`direnv allow` once after reviewing `.envrc` and `flake.nix`. The next time you
+enter this directory, the same Rust tools and desktop libraries are on your
+path. A graphical Linux desktop with OpenGL is needed to play; rules tests
+run without a display.
+
+## Structure
+
+- `crates/solgame-core`: cards, legal moves, deterministic deals and undo.
+  No rendering or input dependencies.
+- `crates/solgame-app`: desktop window, input, layout and drawing.
+
+Keep all rule decisions in the core. Input asks the engine to make a move;
+rendering presents the resulting state. Use original artwork and text, or
+document source and licence before introducing third-party materials.
+
+## Development checks
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+cargo build --locked -p solgame-app
+```
+
+On the initial bootstrap only, if no lockfile is present, run
+`cargo generate-lockfile` before the checks above. CI also publishes its
+resolved `Cargo.lock` as the **solgame-cargo-lock** artifact for review;
+subsequent builds should use the committed lockfile.
+
+Link pull requests to their issue, describe how to test the change, and use
+Conventional Commit titles. Keep Cargo.lock and flake.lock in version
+control so builds use the recorded dependency versions.

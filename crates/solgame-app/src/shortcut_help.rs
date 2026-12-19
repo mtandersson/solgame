@@ -41,7 +41,7 @@ pub const PYRAMID_COMMON: &[(&str, &str)] = &[
     ("R / N", "Replay this deal / start a new deal"),
     (
         "A / F2 / F3 / F4",
-        "Appearance panel / change table, faces, or backs",
+        "Appearance panel / change table, faces, or backs (M: reduced motion)",
     ),
     ("F5", "Open local win history"),
     ("F9 / F10", "Open the game catalog"),
@@ -56,7 +56,7 @@ pub const COMMON: &[(&str, &str)] = &[
     ("R / N", "Replay this deal / start a new deal"),
     (
         "A / F2 / F3 / F4",
-        "Appearance panel / change table, faces, or backs",
+        "Appearance panel / change table, faces, or backs (M: reduced motion)",
     ),
     ("F5", "Open local win history"),
     ("F9 / F10", "Change game / browse the game catalog"),

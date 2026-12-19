@@ -9,6 +9,8 @@ pub struct Appearance {
     pub table: TableTheme,
     pub face: FaceTheme,
     pub back: BackTheme,
+    /// Skip glides and celebrations; saved so it survives relaunch.
+    pub reduced_motion: bool,
 }
 
 impl Appearance {
@@ -23,6 +25,7 @@ impl Appearance {
                 "face=large-index" => result.face = FaceTheme::LargeIndex,
                 "back=lattice" => result.back = BackTheme::Lattice,
                 "back=beacon" => result.back = BackTheme::Beacon,
+                "motion=reduced" => result.reduced_motion = true,
                 _ => {}
             }
         }
@@ -43,7 +46,12 @@ impl Appearance {
             BackTheme::Lattice => "lattice",
             BackTheme::Beacon => "beacon",
         };
-        format!("table={table}\nface={face}\nback={back}\n")
+        let motion = if self.reduced_motion {
+            "reduced"
+        } else {
+            "full"
+        };
+        format!("table={table}\nface={face}\nback={back}\nmotion={motion}\n")
     }
 
     pub fn load() -> Self {
@@ -140,6 +148,7 @@ mod tests {
             table: TableTheme::Walnut,
             face: FaceTheme::LargeIndex,
             back: BackTheme::Beacon,
+            reduced_motion: true,
         };
         assert_eq!(Appearance::parse(&appearance.encode()), appearance);
         assert_eq!(

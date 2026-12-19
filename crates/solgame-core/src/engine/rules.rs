@@ -27,7 +27,7 @@ pub struct RuleGame {
 impl RuleGame {
     pub fn new(spec: Arc<GameSpec>, seed: u64) -> Result<Self, SpecError> {
         spec.validate()?;
-        let zones = deal(&spec, seed);
+        let zones = deal(&spec, seed)?;
         Ok(Self {
             spec,
             seed,
@@ -329,6 +329,9 @@ impl Game for RuleGame {
     }
 
     fn legal_actions(&self) -> Vec<Action> {
+        if self.is_won() {
+            return Vec::new();
+        }
         let mut out = Vec::new();
         if self.check_draw().is_ok() {
             out.push(Action::Draw);
@@ -486,7 +489,7 @@ impl Game for RuleGame {
 }
 
 /// Shuffle revision 1: suit-major deck(s), Fisher-Yates from the end with SplitMix64.
-fn deal(spec: &GameSpec, seed: u64) -> Vec<Vec<CardState>> {
+fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
     let run_suits: Vec<Suit> = spec
         .run_suits
         .clone()
@@ -522,6 +525,27 @@ fn deal(spec: &GameSpec, seed: u64) -> Vec<Vec<CardState>> {
                     });
                 }
             }
+            DealStep::BatchEach {
+                role,
+                count,
+                face_up,
+            } => {
+                let ids = spec.zones_of(*role);
+                if ids.len() * usize::from(*count) > deck.len() {
+                    return Err(SpecError(format!(
+                        "{}: not enough cards for deal batch",
+                        spec.id
+                    )));
+                }
+                for id in ids {
+                    for _ in 0..*count {
+                        zones[id.index()].push(CardState {
+                            card: deck.pop().expect("deck covers the deal batch"),
+                            face_up: *face_up,
+                        });
+                    }
+                }
+            }
             DealStep::Heights { role, heights } => {
                 let ids = spec.zones_of(*role);
                 for row in 0..heights.iter().copied().max().unwrap_or(0) {
@@ -553,5 +577,5 @@ fn deal(spec: &GameSpec, seed: u64) -> Vec<Vec<CardState>> {
             }
         }
     }
-    zones
+    Ok(zones)
 }

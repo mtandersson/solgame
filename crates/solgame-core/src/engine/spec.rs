@@ -113,6 +113,8 @@ pub enum RankStep {
     Descending,
     /// The placed card is one rank above the card it lands on.
     Ascending,
+    /// The ranks differ by exactly one; king and ace do not wrap.
+    Adjacent,
     Any,
 }
 
@@ -144,6 +146,7 @@ impl Link {
         let rank_ok = match self.rank {
             RankStep::Descending => u + 1 == l,
             RankStep::Ascending => u == l + 1,
+            RankStep::Adjacent => u.abs_diff(l) == 1,
             RankStep::Any => true,
         };
         let colour_ok = match self.colour {
@@ -206,6 +209,12 @@ pub enum DealStep {
     Staircase(ZoneRole),
     /// One card to each zone of the role, in zone order.
     OneEach { role: ZoneRole, face_up: bool },
+    /// Fill each zone with a complete batch before dealing to the next zone.
+    BatchEach {
+        role: ZoneRole,
+        count: u8,
+        face_up: bool,
+    },
     /// Row by row, zone `i` of the role gets `heights[i]` cards; its last card is face up.
     Heights { role: ZoneRole, heights: Vec<u8> },
     /// Deck order, one card at a time to each zone of the role in turn, until the deck is empty.
@@ -343,9 +352,13 @@ impl GameSpec {
             }
         }
         for step in &self.deal {
+            if matches!(step, DealStep::BatchEach { count: 0, .. }) {
+                return err("deal batch count must be positive");
+            }
             let role = match step {
                 DealStep::Staircase(r)
                 | DealStep::OneEach { role: r, .. }
+                | DealStep::BatchEach { role: r, .. }
                 | DealStep::Heights { role: r, .. }
                 | DealStep::RoundRobin { role: r, .. }
                 | DealStep::Rest { role: r, .. } => *r,

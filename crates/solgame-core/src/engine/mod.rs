@@ -5,6 +5,7 @@
 //! per-game modules (`klondike`) the specs themselves.
 
 pub mod freecell;
+pub mod golf;
 pub mod klondike;
 mod model;
 pub mod pyramid;

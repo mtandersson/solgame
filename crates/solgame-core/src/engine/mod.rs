@@ -11,6 +11,7 @@ mod model;
 pub mod pyramid;
 pub mod registry;
 mod rules;
+pub mod save;
 mod spec;
 pub mod spider;
 

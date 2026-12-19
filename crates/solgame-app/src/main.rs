@@ -2054,7 +2054,7 @@ async fn main() {
             catalog::BUTTON,
         );
         if let Some(picker) = &mut catalog {
-            match picker.input(mouse, left_pressed) {
+            match picker.input(mouse, left_pressed, &history) {
                 CatalogAction::Close => {
                     catalog = None;
                     next_auto = get_time() + 0.22;

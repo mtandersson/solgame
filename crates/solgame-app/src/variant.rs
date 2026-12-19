@@ -79,6 +79,19 @@ impl Variant {
         }
     }
 
+    pub const fn history_variant(self) -> solgame_app::history::Variant {
+        use solgame_app::history::Variant as Native;
+        match self {
+            Self::DrawOne => Native::KlondikeDrawOne,
+            Self::DrawThree => Native::KlondikeDrawThree,
+            Self::FreeCell => Native::FreeCell,
+            Self::SpiderOneSuit => Native::SpiderOne,
+            Self::Pyramid => Native::PyramidSinglePass,
+            Self::Golf => Native::GolfNonWrapping,
+            Self::SpiderTwoSuit => Native::SpiderTwo,
+        }
+    }
+
     pub const fn from_klondike(profile: DrawProfile) -> Self {
         match profile {
             DrawProfile::One => Self::DrawOne,

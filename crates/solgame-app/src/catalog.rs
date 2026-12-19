@@ -2,8 +2,12 @@ use crate::appearance::{atomic_save, user_config};
 use crate::art::{centered, plate, rgb, words};
 use crate::variant::{Variant, VARIANTS};
 use macroquad::prelude::*;
+use solgame_app::history::{History, Variant as NativeVariant};
+use std::collections::HashSet;
+use std::hash::{BuildHasher, Hasher};
 use std::io::{self, Read};
 
+const SURPRISE: Rect = Rect::new(545., 101., 219., 33.);
 const FILTER: Rect = Rect::new(236., 183., 214., 33.);
 const ONLY: Rect = Rect::new(458., 183., 171., 33.);
 const RECENT: Rect = Rect::new(637., 183., 127., 33.);
@@ -146,6 +150,45 @@ fn favorite_button(row: Rect) -> Rect {
     Rect::new(row.x + row.w - 70., row.y + 5., 62., 30.)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Surprise {
+    Picked,
+    Empty,
+    Unreadable,
+}
+
+impl Surprise {
+    const fn message(self) -> &'static str {
+        match self {
+            Self::Picked => "Unwon pick highlighted. Enter confirms; Esc cancels.",
+            Self::Empty => "No games without a native win match the current filters.",
+            Self::Unreadable => "Could not read native win history. No game was picked.",
+        }
+    }
+}
+
+fn unwon_games(
+    catalog: impl IntoIterator<Item = Variant>,
+    won: &HashSet<NativeVariant>,
+) -> Vec<Variant> {
+    catalog
+        .into_iter()
+        .filter(|variant| !won.contains(&variant.history_variant()))
+        .collect()
+}
+
+// Rejection sampling avoids bias when the range does not divide 2^32.
+fn uniform_index(count: usize, mut next: impl FnMut() -> u32) -> Option<usize> {
+    let bound = u32::try_from(count).ok().filter(|&count| count != 0)?;
+    let reject_below = bound.wrapping_neg() % bound;
+    loop {
+        let n = next();
+        if n >= reject_below {
+            return Some((n % bound) as usize);
+        }
+    }
+}
+
 pub struct Catalog {
     current: Variant,
     selected: usize,
@@ -159,6 +202,7 @@ pub struct Catalog {
     recent_only: bool,
     search_focused: bool,
     save_failed: bool,
+    surprise: Option<Surprise>,
 }
 
 impl Catalog {
@@ -178,12 +222,14 @@ impl Catalog {
             recent_only: false,
             search_focused: true,
             save_failed: false,
+            surprise: None,
         }
     }
 
     fn select(&mut self, index: usize) {
         self.selected = index;
         self.armed = false;
+        self.surprise = None;
     }
 
     fn rebuild(&mut self) {
@@ -208,6 +254,7 @@ impl Catalog {
             self.selected = self.matches.first().copied().unwrap_or(0);
         }
         self.armed = false;
+        self.surprise = None;
     }
 
     fn step(&mut self, forward: bool) {
@@ -244,6 +291,7 @@ impl Catalog {
         }
         if open {
             self.armed = false;
+            self.surprise = None;
             if self.matches.contains(&self.selected) {
                 self.preview = Some(VARIANTS[self.selected]);
             }
@@ -259,7 +307,40 @@ impl Catalog {
             .is_none_or(|path| save_favorites(&path, self.favorites).is_err());
     }
 
-    pub fn input(&mut self, mouse: Vec2, click: bool) -> CatalogAction {
+    fn arm_surprise(
+        &mut self,
+        wins: io::Result<HashSet<NativeVariant>>,
+        next: impl FnMut() -> u32,
+    ) {
+        self.armed = false;
+        self.surprise = Some(match wins {
+            Err(_) => Surprise::Unreadable,
+            Ok(won) => {
+                let pool = unwon_games(self.matches.iter().map(|&index| VARIANTS[index]), &won);
+                if let Some(selected) = uniform_index(pool.len(), next) {
+                    if let Some(index) = VARIANTS
+                        .iter()
+                        .position(|&variant| variant == pool[selected])
+                    {
+                        self.select(index);
+                        self.armed = true;
+                        Surprise::Picked
+                    } else {
+                        Surprise::Empty
+                    }
+                } else {
+                    Surprise::Empty
+                }
+            }
+        });
+    }
+
+    pub fn input(
+        &mut self,
+        mouse: Vec2,
+        click: bool,
+        history: &io::Result<History>,
+    ) -> CatalogAction {
         use KeyCode::*;
         // Macroquad keeps unconsumed characters across frames; drain even on control actions.
         let mut typed = [0_u8; MAX_QUERY];
@@ -290,6 +371,19 @@ impl Catalog {
         if click && BACK.contains(mouse) {
             return CatalogAction::Close;
         }
+        if is_key_pressed(F6) || (click && SURPRISE.contains(mouse)) {
+            let wins = history
+                .as_ref()
+                .map_err(|error| io::Error::new(error.kind(), error.to_string()))
+                .and_then(History::winning_variants);
+            let random = macroquad::rand::RandGenerator::new();
+            let seed = std::collections::hash_map::RandomState::new()
+                .build_hasher()
+                .finish();
+            random.srand(seed);
+            self.arm_surprise(wins, || random.rand());
+            return CatalogAction::KeepOpen;
+        }
         if is_key_pressed(F4) || (click && RECENT.contains(mouse)) {
             self.recent_only = !self.recent_only;
             self.rebuild();
@@ -308,6 +402,7 @@ impl Catalog {
             self.search_focused = FILTER.contains(mouse);
             if self.search_focused {
                 self.armed = false;
+                self.surprise = None;
                 return CatalogAction::KeepOpen;
             }
             if let Some((visible, &index)) = self
@@ -328,6 +423,7 @@ impl Catalog {
         if is_key_pressed(F3) {
             self.search_focused = true;
             self.armed = false;
+            self.surprise = None;
             return CatalogAction::KeepOpen;
         }
         let mut edited =
@@ -375,6 +471,14 @@ impl Catalog {
             rgb(0xbed0ba),
         );
 
+        plate(SURPRISE, 5., rgb(0x224b3f));
+        centered(
+            "Surprise me: unwon (F6)",
+            SURPRISE.center().x,
+            123.,
+            17.,
+            rgb(0xfff9e9),
+        );
         plate(
             FILTER,
             5.,
@@ -520,7 +624,9 @@ impl Catalog {
             rgb(0xfff9e9),
         );
         words(
-            if self.armed {
+            if let Some(surprise) = self.surprise {
+                surprise.message()
+            } else if self.armed {
                 "This replaces your current attempt. Enter confirms; Esc cancels."
             } else if self.save_failed {
                 "Favorites changed for now, but could not be saved."
@@ -531,6 +637,13 @@ impl Catalog {
             620.,
             18.,
             rgb(0xf0cd91),
+        );
+        words(
+            "F6: pick a random game with no native win",
+            236.,
+            641.,
+            15.,
+            rgb(0xc3d4c2),
         );
         if let Some(variant) = self.preview {
             draw_rectangle(0., 0., 1000., 685., Color::new(0.03, 0.06, 0.05, 0.85));
@@ -570,6 +683,51 @@ pub enum CatalogAction {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn surprise_filters_native_wins_and_arms_the_normal_replace_path() {
+        let mut picker = Catalog::new(Variant::FreeCell);
+        picker.query = "spider".into();
+        picker.rebuild();
+        picker.arm_surprise(Ok([NativeVariant::SpiderOne].into_iter().collect()), || 0);
+        assert_eq!(picker.surprise, Some(Surprise::Picked));
+        assert_eq!(VARIANTS[picker.selected], Variant::SpiderTwoSuit);
+        // Only a subsequent normal Start accepts the already highlighted pick.
+        assert_eq!(picker.start(), Some(Variant::SpiderTwoSuit));
+
+        picker.arm_surprise(Ok([NativeVariant::SpiderOne].into_iter().collect()), || 0);
+        assert!(picker.preview_input(true, false));
+        assert!(picker.preview_input(false, true));
+        assert!(!picker.armed && picker.surprise.is_none());
+
+        picker.arm_surprise(
+            Ok([NativeVariant::SpiderOne, NativeVariant::SpiderTwo]
+                .into_iter()
+                .collect()),
+            || panic!("empty pool must not draw"),
+        );
+        assert_eq!(picker.surprise, Some(Surprise::Empty));
+        assert!(!picker.armed);
+
+        picker.arm_surprise(Err(io::Error::other("bad history")), || {
+            panic!("invalid history must not draw")
+        });
+        assert_eq!(picker.surprise, Some(Surprise::Unreadable));
+        assert!(!picker.armed);
+        assert_ne!(Surprise::Empty.message(), Surprise::Unreadable.message());
+
+        for rect in [FILTER, ONLY, RECENT, START, BACK, RULES_BUTTON] {
+            assert!(!rect.overlaps(&SURPRISE));
+        }
+    }
+
+    #[test]
+    fn random_index_has_injected_words_and_rejects_a_biased_prefix() {
+        let mut words = [0, 5].into_iter();
+        assert_eq!(uniform_index(3, || words.next().unwrap()), Some(2));
+        assert_eq!(words.next(), None);
+        assert_eq!(uniform_index(0, || panic!("zero choices")), None);
+    }
+
     #[test]
     fn all_seven_variant_rows_fit_before_catalog_controls() {
         for index in 0..VARIANTS.len() {

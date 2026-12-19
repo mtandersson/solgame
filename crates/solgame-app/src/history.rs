@@ -263,6 +263,19 @@ impl History {
         Ok(ids)
     }
 
+    /// One bounded pass over native wins. Abandoned attempts are not wins
+    /// and need not be read; a malformed or disappearing win fails closed.
+    pub fn winning_variants(&self) -> io::Result<std::collections::HashSet<Variant>> {
+        let mut variants = std::collections::HashSet::new();
+        for id in self.list_ids()? {
+            let win = self
+                .get(id)?
+                .ok_or_else(|| io::Error::other("Local wins changed while reading history"))?;
+            variants.insert(win.deal.variant);
+        }
+        Ok(variants)
+    }
+
     /// Totals of validated native records only, under the same directory cap
     /// as recent history. A failed or concurrently missing record invalidates
     /// the summary instead of reporting silently partial totals.
@@ -485,6 +498,32 @@ mod tests {
             shuffle_version: 1,
             seed: 5,
         }
+    }
+
+    #[test]
+    fn winning_variants_ignores_abandoned_but_refuses_invalid_wins() -> io::Result<()> {
+        let win = Attempt::start(deal()).won(7);
+        let dir = std::env::temp_dir().join(format!("solgame-unwon-{}", win.attempt.key()));
+        let history = History::new(dir.clone());
+        assert!(history.winning_variants()?.is_empty());
+        assert!(history.record_abandoned(
+            Attempt::start(Deal {
+                variant: Variant::FreeCell,
+                ..win.deal
+            })
+            .progress(4)
+        )?);
+        assert!(history.record(win)?);
+        assert_eq!(
+            history.winning_variants()?,
+            [win.deal.variant].into_iter().collect()
+        );
+        std::fs::write(dir.join(win.attempt.key()), b"bad win")?;
+        assert_eq!(
+            history.winning_variants().unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        std::fs::remove_dir_all(dir)
     }
 
     #[test]

@@ -1,10 +1,12 @@
 mod art;
 mod table;
+mod victory;
 
 use art::{card_back, centered, face, frame, pip, plate, rgb, words};
 use macroquad::prelude::*;
 use solgame_core::{Game, Suit};
 use table::{Spot, Table};
+use victory::Victory;
 
 const W: f32 = 1000.;
 const H: f32 = 685.;
@@ -100,7 +102,7 @@ const BTNS: [(Action, &str, f32, f32); 3] = [
 fn button_rect(x: f32, w: f32) -> Rect {
     Rect::new(x, 28., w, 37.)
 }
-fn render(table: &Table, keys: bool, confirm: Option<Action>, mouse: Vec2) {
+fn render(table: &Table, keys: bool, confirm: Option<Action>, mouse: Vec2, victory: &Victory) {
     clear_background(rgb(0x193e36));
     draw_rectangle(0., 0., W, H, rgb(0x214c41));
     draw_rectangle(0., 0., W, 87., rgb(0x15382f));
@@ -169,7 +171,9 @@ fn render(table: &Table, keys: bool, confirm: Option<Action>, mouse: Vec2) {
                 centered("WASTE", r.x + CW / 2., r.y + CH + 21., 17., rgb(0xc3d4c2));
             }
             Spot::Base(suit) => {
-                if let Some(&c) = table.game.foundation(suit).last() {
+                let cards = table.game.foundation(suit);
+                let index = Suit::ALL.iter().position(|v| *v == suit).unwrap();
+                if let Some(&c) = cards.iter().rev().nth(victory.departed(index)) {
                     face(r, c);
                 } else {
                     empty(r, None);
@@ -205,9 +209,20 @@ fn render(table: &Table, keys: bool, confirm: Option<Action>, mouse: Vec2) {
             }
         }
     }
+    for card in victory.cards() {
+        let suit = Suit::ALL[card.foundation];
+        let mut r = slot(Spot::Base(suit));
+        r.x += card.dx * CW;
+        r.y += card.dy * CH;
+        if let Some(&c) = table.game.foundation(suit).get(usize::from(card.rank - 1)) {
+            face(r, c);
+        }
+    }
     draw_rectangle(0., 626., W, H - 626., rgb(0x15382f));
     let msg = if confirm.is_some() {
         "Press the same command again to replace this deal, or Esc to keep playing."
+    } else if victory.active() {
+        "You won! Press Esc to skip the celebration."
     } else if table.game.is_won() {
         "You won! Start a new deal, replay this one, or undo."
     } else {
@@ -234,6 +249,10 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) {
     });
     *confirm = None;
 }
+fn board_enabled(confirm: Option<Action>, celebration_active: bool) -> bool {
+    confirm.is_none() && !celebration_active
+}
+
 fn settings() -> Conf {
     Conf {
         window_title: "Solgame | Klondike".to_owned(),
@@ -261,6 +280,8 @@ fn start_seed() -> u64 {
 #[macroquad::main(settings)]
 async fn main() {
     let mut table = Table::new(start_seed());
+    let reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
+    let mut victory = Victory::default();
     let mut keys = false;
     let mut confirm = None;
     let mut down: Option<(Spot, Vec2)> = None;
@@ -273,7 +294,12 @@ async fn main() {
         )));
         let (mx, my) = mouse_position();
         let mouse = vec2(mx, my) / scale - off;
-        if is_key_pressed(KeyCode::Escape) {
+        let skip = is_key_pressed(KeyCode::Escape);
+        let celebration_active = victory.active();
+        if celebration_active {
+            down = None;
+        }
+        if skip {
             table.cancel();
             confirm = None;
             down = None;
@@ -295,7 +321,7 @@ async fn main() {
                 &mut confirm,
             );
             keys = true;
-        } else if confirm.is_none() {
+        } else if board_enabled(confirm, celebration_active) {
             if is_key_pressed(KeyCode::Tab)
                 || is_key_pressed(KeyCode::Left)
                 || is_key_pressed(KeyCode::Right)
@@ -327,11 +353,12 @@ async fn main() {
             {
                 command(&mut table, *a, &mut confirm);
                 down = None;
-            } else if confirm.is_none() {
+            } else if board_enabled(confirm, celebration_active) {
                 down = hit(&table, mouse).map(|s| (s, mouse));
             }
         }
-        if is_mouse_button_released(MouseButton::Left) {
+        if board_enabled(confirm, celebration_active) && is_mouse_button_released(MouseButton::Left)
+        {
             if let Some((s, origin)) = down.take() {
                 if let Some(end) = hit(&table, mouse) {
                     if origin.distance(mouse) > 7. && !s.same_pile(end) {
@@ -349,7 +376,21 @@ async fn main() {
                 }
             }
         }
-        render(&table, keys, confirm, mouse);
+        victory.update(table.game.is_won(), reduced_motion, skip, get_frame_time());
+        render(&table, keys, confirm, mouse, &victory);
         next_frame().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn board_actions_are_blocked_during_win_animation_or_confirmation() {
+        assert!(board_enabled(None, false));
+        assert!(!board_enabled(None, true));
+        assert!(!board_enabled(Some(Action::Restart), false));
+        assert!(!board_enabled(Some(Action::Restart), true));
     }
 }

@@ -48,3 +48,5 @@ subsequent builds should use the committed lockfile.
 Link pull requests to their issue, describe how to test the change, and use
 Conventional Commit titles. Keep Cargo.lock and flake.lock in version
 control so builds use the recorded dependency versions.
+
+Pass `--reduced-motion` to skip win animations, or press Escape during a celebration.

@@ -8,11 +8,11 @@ use super::{
         amber_lock, copper_gate, crosscurrent, crown_relay, forty_thieves, glass_arcade,
         harbor_lights, high_meadow, kingfisher, lantern_walk, mirror_hall, moon_ladder, north_wind,
         painted_steps, pocket_parade, rainfall, redwood_trail, silk_road, silver_spire,
-        snow_bridge, sunrise_ridge, switchback, three_keys, tidal_ring, AMBER_LOCK, COPPER_GATE,
-        CROSSCURRENT, CROWN_RELAY, FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW,
-        KINGFISHER, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS,
+        snow_bridge, stone_orchard, sunrise_ridge, switchback, three_keys, tidal_ring, AMBER_LOCK,
+        COPPER_GATE, CROSSCURRENT, CROWN_RELAY, FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS,
+        HIGH_MEADOW, KINGFISHER, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS,
         POCKET_PARADE, RAINFALL, REDWOOD_TRAIL, SILK_ROAD, SILVER_SPIRE, SNOW_BRIDGE,
-        SUNRISE_RIDGE, SWITCHBACK, THREE_KEYS, TIDAL_RING,
+        STONE_ORCHARD, SUNRISE_RIDGE, SWITCHBACK, THREE_KEYS, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -109,7 +109,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 42] = [
+const DEFINITIONS: [Definition; 43] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -576,6 +576,30 @@ const DEFINITIONS: [Definition; 42] = [
             },
             difficulty: Difficulty::Hard,
             tags: &["two decks", "alternating", "kings", "one pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: STONE_ORCHARD,
+        factory: stone_orchard,
+        metadata: Metadata {
+            name: "Stone Orchard",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down by matching colour. Move ordered runs.",
+                layout: "4 holding cells. Deal across ten columns (3, 3, 3, 3, 3, 3, 3, 3, 3, 3 cards). Expose up to 2 per column.",
+                stock: "Deal 22 stock cards in rows of ten, left to right. Gaps allowed.",
+                tip: "Keep a King ready or wait for the next row to seed a bare column.",
+                objective: "Build four suited foundations from Ace up to King.",
+                moves: &[
+                    "Build down by matching colour.",
+                    "Move ordered runs. Kings lead into spaces.",
+                    "Park a column card in each free cell.",
+                    "Build foundations by suit from Ace up to King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "by matching colour", "runs", "deal rows"],
             navigation: Navigation::Piles,
         },
     },
@@ -1210,6 +1234,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "stone-orchard",
                 "crosscurrent",
                 "sunrise-ridge",
                 "rainfall",
@@ -1281,6 +1306,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            stone_orchard(),
             crosscurrent(),
             sunrise_ridge(),
             rainfall(),

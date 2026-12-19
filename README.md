@@ -350,6 +350,11 @@ Holding cells: 3. Build four suited foundations from King down to Ace.
 Build up or down by alternating colour. Move ordered runs. Any card can lead into a space. Deal 28 stock cards in rows of ten, left to right. Gaps allowed.
 Holding cells: 1. Build four suited foundations from Ace up to King.
 
+### Stone Orchard
+
+Build down by matching colour. Move ordered runs. Kings lead into spaces. Deal 22 stock cards in rows of ten, left to right. Gaps allowed.
+Holding cells: 4. Build four suited foundations from Ace up to King.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

@@ -769,3 +769,27 @@ pub fn crosscurrent() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const STONE_ORCHARD: &str = "stone-orchard";
+pub fn stone_orchard() -> Arc<GameSpec> {
+    build_table(
+        STONE_ORCHARD,
+        "Stone Orchard",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 4,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::King),
+            heights: [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+            visible: 2,
+            supply: Supply::Rows {
+                fill_gaps_first: false,
+            },
+            reverse: false,
+        },
+    )
+}

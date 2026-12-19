@@ -1,6 +1,7 @@
 mod appearance;
 mod art;
 mod freecell_table;
+mod spider_table;
 mod table;
 mod table_theme;
 mod victory;
@@ -13,7 +14,8 @@ use art::{
 use freecell_table::{FreeTable, Spot as FreeSpot};
 use macroquad::prelude::*;
 use solgame_app::history::{History, Variant, Win};
-use solgame_core::{DrawProfile, Game, Suit};
+use solgame_core::{Card, DrawProfile, Game, Suit};
+use spider_table::{SpiderTable, Spot as SpiderSpot};
 use table::{Spot, Table};
 use victory::Victory;
 
@@ -264,7 +266,7 @@ fn render_free(
     draw_rectangle(0., 626., W, H - 626., rgb(0x15382f));
     words(
         if switching {
-            "Start a new Klondike deal? Press F9 again or Esc to cancel."
+            "Start a new Spider deal? Press F9 again or Esc to cancel."
         } else if confirm.is_some() {
             "Repeat the command to confirm or Esc to cancel."
         } else if table.game.is_won() {
@@ -291,6 +293,150 @@ fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Acti
                 table.game.seed().wrapping_add(1)
             };
             *table = FreeTable::new(seed);
+            *confirm = None;
+        } else {
+            *confirm = Some(action);
+        }
+    }
+}
+
+const SPIDER_LAYOUT: solgame_app::board::BoardLayout = solgame_app::board::BoardLayout::SPIDER;
+fn spider_hit(table: &SpiderTable, point: Vec2) -> Option<SpiderSpot> {
+    SPIDER_LAYOUT
+        .top_zones()
+        .iter()
+        .find(|&&zone| SPIDER_LAYOUT.slot(zone).is_some_and(|r| r.contains(point)))
+        .map(|&zone| SpiderSpot(zone, 0))
+        .or_else(|| {
+            SPIDER_LAYOUT
+                .hit_tableau(&table.game, point)
+                .map(|(col, idx)| SpiderSpot(Zone::Column(col), idx))
+        })
+}
+fn spider_outline(table: &SpiderTable, spot: SpiderSpot, rect: Rect, keys: bool) {
+    if table.selected == Some(spot) {
+        frame(rect, rgb(0xffc967));
+    } else if keys && table.focus == spot {
+        frame(rect, rgb(0xa6e7dc));
+    }
+}
+fn render_spider(
+    table: &SpiderTable,
+    keys: bool,
+    confirm: Option<Action>,
+    switching: bool,
+    look: Appearance,
+) {
+    shell(look, "Spider");
+    mode_button();
+    words(
+        &format!("Deal {}", table.game.seed()),
+        220.,
+        81.,
+        16.,
+        rgb(0xbed0ba),
+    );
+    for (a, label, x, w) in BTNS {
+        if matches!(a, Action::Auto | Action::Finish) {
+            continue;
+        }
+        let r = button_rect(x, w);
+        plate(
+            r,
+            6.,
+            rgb(if confirm == Some(a) {
+                0x876634
+            } else {
+                0x2b5246
+            }),
+        );
+        centered(
+            if confirm == Some(a) {
+                "Confirm?"
+            } else {
+                label
+            },
+            r.x + r.w / 2.,
+            r.y + 24.,
+            21.,
+            rgb(0xfbf5e4),
+        );
+    }
+    for &zone in SPIDER_LAYOUT.top_zones() {
+        let r = SPIDER_LAYOUT.slot(zone).expect("Spider zone");
+        if table.game.stock_len() == 0 {
+            empty(r, Some("Empty"));
+        } else {
+            card_back_themed(r, look.back);
+        }
+        spider_outline(table, SpiderSpot(zone, 0), r, keys);
+    }
+    words(
+        &format!("STOCK: {} rows left", table.game.stock_len() / 10),
+        30.,
+        236.,
+        17.,
+        rgb(0xc3d4c2),
+    );
+    words(
+        &format!("COMPLETED RUNS: {} / 8", table.game.completed_runs()),
+        215.,
+        170.,
+        24.,
+        rgb(0xc3d4c2),
+    );
+    for (col, cards) in table.game.columns().iter().enumerate() {
+        let zone = Zone::Column(col);
+        let rects = SPIDER_LAYOUT.column(&table.game, col);
+        if cards.is_empty() {
+            let rect = SPIDER_LAYOUT.slot(zone).expect("Spider column");
+            empty(rect, None);
+            spider_outline(table, SpiderSpot(zone, 0), rect, keys);
+        }
+        for (i, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
+            tableau_card(
+                Card {
+                    suit: Suit::Spades,
+                    rank: card.rank,
+                },
+                card.face_up,
+                rect,
+                rects.get(i + 1),
+                look,
+            );
+            spider_outline(table, SpiderSpot(zone, i), rect, keys);
+        }
+    }
+    draw_rectangle(0., 626., W, H - 626., rgb(0x15382f));
+    words(
+        if switching {
+            "Start a new Klondike deal? Press F9 again or Esc to cancel."
+        } else if confirm.is_some() {
+            "Repeat the command to confirm or Esc to cancel."
+        } else if table.game.is_won() {
+            "You won! Start a new deal, replay, or undo."
+        } else {
+            table.message
+        },
+        30.,
+        651.,
+        21.,
+        rgb(0xf0cd91),
+    );
+    words("Tab/arrows: navigate    Enter: move    U: undo    R: replay    N: new    F2/F3/F4: appearance    F9: change game",30.,674.,17.,rgb(0xc3d4c2));
+}
+fn spider_command(table: &mut SpiderTable, action: Action, confirm: &mut Option<Action>) {
+    if action == Action::Undo {
+        *confirm = None;
+        table.undo();
+    } else if matches!(action, Action::New | Action::Restart) {
+        if *confirm == Some(action) {
+            let seed = if action == Action::Restart {
+                table.game.seed()
+            } else {
+                table.game.seed().wrapping_add(1)
+            };
+            *table = SpiderTable::new(seed);
             *confirm = None;
         } else {
             *confirm = Some(action);
@@ -683,6 +829,8 @@ fn start_seed() -> u64 {
 async fn main() {
     let mut table = Table::new(start_seed());
     let mut free = None::<FreeTable>;
+    let mut spider = None::<SpiderTable>;
+    let mut spider_down = None::<(SpiderSpot, Vec2)>;
     let mut switching = false;
     let mut free_down = None::<(FreeSpot, Vec2)>;
     let reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
@@ -710,12 +858,15 @@ async fn main() {
             confirm = None;
             down = None;
             free_down = None;
+            spider_down = None;
             if switching {
-                if let Some(previous) = free.take() {
+                if let Some(previous) = spider.take() {
                     table = Table::with_draw_profile(
                         previous.game.seed().wrapping_add(1),
                         table.game.draw_profile(),
                     );
+                } else if let Some(previous) = free.take() {
+                    spider = Some(SpiderTable::new(previous.game.seed().wrapping_add(1)));
                 } else {
                     free = Some(FreeTable::new(table.game.seed().wrapping_add(1)));
                 }
@@ -731,7 +882,9 @@ async fn main() {
             if is_key_pressed(KeyCode::Escape) {
                 switching = false;
             }
-            if let Some(free) = &free {
+            if let Some(spider) = &spider {
+                render_spider(spider, keys, confirm, switching, look);
+            } else if let Some(free) = &free {
                 render_free(free, keys, confirm, switching, look);
             } else {
                 render(&table, keys, confirm, mouse, look, &victory);
@@ -816,6 +969,76 @@ async fn main() {
                 }
             }
             render_free(free, keys, confirm, false, look);
+            next_frame().await;
+            continue;
+        }
+        if let Some(spider) = &mut spider {
+            use KeyCode::*;
+            for (index, key) in [F2, F3, F4].into_iter().enumerate() {
+                if is_key_pressed(key) {
+                    cycle_appearance(&mut look, index);
+                }
+            }
+            let pressed = is_key_pressed;
+            let undo = pressed(U)
+                || ((is_key_down(LeftControl) || is_key_down(RightControl)) && pressed(Z));
+            let action = if undo {
+                Some(Action::Undo)
+            } else if pressed(R) {
+                Some(Action::Restart)
+            } else if pressed(N) {
+                Some(Action::New)
+            } else {
+                None
+            };
+            if pressed(Escape) {
+                confirm = None;
+                spider.cancel();
+                spider_down = None;
+            } else if let Some(action) = action {
+                spider_command(spider, action, &mut confirm);
+                spider_down = None;
+            } else if is_mouse_button_pressed(MouseButton::Left) {
+                keys = false;
+                if let Some((action, _, _, _)) = BTNS.iter().find(|(a, _, x, w)| {
+                    !matches!(a, Action::Auto | Action::Finish)
+                        && button_rect(*x, *w).contains(mouse)
+                }) {
+                    spider_command(spider, *action, &mut confirm);
+                } else if confirm.is_none() {
+                    spider_down = spider_hit(spider, mouse).map(|spot| (spot, mouse));
+                }
+            } else if confirm.is_none() {
+                if pressed(Tab) || pressed(Left) || pressed(Right) {
+                    keys = true;
+                    spider_down = None;
+                    let shift = is_key_down(LeftShift) || is_key_down(RightShift);
+                    spider.step(if pressed(Left) || (pressed(Tab) && shift) {
+                        -1
+                    } else {
+                        1
+                    });
+                } else if pressed(Up) || pressed(Down) {
+                    keys = true;
+                    spider_down = None;
+                    spider.depth(if pressed(Up) { -1 } else { 1 });
+                } else if pressed(Enter) || pressed(Space) {
+                    keys = true;
+                    spider_down = None;
+                    spider.activate(spider.focus);
+                } else if is_mouse_button_released(MouseButton::Left) {
+                    if let Some((source, origin)) = spider_down.take() {
+                        if let Some(target) = spider_hit(spider, mouse) {
+                            if source.0 != target.0 && origin.distance(mouse) > 7. {
+                                spider.transfer(source, target);
+                            } else if source.0 == target.0 {
+                                spider.activate(source);
+                            }
+                        }
+                    }
+                }
+            }
+            render_spider(spider, keys, confirm, false, look);
             next_frame().await;
             continue;
         }

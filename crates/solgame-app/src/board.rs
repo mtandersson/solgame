@@ -66,7 +66,33 @@ impl TableauView for freecell::Game {
     }
 }
 
+impl TableauView for solgame_core::spider::Game {
+    fn column_count(&self) -> usize {
+        self.columns().len()
+    }
+    fn face_up(&self, column: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
+        self.columns()
+            .get(column)
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+            .iter()
+            .map(|card| card.face_up)
+    }
+}
+
 impl BoardLayout {
+    pub const SPIDER: Self = Self {
+        card_width: 86.,
+        card_height: 108.,
+        top: 108.,
+        row: 250.,
+        bottom: 617.,
+        left: 30.,
+        gap: 95.,
+        columns: 10,
+        top_zones: &[Zone::Stock],
+    };
+
     pub const KLONDIKE: Self = Self {
         card_width: 117.,
         card_height: 145.,

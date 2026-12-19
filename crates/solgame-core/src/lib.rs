@@ -8,6 +8,7 @@
 
 mod finish;
 pub mod freecell;
+pub mod spider;
 
 use std::{array, fmt};
 

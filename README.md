@@ -66,3 +66,7 @@ Leaving an unfinished deal does not count as a loss.
 
 Press **F6** twice to start a new deal using the other rule profile. Draw One and
 Draw Three records use the same local history format and are labeled separately.
+
+F9 cycles Klondike → FreeCell → one-suit Spider. Repeat F9 to confirm,
+or press Escape to keep the current deal. In Spider, click the stock or
+focus it and press Enter to deal a row. Spider has no statistics or autoplay yet.

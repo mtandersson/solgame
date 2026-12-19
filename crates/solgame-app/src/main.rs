@@ -436,6 +436,7 @@ fn preview_choice(look: &mut Appearance, index: usize, back: bool) {
                 DrawProfile::One
             }
         }
+        14 => look.four_colour = !look.four_colour,
         11 => *look = Appearance::default(),
         4 => look.confirm_abandon = !look.confirm_abandon,
         _ => {}
@@ -3092,7 +3093,7 @@ async fn main() {
                 if let Some(index) = [F2, F3, F4, M].into_iter().position(pressed) {
                     appearance_focus = index;
                     preview_choice(&mut look, index, false);
-                } else if (pressed(Left) || pressed(Right)) && matches!(appearance_focus, 9 | 10) {
+                } else if (pressed(Left) || pressed(Right)) && matches!(appearance_focus, 9 | 10 | 14) {
                     preview_choice(&mut look, appearance_focus, pressed(Left));
                 } else if pressed(Tab)
                     || pressed(Left)
@@ -3112,6 +3113,8 @@ async fn main() {
                     appearance_focus = group;
                     if group == 9 {
                         look.style = palette::Style::ALL[i];
+                    } else if group == 14 {
+                        look.four_colour = i == 1;
                     } else {
                         look.draw = [DrawProfile::One, DrawProfile::Three][i];
                     }

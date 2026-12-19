@@ -400,6 +400,14 @@ const PIPS: [&[(u8, f32)]; 10] = [
     ],
 ];
 fn face_ink(suit: Suit, theme: FaceTheme) -> Color {
+    if crate::appearance::four_colour_suits() {
+        // Hue as well as shape: green clubs and blue diamonds, dark enough to stay readable.
+        match suit {
+            Suit::Clubs => return rgb(0x14692e),
+            Suit::Diamonds => return rgb(0x1b4fb0),
+            _ => {}
+        }
+    }
     let red = matches!(suit, Suit::Diamonds | Suit::Hearts);
     rgb(match (red, theme) {
         (true, FaceTheme::LargeIndex) => 0x89132b,

@@ -8,7 +8,9 @@ use super::{
     golf::{golf, GOLF_NON_WRAPPING},
     klondike::{klondike, KLONDIKE_DRAW1, KLONDIKE_DRAW3},
     pyramid::{pyramid, PYRAMID},
-    spider::{spider, SPIDER_1SUIT, SPIDER_2SUIT},
+    spider::{
+        spider, spider_with_profile, SpiderProfile, SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT,
+    },
     GameId, GameSpec, RuleGame, SpecError,
 };
 
@@ -88,7 +90,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 7] = [
+const DEFINITIONS: [Definition; 8] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -236,6 +238,27 @@ const DEFINITIONS: [Definition; 7] = [
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: SPIDER_4SUIT,
+        factory: || spider_with_profile(SpiderProfile::FourSuit),
+        metadata: Metadata {
+            name: "Spider · Four Suits",
+            family: Family::Spider,
+            rules: RuleText {
+                summary: "Build with all four suits and clear eight complete runs.",
+                objective: "Clear all eight complete king-to-ace runs.",
+                moves: &[
+                    "Build downward by rank. All four suits can share a pile.",
+                    "Only a descending run of one suit can move or be cleared.",
+                    "An empty column accepts any rank.",
+                    "Deal a stock row only if all ten columns contain a card.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["runs", "four suits", "stock rows"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -312,6 +335,7 @@ mod tests {
                 "pyramid-single-pass",
                 "golf-non-wrapping",
                 "spider-2suit",
+                "spider-4suit",
             ]
         );
         for entry in entries() {
@@ -348,6 +372,7 @@ mod tests {
             pyramid(),
             golf(),
             spider(true),
+            spider_with_profile(SpiderProfile::FourSuit),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

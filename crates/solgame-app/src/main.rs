@@ -157,7 +157,10 @@ fn spider_held(table: &SpiderTable, spot: SpiderSpot, press: Vec2) -> Option<hel
     };
     let tail = table.game.columns().get(c)?.get(spot.1..)?;
     let faces: Vec<_> = tail.iter().map(|&t| spider_table::card_face(t)).collect();
-    if faces.is_empty() || !tail.iter().all(|t| t.face_up) || !is_run(&faces, true) {
+    let liftable = table.game.generic_can_lift(c, spot.1).unwrap_or_else(|| {
+        !faces.is_empty() && tail.iter().all(|t| t.face_up) && is_run(&faces, true)
+    });
+    if !liftable {
         return None;
     }
     let rects = SPIDER_LAYOUT.column(&table.game, c);
@@ -1841,8 +1844,14 @@ fn launch_deal(
         CheckpointProfile::SpiderTwo => {
             *spider = Some(SpiderTable::with_profile(
                 seed,
-                solgame_core::spider::Profile::TwoSuit,
-            ))
+                solgame_app::spider_game::SpiderProfile::TwoSuit,
+            ));
+        }
+        CheckpointProfile::SpiderFour => {
+            *spider = Some(SpiderTable::with_profile(
+                seed,
+                solgame_app::spider_game::SpiderProfile::FourSuit,
+            ));
         }
         CheckpointProfile::GolfNonWrapping => *golf = Some(GolfTable::new(seed)),
         CheckpointProfile::PyramidSinglePass => *pyramid = Some(PyramidTable::new(seed)),
@@ -1854,8 +1863,36 @@ fn launch_deal(
 
 #[cfg(test)]
 #[test]
+fn four_suit_drag_uses_the_registered_generic_run_predicate() {
+    use solgame_app::spider_game::SpiderProfile;
+    let spot = |column, index| SpiderSpot(Zone::Column(column), index);
+    let mut table = SpiderTable::with_profile(42, SpiderProfile::FourSuit);
+    let only = spot(1, 5);
+    assert!(spider_held(&table, only, Vec2::ZERO).is_some());
+    table.transfer(only, spot(3, 5));
+    let mixed = spot(3, 5);
+    assert!(spider_held(&table, mixed, Vec2::ZERO).is_none());
+    let before = table.checkpoint().unwrap();
+    table.transfer(mixed, spot(2, 0));
+    assert_eq!(table.checkpoint().unwrap().actions, before.actions);
+    assert_eq!(table.game.columns()[3].len(), 7);
+
+    let mut table = SpiderTable::with_profile(0, SpiderProfile::FourSuit);
+    table.transfer(spot(3, 5), spot(1, 5));
+    let suited = spot(1, 5);
+    assert!(spider_held(&table, suited, Vec2::ZERO).is_some());
+    table.transfer(suited, spot(4, 4));
+    let target = &table.game.columns()[4];
+    assert_eq!(target.len(), 7);
+    assert_eq!(target[5].suit, target[6].suit);
+    assert_eq!(target[5].rank.value(), target[6].rank.value() + 1);
+    assert_eq!(table.checkpoint().unwrap().actions.len(), 2);
+}
+
+#[cfg(test)]
+#[test]
 fn two_suit_catalog_and_new_replay_keep_profile_and_seed() {
-    use solgame_core::spider::{Game, Profile};
+    use solgame_app::spider_game::{SpiderGame as Game, SpiderProfile as Profile};
     let mut table = Table::with_draw_profile(u64::MAX, DrawProfile::Three);
     let mut free = None;
     let mut spider = None;
@@ -1950,7 +1987,7 @@ fn history_replay_launches_exact_historical_profile_seed_and_fresh_attempt() {
 #[test]
 fn two_suit_history_replay_starts_fresh_attempt_and_abandons_only_the_old_one() {
     use solgame_app::history::{Attempt, Deal};
-    use solgame_core::spider::{Game, Profile};
+    use solgame_app::spider_game::{SpiderGame as Game, SpiderProfile as Profile};
 
     let mut table = Table::with_draw_profile(42, DrawProfile::Three);
     let mut free = None;
@@ -3316,7 +3353,8 @@ mod tests {
 
     #[test]
     fn spider_stock_row_uses_authoritative_cards_and_shared_endpoints() {
-        use solgame_core::spider::{Action as Move, Profile, COLUMN_COUNT};
+        use solgame_app::spider_game::SpiderProfile as Profile;
+        use solgame_core::spider::{Action as Move, COLUMN_COUNT};
 
         for profile in [Profile::OneSuit, Profile::TwoSuit] {
             let mut spider = SpiderTable::with_profile(42, profile);
@@ -3645,7 +3683,8 @@ mod shortcut_tests {
     }
     #[test]
     fn two_suit_spider_checkpoint_replaces_only_after_confirmation() -> std::io::Result<()> {
-        use solgame_core::spider::{Action as SpiderAction, Game, Profile};
+        use solgame_app::spider_game::{SpiderGame as Game, SpiderProfile as Profile};
+        use solgame_core::spider::Action as SpiderAction;
         let mut table = Table::with_draw_profile(42, DrawProfile::Three);
         table.draw();
         let klondike = table.checkpoint()?;
@@ -3660,17 +3699,17 @@ mod shortcut_tests {
         let mut golf = None;
 
         let mut original = SpiderTable::with_profile(42, Profile::TwoSuit);
-        let action = original
-            .game
-            .legal_actions()
-            .find(|action| {
-                let SpiderAction::Move { from, index, to } = *action else {
-                    return false;
-                };
-                let piles = original.game.columns();
-                piles[from][index].suit != piles[to].last().unwrap().suit
-            })
-            .expect("fixture has a legal mixed-suit build");
+        let action =
+            solgame_core::spider::Game::with_profile(42, solgame_core::spider::Profile::TwoSuit)
+                .legal_actions()
+                .find(|action| {
+                    let SpiderAction::Move { from, index, to } = *action else {
+                        return false;
+                    };
+                    let piles = original.game.columns();
+                    piles[from][index].suit != piles[to].last().unwrap().suit
+                })
+                .expect("fixture has a legal mixed-suit build");
         let SpiderAction::Move { from, to, index } = action else {
             unreachable!()
         };

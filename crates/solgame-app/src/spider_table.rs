@@ -1,7 +1,10 @@
-use solgame_app::board::Zone;
 use solgame_app::history::{AttemptId, Win};
 use solgame_app::resume::{Action as SavedAction, Checkpoint, Profile, Timeline};
-use solgame_core::spider::{Action, Game, Profile as SpiderProfile, TableauCard, COLUMN_COUNT};
+use solgame_app::{
+    board::Zone,
+    spider_game::{SpiderGame as Game, SpiderProfile},
+};
+use solgame_core::spider::{Action, TableauCard, COLUMN_COUNT};
 use solgame_core::Card;
 use std::io;
 

@@ -92,6 +92,7 @@ pub fn spider(two_suit: bool) -> Arc<GameSpec> {
             len: 13,
             link: same_suit_down,
         }),
+        pair: None,
         flip_exposed: true,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };

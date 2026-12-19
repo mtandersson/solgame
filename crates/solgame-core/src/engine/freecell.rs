@@ -100,6 +100,7 @@ pub fn freecell() -> Arc<GameSpec> {
         stock: None,
         deal_row: None,
         collect: None,
+        pair: None,
         flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };

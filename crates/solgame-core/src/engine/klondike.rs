@@ -106,6 +106,7 @@ pub fn klondike(draw: u8) -> Arc<GameSpec> {
         }),
         deal_row: None,
         collect: None,
+        pair: None,
         flip_exposed: true,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };

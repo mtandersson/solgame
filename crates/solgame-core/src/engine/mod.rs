@@ -7,6 +7,7 @@
 pub mod freecell;
 pub mod klondike;
 mod model;
+pub mod pyramid;
 mod rules;
 mod spec;
 pub mod spider;

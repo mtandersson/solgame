@@ -5,13 +5,13 @@ use std::sync::{Arc, LazyLock};
 
 use super::{
     forty_thieves::{
-        copper_gate, crown_relay, forty_thieves, glass_arcade, harbor_lights, high_meadow,
-        kingfisher, lantern_walk, mirror_hall, moon_ladder, north_wind, painted_steps,
+        amber_lock, copper_gate, crown_relay, forty_thieves, glass_arcade, harbor_lights,
+        high_meadow, kingfisher, lantern_walk, mirror_hall, moon_ladder, north_wind, painted_steps,
         pocket_parade, redwood_trail, silk_road, silver_spire, snow_bridge, switchback, three_keys,
-        tidal_ring, COPPER_GATE, CROWN_RELAY, FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS,
-        HIGH_MEADOW, KINGFISHER, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS,
-        POCKET_PARADE, REDWOOD_TRAIL, SILK_ROAD, SILVER_SPIRE, SNOW_BRIDGE, SWITCHBACK, THREE_KEYS,
-        TIDAL_RING,
+        tidal_ring, AMBER_LOCK, COPPER_GATE, CROWN_RELAY, FORTY_THIEVES, GLASS_ARCADE,
+        HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND,
+        PAINTED_STEPS, POCKET_PARADE, REDWOOD_TRAIL, SILK_ROAD, SILVER_SPIRE, SNOW_BRIDGE,
+        SWITCHBACK, THREE_KEYS, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -108,7 +108,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 38] = [
+const DEFINITIONS: [Definition; 39] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -575,6 +575,30 @@ const DEFINITIONS: [Definition; 38] = [
             },
             difficulty: Difficulty::Hard,
             tags: &["two decks", "alternating", "kings", "one pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: AMBER_LOCK,
+        factory: amber_lock,
+        metadata: Metadata {
+            name: "Amber Lock",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down (King on Ace allowed) by matching colour. Move ordered runs.",
+                layout: "1 holding cell. Deal across ten columns (4, 1, 4, 1, 4, 1, 4, 1, 4, 1 cards). Expose up to 1 per column.",
+                stock: "Draw 1 at a time from 27 cards. One redeal.",
+                tip: "Keep the single cell open until a King is ready to unlock a column.",
+                objective: "Build four suited foundations from Ace up to King.",
+                moves: &[
+                    "Build down (King on Ace allowed) by matching colour.",
+                    "Move ordered runs. Kings lead into spaces.",
+                    "Park a column or waste card in a free cell. Draw 1 at a time from 27 cards. One redeal.",
+                    "Build foundations by suit from Ace up to King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "by matching colour", "runs", "draw 1"],
             navigation: Navigation::Piles,
         },
     },
@@ -1113,6 +1137,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "amber-lock",
                 "north-wind",
                 "redwood-trail",
                 "crown-relay",
@@ -1180,6 +1205,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            amber_lock(),
             north_wind(),
             redwood_trail(),
             crown_relay(),

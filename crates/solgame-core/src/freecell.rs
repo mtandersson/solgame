@@ -289,6 +289,22 @@ impl Game {
     pub fn undo(&mut self) -> bool {
         self.history.undo(&mut self.board)
     }
+    pub fn has_legal_move(&self) -> bool {
+        let columns = 0..self.columns().len();
+        let cells = 0..self.cells().len();
+        let mut sources = columns
+            .clone()
+            .flat_map(|i| (1..=self.columns()[i].len()).map(move |count| (Pile::Column(i), count)))
+            .chain(cells.clone().map(|i| (Pile::Cell(i), 1)));
+        sources.any(|(from, count)| {
+            (count == 1 && self.foundation_move(from).is_some())
+                || columns
+                    .clone()
+                    .map(Pile::Column)
+                    .chain(cells.clone().map(Pile::Cell))
+                    .any(|to| self.can_apply(Move { from, to, count }))
+        })
+    }
     pub fn can_redo(&self) -> bool {
         !self.history.future.is_empty()
     }

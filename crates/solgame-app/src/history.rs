@@ -233,7 +233,7 @@ impl Attempt {
         Self {
             id: AttemptId::new(),
             deal,
-            running_since: Some(Instant::now()),
+            running_since: None,
             elapsed_before: Duration::ZERO,
             first_win: None,
         }
@@ -262,14 +262,14 @@ impl Attempt {
             }))
     }
 
-    /// Help is not part of the player's timed attempt. Each transition is
+    /// Pauses exclude background and modal time. Each transition is
     /// idempotent and preserves the same attempt and the existing save format.
     pub fn set_clock_paused(&mut self, paused: bool) {
         self.set_clock_paused_at(paused, Instant::now());
     }
 
     fn set_clock_paused_at(&mut self, paused: bool, now: Instant) {
-        if paused {
+        if paused || self.first_win.is_some() {
             self.elapsed_before = self.elapsed_at(now);
             self.running_since = None;
         } else if self.running_since.is_none() {
@@ -302,6 +302,7 @@ impl Attempt {
     /// Call on a confirmed engine win. A later re-win (or retry after an I/O
     /// error) returns the identical first record, not another completed game.
     pub fn won(&mut self, moves: u64) -> Win {
+        self.set_clock_paused(true);
         let elapsed_ms = self.elapsed_ms();
         *self.first_win.get_or_insert(Win {
             attempt: self.id,
@@ -609,6 +610,20 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fresh_deals_wait_and_wins_freeze_the_clock() {
+        let mut a = Attempt::start(deal());
+        assert_eq!(
+            a.elapsed_at(Instant::now() + Duration::from_secs(30)),
+            Duration::ZERO
+        );
+        a.set_clock_paused(false);
+        assert!(a.running_since.is_some());
+        let win = a.won(9);
+        a.set_clock_paused(false);
+        assert!(a.running_since.is_none());
+        assert_eq!(a.elapsed_ms(), win.elapsed_ms);
+    }
     #[test]
     fn help_pause_excludes_wall_time_and_does_not_change_a_resumed_attempt() {
         let start = Instant::now();

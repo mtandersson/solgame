@@ -17,7 +17,6 @@ pub const MESSAGE_TOP: f32 = 641.;
 
 const BAR: u32 = 0xe6eae9;
 const INK: u32 = 0x1b2430;
-const MUTED: u32 = 0x55606e;
 const BORDER: u32 = 0xc3cfdd;
 const ICON: u32 = 0x3e5b61;
 
@@ -408,25 +407,61 @@ pub fn message(text: &str) {
     words(text, v.x + 14., MESSAGE_TOP + 17., 17., rgb(0xf0cd91));
 }
 
-/// Bottom status bar: the game and deal on the left, a pointer to help on the right.
-pub fn status(lead: &str) {
+fn clock(ms: u64) -> String {
+    let seconds = ms / 1000;
+    let minutes = seconds / 60;
+    if minutes < 60 {
+        format!("{minutes:02}:{:02}", seconds % 60)
+    } else {
+        format!("{}:{:02}:{:02}", minutes / 60, minutes % 60, seconds % 60)
+    }
+}
+
+/// Fixed proportions in virtual coordinates, with each label fitted to its cell.
+pub fn status(
+    title: &str,
+    progress: solgame_app::history::Win,
+    remaining: (&str, usize),
+    show_timer: bool,
+) {
     let v = crate::viewport::visible();
     draw_rectangle(v.x, STATUS_TOP, v.w, v.y + v.h - STATUS_TOP, rgb(BAR));
     draw_line(v.x, STATUS_TOP, v.x + v.w, STATUS_TOP, 1., rgb(BORDER));
-    words(lead, v.x + 14., STATUS_TOP + 14., 14., rgb(INK));
-    let hint = "F1 Shortcuts";
-    words(
-        hint,
-        v.x + v.w - 14. - crate::art::text_width(hint, 14.),
-        STATUS_TOP + 14.,
-        14.,
-        rgb(MUTED),
-    );
+    let cells = [
+        (0.44, format!("{title} · Deal #{}", progress.deal.seed)),
+        (0.16, format!("Moves {}", progress.moves)),
+        (
+            0.16,
+            if show_timer {
+                format!("Time {}", clock(progress.elapsed_ms))
+            } else {
+                String::new()
+            },
+        ),
+        (0.14, format!("{} {}", remaining.0, remaining.1)),
+        (0.10, String::from("F1 Help")),
+    ];
+    let mut x = v.x + 14.;
+    for (fraction, label) in cells {
+        let width = (v.w - 28.) * fraction;
+        if !label.is_empty() {
+            let size = 14. * ((width - 8.) / crate::art::text_width(&label, 14.).max(1.)).min(1.);
+            words(&label, x, STATUS_TOP + 14., size.floor(), rgb(INK));
+        }
+        x += width;
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn timer_changes_format_after_an_hour() {
+        assert_eq!(clock(0), "00:00");
+        assert_eq!(clock(3599999), "59:59");
+        assert_eq!(clock(3600000), "1:00:00");
+        assert_eq!(clock(360061000), "100:01:01");
+    }
     const ALL: [Tool; 14] = [
         Tool::Games,
         Tool::Change,

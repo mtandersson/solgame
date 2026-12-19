@@ -41,8 +41,12 @@ impl GolfTable {
 
     /// Stuck is still an unwon attempt; the shared replacement observer,
     /// not the rule transition, decides whether the player abandoned it.
+    pub fn progress(&self) -> solgame_app::history::Win {
+        self.timeline.progress()
+    }
     pub fn set_clock_paused(&mut self, paused: bool) {
-        self.timeline.set_clock_paused(paused);
+        self.timeline
+            .set_clock_paused(paused || self.game.outcome() != Outcome::InProgress);
     }
 
     pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {

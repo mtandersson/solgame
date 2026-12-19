@@ -249,7 +249,7 @@ impl Timeline {
     }
 
     pub fn set_clock_paused(&mut self, paused: bool) {
-        self.attempt.set_clock_paused(paused);
+        self.attempt.set_clock_paused(paused || self.depth == 0);
     }
 
     /// The attempt's identity, plus its record when it is an unfinished deal
@@ -267,7 +267,13 @@ impl Timeline {
         (won && !was_won).then(|| self.attempt.won(self.depth as u64))
     }
 
+    pub fn progress(&self) -> crate::history::Win {
+        self.attempt.progress(self.depth as u64)
+    }
     pub fn applied(&mut self, action: Action) {
+        if self.depth == 0 {
+            self.attempt.set_clock_paused(false);
+        }
         self.actions.truncate(self.depth);
         self.depth += 1;
         if self.actions.len() < MAX_ACTIONS {

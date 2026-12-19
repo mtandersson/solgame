@@ -567,6 +567,31 @@ impl Game {
     pub fn undo(&mut self) -> bool {
         self.history.undo(&mut self.board)
     }
+    pub fn has_legal_move(&self) -> bool {
+        if self.is_won() {
+            return false;
+        }
+        if self.can_apply(Move::Draw) {
+            return true;
+        }
+        let columns = 0..self.board.tableau.len();
+        let mut sources = std::iter::once(Source::Waste)
+            .chain(Suit::ALL.into_iter().map(Source::Foundation))
+            .chain(columns.clone().flat_map(|column| {
+                (0..self.column(column).len())
+                    .rev()
+                    .map(move |index| Source::Tableau { column, index })
+            }));
+        sources.any(|from| {
+            self.foundation_move(from).is_some()
+                || columns.clone().any(|i| {
+                    self.can_apply(Move::Transfer {
+                        from,
+                        to: Destination::Tableau(i),
+                    })
+                })
+        })
+    }
     pub fn can_redo(&self) -> bool {
         !self.history.future.is_empty()
     }

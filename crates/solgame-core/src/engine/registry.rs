@@ -5,8 +5,9 @@ use std::sync::{Arc, LazyLock};
 
 use super::{
     forty_thieves::{
-        copper_gate, forty_thieves, moon_ladder, painted_steps, silk_road, switchback, tidal_ring,
-        COPPER_GATE, FORTY_THIEVES, MOON_LADDER, PAINTED_STEPS, SILK_ROAD, SWITCHBACK, TIDAL_RING,
+        copper_gate, forty_thieves, high_meadow, moon_ladder, painted_steps, silk_road, switchback,
+        tidal_ring, COPPER_GATE, FORTY_THIEVES, HIGH_MEADOW, MOON_LADDER, PAINTED_STEPS, SILK_ROAD,
+        SWITCHBACK, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -103,7 +104,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 25] = [
+const DEFINITIONS: [Definition; 26] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -574,6 +575,30 @@ const DEFINITIONS: [Definition; 25] = [
         },
     },
     Definition {
+        id: HIGH_MEADOW,
+        factory: high_meadow,
+        metadata: Metadata {
+            name: "High Meadow",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build up regardless of suit. Move single cards.",
+                layout: "Deal across ten columns (7, 6, 5, 4, 3, 2, 3, 4, 5, 6 cards). Expose up to 1 per column.",
+                stock: "Draw 1 at a time from 59 cards. One redeal.",
+                tip: "Expose the long columns first and keep low cards ready for a new climb.",
+                objective: "Build eight suited foundations from King down to Ace.",
+                moves: &[
+                    "Build up regardless of suit.",
+                    "Move single cards. Any card can lead into a space.",
+                    "Draw 1 at a time from 59 cards. One redeal.",
+                    "Build foundations by suit from King down to Ace.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["two decks", "regardless of suit", "single card", "draw 1"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
         id: TIDAL_RING,
         factory: tidal_ring,
         metadata: Metadata {
@@ -796,6 +821,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "high-meadow",
                 "tidal-ring",
                 "painted-steps",
                 "moon-ladder",
@@ -850,6 +876,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            high_meadow(),
             tidal_ring(),
             painted_steps(),
             moon_ladder(),

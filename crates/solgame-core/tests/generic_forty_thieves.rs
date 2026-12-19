@@ -282,3 +282,15 @@ fn tidal_ring_opening_and_replay() {
         |a, b| a.rank.value() % 13 + 1 == b.rank.value(),
     );
 }
+
+#[test]
+fn high_meadow_opening_and_replay() {
+    check_table(
+        "high-meadow",
+        [7, 6, 5, 4, 3, 2, 3, 4, 5, 6],
+        1,
+        1,
+        2,
+        |a, b| a.rank.value() == b.rank.value() + 1,
+    );
+}

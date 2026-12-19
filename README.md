@@ -265,6 +265,11 @@ Build eight suited foundations from Ace up to King.
 Build down (King on Ace allowed) regardless of suit. Move ordered runs. Kings lead into spaces. Draw 1 at a time from 54 cards. No redeals.
 Build eight suited foundations from Ace up to King.
 
+### High Meadow
+
+Build up regardless of suit. Move single cards. Any card can lead into a space. Draw 1 at a time from 59 cards. One redeal.
+Build eight suited foundations from King down to Ace.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

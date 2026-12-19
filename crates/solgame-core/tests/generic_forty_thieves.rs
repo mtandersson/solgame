@@ -130,3 +130,35 @@ fn forty_thieves_exact_deal_and_one_pass_replay_preserve_duplicate_instances() {
     assert!(!game.redo());
     assert_eq!(game.view(), decoded.replay().unwrap().view());
 }
+
+#[test]
+fn copper_gate_moves_alternating_runs_and_replays_its_own_deal() {
+    let mut game = registry::lookup_str("copper-gate")
+        .unwrap()
+        .start(33)
+        .unwrap();
+    let cols = game.spec().zones_of(ZoneRole::Tableau);
+    let mv = |a: usize, b: usize| Action::Move {
+        from: cols[a],
+        to: cols[b],
+        count: 1,
+    };
+    assert!(!game.can_apply(mv(2, 7)));
+    game.apply(mv(6, 7)).unwrap();
+    assert!(game.can_lift(cols[7], 2));
+    let mut save = SaveGame::new(game.deal_id());
+    save.actions.push(mv(6, 7));
+    for _ in 0..64 {
+        game.apply(Action::Draw).unwrap();
+        save.actions.push(Action::Draw);
+    }
+    assert_eq!(game.apply(Action::Draw), Err(IllegalMove::NoRedeals));
+    assert_eq!(
+        SaveGame::decode(&save.encode().unwrap())
+            .unwrap()
+            .replay()
+            .unwrap(),
+        game
+    );
+    assert_full_deck(&game);
+}

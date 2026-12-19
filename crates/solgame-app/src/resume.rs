@@ -38,6 +38,7 @@ pub enum Profile {
     Seahaven,
     Spiderette,
     FortyThieves,
+    CopperGate,
     SpiderOne,
     SpiderTwo,
     SpiderFour,
@@ -75,6 +76,7 @@ impl Profile {
             Self::Seahaven => 15,
             Self::Spiderette => 16,
             Self::FortyThieves => 17,
+            Self::CopperGate => 18,
         }
     }
 
@@ -98,6 +100,7 @@ impl Profile {
             15 => Ok(Self::Seahaven),
             16 => Ok(Self::Spiderette),
             17 => Ok(Self::FortyThieves),
+            18 => Ok(Self::CopperGate),
             _ => Err(invalid("Unsupported resume profile")),
         }
     }
@@ -117,6 +120,7 @@ impl Profile {
             Self::SpiderFour => solgame_core::engine::spider::SPIDER_4SUIT_SHUFFLE_REVISION,
             Self::Spiderette => solgame_core::engine::spider::SPIDERETTE_SHUFFLE_REVISION,
             Self::FortyThieves => 1,
+            Self::CopperGate => 1,
             Self::PyramidSinglePass => pyramid::Game::SHUFFLE_VERSION,
             Self::GolfNonWrapping => golf::Game::SHUFFLE_VERSION,
         }
@@ -349,9 +353,9 @@ impl Checkpoint {
             Profile::Easthaven => Resumed::Klondike(Game::easthaven(self.seed)),
             Profile::Yukon => Resumed::Klondike(Game::yukon(self.seed)),
             Profile::Russian => Resumed::Klondike(Game::russian(self.seed)),
-            Profile::FortyThieves => {
+            Profile::FortyThieves | Profile::CopperGate => {
                 return Err(io::Error::other(
-                    "Forty Thieves requires the generic save format",
+                    "This game requires the generic save format",
                 ))
             }
             Profile::FreeCell => Resumed::FreeCell(freecell::Game::new(self.seed)),

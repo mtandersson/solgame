@@ -236,6 +236,10 @@ marks valid destinations while dragging in these three families. Golf and
 Pyramid use direct play and selection. Turning off abandonment confirmation
 skips the replacement prompt, while overwriting a manual save still asks.
 
+### Copper Gate
+
+In the game picker search for **Copper Gate**. Build descending runs of alternating colours across ten columns. Move a whole ordered run or any suffix. Only a King can lead into an empty column. Draw one card at a time without recycling and build eight foundations by suit from Ace to King.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

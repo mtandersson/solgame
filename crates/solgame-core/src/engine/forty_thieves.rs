@@ -7,7 +7,37 @@ use crate::Rank;
 
 pub const FORTY_THIEVES: &str = "forty-thieves";
 
+pub const COPPER_GATE: &str = "copper-gate";
+
+pub fn copper_gate() -> Arc<GameSpec> {
+    let mut spec = base();
+    spec.id = GameId::new(COPPER_GATE);
+    spec.title = "Copper Gate".into();
+    for rule in spec
+        .rules
+        .iter_mut()
+        .filter(|rule| rule.to == ZoneRole::Tableau)
+    {
+        rule.onto = Link {
+            rank: RankStep::Descending,
+            colour: ColourRule::Alternating,
+            suit: SuitRule::Any,
+        };
+        rule.empty = EmptyAccepts::Rank(Rank::King);
+        if rule.from == ZoneRole::Tableau {
+            rule.run = rule.onto;
+            rule.max_run = MaxRun::Unlimited;
+        }
+    }
+    spec.validate().expect("valid Copper Gate rules");
+    Arc::new(spec)
+}
+
 pub fn forty_thieves() -> Arc<GameSpec> {
+    Arc::new(base())
+}
+
+fn base() -> GameSpec {
     let mut zones = vec![
         ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
         ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (1, 0)),
@@ -92,5 +122,5 @@ pub fn forty_thieves() -> Arc<GameSpec> {
     };
     spec.validate()
         .expect("built-in Forty Thieves spec is valid");
-    Arc::new(spec)
+    spec
 }

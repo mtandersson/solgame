@@ -5,10 +5,11 @@ use std::sync::{Arc, LazyLock};
 
 use super::{
     forty_thieves::{
-        copper_gate, forty_thieves, harbor_lights, high_meadow, kingfisher, mirror_hall,
-        moon_ladder, painted_steps, pocket_parade, silk_road, snow_bridge, switchback, tidal_ring,
-        COPPER_GATE, FORTY_THIEVES, HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER, MIRROR_HALL,
-        MOON_LADDER, PAINTED_STEPS, POCKET_PARADE, SILK_ROAD, SNOW_BRIDGE, SWITCHBACK, TIDAL_RING,
+        copper_gate, forty_thieves, glass_arcade, harbor_lights, high_meadow, kingfisher,
+        mirror_hall, moon_ladder, painted_steps, pocket_parade, silk_road, snow_bridge, switchback,
+        tidal_ring, COPPER_GATE, FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW,
+        KINGFISHER, MIRROR_HALL, MOON_LADDER, PAINTED_STEPS, POCKET_PARADE, SILK_ROAD, SNOW_BRIDGE,
+        SWITCHBACK, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -105,7 +106,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 31] = [
+const DEFINITIONS: [Definition; 32] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -576,6 +577,30 @@ const DEFINITIONS: [Definition; 31] = [
         },
     },
     Definition {
+        id: GLASS_ARCADE,
+        factory: glass_arcade,
+        metadata: Metadata {
+            name: "Glass Arcade",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build up or down by matching colour. Move single cards.",
+                layout: "4 holding cells. Deal across ten columns (4, 2, 4, 2, 4, 2, 4, 2, 4, 2 cards). All face up.",
+                stock: "Draw 2 at a time from 22 cards. One redeal.",
+                tip: "Keep low cards accessible. A cleared column cannot replace a holding cell.",
+                objective: "Build four suited foundations from Ace up to King.",
+                moves: &[
+                    "Build up or down by matching colour.",
+                    "Move single cards. Empty columns stay closed.",
+                    "Park a column or waste card in a free cell. Draw 2 at a time from 22 cards. One redeal.",
+                    "Build foundations by suit from Ace up to King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "by matching colour", "single card", "draw 2"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
         id: KINGFISHER,
         factory: kingfisher,
         metadata: Metadata {
@@ -942,6 +967,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "glass-arcade",
                 "kingfisher",
                 "pocket-parade",
                 "mirror-hall",
@@ -1002,6 +1028,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            glass_arcade(),
             kingfisher(),
             pocket_parade(),
             mirror_hall(),

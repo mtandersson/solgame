@@ -381,3 +381,16 @@ fn kingfisher_opening_and_replay() {
         |a, b| a.rank.value() == b.rank.value() + 1 && a.suit == b.suit,
     );
 }
+
+#[test]
+fn glass_arcade_opening_and_replay() {
+    check_cells("glass-arcade", 4);
+    check_table(
+        "glass-arcade",
+        [4, 2, 4, 2, 4, 2, 4, 2, 4, 2],
+        4,
+        2,
+        2,
+        |a, b| a.rank.value().abs_diff(b.rank.value()) == 1 && a.suit.is_red() == b.suit.is_red(),
+    );
+}

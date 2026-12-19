@@ -46,14 +46,17 @@ pub fn choice_at(mouse: Vec2) -> Option<usize> {
 
 pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32) {
     draw_rectangle(0., 0., width, height, Color::new(0.03, 0.06, 0.04, 0.83));
-    plate(Rect::new(152., 93., 696., 493.), 12., rgb(0x15382f));
-    words("Appearance", 183., 148., 36., rgb(0xf0cd91));
+    plate(Rect::new(152., 93., 696., 493.), 6., rgb(0xc3cfdd));
+    plate(Rect::new(153., 94., 694., 491.), 5., rgb(0xf7f9fc));
+    plate(Rect::new(153., 94., 694., 34.), 5., rgb(0xdce7f4));
+    words("Options", 169., 117., 16., rgb(0x1b2a3a));
+    words("Appearance", 183., 160., 30., rgb(0x1b2430));
     words(
         "Preview your current choices. Changes apply immediately.",
         184.,
-        181.,
-        19.,
-        rgb(0xc3d4c2),
+        190.,
+        18.,
+        rgb(0x55606e),
     );
     let faces = match look.face {
         FaceTheme::Classic => "Classic",
@@ -82,19 +85,19 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
             plate(
                 Rect::new(r.x - 2., r.y - 2., r.w + 4., r.h + 4.),
                 8.,
-                rgb(0xf0cd91),
+                rgb(0x2a6fd6),
             );
         }
         plate(
             r,
-            7.,
+            5.,
             rgb(if r.contains(mouse) {
-                0x426c5c
+                0xe3ecf8
             } else {
-                0x224b3f
+                0xffffff
             }),
         );
-        centered(heading, x, r.y + 32., 25., rgb(0xfff9e9));
+        centered(heading, x, r.y + 32., 22., rgb(0x1b2430));
         if index == 0 {
             look.table
                 .draw(Rect::new(r.x + 18., r.y + 80., r.w - 36., 93.));
@@ -113,29 +116,34 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
                 card_back_themed(card, look.back);
             }
         }
-        centered(label, x, r.y + 215., 22., rgb(0xfbf5e4));
+        centered(label, x, r.y + 215., 20., rgb(0x1b2430));
         centered(
             &format!("Change · {key}"),
             x,
             r.y + 244.,
-            17.,
-            rgb(0xf0cd91),
+            16.,
+            rgb(0x2a5ea8),
         );
     }
     if focus == 3 {
         plate(
             Rect::new(MOTION.x - 2., MOTION.y - 2., MOTION.w + 4., MOTION.h + 4.),
             8.,
-            rgb(0xf0cd91),
+            rgb(0x2a6fd6),
         );
     }
     plate(
+        Rect::new(MOTION.x - 1., MOTION.y - 1., MOTION.w + 2., MOTION.h + 2.),
+        4.,
+        rgb(0xc3cfdd),
+    );
+    plate(
         MOTION,
-        6.,
+        4.,
         rgb(if MOTION.contains(mouse) {
-            0x426c5c
+            0xe3ecf8
         } else {
-            0x224b3f
+            0xffffff
         }),
     );
     centered(
@@ -146,38 +154,38 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
         },
         MOTION.x + MOTION.w / 2.,
         MOTION.y + 20.,
-        18.,
-        rgb(0xfbf5e4),
+        17.,
+        rgb(0x1b2430),
     );
     words(
         "Tab / arrows: choose     Enter: change",
         184.,
-        518.,
-        19.,
-        rgb(0xc3d4c2),
+        542.,
+        18.,
+        rgb(0x55606e),
     );
     words(
         "A or Esc: return to the deal",
         184.,
-        550.,
-        19.,
-        rgb(0xc3d4c2),
+        570.,
+        18.,
+        rgb(0x55606e),
     );
     plate(
         CLOSE,
-        5.,
+        4.,
         rgb(if CLOSE.contains(mouse) {
-            0x426c5c
+            0x1f5fbf
         } else {
-            0x224b3f
+            0x2a6fd6
         }),
     );
     centered(
         "Close",
         CLOSE.x + CLOSE.w / 2.,
         CLOSE.y + 24.,
-        20.,
-        rgb(0xf0cd91),
+        18.,
+        rgb(0xffffff),
     );
 }
 

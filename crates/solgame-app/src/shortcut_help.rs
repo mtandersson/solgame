@@ -56,6 +56,7 @@ impl Variant {
                 | Profile::EchoChamber
                 | Profile::GardenMaze
                 | Profile::HiddenBrook
+                | Profile::SunVault
                 | Profile::CopperGate,
             ) => &[
                 ("D", "Draw or deal a row from the stock"),

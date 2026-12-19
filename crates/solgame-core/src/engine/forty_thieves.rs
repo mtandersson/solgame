@@ -1103,3 +1103,29 @@ pub fn hidden_brook() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const SUN_VAULT: &str = "sun-vault";
+pub fn sun_vault() -> Arc<GameSpec> {
+    refill_table(
+        ZoneRole::Stock,
+        SUN_VAULT,
+        "Sun Vault",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            cells: 1,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [1, 4, 2, 3, 1, 4, 2, 3, 1, 4],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 1,
+            },
+            reverse: true,
+        },
+    )
+}

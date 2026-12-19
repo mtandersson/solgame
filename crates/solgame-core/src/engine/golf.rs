@@ -68,6 +68,7 @@ pub fn golf() -> Arc<GameSpec> {
         pair: None,
         flip_exposed: false,
         refill: None,
+        reach: None,
         win: WinRule::ZonesEmpty(ZoneRole::Tableau),
     };
     spec.validate().expect("built-in spec is valid");

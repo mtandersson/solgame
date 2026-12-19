@@ -285,6 +285,25 @@ impl RuleGame {
         let rule = self
             .rule_for(from_role, to_role)
             .ok_or(IllegalMove::NoRule)?;
+        if let Some(reach) = &self.spec.reach {
+            if reach.role == from_role && reach.role == to_role {
+                let filled: Vec<ZoneId> = self
+                    .spec
+                    .zones_of(reach.role)
+                    .into_iter()
+                    .filter(|&z| !self.zone(z).is_empty())
+                    .collect();
+                let at = filled.iter().position(|&z| z == from);
+                let ok = at.is_some_and(|i| {
+                    reach.offsets.iter().any(|&k| {
+                        i.checked_sub(usize::from(k)).and_then(|j| filled.get(j)) == Some(&to)
+                    })
+                });
+                if !ok {
+                    return Err(IllegalMove::NotPlayable);
+                }
+            }
+        }
         let cap = match rule.max_run {
             MaxRun::One => 1,
             MaxRun::Unlimited => usize::MAX,
@@ -420,6 +439,16 @@ impl RuleGame {
                 .iter()
                 .zip(&self.state.zones)
                 .all(|(z, cards)| z.role != role || cards.is_empty()),
+            WinRule::OnePile(role) => {
+                let filled = self
+                    .spec
+                    .zones
+                    .iter()
+                    .zip(&self.state.zones)
+                    .filter(|(z, cards)| z.role == role && !cards.is_empty())
+                    .count();
+                filled == 1
+            }
             WinRule::AllCardsIn(role) => {
                 let total: usize = self.state.zones.iter().map(Vec::len).sum();
                 let home: usize = self
@@ -752,6 +781,44 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn accordion_wins_when_the_whole_deck_sits_in_one_pile() {
+        use crate::engine::accordion::accordion;
+
+        let mut game = RuleGame::new(accordion(), 5).unwrap();
+        let mut deck: Vec<_> = game
+            .state
+            .zones
+            .iter_mut()
+            .flat_map(|pile| pile.drain(..))
+            .collect();
+        for card in &mut deck {
+            card.face_up = true;
+        }
+        let last = deck.pop().unwrap();
+        // A neighbour of the same suit as the last card, left on top of the big pile.
+        let at = deck
+            .iter()
+            .position(|c| c.card.suit == last.card.suit)
+            .unwrap();
+        let partner = deck.remove(at);
+        deck.push(partner);
+        game.state.zones[0] = deck;
+        game.state.zones[1] = vec![last];
+        assert!(!game.is_won());
+        let events = game
+            .apply(Action::Move {
+                from: ZoneId(1),
+                count: 1,
+                to: ZoneId(0),
+            })
+            .unwrap();
+        assert!(events.contains(&Event::Won));
+        assert_eq!(game.zone(ZoneId(0)).len(), 52);
+        assert!(game.undo());
+        assert!(!game.is_won());
+    }
+
     use super::*;
     use crate::engine::spider::{spider_with_profile, SpiderProfile};
 

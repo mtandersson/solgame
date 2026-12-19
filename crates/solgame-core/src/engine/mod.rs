@@ -4,6 +4,7 @@
 //! `spec` the declarative rule vocabulary, `rules` the one interpreter, and
 //! per-game modules (`klondike`) the specs themselves.
 
+pub mod accordion;
 pub mod assist;
 pub mod canfield;
 pub mod forty_thieves;
@@ -17,6 +18,7 @@ mod rules;
 pub mod save;
 mod spec;
 pub mod spider;
+pub mod tripeaks;
 
 pub use model::*;
 pub use rules::RuleGame;

@@ -16,6 +16,7 @@ use super::{
         spider, spider_with_profile, SpiderProfile, SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT,
         SPIDER_4SUIT,
     },
+    tripeaks::{tripeaks, TRIPEAKS_NON_WRAPPING},
     GameId, GameSpec, Redeals, RuleGame, SpecError,
 };
 use crate::DrawProfile;
@@ -99,7 +100,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 18] = [
+const DEFINITIONS: [Definition; 19] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -238,6 +239,29 @@ const DEFINITIONS: [Definition; 18] = [
             },
             difficulty: Difficulty::Easy,
             tags: &["adjacent ranks", "single pass", "no wrapping"],
+            navigation: Navigation::ExposedCards,
+        },
+    },
+    Definition {
+        id: TRIPEAKS_NON_WRAPPING,
+        factory: tripeaks,
+        metadata: Metadata {
+            name: "TriPeaks",
+            family: Family::Golf,
+            rules: RuleText {
+                summary: "Clear three overlapping peaks by playing cards one rank from the waste.",
+                layout: "Twenty-eight cards form three overlapping peaks. Only the ten cards of the bottom row start face up. The other 23 cards form the stock, and one of them starts the waste.",
+                stock: "Draw one card to the waste whenever you choose. Neither the stock nor the waste cycles.",
+                tip: "Look for a long chain of adjacent ranks that clears a card shared by two peaks.",
+                objective: "Clear all three peaks.",
+                moves: &[
+                    "Move a face-up peak card onto the waste if it is exactly one rank higher or lower.",
+                    "Suits do not matter. Ace and King cannot follow each other.",
+                    "A card turns up once both cards covering it are gone.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["adjacent ranks", "single pass", "no wrapping", "peaks"],
             navigation: Navigation::ExposedCards,
         },
     },
@@ -611,6 +635,7 @@ mod tests {
                 "spider-1suit",
                 "pyramid-single-pass",
                 "golf-non-wrapping",
+                "tripeaks-non-wrapping",
                 "spider-2suit",
                 "spider-4suit",
                 "thoughtful",
@@ -658,6 +683,7 @@ mod tests {
             spider(false),
             pyramid(),
             golf(),
+            tripeaks(),
             spider(true),
             spider_with_profile(SpiderProfile::FourSuit),
             thoughtful(DrawProfile::Three, Redeals::Unlimited),

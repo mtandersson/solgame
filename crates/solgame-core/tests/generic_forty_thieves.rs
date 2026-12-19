@@ -446,3 +446,16 @@ fn crown_relay_opening_and_replay() {
         |a, b| a.rank.value().abs_diff(b.rank.value()) == 1,
     );
 }
+
+#[test]
+fn redwood_trail_opening_and_replay() {
+    check_cells("redwood-trail", 3);
+    check_table(
+        "redwood-trail",
+        [2, 2, 2, 4, 4, 4, 4, 2, 2, 2],
+        1,
+        2,
+        3,
+        |a, b| a.rank.value() + 1 == b.rank.value() && a.suit.is_red() == b.suit.is_red(),
+    );
+}

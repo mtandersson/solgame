@@ -570,3 +570,26 @@ pub fn crown_relay() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const REDWOOD_TRAIL: &str = "redwood-trail";
+pub fn redwood_trail() -> Arc<GameSpec> {
+    build_table(
+        REDWOOD_TRAIL,
+        "Redwood Trail",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 3,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::None,
+            heights: [2, 2, 2, 4, 4, 4, 4, 2, 2, 2],
+            visible: 1,
+            draw: 2,
+            redeals: 2,
+            reverse: false,
+        },
+    )
+}

@@ -7,10 +7,10 @@ use super::{
     forty_thieves::{
         copper_gate, crown_relay, forty_thieves, glass_arcade, harbor_lights, high_meadow,
         kingfisher, lantern_walk, mirror_hall, moon_ladder, painted_steps, pocket_parade,
-        silk_road, silver_spire, snow_bridge, switchback, three_keys, tidal_ring, COPPER_GATE,
-        CROWN_RELAY, FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER,
-        LANTERN_WALK, MIRROR_HALL, MOON_LADDER, PAINTED_STEPS, POCKET_PARADE, SILK_ROAD,
-        SILVER_SPIRE, SNOW_BRIDGE, SWITCHBACK, THREE_KEYS, TIDAL_RING,
+        redwood_trail, silk_road, silver_spire, snow_bridge, switchback, three_keys, tidal_ring,
+        COPPER_GATE, CROWN_RELAY, FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW,
+        KINGFISHER, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, PAINTED_STEPS, POCKET_PARADE,
+        REDWOOD_TRAIL, SILK_ROAD, SILVER_SPIRE, SNOW_BRIDGE, SWITCHBACK, THREE_KEYS, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -107,7 +107,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 36] = [
+const DEFINITIONS: [Definition; 37] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -574,6 +574,30 @@ const DEFINITIONS: [Definition; 36] = [
             },
             difficulty: Difficulty::Hard,
             tags: &["two decks", "alternating", "kings", "one pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: REDWOOD_TRAIL,
+        factory: redwood_trail,
+        metadata: Metadata {
+            name: "Redwood Trail",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down by matching colour. Move single cards.",
+                layout: "3 holding cells. Deal across ten columns (2, 2, 2, 4, 4, 4, 4, 2, 2, 2 cards). Expose up to 1 per column.",
+                stock: "Draw 2 at a time from 24 cards. Two redeals.",
+                tip: "Empty cells matter most late in the deal when several columns have closed.",
+                objective: "Build four suited foundations from Ace up to King.",
+                moves: &[
+                    "Build down by matching colour.",
+                    "Move single cards. Empty columns stay closed.",
+                    "Park a column or waste card in a free cell. Draw 2 at a time from 24 cards. Two redeals.",
+                    "Build foundations by suit from Ace up to King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "by matching colour", "single card", "draw 2"],
             navigation: Navigation::Piles,
         },
     },
@@ -1064,6 +1088,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "redwood-trail",
                 "crown-relay",
                 "silver-spire",
                 "three-keys",
@@ -1129,6 +1154,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            redwood_trail(),
             crown_relay(),
             silver_spire(),
             three_keys(),

@@ -938,10 +938,10 @@ pub fn autumn_loop() -> Arc<GameSpec> {
     )
 }
 
-fn refill_table(id: &str, title: &str, table: TableRules) -> Arc<GameSpec> {
+fn refill_table(source: ZoneRole, id: &str, title: &str, table: TableRules) -> Arc<GameSpec> {
     let mut spec = build_table(id, title, table);
     Arc::make_mut(&mut spec).refill = Some(RefillRule {
-        from: ZoneRole::Waste,
+        from: source,
         to: ZoneRole::Tableau,
     });
     spec.validate().expect("valid automatic refill");
@@ -951,6 +951,7 @@ fn refill_table(id: &str, title: &str, table: TableRules) -> Arc<GameSpec> {
 pub const SPRING_WELL: &str = "spring-well";
 pub fn spring_well() -> Arc<GameSpec> {
     refill_table(
+        ZoneRole::Waste,
         SPRING_WELL,
         "Spring Well",
         TableRules {
@@ -976,6 +977,7 @@ pub fn spring_well() -> Arc<GameSpec> {
 pub const ROYAL_FOUNTAIN: &str = "royal-fountain";
 pub fn royal_fountain() -> Arc<GameSpec> {
     refill_table(
+        ZoneRole::Waste,
         ROYAL_FOUNTAIN,
         "Royal Fountain",
         TableRules {
@@ -1001,6 +1003,7 @@ pub fn royal_fountain() -> Arc<GameSpec> {
 pub const ARCHIPELAGO: &str = "archipelago";
 pub fn archipelago() -> Arc<GameSpec> {
     refill_table(
+        ZoneRole::Waste,
         ARCHIPELAGO,
         "Archipelago",
         TableRules {
@@ -1026,6 +1029,7 @@ pub fn archipelago() -> Arc<GameSpec> {
 pub const ECHO_CHAMBER: &str = "echo-chamber";
 pub fn echo_chamber() -> Arc<GameSpec> {
     refill_table(
+        ZoneRole::Waste,
         ECHO_CHAMBER,
         "Echo Chamber",
         TableRules {
@@ -1051,6 +1055,7 @@ pub fn echo_chamber() -> Arc<GameSpec> {
 pub const GARDEN_MAZE: &str = "garden-maze";
 pub fn garden_maze() -> Arc<GameSpec> {
     refill_table(
+        ZoneRole::Waste,
         GARDEN_MAZE,
         "Garden Maze",
         TableRules {
@@ -1069,6 +1074,32 @@ pub fn garden_maze() -> Arc<GameSpec> {
                 redeals: 0,
             },
             reverse: true,
+        },
+    )
+}
+
+pub const HIDDEN_BROOK: &str = "hidden-brook";
+pub fn hidden_brook() -> Arc<GameSpec> {
+    refill_table(
+        ZoneRole::Stock,
+        HIDDEN_BROOK,
+        "Hidden Brook",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            cells: 2,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [1, 2, 3, 4, 4, 3, 4, 3, 2, 1],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
+            reverse: false,
         },
     )
 }

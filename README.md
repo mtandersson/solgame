@@ -410,6 +410,11 @@ Holding cells: 1. Build four suited foundations from Ace up to King.
 Build up or down regardless of suit. Move ordered runs. Empty columns stay closed. Waste fills gaps automatically. Draw 3 at a time from 30 cards. No redeals.
 Holding cells: 2. Build four suited foundations from King down to Ace.
 
+### Hidden Brook
+
+Build down in suit. Move ordered runs. Any card can lead into a space. Stock fills gaps automatically. Draw 1 at a time from 25 cards. No redeals.
+Holding cells: 2. Build four suited foundations from Ace up to King.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

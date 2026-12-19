@@ -39,6 +39,7 @@ pub enum Profile {
     Spiderette,
     FortyThieves,
     CopperGate,
+    Switchback,
     SilkRoad,
     SpiderOne,
     SpiderTwo,
@@ -78,6 +79,7 @@ impl Profile {
             Self::Spiderette => 16,
             Self::FortyThieves => 17,
             Self::CopperGate => 18,
+            Self::Switchback => 20,
             Self::SilkRoad => 19,
         }
     }
@@ -103,6 +105,7 @@ impl Profile {
             16 => Ok(Self::Spiderette),
             17 => Ok(Self::FortyThieves),
             18 => Ok(Self::CopperGate),
+            20 => Ok(Self::Switchback),
             19 => Ok(Self::SilkRoad),
             _ => Err(invalid("Unsupported resume profile")),
         }
@@ -124,6 +127,7 @@ impl Profile {
             Self::Spiderette => solgame_core::engine::spider::SPIDERETTE_SHUFFLE_REVISION,
             Self::FortyThieves => 1,
             Self::CopperGate => 1,
+            Self::Switchback => 1,
             Self::SilkRoad => 1,
             Self::PyramidSinglePass => pyramid::Game::SHUFFLE_VERSION,
             Self::GolfNonWrapping => golf::Game::SHUFFLE_VERSION,
@@ -357,7 +361,10 @@ impl Checkpoint {
             Profile::Easthaven => Resumed::Klondike(Game::easthaven(self.seed)),
             Profile::Yukon => Resumed::Klondike(Game::yukon(self.seed)),
             Profile::Russian => Resumed::Klondike(Game::russian(self.seed)),
-            Profile::FortyThieves | Profile::SilkRoad | Profile::CopperGate => {
+            Profile::FortyThieves
+            | Profile::SilkRoad
+            | Profile::Switchback
+            | Profile::CopperGate => {
                 return Err(io::Error::other(
                     "This game requires the generic save format",
                 ))

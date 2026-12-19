@@ -983,6 +983,7 @@ mod tests {
             (Variant::Spiderette, "final three cards"),
             (Variant::FortyThieves, "four face-up cards"),
             (Variant::CopperGate, "ten columns"),
+            (Variant::Switchback, "ten columns"),
             (Variant::SilkRoad, "ten columns"),
         ];
         assert_eq!(cases.map(|(variant, _)| variant), VARIANTS);
@@ -1167,6 +1168,9 @@ mod tests {
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::CopperGate));
+        catalog.step(true);
+        assert!(catalog.start().is_none());
+        assert_eq!(catalog.start(), Some(Variant::Switchback));
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::SilkRoad));

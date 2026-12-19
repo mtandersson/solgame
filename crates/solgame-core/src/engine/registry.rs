@@ -4,7 +4,10 @@
 use std::sync::{Arc, LazyLock};
 
 use super::{
-    forty_thieves::{copper_gate, forty_thieves, silk_road, COPPER_GATE, FORTY_THIEVES, SILK_ROAD},
+    forty_thieves::{
+        copper_gate, forty_thieves, silk_road, switchback, COPPER_GATE, FORTY_THIEVES, SILK_ROAD,
+        SWITCHBACK,
+    },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
     klondike::{
@@ -100,7 +103,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 21] = [
+const DEFINITIONS: [Definition; 22] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -571,6 +574,30 @@ const DEFINITIONS: [Definition; 21] = [
         },
     },
     Definition {
+        id: SWITCHBACK,
+        factory: switchback,
+        metadata: Metadata {
+            name: "Switchback",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build up or down by alternating colour. Move single cards.",
+                layout: "Deal across ten columns (2, 3, 4, 5, 6, 6, 5, 4, 3, 2 cards). All face up.",
+                stock: "Draw 1 at a time from 64 cards. No redeals.",
+                tip: "Use a higher card as a bridge to uncover a lower one.",
+                objective: "Build eight suited foundations from Ace up to King.",
+                moves: &[
+"Build up or down by alternating colour.",
+"Move single cards. Any card can lead into a space.",
+"Draw 1 at a time from 64 cards. No redeals.",
+"Build foundations by suit from Ace up to King.",
+],
+},
+difficulty: Difficulty::Hard,
+tags: &["two decks", "by alternating colour", "single card", "draw 1"],
+navigation: Navigation::Piles,
+},
+},
+    Definition {
         id: SILK_ROAD,
         factory: silk_road,
         metadata: Metadata {
@@ -697,6 +724,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "switchback",
                 "silk-road",
             ]
         );
@@ -747,6 +775,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            switchback(),
             silk_road(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {

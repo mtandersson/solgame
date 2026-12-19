@@ -245,6 +245,11 @@ In the game picker search for **Copper Gate**. Build descending runs of alternat
 Build down in suit. Move ordered runs. Any card can lead into a space. Draw 1 at a time from 64 cards. No redeals.
 Build eight suited foundations from Ace up to King.
 
+### Switchback
+
+Build up or down by alternating colour. Move single cards. Any card can lead into a space. Draw 1 at a time from 64 cards. No redeals.
+Build eight suited foundations from Ace up to King.
+
 ### Play Forty Thieves in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.

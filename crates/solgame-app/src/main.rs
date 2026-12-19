@@ -8,6 +8,7 @@ mod deal_motion;
 mod foundation_motion;
 mod freecell_table;
 mod golf_table;
+mod held;
 mod history_replay;
 mod recent_games;
 mod shortcut_help;
@@ -88,6 +89,110 @@ fn waste_top(game: &Game) -> Rect {
     } else {
         waste_rect(game, waste_count(game) - 1)
     }
+}
+
+/// Pick up the cards a press on `spot` would move, for drawing under the pointer.
+fn klondike_held(table: &Table, spot: Spot, press: Vec2) -> Option<held::Held> {
+    match spot {
+        Spot::Column(c, i) if table.game.column(c).get(i).is_some_and(|t| t.face_up) => {
+            let rects = column_layout(&table.game, c);
+            let cards: Vec<_> = table.game.column(c)[i..]
+                .iter()
+                .zip(&rects[i..])
+                .map(|(t, &r)| (t.card, r))
+                .collect();
+            held::Held::lift(held::Source::Column(c, i), press, &cards)
+        }
+        Spot::Waste => {
+            let card = *table.game.waste().last()?;
+            held::Held::lift(
+                held::Source::Waste,
+                press,
+                &[(card, waste_top(&table.game))],
+            )
+        }
+        _ => None,
+    }
+}
+
+/// Alternating colours, descending (FreeCell) or one suit, descending (Spider).
+fn is_run(cards: &[solgame_core::Card], same_suit: bool) -> bool {
+    cards.windows(2).all(|w| {
+        w[0].rank.value() == w[1].rank.value() + 1
+            && if same_suit {
+                w[0].suit == w[1].suit
+            } else {
+                w[0].suit.is_red() != w[1].suit.is_red()
+            }
+    })
+}
+
+fn free_held(table: &FreeTable, spot: FreeSpot, press: Vec2) -> Option<held::Held> {
+    match spot.0 {
+        Zone::Column(c) => {
+            let cards = table.game.columns().get(c)?.get(spot.1..)?;
+            if cards.is_empty() || !is_run(cards, false) {
+                return None;
+            }
+            let rects = FREE_LAYOUT.column(&table.game, c);
+            let lifted: Vec<_> = cards
+                .iter()
+                .zip(&rects[spot.1..])
+                .map(|(&card, &r)| (card, r))
+                .collect();
+            held::Held::lift(held::Source::Column(c, spot.1), press, &lifted)
+        }
+        Zone::Cell(i) => {
+            let card = (*table.game.cells().get(i)?)?;
+            let rect = FREE_LAYOUT.slot(spot.0)?;
+            held::Held::lift(held::Source::Cell(i), press, &[(card, rect)])
+        }
+        _ => None,
+    }
+}
+
+fn spider_held(table: &SpiderTable, spot: SpiderSpot, press: Vec2) -> Option<held::Held> {
+    let Zone::Column(c) = spot.0 else {
+        return None;
+    };
+    let tail = table.game.columns().get(c)?.get(spot.1..)?;
+    let faces: Vec<_> = tail.iter().map(|&t| spider_table::card_face(t)).collect();
+    if faces.is_empty() || !tail.iter().all(|t| t.face_up) || !is_run(&faces, true) {
+        return None;
+    }
+    let rects = SPIDER_LAYOUT.column(&table.game, c);
+    let lifted: Vec<_> = faces
+        .iter()
+        .zip(&rects[spot.1..])
+        .map(|(&f, &r)| (f, r))
+        .collect();
+    held::Held::lift(held::Source::Column(c, spot.1), press, &lifted)
+}
+
+/// A card released by a drag glides from the pointer to where the board
+/// puts it, which is back home when the drop was refused.
+fn launch_held(held: &held::Held, pointer: Vec2) {
+    let mut held = held.clone();
+    held.follow(pointer);
+    card_flight::with(|f| {
+        for (card, rect) in held.rects() {
+            f.launch(card, rect);
+        }
+    });
+}
+
+/// Keep dragging the lifted cards under the pointer, lifting them first once
+/// the press has moved far enough to be a drag.
+fn drag_held(
+    previous: Option<held::Held>,
+    press: Option<Vec2>,
+    pointer: Vec2,
+    lift: impl FnOnce(Vec2) -> Option<held::Held>,
+) -> Option<held::Held> {
+    let press = press.filter(|p| p.distance(pointer) > 7.)?;
+    let mut lifted = previous.or_else(|| lift(press))?;
+    lifted.follow(pointer);
+    Some(lifted)
 }
 
 fn hit(table: &Table, p: Vec2) -> Option<Spot> {
@@ -427,7 +532,8 @@ fn render_free(
             Zone::Foundation(suit) => table.game.foundation(suit).last().copied(),
             _ => None,
         };
-        if let Some(card) = value {
+        let lifted = matches!(zone, Zone::Cell(i) if held::hides(held::Source::Cell(i)));
+        if let Some(card) = value.filter(|_| !lifted) {
             board_face(r, card, look.face);
         } else {
             empty(r, None);
@@ -466,6 +572,9 @@ fn render_free(
             free_outline(table, FreeSpot(zone, 0), rect, keys);
         }
         for (i, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
+            if held::hides_column(col, i) {
+                continue;
+            }
             dealt_card(
                 motion,
                 deck,
@@ -474,7 +583,7 @@ fn render_free(
                 card,
                 true,
                 rect,
-                rects.get(i + 1),
+                rects.get(i + 1).filter(|_| !held::hides_column(col, i + 1)),
                 look,
                 true,
             );
@@ -507,6 +616,7 @@ fn render_free(
         rgb(0xf0cd91),
     );
     chrome::status(&format!("FreeCell · Deal #{}", table.game.seed()));
+    held::draw(look);
 }
 fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Action>) -> bool {
     table.stop_autoplay();
@@ -606,6 +716,9 @@ fn render_spider(
             spider_outline(table, SpiderSpot(zone, 0), rect, keys);
         }
         for (i, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
+            if held::hides_column(col, i) {
+                continue;
+            }
             dealt_card(
                 motion,
                 deck,
@@ -614,7 +727,7 @@ fn render_spider(
                 spider_table::card_face(card),
                 card.face_up,
                 rect,
-                rects.get(i + 1),
+                rects.get(i + 1).filter(|_| !held::hides_column(col, i + 1)),
                 look,
                 false,
             );
@@ -652,6 +765,7 @@ fn render_spider(
         variant.title()
     };
     chrome::status(&format!("{title} · Deal #{}", table.game.seed()));
+    held::draw(look);
 }
 fn spider_command(table: &mut SpiderTable, action: Action, confirm: &mut Option<Action>) -> bool {
     if action == Action::Undo {
@@ -738,6 +852,10 @@ fn render(
                 let cards = table.game.waste();
                 card_flight::with(|f| f.spawn_from(Some(slot(Spot::Stock))));
                 for (i, &card) in cards[cards.len() - count..].iter().enumerate() {
+                    if i + 1 == count && held::hides(held::Source::Waste) {
+                        empty(waste_rect(&table.game, i), None);
+                        continue;
+                    }
                     board_face(waste_rect(&table.game, i), card, look.face);
                 }
                 card_flight::with(|f| f.spawn_from(None));
@@ -781,6 +899,9 @@ fn render(
         } else {
             let rects = column_layout(&table.game, c);
             for (i, (&v, &r)) in cards.iter().zip(&rects).enumerate() {
+                if held::hides_column(c, i) {
+                    continue;
+                }
                 dealt_card(
                     motion,
                     slot(Spot::Stock),
@@ -789,7 +910,7 @@ fn render(
                     v.card,
                     v.face_up,
                     r,
-                    rects.get(i + 1),
+                    rects.get(i + 1).filter(|_| !held::hides_column(c, i + 1)),
                     look,
                     true,
                 );
@@ -870,6 +991,7 @@ fn render(
     };
     words(msg, 30., 651., 21., rgb(0xf0cd91));
     chrome::status(&format!("Klondike · Deal #{}", table.game.seed()));
+    held::draw(look);
 }
 fn render_golf(
     active: &GolfTable,
@@ -1887,6 +2009,7 @@ async fn main() {
     let mut confirm = None;
     let mut next_auto = 0.;
     let mut down: Option<(Spot, Vec2)> = None;
+    let mut last_click: Option<(f64, Vec2)> = None;
     let mut last_played = None;
     loop {
         let active_variant = if golf.is_some() {
@@ -1933,6 +2056,12 @@ async fn main() {
             is_mouse_button_down(MouseButton::Left),
             is_mouse_button_released(MouseButton::Left),
         );
+        let prev_held = held::take();
+        let double_click = left_pressed
+            && last_click.is_some_and(|(at, p)| get_time() - at < 0.35 && p.distance(mouse) < 8.);
+        if left_pressed {
+            last_click = (!double_click).then(|| (get_time(), mouse));
+        }
         let keys_pressed = get_keys_pressed();
         let other_pointer_input = [MouseButton::Middle, MouseButton::Right]
             .into_iter()
@@ -2674,6 +2803,12 @@ async fn main() {
                     }
                 } else if confirm.is_none() {
                     free_down = free_hit(free, mouse).map(|spot| (spot, mouse));
+                    if let Some((spot, _)) = free_down.filter(|_| double_click) {
+                        free.focus = spot;
+                        free.selected = None;
+                        free.quick_move();
+                        free_down = None;
+                    }
                 }
             } else if confirm.is_none() {
                 if pressed(Q) {
@@ -2699,7 +2834,13 @@ async fn main() {
                     free.activate(free.focus);
                 } else if left_released {
                     if let Some((source, origin)) = free_down.take() {
-                        if let Some(target) = free_hit(free, mouse) {
+                        if let Some(lifted) = &prev_held {
+                            launch_held(lifted, mouse);
+                        }
+                        let probes = prev_held.iter().flat_map(held::Held::probes);
+                        let target = free_hit(free, mouse)
+                            .or_else(|| probes.into_iter().find_map(|p| free_hit(free, p)));
+                        if let Some(target) = target {
                             if source.0 != target.0 && origin.distance(mouse) > 7. {
                                 free.transfer(source, target);
                             } else if source.0 == target.0 {
@@ -2708,6 +2849,14 @@ async fn main() {
                         }
                     }
                 }
+            }
+            if left_down && confirm.is_none() {
+                held::set(drag_held(
+                    prev_held,
+                    free_down.map(|(_, press)| press),
+                    mouse,
+                    |press| free_down.and_then(|(spot, _)| free_held(free, spot, press)),
+                ));
             }
             if !interrupted
                 && !left_down
@@ -2803,7 +2952,10 @@ async fn main() {
                     spider.activate(spider.focus);
                 } else if left_released {
                     if let Some((source, origin)) = spider_down.take() {
-                        if let Some(target) = spider_hit(spider, mouse) {
+                        let probes = prev_held.iter().flat_map(held::Held::probes);
+                        let target = spider_hit(spider, mouse)
+                            .or_else(|| probes.into_iter().find_map(|p| spider_hit(spider, p)));
+                        if let Some(target) = target {
                             if source.0 != target.0 && origin.distance(mouse) > 7. {
                                 spider.transfer(source, target);
                             } else if source.0 == target.0 {
@@ -2812,6 +2964,14 @@ async fn main() {
                         }
                     }
                 }
+            }
+            if left_down && confirm.is_none() {
+                held::set(drag_held(
+                    prev_held,
+                    spider_down.map(|(_, press)| press),
+                    mouse,
+                    |press| spider_down.and_then(|(spot, _)| spider_held(spider, spot, press)),
+                ));
             }
             if let Some(win) = spider.observe_win() {
                 history_save_failed = !save_win(&history, win);
@@ -2921,11 +3081,26 @@ async fn main() {
             } else if board_enabled(confirm, celebration_active) {
                 table.stop_finish();
                 down = hit(&table, mouse).map(|s| (s, mouse));
+                // Double-click sends a card to its foundation.
+                if let Some((spot @ (Spot::Column(..) | Spot::Waste), _)) =
+                    down.filter(|_| double_click)
+                {
+                    table.focus = spot;
+                    table.selected = Some(spot);
+                    table.quick_move();
+                    down = None;
+                }
             }
         }
         if !keyboard_handled && board_enabled(confirm, celebration_active) && left_released {
             if let Some((s, origin)) = down.take() {
-                if let Some(end) = hit(&table, mouse) {
+                if let Some(lifted) = &prev_held {
+                    launch_held(lifted, mouse);
+                }
+                let probes = prev_held.iter().flat_map(held::Held::probes);
+                if let Some(end) =
+                    hit(&table, mouse).or_else(|| probes.into_iter().find_map(|p| hit(&table, p)))
+                {
                     if origin.distance(mouse) > 7. && !s.same_pile(end) {
                         // Drags transfer an actual face-up source only; never accidentally deal stock.
                         if !matches!(s, Spot::Stock) && !matches!(end, Spot::Stock) {
@@ -2940,6 +3115,14 @@ async fn main() {
                     }
                 }
             }
+        }
+        if left_down && !keyboard_handled && board_enabled(confirm, celebration_active) {
+            held::set(drag_held(
+                prev_held,
+                down.map(|(_, press)| press),
+                mouse,
+                |press| down.and_then(|(spot, _)| klondike_held(&table, spot, press)),
+            ));
         }
         let now = get_time();
         if keyboard_handled

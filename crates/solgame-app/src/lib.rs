@@ -9,6 +9,7 @@ pub mod golf_game;
 pub mod history;
 pub mod klondike_game;
 pub mod pyramid_board;
+pub mod pyramid_game;
 pub mod resume;
 pub mod session;
 pub mod spider_game;

@@ -1,10 +1,11 @@
 //! Pyramid desktop projection and input controller; the core owns legality.
 use crate::history::{AttemptId, History, Win};
+pub use crate::pyramid_game::PyramidGame as Game;
 use crate::resume::{
     Action as SavedAction, Checkpoint, HistoryProfile, Profile as SavedProfile, Timeline,
 };
 use macroquad::prelude::{Rect, Vec2};
-use solgame_core::pyramid::{Action, Game, Outcome, Position, Profile, Source, View};
+use solgame_core::pyramid::{Action, Outcome, Position, Profile, Source, View};
 use solgame_core::{Card, Rank};
 use std::io;
 
@@ -159,7 +160,19 @@ impl PyramidTable {
             .observe_win(self.game.outcome() == Outcome::Won)
     }
 
-    pub fn from_checkpoint(saved: Checkpoint, game: Game, history: &History) -> io::Result<Self> {
+    pub fn from_checkpoint(
+        saved: Checkpoint,
+        legacy: solgame_core::pyramid::Game,
+        history: &History,
+    ) -> io::Result<Self> {
+        let mut game = Game::new(legacy.seed(), legacy.profile());
+        for action in &saved.actions {
+            let SavedAction::Pyramid(action) = *action else {
+                return Err(io::Error::other("Illegal resume action"));
+            };
+            game.apply(action)
+                .map_err(|_| io::Error::other("Illegal resume action"))?;
+        }
         if saved.profile != SavedProfile::PyramidSinglePass
             || saved.seed != game.seed()
             || saved.shuffle_version != Game::SHUFFLE_VERSION

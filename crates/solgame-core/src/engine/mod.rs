@@ -9,6 +9,7 @@ pub mod golf;
 pub mod klondike;
 mod model;
 pub mod pyramid;
+pub mod registry;
 mod rules;
 mod spec;
 pub mod spider;

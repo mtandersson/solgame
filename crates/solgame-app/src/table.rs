@@ -1,8 +1,6 @@
 //! Input translation only. Legality, dealing and undo belong to the rules engine.
 use solgame_app::history::{Attempt, Deal, History, Variant, Win};
-use solgame_app::resume::{
-    Action as SavedAction, Checkpoint, Profile, Resumed, Store, MAX_ACTIONS,
-};
+use solgame_app::resume::{Action as SavedAction, Checkpoint, Profile, MAX_ACTIONS};
 use solgame_core::{Destination, DrawProfile, Game, Move, Source, Suit};
 use std::collections::VecDeque;
 use std::io;
@@ -131,15 +129,11 @@ impl Table {
         })
     }
 
-    pub fn resume(store: &Store, history: &History) -> io::Result<Self> {
-        let (checkpoint, game) = store
-            .load()?
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "No local checkpoint found"))?;
-        let Resumed::Klondike(game) = game else {
-            return Err(io::Error::other(
-                "Only Klondike checkpoints can be opened here",
-            ));
-        };
+    pub fn from_checkpoint(
+        checkpoint: Checkpoint,
+        game: Game,
+        history: &History,
+    ) -> io::Result<Self> {
         if game.is_won() || history.get(checkpoint.attempt)?.is_some() {
             return Err(io::Error::other(
                 "This saved attempt already won; start a fresh deal",
@@ -329,6 +323,7 @@ impl Table {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use solgame_app::resume::{Resumed, Store};
     #[test]
     fn opt_in_undo_and_quick_move() {
         let mut t = Table::new(5);
@@ -471,7 +466,10 @@ mod tests {
         let store = Store::new(path.clone());
         let history = History::new(dir.join("history"));
         store.save(&checkpoint)?;
-        let mut resumed = Table::resume(&store, &history)?;
+        let (checkpoint_disk, Resumed::Klondike(game)) = store.load()?.unwrap() else {
+            panic!("wrong engine")
+        };
+        let mut resumed = Table::from_checkpoint(checkpoint_disk, game, &history)?;
         assert_eq!(resumed.game, table.game);
         assert_eq!(resumed.checkpoint()?.attempt, checkpoint.attempt);
         assert!(resumed.checkpoint()?.elapsed_ms >= checkpoint.elapsed_ms);

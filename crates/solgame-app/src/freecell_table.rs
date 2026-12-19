@@ -1,11 +1,14 @@
 use solgame_app::board::{BoardLayout, Zone};
+use solgame_app::resume::{Action as SavedAction, Checkpoint, Profile, Timeline};
 use solgame_core::freecell::{Game, Move, Pile};
+use std::io;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Spot(pub Zone, pub usize);
 
 pub struct FreeTable {
     pub game: Game,
+    timeline: Timeline,
     pub focus: Spot,
     pub selected: Option<Spot>,
     pub message: &'static str,
@@ -24,10 +27,32 @@ impl FreeTable {
     pub fn new(seed: u64) -> Self {
         Self {
             game: Game::new(seed),
+            timeline: Timeline::new(Profile::FreeCell, seed),
             focus: Spot(Zone::Column(0), 6),
             selected: None,
             message: "Ready to play.",
         }
+    }
+
+    pub fn checkpoint(&self) -> io::Result<Checkpoint> {
+        self.timeline.checkpoint(self.game.is_won())
+    }
+
+    pub fn from_checkpoint(checkpoint: Checkpoint, game: Game) -> io::Result<Self> {
+        if checkpoint.profile != Profile::FreeCell || checkpoint.seed != game.seed() {
+            return Err(io::Error::other(
+                "Checkpoint does not match the resumed game",
+            ));
+        }
+        if game.is_won() {
+            return Err(io::Error::other("Only unfinished attempts can be resumed"));
+        }
+        let mut table = Self::new(game.seed());
+        table.game = game;
+        table.timeline = Timeline::from_checkpoint(checkpoint);
+        table.message = "Saved deal resumed.";
+        table.depth(0);
+        Ok(table)
     }
 
     pub fn step(&mut self, step: isize) {
@@ -66,6 +91,7 @@ impl FreeTable {
     pub fn undo(&mut self) {
         self.cancel();
         if self.game.undo() {
+            self.timeline.undone();
             self.depth(0);
             self.message = "Move undone.";
         }
@@ -109,7 +135,8 @@ impl FreeTable {
             .zip(pile(source.0))
             .zip(pile(target.0))
             .map(|((count, from), to)| Move { from, to, count });
-        if mv.is_some_and(|mv| self.game.apply(mv).is_ok()) {
+        if let Some(mv) = mv.filter(|&mv| self.game.apply(mv).is_ok()) {
+            self.timeline.applied(SavedAction::FreeCell(mv));
             self.selected = None;
             self.focus = target;
             if let Zone::Column(col) = target.0 {
@@ -125,6 +152,40 @@ impl FreeTable {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn checkpoint_restores_applied_moves_and_undo() -> io::Result<()> {
+        use solgame_app::resume::{Resumed, Store};
+
+        let mut table = FreeTable::new(42);
+        let origin = table.focus;
+        table.transfer(origin, Spot(Zone::Cell(0), 0));
+        let other = Spot(Zone::Column(1), table.game.columns()[1].len() - 1);
+        table.transfer(other, Spot(Zone::Cell(1), 0));
+        table.undo();
+        table.transfer(other, Spot(Zone::Cell(0), 0)); // occupied; not added
+        let checkpoint = table.checkpoint()?;
+        assert_eq!(checkpoint.profile, Profile::FreeCell);
+        assert_eq!(checkpoint.actions.len(), 1);
+        let path = std::env::temp_dir().join(format!(
+            "solgame-checkpoint-freecell-{}-{:?}",
+            std::process::id(),
+            checkpoint.attempt
+        ));
+        let store = Store::new(path.clone());
+        store.save(&checkpoint)?;
+        let (stored, Resumed::FreeCell(game)) = store.load()?.unwrap() else {
+            panic!("wrong engine")
+        };
+        let mut restored = FreeTable::from_checkpoint(stored, game)?;
+        assert_eq!(restored.checkpoint()?.attempt, checkpoint.attempt);
+        assert!(restored.checkpoint()?.elapsed_ms >= checkpoint.elapsed_ms);
+        assert_eq!(restored.game, table.game);
+        restored.undo();
+        assert_eq!(restored.game, Game::new(42));
+        assert!(restored.checkpoint()?.actions.is_empty());
+        std::fs::remove_file(path)
+    }
+
     #[test]
     fn click_transfer_and_undo_restore_the_deal() {
         let mut table = FreeTable::new(42);

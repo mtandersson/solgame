@@ -16,7 +16,7 @@ use catalog::{Catalog, CatalogAction, Variant as CatalogVariant};
 use freecell_table::{FreeTable, Spot as FreeSpot};
 use macroquad::prelude::*;
 use solgame_app::history::{History, Variant, Win};
-use solgame_app::resume::Store;
+use solgame_app::resume::{Resumed, Store};
 use solgame_core::{Card, DrawProfile, Game, Suit};
 use spider_table::{SpiderTable, Spot as SpiderSpot};
 use table::{Spot, Table};
@@ -950,14 +950,14 @@ async fn main() {
             None
         };
         if catalog.is_none()
-            && free.is_none()
-            && spider.is_none()
             && !switching
             && recent.is_none()
             && (pending_checkpoint.is_some()
                 || (checkpoint_key.is_some() && confirm.is_none() && !victory.active()))
         {
             down = None;
+            free_down = None;
+            spider_down = None;
             if is_key_pressed(KeyCode::Escape) {
                 pending_checkpoint = None;
                 checkpoint_status = None;
@@ -971,19 +971,51 @@ async fn main() {
                         let store = checkpoint_store.as_ref().map_err(ToString::to_string)?;
                         match request {
                             CheckpointCommand::Save => {
-                                let checkpoint = table.checkpoint().map_err(|e| e.to_string())?;
+                                let checkpoint = if let Some(active) = &spider {
+                                    active.checkpoint()
+                                } else if let Some(active) = &free {
+                                    active.checkpoint()
+                                } else {
+                                    table.checkpoint()
+                                }
+                                .map_err(|e| e.to_string())?;
                                 store.save(&checkpoint).map_err(|e| e.to_string())?;
                             }
                             CheckpointCommand::Resume => {
-                                if unrecorded_win {
-                                    return Err(
-                                        "A win could not be recorded in this session".into()
-                                    );
+                                let (checkpoint, restored) = store
+                                    .load()
+                                    .map_err(|e| e.to_string())?
+                                    .ok_or("No local checkpoint found")?;
+                                match restored {
+                                    Resumed::Klondike(game) => {
+                                        if unrecorded_win {
+                                            return Err(
+                                                "A Klondike win could not be recorded this session"
+                                                    .into(),
+                                            );
+                                        }
+                                        let history =
+                                            history.as_ref().map_err(ToString::to_string)?;
+                                        table = Table::from_checkpoint(checkpoint, game, history)
+                                            .map_err(|e| e.to_string())?;
+                                        free = None;
+                                        spider = None;
+                                    }
+                                    Resumed::FreeCell(game) => {
+                                        free = Some(
+                                            FreeTable::from_checkpoint(checkpoint, game)
+                                                .map_err(|e| e.to_string())?,
+                                        );
+                                        spider = None;
+                                    }
+                                    Resumed::Spider(game) => {
+                                        spider = Some(
+                                            SpiderTable::from_checkpoint(checkpoint, game)
+                                                .map_err(|e| e.to_string())?,
+                                        );
+                                        free = None;
+                                    }
                                 }
-                                let history = history.as_ref().map_err(ToString::to_string)?;
-                                let restored =
-                                    Table::resume(store, history).map_err(|e| e.to_string())?;
-                                table = restored;
                                 victory = Victory::default();
                                 history_save_failed = false;
                             }
@@ -1003,7 +1035,13 @@ async fn main() {
                     });
                 }
             }
-            render(&table, keys, confirm, mouse, look, &victory);
+            if let Some(active) = &spider {
+                render_spider(active, keys, confirm, false, look);
+            } else if let Some(active) = &free {
+                render_free(active, keys, confirm, false, look);
+            } else {
+                render(&table, keys, confirm, mouse, look, &victory);
+            }
             if let Some(request) = pending_checkpoint {
                 checkpoint_message(request.prompt());
             } else if let Some(status) = checkpoint_status {
@@ -1197,6 +1235,9 @@ async fn main() {
                 }
             }
             render_free(free, keys, confirm, false, look);
+            if let Some(status) = checkpoint_status {
+                checkpoint_message(status);
+            }
             next_frame().await;
             continue;
         }
@@ -1267,6 +1308,9 @@ async fn main() {
                 }
             }
             render_spider(spider, keys, confirm, false, look);
+            if let Some(status) = checkpoint_status {
+                checkpoint_message(status);
+            }
             next_frame().await;
             continue;
         }

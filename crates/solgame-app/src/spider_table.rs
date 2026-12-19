@@ -1,11 +1,14 @@
 use solgame_app::board::Zone;
+use solgame_app::resume::{Action as SavedAction, Checkpoint, Profile, Timeline};
 use solgame_core::spider::{Action, Game, COLUMN_COUNT};
+use std::io;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Spot(pub Zone, pub usize);
 
 pub struct SpiderTable {
     pub game: Game,
+    timeline: Timeline,
     pub focus: Spot,
     pub selected: Option<Spot>,
     pub message: &'static str,
@@ -15,16 +18,38 @@ impl SpiderTable {
     pub fn new(seed: u64) -> Self {
         Self {
             game: Game::new(seed),
+            timeline: Timeline::new(Profile::SpiderOne, seed),
             focus: Spot(Zone::Stock, 0),
             selected: None,
             message: "Move descending runs. Fill every column before dealing a stock row.",
         }
     }
+    pub fn checkpoint(&self) -> io::Result<Checkpoint> {
+        self.timeline.checkpoint(self.game.is_won())
+    }
+
+    pub fn from_checkpoint(checkpoint: Checkpoint, game: Game) -> io::Result<Self> {
+        if checkpoint.profile != Profile::SpiderOne || checkpoint.seed != game.seed() {
+            return Err(io::Error::other(
+                "Checkpoint does not match the resumed game",
+            ));
+        }
+        if game.is_won() {
+            return Err(io::Error::other("Only unfinished attempts can be resumed"));
+        }
+        let mut table = Self::new(game.seed());
+        table.game = game;
+        table.timeline = Timeline::from_checkpoint(checkpoint);
+        table.message = "Saved deal resumed.";
+        Ok(table)
+    }
+
     pub fn cancel(&mut self) {
         self.selected = None;
     }
     pub fn undo(&mut self) {
         self.message = if self.game.undo() {
+            self.timeline.undone();
             "Move undone."
         } else {
             "Nothing to undo."
@@ -59,6 +84,7 @@ impl SpiderTable {
         let old_runs = self.game.completed_runs();
         match self.game.apply(action) {
             Ok(()) => {
+                self.timeline.applied(SavedAction::Spider(action));
                 self.selected = None;
                 self.focus = match target.0 {
                     Zone::Column(col) => Spot(target.0, self.top(col)),
@@ -119,6 +145,40 @@ impl SpiderTable {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn checkpoint_restores_applied_moves_and_undo() -> io::Result<()> {
+        use solgame_app::resume::{Resumed, Store};
+
+        let mut table = SpiderTable::new(42);
+        table.activate(Spot(Zone::Stock, 0));
+        table.activate(Spot(Zone::Stock, 0));
+        table.undo();
+        table.transfer(Spot(Zone::Column(0), 99), Spot(Zone::Column(1), 0)); // invalid
+        let checkpoint = table.checkpoint()?;
+        assert_eq!(checkpoint.profile, Profile::SpiderOne);
+        assert_eq!(checkpoint.actions.len(), 1);
+        let path = std::env::temp_dir().join(format!(
+            "solgame-checkpoint-spider-{}-{:?}",
+            std::process::id(),
+            checkpoint.attempt
+        ));
+        let store = Store::new(path.clone());
+        store.save(&checkpoint)?;
+        let (stored, Resumed::Spider(game)) = store.load()?.unwrap() else {
+            panic!("wrong engine")
+        };
+        let mut restored = SpiderTable::from_checkpoint(stored, game)?;
+        assert_eq!(restored.checkpoint()?.attempt, checkpoint.attempt);
+        assert!(restored.checkpoint()?.elapsed_ms >= checkpoint.elapsed_ms);
+        assert_eq!(restored.game.columns(), table.game.columns());
+        assert_eq!(restored.game.stock_len(), 40);
+        restored.undo();
+        assert_eq!(restored.game.columns(), Game::new(42).columns());
+        assert_eq!(restored.game.stock_len(), 50);
+        assert!(restored.checkpoint()?.actions.is_empty());
+        std::fs::remove_file(path)
+    }
+
     #[test]
     fn stock_keyboard_focus_deal_and_undo() {
         let mut table = SpiderTable::new(8);

@@ -76,6 +76,76 @@ pub struct Checkpoint {
     pub actions: Vec<Action>,
 }
 
+/// Bounded applied-action timeline for controllers without win-history accounting.
+pub struct Timeline {
+    attempt: AttemptId,
+    profile: Profile,
+    seed: u64,
+    elapsed_ms: u64,
+    started: std::time::Instant,
+    actions: Vec<Action>,
+    depth: usize,
+}
+
+impl Timeline {
+    pub fn new(profile: Profile, seed: u64) -> Self {
+        Self::from_checkpoint(Checkpoint {
+            attempt: AttemptId::new(),
+            profile,
+            seed,
+            shuffle_version: profile.shuffle_version(),
+            elapsed_ms: 0,
+            actions: Vec::new(),
+        })
+    }
+
+    pub fn from_checkpoint(c: Checkpoint) -> Self {
+        Self {
+            attempt: c.attempt,
+            profile: c.profile,
+            seed: c.seed,
+            elapsed_ms: c.elapsed_ms,
+            started: std::time::Instant::now(),
+            depth: c.actions.len(),
+            actions: c.actions,
+        }
+    }
+
+    pub fn applied(&mut self, action: Action) {
+        self.depth += 1;
+        if self.actions.len() < MAX_ACTIONS {
+            self.actions.push(action);
+        }
+    }
+
+    pub fn undone(&mut self) {
+        self.depth = self.depth.saturating_sub(1);
+        self.actions.truncate(self.depth);
+    }
+
+    pub fn checkpoint(&self, won: bool) -> io::Result<Checkpoint> {
+        if won {
+            return Err(io::Error::other("Only unfinished attempts can be saved"));
+        }
+        if self.depth != self.actions.len() {
+            return Err(io::Error::other(
+                "This deal exceeds the checkpoint move limit",
+            ));
+        }
+        Ok(Checkpoint {
+            attempt: self.attempt,
+            profile: self.profile,
+            seed: self.seed,
+            shuffle_version: self.profile.shuffle_version(),
+            elapsed_ms:
+                self.elapsed_ms.saturating_add(
+                    self.started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64,
+                ),
+            actions: self.actions.clone(),
+        })
+    }
+}
+
 impl Checkpoint {
     pub fn replay(&self) -> io::Result<Resumed> {
         if self.shuffle_version != self.profile.shuffle_version() {

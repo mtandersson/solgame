@@ -21,7 +21,7 @@ pub struct AttemptId {
 }
 
 impl AttemptId {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             nanos: SystemTime::now()
                 .duration_since(UNIX_EPOCH)

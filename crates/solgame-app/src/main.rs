@@ -225,6 +225,15 @@ fn hit(table: &Table, p: Vec2) -> Option<Spot> {
         .hit_tableau(&table.game, p)
         .map(|(col, card)| Spot::Column(col, card))
 }
+/// Secondary input is allowed only on an unobstructed, idle board.
+fn right_click_allowed(pressed: bool, overlay: bool, gesture_busy: bool, dealing: bool) -> bool {
+    pressed && !overlay && !gesture_busy && !dealing
+}
+
+fn right_click_klondike(table: &mut Table, point: Vec2, allowed: bool) -> bool {
+    allowed && hit(table, point).is_some_and(|spot| table.quick_move_at(spot))
+}
+
 fn outline(table: &Table, s: Spot, r: Rect, keys: bool) {
     if table.selected == Some(s) {
         frame(r, rgb(0xffc967));
@@ -562,6 +571,10 @@ fn free_hit(table: &FreeTable, point: Vec2) -> Option<FreeSpot> {
                 .map(|(col, idx)| FreeSpot(Zone::Column(col), idx))
         })
 }
+fn right_click_freecell(table: &mut FreeTable, point: Vec2, allowed: bool) -> bool {
+    allowed && free_hit(table, point).is_some_and(|spot| table.quick_move_at(spot))
+}
+
 fn free_outline(table: &FreeTable, spot: FreeSpot, rect: Rect, keys: bool) {
     if table.selected == Some(spot) {
         frame(rect, rgb(0xffc967));
@@ -1345,7 +1358,7 @@ fn render_pyramid(
 fn render_shortcuts(variant: CatalogVariant, mouse: Vec2) {
     draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
     plate(Rect::new(152., 85., 696., 525.), 12., rgb(0x15382f));
-    words("Keyboard shortcuts", 183., 132., 36., rgb(0xf0cd91));
+    words("Controls", 183., 132., 36., rgb(0xf0cd91));
     words(variant.title(), 184., 162., 21., rgb(0xc3d4c2));
     for (index, &(key, action)) in variant
         .common_shortcuts()
@@ -2324,12 +2337,10 @@ async fn main() {
         let (mx, my) = mouse_position();
         let mouse = viewport.pointer(vec2(mx, my));
         let raw_press = is_mouse_button_pressed(MouseButton::Left);
-        let (left_pressed, left_down, left_released) = deal_pointer.filter_left(
-            deal_motion.active(),
-            raw_press,
-            is_mouse_button_down(MouseButton::Left),
-            is_mouse_button_released(MouseButton::Left),
-        );
+        let raw_hold = is_mouse_button_down(MouseButton::Left);
+        let raw_release = is_mouse_button_released(MouseButton::Left);
+        let (left_pressed, left_down, left_released) =
+            deal_pointer.filter_left(deal_motion.active(), raw_press, raw_hold, raw_release);
         // The menu bar sits above the game: it consumes its own clicks, and a chosen
         // item acts as a click on the matching toolbar button.
         let menu = chrome::menu_input(mouse, raw_press);
@@ -2345,11 +2356,35 @@ async fn main() {
             last_click = (!double_click).then(|| (get_time(), mouse));
         }
         let keys_pressed = get_keys_pressed();
-        let other_pointer_input = [MouseButton::Middle, MouseButton::Right]
-            .into_iter()
-            .any(|button| is_mouse_button_pressed(button) || is_mouse_button_released(button))
+        let right_pressed = is_mouse_button_pressed(MouseButton::Right);
+        let right_input = right_pressed || is_mouse_button_released(MouseButton::Right);
+        let middle_or_wheel = is_mouse_button_pressed(MouseButton::Middle)
+            || is_mouse_button_released(MouseButton::Middle)
             || mouse_wheel() != (0., 0.);
+        let other_pointer_input = right_input || middle_or_wheel;
         let interrupted = !keys_pressed.is_empty() || raw_press || other_pointer_input;
+        // Keep the pre-interruption motion state and the menu's consumed-close gate.
+        // Another input in this frame must not act on the same board.
+        let right_foundation = right_click_allowed(
+            right_pressed,
+            menu.pauses_auto
+                || panel.is_some()
+                || catalog.is_some()
+                || recent.is_some()
+                || pending_checkpoint.is_some()
+                || confirm.is_some()
+                || switching
+                || victory.active(),
+            raw_press
+                || raw_hold
+                || raw_release
+                || middle_or_wheel
+                || prev_held.is_some()
+                || down.is_some()
+                || free_down.is_some()
+                || !keys_pressed.is_empty(),
+            deal_motion.active(),
+        );
 
         // Stop FreeCell even when input is consumed by a global overlay.
         // Only a deliberate, isolated toggle reaches the FreeCell toolbar below.
@@ -3088,6 +3123,10 @@ async fn main() {
                 keys = pressed(F7);
                 free_down = None;
                 free.toggle_autoplay(get_time());
+            } else if right_foundation {
+                if right_click_freecell(free, mouse, right_foundation) {
+                    keys = false;
+                }
             } else if left_pressed {
                 keys = false;
                 if let Some((action, _, _, _)) = BTNS.iter().find(|(a, _, x, w)| {
@@ -3356,6 +3395,9 @@ async fn main() {
             down = None;
             keys = true;
         }
+        if !keyboard_handled && right_click_klondike(&mut table, mouse, right_foundation) {
+            keys = false;
+        }
         if !keyboard_handled && left_pressed {
             keys = false;
             if let Some(index) = (0..3).find(|&index| appearance_rect(index).contains(mouse)) {
@@ -3433,6 +3475,7 @@ async fn main() {
             &mut next_auto,
             now,
             menu.pauses_auto
+                || right_input
                 || keyboard_handled
                 || get_last_key_pressed().is_some()
                 || left_down
@@ -4327,5 +4370,132 @@ mod session_autoplay_tests {
         free.tick_autoplay(1000.);
         assert!(!free.autoplay_enabled() && !free.autoplay());
         assert!(free.checkpoint().unwrap().actions.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod right_click_tests {
+    use super::*;
+    use solgame_core::freecell::{Move as FreeMove, Pile as FreePile};
+
+    fn two_klondike_aces() -> (Table, [(usize, usize); 2]) {
+        (0..256)
+            .map(Table::new)
+            .find_map(|table| {
+                let sources: Vec<_> = (0..7)
+                    .filter_map(|column| {
+                        let spot = table.game.column(column).len() - 1;
+                        table
+                            .game
+                            .foundation_move(solgame_core::Source::Tableau {
+                                column,
+                                index: spot,
+                            })
+                            .map(|_| (column, spot))
+                    })
+                    .collect();
+                (sources.len() >= 2).then(|| (table, [sources[0], sources[1]]))
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn klondike_right_click_uses_pointer_not_selection_and_has_normal_undo() {
+        let (mut table, [a, b]) = two_klondike_aces();
+        let clicked = LAYOUT.column(&table.game, b.0)[b.1].center();
+        let initial = table.game.clone();
+        let mut expected = initial.clone();
+        let mv = initial
+            .foundation_move(solgame_core::Source::Tableau {
+                column: b.0,
+                index: b.1,
+            })
+            .unwrap();
+        expected.apply(mv).unwrap();
+        table.toggle_autoplay();
+        table.selected = Some(Spot::Column(a.0, a.1));
+        table.focus = Spot::Column(a.0, a.1);
+        assert!(right_click_klondike(&mut table, clicked, true));
+        assert_eq!(table.game, expected);
+        assert_eq!(table.message, "Card moved to foundation.");
+        assert_eq!(table.selected, None);
+        // Even with the other safe ace available, the right-click frame
+        // does not also consume an idle Auto move, or disable its preference.
+        let mut due = 0.;
+        tick_klondike_automation(&mut table, &mut due, 1., true);
+        assert!(table.autoplay_enabled() && table.autoplay);
+        assert_eq!(table.game, expected);
+        table.undo();
+        assert_eq!(table.game, initial);
+    }
+
+    #[test]
+    fn secondary_click_is_noop_in_overlays_on_stock_and_on_a_covered_card() {
+        let (mut table, [a, b]) = two_klondike_aces();
+        let clicked = LAYOUT.column(&table.game, b.0)[b.1].center();
+        let covered_rect = LAYOUT.column(&table.game, 2)[0];
+        let covered = vec2(covered_rect.center().x, covered_rect.y + 2.);
+        assert_eq!(hit(&table, covered), Some(Spot::Column(2, 0)));
+        table.selected = Some(Spot::Column(a.0, a.1));
+        let initial = table.game.clone();
+        for (overlay, gesture, dealing) in [
+            (true, false, false),
+            (false, true, false),
+            (false, false, true),
+        ] {
+            let allowed = right_click_allowed(true, overlay, gesture, dealing);
+            assert!(!right_click_klondike(&mut table, clicked, allowed));
+        }
+        let allowed = right_click_allowed(true, false, false, false);
+        assert!(!right_click_allowed(false, false, false, false));
+        // A stock click, whitespace, and an exposed strip of a covered card
+        // must never fall back to the currently selected legal ace.
+        for point in [slot(Spot::Stock).center(), vec2(1., 612.), covered] {
+            assert!(!right_click_klondike(&mut table, point, allowed));
+        }
+        assert_eq!(table.game, initial);
+        assert_eq!(table.selected, Some(Spot::Column(a.0, a.1)));
+    }
+
+    #[test]
+    fn freecell_right_click_foundation_from_cell_does_not_use_selected_column() {
+        let (mut free, a, b) = (0..256)
+            .map(FreeTable::new)
+            .find_map(|table| {
+                let sources: Vec<_> = (0..8)
+                    .filter(|&c| table.game.foundation_move(FreePile::Column(c)).is_some())
+                    .collect();
+                (sources.len() >= 2).then(|| (table, sources[0], sources[1]))
+            })
+            .unwrap();
+        let col_spot =
+            |table: &FreeTable, c| FreeSpot(Zone::Column(c), table.game.columns()[c].len() - 1);
+        let reserved = FreeSpot(Zone::Cell(0), 0);
+        free.transfer(col_spot(&free, b), reserved);
+        assert!(free.game.cells()[0].is_some());
+        let initial = free.game.clone();
+        let mut expected = initial.clone();
+        let target = initial.foundation_move(FreePile::Cell(0)).unwrap();
+        assert!(matches!(
+            target,
+            FreeMove {
+                from: FreePile::Cell(0),
+                count: 1,
+                ..
+            }
+        ));
+        expected.apply(target).unwrap();
+        free.selected = Some(col_spot(&free, a));
+        free.focus = col_spot(&free, a);
+        let clicked = free.layout().slot(Zone::Cell(0)).unwrap().center();
+        let empty = free.layout().slot(Zone::Cell(1)).unwrap().center();
+        assert!(!right_click_freecell(&mut free, clicked, false));
+        assert!(!right_click_freecell(&mut free, empty, true));
+        assert_eq!(free.game, initial);
+        assert!(right_click_freecell(&mut free, clicked, true));
+        assert_eq!(free.game, expected);
+        assert_eq!(free.selected, None);
+        free.undo();
+        assert_eq!(free.game, initial);
     }
 }

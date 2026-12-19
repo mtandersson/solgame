@@ -1,6 +1,11 @@
 use crate::variant::{Navigation, Variant};
 use solgame_app::resume::Profile;
 
+const FOUNDATION_SHORTCUT: (&str, &str) = (
+    "Q / Right-click",
+    "To foundation: selected or focused / under pointer",
+);
+
 impl Variant {
     pub fn common_shortcuts(self) -> &'static [(&'static str, &'static str)] {
         if matches!(self, Self::Golf) {
@@ -16,31 +21,31 @@ impl Variant {
         match self.checkpoint_profile() {
             Some(Profile::Klondike(_)) => &[
                 ("D", "Draw or recycle the stock"),
-                ("Q", "Move the selected or focused card to a foundation"),
+                FOUNDATION_SHORTCUT,
                 ("F6", "Switch Draw One / Draw Three for a new deal"),
                 ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
             ],
             Some(Profile::Thoughtful) => &[
                 ("D", "Draw or recycle the stock"),
-                ("Q", "Move the selected or focused card to a foundation"),
+                FOUNDATION_SHORTCUT,
                 ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
             ],
             Some(Profile::Yukon | Profile::Russian) => &[
-                ("Q", "Move the selected or focused card to a foundation"),
+                FOUNDATION_SHORTCUT,
                 ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
             ],
             Some(Profile::Easthaven) => &[
                 ("D", "Deal a stock row to the tableau; no redeal"),
-                ("Q", "Move the selected or focused card to a foundation"),
+                FOUNDATION_SHORTCUT,
                 ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
             ],
             Some(Profile::Whitehead) => &[
                 ("D", "Draw one card from the stock; no redeal"),
-                ("Q", "Move the selected or focused card to a foundation"),
+                FOUNDATION_SHORTCUT,
                 ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
             ],
             Some(Profile::FreeCell | Profile::Bakers | Profile::EightOff | Profile::Seahaven) => &[
-                ("Q", "Move the selected or focused card to a foundation"),
+                FOUNDATION_SHORTCUT,
                 ("F7", "Toggle safe autoplay; other input stops it"),
             ],
             Some(Profile::PyramidSinglePass) => &[("D", "Draw one card from the stock; no redeal")],
@@ -121,7 +126,7 @@ mod tests {
                 .iter()
                 .map(|row| row.0)
                 .collect::<Vec<_>>(),
-            ["D", "Q", "F6", "F7 / F8"]
+            ["D", FOUNDATION_SHORTCUT.0, "F6", "F7 / F8"]
         );
         assert_eq!(
             Variant::FreeCell
@@ -129,7 +134,7 @@ mod tests {
                 .iter()
                 .map(|row| row.0)
                 .collect::<Vec<_>>(),
-            ["Q", "F7"],
+            [FOUNDATION_SHORTCUT.0, "F7"],
         );
         assert_eq!(Variant::SpiderOneSuit.specific()[0].0, "Enter on stock");
         assert!(!COMMON
@@ -141,6 +146,23 @@ mod tests {
             assert!(common.iter().any(|(key, _)| *key == "F11 / F12"));
             assert!(common.iter().any(|(key, _)| *key == "F5"));
             assert!(common.len() + variant.specific().len() <= 14);
+            assert_eq!(
+                variant.specific().contains(&FOUNDATION_SHORTCUT),
+                matches!(
+                    variant,
+                    Variant::DrawOne
+                        | Variant::DrawThree
+                        | Variant::Thoughtful
+                        | Variant::Whitehead
+                        | Variant::Easthaven
+                        | Variant::Yukon
+                        | Variant::Russian
+                        | Variant::FreeCell
+                        | Variant::Bakers
+                        | Variant::EightOff
+                        | Variant::Seahaven
+                )
+            );
         }
         assert!(Variant::Pyramid
             .common_shortcuts()

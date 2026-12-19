@@ -160,6 +160,9 @@ impl GenericSpider {
 }
 
 impl SpiderGame {
+    pub fn rules(&self) -> &RuleGame {
+        &self.0.game
+    }
     pub fn new(seed: u64) -> Self {
         Self::with_profile(seed, SpiderProfile::OneSuit)
     }

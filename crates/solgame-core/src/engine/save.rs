@@ -1,0 +1,270 @@
+//! Generic, versioned save format: a [`DealId`] plus the ordered [`Action`] list
+//! of the current timeline, for every game. Replaces per-game opcodes.
+//!
+//! Layout (all integers little-endian):
+//!
+//! ```text
+//! "SOLGAME-SAVE-3\n"            magic
+//! u32 body_len, u32 crc32(body) body is everything after this header
+//! body: u16 schema | u8 id_len, id bytes (ASCII, <= 64) | u16 rules_revision
+//!       | u8 shuffle_revision | u64 seed | [u8;16] attempt | u64 elapsed_ms
+//!       | u32 action_count | actions
+//! action: u8 tag, then 1 Move{u16 from, u16 to, u8 count} | 2 Draw
+//!       | 3 DealRow | 4 Remove{u16} | 5 Pair{u16, u16}
+//! ```
+//!
+//! The schema version is independent of game rule revisions: a save names the
+//! revisions it was recorded under, and loading refuses (rather than guesses)
+//! when the registered spec no longer matches them.
+
+use std::fmt;
+
+use super::{registry, Action, DealId, Event, Game as _, GameId, RuleGame, ZoneId};
+
+pub const MAGIC: &[u8] = b"SOLGAME-SAVE-3\n";
+pub const SCHEMA: u16 = 1;
+pub const MAX_ACTIONS: usize = 2048;
+const MAX_ID: usize = 64;
+const HEADER: usize = MAGIC.len() + 8;
+/// Largest possible file: fixed fields plus every action at its longest.
+pub const MAX_FILE: usize = HEADER + 2 + 1 + MAX_ID + 2 + 1 + 8 + 16 + 8 + 4 + 5 * MAX_ACTIONS;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SaveGame {
+    pub deal: DealId,
+    /// Opaque identity of the attempt, for statistics bookkeeping.
+    pub attempt: [u8; 16],
+    pub elapsed_ms: u64,
+    pub actions: Vec<Action>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SaveError {
+    NotASave,
+    Truncated,
+    Corrupt,
+    UnsupportedSchema(u16),
+    TooManyActions,
+    Malformed(&'static str),
+    UnknownGame(GameId),
+    /// The game exists but its rules or shuffle changed since the save was made.
+    RevisionMismatch(GameId),
+    IllegalAction(usize),
+    AlreadyFinished,
+}
+
+impl fmt::Display for SaveError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotASave => f.write_str("not a Solgame save file"),
+            Self::Truncated => f.write_str("save file is truncated"),
+            Self::Corrupt => f.write_str("save file failed its integrity check"),
+            Self::UnsupportedSchema(v) => write!(f, "save schema {v} is not supported"),
+            Self::TooManyActions => f.write_str("save exceeds the action limit"),
+            Self::Malformed(why) => write!(f, "malformed save: {why}"),
+            Self::UnknownGame(id) => write!(f, "this build does not know the game {id}"),
+            Self::RevisionMismatch(id) => write!(f, "the rules of {id} changed since this save"),
+            Self::IllegalAction(i) => write!(f, "action {} of the save is illegal", i + 1),
+            Self::AlreadyFinished => f.write_str("the saved deal is already finished"),
+        }
+    }
+}
+impl std::error::Error for SaveError {}
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut crc = !0u32;
+    for &b in data {
+        crc ^= u32::from(b);
+        for _ in 0..8 {
+            crc = (crc >> 1) ^ (0xedb8_8320 & 0u32.wrapping_sub(crc & 1));
+        }
+    }
+    !crc
+}
+
+impl SaveGame {
+    pub fn new(deal: DealId) -> Self {
+        Self {
+            deal,
+            attempt: [0; 16],
+            elapsed_ms: 0,
+            actions: Vec::new(),
+        }
+    }
+
+    pub fn encode(&self) -> Result<Vec<u8>, SaveError> {
+        let id = self.deal.game.as_str().as_bytes();
+        if id.is_empty() || id.len() > MAX_ID || !id.iter().all(|b| b.is_ascii_graphic()) {
+            return Err(SaveError::Malformed("game id"));
+        }
+        if self.actions.len() > MAX_ACTIONS {
+            return Err(SaveError::TooManyActions);
+        }
+        let mut body = Vec::new();
+        body.extend(SCHEMA.to_le_bytes());
+        body.push(id.len() as u8);
+        body.extend(id);
+        body.extend(self.deal.rules_revision.to_le_bytes());
+        body.push(self.deal.shuffle_revision);
+        body.extend(self.deal.seed.to_le_bytes());
+        body.extend(self.attempt);
+        body.extend(self.elapsed_ms.to_le_bytes());
+        body.extend((self.actions.len() as u32).to_le_bytes());
+        for action in &self.actions {
+            match *action {
+                Action::Move { from, count, to } => {
+                    body.push(1);
+                    body.extend(from.0.to_le_bytes());
+                    body.extend(to.0.to_le_bytes());
+                    body.push(count);
+                }
+                Action::Draw => body.push(2),
+                Action::DealRow => body.push(3),
+                Action::Remove(z) => {
+                    body.push(4);
+                    body.extend(z.0.to_le_bytes());
+                }
+                Action::Pair(a, b) => {
+                    body.push(5);
+                    body.extend(a.0.to_le_bytes());
+                    body.extend(b.0.to_le_bytes());
+                }
+            }
+        }
+        let mut out = Vec::with_capacity(HEADER + body.len());
+        out.extend(MAGIC);
+        out.extend((body.len() as u32).to_le_bytes());
+        out.extend(crc32(&body).to_le_bytes());
+        out.extend(body);
+        Ok(out)
+    }
+
+    pub fn decode(bytes: &[u8]) -> Result<Self, SaveError> {
+        if bytes.len() > MAX_FILE {
+            return Err(SaveError::Malformed("file too large"));
+        }
+        if !bytes.starts_with(MAGIC) {
+            return Err(SaveError::NotASave);
+        }
+        let mut head = Reader(&bytes[MAGIC.len()..]);
+        let len = head.u32()? as usize;
+        let crc = head.u32()?;
+        let body = head.0;
+        if body.len() < len {
+            return Err(SaveError::Truncated);
+        }
+        if body.len() > len {
+            return Err(SaveError::Malformed("trailing bytes"));
+        }
+        if crc32(body) != crc {
+            return Err(SaveError::Corrupt);
+        }
+        let mut r = Reader(body);
+        let schema = r.u16()?;
+        if schema != SCHEMA {
+            return Err(SaveError::UnsupportedSchema(schema));
+        }
+        let id_len = r.u8()? as usize;
+        if id_len == 0 || id_len > MAX_ID {
+            return Err(SaveError::Malformed("game id"));
+        }
+        let id = r.take(id_len)?;
+        if !id.iter().all(|b| b.is_ascii_graphic()) {
+            return Err(SaveError::Malformed("game id"));
+        }
+        let game = GameId::new(String::from_utf8_lossy(id).into_owned());
+        let rules_revision = r.u16()?;
+        let shuffle_revision = r.u8()?;
+        let seed = r.u64()?;
+        let attempt: [u8; 16] = r.take(16)?.try_into().expect("16 bytes");
+        let elapsed_ms = r.u64()?;
+        let count = r.u32()? as usize;
+        if count > MAX_ACTIONS {
+            return Err(SaveError::TooManyActions);
+        }
+        let mut actions = Vec::with_capacity(count);
+        for _ in 0..count {
+            actions.push(match r.u8()? {
+                1 => {
+                    let from = ZoneId(r.u16()?);
+                    let to = ZoneId(r.u16()?);
+                    Action::Move {
+                        from,
+                        count: r.u8()?,
+                        to,
+                    }
+                }
+                2 => Action::Draw,
+                3 => Action::DealRow,
+                4 => Action::Remove(ZoneId(r.u16()?)),
+                5 => Action::Pair(ZoneId(r.u16()?), ZoneId(r.u16()?)),
+                _ => return Err(SaveError::Malformed("unknown action")),
+            });
+        }
+        if !r.0.is_empty() {
+            return Err(SaveError::Malformed("trailing bytes"));
+        }
+        Ok(Self {
+            deal: DealId {
+                game,
+                rules_revision,
+                shuffle_revision,
+                seed,
+            },
+            attempt,
+            elapsed_ms,
+            actions,
+        })
+    }
+
+    /// Rebuild the position by replaying every action on the registered spec.
+    /// Refuses unknown games, changed revisions, illegal actions, and deals that
+    /// are already won (only unfinished attempts are resumable).
+    pub fn replay(&self) -> Result<RuleGame, SaveError> {
+        let entry = registry::lookup(&self.deal.game)
+            .ok_or_else(|| SaveError::UnknownGame(self.deal.game.clone()))?;
+        let expected = entry.spec().deal_id(self.deal.seed);
+        if expected != self.deal {
+            return Err(SaveError::RevisionMismatch(self.deal.game.clone()));
+        }
+        let mut game = entry
+            .start(self.deal.seed)
+            .map_err(|_| SaveError::UnknownGame(self.deal.game.clone()))?;
+        for (i, &action) in self.actions.iter().enumerate() {
+            let events = game
+                .apply(action)
+                .map_err(|_| SaveError::IllegalAction(i))?;
+            if events.contains(&Event::Won) && i + 1 != self.actions.len() {
+                return Err(SaveError::IllegalAction(i + 1));
+            }
+        }
+        if game.outcome() == super::Outcome::Won {
+            return Err(SaveError::AlreadyFinished);
+        }
+        Ok(game)
+    }
+}
+
+struct Reader<'a>(&'a [u8]);
+impl<'a> Reader<'a> {
+    fn take(&mut self, n: usize) -> Result<&'a [u8], SaveError> {
+        if self.0.len() < n {
+            return Err(SaveError::Truncated);
+        }
+        let (head, rest) = self.0.split_at(n);
+        self.0 = rest;
+        Ok(head)
+    }
+    fn u8(&mut self) -> Result<u8, SaveError> {
+        Ok(self.take(1)?[0])
+    }
+    fn u16(&mut self) -> Result<u16, SaveError> {
+        Ok(u16::from_le_bytes(self.take(2)?.try_into().expect("2")))
+    }
+    fn u32(&mut self) -> Result<u32, SaveError> {
+        Ok(u32::from_le_bytes(self.take(4)?.try_into().expect("4")))
+    }
+    fn u64(&mut self) -> Result<u64, SaveError> {
+        Ok(u64::from_le_bytes(self.take(8)?.try_into().expect("8")))
+    }
+}

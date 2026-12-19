@@ -174,6 +174,7 @@ pub fn checkpoint_to_save(checkpoint: &Checkpoint) -> io::Result<SaveGame> {
         deal,
         attempt: checkpoint.attempt.to_bytes(),
         elapsed_ms: checkpoint.elapsed_ms,
+        standard_score: false,
         actions,
     })
 }

@@ -276,9 +276,16 @@ impl KlondikeGame {
     }
 
     pub fn apply(&mut self, mv: Move) -> Result<(), MoveError> {
+        self.apply_with_events(mv).map(|_| ())
+    }
+
+    pub(crate) fn apply_with_events(
+        &mut self,
+        mv: Move,
+    ) -> Result<solgame_core::engine::Events, MoveError> {
         use solgame_core::engine::IllegalMove as I;
         let action = self.action_for(mv).ok_or(MoveError::InvalidColumn)?;
-        self.rules.apply(action).map_err(|e| match e {
+        let events = self.rules.apply(action).map_err(|e| match e {
             I::Empty | I::NoStock | I::NoRedeals => MoveError::Empty,
             I::FaceDown => MoveError::FaceDown,
             I::BrokenRun => MoveError::BrokenSequence,
@@ -287,7 +294,7 @@ impl KlondikeGame {
             _ => MoveError::CannotBuild,
         })?;
         self.refresh();
-        Ok(())
+        Ok(events)
     }
 
     pub fn undo(&mut self) -> bool {

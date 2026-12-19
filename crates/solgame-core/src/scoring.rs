@@ -38,7 +38,11 @@ pub enum Profile {
 
 impl Profile {
     pub fn from_spec(spec: &GameSpec) -> Option<Self> {
-        match spec.id.as_str() {
+        Self::for_game_id(spec.id.as_str())
+    }
+
+    pub(crate) fn for_game_id(id: &str) -> Option<Self> {
+        match id {
             KLONDIKE_DRAW1 => Some(Self::KlondikeDrawOne),
             KLONDIKE_DRAW3 => Some(Self::KlondikeDrawThree),
             _ => None,

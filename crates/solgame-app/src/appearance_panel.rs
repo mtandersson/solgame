@@ -10,22 +10,27 @@ pub const BUTTON: Rect = crate::chrome::Tool::Look.rect();
 pub const CLOSE: Rect = Rect::new(712., 608., 104., 33.);
 pub const CANCEL: Rect = Rect::new(592., 608., 104., 33.);
 pub const RESTORE: Rect = Rect::new(183., 608., 172., 33.);
-pub const COUNT: usize = 15;
+pub const COUNT: usize = 16;
+pub const SCORING: usize = 15;
+const SEGMENT_TITLE_SIZE: f32 = 16.;
+const SEGMENT_TITLE_GAP: f32 = 7.;
 fn segment(group: usize, i: usize) -> Rect {
     let width = if group == 9 { 80. } else { 120. };
     Rect::new(
         574. + width * i as f32,
         match group {
-            14 => 437.,
-            9 => 497.,
-            _ => 557.,
+            14 => 435.,
+            9 => 482.,
+            10 => 529.,
+            SCORING => 576.,
+            _ => unreachable!("only option segments have geometry"),
         },
         width - 3.,
-        32.,
+        22.,
     )
 }
 pub fn segment_at(mouse: Vec2) -> Option<(usize, usize)> {
-    for (group, n) in [(9, 3), (10, 2), (14, 2)] {
+    for (group, n) in [(9, 3), (10, 2), (14, 2), (SCORING, 2)] {
         for i in 0..n {
             if segment(group, i).contains(mouse) {
                 return Some((group, i));
@@ -247,9 +252,21 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
             &["Draw 1", "Draw 3"][..],
             usize::from(look.draw == solgame_core::DrawProfile::Three),
         ),
+        (
+            SCORING,
+            "Klondike score · next deal",
+            &["None", "Standard"][..],
+            usize::from(look.standard_score),
+        ),
     ] {
         let r = segment(group, 0);
-        words(title, r.x, r.y - 7., 16., rgb(palette().ink));
+        words(
+            title,
+            r.x,
+            r.y - SEGMENT_TITLE_GAP,
+            SEGMENT_TITLE_SIZE,
+            rgb(palette().ink),
+        );
         for (i, label) in labels.iter().enumerate() {
             let r = segment(group, i);
             if focus == group && i == selected {
@@ -267,8 +284,8 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
             centered(
                 label,
                 r.center().x,
-                r.y + 21.,
-                16.,
+                r.y + 16.,
+                15.,
                 if i == selected {
                     WHITE
                 } else {
@@ -324,6 +341,25 @@ fn frame_focus(r: Rect) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn four_next_deal_and_appearance_segments_leave_font_and_focus_clearance() {
+        let groups = [14, 9, 10, SCORING];
+        let mut previous_bottom = choice_rect(2).bottom();
+        for group in groups {
+            let first = segment(group, 0);
+            let title_top = first.y - SEGMENT_TITLE_GAP - SEGMENT_TITLE_SIZE;
+            assert!(title_top >= previous_bottom + 2.);
+            assert!(first.bottom() + 2. <= CLOSE.y);
+            for index in 0..if group == 9 { 3 } else { 2 } {
+                assert_eq!(
+                    segment_at(segment(group, index).center()),
+                    Some((group, index))
+                );
+            }
+            previous_bottom = first.bottom();
+        }
+    }
+
     #[test]
     fn panels_do_not_stack_and_respect_eligibility() {
         assert!(route(None, false, true, false, false).is_none());

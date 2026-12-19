@@ -50,6 +50,8 @@ pub struct Appearance {
     /// Ask before replacing a deal in progress.
     pub confirm_abandon: bool,
     pub show_timer: bool,
+    /// Classic Klondike only, taking effect on the next deal.
+    pub standard_score: bool,
     pub show_stuck: bool,
     /// Tell suits apart by hue: green clubs, blue diamonds (not only red and black).
     pub four_colour: bool,
@@ -68,6 +70,7 @@ impl Default for Appearance {
             drop_hints: false,
             confirm_abandon: true,
             show_timer: true,
+            standard_score: false,
             show_stuck: true,
             four_colour: false,
         }
@@ -103,6 +106,7 @@ impl Appearance {
                 "drop-hints=on" => result.drop_hints = true,
                 "stuck=off" => result.show_stuck = false,
                 "timer=off" => result.show_timer = false,
+                "klondike-score=standard" => result.standard_score = true,
                 "confirm-abandon=off" => result.confirm_abandon = false,
                 _ => {}
             }
@@ -133,10 +137,10 @@ impl Appearance {
         };
         let on = |v: bool| if v { "on" } else { "off" };
         format!(
-            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nstyle={}\ndraw={}\nsuits={}\n",
+            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nklondike-score={}\nstyle={}\ndraw={}\nsuits={}\n",
             on(self.auto_move),
             on(self.drop_hints),
-            on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),self.style.name(),if self.draw==DrawProfile::Three{3}else{1},if self.four_colour{"four-colour"}else{"two-colour"}
+            on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),if self.standard_score{"standard"}else{"none"},self.style.name(),if self.draw==DrawProfile::Three{3}else{1},if self.four_colour{"four-colour"}else{"two-colour"}
         )
     }
 
@@ -238,6 +242,7 @@ mod tests {
             back: BackTheme::Beacon,
             reduced_motion: true,
             auto_move: true,
+            standard_score: true,
             drop_hints: true,
             confirm_abandon: false,
             show_timer: false,

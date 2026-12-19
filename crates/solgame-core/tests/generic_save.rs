@@ -25,7 +25,7 @@ fn playout(
 ) -> (SaveGame, solgame_core::engine::RuleGame) {
     let mut game = entry.start(seed).unwrap();
     let mut save = SaveGame::new(entry.spec().deal_id(seed));
-    save.attempt = [7; 16];
+    save.attempt = vec![7; 28];
     save.elapsed_ms = 12_345;
     let mut rng = Lcg(seed ^ 0x5eed);
     for _ in 0..steps {
@@ -72,6 +72,9 @@ fn every_truncation_and_every_flipped_byte_is_rejected_without_panicking() {
         bad[i] ^= 0x40;
         assert!(SaveGame::decode(&bad).is_err(), "flip at {i}");
     }
+    let mut too_long = save.clone();
+    too_long.attempt = vec![0; 33];
+    assert!(too_long.encode().is_err());
     let mut long = bytes.clone();
     long.push(0);
     assert!(SaveGame::decode(&long).is_err());

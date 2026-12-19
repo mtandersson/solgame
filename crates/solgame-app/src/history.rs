@@ -43,6 +43,25 @@ impl AttemptId {
         (id.key() == key).then_some(id)
     }
 
+    /// Opaque identity bytes for the generic save format.
+    pub fn to_bytes(self) -> Vec<u8> {
+        let mut out = self.nanos.to_le_bytes().to_vec();
+        out.extend(self.process.to_le_bytes());
+        out.extend(self.serial.to_le_bytes());
+        out
+    }
+
+    pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
+        if bytes.len() != 28 {
+            return None;
+        }
+        Some(Self {
+            nanos: u128::from_le_bytes(bytes[..16].try_into().ok()?),
+            process: u32::from_le_bytes(bytes[16..20].try_into().ok()?),
+            serial: u64::from_le_bytes(bytes[20..].try_into().ok()?),
+        })
+    }
+
     pub(crate) fn key(self) -> String {
         format!(
             "{:032x}-{:08x}-{:016x}",
@@ -70,6 +89,28 @@ pub enum Variant {
 }
 
 impl Variant {
+    /// History identity of a shared-engine game, by its registry id.
+    pub fn from_game_id(id: &str) -> Option<Self> {
+        use solgame_core::engine::{
+            freecell::{BAKERS, FREECELL},
+            klondike::{
+                EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
+            },
+        };
+        Some(match id {
+            KLONDIKE_DRAW1 => Self::KlondikeDrawOne,
+            KLONDIKE_DRAW3 => Self::KlondikeDrawThree,
+            THOUGHTFUL => Self::Thoughtful,
+            WHITEHEAD => Self::Whitehead,
+            EASTHAVEN => Self::Easthaven,
+            YUKON => Self::Yukon,
+            RUSSIAN => Self::Russian,
+            FREECELL => Self::FreeCell,
+            BAKERS => Self::Bakers,
+            _ => return None,
+        })
+    }
+
     pub const ALL: [Self; 14] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,

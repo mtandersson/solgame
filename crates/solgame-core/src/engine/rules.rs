@@ -126,6 +126,29 @@ impl RuleGame {
         }
     }
 
+    /// Whether the top `count` cards of `from` could be picked up: playable,
+    /// face up, forming a run under some rule that leaves the zone.
+    pub fn can_lift(&self, from: ZoneId, count: usize) -> bool {
+        let Some(role) = self.role(from) else {
+            return false;
+        };
+        let pile = self.zone(from);
+        if count == 0 || count > pile.len() || self.playable_top(from).is_none() {
+            return false;
+        }
+        let run = &pile[pile.len() - count..];
+        run.iter().all(|c| c.face_up)
+            && self
+                .spec
+                .rules
+                .iter()
+                .filter(|r| r.from == role)
+                .any(|rule| {
+                    (count == 1 || rule.max_run != MaxRun::One)
+                        && run.windows(2).all(|p| rule.run.holds(p[1].card, p[0].card))
+                })
+    }
+
     fn check_deal_row(&self) -> Result<(), IllegalMove> {
         let rule = self.spec.deal_row.ok_or(IllegalMove::NoStock)?;
         let stock = self

@@ -7,7 +7,7 @@
 //! "SOLGAME-SAVE-3\n"            magic
 //! u32 body_len, u32 crc32(body) body is everything after this header
 //! body: u16 schema | u8 id_len, id bytes (ASCII, <= 64) | u16 rules_revision
-//!       | u8 shuffle_revision | u64 seed | [u8;16] attempt | u64 elapsed_ms
+//!       | u8 shuffle_revision | u64 seed | u8 attempt_len, attempt bytes (<= 32) | u64 elapsed_ms
 //!       | u32 action_count | actions
 //! action: u8 tag, then 1 Move{u16 from, u16 to, u8 count} | 2 Draw
 //!       | 3 DealRow | 4 Remove{u16} | 5 Pair{u16, u16}
@@ -25,15 +25,17 @@ pub const MAGIC: &[u8] = b"SOLGAME-SAVE-3\n";
 pub const SCHEMA: u16 = 1;
 pub const MAX_ACTIONS: usize = 2048;
 const MAX_ID: usize = 64;
+pub const MAX_ATTEMPT: usize = 32;
 const HEADER: usize = MAGIC.len() + 8;
 /// Largest possible file: fixed fields plus every action at its longest.
-pub const MAX_FILE: usize = HEADER + 2 + 1 + MAX_ID + 2 + 1 + 8 + 16 + 8 + 4 + 5 * MAX_ACTIONS;
+pub const MAX_FILE: usize =
+    HEADER + 2 + 1 + MAX_ID + 2 + 1 + 8 + 1 + MAX_ATTEMPT + 8 + 4 + 5 * MAX_ACTIONS;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SaveGame {
     pub deal: DealId,
     /// Opaque identity of the attempt, for statistics bookkeeping.
-    pub attempt: [u8; 16],
+    pub attempt: Vec<u8>,
     pub elapsed_ms: u64,
     pub actions: Vec<Action>,
 }
@@ -86,7 +88,7 @@ impl SaveGame {
     pub fn new(deal: DealId) -> Self {
         Self {
             deal,
-            attempt: [0; 16],
+            attempt: Vec::new(),
             elapsed_ms: 0,
             actions: Vec::new(),
         }
@@ -107,7 +109,11 @@ impl SaveGame {
         body.extend(self.deal.rules_revision.to_le_bytes());
         body.push(self.deal.shuffle_revision);
         body.extend(self.deal.seed.to_le_bytes());
-        body.extend(self.attempt);
+        if self.attempt.len() > MAX_ATTEMPT {
+            return Err(SaveError::Malformed("attempt id"));
+        }
+        body.push(self.attempt.len() as u8);
+        body.extend(&self.attempt);
         body.extend(self.elapsed_ms.to_le_bytes());
         body.extend((self.actions.len() as u32).to_le_bytes());
         for action in &self.actions {
@@ -176,7 +182,11 @@ impl SaveGame {
         let rules_revision = r.u16()?;
         let shuffle_revision = r.u8()?;
         let seed = r.u64()?;
-        let attempt: [u8; 16] = r.take(16)?.try_into().expect("16 bytes");
+        let attempt_len = r.u8()? as usize;
+        if attempt_len > MAX_ATTEMPT {
+            return Err(SaveError::Malformed("attempt id"));
+        }
+        let attempt = r.take(attempt_len)?.to_vec();
         let elapsed_ms = r.u64()?;
         let count = r.u32()? as usize;
         if count > MAX_ACTIONS {

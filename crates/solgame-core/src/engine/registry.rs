@@ -6,16 +6,17 @@ use std::sync::{Arc, LazyLock};
 use super::{
     forty_thieves::{
         amber_lock, archipelago, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
-        forty_thieves, glass_arcade, harbor_lights, high_meadow, kingfisher, kings_ferry,
-        lantern_walk, mirror_hall, moon_ladder, north_wind, painted_steps, pocket_parade, rainfall,
-        redwood_trail, river_junction, royal_fountain, silk_road, silver_spire, slate_quarry,
-        snow_bridge, spiral_court, spring_well, stone_orchard, sunrise_ridge, switchback,
-        three_keys, tidal_ring, AMBER_LOCK, ARCHIPELAGO, AUTUMN_LOOP, COPPER_GATE, CROSSCURRENT,
-        CROWN_RELAY, DAWN_CHORUS, FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW,
-        KINGFISHER, KINGS_FERRY, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS,
-        POCKET_PARADE, RAINFALL, REDWOOD_TRAIL, RIVER_JUNCTION, ROYAL_FOUNTAIN, SILK_ROAD,
-        SILVER_SPIRE, SLATE_QUARRY, SNOW_BRIDGE, SPIRAL_COURT, SPRING_WELL, STONE_ORCHARD,
-        SUNRISE_RIDGE, SWITCHBACK, THREE_KEYS, TIDAL_RING,
+        echo_chamber, forty_thieves, glass_arcade, harbor_lights, high_meadow, kingfisher,
+        kings_ferry, lantern_walk, mirror_hall, moon_ladder, north_wind, painted_steps,
+        pocket_parade, rainfall, redwood_trail, river_junction, royal_fountain, silk_road,
+        silver_spire, slate_quarry, snow_bridge, spiral_court, spring_well, stone_orchard,
+        sunrise_ridge, switchback, three_keys, tidal_ring, AMBER_LOCK, ARCHIPELAGO, AUTUMN_LOOP,
+        COPPER_GATE, CROSSCURRENT, CROWN_RELAY, DAWN_CHORUS, ECHO_CHAMBER, FORTY_THIEVES,
+        GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER, KINGS_FERRY, LANTERN_WALK,
+        MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS, POCKET_PARADE, RAINFALL,
+        REDWOOD_TRAIL, RIVER_JUNCTION, ROYAL_FOUNTAIN, SILK_ROAD, SILVER_SPIRE, SLATE_QUARRY,
+        SNOW_BRIDGE, SPIRAL_COURT, SPRING_WELL, STONE_ORCHARD, SUNRISE_RIDGE, SWITCHBACK,
+        THREE_KEYS, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -112,7 +113,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 52] = [
+const DEFINITIONS: [Definition; 53] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -579,6 +580,30 @@ const DEFINITIONS: [Definition; 52] = [
             },
             difficulty: Difficulty::Hard,
             tags: &["two decks", "alternating", "kings", "one pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: ECHO_CHAMBER,
+        factory: echo_chamber,
+        metadata: Metadata {
+            name: "Echo Chamber",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down (King on Ace allowed) by matching colour. Move single cards.",
+                layout: "1 holding cell. Deal across ten columns (5, 4, 3, 2, 1, 1, 2, 3, 4, 5 cards). All face up.",
+                stock: "Waste fills gaps automatically. Draw 1 at a time from 22 cards. No redeals.",
+                tip: "Time the refill to put a King into a gap without spending your one cell.",
+                objective: "Build four suited foundations from Ace up to King.",
+                moves: &[
+                    "Build down (King on Ace allowed) by matching colour.",
+                    "Move single cards. Kings lead into spaces.",
+                    "Waste fills gaps first. Park a column or waste card in a cell.",
+                    "Build foundations by suit from Ace up to King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "by matching colour", "single card", "draw 1"],
             navigation: Navigation::Piles,
         },
     },
@@ -1453,6 +1478,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "echo-chamber",
                 "archipelago",
                 "royal-fountain",
                 "spring-well",
@@ -1534,6 +1560,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            echo_chamber(),
             archipelago(),
             royal_fountain(),
             spring_well(),

@@ -698,3 +698,17 @@ fn archipelago_opening_and_replay() {
         |a, b| a.rank.value().abs_diff(b.rank.value()) == 1 && a.suit == b.suit,
     );
 }
+
+#[test]
+fn echo_chamber_opening_and_replay() {
+    check_refill("echo-chamber");
+    check_cells("echo-chamber", 1);
+    check_table(
+        "echo-chamber",
+        [5, 4, 3, 2, 1, 1, 2, 3, 4, 5],
+        5,
+        1,
+        1,
+        |a, b| a.rank.value() % 13 + 1 == b.rank.value() && a.suit.is_red() == b.suit.is_red(),
+    );
+}

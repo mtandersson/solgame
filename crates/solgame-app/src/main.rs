@@ -1,6 +1,8 @@
 use solgame_app::generic_board::GenericBoard;
 use solgame_app::generic_table::{GenericTable, Spot as GenericSpot};
-use solgame_core::engine::{Game as _, Outcome as GenericOutcome, ZoneRole};
+use solgame_core::engine::{
+    Action as EngineAction, Game as _, Outcome as GenericOutcome, RuleGame, ZoneId, ZoneRole,
+};
 mod appearance;
 mod appearance_panel;
 mod art;
@@ -1357,6 +1359,30 @@ fn generic_layout() -> solgame_app::board::BoardLayout {
     solgame_app::board::BoardLayout::FORTY_THIEVES
 }
 
+/// Rectangles that show a hint: the cards to move and the pile they go to.
+fn hint_rects(game: &RuleGame, board: &GenericBoard, hint: EngineAction) -> Vec<Rect> {
+    let top = |zone: ZoneId| {
+        let spots = board.card_rects(game, zone);
+        spots.last().copied().or_else(|| board.slot(zone))
+    };
+    let stock = || game.spec().first_of(ZoneRole::Stock).and_then(top);
+    match hint {
+        EngineAction::Move { from, count, to } => {
+            let spots = board.card_rects(game, from);
+            let at = spots.len().saturating_sub(usize::from(count));
+            let source = if spots.is_empty() {
+                board.slot(from).into_iter().collect()
+            } else {
+                spots[at..].to_vec()
+            };
+            source.into_iter().chain(top(to)).collect()
+        }
+        EngineAction::Draw | EngineAction::DealRow => stock().into_iter().collect(),
+        EngineAction::Remove(z) => top(z).into_iter().collect(),
+        EngineAction::Pair(a, b) => top(a).into_iter().chain(top(b)).collect(),
+    }
+}
+
 fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, look: Appearance) {
     shell(look, active.variant().title());
     toolbar(
@@ -1431,6 +1457,11 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
             } else if active.selected != Some(spot) {
                 focus_frame(r, rgb(0xa6e7dc));
             }
+        }
+    }
+    if let Some(hint) = active.hint() {
+        for r in hint_rects(&active.game, &b, hint) {
+            frame(r, rgb(0xf2c94c));
         }
     }
     chrome::message(if confirm.is_some() {
@@ -3897,6 +3928,10 @@ async fn main() {
                 Some(Action::Restart)
             } else if pressed(N) {
                 Some(Action::New)
+            } else if pressed(H) && confirm.is_none() {
+                active.show_hint();
+                keys = true;
+                None
             } else {
                 BTNS.iter()
                     .find(|(action, _, x, w)| {

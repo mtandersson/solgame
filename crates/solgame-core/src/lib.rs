@@ -11,6 +11,7 @@ mod finish;
 pub mod freecell;
 pub mod golf;
 pub mod pyramid;
+pub mod scoring;
 pub mod spider;
 
 use std::{array, fmt};

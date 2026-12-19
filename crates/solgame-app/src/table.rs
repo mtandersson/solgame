@@ -24,8 +24,16 @@ impl Spot {
     fn source(self, game: &Game) -> Option<Source> {
         match self {
             Self::Waste if !game.waste().is_empty() => Some(Source::Waste),
-            Self::Base(s) if !game.foundation(s).is_empty() => Some(Source::Foundation(s)),
-            Self::Column(c, i) if game.column(c).get(i).is_some_and(|t| t.face_up) => {
+            Self::Base(s) if !game.is_whitehead() && !game.foundation(s).is_empty() => {
+                Some(Source::Foundation(s))
+            }
+            Self::Column(c, i)
+                if if game.is_whitehead() {
+                    game.is_movable_run(c, i)
+                } else {
+                    game.column(c).get(i).is_some_and(|t| t.face_up)
+                } =>
+            {
                 Some(Source::Tableau {
                     column: c,
                     index: i,
@@ -87,8 +95,14 @@ impl Table {
         Self::from_game(Game::thoughtful(seed))
     }
 
+    pub fn whitehead(seed: u64) -> Self {
+        Self::from_game(Game::whitehead(seed))
+    }
+
     fn profile(game: &Game) -> Profile {
-        if game.is_thoughtful() {
+        if game.is_whitehead() {
+            Profile::Whitehead
+        } else if game.is_thoughtful() {
             Profile::Thoughtful
         } else {
             Profile::Klondike(game.draw_profile())
@@ -101,6 +115,7 @@ impl Table {
                 Profile::Klondike(DrawProfile::One) => Variant::KlondikeDrawOne,
                 Profile::Klondike(DrawProfile::Three) => Variant::KlondikeDrawThree,
                 Profile::Thoughtful => Variant::Thoughtful,
+                Profile::Whitehead => Variant::Whitehead,
                 _ => unreachable!("Klondike controller profile"),
             },
             shuffle_version: Game::SHUFFLE_VERSION,

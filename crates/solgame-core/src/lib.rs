@@ -3,7 +3,7 @@
 //! The seed identifies a deal in shuffle version 1. Drawing takes one or
 //! up to three cards from the stock (depending on the profile) or, if empty,
 //! turns the entire waste over without
-//! drawing the first card. Redeals are unlimited. Reveals are automatic and
+//! drawing the first card. Whitehead has no redeals. Reveals are automatic and
 //! undo together with the move that caused them.
 
 pub mod engine;
@@ -75,13 +75,6 @@ pub struct Card {
     pub rank: Rank,
 }
 
-impl Card {
-    /// Whether this card can be placed on top of `lower` in the tableau.
-    fn builds_on(self, lower: Self) -> bool {
-        self.suit.is_red() != lower.suit.is_red() && self.rank.value() + 1 == lower.rank.value()
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TableauCard {
     pub card: Card,
@@ -129,7 +122,7 @@ impl fmt::Display for MoveError {
             Self::InvalidColumn => "tableau column is out of range",
             Self::InvalidIndex => "tableau card is out of range",
             Self::FaceDown => "cannot move a face-down card",
-            Self::BrokenSequence => "cards do not form an alternating descending sequence",
+            Self::BrokenSequence => "cards do not form a movable sequence",
             Self::SamePile => "source and destination are the same",
             Self::CannotBuild => "cards do not fit the destination",
         })
@@ -162,11 +155,28 @@ impl DrawProfile {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KlondikeLayout {
+    Classic,
+    Thoughtful,
+    Whitehead,
+}
+
+impl KlondikeLayout {
+    pub(crate) const fn open_tableau(self) -> bool {
+        !matches!(self, Self::Classic)
+    }
+
+    pub(crate) const fn is_whitehead(self) -> bool {
+        matches!(self, Self::Whitehead)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Game {
     seed: u64,
     draw_profile: DrawProfile,
-    thoughtful: bool,
+    layout: KlondikeLayout,
     board: Board,
     /// Full snapshots make undo atomic, including flips and stock recycling.
     history: Vec<Board>,
@@ -202,15 +212,20 @@ impl Game {
     }
 
     pub fn with_draw_profile(seed: u64, draw_profile: DrawProfile) -> Self {
-        Self::deal(seed, draw_profile, false)
+        Self::deal(seed, draw_profile, KlondikeLayout::Classic)
     }
 
     /// The public Thoughtful profile: Draw Three, unlimited redeals, open tableau.
     pub fn thoughtful(seed: u64) -> Self {
-        Self::deal(seed, DrawProfile::Three, true)
+        Self::deal(seed, DrawProfile::Three, KlondikeLayout::Thoughtful)
     }
 
-    fn deal(seed: u64, draw_profile: DrawProfile, thoughtful: bool) -> Self {
+    /// Whitehead opens the tableau with a single pass through the stock.
+    pub fn whitehead(seed: u64) -> Self {
+        Self::deal(seed, DrawProfile::One, KlondikeLayout::Whitehead)
+    }
+
+    fn deal(seed: u64, draw_profile: DrawProfile, layout: KlondikeLayout) -> Self {
         let mut stock: Vec<_> = Suit::ALL
             .into_iter()
             .flat_map(|suit| Rank::ALL.map(|rank| Card { suit, rank }))
@@ -225,14 +240,14 @@ impl Game {
             for (col, pile) in tableau.iter_mut().enumerate().skip(row) {
                 pile.push(TableauCard {
                     card: stock.pop().expect("52 cards cover the 28-card deal"),
-                    face_up: thoughtful || row == col,
+                    face_up: layout.open_tableau() || row == col,
                 });
             }
         }
         Self {
             seed,
             draw_profile,
-            thoughtful,
+            layout,
             board: Board {
                 stock,
                 waste: Vec::new(),
@@ -250,7 +265,13 @@ impl Game {
         self.draw_profile
     }
     pub const fn is_thoughtful(&self) -> bool {
-        self.thoughtful
+        matches!(self.layout, KlondikeLayout::Thoughtful)
+    }
+    pub const fn is_whitehead(&self) -> bool {
+        self.layout.is_whitehead()
+    }
+    pub const fn layout(&self) -> KlondikeLayout {
+        self.layout
     }
 
     pub fn stock_len(&self) -> usize {
@@ -320,15 +341,27 @@ impl Game {
                 let needed = self.foundation(suit).len();
                 Suit::ALL
                     .into_iter()
-                    .filter(|s| s.is_red() != suit.is_red())
+                    .filter(|s| (s.is_red() == suit.is_red()) == self.is_whitehead())
                     .all(|s| self.foundation(s).len() >= needed)
             })
+    }
+
+    /// Whether a tableau suffix can be picked up, before considering its destination.
+    pub fn is_movable_run(&self, column: usize, index: usize) -> bool {
+        self.column(column).get(index..).is_some_and(|run| {
+            !run.is_empty() && run.iter().all(|card| card.face_up) && self.run_fits(run)
+        })
+    }
+
+    fn run_fits(&self, run: &[TableauCard]) -> bool {
+        run.windows(2)
+            .all(|cards| self.layout.run().holds(cards[1].card, cards[0].card))
     }
 
     fn validate(&self, mv: Move) -> Result<(), MoveError> {
         use MoveError as E;
         let Move::Transfer { from, to } = mv else {
-            return if self.stock_len() == 0 && self.waste().is_empty() {
+            return if self.stock_len() == 0 && (self.is_whitehead() || self.waste().is_empty()) {
                 Err(E::Empty)
             } else {
                 Ok(())
@@ -336,6 +369,7 @@ impl Game {
         };
         let (base, count) = match from {
             Source::Waste => (*self.waste().last().ok_or(E::Empty)?, 1),
+            Source::Foundation(_) if self.is_whitehead() => return Err(E::CannotBuild),
             Source::Foundation(s) => (*self.foundation(s).last().ok_or(E::Empty)?, 1),
             Source::Tableau { column, index } => {
                 let col = self.board.tableau.get(column).ok_or(E::InvalidColumn)?;
@@ -344,7 +378,7 @@ impl Game {
                 if run.iter().any(|c| !c.face_up) {
                     return Err(E::FaceDown);
                 }
-                if !run.windows(2).all(|p| p[1].card.builds_on(p[0].card)) {
+                if !self.run_fits(run) {
                     return Err(E::BrokenSequence);
                 }
                 (first.card, run.len())
@@ -357,8 +391,12 @@ impl Game {
                     return Err(E::SamePile);
                 }
                 let fits = match pile.last() {
-                    None => base.rank == Rank::King,
-                    Some(c) => c.face_up && base.builds_on(c.card),
+                    None => match self.layout.vacancy() {
+                        engine::EmptyAccepts::Any => true,
+                        engine::EmptyAccepts::Rank(rank) => base.rank == rank,
+                        engine::EmptyAccepts::None => false,
+                    },
+                    Some(c) => c.face_up && self.layout.onto().holds(base, c.card),
                 };
                 if !fits {
                     return Err(E::CannotBuild);
@@ -447,7 +485,7 @@ mod tests {
         Game {
             seed: 0,
             draw_profile: DrawProfile::One,
-            thoughtful: false,
+            layout: KlondikeLayout::Classic,
             history: vec![],
             board: Board {
                 stock: vec![],

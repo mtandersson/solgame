@@ -24,6 +24,7 @@ pub fn replay_profile(deal: Deal) -> Option<Profile> {
         Variant::SpiderTwo => Profile::SpiderTwo,
         Variant::SpiderFour => Profile::SpiderFour,
         Variant::Thoughtful => Profile::Thoughtful,
+        Variant::Whitehead => Profile::Whitehead,
         Variant::PyramidSinglePass => Profile::PyramidSinglePass,
         Variant::GolfNonWrapping => Profile::GolfNonWrapping,
     };

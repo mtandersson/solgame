@@ -6,7 +6,9 @@ use std::sync::{Arc, LazyLock};
 use super::{
     freecell::{freecell, FREECELL},
     golf::{golf, GOLF_NON_WRAPPING},
-    klondike::{klondike, thoughtful, KLONDIKE_DRAW1, KLONDIKE_DRAW3, THOUGHTFUL},
+    klondike::{
+        klondike, thoughtful, whitehead, KLONDIKE_DRAW1, KLONDIKE_DRAW3, THOUGHTFUL, WHITEHEAD,
+    },
     pyramid::{pyramid, PYRAMID},
     spider::{
         spider, spider_with_profile, SpiderProfile, SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT,
@@ -91,7 +93,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 9] = [
+const DEFINITIONS: [Definition; 10] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -281,6 +283,28 @@ const DEFINITIONS: [Definition; 9] = [
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: WHITEHEAD,
+        factory: whitehead,
+        metadata: Metadata {
+            name: "Whitehead",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build with matching colours and make the most of one stock pass.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "The opening tableau is face up. Build downward in the same colour.",
+                    "Move a descending group only when every card in the group shares a suit.",
+                    "Any exposed card or movable group can fill an empty column.",
+                    "Draw one; only the top waste card can play. The stock cannot be recycled.",
+                    "Cards cannot be taken back from the foundations.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "open tableau", "same colour", "single pass"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -359,6 +383,7 @@ mod tests {
                 "spider-2suit",
                 "spider-4suit",
                 "thoughtful",
+                "whitehead",
             ]
         );
         for entry in entries() {
@@ -397,6 +422,7 @@ mod tests {
             spider(true),
             spider_with_profile(SpiderProfile::FourSuit),
             thoughtful(DrawProfile::Three, Redeals::Unlimited),
+            whitehead(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

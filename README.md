@@ -218,3 +218,11 @@ Use `legal` to list valid actions, `draw` (or `D`) for the stock,
 to move the waste's top card to column 10. Foundations are F1–F8;
 each is a separate pile even when two hold the same suit. The stock
 shows only its count. `undo`, `redo`, and `restart` work without a display.
+
+### Play Golf in the terminal
+
+Run `cargo run --locked -p solgame-app --bin solgame-play -- --game golf --seed 5`.
+Use `legal` to see the playable columns and whether a draw is available.
+Use `play 3` (or just `3`) to play the exposed card from column 3, or
+`draw` (or `D`) to turn over the next stock card. Column ends are printed
+last. `undo`, `redo`, and `restart` work without a display.

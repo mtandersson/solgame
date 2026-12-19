@@ -15,7 +15,7 @@ mod foundation_motion;
 mod palette;
 use crate::palette::palette;
 use solgame_app::freecell_table;
-mod golf_table;
+use solgame_app::golf_table;
 mod held;
 mod history_replay;
 mod pile_help;

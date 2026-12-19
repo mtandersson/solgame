@@ -1,10 +1,10 @@
-use macroquad::prelude::{KeyCode, Vec2};
-use solgame_app::board::{BoardLayout, Zone};
-pub use solgame_app::golf_game::GolfGame as Game;
-use solgame_app::history::{AttemptId, Win};
-use solgame_app::resume::{
+use crate::board::{BoardLayout, Zone};
+pub use crate::golf_game::GolfGame as Game;
+use crate::history::{AttemptId, Win};
+use crate::resume::{
     Action as SavedAction, Checkpoint, HistoryProfile, Profile as SavedProfile, Timeline,
 };
+use macroquad::prelude::{KeyCode, Vec2};
 use solgame_core::golf::{Action, MoveError, Outcome, Profile, COLUMNS};
 use std::io;
 
@@ -42,7 +42,7 @@ impl GolfTable {
 
     /// Stuck is still an unwon attempt; the shared replacement observer,
     /// not the rule transition, decides whether the player abandoned it.
-    pub fn progress(&self) -> solgame_app::history::Win {
+    pub fn progress(&self) -> crate::history::Win {
         self.timeline.progress()
     }
     pub fn set_clock_paused(&mut self, paused: bool) {
@@ -124,10 +124,16 @@ impl GolfTable {
             Spot::Stock => Action::Draw,
             Spot::Column(column) => Action::Play { column },
         };
-        self.message = match self.game.apply(action) {
+        let _ = self.execute(action);
+    }
+
+    /// The common validated move path for desktop and headless players.
+    pub fn execute(&mut self, action: Action) -> Result<(), MoveError> {
+        let result = self.game.apply(action);
+        self.message = match &result {
             Ok(()) => {
                 self.timeline.applied(SavedAction::Golf(action));
-                if spot == Spot::Stock {
+                if action == Action::Draw {
                     "Drew one card from the stock."
                 } else {
                     "Moved to the waste."
@@ -138,6 +144,7 @@ impl GolfTable {
             Err(MoveError::NotAdjacent) => "Choose a card one rank above or below the waste.",
             Err(_) => "That move is not legal.",
         };
+        result
     }
 
     pub fn keys(&mut self, pressed: impl Fn(KeyCode) -> bool, shift: bool) -> bool {

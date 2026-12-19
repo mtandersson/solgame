@@ -102,18 +102,14 @@ pub fn run(seed: u64, input: impl BufRead, mut out: impl Write) -> io::Result<()
     let piles = Piles::new(&table)?;
     writeln!(out, "{HELP}")?;
     show(&table, &piles, &mut out)?;
-    out.flush()?;
-    for line in input.lines() {
-        let line = line?.trim().to_ascii_uppercase();
-        let action = match line.as_str() {
-            "" => continue,
-            "QUIT" => break,
+    super::command_lines(input, out, |line, out| {
+        let action = match line {
             "HELP" => {
                 writeln!(out, "{HELP}")?;
                 None
             }
             "SHOW" => {
-                show(&table, &piles, &mut out)?;
+                show(&table, &piles, &mut *out)?;
                 None
             }
             "LEGAL" => {
@@ -134,17 +130,17 @@ pub fn run(seed: u64, input: impl BufRead, mut out: impl Write) -> io::Result<()
             }
             "UNDO" => {
                 table.undo();
-                show(&table, &piles, &mut out)?;
+                show(&table, &piles, &mut *out)?;
                 None
             }
             "REDO" => {
                 table.redo();
-                show(&table, &piles, &mut out)?;
+                show(&table, &piles, &mut *out)?;
                 None
             }
             "RESTART" => {
                 table = GenericTable::new(FORTY_THIEVES, seed)?;
-                show(&table, &piles, &mut out)?;
+                show(&table, &piles, &mut *out)?;
                 None
             }
             "D" | "DRAW" => Some(Action::Draw),
@@ -164,11 +160,10 @@ pub fn run(seed: u64, input: impl BufRead, mut out: impl Write) -> io::Result<()
         };
         if let Some(action) = action {
             match table.execute(action) {
-                Ok(()) => show(&table, &piles, &mut out)?,
+                Ok(()) => show(&table, &piles, &mut *out)?,
                 Err(error) => writeln!(out, "Rejected: {error:?}")?,
             }
         }
-        out.flush()?;
-    }
-    Ok(())
+        Ok(())
+    })
 }

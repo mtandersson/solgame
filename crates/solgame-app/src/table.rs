@@ -22,7 +22,10 @@ impl Spot {
             Self::Waste if !game.waste().is_empty() => Some(Source::Waste),
             Self::Base(s) if !game.foundation(s).is_empty() => Some(Source::Foundation(s)),
             Self::Column(c, i) if game.column(c).get(i).is_some_and(|t| t.face_up) => {
-                Some(Source::Tableau { column: c, index: i })
+                Some(Source::Tableau {
+                    column: c,
+                    index: i,
+                })
             }
             _ => None,
         }
@@ -64,7 +67,12 @@ pub struct Table {
 
 impl Table {
     pub fn new(seed: u64) -> Self {
-        Self { game: Game::new(seed), focus: Spot::Stock, selected: None, message: "Ready to play." }
+        Self {
+            game: Game::new(seed),
+            focus: Spot::Stock,
+            selected: None,
+            message: "Ready to play.",
+        }
     }
 
     pub fn change_pile(&mut self, step: i32) {
@@ -77,7 +85,10 @@ impl Table {
             let cards = self.game.column(c);
             if let Some(first) = cards.iter().position(|t| t.face_up) {
                 let last = cards.len() - 1;
-                self.focus = Spot::Column(c, (i as i32 + step).clamp(first as i32,last as i32) as usize);
+                self.focus = Spot::Column(
+                    c,
+                    (i as i32 + step).clamp(first as i32, last as i32) as usize,
+                );
             }
         }
     }
@@ -89,12 +100,20 @@ impl Table {
 
     pub fn draw(&mut self) {
         self.selected = None;
-        self.message = if self.game.apply(Move::Draw).is_ok() { "Stock played." } else { "No cards to draw." };
+        self.message = if self.game.apply(Move::Draw).is_ok() {
+            "Stock played."
+        } else {
+            "No cards to draw."
+        };
     }
 
     pub fn undo(&mut self) {
         self.selected = None;
-        self.message = if self.game.undo() { "Move undone." } else { "Nothing to undo." };
+        self.message = if self.game.undo() {
+            "Move undone."
+        } else {
+            "Nothing to undo."
+        };
         self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
     }
 
@@ -117,8 +136,8 @@ impl Table {
             self.cancel();
             return;
         }
-        if let (Some(from),Some(to)) = (picked.source(&self.game), spot.destination()) {
-            if self.game.apply(Move::Transfer {from,to}).is_ok() {
+        if let (Some(from), Some(to)) = (picked.source(&self.game), spot.destination()) {
+            if self.game.apply(Move::Transfer { from, to }).is_ok() {
                 self.selected = None;
                 self.focus = Spot::numbered(spot.ordinal(), &self.game);
                 self.message = "Card moved.";
@@ -135,34 +154,51 @@ mod tests {
     #[test]
     fn traverses_all_piles_both_ways() {
         let mut t = Table::new(10);
-        let mut seen = [false;13];
-        for _ in 0..13 { seen[t.focus.ordinal()] = true; t.change_pile(1); }
-        assert!(seen.into_iter().all(|v|v)); assert_eq!(t.focus,Spot::Stock);
-        t.change_pile(-1); assert!(matches!(t.focus, Spot::Column(6,_)));
+        let mut seen = [false; 13];
+        for _ in 0..13 {
+            seen[t.focus.ordinal()] = true;
+            t.change_pile(1);
+        }
+        assert!(seen.into_iter().all(|v| v));
+        assert_eq!(t.focus, Spot::Stock);
+        t.change_pile(-1);
+        assert!(matches!(t.focus, Spot::Column(6, _)));
     }
     #[test]
     fn keyboard_stock_undo_and_cancel() {
         let mut t = Table::new(10);
         t.activate(t.focus);
-        assert_eq!(t.game.waste().len(),1);
-        t.change_pile(1); t.activate(t.focus);
-        assert_eq!(t.selected,Some(Spot::Waste));
+        assert_eq!(t.game.waste().len(), 1);
+        t.change_pile(1);
+        t.activate(t.focus);
+        assert_eq!(t.selected, Some(Spot::Waste));
         t.undo();
-        assert_eq!(t.selected,None); assert!(t.game.waste().is_empty());
+        assert_eq!(t.selected, None);
+        assert!(t.game.waste().is_empty());
     }
     #[test]
     fn transfer_uses_engine_then_undo_restores_board() {
         for seed in 0..100 {
             let mut t = Table::new(seed);
             for src in 0..7 {
-                let i=t.game.column(src).len()-1;
+                let i = t.game.column(src).len() - 1;
                 for dst in 0..7 {
-                    if !t.game.can_apply(Move::Transfer {from:Source::Tableau {column:src,index:i},to:Destination::Tableau(dst)}) { continue; }
-                    let card=t.game.column(src)[i].card;
-                    t.activate(Spot::Column(src,i)); t.activate(Spot::Column(dst,0));
-                    assert_eq!(t.selected,None);
-                    assert_eq!(t.game.column(dst).last().unwrap().card,card);
-                    t.undo(); assert_eq!(t.game.column(src)[i].card,card);
+                    if !t.game.can_apply(Move::Transfer {
+                        from: Source::Tableau {
+                            column: src,
+                            index: i,
+                        },
+                        to: Destination::Tableau(dst),
+                    }) {
+                        continue;
+                    }
+                    let card = t.game.column(src)[i].card;
+                    t.activate(Spot::Column(src, i));
+                    t.activate(Spot::Column(dst, 0));
+                    assert_eq!(t.selected, None);
+                    assert_eq!(t.game.column(dst).last().unwrap().card, card);
+                    t.undo();
+                    assert_eq!(t.game.column(src)[i].card, card);
                     return;
                 }
             }
@@ -174,7 +210,9 @@ mod tests {
     fn complete_known_deal_via_keyboard_controls() {
         let mut table = Table::new(5);
         // Replay the shared winning deal using only actions exposed in the keyboard UI.
-        for token in include_str!("../../solgame-core/tests/fixtures/seed-5.replay").split_whitespace() {
+        for token in
+            include_str!("../../solgame-core/tests/fixtures/seed-5.replay").split_whitespace()
+        {
             if token == "D" {
                 table.draw();
                 continue;
@@ -193,16 +231,24 @@ mod tests {
             let (pile, index) = src.split_once('.').map_or((src, None), |(p, i)| {
                 (p, Some(i.parse::<usize>().unwrap() - 1))
             });
-            while table.focus.ordinal() != position(pile) { table.change_pile(1); }
+            while table.focus.ordinal() != position(pile) {
+                table.change_pile(1);
+            }
             if let Spot::Column(c, _) = table.focus {
                 let top = table.game.column(c).len() - 1;
                 // Down and up on an active column are the only way to choose the substack.
-                for _ in 0..top { table.change_depth(1); }
-                for _ in index.unwrap_or(top)..top { table.change_depth(-1); }
+                for _ in 0..top {
+                    table.change_depth(1);
+                }
+                for _ in index.unwrap_or(top)..top {
+                    table.change_depth(-1);
+                }
             }
             table.activate(table.focus);
             assert!(table.selected.is_some(), "unselectable source at {token}");
-            while table.focus.ordinal() != position(dst) { table.change_pile(1); }
+            while table.focus.ordinal() != position(dst) {
+                table.change_pile(1);
+            }
             table.activate(table.focus);
             assert_eq!(table.selected, None, "transfer rejected at {token}");
         }

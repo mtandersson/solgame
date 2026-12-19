@@ -8,24 +8,64 @@
 use std::{array, fmt};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Suit { Clubs, Diamonds, Hearts, Spades }
+pub enum Suit {
+    Clubs,
+    Diamonds,
+    Hearts,
+    Spades,
+}
 
 impl Suit {
     pub const ALL: [Self; 4] = [Self::Clubs, Self::Diamonds, Self::Hearts, Self::Spades];
-    pub fn is_red(self) -> bool { matches!(self, Self::Diamonds | Self::Hearts) }
+    pub fn is_red(self) -> bool {
+        matches!(self, Self::Diamonds | Self::Hearts)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u8)]
-pub enum Rank { Ace=1, Two, Three, Four, Five, Six, Seven, Eight, Nine, Ten, Jack, Queen, King }
+pub enum Rank {
+    Ace = 1,
+    Two,
+    Three,
+    Four,
+    Five,
+    Six,
+    Seven,
+    Eight,
+    Nine,
+    Ten,
+    Jack,
+    Queen,
+    King,
+}
 
 impl Rank {
-    pub const ALL: [Self; 13] = [Self::Ace, Self::Two, Self::Three, Self::Four, Self::Five, Self::Six, Self::Seven, Self::Eight, Self::Nine, Self::Ten, Self::Jack, Self::Queen, Self::King];
-    pub const fn value(self) -> u8 { self as u8 }
+    pub const ALL: [Self; 13] = [
+        Self::Ace,
+        Self::Two,
+        Self::Three,
+        Self::Four,
+        Self::Five,
+        Self::Six,
+        Self::Seven,
+        Self::Eight,
+        Self::Nine,
+        Self::Ten,
+        Self::Jack,
+        Self::Queen,
+        Self::King,
+    ];
+    pub const fn value(self) -> u8 {
+        self as u8
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Card { pub suit: Suit, pub rank: Rank }
+pub struct Card {
+    pub suit: Suit,
+    pub rank: Rank,
+}
 
 impl Card {
     /// Whether this card can be placed on top of `lower` in the tableau.
@@ -35,24 +75,44 @@ impl Card {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TableauCard { pub card: Card, pub face_up: bool }
+pub struct TableauCard {
+    pub card: Card,
+    pub face_up: bool,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {
     Waste,
     Foundation(Suit),
     /// A face-up sequence, starting at its bottom card.
-    Tableau { column: usize, index: usize },
+    Tableau {
+        column: usize,
+        index: usize,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Destination { Tableau(usize), Foundation(Suit) }
+pub enum Destination {
+    Tableau(usize),
+    Foundation(Suit),
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Move { Draw, Transfer { from: Source, to: Destination } }
+pub enum Move {
+    Draw,
+    Transfer { from: Source, to: Destination },
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MoveError { Empty, InvalidColumn, InvalidIndex, FaceDown, BrokenSequence, SamePile, CannotBuild }
+pub enum MoveError {
+    Empty,
+    InvalidColumn,
+    InvalidIndex,
+    FaceDown,
+    BrokenSequence,
+    SamePile,
+    CannotBuild,
+}
 
 impl fmt::Display for MoveError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -99,7 +159,9 @@ impl DealRng {
         let threshold = n.wrapping_neg() % n;
         loop {
             let v = self.next();
-            if v >= threshold { return (v % n) as usize; }
+            if v >= threshold {
+                return (v % n) as usize;
+            }
         }
     }
 }
@@ -109,93 +171,156 @@ impl Game {
     pub const COLUMN_COUNT: usize = 7;
 
     pub fn new(seed: u64) -> Self {
-        let mut stock: Vec<_> = Suit::ALL.into_iter()
-            .flat_map(|suit| Rank::ALL.map(|rank| Card { suit, rank })).collect();
+        let mut stock: Vec<_> = Suit::ALL
+            .into_iter()
+            .flat_map(|suit| Rank::ALL.map(|rank| Card { suit, rank }))
+            .collect();
         let mut rng = DealRng(seed);
         for i in (1..stock.len()).rev() {
-            let j = rng.below((i+1) as u64);
-            stock.swap(i,j);
+            let j = rng.below((i + 1) as u64);
+            stock.swap(i, j);
         }
         let mut tableau: [Vec<TableauCard>; 7] = array::from_fn(|_| Vec::new());
         for row in 0..7 {
             for (col, pile) in tableau.iter_mut().enumerate().skip(row) {
-                pile.push(TableauCard { card: stock.pop().expect("52 cards cover the 28-card deal"), face_up: row == col });
+                pile.push(TableauCard {
+                    card: stock.pop().expect("52 cards cover the 28-card deal"),
+                    face_up: row == col,
+                });
             }
         }
-        Self { seed, board: Board {stock, waste: Vec::new(), tableau, foundations: array::from_fn(|_| Vec::new())}, history: Vec::new() }
+        Self {
+            seed,
+            board: Board {
+                stock,
+                waste: Vec::new(),
+                tableau,
+                foundations: array::from_fn(|_| Vec::new()),
+            },
+            history: Vec::new(),
+        }
     }
 
-    pub const fn seed(&self) -> u64 { self.seed }
-    pub fn stock_len(&self) -> usize { self.board.stock.len() }
-    pub fn waste(&self) -> &[Card] { &self.board.waste }
-    pub fn foundation(&self, suit: Suit) -> &[Card] { &self.board.foundations[suit as usize] }
+    pub const fn seed(&self) -> u64 {
+        self.seed
+    }
+    pub fn stock_len(&self) -> usize {
+        self.board.stock.len()
+    }
+    pub fn waste(&self) -> &[Card] {
+        &self.board.waste
+    }
+    pub fn foundation(&self, suit: Suit) -> &[Card] {
+        &self.board.foundations[suit as usize]
+    }
     /// The cards in tableau column 0..7; returns an empty slice outside the board.
     pub fn column(&self, col: usize) -> &[TableauCard] {
-        self.board.tableau.get(col).map(Vec::as_slice).unwrap_or_default()
+        self.board
+            .tableau
+            .get(col)
+            .map(Vec::as_slice)
+            .unwrap_or_default()
     }
-    pub fn move_count(&self) -> usize { self.history.len() }
-    pub fn is_won(&self) -> bool { self.board.foundations.iter().all(|p| p.len() == 13) }
+    pub fn move_count(&self) -> usize {
+        self.history.len()
+    }
+    pub fn is_won(&self) -> bool {
+        self.board.foundations.iter().all(|p| p.len() == 13)
+    }
 
-    fn validate(&self, mv: Move) -> Result<(),MoveError> {
+    fn validate(&self, mv: Move) -> Result<(), MoveError> {
         use MoveError as E;
-        let Move::Transfer {from,to} = mv else {
-            return if self.stock_len() == 0 && self.waste().is_empty() {Err(E::Empty)} else {Ok(())}
+        let Move::Transfer { from, to } = mv else {
+            return if self.stock_len() == 0 && self.waste().is_empty() {
+                Err(E::Empty)
+            } else {
+                Ok(())
+            };
         };
         let (base, count) = match from {
-            Source::Waste => (*self.waste().last().ok_or(E::Empty)?,1),
-            Source::Foundation(s) => (*self.foundation(s).last().ok_or(E::Empty)?,1),
-            Source::Tableau {column,index} => {
+            Source::Waste => (*self.waste().last().ok_or(E::Empty)?, 1),
+            Source::Foundation(s) => (*self.foundation(s).last().ok_or(E::Empty)?, 1),
+            Source::Tableau { column, index } => {
                 let col = self.board.tableau.get(column).ok_or(E::InvalidColumn)?;
-                let run=col.get(index..).ok_or(E::InvalidIndex)?;
-                let first=run.first().ok_or(E::InvalidIndex)?;
-                if run.iter().any(|c| !c.face_up) { return Err(E::FaceDown); }
-                if !run.windows(2).all(|p| p[1].card.builds_on(p[0].card)) {return Err(E::BrokenSequence);}
-                (first.card,run.len())
+                let run = col.get(index..).ok_or(E::InvalidIndex)?;
+                let first = run.first().ok_or(E::InvalidIndex)?;
+                if run.iter().any(|c| !c.face_up) {
+                    return Err(E::FaceDown);
+                }
+                if !run.windows(2).all(|p| p[1].card.builds_on(p[0].card)) {
+                    return Err(E::BrokenSequence);
+                }
+                (first.card, run.len())
             }
         };
         match to {
             Destination::Tableau(i) => {
                 let pile = self.board.tableau.get(i).ok_or(E::InvalidColumn)?;
-                if matches!(from,Source::Tableau{column,..} if column == i) {return Err(E::SamePile);}
-                let fits=match pile.last() {
+                if matches!(from,Source::Tableau{column,..} if column == i) {
+                    return Err(E::SamePile);
+                }
+                let fits = match pile.last() {
                     None => base.rank == Rank::King,
                     Some(c) => c.face_up && base.builds_on(c.card),
                 };
-                if !fits {return Err(E::CannotBuild);}
+                if !fits {
+                    return Err(E::CannotBuild);
+                }
             }
             Destination::Foundation(s) => {
-                if matches!(from,Source::Foundation(src) if s == src) {return Err(E::SamePile);}
-                if count != 1 || base.suit != s || base.rank.value() as usize != self.foundation(s).len()+1 {return Err(E::CannotBuild);}
+                if matches!(from,Source::Foundation(src) if s == src) {
+                    return Err(E::SamePile);
+                }
+                if count != 1
+                    || base.suit != s
+                    || base.rank.value() as usize != self.foundation(s).len() + 1
+                {
+                    return Err(E::CannotBuild);
+                }
             }
         }
         Ok(())
     }
 
-    pub fn can_apply(&self, mv: Move) -> bool { self.validate(mv).is_ok() }
+    pub fn can_apply(&self, mv: Move) -> bool {
+        self.validate(mv).is_ok()
+    }
 
     pub fn apply(&mut self, mv: Move) -> Result<(), MoveError> {
         self.validate(mv)?;
         self.history.push(self.board.clone());
-        let b=&mut self.board;
+        let b = &mut self.board;
         match mv {
             Move::Draw => {
-                if let Some(card)=b.stock.pop() {b.waste.push(card);}
-                else { b.stock.extend(b.waste.drain(..).rev()); }
+                if let Some(card) = b.stock.pop() {
+                    b.waste.push(card);
+                } else {
+                    b.stock.extend(b.waste.drain(..).rev());
+                }
             }
-            Move::Transfer{from,to} => {
-                let moved:Vec<Card>=match from {
+            Move::Transfer { from, to } => {
+                let moved: Vec<Card> = match from {
                     Source::Waste => vec![b.waste.pop().expect("validated waste")],
-                    Source::Foundation(s) => vec![b.foundations[s as usize].pop().expect("validated foundation")],
-                    Source::Tableau{column,index} => {
-                        let pile=&mut b.tableau[column];
-                        let moved=pile.drain(index..).map(|c| c.card).collect();
-                        if let Some(c)=pile.last_mut(){c.face_up=true;}
+                    Source::Foundation(s) => vec![b.foundations[s as usize]
+                        .pop()
+                        .expect("validated foundation")],
+                    Source::Tableau { column, index } => {
+                        let pile = &mut b.tableau[column];
+                        let moved = pile.drain(index..).map(|c| c.card).collect();
+                        if let Some(c) = pile.last_mut() {
+                            c.face_up = true;
+                        }
                         moved
                     }
                 };
                 match to {
-                    Destination::Tableau(i)=> b.tableau[i].extend(moved.into_iter().map(|card| TableauCard{card,face_up:true})),
-                    Destination::Foundation(s)=>b.foundations[s as usize].extend(moved),
+                    Destination::Tableau(i) => {
+                        b.tableau[i].extend(moved.into_iter().map(|card| TableauCard {
+                            card,
+                            face_up: true,
+                        }))
+                    }
+                    Destination::Foundation(s) => b.foundations[s as usize].extend(moved),
                 }
             }
         }
@@ -203,8 +328,13 @@ impl Game {
     }
 
     /// Restore the previous board. A rejected move never consumes an undo step.
-    pub fn undo(&mut self)->bool {
-        if let Some(board)=self.history.pop(){self.board=board;true}else{false}
+    pub fn undo(&mut self) -> bool {
+        if let Some(board) = self.history.pop() {
+            self.board = board;
+            true
+        } else {
+            false
+        }
     }
 }
 
@@ -215,136 +345,209 @@ mod tests {
     use Suit::*;
 
     fn blank() -> Game {
-        Game {seed:0, history:vec![], board:Board{stock:vec![], waste:vec![], foundations:Default::default(), tableau:Default::default()}}
+        Game {
+            seed: 0,
+            history: vec![],
+            board: Board {
+                stock: vec![],
+                waste: vec![],
+                foundations: Default::default(),
+                tableau: Default::default(),
+            },
+        }
     }
-    fn card(suit:Suit,rank:Rank)->Card {Card{suit,rank}}
-    fn up(s:Suit,r:Rank)->TableauCard {TableauCard{card:card(s,r),face_up:true}}
-    fn tr(from:Source,to:Destination)->Move {Move::Transfer{from,to}}
-    fn src(column:usize,index:usize)->Source {Source::Tableau{column,index}}
+    fn card(suit: Suit, rank: Rank) -> Card {
+        Card { suit, rank }
+    }
+    fn up(s: Suit, r: Rank) -> TableauCard {
+        TableauCard {
+            card: card(s, r),
+            face_up: true,
+        }
+    }
+    fn tr(from: Source, to: Destination) -> Move {
+        Move::Transfer { from, to }
+    }
+    fn src(column: usize, index: usize) -> Source {
+        Source::Tableau { column, index }
+    }
     #[test]
     fn seeded_deal_has_valid_shape_and_all_cards() {
         use std::collections::HashSet;
-        for seed in [0,1,42,99,u64::MAX] {
-            let g=Game::new(seed);
-            assert_eq!(g,Game::new(seed));
-            assert_ne!(g.board,Game::new(seed.wrapping_add(1)).board);
-            assert_eq!(g.seed(),seed);
-            assert_eq!(g.stock_len(),24);
-            let mut cards:HashSet<_>=g.board.stock.iter().copied().collect();
+        for seed in [0, 1, 42, 99, u64::MAX] {
+            let g = Game::new(seed);
+            assert_eq!(g, Game::new(seed));
+            assert_ne!(g.board, Game::new(seed.wrapping_add(1)).board);
+            assert_eq!(g.seed(), seed);
+            assert_eq!(g.stock_len(), 24);
+            let mut cards: HashSet<_> = g.board.stock.iter().copied().collect();
             for c in 0..7 {
-                let col=g.column(c);
-                assert_eq!(col.len(),c+1);
-                for (i,t) in col.iter().enumerate(){assert_eq!(t.face_up,i==c); assert!(cards.insert(t.card));}
+                let col = g.column(c);
+                assert_eq!(col.len(), c + 1);
+                for (i, t) in col.iter().enumerate() {
+                    assert_eq!(t.face_up, i == c);
+                    assert!(cards.insert(t.card));
+                }
             }
-            assert_eq!(cards.len(),52);
+            assert_eq!(cards.len(), 52);
         }
     }
 
     #[test]
     fn seed_42_is_a_stable_deal() {
-        let mut g=Game::new(42);
-        let tops=(0..7).map(|i| g.column(i).last().unwrap().card).collect::<Vec<_>>();
-        assert_eq!(tops,vec![card(Clubs,Ten),card(Diamonds,Jack),card(Spades,Nine),card(Spades,Six),card(Diamonds,Three),card(Spades,King),card(Diamonds,Four)]);
+        let mut g = Game::new(42);
+        let tops = (0..7)
+            .map(|i| g.column(i).last().unwrap().card)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            tops,
+            vec![
+                card(Clubs, Ten),
+                card(Diamonds, Jack),
+                card(Spades, Nine),
+                card(Spades, Six),
+                card(Diamonds, Three),
+                card(Spades, King),
+                card(Diamonds, Four)
+            ]
+        );
         g.apply(Move::Draw).unwrap();
-        assert_eq!(g.waste(),[card(Clubs,Eight)]);
+        assert_eq!(g.waste(), [card(Clubs, Eight)]);
     }
 
     #[test]
     fn stock_recycles_in_order_and_can_be_completely_undone() {
-        let mut g=Game::new(13);
-        let original=g.clone();
-        let mut order=vec![];
-        for _ in 0..24 {g.apply(Move::Draw).unwrap();order.push(*g.waste().last().unwrap());}
-        assert_eq!(g.stock_len(),0);
-        let exhausted=g.clone();
+        let mut g = Game::new(13);
+        let original = g.clone();
+        let mut order = vec![];
+        for _ in 0..24 {
+            g.apply(Move::Draw).unwrap();
+            order.push(*g.waste().last().unwrap());
+        }
+        assert_eq!(g.stock_len(), 0);
+        let exhausted = g.clone();
         g.apply(Move::Draw).unwrap();
-        assert_eq!(g.stock_len(),24);
+        assert_eq!(g.stock_len(), 24);
         assert!(g.waste().is_empty());
         assert!(g.undo());
-        assert_eq!(g,exhausted);
+        assert_eq!(g, exhausted);
         g.apply(Move::Draw).unwrap();
-        for card in order {g.apply(Move::Draw).unwrap();assert_eq!(g.waste().last(),Some(&card));}
-        assert_eq!(g.move_count(),49);
-        while g.undo(){}
-        assert_eq!(g,original);
+        for card in order {
+            g.apply(Move::Draw).unwrap();
+            assert_eq!(g.waste().last(), Some(&card));
+        }
+        assert_eq!(g.move_count(), 49);
+        while g.undo() {}
+        assert_eq!(g, original);
         assert!(!g.undo());
     }
 
     #[test]
     fn transfer_and_reveal_are_a_single_undo_step() {
-        let mut g=blank();
-        g.board.tableau[0]=vec![TableauCard{card:card(Hearts,Two),face_up:false},up(Diamonds,Six),up(Clubs,Five)];
-        g.board.tableau[1]=vec![up(Spades,Seven)];
-        let original=g.clone();
-        let mv=tr(src(0,1),Destination::Tableau(1));
+        let mut g = blank();
+        g.board.tableau[0] = vec![
+            TableauCard {
+                card: card(Hearts, Two),
+                face_up: false,
+            },
+            up(Diamonds, Six),
+            up(Clubs, Five),
+        ];
+        g.board.tableau[1] = vec![up(Spades, Seven)];
+        let original = g.clone();
+        let mv = tr(src(0, 1), Destination::Tableau(1));
         assert!(g.can_apply(mv));
         g.apply(mv).unwrap();
-        assert_eq!(g.column(0),[up(Hearts,Two)]);
-        assert_eq!(g.column(1),[up(Spades,Seven),up(Diamonds,Six),up(Clubs,Five)]);
-        assert!(g.undo());assert_eq!(g,original);
+        assert_eq!(g.column(0), [up(Hearts, Two)]);
+        assert_eq!(
+            g.column(1),
+            [up(Spades, Seven), up(Diamonds, Six), up(Clubs, Five)]
+        );
+        assert!(g.undo());
+        assert_eq!(g, original);
     }
 
     #[test]
     fn illegal_transfers_do_not_mutate_or_consume_history() {
-        let mut g=blank();
-        g.board.tableau[0]=vec![TableauCard{card:card(Hearts,Three),face_up:false}, up(Spades,Two),up(Clubs,Ace)];
-        g.board.tableau[1]=vec![up(Spades,Two)];
-        g.board.waste.push(card(Spades,Queen));
-        let original=g.clone();
-        for mv in [tr(src(0,0),Destination::Tableau(1)),tr(src(0,1),Destination::Tableau(1)),
-            tr(src(0,2),Destination::Tableau(1)), tr(src(0,2),Destination::Tableau(0)),
-            tr(src(0,10),Destination::Tableau(1)),tr(src(100,0),Destination::Tableau(1)),
-            tr(Source::Waste,Destination::Tableau(9)),tr(Source::Waste,Destination::Tableau(2)),
-            tr(src(0,2),Destination::Foundation(Hearts)),tr(Source::Waste,Destination::Foundation(Spades)),
-            tr(Source::Foundation(Spades),Destination::Tableau(0))] {
-            assert!(!g.can_apply(mv),"{mv:?}");
+        let mut g = blank();
+        g.board.tableau[0] = vec![
+            TableauCard {
+                card: card(Hearts, Three),
+                face_up: false,
+            },
+            up(Spades, Two),
+            up(Clubs, Ace),
+        ];
+        g.board.tableau[1] = vec![up(Spades, Two)];
+        g.board.waste.push(card(Spades, Queen));
+        let original = g.clone();
+        for mv in [
+            tr(src(0, 0), Destination::Tableau(1)),
+            tr(src(0, 1), Destination::Tableau(1)),
+            tr(src(0, 2), Destination::Tableau(1)),
+            tr(src(0, 2), Destination::Tableau(0)),
+            tr(src(0, 10), Destination::Tableau(1)),
+            tr(src(100, 0), Destination::Tableau(1)),
+            tr(Source::Waste, Destination::Tableau(9)),
+            tr(Source::Waste, Destination::Tableau(2)),
+            tr(src(0, 2), Destination::Foundation(Hearts)),
+            tr(Source::Waste, Destination::Foundation(Spades)),
+            tr(Source::Foundation(Spades), Destination::Tableau(0)),
+        ] {
+            assert!(!g.can_apply(mv), "{mv:?}");
             assert!(g.apply(mv).is_err());
-            assert_eq!(g,original);
+            assert_eq!(g, original);
         }
     }
 
     #[test]
     fn only_a_king_or_king_led_run_can_fill_an_empty_column() {
-        let mut g=blank();
-        g.board.tableau[0]=vec![up(Hearts,King),up(Spades,Queen)];
-        assert!(!g.can_apply(tr(src(0,1),Destination::Tableau(1))));
-        g.apply(tr(src(0,0),Destination::Tableau(1))).unwrap();
-        assert_eq!(g.column(1),[up(Hearts,King),up(Spades,Queen)]);
+        let mut g = blank();
+        g.board.tableau[0] = vec![up(Hearts, King), up(Spades, Queen)];
+        assert!(!g.can_apply(tr(src(0, 1), Destination::Tableau(1))));
+        g.apply(tr(src(0, 0), Destination::Tableau(1))).unwrap();
+        assert_eq!(g.column(1), [up(Hearts, King), up(Spades, Queen)]);
         assert!(g.column(0).is_empty());
     }
 
     #[test]
     fn foundations_take_one_card_in_order_and_allow_legal_return() {
-        let mut g=blank();
-        g.board.waste=vec![card(Hearts,Two),card(Hearts,Ace)];
-        g.board.tableau[0]=vec![up(Clubs,Three)];
-        let mv=tr(Source::Waste,Destination::Foundation(Hearts));
-        g.apply(mv).unwrap();g.apply(mv).unwrap();
-        g.apply(tr(Source::Foundation(Hearts),Destination::Tableau(0))).unwrap();
-        assert_eq!(g.foundation(Hearts),[card(Hearts,Ace)]);
-        assert_eq!(g.column(0),[up(Clubs,Three),up(Hearts,Two)]);
-        assert_eq!(g.apply(Move::Draw),Err(MoveError::Empty));
+        let mut g = blank();
+        g.board.waste = vec![card(Hearts, Two), card(Hearts, Ace)];
+        g.board.tableau[0] = vec![up(Clubs, Three)];
+        let mv = tr(Source::Waste, Destination::Foundation(Hearts));
+        g.apply(mv).unwrap();
+        g.apply(mv).unwrap();
+        g.apply(tr(Source::Foundation(Hearts), Destination::Tableau(0)))
+            .unwrap();
+        assert_eq!(g.foundation(Hearts), [card(Hearts, Ace)]);
+        assert_eq!(g.column(0), [up(Clubs, Three), up(Hearts, Two)]);
+        assert_eq!(g.apply(Move::Draw), Err(MoveError::Empty));
     }
 
     #[test]
     fn scripted_full_game_and_undo_reports_win_correctly() {
-        let mut g=blank();
+        let mut g = blank();
         // An artificial but complete stock arranged for a deterministic winning path.
         for suit in Suit::ALL.into_iter().rev() {
-            for rank in Rank::ALL.into_iter().rev(){g.board.stock.push(card(suit,rank));}
+            for rank in Rank::ALL.into_iter().rev() {
+                g.board.stock.push(card(suit, rank));
+            }
         }
-        let initial=g.clone();
+        let initial = g.clone();
         for suit in Suit::ALL {
             for rank in Rank::ALL {
                 assert!(!g.is_won());
                 g.apply(Move::Draw).unwrap();
-                assert_eq!(g.waste().last(),Some(&card(suit,rank)));
-                g.apply(tr(Source::Waste,Destination::Foundation(suit))).unwrap();
+                assert_eq!(g.waste().last(), Some(&card(suit, rank)));
+                g.apply(tr(Source::Waste, Destination::Foundation(suit)))
+                    .unwrap();
             }
         }
         assert!(g.is_won());
-        assert!(g.undo());assert!(!g.is_won());
-        while g.undo(){}
-        assert_eq!(g,initial);
+        assert!(g.undo());
+        assert!(!g.is_won());
+        while g.undo() {}
+        assert_eq!(g, initial);
     }
 }

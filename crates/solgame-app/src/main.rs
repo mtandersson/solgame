@@ -1366,7 +1366,12 @@ fn hint_rects(game: &RuleGame, board: &GenericBoard, hint: EngineAction) -> Vec<
         EngineAction::Move { from, count, to } => {
             let spots = board.card_rects(game, from);
             let at = spots.len().saturating_sub(usize::from(count));
-            spots[at..].iter().copied().chain(top(to)).collect()
+            let source = if spots.is_empty() {
+                board.slot(from).into_iter().collect()
+            } else {
+                spots[at..].to_vec()
+            };
+            source.into_iter().chain(top(to)).collect()
         }
         EngineAction::Draw | EngineAction::DealRow => stock().into_iter().collect(),
         EngineAction::Remove(z) => top(z).into_iter().collect(),
@@ -3119,9 +3124,7 @@ async fn main() {
                 if let Some(index) = [F2, F3, F4, M].into_iter().position(pressed) {
                     appearance_focus = index;
                     preview_choice(&mut look, index, false);
-                } else if (pressed(Left) || pressed(Right))
-                    && matches!(appearance_focus, 9 | 10 | 14)
-                {
+                } else if (pressed(Left) || pressed(Right)) && matches!(appearance_focus, 9 | 10 | 14) {
                     preview_choice(&mut look, appearance_focus, pressed(Left));
                 } else if pressed(Tab)
                     || pressed(Left)
@@ -3732,8 +3735,9 @@ async fn main() {
                 Some(Action::Restart)
             } else if pressed(N) {
                 Some(Action::New)
-            } else if pressed(H) {
+            } else if pressed(H) && confirm.is_none() {
                 active.show_hint();
+                keys = true;
                 None
             } else {
                 BTNS.iter()

@@ -420,6 +420,7 @@ impl GenericTable {
             return;
         }
         self.stop_finish();
+        self.hint = None;
         self.focus = spot;
         if self.role(spot.zone) == ZoneRole::Stock {
             self.draw();
@@ -484,9 +485,13 @@ mod tests {
         assert_eq!(t.game, before);
         assert_eq!(t.game.move_count(), 0);
         t.show_hint();
-        if assist::hints(&t.game).len() > 1 {
-            assert_ne!(t.hint(), Some(first));
+        let count = assist::hints(&t.game).len();
+        assert!(count > 1, "seed 5 opens with several hints");
+        assert_ne!(t.hint(), Some(first));
+        for _ in 2..=count {
+            t.show_hint();
         }
+        assert_eq!(t.hint(), Some(first), "cycling wraps around");
         t.cancel();
         assert!(t.hint().is_none());
         t.show_hint();

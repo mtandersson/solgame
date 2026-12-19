@@ -289,21 +289,23 @@ impl Game {
     pub fn undo(&mut self) -> bool {
         self.history.undo(&mut self.board)
     }
-    pub fn has_legal_move(&self) -> bool {
+    pub fn legal_actions(&self) -> impl Iterator<Item = Move> + '_ {
         let columns = 0..self.columns().len();
         let cells = 0..self.cells().len();
-        let mut sources = columns
+        let sources = columns
             .clone()
-            .flat_map(|i| (1..=self.columns()[i].len()).map(move |count| (Pile::Column(i), count)))
+            .flat_map(move |i| (1..=self.columns()[i].len()).map(move |n| (Pile::Column(i), n)))
             .chain(cells.clone().map(|i| (Pile::Cell(i), 1)));
-        sources.any(|(from, count)| {
-            (count == 1 && self.foundation_move(from).is_some())
-                || columns
-                    .clone()
-                    .map(Pile::Column)
-                    .chain(cells.clone().map(Pile::Cell))
-                    .any(|to| self.can_apply(Move { from, to, count }))
-        })
+        let targets = columns
+            .map(Pile::Column)
+            .chain(cells.map(Pile::Cell))
+            .chain(Suit::ALL.map(Pile::Foundation));
+        sources
+            .flat_map(move |(from, count)| targets.clone().map(move |to| Move { from, to, count }))
+            .filter(move |&m| self.can_apply(m))
+    }
+    pub fn has_legal_move(&self) -> bool {
+        self.legal_actions().next().is_some()
     }
     pub fn is_stuck(&self) -> bool {
         !self.is_won() && !self.has_legal_move()

@@ -15,7 +15,7 @@
 //! cumulative bankrolls, storage, and display are the caller's responsibility.
 
 use crate::engine::{
-    klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3},
+    klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3, VEGAS_DRAW1, VEGAS_DRAW3},
     Event, GameSpec, ZoneId, ZoneRole,
 };
 use std::time::Duration;
@@ -28,12 +28,14 @@ pub enum Mode {
     Vegas,
 }
 
-/// Scoring capabilities are keyed to the exact registered game profiles,
-/// independently of their move rules.
+/// Scoring capabilities are keyed to an exact game profile so Vegas
+/// points cannot be attached to a classic deal with unlimited recycles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Profile {
     KlondikeDrawOne,
     KlondikeDrawThree,
+    VegasDrawOne,
+    VegasDrawThree,
 }
 
 impl Profile {
@@ -45,12 +47,17 @@ impl Profile {
         match id {
             KLONDIKE_DRAW1 => Some(Self::KlondikeDrawOne),
             KLONDIKE_DRAW3 => Some(Self::KlondikeDrawThree),
+            VEGAS_DRAW1 => Some(Self::VegasDrawOne),
+            VEGAS_DRAW3 => Some(Self::VegasDrawThree),
             _ => None,
         }
     }
 
     pub const fn modes(self) -> &'static [Mode] {
-        &[Mode::None, Mode::Standard, Mode::Vegas]
+        match self {
+            Self::KlondikeDrawOne | Self::KlondikeDrawThree => &[Mode::None, Mode::Standard],
+            Self::VegasDrawOne | Self::VegasDrawThree => &[Mode::Vegas],
+        }
     }
 }
 
@@ -66,6 +73,9 @@ impl Score {
     /// Returns no score when disabled or the game has no scoring profile.
     pub fn start(spec: &GameSpec, mode: Mode) -> Option<Self> {
         let profile = Profile::from_spec(spec)?;
+        if !profile.modes().contains(&mode) {
+            return None;
+        }
         let subtotal = match mode {
             Mode::None => return None,
             Mode::Standard => 0,
@@ -120,7 +130,7 @@ impl Score {
                     match self.profile {
                         Profile::KlondikeDrawOne => -100,
                         Profile::KlondikeDrawThree if self.recycles >= 3 => -20,
-                        Profile::KlondikeDrawThree => 0,
+                        _ => 0,
                     }
                 }
                 (Mode::Vegas, Event::CardsMoved { from, to, count }) => {
@@ -142,7 +152,11 @@ impl Score {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::{golf::golf, klondike::klondike};
+    use crate::engine::{
+        golf::golf,
+        klondike::{klondike, vegas},
+    };
+    use crate::DrawProfile;
 
     #[test]
     fn draw_three_charges_only_the_third_and_later_recycles() {
@@ -170,13 +184,17 @@ mod tests {
         let spec = klondike(1);
         let draw = spec.zones_of(ZoneRole::Tableau)[0];
         let foundation = spec.zones_of(ZoneRole::Foundation)[0];
-        let mut vegas = Score::start(&spec, Mode::Vegas).unwrap();
+        let vegas_rules = vegas(DrawProfile::One);
+        assert!(Score::start(&spec, Mode::Vegas).is_none());
+        assert!(Score::start(&vegas_rules, Mode::Standard).is_none());
+        let mut vegas = Score::start(&vegas_rules, Mode::Vegas).unwrap();
+        assert!(vegas.after(&spec, &[]).is_none());
         let mut standard = Score::start(&spec, Mode::Standard).unwrap();
         let mut points = Vec::new();
         for (from, to) in [(draw, foundation), (foundation, draw), (draw, foundation)] {
             let ev = [Event::CardsMoved { from, to, count: 1 }];
             standard = standard.after(&spec, &ev).unwrap();
-            vegas = vegas.after(&spec, &ev).unwrap();
+            vegas = vegas.after(&vegas_rules, &ev).unwrap();
             points.push((standard.points(Duration::ZERO), vegas.points(Duration::MAX)));
         }
         assert_eq!(points, [(10, -47), (0, -52), (10, -47)]);

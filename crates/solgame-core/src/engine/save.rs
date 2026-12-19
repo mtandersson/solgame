@@ -250,7 +250,11 @@ impl SaveGame {
     }
 
     fn check_scoring(id: &str, standard_score: bool) -> Result<(), SaveError> {
-        if standard_score && crate::scoring::Profile::for_game_id(id).is_none() {
+        use crate::scoring::{Mode, Profile};
+        if standard_score
+            && !Profile::for_game_id(id)
+                .is_some_and(|profile| profile.modes().contains(&Mode::Standard))
+        {
             return Err(SaveError::Malformed(
                 "scoring is not supported for this game",
             ));
@@ -272,15 +276,22 @@ impl SaveGame {
         mut observe: impl FnMut(&RuleGame, &[Event]),
     ) -> Result<RuleGame, SaveError> {
         Self::check_scoring(self.deal.game.as_str(), self.standard_score)?;
-        let entry = registry::lookup(&self.deal.game)
-            .ok_or_else(|| SaveError::UnknownGame(self.deal.game.clone()))?;
-        let expected = entry.spec().deal_id(self.deal.seed);
-        if expected != self.deal {
+        use super::klondike::{vegas, VEGAS_DRAW1, VEGAS_DRAW3};
+        use crate::DrawProfile;
+
+        // Vegas is a dedicated profile, not a catalog variant yet. Its mode
+        // is implied by the stable rule ID, never by the Standard score tag.
+        let mut game = match self.deal.game.as_str() {
+            VEGAS_DRAW1 => RuleGame::new(vegas(DrawProfile::One), self.deal.seed),
+            VEGAS_DRAW3 => RuleGame::new(vegas(DrawProfile::Three), self.deal.seed),
+            _ => registry::lookup(&self.deal.game)
+                .ok_or_else(|| SaveError::UnknownGame(self.deal.game.clone()))?
+                .start(self.deal.seed),
+        }
+        .map_err(|_| SaveError::UnknownGame(self.deal.game.clone()))?;
+        if game.deal_id() != self.deal {
             return Err(SaveError::RevisionMismatch(self.deal.game.clone()));
         }
-        let mut game = entry
-            .start(self.deal.seed)
-            .map_err(|_| SaveError::UnknownGame(self.deal.game.clone()))?;
         for (i, &action) in self.actions.iter().enumerate() {
             let events = game
                 .apply(action)

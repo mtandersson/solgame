@@ -379,3 +379,44 @@ fn bounded_bakers_solver_finds_and_replays_a_pinned_seed_without_promising_every
     assert_eq!(native, initial);
     assert_eq!(generic, start);
 }
+
+#[test]
+fn quick_and_safe_foundation_advice_match_legacy() {
+    use solgame_core::engine::assist::{foundation_action, safe_foundation_action};
+    let (mut seen_safe, mut seen_quick) = (0, 0);
+    for seed in [1u64, 2, 3] {
+        let mut legacy = Game::new(seed);
+        let mut g = RuleGame::new(freecell(), seed).unwrap();
+        let mut rng = Lcg(seed);
+        for _ in 0..250 {
+            let safe = legacy.safe_foundation_move().map(|m| to_action(&g, m));
+            assert_eq!(safe_foundation_action(&g), safe);
+            seen_safe += safe.is_some() as usize;
+            let piles = (0..4).map(Pile::Cell).chain((0..8).map(Pile::Column));
+            for from in piles {
+                let want = legacy.foundation_move(from).map(|m| to_action(&g, m));
+                assert_eq!(foundation_action(&g, zone(&g, from)), want, "{from:?}");
+                seen_quick += want.is_some() as usize;
+            }
+            let legal: Vec<_> = candidates(&legacy)
+                .into_iter()
+                .filter(|m| legacy.can_apply(*m))
+                .collect();
+            if legal.is_empty() {
+                break;
+            }
+            let home: Vec<_> = legal
+                .iter()
+                .filter(|m| matches!(m.to, Pile::Foundation(_)))
+                .collect();
+            let mv = if !home.is_empty() && rng.below(3) > 0 {
+                *home[rng.below(home.len())]
+            } else {
+                legal[rng.below(legal.len())]
+            };
+            g.apply(to_action(&g, mv)).unwrap();
+            legacy.apply(mv).unwrap();
+        }
+    }
+    assert!(seen_safe > 0 && seen_quick > 0);
+}

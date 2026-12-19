@@ -115,6 +115,7 @@ solgame-tools     CLI: validate specs, run solver/random-playout smoke tests, pr
 - FreeCell is ported too (`engine::freecell::freecell()`, adds cell capacity, `MaxRun::FreeCells`, `DealStep::RoundRobin`), verified by random-playout equivalence tests.
 - Spider (1 and 2 suits) is ported (`engine::spider::spider(two_suit)`; adds `Action::DealRow`, `CollectRule`, `DealStep::Heights`, custom `run_suits`), verified the same way.
 - Pyramid is ported (`engine::pyramid::pyramid()`; adds `Action::Remove`/`Pair`, `PairRule`, zone `blocked_by` exposure, `WinRule::ZonesEmpty`). All four legacy engines now have generic equivalents; a finished game accepts no further actions (`IllegalMove::GameOver`).
+- `engine::assist` provides `foundation_action`, `safe_foundation_action` and `finish_plan` over any spec, matching the legacy advice (Klondike seed-5 replay, FreeCell playouts).
 - The generic save format lives in `engine::save` (`SaveGame`: `DealId` plus ordered `Action`s, length-prefixed, CRC-checked, schema version separate from rule revisions; replay refuses unknown games and changed revisions). The app still writes `SOLGAME-RESUME-2`; migrating `resume.rs` and `history.rs` to it is next, then the unified renderer driven by `View`.
 
 ## Order of work

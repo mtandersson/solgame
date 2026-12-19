@@ -4,22 +4,16 @@
 use solgame_core::{
     engine::{
         self, registry,
-        spider::{SPIDERETTE, SPIDER_4SUIT},
+        spider::{SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
         Game as _, IllegalMove, RuleGame, ZoneId, ZoneRole,
     },
-    spider::{self, Action, MoveError, TableauCard},
+    spider::{Action, MoveError, TableauCard},
 };
 
 pub use solgame_core::engine::spider::SpiderProfile;
 
 #[derive(Debug, Clone)]
-pub struct SpiderGame(Backend);
-
-#[derive(Debug, Clone)]
-enum Backend {
-    Native(Box<spider::Game>),
-    Generic(Box<GenericSpider>),
-}
+pub struct SpiderGame(Box<GenericSpider>);
 
 #[derive(Debug, Clone)]
 struct GenericSpider {
@@ -117,50 +111,29 @@ impl SpiderGame {
     }
 
     pub fn with_profile(seed: u64, profile: SpiderProfile) -> Self {
-        Self(match profile {
-            SpiderProfile::OneSuit => Backend::Native(Box::new(spider::Game::new(seed))),
-            SpiderProfile::TwoSuit => Backend::Native(Box::new(spider::Game::with_profile(
-                seed,
-                spider::Profile::TwoSuit,
-            ))),
-            SpiderProfile::FourSuit => {
-                Backend::Generic(Box::new(GenericSpider::new(seed, profile, SPIDER_4SUIT)))
-            }
-            SpiderProfile::Spiderette => {
-                Backend::Generic(Box::new(GenericSpider::new(seed, profile, SPIDERETTE)))
-            }
-        })
+        let id = match profile {
+            SpiderProfile::OneSuit => SPIDER_1SUIT,
+            SpiderProfile::TwoSuit => SPIDER_2SUIT,
+            SpiderProfile::FourSuit => SPIDER_4SUIT,
+            SpiderProfile::Spiderette => SPIDERETTE,
+        };
+        Self(Box::new(GenericSpider::new(seed, profile, id)))
     }
 
     pub fn profile(&self) -> SpiderProfile {
-        match &self.0 {
-            Backend::Native(game) => match game.profile() {
-                spider::Profile::OneSuit => SpiderProfile::OneSuit,
-                spider::Profile::TwoSuit => SpiderProfile::TwoSuit,
-            },
-            Backend::Generic(game) => game.profile,
-        }
+        self.0.profile
     }
 
     pub fn seed(&self) -> u64 {
-        match &self.0 {
-            Backend::Native(game) => game.seed(),
-            Backend::Generic(four) => four.game.seed(),
-        }
+        self.0.game.seed()
     }
 
     pub fn columns(&self) -> &[Vec<TableauCard>] {
-        match &self.0 {
-            Backend::Native(game) => game.columns(),
-            Backend::Generic(four) => &four.columns,
-        }
+        &self.0.columns
     }
 
     pub fn stock_len(&self) -> usize {
-        match &self.0 {
-            Backend::Native(game) => game.stock_len(),
-            Backend::Generic(four) => four.game.zone(four.stock).len(),
-        }
+        self.0.game.zone(self.0.stock).len()
     }
 
     pub fn stock_rows(&self) -> usize {
@@ -168,96 +141,60 @@ impl SpiderGame {
     }
 
     pub fn required_runs(&self) -> usize {
-        match &self.0 {
-            Backend::Native(_) => 8,
-            Backend::Generic(game) => game.foundations.len(),
-        }
+        self.0.foundations.len()
     }
 
     pub fn completed_runs(&self) -> u8 {
-        match &self.0 {
-            Backend::Native(game) => game.completed_runs(),
-            Backend::Generic(four) => four
-                .foundations
-                .iter()
-                .filter(|&&id| !four.game.zone(id).is_empty())
-                .count() as u8,
-        }
+        self.0
+            .foundations
+            .iter()
+            .filter(|&&id| !self.0.game.zone(id).is_empty())
+            .count() as u8
     }
 
     pub fn is_won(&self) -> bool {
-        match &self.0 {
-            Backend::Native(game) => game.is_won(),
-            Backend::Generic(four) => four.game.is_won(),
-        }
+        self.0.game.is_won()
     }
 
     pub fn apply(&mut self, action: Action) -> Result<(), MoveError> {
-        match &mut self.0 {
-            Backend::Native(game) => game.apply(action),
-            Backend::Generic(four) => four.apply(action),
-        }
+        self.0.apply(action)
     }
 
     pub fn undo(&mut self) -> bool {
-        match &mut self.0 {
-            Backend::Native(game) => game.undo(),
-            Backend::Generic(four) => {
-                let undone = four.game.undo();
-                if undone {
-                    four.refresh();
-                }
-                undone
-            }
+        let undone = self.0.game.undo();
+        if undone {
+            self.0.refresh();
         }
+        undone
     }
     pub fn redo(&mut self) -> bool {
-        match &mut self.0 {
-            Backend::Native(game) => game.redo(),
-            Backend::Generic(four) => {
-                let redone = four.game.redo();
-                if redone {
-                    four.refresh();
-                }
-                redone
-            }
+        let redone = self.0.game.redo();
+        if redone {
+            self.0.refresh();
         }
+        redone
     }
     pub fn can_transfer(&self, from: usize, index: usize, to: usize) -> bool {
         let action = Action::Move { from, index, to };
-        match &self.0 {
-            Backend::Native(g) => g.validate(action).is_ok(),
-            Backend::Generic(g) => g.to_generic(action).is_ok_and(|a| g.game.can_apply(a)),
-        }
+        self.0
+            .to_generic(action)
+            .is_ok_and(|a| self.0.game.can_apply(a))
     }
     pub fn is_stuck(&self) -> bool {
-        match &self.0 {
-            Backend::Native(game) => game.is_stuck(),
-            Backend::Generic(four) => four.game.is_stuck(),
-        }
+        self.0.game.is_stuck()
     }
     pub fn can_redo(&self) -> bool {
-        match &self.0 {
-            Backend::Native(game) => game.can_redo(),
-            Backend::Generic(four) => four.game.can_redo(),
-        }
+        self.0.game.can_redo()
     }
 
-    /// The generic drag-shape check, independent of the target column.
-    /// Existing Native variants keep their established UI helper.
+    /// The drag-shape check, independent of the target column.
     pub fn generic_can_lift(&self, column: usize, index: usize) -> Option<bool> {
-        match &self.0 {
-            Backend::Native(_) => None,
-            Backend::Generic(four) => Some(four.can_lift(column, index)),
-        }
+        Some(self.0.can_lift(column, index))
     }
 
     #[cfg(test)]
     fn generic(&self) -> Option<&RuleGame> {
-        match &self.0 {
-            Backend::Native(_) => None,
-            Backend::Generic(four) => Some(&four.game),
-        }
+        Some(&self.0.game)
     }
 }
 

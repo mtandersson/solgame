@@ -10,6 +10,7 @@ mod freecell_table;
 mod golf_table;
 mod held;
 mod history_replay;
+mod pile_help;
 mod recent_games;
 mod shortcut_help;
 mod spider_table;
@@ -708,6 +709,20 @@ fn render_free(
         table.message
     });
     chrome::status(&format!("{title} · Deal #{}", table.game.seed()));
+    let board = pile_help::Board::FreeCell(&table.game);
+    if board.supported() {
+        chrome::note_shown(chrome::Tool::PileHelp);
+        if confirm.is_none() && !switching && !motion.active() {
+            pile_help::show(
+                board,
+                pile_help::Context {
+                    hover: free_hit(table, pointer()).map(|spot| spot.0),
+                    keyboard_focus: keys.then_some(table.focus.0),
+                },
+            );
+        }
+    }
+
     held::draw(look);
 }
 fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Action>) -> bool {
@@ -1128,6 +1143,26 @@ fn render(
     };
     chrome::message(msg);
     chrome::status(&format!("{title} · Deal #{}", table.game.seed()));
+    let board = pile_help::Board::Klondike(&table.game);
+    if board.supported() {
+        chrome::note_shown(chrome::Tool::PileHelp);
+        if confirm.is_none() && !motion.active() && !victory.active() {
+            let zone = |spot| match spot {
+                Spot::Stock => Zone::Stock,
+                Spot::Waste => Zone::Waste,
+                Spot::Base(suit) => Zone::Foundation(suit),
+                Spot::Column(column, _) => Zone::Column(column),
+            };
+            pile_help::show(
+                board,
+                pile_help::Context {
+                    hover: hit(table, pointer()).map(zone),
+                    keyboard_focus: keys.then(|| zone(table.focus)),
+                },
+            );
+        }
+    }
+
     held::draw(look);
 }
 fn native_redeal<T>(
@@ -2347,6 +2382,20 @@ async fn main() {
         let menu = chrome::menu_input(mouse, raw_press);
         let left_pressed = left_pressed && !menu.consumed;
         let (mouse, left_pressed) = match menu.tool {
+            Some(chrome::Tool::PileHelp) => {
+                if panel.is_none()
+                    && catalog.is_none()
+                    && recent.is_none()
+                    && pending_checkpoint.is_none()
+                    && confirm.is_none()
+                    && !switching
+                    && !deal_motion.active()
+                    && !victory.active()
+                {
+                    pile_help::toggle();
+                }
+                (mouse, false)
+            }
             Some(tool) => (tool.rect().center(), true),
             None => (mouse, left_pressed),
         };
@@ -2357,6 +2406,21 @@ async fn main() {
             last_click = (!double_click).then(|| (get_time(), mouse));
         }
         let keys_pressed = get_keys_pressed();
+        pile_help::observe_input(
+            vec2(mx, my),
+            [
+                KeyCode::Tab,
+                KeyCode::Left,
+                KeyCode::Right,
+                KeyCode::Up,
+                KeyCode::Down,
+                KeyCode::Enter,
+                KeyCode::Space,
+            ]
+            .iter()
+            .any(|key| keys_pressed.contains(key)),
+        );
+
         let right_pressed = is_mouse_button_pressed(MouseButton::Right);
         let right_input = right_pressed || is_mouse_button_released(MouseButton::Right);
         let middle_or_wheel = is_mouse_button_pressed(MouseButton::Middle)

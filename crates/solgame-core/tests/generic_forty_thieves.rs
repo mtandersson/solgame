@@ -195,7 +195,7 @@ fn silk_road_opening_and_replay() {
     assert_full_deck(&game);
 }
 
-fn check_refill(id: &str) {
+fn check_refill(id: &str, source: ZoneRole) {
     let mut game = registry::lookup_str(id).unwrap().start(33).unwrap();
     game.apply(Action::Draw).unwrap();
     let before = game.clone();
@@ -206,11 +206,19 @@ fn check_refill(id: &str) {
         .find(|&col| game.zone(col).len() == 1)
         .unwrap();
     let to = game.spec().first_of(ZoneRole::Cell).unwrap();
-    let waste = game.spec().first_of(ZoneRole::Waste).unwrap();
-    let top = *game.zone(waste).last().unwrap();
+    let supply = game.spec().first_of(source).unwrap();
+    let mut top = *game.zone(supply).last().unwrap();
+    top.face_up = true;
     let action = Action::Move { from, to, count: 1 };
     game.apply(action).unwrap();
     assert_eq!(game.zone(from), &[top]);
+    assert_eq!(
+        game.zone(supply),
+        &before.zone(supply)[..before.zone(supply).len() - 1]
+    );
+    if source == ZoneRole::Stock {
+        assert!(game.zone(supply).iter().all(|card| !card.face_up));
+    }
     assert!(game.undo());
     assert_eq!(game.view(), before.view());
     assert!(game.redo());
@@ -659,7 +667,7 @@ fn autumn_loop_opening_and_replay() {
 
 #[test]
 fn spring_well_opening_and_replay() {
-    check_refill("spring-well");
+    check_refill("spring-well", ZoneRole::Waste);
     check_cells("spring-well", 2);
     check_table(
         "spring-well",
@@ -673,7 +681,7 @@ fn spring_well_opening_and_replay() {
 
 #[test]
 fn royal_fountain_opening_and_replay() {
-    check_refill("royal-fountain");
+    check_refill("royal-fountain", ZoneRole::Waste);
     check_cells("royal-fountain", 3);
     check_table(
         "royal-fountain",
@@ -687,7 +695,7 @@ fn royal_fountain_opening_and_replay() {
 
 #[test]
 fn archipelago_opening_and_replay() {
-    check_refill("archipelago");
+    check_refill("archipelago", ZoneRole::Waste);
     check_cells("archipelago", 4);
     check_table(
         "archipelago",
@@ -701,7 +709,7 @@ fn archipelago_opening_and_replay() {
 
 #[test]
 fn echo_chamber_opening_and_replay() {
-    check_refill("echo-chamber");
+    check_refill("echo-chamber", ZoneRole::Waste);
     check_cells("echo-chamber", 1);
     check_table(
         "echo-chamber",
@@ -715,7 +723,7 @@ fn echo_chamber_opening_and_replay() {
 
 #[test]
 fn garden_maze_opening_and_replay() {
-    check_refill("garden-maze");
+    check_refill("garden-maze", ZoneRole::Waste);
     check_cells("garden-maze", 2);
     check_table(
         "garden-maze",
@@ -724,5 +732,19 @@ fn garden_maze_opening_and_replay() {
         3,
         1,
         |a, b| a.rank.value().abs_diff(b.rank.value()) == 1,
+    );
+}
+
+#[test]
+fn hidden_brook_opening_and_replay() {
+    check_refill("hidden-brook", ZoneRole::Stock);
+    check_cells("hidden-brook", 2);
+    check_table(
+        "hidden-brook",
+        [1, 2, 3, 4, 4, 3, 4, 3, 2, 1],
+        1,
+        1,
+        1,
+        |a, b| a.rank.value() + 1 == b.rank.value() && a.suit == b.suit,
     );
 }

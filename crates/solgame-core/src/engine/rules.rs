@@ -413,7 +413,10 @@ impl RuleGame {
             card.face_up = true;
             self.state.zones[to.index()].push(card);
             events.push(Event::CardsMoved { from, to, count: 1 });
-            self.flip_top(from, events);
+            // Refilling reveals the dealt card, never the next draw.
+            if rule.from != ZoneRole::Stock {
+                self.flip_top(from, events);
+            }
         }
     }
 

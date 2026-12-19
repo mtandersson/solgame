@@ -1,10 +1,11 @@
 use macroquad::prelude::{KeyCode, Vec2};
 use solgame_app::board::{BoardLayout, Zone};
+pub use solgame_app::golf_game::GolfGame as Game;
 use solgame_app::history::{AttemptId, Win};
 use solgame_app::resume::{
     Action as SavedAction, Checkpoint, HistoryProfile, Profile as SavedProfile, Timeline,
 };
-use solgame_core::golf::{Action, Game, MoveError, Outcome, Profile, COLUMNS};
+use solgame_core::golf::{Action, MoveError, Outcome, Profile, COLUMNS};
 use std::io;
 
 pub const LAYOUT: BoardLayout = BoardLayout::KLONDIKE;
@@ -59,7 +60,18 @@ impl GolfTable {
             .observe_win(self.game.outcome() == Outcome::Won)
     }
 
-    pub fn from_checkpoint(timeline: Checkpoint, game: Game) -> io::Result<Self> {
+    pub fn from_checkpoint(
+        timeline: Checkpoint,
+        legacy: solgame_core::golf::Game,
+    ) -> io::Result<Self> {
+        let mut game = Game::new(legacy.seed(), legacy.profile());
+        for action in &timeline.actions {
+            let SavedAction::Golf(action) = *action else {
+                return Err(io::Error::other("Illegal resume action"));
+            };
+            game.apply(action)
+                .map_err(|_| io::Error::other("Illegal resume action"))?;
+        }
         if timeline.profile != SavedProfile::GolfNonWrapping
             || timeline.seed != game.seed()
             || timeline.shuffle_version != Game::SHUFFLE_VERSION

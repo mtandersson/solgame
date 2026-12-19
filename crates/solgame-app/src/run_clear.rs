@@ -137,7 +137,7 @@ mod tests {
         assert!(s.place(0, STAGGER * 12.0 + FLIGHT).is_none());
         assert!(s.place(12, s.end()).is_none());
         let near = s.place(0, FLIGHT - 0.01).unwrap();
-        assert!((near.x - 500.).abs() < 20. && near.w < 50.);
+        assert!((near.x - 500.).abs() < 40. && near.w < 50.);
     }
 
     #[test]

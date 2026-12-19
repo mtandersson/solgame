@@ -1,0 +1,262 @@
+{
+  "artist": "KereneL",
+  "license": "CC0-1.0",
+  "original": "https://kerenel.itch.io/pixelart-cards",
+  "redistributor_attribution": "https://github.com/UQcsse3200/2026-studio-2/wiki/Blackjack#card-art-attribution",
+  "redistributor_revision": "2d8dd4d0a24e99d8baf1c66602f969b797fdf23d",
+  "redistributor_path": "source/core/assets/images/minigames/blackjack",
+  "width": 56,
+  "height": 80,
+  "faces": {
+    "ace_clubs.png": {
+      "sha256": "e9f45a2afa4e51e1c963d21f6ec5e76c70421e3c8fd8691d44dec974f3d128b8",
+      "blob": "f67a13b80218369ef2ea9a2a1b631b67b127e7f6"
+    },
+    "2_clubs.png": {
+      "sha256": "229e08f52d48b0f2cc2e749c3352e75a5a1c63c17ea72e9f17db5d7bc7a6427c",
+      "blob": "c31d85ab91d208624a5b253d008d3d8c03061a46"
+    },
+    "3_clubs.png": {
+      "sha256": "d89aec0de29e6b68980c556404501b5eb60421e7bce007519d19c49b4f242989",
+      "blob": "6d4b06283c0d0b1a531af0827dbcd515c19c562b"
+    },
+    "4_clubs.png": {
+      "sha256": "7385f42957a8ccc112e13b1926b39efa64b347f76c847fcb006d1da805fbd2f1",
+      "blob": "edc982471ef75b66023d34b102e3bc7612d7b1bb"
+    },
+    "5_clubs.png": {
+      "sha256": "de84dfb0d809fcde43fb1bc1954d571a187afb156525a4e5bf894bed8a6a495b",
+      "blob": "09706bef5e0d69bd17d571727abe375e10106f2c"
+    },
+    "6_clubs.png": {
+      "sha256": "1f912947dd05ef9a78ecf4f989f0bff7af5972e2390275f4a22db7753fcee792",
+      "blob": "651eaafd7795cae308dbb510eebe12d069e64c74"
+    },
+    "7_clubs.png": {
+      "sha256": "8c1d532833a208054a0af857424f640baf144ce8b8cc051f1f46e72155e7d983",
+      "blob": "2ece47017e2abb9d6257d1bf062e0396fb0ba27b"
+    },
+    "8_clubs.png": {
+      "sha256": "959297432fa45bac8b06ce4fc7b9e7d9a39a908dd94206a7ba7ed619996f561b",
+      "blob": "ec32a9bed5daab4290067701385d17891d02fb03"
+    },
+    "9_clubs.png": {
+      "sha256": "9cbb92c051f6cc5cc0c42dd4fc47ea430922f6d458f3e3750b32f1fc573d7e93",
+      "blob": "62ac2c8f8890c680ee30dba1ef8a4a79b3be9ecc"
+    },
+    "10_clubs.png": {
+      "sha256": "11d49e4ee46e459916234d850a9bc2ac9e307ed103caab418acb1345dea39e81",
+      "blob": "a5d64ea2f0b721d4bef1202fc5d1fb71452b6c83"
+    },
+    "jack_clubs.png": {
+      "sha256": "e758efe0b9a92676273e338d5b028862e6b6125db7e5bf91e11d257e50a09620",
+      "blob": "9c1bb824a13ed9143a8daa09be987c1f134f86f7"
+    },
+    "queen_clubs.png": {
+      "sha256": "851c9aef3a3e92f11004918483ff7e76697ee8a650cbff2a0e9868387ee243a9",
+      "blob": "b1c8c88d5ef787bd6bb1946f88b8192d92f624fb"
+    },
+    "king_clubs.png": {
+      "sha256": "00a5f6f0dc3547a27f0397c64c98854dfd2174cbbcf8598967c3df94a4b8dda5",
+      "blob": "51974279ca4e4cd2864ba1ce21d7cbb716231683"
+    },
+    "ace_diamonds.png": {
+      "sha256": "3583055e6d10571388386fd539d6be3d0058d0877c5fac453c2e20b08d1199ce",
+      "blob": "5504b64b3b7dd4c3bede9c044f35af05feca4981"
+    },
+    "2_diamonds.png": {
+      "sha256": "155654ab7e23d954f861a73d1b06104af1ca24b8930632a6228fdc13e000ea6d",
+      "blob": "a0d1d853a52d253732307fc60f36ea58c0e70232"
+    },
+    "3_diamonds.png": {
+      "sha256": "6e99197875c8214f7ffbdfabbe5abf43652db6d002485e1eec8132c1b798d567",
+      "blob": "55a6d8e4b925d02d6bb1d9de9aec5b40d9b155b4"
+    },
+    "4_diamonds.png": {
+      "sha256": "13fb21d084bcbcfb6f038e6914759cfce71dff7f3ca8637b17747a15f5da098b",
+      "blob": "9c33cbab7f741be20212d640b5296bbeaf4a4cc9"
+    },
+    "5_diamonds.png": {
+      "sha256": "db6c8f596d89ec30812799aec0172eac32be945b3aa7099362c443853be2feb6",
+      "blob": "c5840aa1ce9504048dfa61d89ec330b2b66ab640"
+    },
+    "6_diamonds.png": {
+      "sha256": "3001f0d3ee902654439899dc85130c222c3682fd75198d39de0b6fb9813c7e2a",
+      "blob": "ca04d6c3000d8e9695752391f81d2e4438d93d10"
+    },
+    "7_diamonds.png": {
+      "sha256": "2af8490ef07b0e49553cba1707352dc952e1e9b24c22be9ce97fd5134b6d1888",
+      "blob": "3de8a9e71837f8f0689d7ff3ec27e5679b2d0aad"
+    },
+    "8_diamonds.png": {
+      "sha256": "8bf5c3c0f51926d95af07486e9c0b9843e2d2fb780242f2c0c0a7bf656152cb2",
+      "blob": "146bb81f1f6a68b9b8ce97fef5928d5eb552decb"
+    },
+    "9_diamonds.png": {
+      "sha256": "776470cf97a6c7f4e283c09174139e125c2e3f9cfbaa6bc123fd24802b363481",
+      "blob": "1e14ba85331762a0dccd2f1d3b6f6805691fb469"
+    },
+    "10_diamonds.png": {
+      "sha256": "644d4f35a52eb3f942dd5a82874b836d9eacd9765521d7a78244f1808a728f46",
+      "blob": "f22eb691264e6bcddedd96d7639befef4886e617"
+    },
+    "jack_diamonds.png": {
+      "sha256": "c57abd3c5a99745aa35e768e0620013ebcc762fb636ea14cdf8a27a771359152",
+      "blob": "c7c916850234ca98b0f94e51dc8284bf19af3502"
+    },
+    "queen_diamonds.png": {
+      "sha256": "1a3fcacadd825cb1993c4726221c66759ba49c8ffd846850f83dbb1756200714",
+      "blob": "c28d031551d9dad88b427b25d3a9552ce72a34ec"
+    },
+    "king_diamonds.png": {
+      "sha256": "3405787b20478c221b680538cff79d569ede3ace2c51edc6c65191b59b5d72bf",
+      "blob": "e3ba086fc89360a4276537f3d9c3b42e6b035454"
+    },
+    "ace_hearts.png": {
+      "sha256": "0f8dabbada581e0d5468d89945b45559b3dab9c5126ce2c27c7a609a1dc67619",
+      "blob": "0b92a5820835323f2e123fb711eb152be0e1ccf6"
+    },
+    "2_hearts.png": {
+      "sha256": "e2e618e0f2dedaf2d7901d43c99b7afd571cce5b3e6d433d4e7686ba15312a75",
+      "blob": "44a4b18174cf204b75d0ed1129882db531dae598"
+    },
+    "3_hearts.png": {
+      "sha256": "3b0b62c6da3dd6de8344598d5927fb6843cbb80dc6de66c7eb58ff2c46acc09a",
+      "blob": "b60004dacb12f9d4154ab5cea131529b61e3ad21"
+    },
+    "4_hearts.png": {
+      "sha256": "7844ec1f233a4f6e2cb400c86203b7939aad73d9370fba33b24d665f186c9f0a",
+      "blob": "99a507e60de416e8262dbac5416c0ef63fde3713"
+    },
+    "5_hearts.png": {
+      "sha256": "7b9fdcd07dc699c185f560dd0d53bd877a178ee6401896077091fa4a3cc6ae1b",
+      "blob": "eed3b689a281253611c4c01b2e8c0f100956c367"
+    },
+    "6_hearts.png": {
+      "sha256": "4c6ada84e2d16393dd4f156c143c47bc810dad758f688eea55cc19fd29bb480f",
+      "blob": "5d38f5fcabf8651c88126bc043e1f745a7491f18"
+    },
+    "7_hearts.png": {
+      "sha256": "85dc002ce404a6e0d7cc4f873ed2c77d3c718b719f6b59c8fcac507b7144fc5c",
+      "blob": "b34a480d0075db82a5f329cdec77bec1b6179c8c"
+    },
+    "8_hearts.png": {
+      "sha256": "fe68d27de2f4b839703ee5835c50953131f86144e5fb93cbffdd3095c2ba2a26",
+      "blob": "cc6ffe30f736664842ca5512cf09159dd4479b80"
+    },
+    "9_hearts.png": {
+      "sha256": "3e52fcbf963a9443290d8bffd2b3aa650a201c859b6d92dc02460cc046200cf6",
+      "blob": "4514216e57cbb346b1629673ce34d355ba30b425"
+    },
+    "10_hearts.png": {
+      "sha256": "6c8e30853aae6af8fac630bdd4841c4037b8396b2ad6ba7c129840b241ff6751",
+      "blob": "d4605e839897a9927d6d0f30b9a44aa1170e1373"
+    },
+    "jack_hearts.png": {
+      "sha256": "38c38d5c5c63781f7e7d5416caa091e33363925de98faa41869769e1ed56d50b",
+      "blob": "efcba9e38344292fcbc6457a79d923d7e5fa1023"
+    },
+    "queen_hearts.png": {
+      "sha256": "448489704d0a10109aa7930d1311d5235cec65621056b35ec695bfcc68ec3f0b",
+      "blob": "ffe962ebcbe71f8ea12d27e997a2e2ce9730be0d"
+    },
+    "king_hearts.png": {
+      "sha256": "aaa1569cd6fbad0dc90e21df2b454c9170c6de7a51e35dd3998fb4360fdf2d9c",
+      "blob": "4e6d669f6f6fd145edd27873cb56888c26fc9791"
+    },
+    "ace_spades.png": {
+      "sha256": "a7c850534616a2af4a05e12d7e6c8ad3d410adce08e19022c5cf97e93c917cda",
+      "blob": "4dc7de4a6c085aeeeb8e34525f2e9f4abd1d8d11"
+    },
+    "2_spades.png": {
+      "sha256": "f60d7392dc7182453f5a1e9504bea5bdf95bee3bf971096337dbc5b2c03bb10e",
+      "blob": "9e4b8b07b37e4ffa2359ae43c09c8861b7cd5617"
+    },
+    "3_spades.png": {
+      "sha256": "2fca866b375b056593b32dd5835cad3d93202430ddb38ee92bad9e2076848546",
+      "blob": "dc721b2280c438ede71dcbab1c30dd70f4ffcc7b"
+    },
+    "4_spades.png": {
+      "sha256": "b59bbd1fd8cd8747cc604e5d4a67a0952353105a34405f1e1e4accbdc6a69342",
+      "blob": "67fa9a292996da9272edbac502c3101c72e33b58"
+    },
+    "5_spades.png": {
+      "sha256": "9f4563cfc54a24607e71487b01deb51bef86f5447ecf6577f9a13f96f9c3043a",
+      "blob": "5e92bb3301b33970a54e1acbfba6e1da74a8f311"
+    },
+    "6_spades.png": {
+      "sha256": "fb0879d7af60962b2817d5d644876b2b537cf002b4ecdce5cbb07250bc174507",
+      "blob": "ec8d8a00edb38e351635e7df2df457df2aeb7897"
+    },
+    "7_spades.png": {
+      "sha256": "6b569e09d0d2ad137c5b4c2e212e9ac356ed46973dfc9f4b28d6912b0a7df67b",
+      "blob": "3f37b4e97b93d745c67c9087e2ac2636730036dc"
+    },
+    "8_spades.png": {
+      "sha256": "4d1c034420a11509fc0beae8a1d3867079c9886116bfe59c0ba1c5d6a2279bcc",
+      "blob": "db8d68147bfa10556b2bfb27e33c6bec97e29b2d"
+    },
+    "9_spades.png": {
+      "sha256": "6f9241141561203dc31382d55396135d6f876722a939bc56c779505d0b5503e0",
+      "blob": "7a1be6cf55bda7a0c7b602cd40ec78ef7ea284e7"
+    },
+    "10_spades.png": {
+      "sha256": "70ab40bdb03d20fd50d22e3814d3b827fff324eae5a5fb5bf54d756b7823042e",
+      "blob": "f05888ab03b27c9feb128f65f6a16ca3f618ee5a"
+    },
+    "jack_spades.png": {
+      "sha256": "2b62e791e9995edb4644c2ff4d19275bf1a44ed19fb9f5be855d827cf0277238",
+      "blob": "ede2ff02dd2a4731d7833864ab71a9dbd66a632c"
+    },
+    "queen_spades.png": {
+      "sha256": "c768e90b83baaa26c106907fbc0b083d64098798fefec9354caf9674288b2886",
+      "blob": "a08bb457f6f37d55116f0ffd0a9dca4f1e7b471c"
+    },
+    "king_spades.png": {
+      "sha256": "0989f4b2f0282e890aaa19a25c14662c0d50170ab1b1c97a7af466e15c6fb79a",
+      "blob": "1dd00280bfe26a85c97ec6173a7ec44bf53e0320"
+    }
+  },
+  "atlases": {
+    "pixel-sh.png": {
+      "rows": [
+        "spades",
+        "hearts"
+      ],
+      "cell": [
+        124,
+        171
+      ],
+      "art": [
+        112,
+        160
+      ],
+      "offset": [
+        6,
+        5
+      ],
+      "filter": "nearest",
+      "sha256": "8eb64b0557acd3558f39c7f2e27091c9c0c3ee32ef9a7af5f955c35d2f3a5cdb"
+    },
+    "pixel-dc.png": {
+      "rows": [
+        "diamonds",
+        "clubs"
+      ],
+      "cell": [
+        124,
+        171
+      ],
+      "art": [
+        112,
+        160
+      ],
+      "offset": [
+        6,
+        5
+      ],
+      "filter": "nearest",
+      "sha256": "1a513935464effaedd5e3955ae4e1ddc9445bb6aa3defb81955d8ea66a01a5b3"
+    }
+  }
+}

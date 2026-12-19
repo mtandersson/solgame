@@ -91,6 +91,7 @@ pub enum Variant {
     Spiderette,
     FortyThieves,
     CopperGate,
+    DawnChorus,
     RiverJunction,
     SlateQuarry,
     SpiralCourt,
@@ -134,6 +135,7 @@ impl Variant {
         Some(match id {
             solgame_core::engine::forty_thieves::FORTY_THIEVES => Self::FortyThieves,
             solgame_core::engine::forty_thieves::COPPER_GATE => Self::CopperGate,
+            solgame_core::engine::forty_thieves::DAWN_CHORUS => Self::DawnChorus,
             solgame_core::engine::forty_thieves::RIVER_JUNCTION => Self::RiverJunction,
             solgame_core::engine::forty_thieves::SLATE_QUARRY => Self::SlateQuarry,
             solgame_core::engine::forty_thieves::SPIRAL_COURT => Self::SpiralCourt,
@@ -177,7 +179,7 @@ impl Variant {
         })
     }
 
-    pub const ALL: [Self; 46] = [
+    pub const ALL: [Self; 47] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
@@ -197,6 +199,7 @@ impl Variant {
         Self::Spiderette,
         Self::FortyThieves,
         Self::CopperGate,
+        Self::DawnChorus,
         Self::RiverJunction,
         Self::SlateQuarry,
         Self::SpiralCourt,
@@ -245,6 +248,7 @@ impl Variant {
             Self::Spiderette => "Spiderette",
             Self::FortyThieves => "Forty Thieves",
             Self::CopperGate => "Copper Gate",
+            Self::DawnChorus => "Dawn Chorus",
             Self::RiverJunction => "River Junction",
             Self::SlateQuarry => "Slate Quarry",
             Self::SpiralCourt => "Spiral Court",
@@ -806,6 +810,7 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::Spiderette => "spiderette",
         Variant::FortyThieves => "forty-thieves",
         Variant::CopperGate => "copper-gate",
+        Variant::DawnChorus => "dawn-chorus",
         Variant::RiverJunction => "river-junction",
         Variant::SlateQuarry => "slate-quarry",
         Variant::SpiralCourt => "spiral-court",
@@ -898,6 +903,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("spiderette") => Variant::Spiderette,
         Some("forty-thieves") => Variant::FortyThieves,
         Some("copper-gate") => Variant::CopperGate,
+        Some("dawn-chorus") => Variant::DawnChorus,
         Some("river-junction") => Variant::RiverJunction,
         Some("slate-quarry") => Variant::SlateQuarry,
         Some("spiral-court") => Variant::SpiralCourt,

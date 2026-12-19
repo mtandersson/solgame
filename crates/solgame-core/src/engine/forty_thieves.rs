@@ -889,3 +889,27 @@ pub fn river_junction() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const DAWN_CHORUS: &str = "dawn-chorus";
+pub fn dawn_chorus() -> Arc<GameSpec> {
+    build_table(
+        DAWN_CHORUS,
+        "Dawn Chorus",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 3,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [2, 3, 2, 3, 2, 3, 2, 3, 2, 3],
+            visible: 1,
+            supply: Supply::Rows {
+                fill_gaps_first: false,
+            },
+            reverse: true,
+        },
+    )
+}

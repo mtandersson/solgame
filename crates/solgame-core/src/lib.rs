@@ -481,7 +481,7 @@ impl Game {
                     None => match self.layout.vacancy() {
                         engine::EmptyAccepts::Any => true,
                         engine::EmptyAccepts::Rank(rank) => base.rank == rank,
-                        engine::EmptyAccepts::None => false,
+                        engine::EmptyAccepts::None | engine::EmptyAccepts::FoundationBase => false,
                     },
                     Some(c) => c.face_up && self.layout.onto().holds(base, c.card),
                 };

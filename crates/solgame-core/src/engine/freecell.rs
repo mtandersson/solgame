@@ -136,6 +136,7 @@ fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
         collect: None,
         pair: None,
         flip_exposed: false,
+        refill: None,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
     spec.validate().expect("built-in spec is valid");

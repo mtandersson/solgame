@@ -115,6 +115,10 @@ pub enum RankStep {
     Ascending,
     /// The ranks differ by exactly one; king and ace do not wrap.
     Adjacent,
+    /// As `Descending`, and a king lies on an ace.
+    DescendingWrap,
+    /// As `Ascending`, and an ace lies on a king.
+    AscendingWrap,
     Any,
 }
 
@@ -147,6 +151,8 @@ impl Link {
             RankStep::Descending => u + 1 == l,
             RankStep::Ascending => u == l + 1,
             RankStep::Adjacent => u.abs_diff(l) == 1,
+            RankStep::DescendingWrap => u + 1 == l || (u == 13 && l == 1),
+            RankStep::AscendingWrap => u == l + 1 || (u == 1 && l == 13),
             RankStep::Any => true,
         };
         let colour_ok = match self.colour {
@@ -165,6 +171,8 @@ impl Link {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EmptyAccepts {
     Rank(Rank),
+    /// The rank of the bottom card of the first foundation (Canfield's base card).
+    FoundationBase,
     Any,
     None,
 }
@@ -277,6 +285,14 @@ pub struct PairRule {
     pub to: ZoneRole,
 }
 
+/// After every move, an empty zone of role `to` takes the top card of the first
+/// nonempty zone of role `from`, face up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RefillRule {
+    pub from: ZoneRole,
+    pub to: ZoneRole,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WinRule {
     /// Every zone of this role is empty.
@@ -303,6 +319,8 @@ pub struct GameSpec {
     pub deal_row: Option<DealRowRule>,
     pub collect: Option<CollectRule>,
     pub pair: Option<PairRule>,
+    /// Fill emptied zones automatically from a reserve.
+    pub refill: Option<RefillRule>,
     /// Turn a face-down card face up when a move exposes it.
     pub flip_exposed: bool,
     pub win: WinRule,

@@ -66,6 +66,10 @@ impl SpiderTable {
             message: "Move descending runs. Fill every column before dealing a stock row.",
         }
     }
+    pub fn set_clock_paused(&mut self, paused: bool) {
+        self.timeline.set_clock_paused(paused);
+    }
+
     pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {
         self.timeline.attempt_state(self.game.is_won())
     }

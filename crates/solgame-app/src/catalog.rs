@@ -66,6 +66,7 @@ fn save_favorites(path: &std::path::Path, value: [bool; VARIANTS.len()]) -> io::
 
 pub const BUTTON: Rect = crate::chrome::Tool::Games.rect();
 const RULES_CLOSE: Rect = Rect::new(622., 482., 172., 41.);
+const RULES_BODY: Rect = Rect::new(208., 254., 581., 214.);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Surprise {
@@ -111,6 +112,7 @@ pub struct Catalog {
     selected: usize,
     armed: bool,
     preview: Option<Variant>,
+    preview_scroll: crate::rules_help::RulesScroll,
     matches: Vec<usize>,
     first_visible: usize,
     query: String,
@@ -137,6 +139,7 @@ impl Catalog {
             selected: VARIANTS.iter().position(|v| *v == current).unwrap_or(0),
             armed: false,
             preview: None,
+            preview_scroll: crate::rules_help::RulesScroll::default(),
             matches: (0..VARIANTS.len()).collect(),
             first_visible: 0,
             query: String::new(),
@@ -359,6 +362,7 @@ impl Catalog {
             self.surprise = None;
             if self.matches.contains(&self.selected) {
                 self.preview = Some(VARIANTS[self.selected]);
+                self.preview_scroll = crate::rules_help::RulesScroll::default();
             }
             return true;
         }
@@ -438,6 +442,10 @@ impl Catalog {
                 || is_key_pressed(F10)
                 || (click && RULES_CLOSE.contains(mouse)),
         ) {
+            if let Some(variant) = self.preview {
+                self.preview_scroll
+                    .input(variant.metadata().rules, RULES_BODY);
+            }
             return CatalogAction::KeepOpen;
         }
 
@@ -587,16 +595,13 @@ impl Catalog {
             plate(Rect::new(178., 143., 644., 407.), 14., rgb(0x15382f));
             words("Rules", 208., 199., 38., rgb(0xfff9e9));
             words(variant.title(), 208., 236., 25., rgb(0xf0cd91));
-            let rules = variant.metadata().rules;
-            words(rules.objective, 208., 286., 21., rgb(0xfff9e9));
-            for (index, line) in rules.moves.iter().enumerate() {
-                words(line, 208., 334. + index as f32 * 33., 19., rgb(0xfff9e9));
-            }
+            self.preview_scroll
+                .draw(variant.metadata().rules, RULES_BODY);
             words(
-                "F2 or Esc: return to the catalog",
+                "Wheel / arrows to scroll · Esc to close",
                 208.,
                 510.,
-                18.,
+                16.,
                 rgb(0xc3d4c2),
             );
             plate(RULES_CLOSE, 6., rgb(0x426c5c));
@@ -855,30 +860,41 @@ mod tests {
 
     #[test]
     fn previews_cover_each_variant_and_its_distinctive_rule() {
-        for (variant, distinctive) in VARIANTS.into_iter().zip([
-            "Draw one",
-            "Draw up to three",
-            "free cells",
-            "ten columns",
-            "no redeal",
-            "do not wrap",
-            "Hearts and spades",
-            "All four suits",
-            "All 28 tableau cards",
-            "shares a suit",
-            "The last row has three cards",
-            "no stock or waste",
-            "same suit",
-            "spare columns",
-            "The first four cells",
-        ]) {
+        let cases = [
+            (Variant::DrawOne, "turn one card"),
+            (Variant::DrawThree, "turn up to three"),
+            (Variant::FreeCell, "reserve cells start empty"),
+            (Variant::SpiderOneSuit, "both decks use one suit"),
+            (Variant::Pyramid, "remove an exposed king"),
+            (Variant::Golf, "ace and king cannot follow each other"),
+            (Variant::SpiderTwoSuit, "hearts and spades each appear"),
+            (Variant::SpiderFourSuit, "two decks are split"),
+            (Variant::Thoughtful, "stock remains hidden"),
+            (Variant::Whitehead, "same-suit descending groups"),
+            (Variant::Easthaven, "final row of three"),
+            (Variant::Yukon, "opposite colour"),
+            (Variant::Russian, "lower in the same suit"),
+            (Variant::Bakers, "build down in one suit"),
+            (Variant::EightOff, "four of eight reserve"),
+            (Variant::Seahaven, "first two of four reserve"),
+            (Variant::Spiderette, "final three cards"),
+        ];
+        assert_eq!(cases.map(|(variant, _)| variant), VARIANTS);
+        for (variant, distinctive) in cases {
+            let mut catalog = Catalog::new(variant);
+            assert!(catalog.preview_input(true, false));
+            assert_eq!(catalog.preview, Some(variant));
             let rules = variant.metadata().rules;
-            assert!(!rules.objective.is_empty());
-            assert_eq!(
-                rules.moves.len(),
-                if variant == Variant::Whitehead { 5 } else { 4 }
+            let chapters = [rules.layout, rules.objective, rules.stock, rules.tip];
+            assert!(chapters.iter().all(|chapter| !chapter.is_empty()));
+            assert!(
+                chapters
+                    .into_iter()
+                    .chain(rules.moves.iter().copied())
+                    .any(|rule| rule.to_lowercase().contains(distinctive)),
+                "{}: no rule mentions {distinctive}",
+                variant.title(),
             );
-            assert!(rules.moves.iter().any(|rule| rule.contains(distinctive)));
         }
         let mut catalog = Catalog::new(Variant::Pyramid);
         catalog.query = "unmatched".to_owned();

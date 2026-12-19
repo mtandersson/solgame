@@ -235,6 +235,10 @@ impl Table {
     }
 
     /// See `Timeline::attempt_state`.
+    pub fn set_clock_paused(&mut self, paused: bool) {
+        self.attempt.set_clock_paused(paused);
+    }
+
     pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {
         let moves = self.game.move_count();
         let open = !self.game.is_won() && !self.attempt.has_won() && moves > 0;

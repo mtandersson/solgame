@@ -56,7 +56,10 @@ pub struct Metadata {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RuleText {
     pub summary: &'static str,
+    pub layout: &'static str,
     pub objective: &'static str,
+    pub stock: &'static str,
+    pub tip: &'static str,
     pub moves: &'static [&'static str],
 }
 
@@ -104,12 +107,15 @@ const DEFINITIONS: [Definition; 17] = [
             family: Family::Klondike,
             rules: RuleText {
                 summary: "Turn over the stock one card at a time.",
+                layout: "Seven columns hold one through seven cards. Only the top card of each starts face up. The rest make the stock.",
+                stock: "Turn one card at a time onto the waste. Only its top card may be played. Recycle the waste when the stock runs out.",
+                tip: "Uncover hidden cards before building a long run on a column that already has none.",
                 objective: FOUNDATIONS,
                 moves: &[
                     ALTERNATE,
                     KINGS,
-                    "Draw one card and play only the top waste card.",
-                    "When the stock is empty, turn the waste over to reuse it.",
+                    "Move an ordered, exposed run between columns. Turn over any card you uncover.",
+                    "You may bring a foundation’s top card back down if it fits a column.",
                 ],
             },
             difficulty: Difficulty::Easy,
@@ -125,12 +131,15 @@ const DEFINITIONS: [Definition; 17] = [
             family: Family::Klondike,
             rules: RuleText {
                 summary: "Turn over three stock cards at a time and play the top one.",
+                layout: "Seven columns hold one through seven cards, with only each top card initially visible. The rest form the stock.",
+                stock: "Turn up to three cards onto the waste. Only its top card may be played. When the stock is empty, the waste can be recycled.",
+                tip: "Notice which cards a waste move will expose on the next pass.",
                 objective: FOUNDATIONS,
                 moves: &[
                     ALTERNATE,
                     KINGS,
-                    "Draw up to three cards; only the top waste card is playable.",
-                    "When the stock is empty, turn the waste over to reuse it.",
+                    "Move an ordered, exposed run between columns. Turn over any card you uncover.",
+                    "You may bring a foundation’s top card back down if it fits a column.",
                 ],
             },
             difficulty: Difficulty::Moderate,
@@ -146,12 +155,15 @@ const DEFINITIONS: [Definition; 17] = [
             family: Family::FreeCell,
             rules: RuleText {
                 summary: "All cards are visible. Use four temporary cells to open up moves.",
+                layout: "Four columns receive seven cards and four receive six; every card is visible. Four reserve cells start empty.",
+                stock: "There is no stock or waste; all 52 cards are in the opening deal.",
+                tip: "Keep a cell or a column vacant rather than filling it just because you can.",
                 objective: FOUNDATIONS,
                 moves: &[
                     ALTERNATE,
-                    "Each of the four free cells holds one card.",
-                    "An empty column accepts any rank.",
-                    "Free cells and spare columns limit how long a run can move.",
+                    "Each free cell holds one card, and an empty column accepts any rank.",
+                    "Available cells and empty columns determine how many cards can move together.",
+                    "Once moved to a foundation, a card stays there.",
                 ],
             },
             difficulty: Difficulty::Moderate,
@@ -167,12 +179,14 @@ const DEFINITIONS: [Definition; 17] = [
             family: Family::Spider,
             rules: RuleText {
                 summary: "Build same-suit runs from king to ace to clear them.",
+                layout: "Ten columns hold 54 cards: six in each of the first four, then five in each remaining column. Only the top cards show. Both decks use one suit.",
+                stock: "Deal one card per column only when every column is occupied. There are five rows, with no redeal.",
+                tip: "Reveal buried cards and keep a spare column for untangling long runs.",
                 objective: "Clear all eight complete king-to-ace runs.",
                 moves: &[
-                    "Build downward by rank. All cards are of one suit.",
-                    "Move an exposed descending run together.",
-                    "An empty column accepts any rank.",
-                    "Deal a stock row only if all ten columns contain a card.",
+                    "Build down by a single rank. Move a face-up descending run as a group.",
+                    "Any movable card or run fits a gap; uncovering a hidden card turns it up.",
+                    "Complete King-to-Ace runs leave the columns automatically.",
                 ],
             },
             difficulty: Difficulty::Moderate,
@@ -188,12 +202,14 @@ const DEFINITIONS: [Definition; 17] = [
             family: Family::Pyramid,
             rules: RuleText {
                 summary: "Pair exposed cards to make 13. Remove kings alone.",
+                layout: "Twenty-eight cards are arranged in seven overlapping rows. A card is exposed when no remaining card covers it. The rest form the stock.",
+                stock: "Turn one card onto the waste at a time. Only its top card can help a pairing. There is no redeal.",
+                tip: "Prefer pairs that uncover another card, especially when both cards are in the pyramid.",
                 objective: "Win by clearing all cards in the pyramid.",
                 moves: &[
-                    "Pair two exposed cards that add up to 13.",
-                    "Remove an exposed king on its own.",
-                    "The top waste card can pair with an exposed pyramid card.",
-                    "Draw from the stock one card at a time; no redeal.",
+                    "Pair exposed cards whose ranks add to 13: Ace is 1, Jack is 11, and Queen is 12.",
+                    "Remove an exposed King by itself.",
+                    "A top waste card can pair with an exposed pyramid card; buried cards cannot play.",
                 ],
             },
             difficulty: Difficulty::Easy,
@@ -209,12 +225,14 @@ const DEFINITIONS: [Definition; 17] = [
             family: Family::Golf,
             rules: RuleText {
                 summary: "Clear the columns by moving a card one rank from the waste.",
+                layout: "Seven columns of five face-up cards sit above the stock and a waste pile that starts with one card.",
+                stock: "Draw one card to the waste whenever you choose. Neither the stock nor the waste cycles.",
+                tip: "Before playing a card, look for a chain of adjacent ranks that clears several columns.",
                 objective: "Clear all seven columns.",
                 moves: &[
-                    "Move the exposed card one rank above or below the waste.",
-                    "Suits do not matter. Ace and king do not wrap.",
-                    "Draw one card from the stock whenever you choose.",
-                    "There is no redeal or move back from the waste.",
+                    "Move a column’s top card onto the waste if it is exactly one rank higher or lower.",
+                    "Suits do not matter. Ace and King cannot follow each other.",
+                    "Cards moved onto the waste cannot be moved back to the columns.",
                 ],
             },
             difficulty: Difficulty::Easy,
@@ -230,12 +248,14 @@ const DEFINITIONS: [Definition; 17] = [
             family: Family::Spider,
             rules: RuleText {
                 summary: "Build runs of hearts or spades from king to ace.",
+                layout: "Ten columns hold 54 cards, with six in each of the first four and five in each of the rest. Only the top cards are visible. Hearts and spades each appear in four copies per rank.",
+                stock: "Deal a row of ten only when every column has a card. There are five rows and no redeal.",
+                tip: "Try to put a card on its own suit if both placements reveal the same number of cards.",
                 objective: "Clear all eight complete king-to-ace runs.",
                 moves: &[
-                    "Build downward by rank. Hearts and spades can mix in a pile.",
-                    "Only a descending run of one suit can move or be cleared.",
-                    "An empty column accepts any rank.",
-                    "Deal a stock row only if all ten columns contain a card.",
+                    "Build down by rank, regardless of suit. Only face-up descending groups of one suit move together.",
+                    "Any movable card or run may fill a gap. Reveal a card when it is uncovered.",
+                    "A single-suit King-to-Ace run clears automatically.",
                 ],
             },
             difficulty: Difficulty::Hard,
@@ -251,12 +271,14 @@ const DEFINITIONS: [Definition; 17] = [
             family: Family::Spider,
             rules: RuleText {
                 summary: "Build with all four suits and clear eight complete runs.",
+                layout: "Two decks are split into ten columns and a stock. The first four columns hold six cards each; the rest hold five. Only the top cards show.",
+                stock: "Five stock rows add one card to each column. Every column must be occupied before dealing; there is no redeal.",
+                tip: "Do not bury a long suited run under an off-suit card unless it buys you something useful.",
                 objective: "Clear all eight complete king-to-ace runs.",
                 moves: &[
-                    "Build downward by rank. All four suits can share a pile.",
-                    "Only a descending run of one suit can move or be cleared.",
-                    "An empty column accepts any rank.",
-                    "Deal a stock row only if all ten columns contain a card.",
+                    "Build downward by one rank. To move several at once, they must form a descending run in one suit.",
+                    "Any movable card or run can fill a gap; uncovered cards turn face up.",
+                    "Complete suited King-to-Ace runs clear automatically.",
                 ],
             },
             difficulty: Difficulty::Hard,
@@ -272,12 +294,15 @@ const DEFINITIONS: [Definition; 17] = [
             family: Family::Klondike,
             rules: RuleText {
                 summary: "Plan ahead with every tableau card in view.",
+                layout: "The seven columns hold one through seven face-up cards. The stock remains hidden.",
+                stock: "Turn up to three cards to the waste and play only the top card. You can recycle the waste after the stock empties.",
+                tip: "Use the visible cards to choose which order to empty columns; you need not guess what is buried.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "All 28 tableau cards start face up; stock cards stay hidden.",
                     ALTERNATE,
                     KINGS,
-                    "Draw three at a time; play the top waste card and recycle freely.",
+                    "Choose an exposed descending run in alternating colours to move together.",
+                    "You may bring a foundation’s top card back down if it fits a column.",
                 ],
             },
             difficulty: Difficulty::Moderate,
@@ -293,12 +318,13 @@ const DEFINITIONS: [Definition; 17] = [
             family: Family::Klondike,
             rules: RuleText {
                 summary: "Build with matching colours and make the most of one stock pass.",
+                layout: "Seven columns of one through seven cards start fully exposed. The remaining 24 cards are in the stock.",
+                stock: "Turn one stock card at a time; only the top waste card can play. There is no redeal.",
+                tip: "Put same-suit cards together when you can, so a packed group remains movable.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "The opening tableau is face up. Build downward in the same colour.",
-                    "Move a descending group only when every card in the group shares a suit.",
-                    "Any exposed card or movable group can fill an empty column.",
-                    "Draw one; only the top waste card can play. The stock cannot be recycled.",
+                    "Build downward within one colour. Only same-suit descending groups can move together.",
+                    "An empty column accepts any exposed card or movable group.",
                     "Cards cannot be taken back from the foundations.",
                 ],
             },
@@ -315,12 +341,15 @@ const DEFINITIONS: [Definition; 17] = [
             family: Family::Klondike,
             rules: RuleText {
                 summary: "Build alternating runs as the stock covers the board in rows.",
+                layout: "Seven columns open with three cards each, the top one showing. The other 31 form the stock.",
+                stock: "Deal a face-up row straight onto the columns, including empty ones, from left to right. There are four full rows and a final row of three. No waste or redeal.",
+                tip: "Move a useful exposed run before a stock row has a chance to cover it.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "Each column starts with two cards down and one up.",
-                    "Build downward in alternating colours; a valid run moves together.",
-                    "Only Kings or King-led runs may move into a vacancy.",
-                    "Stock deals face up left to right, even into vacancies. The last row has three cards.",
+                    ALTERNATE,
+                    KINGS,
+                    "Move an ordered, exposed run between columns. Turn over any card you uncover.",
+                    "You may bring a foundation’s top card back down if it fits a column.",
                 ],
             },
             difficulty: Difficulty::Hard,
@@ -336,12 +365,15 @@ const DEFINITIONS: [Definition; 17] = [
             family: Family::Klondike,
             rules: RuleText {
                 summary: "Move whole groups of exposed cards without putting them in order first.",
+                layout: "The first column starts with one open card. The remaining six have one through six hidden cards and five open cards each.",
+                stock: "There is no stock or waste; all cards start in the columns.",
+                tip: "Use the loose group rule to reach buried cards, even when the moved cards are not in sequence.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "The entire deck is on the tableau; there is no stock or waste.",
-                    "Lift any face-up card together with every card lying on it.",
-                    "Only the lead card must fit: one rank lower and the opposite colour.",
-                    "Only a King can lead a move into an empty column.",
+                    "Lift any face-up card with every card covering it, even if they are unordered.",
+                    "Only the leading card has to fit: one rank lower and the opposite colour.",
+                    "A King must lead a move into an empty column. Reveal any card you uncover.",
+                    "You may bring a foundation’s top card back down if it fits a column.",
                 ],
             },
             difficulty: Difficulty::Moderate,
@@ -357,12 +389,15 @@ const DEFINITIONS: [Definition; 17] = [
             family: Family::Klondike,
             rules: RuleText {
                 summary: "Carry exposed groups together and build down within a suit.",
+                layout: "The first column holds one open card. The other columns have one through six hidden cards plus five open cards apiece.",
+                stock: "There is no stock or waste; every card is dealt at the start.",
+                tip: "Look for the same-suit parent of an exposed group before freeing an empty column.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "All cards start on the tableau. There is no stock or waste.",
-                    "Lift a face-up card with all cards above it, as they are.",
-                    "The lead card lands one rank lower, in the same suit.",
-                    "Only Kings or King-led groups can fill empty columns.",
+                    "Lift a face-up card with all cards above it, without reordering them.",
+                    "The leading card must fit one rank lower in the same suit.",
+                    "A King must lead a move into an empty column. Reveal any card you uncover.",
+                    "You may bring a foundation’s top card back down if it fits a column.",
                 ],
             },
             difficulty: Difficulty::Hard,
@@ -378,12 +413,14 @@ const DEFINITIONS: [Definition; 17] = [
             family: Family::FreeCell,
             rules: RuleText {
                 summary: "Build same-suit runs and use four cells to make room.",
+                layout: "All cards are exposed across eight columns, with four empty reserve cells available at the start.",
+                stock: "There is no stock or waste.",
+                tip: "A spare cell is often more useful than one more card temporarily stored there.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "All cards start face up across eight columns.",
-                    "Build downward within one suit; any rank can fill a vacancy.",
-                    "Each free cell holds just one card.",
-                    "Empty cells and spare columns limit how many cards can move together.",
+                    "Build down in one suit; any rank can fill a vacancy.",
+                    "Each reserve cell holds a single card. Available cells and columns limit group moves.",
+                    "Once moved to a foundation, a card stays there.",
                 ],
             },
             difficulty: Difficulty::Hard,
@@ -399,12 +436,14 @@ const DEFINITIONS: [Definition; 17] = [
             family: Family::FreeCell,
             rules: RuleText {
                 summary: "Use eight cells and play one card at a time.",
+                layout: "Each of eight columns begins with six open cards. Four of eight reserve cells are already filled.",
+                stock: "There is no stock or waste.",
+                tip: "Keep some cells free and leave an empty column available when you need to move a King.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "Eight columns hold six face-up cards each.",
-                    "The first four cells start filled; the other four are free.",
-                    "Move one card at a time, building down in the same suit.",
-                    "Only Kings can fill an empty column.",
+                    "Move one card at a time; build down in the same suit.",
+                    "Only a King may fill a vacant column; each reserve cell can hold one card.",
+                    "Cards cannot come back from foundations.",
                 ],
             },
             difficulty: Difficulty::Moderate,
@@ -420,12 +459,14 @@ const DEFINITIONS: [Definition; 17] = [
             family: Family::FreeCell,
             rules: RuleText {
                 summary: "Build within each suit across ten columns, with four reserve cells.",
+                layout: "Ten columns each receive five exposed cards. The first two of four reserve cells hold the remaining cards.",
+                stock: "There is no stock or waste.",
+                tip: "Free an occupied cell early if you can; a King is the only way to reuse an empty column.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "Ten columns start with five face-up cards apiece.",
-                    "The first two of four reserve cells start occupied.",
-                    "Play one card at a time; build columns downward in the same suit.",
-                    "An empty column accepts only a King.",
+                    "Play one card at a time and build down within a suit.",
+                    "Any card may occupy a free cell, but only a King may fill an empty column.",
+                    "Cards cannot come back from foundations.",
                 ],
             },
             difficulty: Difficulty::Hard,
@@ -441,12 +482,14 @@ const DEFINITIONS: [Definition; 17] = [
             family: Family::Spider,
             rules: RuleText {
                 summary: "Clear four suited runs on a seven-column, one-deck board.",
+                layout: "One deck forms seven columns of one through seven cards. Each column shows only its top card, leaving 24 cards in the stock.",
+                stock: "Every column must contain a card to deal. The first three rows place seven cards each; the final three cards go to the leftmost columns. There is no redeal.",
+                tip: "Build suited groups and uncover the bottom of the longer columns before the last short row.",
                 objective: "Clear four suited King-to-Ace runs.",
                 moves: &[
-                    "Build downward by rank. Move a group only if it is face up and all one suit.",
-                    "Any movable card or run may fill a gap. All columns must be filled to deal.",
-                    "Deal three rows of seven, then the last three cards onto the leftmost columns.",
-                    "Full suited sequences are cleared automatically.",
+                    "Build downward by one rank. Lift a group only if it is face up, descending, and one suit.",
+                    "Any movable card or group may go into a gap. Cards you uncover turn face up.",
+                    "Complete suited runs from King through Ace clear automatically.",
                 ],
             },
             difficulty: Difficulty::Hard,
@@ -479,6 +522,9 @@ fn validate<const N: usize>(definitions: [Definition; N]) -> Result<[Entry; N], 
         if metadata.name.trim().is_empty()
             || metadata.rules.summary.trim().is_empty()
             || metadata.rules.objective.trim().is_empty()
+            || metadata.rules.layout.trim().is_empty()
+            || metadata.rules.stock.trim().is_empty()
+            || metadata.rules.tip.trim().is_empty()
             || metadata.rules.moves.is_empty()
             || metadata
                 .rules
@@ -516,6 +562,17 @@ pub fn lookup_str(id: &str) -> Option<&'static Entry> {
 mod tests {
     use super::*;
     use crate::engine::{Game as _, ZoneRole};
+
+    #[test]
+    fn every_registered_game_has_complete_rules_help() {
+        for entry in entries() {
+            let rule = entry.metadata().rules;
+            for text in [rule.layout, rule.objective, rule.stock, rule.tip] {
+                assert!(!text.trim().is_empty(), "{}", entry.id());
+            }
+            assert!(!rule.moves.is_empty() && rule.moves.iter().all(|m| !m.trim().is_empty()));
+        }
+    }
 
     #[test]
     fn stable_ids_and_order_match_native_catalog() {

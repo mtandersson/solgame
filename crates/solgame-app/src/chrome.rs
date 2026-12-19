@@ -178,7 +178,7 @@ fn item_label(tool: Tool) -> &'static str {
         Tool::Change => "Change game",
         Tool::Resume => "Continue saved game",
         Tool::Look => "Appearance…",
-        Tool::Help => "Keyboard shortcuts",
+        Tool::Help => "Rules for this game",
         Tool::PileHelp => crate::pile_help::menu_label(),
         Tool::Auto => "Auto-play",
         Tool::Draw => "Draw 1 / Draw 3",

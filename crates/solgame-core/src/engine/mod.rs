@@ -1,0 +1,14 @@
+//! Generic, spec-driven engine. See `docs/architecture.md`.
+//!
+//! `model` holds the shared `Action`/`Event`/`View` types and the `Game` trait,
+//! `spec` the declarative rule vocabulary, `rules` the one interpreter, and
+//! per-game modules (`klondike`) the specs themselves.
+
+pub mod klondike;
+mod model;
+mod rules;
+mod spec;
+
+pub use model::*;
+pub use rules::RuleGame;
+pub use spec::*;

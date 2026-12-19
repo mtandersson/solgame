@@ -528,3 +528,16 @@ fn sunrise_ridge_opening_and_replay() {
         |a, b| a.rank.value() == b.rank.value() + 1 && a.suit == b.suit,
     );
 }
+
+#[test]
+fn crosscurrent_opening_and_replay() {
+    check_cells("crosscurrent", 1);
+    check_table(
+        "crosscurrent",
+        [3, 1, 2, 4, 3, 1, 2, 4, 3, 1],
+        1,
+        10,
+        0,
+        |a, b| a.rank.value().abs_diff(b.rank.value()) == 1 && a.suit.is_red() != b.suit.is_red(),
+    );
+}

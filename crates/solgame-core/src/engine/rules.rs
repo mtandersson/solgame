@@ -212,6 +212,34 @@ impl RuleGame {
         }
     }
 
+    /// Turn up the top card of every covered zone whose covering zones are now all empty.
+    fn flip_uncovered(&mut self, events: &mut Events) {
+        if !self.spec.flip_exposed {
+            return;
+        }
+        for (i, spec) in self.spec.zones.iter().enumerate() {
+            if spec.blocked_by.is_empty()
+                || spec
+                    .blocked_by
+                    .iter()
+                    .any(|&b| !self.state.zones[b.index()].is_empty())
+            {
+                continue;
+            }
+            let pile = &mut self.state.zones[i];
+            if let Some(top) = pile.last_mut() {
+                if !top.face_up {
+                    top.face_up = true;
+                    events.push(Event::CardFlipped {
+                        zone: ZoneId(i as u16),
+                        index: (pile.len() - 1) as u16,
+                        face_up: true,
+                    });
+                }
+            }
+        }
+    }
+
     fn flip_top(&mut self, zone: ZoneId, events: &mut Events) {
         if !self.spec.flip_exposed {
             return;
@@ -526,6 +554,7 @@ impl Game for RuleGame {
                 zones[to.index()].extend(run);
                 events.push(Event::CardsMoved { from, to, count });
                 self.flip_top(from, &mut events);
+                self.flip_uncovered(&mut events);
             }
             Action::Remove(_) | Action::Pair(..) => {
                 let rule = self.spec.pair.as_ref().expect("checked");
@@ -540,6 +569,7 @@ impl Game for RuleGame {
                     self.state.zones[to.index()].push(c);
                     events.push(Event::CardsMoved { from, to, count: 1 });
                 }
+                self.flip_uncovered(&mut events);
             }
             Action::DealRow => {
                 let rule = self.spec.deal_row.expect("checked");

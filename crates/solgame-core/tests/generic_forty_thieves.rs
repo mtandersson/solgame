@@ -593,3 +593,16 @@ fn slate_quarry_opening_and_replay() {
         |a, b| a.rank.value() + 1 == b.rank.value() && a.suit == b.suit,
     );
 }
+
+#[test]
+fn river_junction_opening_and_replay() {
+    check_cells("river-junction", 1);
+    check_table(
+        "river-junction",
+        [1, 1, 2, 2, 3, 3, 2, 2, 1, 1],
+        2,
+        10,
+        0,
+        |a, b| a.rank.value().abs_diff(b.rank.value()) == 1,
+    );
+}

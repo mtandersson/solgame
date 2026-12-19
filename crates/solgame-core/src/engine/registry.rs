@@ -7,13 +7,14 @@ use super::{
     forty_thieves::{
         amber_lock, copper_gate, crosscurrent, crown_relay, forty_thieves, glass_arcade,
         harbor_lights, high_meadow, kingfisher, kings_ferry, lantern_walk, mirror_hall,
-        moon_ladder, north_wind, painted_steps, pocket_parade, rainfall, redwood_trail, silk_road,
-        silver_spire, slate_quarry, snow_bridge, spiral_court, stone_orchard, sunrise_ridge,
-        switchback, three_keys, tidal_ring, AMBER_LOCK, COPPER_GATE, CROSSCURRENT, CROWN_RELAY,
-        FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER, KINGS_FERRY,
-        LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS, POCKET_PARADE, RAINFALL,
-        REDWOOD_TRAIL, SILK_ROAD, SILVER_SPIRE, SLATE_QUARRY, SNOW_BRIDGE, SPIRAL_COURT,
-        STONE_ORCHARD, SUNRISE_RIDGE, SWITCHBACK, THREE_KEYS, TIDAL_RING,
+        moon_ladder, north_wind, painted_steps, pocket_parade, rainfall, redwood_trail,
+        river_junction, silk_road, silver_spire, slate_quarry, snow_bridge, spiral_court,
+        stone_orchard, sunrise_ridge, switchback, three_keys, tidal_ring, AMBER_LOCK, COPPER_GATE,
+        CROSSCURRENT, CROWN_RELAY, FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW,
+        KINGFISHER, KINGS_FERRY, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS,
+        POCKET_PARADE, RAINFALL, REDWOOD_TRAIL, RIVER_JUNCTION, SILK_ROAD, SILVER_SPIRE,
+        SLATE_QUARRY, SNOW_BRIDGE, SPIRAL_COURT, STONE_ORCHARD, SUNRISE_RIDGE, SWITCHBACK,
+        THREE_KEYS, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -110,7 +111,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 46] = [
+const DEFINITIONS: [Definition; 47] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -577,6 +578,30 @@ const DEFINITIONS: [Definition; 46] = [
             },
             difficulty: Difficulty::Hard,
             tags: &["two decks", "alternating", "kings", "one pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: RIVER_JUNCTION,
+        factory: river_junction,
+        metadata: Metadata {
+            name: "River Junction",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build up or down regardless of suit. Move single cards.",
+                layout: "1 holding cell. Deal across ten columns (1, 1, 2, 2, 3, 3, 2, 2, 1, 1 cards). Expose up to 2 per column.",
+                stock: "Deal 34 stock cards in rows of ten, left to right. Fill gaps before dealing.",
+                tip: "Use either neighbour of a rank to keep every column occupied before dealing.",
+                objective: "Build four suited foundations from King down to Ace.",
+                moves: &[
+                    "Build up or down regardless of suit.",
+                    "Move single cards. Any card can lead into a space.",
+                    "Park a column card in each free cell.",
+                    "Build foundations by suit from King down to Ace.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "regardless of suit", "single card", "deal rows"],
             navigation: Navigation::Piles,
         },
     },
@@ -1307,6 +1332,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "river-junction",
                 "slate-quarry",
                 "spiral-court",
                 "kings-ferry",
@@ -1382,6 +1408,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            river_junction(),
             slate_quarry(),
             spiral_court(),
             kings_ferry(),

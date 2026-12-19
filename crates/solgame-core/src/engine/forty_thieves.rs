@@ -865,3 +865,27 @@ pub fn slate_quarry() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const RIVER_JUNCTION: &str = "river-junction";
+pub fn river_junction() -> Arc<GameSpec> {
+    build_table(
+        RIVER_JUNCTION,
+        "River Junction",
+        TableRules {
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Any,
+                suit: SuitRule::Any,
+            },
+            cells: 1,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [1, 1, 2, 2, 3, 3, 2, 2, 1, 1],
+            visible: 2,
+            supply: Supply::Rows {
+                fill_gaps_first: true,
+            },
+            reverse: true,
+        },
+    )
+}

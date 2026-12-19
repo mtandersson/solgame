@@ -339,3 +339,25 @@ pub fn snow_bridge() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const MIRROR_HALL: &str = "mirror-hall";
+pub fn mirror_hall() -> Arc<GameSpec> {
+    build_table(
+        MIRROR_HALL,
+        "Mirror Hall",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [6, 6, 6, 4, 4, 4, 4, 6, 6, 6],
+            visible: 3,
+            draw: 3,
+            redeals: 1,
+            reverse: true,
+        },
+    )
+}

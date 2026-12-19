@@ -5,9 +5,10 @@ use std::sync::{Arc, LazyLock};
 
 use super::{
     forty_thieves::{
-        copper_gate, forty_thieves, harbor_lights, high_meadow, moon_ladder, painted_steps,
-        silk_road, snow_bridge, switchback, tidal_ring, COPPER_GATE, FORTY_THIEVES, HARBOR_LIGHTS,
-        HIGH_MEADOW, MOON_LADDER, PAINTED_STEPS, SILK_ROAD, SNOW_BRIDGE, SWITCHBACK, TIDAL_RING,
+        copper_gate, forty_thieves, harbor_lights, high_meadow, mirror_hall, moon_ladder,
+        painted_steps, silk_road, snow_bridge, switchback, tidal_ring, COPPER_GATE, FORTY_THIEVES,
+        HARBOR_LIGHTS, HIGH_MEADOW, MIRROR_HALL, MOON_LADDER, PAINTED_STEPS, SILK_ROAD,
+        SNOW_BRIDGE, SWITCHBACK, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -104,7 +105,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 28] = [
+const DEFINITIONS: [Definition; 29] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -575,6 +576,30 @@ const DEFINITIONS: [Definition; 28] = [
         },
     },
     Definition {
+        id: MIRROR_HALL,
+        factory: mirror_hall,
+        metadata: Metadata {
+            name: "Mirror Hall",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build up by alternating colour. Move ordered runs.",
+                layout: "Deal across ten columns (6, 6, 6, 4, 4, 4, 4, 6, 6, 6 cards). Expose up to 3 per column.",
+                stock: "Draw 3 at a time from 52 cards. One redeal.",
+                tip: "Build upward in alternating colours to expose the Kings for the descending foundations.",
+                objective: "Build eight suited foundations from King down to Ace.",
+                moves: &[
+                    "Build up by alternating colour.",
+                    "Move ordered runs. Aces lead into spaces.",
+                    "Draw 3 at a time from 52 cards. One redeal.",
+                    "Build foundations by suit from King down to Ace.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["two decks", "by alternating colour", "runs", "draw 3"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
         id: SNOW_BRIDGE,
         factory: snow_bridge,
         metadata: Metadata {
@@ -869,6 +894,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "mirror-hall",
                 "snow-bridge",
                 "harbor-lights",
                 "high-meadow",
@@ -926,6 +952,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            mirror_hall(),
             snow_bridge(),
             harbor_lights(),
             high_meadow(),

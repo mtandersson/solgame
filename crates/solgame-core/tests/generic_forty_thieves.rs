@@ -318,3 +318,15 @@ fn snow_bridge_opening_and_replay() {
         |a, b| a.rank.value() + 1 == b.rank.value() && a.suit.is_red() != b.suit.is_red(),
     );
 }
+
+#[test]
+fn mirror_hall_opening_and_replay() {
+    check_table(
+        "mirror-hall",
+        [6, 6, 6, 4, 4, 4, 4, 6, 6, 6],
+        3,
+        3,
+        2,
+        |a, b| a.rank.value() == b.rank.value() + 1 && a.suit.is_red() != b.suit.is_red(),
+    );
+}

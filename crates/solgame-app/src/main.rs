@@ -5,6 +5,7 @@ mod card_flight;
 mod catalog;
 mod chrome;
 mod deal_motion;
+mod deal_picker;
 mod foundation_motion;
 mod freecell_table;
 mod golf_table;
@@ -1597,7 +1598,7 @@ fn render_help(
                 .chain(variant.specific())
                 .enumerate()
             {
-                let y = 233. + index as f32 * 21.;
+                let y = 233. + index as f32 * 20.;
                 words(key, 184., y, 18., rgb(0xf0cd91));
                 let width = art::text_width(action, 18.).max(1.);
                 let size = (18. * (428. / width).min(1.)).floor();
@@ -2484,6 +2485,7 @@ async fn main() {
     let history = History::for_user();
     let checkpoint_store = Store::for_user();
     let mut pending_checkpoint = None;
+    let mut picker = None::<deal_picker::Picker>;
     let mut panel = None;
     let mut appearance_focus = 0usize;
     let mut help_tab = rules_help::Tab::default();
@@ -2507,7 +2509,8 @@ async fn main() {
     let mut last_played = None;
     loop {
         macroquad::input::utils::repeat_all_miniquad_input(&mut focus, subscriber);
-        let pause = !focus.0
+        let pause = picker.is_some()
+            || !focus.0
             || panel.is_some()
             || catalog.is_some()
             || recent.is_some()
@@ -2599,7 +2602,7 @@ async fn main() {
         );
         // The menu bar sits above the game: it consumes its own clicks, and a chosen
         // item acts as a click on the matching toolbar button.
-        let menu = chrome::menu_input(mouse, raw_press && !free_celebrating);
+        let menu = chrome::menu_input(mouse, raw_press && !free_celebrating && picker.is_none());
         let left_pressed = left_pressed && !menu.consumed;
         let exit = if left_pressed
             && stuck.is_some()
@@ -2612,6 +2615,7 @@ async fn main() {
             None
         };
         let (mouse, left_pressed) = match menu.tool.or(exit) {
+            Some(chrome::Tool::SelectDeal | chrome::Tool::CopyDeal) => (mouse, false),
             Some(chrome::Tool::PileHelp) => {
                 if panel.is_none()
                     && catalog.is_none()
@@ -2719,6 +2723,12 @@ async fn main() {
             }
         }
         deal_motion.advance(get_frame_time(), interrupted);
+        let control = is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl);
+        let open_picker =
+            menu.tool == Some(chrome::Tool::SelectDeal) || control && is_key_pressed(KeyCode::G);
+        let copy =
+            menu.tool == Some(chrome::Tool::CopyDeal) || control && is_key_pressed(KeyCode::C);
+        let deal_input = picker.is_some() || (!pause && !victory_busy && (open_picker || copy));
         let help_key = shortcut(
             is_key_pressed(KeyCode::F1),
             left_pressed,
@@ -2740,7 +2750,8 @@ async fn main() {
             },
         );
         let escape = is_key_pressed(KeyCode::Escape);
-        let help_can_open = catalog.is_none()
+        let help_can_open = !deal_input
+            && catalog.is_none()
             && pending_checkpoint.is_none()
             && recent.is_none()
             && confirm.is_none()
@@ -2843,7 +2854,8 @@ async fn main() {
             left_pressed,
             mouse,
         );
-        if active_variant.checkpoint_profile().is_some()
+        if !deal_input
+            && active_variant.checkpoint_profile().is_some()
             && catalog.is_none()
             && !switching
             && recent.is_none()
@@ -3018,7 +3030,8 @@ async fn main() {
             present().await;
             continue;
         }
-        if catalog_key
+        if !deal_input
+            && catalog_key
             && !free_celebrating
             && recent.is_none()
             && pending_checkpoint.is_none()
@@ -3075,7 +3088,8 @@ async fn main() {
             },
         );
         let escape = is_key_pressed(KeyCode::Escape);
-        if recent.is_some()
+        if deal_input
+            || recent.is_some()
             || (active_variant.checkpoint_profile().is_some()
                 && history_key
                 && !escape
@@ -3086,7 +3100,35 @@ async fn main() {
             free_down = None;
             spider_down = None;
             let cancelled_replay = escape && (stats.cancel() || history_selection.cancel());
-            if recent.is_some() && (history_key || (escape && !cancelled_replay)) {
+            let mut launch = None;
+            if deal_input {
+                table.stop_finish();
+                let seed = golf
+                    .as_ref()
+                    .map(|t| t.game().seed())
+                    .or_else(|| pyramid.as_ref().map(|t| t.game().seed()))
+                    .or_else(|| spider.as_ref().map(|t| t.game.seed()))
+                    .or_else(|| free.as_ref().map(|t| t.game.seed()))
+                    .unwrap_or_else(|| table.game.seed());
+                if let Some(dialog) = &mut picker {
+                    match dialog.input(mouse, left_pressed, appearance::confirm_abandon()) {
+                        deal_picker::Outcome::Cancel => picker = None,
+                        deal_picker::Outcome::Waiting => {}
+                        deal_picker::Outcome::Start(seed) => {
+                            launch = active_variant.checkpoint_profile().map(|p| (p, seed));
+                            picker = None;
+                        }
+                    }
+                } else if open_picker {
+                    while get_char_pressed().is_some() {}
+                    checkpoint_status = None;
+                    picker = Some(deal_picker::Picker::new(seed));
+                } else {
+                    let identity = format!("{} #{}", active_variant.title(), seed);
+                    macroquad::miniquad::window::clipboard_set(&identity);
+                    checkpoint_status = Some("Deal copied to clipboard.");
+                }
+            } else if recent.is_some() && (history_key || (escape && !cancelled_replay)) {
                 recent = None;
                 history_summary = None;
                 history_selection = history_replay::Selection::default();
@@ -3170,35 +3212,36 @@ async fn main() {
                             }
                             None
                         };
-                    if let Some((profile, seed)) = replay_action {
-                        launch_deal(
-                            &mut table,
-                            &mut free,
-                            &mut spider,
-                            &mut pyramid,
-                            &mut golf,
-                            profile,
-                            seed,
-                        );
-                        inherit_active_autoplay(
-                            &mut table,
-                            free.as_mut(),
-                            spider.is_some() || pyramid.is_some() || golf.is_some(),
-                            session_auto,
-                            true,
-                        );
-                        foundation_motion.clear();
-                        deal_motion.begin(reduced_motion);
-                        card_flight::with(|f| f.reset());
-                        confirm = None;
-                        victory = Victory::default();
-                        history_save_failed = false;
-                        next_auto = get_time() + 0.22;
-                        recent = None;
-                        history_summary = None;
-                        history_selection = history_replay::Selection::default();
-                    }
+                    launch = replay_action;
                 }
+            }
+            if let Some((profile, seed)) = launch {
+                launch_deal(
+                    &mut table,
+                    &mut free,
+                    &mut spider,
+                    &mut pyramid,
+                    &mut golf,
+                    profile,
+                    seed,
+                );
+                inherit_active_autoplay(
+                    &mut table,
+                    free.as_mut(),
+                    spider.is_some() || pyramid.is_some() || golf.is_some(),
+                    session_auto,
+                    true,
+                );
+                foundation_motion.clear();
+                deal_motion.begin(reduced_motion);
+                card_flight::with(|f| f.reset());
+                confirm = None;
+                victory = Victory::default();
+                history_save_failed = false;
+                next_auto = get_time() + 0.22;
+                recent = None;
+                history_summary = None;
+                history_selection = history_replay::Selection::default();
             }
             if let Some(active) = &golf {
                 render_golf(active, keys, confirm, look, deal_motion);
@@ -3227,7 +3270,13 @@ async fn main() {
                     DealMotion::default(),
                 );
             }
-            if let Some(loaded) = &recent {
+            if deal_input {
+                if let Some(dialog) = &picker {
+                    dialog.draw(active_variant.title(), mouse);
+                } else if let Some(message) = checkpoint_status {
+                    checkpoint_message(message);
+                }
+            } else if let Some(loaded) = &recent {
                 render_history(
                     &stats,
                     loaded,

@@ -74,6 +74,7 @@ pub const PYRAMID_COMMON: &[(&str, &str)] = &[
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     ("R / N", "Replay this deal / start a new deal"),
+    ("Ctrl+G / Ctrl+C", "Select a numbered deal / copy this deal"),
     (
         "A / F2 / F3 / F4",
         "Appearance panel / change table, faces, or backs (M: reduced motion)",
@@ -92,6 +93,7 @@ const GOLF_COMMON: &[(&str, &str)] = &[
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     ("R / N", "Replay this deal / start a new deal"),
+    ("Ctrl+G / Ctrl+C", "Select a numbered deal / copy this deal"),
     (
         "A / F2 / F3 / F4",
         "Appearance panel / change table, faces, or backs",
@@ -108,6 +110,7 @@ pub const COMMON: &[(&str, &str)] = &[
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     ("R / N", "Replay this deal / start a new deal"),
+    ("Ctrl+G / Ctrl+C", "Select a numbered deal / copy this deal"),
     (
         "A / F2 / F3 / F4",
         "Appearance panel / change table, faces, or backs (M: reduced motion)",
@@ -148,7 +151,7 @@ mod tests {
             let common = variant.common_shortcuts();
             assert!(common.iter().any(|(key, _)| *key == "F11 / F12"));
             assert!(common.iter().any(|(key, _)| *key == "F5"));
-            assert!(common.len() + variant.specific().len() <= 15);
+            assert!(common.len() + variant.specific().len() <= 16);
             assert_eq!(
                 variant.specific().contains(&FOUNDATION_SHORTCUT),
                 matches!(

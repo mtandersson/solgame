@@ -39,6 +39,8 @@ pub enum Tool {
     Finish,
     Draw,
     PileHelp,
+    SelectDeal,
+    CopyDeal,
 }
 
 impl Tool {
@@ -67,6 +69,8 @@ impl Tool {
             Self::Resume => "Continue",
             Self::Help => "Help",
             Self::PileHelp => "Pile help",
+            Self::SelectDeal => "Select deal…",
+            Self::CopyDeal => "Copy deal",
         }
     }
 
@@ -87,12 +91,16 @@ impl Tool {
             Self::Resume => "F12",
             Self::Help => "F1",
             Self::PileHelp => "",
+            Self::SelectDeal => "Ctrl+G",
+            Self::CopyDeal => "Ctrl+C",
         }
     }
 }
 
 /// Paint the header band behind the toolbar.
 pub fn header() {
+    note_shown(Tool::SelectDeal);
+    note_shown(Tool::CopyDeal);
     let v = crate::viewport::visible();
     draw_rectangle(v.x, v.y, v.w, HEADER - v.y, rgb(BAR));
     draw_line(v.x, HEADER, v.x + v.w, HEADER, 1., rgb(BORDER));
@@ -115,6 +123,8 @@ const MENUS: [(&str, &[Tool]); 5] = [
         &[
             Tool::New,
             Tool::Replay,
+            Tool::SelectDeal,
+            Tool::CopyDeal,
             Tool::Games,
             Tool::Change,
             Tool::Save,
@@ -386,7 +396,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32) {
                 c,
             );
         }
-        Tool::PileHelp => {} // Menu only; no toolbar hit target.
+        Tool::PileHelp | Tool::SelectDeal | Tool::CopyDeal => {} // Menu only; no toolbar hit target.
         Tool::Help => {
             draw_circle_lines(cx, cy, 9., 2., c);
             centered("?", cx, cy + 5., 15., c);

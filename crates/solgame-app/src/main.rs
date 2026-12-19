@@ -1,5 +1,6 @@
 mod appearance;
 mod art;
+mod catalog;
 mod freecell_table;
 mod table;
 mod table_theme;
@@ -10,6 +11,7 @@ use art::{
     card_back_themed, centered, face_band, face_themed, frame, pip, plate, rgb, words, BackTheme,
     FaceTheme,
 };
+use catalog::{Catalog, CatalogAction, Variant as CatalogVariant};
 use freecell_table::{FreeTable, Spot as FreeSpot};
 use macroquad::prelude::*;
 use solgame_app::history::{History, Variant, Win};
@@ -167,6 +169,9 @@ fn mode_button() {
         16.,
         rgb(0xf0cd91),
     );
+    let r = catalog::BUTTON;
+    plate(r, 3., rgb(0x224b3f));
+    centered("Games (F10)", r.x + r.w / 2., 19., 16., rgb(0xf0cd91));
 }
 fn free_hit(table: &FreeTable, point: Vec2) -> Option<FreeSpot> {
     FREE_LAYOUT
@@ -684,6 +689,7 @@ async fn main() {
     let mut table = Table::new(start_seed());
     let mut free = None::<FreeTable>;
     let mut switching = false;
+    let mut catalog = None::<Catalog>;
     let mut free_down = None::<(FreeSpot, Vec2)>;
     let reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
     let mut victory = Victory::default();
@@ -704,6 +710,69 @@ async fn main() {
         )));
         let (mx, my) = mouse_position();
         let mouse = vec2(mx, my) / scale - off;
+        let catalog_key = is_key_pressed(KeyCode::F10)
+            || (is_mouse_button_pressed(MouseButton::Left) && catalog::BUTTON.contains(mouse));
+        if let Some(picker) = &mut catalog {
+            match picker.input(mouse) {
+                CatalogAction::Close => {
+                    catalog = None;
+                    next_auto = get_time() + 0.22;
+                }
+                CatalogAction::KeepOpen => {
+                    if let Some(free) = &free {
+                        render_free(free, keys, confirm, false, look);
+                    } else {
+                        render(&table, keys, confirm, mouse, look, &victory);
+                    }
+                    picker.draw();
+                }
+                CatalogAction::Replace(variant) => {
+                    let seed = free
+                        .as_ref()
+                        .map_or_else(|| table.game.seed(), |free| free.game.seed())
+                        .wrapping_add(1);
+                    match variant {
+                        CatalogVariant::FreeCell => free = Some(FreeTable::new(seed)),
+                        CatalogVariant::DrawOne | CatalogVariant::DrawThree => {
+                            free = None;
+                            let profile = if variant == CatalogVariant::DrawOne {
+                                DrawProfile::One
+                            } else {
+                                DrawProfile::Three
+                            };
+                            table = Table::with_draw_profile(seed, profile);
+                        }
+                    }
+                    confirm = None;
+                    victory = Victory::default();
+                    history_save_failed = false;
+                    catalog = None;
+                }
+            }
+            next_frame().await;
+            continue;
+        }
+        if catalog_key && recent.is_none() && !switching && !is_key_pressed(KeyCode::Escape) {
+            let mode = if free.is_some() {
+                CatalogVariant::FreeCell
+            } else if table.game.draw_profile() == DrawProfile::One {
+                CatalogVariant::DrawOne
+            } else {
+                CatalogVariant::DrawThree
+            };
+            down = None;
+            free_down = None;
+            if let Some(free) = &free {
+                render_free(free, keys, confirm, false, look);
+            } else {
+                render(&table, keys, confirm, mouse, look, &victory);
+            }
+            let picker = Catalog::new(mode);
+            picker.draw();
+            catalog = Some(picker);
+            next_frame().await;
+            continue;
+        }
         let mode_key = is_key_pressed(KeyCode::F9)
             || (is_mouse_button_pressed(MouseButton::Left) && MODE_RECT.contains(mouse));
         if recent.is_none() && !is_key_pressed(KeyCode::Escape) && mode_key {

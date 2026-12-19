@@ -41,6 +41,8 @@ fn builds_on(above: Card, below: Card) -> bool {
 }
 
 impl Game {
+    pub const SHUFFLE_VERSION: u8 = 1;
+
     pub fn new(seed: u64) -> Self {
         let mut deck: Vec<_> = Suit::ALL
             .into_iter()

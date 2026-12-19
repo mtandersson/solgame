@@ -32,7 +32,7 @@ impl AttemptId {
         }
     }
 
-    fn parse_key(key: &str) -> Option<Self> {
+    pub(crate) fn parse_key(key: &str) -> Option<Self> {
         let mut parts = key.split('-');
         let id = Self {
             nanos: u128::from_str_radix(parts.next()?, 16).ok()?,
@@ -42,7 +42,7 @@ impl AttemptId {
         (id.key() == key).then_some(id)
     }
 
-    fn key(self) -> String {
+    pub(crate) fn key(self) -> String {
         format!(
             "{:032x}-{:08x}-{:016x}",
             self.nanos, self.process, self.serial

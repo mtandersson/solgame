@@ -1,7 +1,9 @@
 //! A completed run or set leaving the tableau: the cards fan out one after
 //! another and glide to the completed-runs counter. Presentation only; the
 //! engine has already moved the cards, so this works from the rects they
-//! occupied just before the sweep and never needs card identity.
+//! occupied just before the sweep and never needs card identity. A sweep is
+//! stamped when queued, so one left over from a game that was since replaced
+//! expires by the clock instead of replaying later.
 use crate::appearance::Appearance;
 use crate::art::face_themed;
 use macroquad::prelude::*;
@@ -53,8 +55,13 @@ thread_local! {
     static STATE: RefCell<State> = RefCell::new(State { allowed: true, sweeps: Vec::new() });
 }
 
-/// Motion is off (reduced motion, a deal or the win cascade): drop what is
+/// Motion is off (reduced motion or a deal in progress): drop what is
 /// waiting and show nothing.
+/// Forget any sweep in progress (undo, redo).
+pub fn clear() {
+    STATE.with(|s| s.borrow_mut().sweeps.clear());
+}
+
 pub fn allow(allowed: bool) {
     STATE.with(|s| {
         let mut s = s.borrow_mut();
@@ -67,14 +74,14 @@ pub fn allow(allowed: bool) {
 
 /// Start sweeping `cards` (each with the rect it was drawn at, in pile order)
 /// towards `dest`.
-pub fn queue(cards: Vec<(Card, Rect)>, dest: Rect) {
+pub fn queue(cards: Vec<(Card, Rect)>, dest: Rect, now: f64) {
     STATE.with(|s| {
         let mut s = s.borrow_mut();
         if s.allowed && !cards.is_empty() {
             s.sweeps.push(Sweep {
                 cards,
                 dest,
-                start: None,
+                start: Some(now),
             });
         }
     });

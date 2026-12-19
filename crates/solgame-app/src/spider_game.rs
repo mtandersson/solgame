@@ -221,6 +221,7 @@ impl SpiderGame {
 
     pub fn undo(&mut self) -> bool {
         let undone = self.0.game.undo();
+        self.0.cleared.clear();
         if undone {
             self.0.refresh();
         }
@@ -228,6 +229,7 @@ impl SpiderGame {
     }
     pub fn redo(&mut self) -> bool {
         let redone = self.0.game.redo();
+        self.0.cleared.clear();
         if redone {
             self.0.refresh();
         }

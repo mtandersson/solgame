@@ -977,8 +977,8 @@ fn render_spider(
             table.game.completed_runs(),
             table.game.required_runs()
         ),
-        215.,
-        170.,
+        spider_table::COMPLETED_LABEL.0,
+        spider_table::COMPLETED_LABEL.1,
         24.,
         rgb(0xc3d4c2),
     );

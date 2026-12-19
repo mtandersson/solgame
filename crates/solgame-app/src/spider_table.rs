@@ -119,6 +119,7 @@ impl SpiderTable {
         self.selected = None;
     }
     pub fn undo(&mut self) {
+        crate::run_clear::clear();
         self.message = if self.game.undo() {
             self.timeline.undone();
             "Move undone."
@@ -217,7 +218,7 @@ impl SpiderTable {
                 .zip(rects.into_iter().skip(skip))
                 .map(|(&card, rect)| (card_face(card), rect))
                 .collect();
-            crate::run_clear::queue(cards, COMPLETED_RUNS);
+            crate::run_clear::queue(cards, completed_runs_dest(), macroquad::time::get_time());
         }
     }
 
@@ -267,8 +268,19 @@ impl SpiderTable {
     }
 }
 
-/// Where swept runs glide to: beside the "COMPLETED RUNS" counter.
-const COMPLETED_RUNS: Rect = Rect::new(500., 112., 52., 70.);
+/// Top-left of the "COMPLETED RUNS" counter text (24 px), shared with its drawing.
+pub const COMPLETED_LABEL: (f32, f32) = (215., 170.);
+
+/// Where swept runs glide to: just after the counter text, mid-height.
+fn completed_runs_dest() -> Rect {
+    let width = crate::art::text_width("COMPLETED RUNS: 0 / 8", 24.);
+    Rect::new(
+        COMPLETED_LABEL.0 + width + 16.,
+        COMPLETED_LABEL.1 - 40.,
+        52.,
+        70.,
+    )
+}
 
 /// One column as it stood before a sweep, for the layout's fan spacing.
 struct BeforeSweep {

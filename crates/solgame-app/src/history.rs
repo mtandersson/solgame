@@ -91,6 +91,7 @@ pub enum Variant {
     Spiderette,
     FortyThieves,
     CopperGate,
+    TidalRing,
     PaintedSteps,
     MoonLadder,
     Switchback,
@@ -111,6 +112,7 @@ impl Variant {
         Some(match id {
             solgame_core::engine::forty_thieves::FORTY_THIEVES => Self::FortyThieves,
             solgame_core::engine::forty_thieves::COPPER_GATE => Self::CopperGate,
+            solgame_core::engine::forty_thieves::TIDAL_RING => Self::TidalRing,
             solgame_core::engine::forty_thieves::PAINTED_STEPS => Self::PaintedSteps,
             solgame_core::engine::forty_thieves::MOON_LADDER => Self::MoonLadder,
             solgame_core::engine::forty_thieves::SWITCHBACK => Self::Switchback,
@@ -131,7 +133,7 @@ impl Variant {
         })
     }
 
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
@@ -151,6 +153,7 @@ impl Variant {
         Self::Spiderette,
         Self::FortyThieves,
         Self::CopperGate,
+        Self::TidalRing,
         Self::PaintedSteps,
         Self::MoonLadder,
         Self::Switchback,
@@ -176,6 +179,7 @@ impl Variant {
             Self::Spiderette => "Spiderette",
             Self::FortyThieves => "Forty Thieves",
             Self::CopperGate => "Copper Gate",
+            Self::TidalRing => "Tidal Ring",
             Self::PaintedSteps => "Painted Steps",
             Self::MoonLadder => "Moon Ladder",
             Self::Switchback => "Switchback",
@@ -714,6 +718,7 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::Spiderette => "spiderette",
         Variant::FortyThieves => "forty-thieves",
         Variant::CopperGate => "copper-gate",
+        Variant::TidalRing => "tidal-ring",
         Variant::PaintedSteps => "painted-steps",
         Variant::MoonLadder => "moon-ladder",
         Variant::Switchback => "switchback",
@@ -783,6 +788,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("spiderette") => Variant::Spiderette,
         Some("forty-thieves") => Variant::FortyThieves,
         Some("copper-gate") => Variant::CopperGate,
+        Some("tidal-ring") => Variant::TidalRing,
         Some("painted-steps") => Variant::PaintedSteps,
         Some("moon-ladder") => Variant::MoonLadder,
         Some("switchback") => Variant::Switchback,

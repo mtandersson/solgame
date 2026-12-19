@@ -251,3 +251,25 @@ pub fn painted_steps() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const TIDAL_RING: &str = "tidal-ring";
+pub fn tidal_ring() -> Arc<GameSpec> {
+    build_table(
+        TIDAL_RING,
+        "Tidal Ring",
+        TableRules {
+            build: Link {
+                rank: RankStep::DescendingWrap,
+                colour: ColourRule::Any,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::King),
+            heights: [5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+            visible: 5,
+            draw: 1,
+            redeals: 0,
+            reverse: false,
+        },
+    )
+}

@@ -5,8 +5,8 @@ use std::sync::{Arc, LazyLock};
 
 use super::{
     forty_thieves::{
-        copper_gate, forty_thieves, moon_ladder, painted_steps, silk_road, switchback, COPPER_GATE,
-        FORTY_THIEVES, MOON_LADDER, PAINTED_STEPS, SILK_ROAD, SWITCHBACK,
+        copper_gate, forty_thieves, moon_ladder, painted_steps, silk_road, switchback, tidal_ring,
+        COPPER_GATE, FORTY_THIEVES, MOON_LADDER, PAINTED_STEPS, SILK_ROAD, SWITCHBACK, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -103,7 +103,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 24] = [
+const DEFINITIONS: [Definition; 25] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -574,6 +574,30 @@ const DEFINITIONS: [Definition; 24] = [
         },
     },
     Definition {
+        id: TIDAL_RING,
+        factory: tidal_ring,
+        metadata: Metadata {
+            name: "Tidal Ring",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down (King on Ace allowed) regardless of suit. Move ordered runs.",
+                layout: "Deal across ten columns (5, 5, 5, 5, 5, 5, 5, 5, 5, 5 cards). All face up.",
+                stock: "Draw 1 at a time from 54 cards. No redeals.",
+                tip: "Loop a King onto an Ace to clear a longer run before splitting it.",
+                objective: "Build eight suited foundations from Ace up to King.",
+                moves: &[
+                    "Build down (King on Ace allowed) regardless of suit.",
+                    "Move ordered runs. Kings lead into spaces.",
+                    "Draw 1 at a time from 54 cards. No redeals.",
+                    "Build foundations by suit from Ace up to King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["two decks", "regardless of suit", "runs", "draw 1"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
         id: PAINTED_STEPS,
         factory: painted_steps,
         metadata: Metadata {
@@ -772,6 +796,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "tidal-ring",
                 "painted-steps",
                 "moon-ladder",
                 "switchback",
@@ -825,6 +850,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            tidal_ring(),
             painted_steps(),
             moon_ladder(),
             switchback(),

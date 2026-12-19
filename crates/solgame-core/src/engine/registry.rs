@@ -6,13 +6,14 @@ use std::sync::{Arc, LazyLock};
 use super::{
     forty_thieves::{
         amber_lock, copper_gate, crosscurrent, crown_relay, forty_thieves, glass_arcade,
-        harbor_lights, high_meadow, kingfisher, lantern_walk, mirror_hall, moon_ladder, north_wind,
-        painted_steps, pocket_parade, rainfall, redwood_trail, silk_road, silver_spire,
-        snow_bridge, stone_orchard, sunrise_ridge, switchback, three_keys, tidal_ring, AMBER_LOCK,
-        COPPER_GATE, CROSSCURRENT, CROWN_RELAY, FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS,
-        HIGH_MEADOW, KINGFISHER, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS,
-        POCKET_PARADE, RAINFALL, REDWOOD_TRAIL, SILK_ROAD, SILVER_SPIRE, SNOW_BRIDGE,
-        STONE_ORCHARD, SUNRISE_RIDGE, SWITCHBACK, THREE_KEYS, TIDAL_RING,
+        harbor_lights, high_meadow, kingfisher, kings_ferry, lantern_walk, mirror_hall,
+        moon_ladder, north_wind, painted_steps, pocket_parade, rainfall, redwood_trail, silk_road,
+        silver_spire, snow_bridge, stone_orchard, sunrise_ridge, switchback, three_keys,
+        tidal_ring, AMBER_LOCK, COPPER_GATE, CROSSCURRENT, CROWN_RELAY, FORTY_THIEVES,
+        GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER, KINGS_FERRY, LANTERN_WALK,
+        MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS, POCKET_PARADE, RAINFALL,
+        REDWOOD_TRAIL, SILK_ROAD, SILVER_SPIRE, SNOW_BRIDGE, STONE_ORCHARD, SUNRISE_RIDGE,
+        SWITCHBACK, THREE_KEYS, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -109,7 +110,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 43] = [
+const DEFINITIONS: [Definition; 44] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -576,6 +577,30 @@ const DEFINITIONS: [Definition; 43] = [
             },
             difficulty: Difficulty::Hard,
             tags: &["two decks", "alternating", "kings", "one pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: KINGS_FERRY,
+        factory: kings_ferry,
+        metadata: Metadata {
+            name: "Kings Ferry",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build up regardless of suit. Move ordered runs.",
+                layout: "2 holding cells. Deal across ten columns (4, 3, 2, 1, 1, 2, 1, 2, 3, 4 cards). Expose up to 1 per column.",
+                stock: "Deal 29 stock cards in rows of ten, left to right. Gaps allowed.",
+                tip: "Ferry Kings to their homes before dealing more cards onto the columns.",
+                objective: "Build four suited foundations from King down to Ace.",
+                moves: &[
+                    "Build up regardless of suit.",
+                    "Move ordered runs. Aces lead into spaces.",
+                    "Park a column card in each free cell.",
+                    "Build foundations by suit from King down to Ace.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "regardless of suit", "runs", "deal rows"],
             navigation: Navigation::Piles,
         },
     },
@@ -1234,6 +1259,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "kings-ferry",
                 "stone-orchard",
                 "crosscurrent",
                 "sunrise-ridge",
@@ -1306,6 +1332,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            kings_ferry(),
             stone_orchard(),
             crosscurrent(),
             sunrise_ridge(),

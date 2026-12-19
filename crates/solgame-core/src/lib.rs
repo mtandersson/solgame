@@ -6,6 +6,7 @@
 //! undo together with the move that caused them.
 
 mod finish;
+pub mod freecell;
 
 use std::{array, fmt};
 

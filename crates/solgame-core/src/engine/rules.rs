@@ -285,7 +285,7 @@ impl RuleGame {
         (cells + 1) << spare.min(32)
     }
 
-    fn is_won(&self) -> bool {
+    pub fn is_won(&self) -> bool {
         match self.spec.win {
             WinRule::ZonesEmpty(role) => self
                 .spec
@@ -650,5 +650,60 @@ mod tests {
         );
         assert!(game.undo());
         assert_eq!(game, before_win);
+    }
+
+    #[test]
+    fn four_suit_stock_row_that_collects_does_not_leave_ten_new_tails() {
+        let mut game = RuleGame::new(spider_with_profile(SpiderProfile::FourSuit), 42).unwrap();
+        let columns = game.spec.zones_of(ZoneRole::Tableau);
+        let foundations = game.spec.zones_of(ZoneRole::Foundation);
+        let stock = game.spec.first_of(ZoneRole::Stock).unwrap();
+        let mut deck: Vec<_> = game
+            .state
+            .zones
+            .iter_mut()
+            .flat_map(|pile| pile.drain(..))
+            .collect();
+        deck.sort_unstable_by_key(|card| card.instance);
+        for card in &mut deck {
+            card.face_up = true;
+        }
+        for (i, &foundation) in foundations[..5].iter().enumerate() {
+            game.state.zones[foundation.index()] =
+                deck[i * 13..(i + 1) * 13].iter().rev().copied().collect();
+        }
+        game.state.zones[columns[0].index()] = deck[66..78].iter().rev().copied().collect();
+        for (i, card) in deck[78..95].iter().copied().enumerate() {
+            game.state.zones[columns[1 + i % 9].index()].push(card);
+        }
+        game.state.zones[stock.index()] = deck[95..]
+            .iter()
+            .copied()
+            .chain([deck[65]])
+            .map(|card| CardState {
+                face_up: false,
+                ..card
+            })
+            .collect();
+
+        let before = game.clone();
+        let before_heights: Vec<_> = columns.iter().map(|&id| game.zone(id).len()).collect();
+        let events = game.apply(Action::DealRow).unwrap();
+        assert!(game.zone(stock).is_empty());
+        assert!(game.zone(columns[0]).is_empty()); // no dealt tail to animate here
+        assert!(events.contains(&Event::CardsMoved {
+            from: columns[0],
+            to: foundations[5],
+            count: 13,
+        }));
+        assert_eq!(
+            game.zone(foundations[5]).last().unwrap().instance,
+            CardInstanceId(65)
+        );
+        for (i, &column) in columns.iter().enumerate().skip(1) {
+            assert_eq!(game.zone(column).len(), before_heights[i] + 1);
+        }
+        assert!(game.undo());
+        assert_eq!(game, before);
     }
 }

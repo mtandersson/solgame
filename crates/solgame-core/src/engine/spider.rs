@@ -10,6 +10,7 @@ pub const SPIDER_1SUIT: &str = "spider-1suit";
 pub const SPIDER_2SUIT: &str = "spider-2suit";
 
 pub const SPIDER_4SUIT: &str = "spider-4suit";
+pub const SPIDER_4SUIT_SHUFFLE_REVISION: u8 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpiderProfile {
@@ -81,7 +82,10 @@ pub fn spider_with_profile(profile: SpiderProfile) -> Arc<GameSpec> {
         id: GameId::new(id),
         title: title.into(),
         rules_revision: 1,
-        shuffle_revision: 1,
+        shuffle_revision: match profile {
+            SpiderProfile::FourSuit => SPIDER_4SUIT_SHUFFLE_REVISION,
+            _ => 1,
+        },
         decks: 2,
         run_suits,
         zones,

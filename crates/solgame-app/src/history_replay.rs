@@ -22,6 +22,7 @@ pub fn replay_profile(deal: Deal) -> Option<Profile> {
         Variant::FreeCell => Profile::FreeCell,
         Variant::SpiderOne => Profile::SpiderOne,
         Variant::SpiderTwo => Profile::SpiderTwo,
+        Variant::SpiderFour => Profile::SpiderFour,
         Variant::PyramidSinglePass => Profile::PyramidSinglePass,
         Variant::GolfNonWrapping => Profile::GolfNonWrapping,
     };

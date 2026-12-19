@@ -82,7 +82,7 @@ impl TableauView for freecell::Game {
     }
 }
 
-impl TableauView for solgame_core::spider::Game {
+impl TableauView for crate::spider_game::SpiderGame {
     fn column_count(&self) -> usize {
         self.columns().len()
     }

@@ -1,7 +1,7 @@
 //! Presentation identity and capability metadata. Persistence codecs own their
 //! wire IDs; this mapping does not use Rust enum discriminants.
 pub use registry::Navigation;
-use solgame_app::resume::Profile;
+use solgame_app::{resume::Profile, spider_game::SpiderProfile};
 use solgame_core::{
     engine::{
         freecell::FREECELL,
@@ -9,7 +9,7 @@ use solgame_core::{
         klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3},
         pyramid::PYRAMID,
         registry::{self, Metadata},
-        spider::{SPIDER_1SUIT, SPIDER_2SUIT},
+        spider::{SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
     },
     DrawProfile,
 };
@@ -23,9 +23,10 @@ pub enum Variant {
     Pyramid,
     Golf,
     SpiderTwoSuit,
+    SpiderFourSuit,
 }
 
-pub const VARIANTS: [Variant; 7] = [
+pub const VARIANTS: [Variant; 8] = [
     Variant::DrawOne,
     Variant::DrawThree,
     Variant::FreeCell,
@@ -33,6 +34,7 @@ pub const VARIANTS: [Variant; 7] = [
     Variant::Pyramid,
     Variant::Golf,
     Variant::SpiderTwoSuit,
+    Variant::SpiderFourSuit,
 ];
 
 impl Variant {
@@ -45,6 +47,7 @@ impl Variant {
             Self::Pyramid => PYRAMID,
             Self::Golf => GOLF_NON_WRAPPING,
             Self::SpiderTwoSuit => SPIDER_2SUIT,
+            Self::SpiderFourSuit => SPIDER_4SUIT,
         }
     }
 
@@ -69,6 +72,7 @@ impl Variant {
             Self::FreeCell => "freecell",
             Self::SpiderOneSuit => "spider-one",
             Self::SpiderTwoSuit => "spider-two",
+            Self::SpiderFourSuit => "spider-four",
             Self::Pyramid => "pyramid",
             Self::Golf => "golf",
         }
@@ -81,6 +85,7 @@ impl Variant {
             Self::FreeCell => Some(Profile::FreeCell),
             Self::SpiderOneSuit => Some(Profile::SpiderOne),
             Self::SpiderTwoSuit => Some(Profile::SpiderTwo),
+            Self::SpiderFourSuit => Some(Profile::SpiderFour),
             Self::Pyramid => Some(Profile::PyramidSinglePass),
             Self::Golf => Some(Profile::GolfNonWrapping),
         }
@@ -96,6 +101,7 @@ impl Variant {
             Self::Pyramid => Native::PyramidSinglePass,
             Self::Golf => Native::GolfNonWrapping,
             Self::SpiderTwoSuit => Native::SpiderTwo,
+            Self::SpiderFourSuit => Native::SpiderFour,
         }
     }
 
@@ -106,10 +112,11 @@ impl Variant {
         }
     }
 
-    pub const fn from_spider(profile: solgame_core::spider::Profile) -> Self {
+    pub const fn from_spider(profile: SpiderProfile) -> Self {
         match profile {
-            solgame_core::spider::Profile::OneSuit => Self::SpiderOneSuit,
-            solgame_core::spider::Profile::TwoSuit => Self::SpiderTwoSuit,
+            SpiderProfile::OneSuit => Self::SpiderOneSuit,
+            SpiderProfile::TwoSuit => Self::SpiderTwoSuit,
+            SpiderProfile::FourSuit => Self::SpiderFourSuit,
         }
     }
 
@@ -131,6 +138,7 @@ mod tests {
             ("pyramid-single-pass", "Pyramid", Navigation::ExposedCards),
             ("golf-non-wrapping", "Golf", Navigation::ExposedCards),
             ("spider-2suit", "Spider · Two Suits", Navigation::Piles),
+            ("spider-4suit", "Spider · Four Suits", Navigation::Piles),
         ];
         assert_eq!(
             VARIANTS.map(|v| (v.registry_key(), v.title(), v.navigation())),
@@ -150,6 +158,7 @@ mod tests {
                 "pyramid",
                 "golf",
                 "spider-two",
+                "spider-four",
             ]
         );
         assert_eq!(
@@ -162,6 +171,7 @@ mod tests {
                 Some(Profile::PyramidSinglePass),
                 Some(Profile::GolfNonWrapping),
                 Some(Profile::SpiderTwo),
+                Some(Profile::SpiderFour),
             ]
         );
         for draw in [DrawProfile::One, DrawProfile::Three] {

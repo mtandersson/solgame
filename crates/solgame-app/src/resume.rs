@@ -3,6 +3,7 @@
 //! Undo opcode. Replay rebuilds engine history, so undo still works on resume.
 
 use crate::history::{Attempt, AttemptId, Deal, Variant, Win};
+use crate::spider_game::{SpiderGame, SpiderProfile};
 use solgame_core::{
     freecell, golf, pyramid, spider, Destination, DrawProfile, Game, Move, Source, Suit,
 };
@@ -24,15 +25,17 @@ pub enum Profile {
     FreeCell,
     SpiderOne,
     SpiderTwo,
+    SpiderFour,
     PyramidSinglePass,
     GolfNonWrapping,
 }
 
 impl Profile {
-    pub const fn from_spider(profile: spider::Profile) -> Self {
+    pub const fn from_spider(profile: SpiderProfile) -> Self {
         match profile {
-            spider::Profile::OneSuit => Self::SpiderOne,
-            spider::Profile::TwoSuit => Self::SpiderTwo,
+            SpiderProfile::OneSuit => Self::SpiderOne,
+            SpiderProfile::TwoSuit => Self::SpiderTwo,
+            SpiderProfile::FourSuit => Self::SpiderFour,
         }
     }
 
@@ -45,6 +48,7 @@ impl Profile {
             Self::PyramidSinglePass => 4,
             Self::GolfNonWrapping => 5,
             Self::SpiderTwo => 6,
+            Self::SpiderFour => 7,
         }
     }
 
@@ -57,6 +61,7 @@ impl Profile {
             4 => Ok(Self::PyramidSinglePass),
             5 => Ok(Self::GolfNonWrapping),
             6 => Ok(Self::SpiderTwo),
+            7 => Ok(Self::SpiderFour),
             _ => Err(invalid("Unsupported resume profile")),
         }
     }
@@ -66,6 +71,7 @@ impl Profile {
             Self::Klondike(_) => Game::SHUFFLE_VERSION,
             Self::FreeCell => freecell::Game::SHUFFLE_VERSION,
             Self::SpiderOne | Self::SpiderTwo => spider::Game::SHUFFLE_VERSION,
+            Self::SpiderFour => solgame_core::engine::spider::SPIDER_4SUIT_SHUFFLE_REVISION,
             Self::PyramidSinglePass => pyramid::Game::SHUFFLE_VERSION,
             Self::GolfNonWrapping => golf::Game::SHUFFLE_VERSION,
         }
@@ -85,7 +91,7 @@ pub enum Action {
 pub enum Resumed {
     Klondike(Game),
     FreeCell(freecell::Game),
-    Spider(spider::Game),
+    Spider(SpiderGame),
     Pyramid(pyramid::Game),
     Golf(golf::Game),
 }
@@ -105,6 +111,7 @@ pub enum HistoryProfile {
     FreeCell,
     SpiderOne,
     SpiderTwo,
+    SpiderFour,
     PyramidSinglePass,
     GolfNonWrapping,
 }
@@ -115,6 +122,7 @@ impl From<HistoryProfile> for Profile {
             HistoryProfile::FreeCell => Self::FreeCell,
             HistoryProfile::SpiderOne => Self::SpiderOne,
             HistoryProfile::SpiderTwo => Self::SpiderTwo,
+            HistoryProfile::SpiderFour => Self::SpiderFour,
             HistoryProfile::PyramidSinglePass => Self::PyramidSinglePass,
             HistoryProfile::GolfNonWrapping => Self::GolfNonWrapping,
         }
@@ -136,6 +144,7 @@ impl Timeline {
             HistoryProfile::FreeCell => Variant::FreeCell,
             HistoryProfile::SpiderOne => Variant::SpiderOne,
             HistoryProfile::SpiderTwo => Variant::SpiderTwo,
+            HistoryProfile::SpiderFour => Variant::SpiderFour,
             HistoryProfile::PyramidSinglePass => Variant::PyramidSinglePass,
             HistoryProfile::GolfNonWrapping => Variant::GolfNonWrapping,
         };
@@ -169,18 +178,19 @@ impl Timeline {
         })
     }
 
-    fn spider_history_profile(profile: spider::Profile) -> HistoryProfile {
+    fn spider_history_profile(profile: SpiderProfile) -> HistoryProfile {
         match profile {
-            spider::Profile::OneSuit => HistoryProfile::SpiderOne,
-            spider::Profile::TwoSuit => HistoryProfile::SpiderTwo,
+            SpiderProfile::OneSuit => HistoryProfile::SpiderOne,
+            SpiderProfile::TwoSuit => HistoryProfile::SpiderTwo,
+            SpiderProfile::FourSuit => HistoryProfile::SpiderFour,
         }
     }
 
-    pub fn new_spider(profile: spider::Profile, seed: u64) -> Self {
+    pub fn new_spider(profile: SpiderProfile, seed: u64) -> Self {
         Self::new(Self::spider_history_profile(profile), seed)
     }
 
-    pub fn from_spider_checkpoint(profile: spider::Profile, c: Checkpoint) -> io::Result<Self> {
+    pub fn from_spider_checkpoint(profile: SpiderProfile, c: Checkpoint) -> io::Result<Self> {
         Self::from_checkpoint(Self::spider_history_profile(profile), c)
     }
 
@@ -255,11 +265,13 @@ impl Checkpoint {
                 Resumed::Klondike(Game::with_draw_profile(self.seed, profile))
             }
             Profile::FreeCell => Resumed::FreeCell(freecell::Game::new(self.seed)),
-            Profile::SpiderOne => Resumed::Spider(spider::Game::new(self.seed)),
-            Profile::SpiderTwo => Resumed::Spider(spider::Game::with_profile(
-                self.seed,
-                spider::Profile::TwoSuit,
-            )),
+            Profile::SpiderOne => Resumed::Spider(SpiderGame::new(self.seed)),
+            Profile::SpiderTwo => {
+                Resumed::Spider(SpiderGame::with_profile(self.seed, SpiderProfile::TwoSuit))
+            }
+            Profile::SpiderFour => {
+                Resumed::Spider(SpiderGame::with_profile(self.seed, SpiderProfile::FourSuit))
+            }
             Profile::PyramidSinglePass => {
                 Resumed::Pyramid(pyramid::Game::new(self.seed, pyramid::Profile::SinglePass))
             }
@@ -434,7 +446,7 @@ fn decode_action(profile: Profile, record: [u8; 4]) -> io::Result<Action> {
     let [op, src, index, dst] = record;
     let action = match (profile, record) {
         (Profile::Klondike(_), [0, 0, 0, 0]) => Action::Klondike(Move::Draw),
-        (Profile::SpiderOne | Profile::SpiderTwo, [0, 0, 0, 0]) => {
+        (Profile::SpiderOne | Profile::SpiderTwo | Profile::SpiderFour, [0, 0, 0, 0]) => {
             Action::Spider(spider::Action::DealRow)
         }
         (Profile::Klondike(_), _) if op == 1 => {
@@ -459,7 +471,7 @@ fn decode_action(profile: Profile, record: [u8; 4]) -> io::Result<Action> {
             to: freecell_pile(dst)?,
             count: index.into(),
         }),
-        (Profile::SpiderOne | Profile::SpiderTwo, _) if op == 1 => {
+        (Profile::SpiderOne | Profile::SpiderTwo | Profile::SpiderFour, _) if op == 1 => {
             Action::Spider(spider::Action::Move {
                 from: src.into(),
                 index: index.into(),
@@ -712,8 +724,9 @@ mod tests {
     #[test]
     fn spider_checkpoint_wire_tags_keep_one_suit_bytes_unchanged() -> io::Result<()> {
         for (profile, tag, mode) in [
-            (Profile::SpiderOne, 3, spider::Profile::OneSuit),
-            (Profile::SpiderTwo, 6, spider::Profile::TwoSuit),
+            (Profile::SpiderOne, 3, SpiderProfile::OneSuit),
+            (Profile::SpiderTwo, 6, SpiderProfile::TwoSuit),
+            (Profile::SpiderFour, 7, SpiderProfile::FourSuit),
         ] {
             let c = checkpoint(profile, vec![Action::Spider(spider::Action::DealRow)]);
             let mut expected = b"SOLGAME-RESUME-2\n".to_vec();
@@ -731,8 +744,8 @@ mod tests {
             assert_eq!(game.profile(), mode);
             assert_eq!(game.stock_len(), 40);
 
-            if mode == spider::Profile::TwoSuit {
-                assert!(Timeline::from_spider_checkpoint(spider::Profile::OneSuit, c).is_err());
+            if mode == SpiderProfile::TwoSuit {
+                assert!(Timeline::from_spider_checkpoint(SpiderProfile::OneSuit, c).is_err());
                 let mut wrong_version = bytes;
                 wrong_version[MAGIC.len() + KEY_LEN + 1] = 2;
                 assert!(Checkpoint::decode(&wrong_version).is_err());
@@ -748,6 +761,7 @@ mod tests {
             (Profile::FreeCell, Variant::FreeCell),
             (Profile::SpiderOne, Variant::SpiderOne),
             (Profile::SpiderTwo, Variant::SpiderTwo),
+            (Profile::SpiderFour, Variant::SpiderFour),
         ] {
             let mut checkpoint = checkpoint(profile, Vec::new());
             checkpoint.elapsed_ms = 31_000;
@@ -755,6 +769,7 @@ mod tests {
                 Profile::FreeCell => HistoryProfile::FreeCell,
                 Profile::SpiderOne => HistoryProfile::SpiderOne,
                 Profile::SpiderTwo => HistoryProfile::SpiderTwo,
+                Profile::SpiderFour => HistoryProfile::SpiderFour,
                 _ => unreachable!(),
             };
             let mut timeline = Timeline::from_checkpoint(history_profile, checkpoint.clone())?;

@@ -13,11 +13,11 @@ const ONLY: Rect = Rect::new(458., 183., 171., 33.);
 const RECENT: Rect = Rect::new(637., 183., 127., 33.);
 const MAX_QUERY: usize = 32;
 
-fn read_favorites(path: &std::path::Path) -> io::Result<[bool; 7]> {
+fn read_favorites(path: &std::path::Path) -> io::Result<[bool; VARIANTS.len()]> {
     let invalid = || io::Error::new(io::ErrorKind::InvalidData, "Invalid catalog favorites");
     let metadata = match std::fs::symlink_metadata(path) {
         Ok(metadata) => metadata,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok([false; 7]),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok([false; VARIANTS.len()]),
         Err(error) => return Err(error),
     };
     if !metadata.is_file() || metadata.len() > 256 {
@@ -34,7 +34,7 @@ fn read_favorites(path: &std::path::Path) -> io::Result<[bool; 7]> {
     if lines.next() != Some("solgame-favorites-v1") {
         return Err(invalid());
     }
-    let mut output = [false; 7];
+    let mut output = [false; VARIANTS.len()];
     for line in lines {
         let index = VARIANTS
             .iter()
@@ -47,7 +47,7 @@ fn read_favorites(path: &std::path::Path) -> io::Result<[bool; 7]> {
     Ok(output)
 }
 
-fn save_favorites(path: &std::path::Path, value: [bool; 7]) -> io::Result<()> {
+fn save_favorites(path: &std::path::Path, value: [bool; VARIANTS.len()]) -> io::Result<()> {
     // Refuse a known malformed or unreadable destination. The rename publishes
     // atomically, but does not serialize independently racing writers.
     read_favorites(path)?;
@@ -72,7 +72,7 @@ const RULES_BUTTON: Rect = Rect::new(397., 553., 109., 42.);
 const RULES_CLOSE: Rect = Rect::new(622., 482., 172., 41.);
 
 fn row(index: usize) -> Rect {
-    Rect::new(236., 226. + index as f32 * 46., 528., 43.)
+    Rect::new(236., 226. + index as f32 * 40., 528., 37.)
 }
 
 fn favorite_button(row: Rect) -> Rect {
@@ -125,7 +125,7 @@ pub struct Catalog {
     preview: Option<Variant>,
     matches: Vec<usize>,
     query: String,
-    favorites: [bool; 7],
+    favorites: [bool; VARIANTS.len()],
     favorites_only: bool,
     recent: Vec<Variant>,
     recent_only: bool,
@@ -136,8 +136,8 @@ pub struct Catalog {
 
 impl Catalog {
     pub fn new(current: Variant) -> Self {
-        let result =
-            user_config("favorites.conf").map_or(Ok([false; 7]), |path| read_favorites(&path));
+        let result = user_config("favorites.conf")
+            .map_or(Ok([false; VARIANTS.len()]), |path| read_favorites(&path));
         Self {
             current,
             selected: VARIANTS.iter().position(|v| *v == current).unwrap_or(0),
@@ -489,8 +489,8 @@ impl Catalog {
                     0x224b3f
                 }),
             );
-            words(variant.title(), r.x + 14., r.y + 18., 20., rgb(0xfff9e9));
-            words(variant.details(), r.x + 14., r.y + 36., 14., rgb(0xfff9e9));
+            words(variant.title(), r.x + 14., r.y + 17., 19., rgb(0xfff9e9));
+            words(variant.details(), r.x + 14., r.y + 32., 14., rgb(0xfff9e9));
             let star = favorite_button(r);
             plate(star, 5., rgb(0x15382f));
             centered(
@@ -628,9 +628,14 @@ mod tests {
         assert!(picker.preview_input(false, true));
         assert!(!picker.armed && picker.surprise.is_none());
 
+        let won_old_profiles = [NativeVariant::SpiderOne, NativeVariant::SpiderTwo];
+        picker.arm_surprise(Ok(won_old_profiles.into_iter().collect()), || 0);
+        assert_eq!(picker.start(), Some(Variant::SpiderFourSuit));
+
         picker.arm_surprise(
-            Ok([NativeVariant::SpiderOne, NativeVariant::SpiderTwo]
+            Ok(won_old_profiles
                 .into_iter()
+                .chain([NativeVariant::SpiderFour])
                 .collect()),
             || panic!("empty pool must not draw"),
         );
@@ -658,7 +663,7 @@ mod tests {
     }
 
     #[test]
-    fn all_seven_variant_rows_fit_before_catalog_controls() {
+    fn all_variant_rows_fit_before_catalog_controls() {
         for index in 0..VARIANTS.len() {
             let item = row(index);
             assert!(item.bottom() < START.y);
@@ -674,7 +679,7 @@ mod tests {
         let mut catalog = Catalog::new(Variant::DrawThree);
         catalog.recent = vec![Variant::DrawThree, Variant::DrawOne];
         catalog.recent_only = true;
-        catalog.favorites = [true, true, false, false, false, false, false];
+        catalog.favorites = [true, true, false, false, false, false, false, false];
         catalog.favorites_only = true;
         catalog.query = "klondike".to_owned();
         catalog.rebuild();
@@ -707,6 +712,7 @@ mod tests {
             "no redeal",
             "do not wrap",
             "Hearts and spades",
+            "All four suits",
         ]) {
             let rules = variant.metadata().rules;
             assert!(!rules.objective.is_empty());
@@ -725,7 +731,7 @@ mod tests {
         let mut catalog = Catalog::new(Variant::DrawOne);
         catalog.recent = vec![Variant::Pyramid, Variant::DrawThree, Variant::DrawOne];
         catalog.recent_only = true;
-        catalog.favorites = [true, false, false, false, true, false, false];
+        catalog.favorites = [true, false, false, false, true, false, false, false];
         catalog.rebuild();
         assert_eq!(catalog.matches, [4, 1, 0]);
         catalog.favorites_only = true;
@@ -756,8 +762,8 @@ mod tests {
         std::fs::create_dir(&dir)?;
         let result = (|| {
             let path = dir.join("favorites.conf");
-            assert_eq!(read_favorites(&path)?, [false; 7]);
-            let favorites = [true, false, false, true, false, false, false];
+            assert_eq!(read_favorites(&path)?, [false; VARIANTS.len()]);
+            let favorites = [true, false, false, true, false, false, false, false];
             std::fs::write(&path, "solgame-favorites-v1\nklondike-one\nspider-one\n")?;
             assert_eq!(read_favorites(&path)?, favorites);
             save_favorites(&path, favorites)?;
@@ -807,7 +813,7 @@ mod tests {
         assert!(picker.start().is_none());
         picker.query = "sPiDer suit".into();
         picker.rebuild();
-        assert_eq!(picker.matches, vec![3, 6]);
+        assert_eq!(picker.matches, vec![3, 6, 7]);
         assert!(picker.start().is_none());
         assert_eq!(picker.start(), Some(Variant::SpiderOneSuit));
         picker.query = "missing".into();
@@ -839,7 +845,131 @@ mod tests {
         assert_eq!(catalog.start(), Some(Variant::SpiderTwoSuit));
         catalog.step(true);
         assert!(catalog.start().is_none());
+        assert_eq!(catalog.start(), Some(Variant::SpiderFourSuit));
+        catalog.step(true);
+        assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::DrawOne));
         assert_eq!(catalog.current, Variant::DrawThree);
+    }
+
+    #[test]
+    fn four_suit_catalog_save_continue_and_history_replay_share_one_profile() -> io::Result<()> {
+        use crate::{
+            accept_checkpoint, launch_deal, replace_catalog_deal, CheckpointCommand,
+            PreparedCheckpoint, SpiderSpot, Table, Zone,
+        };
+        use solgame_app::{
+            history::{Attempt, Deal},
+            resume::{Profile, Store},
+            spider_game::SpiderProfile,
+        };
+        use solgame_core::DrawProfile;
+
+        let mut picker = Catalog::new(Variant::DrawThree);
+        picker.recent_only = false;
+        picker.favorites_only = false;
+        picker.query = "spider four".into();
+        picker.rebuild();
+        assert_eq!(picker.matches.len(), 1);
+        assert!(picker.preview_input(true, false));
+        assert_eq!(picker.preview, Some(Variant::SpiderFourSuit));
+        picker.preview_input(false, true);
+        assert!(picker.start().is_none());
+        let chosen = picker.start().unwrap();
+
+        let mut table = Table::with_draw_profile(41, DrawProfile::Three);
+        let mut free = None;
+        let mut spider = None;
+        let mut pyramid = None;
+        let mut golf = None;
+        replace_catalog_deal(
+            &mut table,
+            &mut free,
+            &mut spider,
+            &mut pyramid,
+            &mut golf,
+            chosen,
+        );
+        let current = spider.as_mut().unwrap();
+        assert_eq!(current.game.profile(), SpiderProfile::FourSuit);
+        assert_eq!(current.game.seed(), 42);
+        assert!(current.activate_for_dealing(SpiderSpot(Zone::Stock, 0)));
+        let landed = current.game.columns().clone();
+        let checkpoint = current.checkpoint()?;
+        assert_eq!(checkpoint.profile, Profile::SpiderFour);
+        let root =
+            std::env::temp_dir().join(format!("solgame-four-route-{:?}", checkpoint.attempt));
+        let store = Store::new(root.join("checkpoint"));
+        let history = Ok(History::new(root.join("history")));
+        let result = (|| {
+            store.save(&checkpoint)?;
+            launch_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                Profile::FreeCell,
+                901,
+            );
+            let mut pending = None;
+            assert!(!accept_checkpoint(&mut pending, CheckpointCommand::Resume));
+            assert!(free.is_some());
+            assert!(accept_checkpoint(&mut pending, CheckpointCommand::Resume));
+            PreparedCheckpoint::load(&store, &history, false)
+                .unwrap()
+                .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+            let restored = spider.as_mut().unwrap();
+            assert!(free.is_none());
+            assert_eq!(restored.game.profile(), SpiderProfile::FourSuit);
+            assert_eq!(restored.game.columns(), &landed);
+            assert_eq!(restored.checkpoint()?.attempt, checkpoint.attempt);
+            let (attempt, progress) = restored.attempt_state();
+            let progress = progress.unwrap();
+            assert_eq!(progress.deal.variant, NativeVariant::SpiderFour);
+            assert_eq!(progress.moves, 1);
+            restored.undo();
+            assert!(restored.checkpoint()?.actions.is_empty());
+            assert_eq!(restored.game.stock_len(), 50);
+
+            // A recorded-win fixture exercises the same F5 selection and launch path.
+            let mut completed = Attempt::resume_unwon(
+                attempt,
+                Deal {
+                    variant: NativeVariant::SpiderFour,
+                    shuffle_version: checkpoint.shuffle_version,
+                    seed: 42,
+                },
+                5000,
+            );
+            let win = completed.won(80);
+            let history_ref = history.as_ref().unwrap();
+            assert!(history_ref.record(win)?);
+            assert!(!history_ref.record(completed.won(81))?);
+            assert!(PreparedCheckpoint::load(&store, &history, false).is_err());
+            let stats = history_ref.summary()?;
+            assert_eq!(stats.for_variant(NativeVariant::SpiderFour).wins, 1);
+            assert_eq!(stats.for_variant(NativeVariant::SpiderTwo).wins, 0);
+            let wins = history_ref.recent()?;
+            let mut replay = crate::history_replay::Selection::default();
+            assert!(replay.request(&wins).is_none());
+            let (profile, seed) = replay.request(&wins).unwrap();
+            launch_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                profile,
+                seed,
+            );
+            let replayed = spider.as_ref().unwrap();
+            assert_eq!(replayed.game.profile(), SpiderProfile::FourSuit);
+            assert_eq!(replayed.game.seed(), 42);
+            assert_eq!(replayed.game.stock_len(), 50);
+            assert_ne!(replayed.checkpoint()?.attempt, checkpoint.attempt);
+            Ok(())
+        })();
+        result.and(std::fs::remove_dir_all(root))
     }
 }

@@ -3,3 +3,4 @@ pub mod board;
 pub mod history;
 pub mod pyramid_board;
 pub mod resume;
+pub mod spider_game;

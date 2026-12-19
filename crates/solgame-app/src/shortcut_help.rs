@@ -25,7 +25,7 @@ impl Variant {
                 ("F7", "Toggle safe autoplay; other input stops it"),
             ],
             Some(Profile::PyramidSinglePass) => &[("D", "Draw one card from the stock; no redeal")],
-            Some(Profile::SpiderOne | Profile::SpiderTwo) => {
+            Some(Profile::SpiderOne | Profile::SpiderTwo | Profile::SpiderFour) => {
                 &[("Enter on stock", "Deal a row when allowed")]
             }
             Some(Profile::GolfNonWrapping) => &[("D", "Draw one card from the stock; no redeal")],

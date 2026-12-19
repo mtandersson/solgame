@@ -125,7 +125,7 @@ impl GenericBoard {
 mod tests {
     use super::*;
     use macroquad::prelude::vec2;
-    use solgame_core::engine::{registry, Action};
+    use solgame_core::engine::{registry, Action, Game as _};
     use solgame_core::{DrawProfile, Game, Move, Suit};
 
     fn generic(id: &str, seed: u64) -> RuleGame {

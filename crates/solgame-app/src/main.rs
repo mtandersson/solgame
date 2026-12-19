@@ -363,6 +363,26 @@ thread_local! {
     static DEALING: std::cell::RefCell<Vec<(Rect, solgame_core::Card, bool)>> = Default::default();
 }
 
+/// Register a card in the shared opening draw pass; true means paint its
+/// authoritative face at the destination now.
+fn paint_dealt(
+    motion: DealMotion,
+    origin: Rect,
+    (ordinal, total): (usize, usize),
+    target: Rect,
+    card: solgame_core::Card,
+    face_up: bool,
+) -> bool {
+    match motion.place(origin, ordinal, total, target) {
+        Dealt::Waiting => false,
+        Dealt::Flying(at) => {
+            DEALING.with(|d| d.borrow_mut().push((at, card, face_up)));
+            false
+        }
+        Dealt::Landed => true,
+    }
+}
+
 /// One tableau card of a deal: hidden until it leaves the deck, drawn above
 /// the board while it flies, and a normal tableau card once it has landed.
 #[allow(clippy::too_many_arguments)]
@@ -379,14 +399,16 @@ fn dealt_card(
     track: bool,
 ) {
     let total: usize = lens.iter().sum();
-    match motion.place(origin, DealMotion::rank(lens, column, index), total, rect) {
-        Dealt::Waiting => {}
-        Dealt::Flying(at) => DEALING.with(|d| d.borrow_mut().push((at, card, face_up))),
-        Dealt::Landed => {
-            let next =
-                next.filter(|_| motion.landed(DealMotion::rank(lens, column, index + 1), total));
-            tableau_card(card, face_up, rect, next, look, track);
-        }
+    if paint_dealt(
+        motion,
+        origin,
+        (DealMotion::rank(lens, column, index), total),
+        rect,
+        card,
+        face_up,
+    ) {
+        let next = next.filter(|_| motion.landed(DealMotion::rank(lens, column, index + 1), total));
+        tableau_card(card, face_up, rect, next, look, track);
     }
 }
 
@@ -993,12 +1015,39 @@ fn render(
     chrome::status(&format!("Klondike · Deal #{}", table.game.seed()));
     held::draw(look);
 }
+fn native_redeal<T>(
+    active: &mut T,
+    action: Action,
+    replay: fn(&mut T),
+    new_deal: fn(&mut T),
+    motion: &mut DealMotion,
+    reduced_motion: bool,
+) {
+    match action {
+        Action::Restart => replay(active),
+        Action::New => new_deal(active),
+        _ => return,
+    }
+    motion.begin(reduced_motion);
+}
+
+fn golf_deal_rank(lens: &[usize], column: usize, depth: usize) -> usize {
+    lens[..column].iter().sum::<usize>() + depth
+}
+
+fn golf_deal_piles(layout: solgame_app::board::BoardLayout) -> (Rect, Rect) {
+    (
+        layout.slot(Zone::Stock).expect("Golf has a stock"),
+        layout.slot(Zone::Waste).expect("Golf has a waste"),
+    )
+}
+
 fn render_golf(
     active: &GolfTable,
     keys: bool,
     confirm: Option<Action>,
     look: Appearance,
-    _mouse: Vec2,
+    motion: DealMotion,
 ) {
     shell(look, "Golf");
     toolbar(
@@ -1020,14 +1069,25 @@ fn render_golf(
     );
     let layout = golf_table::LAYOUT;
     let view = active.game().view();
-    let stock = layout.slot(Zone::Stock).expect("Golf has a stock");
-    let waste = layout.slot(Zone::Waste).expect("Golf has a waste");
+    let (stock, waste) = golf_deal_piles(layout);
+    let lens = view.columns.each_ref().map(Vec::len);
+    let waste_rank = lens.iter().sum::<usize>();
+    let total = waste_rank + 1;
     if view.stock_count > 0 {
         card_back_themed(stock, look.back);
     } else {
         empty(stock, Some("Empty"));
     }
-    face_themed(waste, view.waste_top, look.face);
+    if paint_dealt(
+        motion,
+        stock,
+        (waste_rank, total),
+        waste,
+        view.waste_top,
+        true,
+    ) {
+        face_themed(waste, view.waste_top, look.face);
+    }
     if keys && active.focus() == GolfSpot::Stock {
         frame(stock, rgb(0xa6e7dc));
     }
@@ -1055,7 +1115,14 @@ fn render_golf(
             }
         }
         for (index, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
-            if let Some(next) = rects.get(index + 1) {
+            let ordinal = golf_deal_rank(&lens, column, index);
+            if !paint_dealt(motion, stock, (ordinal, total), rect, card, true) {
+                continue;
+            }
+            if let Some(next) = rects
+                .get(index + 1)
+                .filter(|_| motion.landed(ordinal + 1, total))
+            {
                 face_band(
                     Rect::new(rect.x, rect.y, rect.w, next.y - rect.y),
                     card,
@@ -1087,6 +1154,7 @@ fn render_golf(
         21.,
         rgb(0xf0cd91),
     );
+    draw_dealing(look);
     chrome::status(&format!("Golf · Deal #{}", active.game().seed()));
 }
 
@@ -1111,7 +1179,13 @@ fn render_pyramid_pile_label(slot: Rect, name: &str, count: usize) {
     );
 }
 
-fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, look: Appearance) {
+fn render_pyramid(
+    active: &PyramidTable,
+    keys: bool,
+    confirm: Option<Action>,
+    look: Appearance,
+    motion: DealMotion,
+) {
     shell(look, "Pyramid");
     toolbar(
         &[
@@ -1133,6 +1207,18 @@ fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, lo
     let view = active.game().view();
     for tile in pyramid_board::tiles(&view) {
         if let Some(card) = tile.card {
+            if let PyramidSpot::Card(solgame_core::pyramid::Source::Pyramid(position)) = tile.spot {
+                if !paint_dealt(
+                    motion,
+                    pyramid_board::STOCK_RECT,
+                    (position.index(), solgame_core::pyramid::CELLS),
+                    tile.rect,
+                    card,
+                    true,
+                ) {
+                    continue;
+                }
+            }
             face_themed(tile.rect, card, look.face);
             if !tile.interactive {
                 draw_rectangle(
@@ -1177,6 +1263,7 @@ fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, lo
         21.,
         rgb(0xf0cd91),
     );
+    draw_dealing(look);
     chrome::status(&format!("Pyramid · Deal #{}", active.game().seed()));
 }
 
@@ -2159,10 +2246,10 @@ async fn main() {
             panel = next_panel;
             next_auto = get_time() + 0.22;
             let variant = if let Some(active) = &golf {
-                render_golf(active, keys, confirm, look, mouse);
+                render_golf(active, keys, confirm, look, DealMotion::default());
                 CatalogVariant::Golf
             } else if let Some(active) = &pyramid {
-                render_pyramid(active, keys, confirm, look);
+                render_pyramid(active, keys, confirm, look, DealMotion::default());
                 CatalogVariant::Pyramid
             } else if let Some(active) = &spider {
                 render_spider(active, keys, confirm, false, look, DealMotion::default());
@@ -2265,9 +2352,9 @@ async fn main() {
                 }
             }
             if let Some(active) = &golf {
-                render_golf(active, keys, confirm, look, mouse);
+                render_golf(active, keys, confirm, look, DealMotion::default());
             } else if let Some(active) = &pyramid {
-                render_pyramid(active, keys, confirm, look);
+                render_pyramid(active, keys, confirm, look, DealMotion::default());
             } else if let Some(active) = &spider {
                 render_spider(active, keys, confirm, false, look, DealMotion::default());
             } else if let Some(active) = &free {
@@ -2319,10 +2406,7 @@ async fn main() {
                         variant,
                     );
                     foundation_motion.clear();
-                    deal_motion.begin(
-                        reduced_motion
-                            || matches!(variant, CatalogVariant::Pyramid | CatalogVariant::Golf),
-                    );
+                    deal_motion.begin(reduced_motion);
                     card_flight::with(|f| f.reset());
                     confirm = None;
                     victory = Victory::default();
@@ -2332,9 +2416,9 @@ async fn main() {
                 }
             }
             if let Some(active) = &golf {
-                render_golf(active, keys, confirm, look, mouse);
+                render_golf(active, keys, confirm, look, deal_motion);
             } else if let Some(active) = &pyramid {
-                render_pyramid(active, keys, confirm, look);
+                render_pyramid(active, keys, confirm, look, deal_motion);
             } else if let Some(spider) = &spider {
                 render_spider(spider, keys, confirm, false, look, deal_motion);
             } else if let Some(free) = &free {
@@ -2360,9 +2444,9 @@ async fn main() {
             free_down = None;
             spider_down = None;
             if let Some(active) = &golf {
-                render_golf(active, keys, confirm, look, mouse);
+                render_golf(active, keys, confirm, look, DealMotion::default());
             } else if let Some(active) = &pyramid {
-                render_pyramid(active, keys, confirm, look);
+                render_pyramid(active, keys, confirm, look, DealMotion::default());
             } else if let Some(spider) = &spider {
                 render_spider(spider, keys, confirm, false, look, DealMotion::default());
             } else if let Some(free) = &free {
@@ -2479,14 +2563,7 @@ async fn main() {
                             seed,
                         );
                         foundation_motion.clear();
-                        deal_motion.begin(
-                            reduced_motion
-                                || matches!(
-                                    profile,
-                                    CheckpointProfile::PyramidSinglePass
-                                        | CheckpointProfile::GolfNonWrapping
-                                ),
-                        );
+                        deal_motion.begin(reduced_motion);
                         card_flight::with(|f| f.reset());
                         confirm = None;
                         victory = Victory::default();
@@ -2499,9 +2576,9 @@ async fn main() {
                 }
             }
             if let Some(active) = &golf {
-                render_golf(active, keys, confirm, look, mouse);
+                render_golf(active, keys, confirm, look, deal_motion);
             } else if let Some(active) = &pyramid {
-                render_pyramid(active, keys, confirm, look);
+                render_pyramid(active, keys, confirm, look, deal_motion);
             } else if let Some(active) = &spider {
                 render_spider(active, keys, confirm, false, look, DealMotion::default());
             } else if let Some(active) = &free {
@@ -2558,11 +2635,14 @@ async fn main() {
                     active.undo();
                     confirm = None;
                 } else if confirm == Some(action) {
-                    if action == Action::Restart {
-                        active.replay();
-                    } else {
-                        active.new_deal();
-                    }
+                    native_redeal(
+                        active,
+                        action,
+                        GolfTable::replay,
+                        GolfTable::new_deal,
+                        &mut deal_motion,
+                        reduced_motion,
+                    );
                     confirm = None;
                     history_save_failed = false;
                 } else {
@@ -2579,7 +2659,7 @@ async fn main() {
                 history_save_failed = !save_win(&history, win);
                 unrecorded_win |= history_save_failed;
             }
-            render_golf(active, keys, confirm, look, mouse);
+            render_golf(active, keys, confirm, look, deal_motion);
             if history_save_failed && active.game().outcome() == solgame_core::golf::Outcome::Won {
                 checkpoint_message(
                     "You won! Could not save local history. Your deal is unchanged.",
@@ -2627,11 +2707,14 @@ async fn main() {
                     active.undo();
                     confirm = None;
                 } else if confirm == Some(action) {
-                    if action == Action::Restart {
-                        active.replay();
-                    } else {
-                        active.new_deal();
-                    }
+                    native_redeal(
+                        active,
+                        action,
+                        PyramidTable::replay,
+                        PyramidTable::new_deal,
+                        &mut deal_motion,
+                        reduced_motion,
+                    );
                     confirm = None;
                     history_save_failed = false;
                 } else {
@@ -2670,7 +2753,7 @@ async fn main() {
                 history_save_failed = !save_win(&history, win);
                 unrecorded_win |= history_save_failed;
             }
-            render_pyramid(active, keys, confirm, look);
+            render_pyramid(active, keys, confirm, look, deal_motion);
             if history_save_failed && active.game().outcome() == solgame_core::pyramid::Outcome::Won
             {
                 checkpoint_message(
@@ -3191,6 +3274,105 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn golf_opening_matches_column_major_deal_and_waste_lands_last() {
+        let golf = GolfTable::new(42);
+        let view = golf.game().view();
+        let lens = view.columns.each_ref().map(Vec::len);
+        let (stock, waste) = golf_deal_piles(golf_table::LAYOUT);
+        assert!(stock.right() < waste.x);
+        assert_eq!(golf_deal_rank(&lens, 0, 0), 0);
+        assert_eq!(golf_deal_rank(&lens, 1, 0), 5);
+        assert_eq!(golf_deal_rank(&lens, 6, 4), 34);
+        let last = lens.iter().sum::<usize>();
+        assert_eq!(last, 35);
+        let mut motion = DealMotion::default();
+        motion.begin(false);
+        for _ in 0..18 {
+            motion.advance(0.05, false);
+        }
+        let Dealt::Flying(rect) = motion.place(stock, last, last + 1, waste) else {
+            panic!("the initial waste card should be the last flight");
+        };
+        assert!(rect.x > stock.x && rect.x < waste.x);
+        for _ in 0..20 {
+            motion.advance(0.05, false);
+        }
+        assert_eq!(motion.place(stock, last, last + 1, waste), Dealt::Landed);
+    }
+
+    #[test]
+    fn pyramid_opening_uses_every_triangular_index_with_the_real_stock_origin() {
+        let tiles: Vec<_> = pyramid_board::pyramid_rects().collect();
+        assert_eq!(tiles.len(), solgame_core::pyramid::CELLS);
+        for (index, (position, _)) in tiles.iter().enumerate() {
+            assert_eq!(position.index(), index);
+        }
+        let mut motion = DealMotion::default();
+        motion.begin(false);
+        motion.advance(0.005, false);
+        let stock = pyramid_board::STOCK_RECT;
+        let apex = tiles[0].1;
+        let Dealt::Flying(rect) = motion.place(stock, 0, tiles.len(), apex) else {
+            panic!("first flight should target the apex");
+        };
+        assert!(rect.x > stock.x && rect.x < apex.x);
+        assert_eq!(
+            motion.place(stock, 1, tiles.len(), tiles[1].1),
+            Dealt::Waiting
+        );
+    }
+
+    #[test]
+    fn native_new_replay_and_reduced_motion_preserve_seeded_boards() {
+        let mut motion = DealMotion::default();
+        let mut golf = GolfTable::new(42);
+        let golf_opening = GolfTable::new(42);
+        native_redeal(
+            &mut golf,
+            Action::Restart,
+            GolfTable::replay,
+            GolfTable::new_deal,
+            &mut motion,
+            false,
+        );
+        assert!(motion.active());
+        assert_eq!(golf.game().view(), golf_opening.game().view());
+        native_redeal(
+            &mut golf,
+            Action::New,
+            GolfTable::replay,
+            GolfTable::new_deal,
+            &mut motion,
+            true,
+        );
+        assert_eq!(golf.game().seed(), 43);
+        assert!(!motion.active());
+
+        let mut pyramid = PyramidTable::new(42);
+        let pyramid_opening = PyramidTable::new(42);
+        native_redeal(
+            &mut pyramid,
+            Action::Restart,
+            PyramidTable::replay,
+            PyramidTable::new_deal,
+            &mut motion,
+            false,
+        );
+        assert!(motion.active());
+        assert_eq!(pyramid.game().view(), pyramid_opening.game().view());
+        native_redeal(
+            &mut pyramid,
+            Action::New,
+            PyramidTable::replay,
+            PyramidTable::new_deal,
+            &mut motion,
+            true,
+        );
+        assert_eq!(pyramid.game().seed(), 43);
+        assert!(!motion.active());
+    }
 
     #[test]
     fn pyramid_pile_labels_have_room_below_each_slot() {

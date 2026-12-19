@@ -10,13 +10,13 @@ use super::{
         high_meadow, kingfisher, kings_ferry, lantern_walk, mirror_hall, moon_ladder, north_wind,
         painted_steps, pocket_parade, rainfall, redwood_trail, river_junction, royal_fountain,
         silk_road, silver_spire, slate_quarry, snow_bridge, spiral_court, spring_well,
-        stone_orchard, sunrise_ridge, switchback, three_keys, tidal_ring, AMBER_LOCK, ARCHIPELAGO,
-        AUTUMN_LOOP, COPPER_GATE, CROSSCURRENT, CROWN_RELAY, DAWN_CHORUS, ECHO_CHAMBER,
-        FORTY_THIEVES, GARDEN_MAZE, GLASS_ARCADE, HARBOR_LIGHTS, HIDDEN_BROOK, HIGH_MEADOW,
-        KINGFISHER, KINGS_FERRY, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS,
-        POCKET_PARADE, RAINFALL, REDWOOD_TRAIL, RIVER_JUNCTION, ROYAL_FOUNTAIN, SILK_ROAD,
-        SILVER_SPIRE, SLATE_QUARRY, SNOW_BRIDGE, SPIRAL_COURT, SPRING_WELL, STONE_ORCHARD,
-        SUNRISE_RIDGE, SWITCHBACK, THREE_KEYS, TIDAL_RING,
+        stone_orchard, sun_vault, sunrise_ridge, switchback, three_keys, tidal_ring, AMBER_LOCK,
+        ARCHIPELAGO, AUTUMN_LOOP, COPPER_GATE, CROSSCURRENT, CROWN_RELAY, DAWN_CHORUS,
+        ECHO_CHAMBER, FORTY_THIEVES, GARDEN_MAZE, GLASS_ARCADE, HARBOR_LIGHTS, HIDDEN_BROOK,
+        HIGH_MEADOW, KINGFISHER, KINGS_FERRY, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND,
+        PAINTED_STEPS, POCKET_PARADE, RAINFALL, REDWOOD_TRAIL, RIVER_JUNCTION, ROYAL_FOUNTAIN,
+        SILK_ROAD, SILVER_SPIRE, SLATE_QUARRY, SNOW_BRIDGE, SPIRAL_COURT, SPRING_WELL,
+        STONE_ORCHARD, SUNRISE_RIDGE, SUN_VAULT, SWITCHBACK, THREE_KEYS, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -113,7 +113,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 55] = [
+const DEFINITIONS: [Definition; 56] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -580,6 +580,30 @@ const DEFINITIONS: [Definition; 55] = [
             },
             difficulty: Difficulty::Hard,
             tags: &["two decks", "alternating", "kings", "one pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: SUN_VAULT,
+        factory: sun_vault,
+        metadata: Metadata {
+            name: "Sun Vault",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build up by alternating colour. Move ordered runs.",
+                layout: "1 holding cell. Deal across ten columns (1, 4, 2, 3, 1, 4, 2, 3, 1, 4 cards). Expose up to 2 per column.",
+                stock: "Stock fills gaps automatically. Draw 2 at a time from 27 cards. One redeal.",
+                tip: "Wait for the stock to run out before using an Ace to lead a new column.",
+                objective: "Build four suited foundations from King down to Ace.",
+                moves: &[
+                    "Build up by alternating colour.",
+                    "Move ordered runs. Aces lead into spaces.",
+                    "Stock fills gaps first. Park a column or waste card in a cell.",
+                    "Build foundations by suit from King down to Ace.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "by alternating colour", "runs", "draw 2"],
             navigation: Navigation::Piles,
         },
     },
@@ -1526,6 +1550,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "sun-vault",
                 "hidden-brook",
                 "garden-maze",
                 "echo-chamber",
@@ -1610,6 +1635,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            sun_vault(),
             hidden_brook(),
             garden_maze(),
             echo_chamber(),

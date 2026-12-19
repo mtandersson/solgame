@@ -748,3 +748,17 @@ fn hidden_brook_opening_and_replay() {
         |a, b| a.rank.value() + 1 == b.rank.value() && a.suit == b.suit,
     );
 }
+
+#[test]
+fn sun_vault_opening_and_replay() {
+    check_refill("sun-vault", ZoneRole::Stock);
+    check_cells("sun-vault", 1);
+    check_table(
+        "sun-vault",
+        [1, 4, 2, 3, 1, 4, 2, 3, 1, 4],
+        2,
+        2,
+        2,
+        |a, b| a.rank.value() == b.rank.value() + 1 && a.suit.is_red() != b.suit.is_red(),
+    );
+}

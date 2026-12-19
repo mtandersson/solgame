@@ -91,6 +91,7 @@ pub enum Variant {
     Spiderette,
     FortyThieves,
     CopperGate,
+    SunVault,
     HiddenBrook,
     GardenMaze,
     EchoChamber,
@@ -142,6 +143,7 @@ impl Variant {
         Some(match id {
             solgame_core::engine::forty_thieves::FORTY_THIEVES => Self::FortyThieves,
             solgame_core::engine::forty_thieves::COPPER_GATE => Self::CopperGate,
+            solgame_core::engine::forty_thieves::SUN_VAULT => Self::SunVault,
             solgame_core::engine::forty_thieves::HIDDEN_BROOK => Self::HiddenBrook,
             solgame_core::engine::forty_thieves::GARDEN_MAZE => Self::GardenMaze,
             solgame_core::engine::forty_thieves::ECHO_CHAMBER => Self::EchoChamber,
@@ -193,7 +195,7 @@ impl Variant {
         })
     }
 
-    pub const ALL: [Self; 54] = [
+    pub const ALL: [Self; 55] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
@@ -213,6 +215,7 @@ impl Variant {
         Self::Spiderette,
         Self::FortyThieves,
         Self::CopperGate,
+        Self::SunVault,
         Self::HiddenBrook,
         Self::GardenMaze,
         Self::EchoChamber,
@@ -269,6 +272,7 @@ impl Variant {
             Self::Spiderette => "Spiderette",
             Self::FortyThieves => "Forty Thieves",
             Self::CopperGate => "Copper Gate",
+            Self::SunVault => "Sun Vault",
             Self::HiddenBrook => "Hidden Brook",
             Self::GardenMaze => "Garden Maze",
             Self::EchoChamber => "Echo Chamber",
@@ -838,6 +842,7 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::Spiderette => "spiderette",
         Variant::FortyThieves => "forty-thieves",
         Variant::CopperGate => "copper-gate",
+        Variant::SunVault => "sun-vault",
         Variant::HiddenBrook => "hidden-brook",
         Variant::GardenMaze => "garden-maze",
         Variant::EchoChamber => "echo-chamber",
@@ -938,6 +943,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("spiderette") => Variant::Spiderette,
         Some("forty-thieves") => Variant::FortyThieves,
         Some("copper-gate") => Variant::CopperGate,
+        Some("sun-vault") => Variant::SunVault,
         Some("hidden-brook") => Variant::HiddenBrook,
         Some("garden-maze") => Variant::GardenMaze,
         Some("echo-chamber") => Variant::EchoChamber,

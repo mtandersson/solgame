@@ -6,13 +6,14 @@ use std::sync::{Arc, LazyLock};
 use super::{
     freecell::{freecell, FREECELL},
     golf::{golf, GOLF_NON_WRAPPING},
-    klondike::{klondike, KLONDIKE_DRAW1, KLONDIKE_DRAW3},
+    klondike::{klondike, thoughtful, KLONDIKE_DRAW1, KLONDIKE_DRAW3, THOUGHTFUL},
     pyramid::{pyramid, PYRAMID},
     spider::{
         spider, spider_with_profile, SpiderProfile, SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT,
     },
-    GameId, GameSpec, RuleGame, SpecError,
+    GameId, GameSpec, Redeals, RuleGame, SpecError,
 };
+use crate::DrawProfile;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Family {
@@ -90,7 +91,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 8] = [
+const DEFINITIONS: [Definition; 9] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -259,6 +260,27 @@ const DEFINITIONS: [Definition; 8] = [
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: THOUGHTFUL,
+        factory: || thoughtful(DrawProfile::Three, Redeals::Unlimited),
+        metadata: Metadata {
+            name: "Thoughtful",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Plan ahead with every tableau card in view.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "All 28 tableau cards start face up; stock cards stay hidden.",
+                    ALTERNATE,
+                    KINGS,
+                    "Draw three at a time; play the top waste card and recycle freely.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "open tableau", "draw three"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -336,6 +358,7 @@ mod tests {
                 "golf-non-wrapping",
                 "spider-2suit",
                 "spider-4suit",
+                "thoughtful",
             ]
         );
         for entry in entries() {
@@ -373,6 +396,7 @@ mod tests {
             golf(),
             spider(true),
             spider_with_profile(SpiderProfile::FourSuit),
+            thoughtful(DrawProfile::Three, Redeals::Unlimited),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

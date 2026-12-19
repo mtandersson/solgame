@@ -6,7 +6,7 @@ use solgame_core::{
     engine::{
         freecell::FREECELL,
         golf::GOLF_NON_WRAPPING,
-        klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3},
+        klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3, THOUGHTFUL},
         pyramid::PYRAMID,
         registry::{self, Metadata},
         spider::{SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
@@ -24,9 +24,10 @@ pub enum Variant {
     Golf,
     SpiderTwoSuit,
     SpiderFourSuit,
+    Thoughtful,
 }
 
-pub const VARIANTS: [Variant; 8] = [
+pub const VARIANTS: [Variant; 9] = [
     Variant::DrawOne,
     Variant::DrawThree,
     Variant::FreeCell,
@@ -35,6 +36,7 @@ pub const VARIANTS: [Variant; 8] = [
     Variant::Golf,
     Variant::SpiderTwoSuit,
     Variant::SpiderFourSuit,
+    Variant::Thoughtful,
 ];
 
 impl Variant {
@@ -48,6 +50,7 @@ impl Variant {
             Self::Golf => GOLF_NON_WRAPPING,
             Self::SpiderTwoSuit => SPIDER_2SUIT,
             Self::SpiderFourSuit => SPIDER_4SUIT,
+            Self::Thoughtful => THOUGHTFUL,
         }
     }
 
@@ -73,6 +76,7 @@ impl Variant {
             Self::SpiderOneSuit => "spider-one",
             Self::SpiderTwoSuit => "spider-two",
             Self::SpiderFourSuit => "spider-four",
+            Self::Thoughtful => "thoughtful",
             Self::Pyramid => "pyramid",
             Self::Golf => "golf",
         }
@@ -86,6 +90,7 @@ impl Variant {
             Self::SpiderOneSuit => Some(Profile::SpiderOne),
             Self::SpiderTwoSuit => Some(Profile::SpiderTwo),
             Self::SpiderFourSuit => Some(Profile::SpiderFour),
+            Self::Thoughtful => Some(Profile::Thoughtful),
             Self::Pyramid => Some(Profile::PyramidSinglePass),
             Self::Golf => Some(Profile::GolfNonWrapping),
         }
@@ -102,6 +107,15 @@ impl Variant {
             Self::Golf => Native::GolfNonWrapping,
             Self::SpiderTwoSuit => Native::SpiderTwo,
             Self::SpiderFourSuit => Native::SpiderFour,
+            Self::Thoughtful => Native::Thoughtful,
+        }
+    }
+
+    pub const fn from_klondike_game(game: &solgame_core::Game) -> Self {
+        if game.is_thoughtful() {
+            Self::Thoughtful
+        } else {
+            Self::from_klondike(game.draw_profile())
         }
     }
 
@@ -139,6 +153,7 @@ mod tests {
             ("golf-non-wrapping", "Golf", Navigation::ExposedCards),
             ("spider-2suit", "Spider · Two Suits", Navigation::Piles),
             ("spider-4suit", "Spider · Four Suits", Navigation::Piles),
+            ("thoughtful", "Thoughtful", Navigation::Piles),
         ];
         assert_eq!(
             VARIANTS.map(|v| (v.registry_key(), v.title(), v.navigation())),
@@ -159,6 +174,7 @@ mod tests {
                 "golf",
                 "spider-two",
                 "spider-four",
+                "thoughtful",
             ]
         );
         assert_eq!(
@@ -172,6 +188,7 @@ mod tests {
                 Some(Profile::GolfNonWrapping),
                 Some(Profile::SpiderTwo),
                 Some(Profile::SpiderFour),
+                Some(Profile::Thoughtful),
             ]
         );
         for draw in [DrawProfile::One, DrawProfile::Three] {

@@ -80,6 +80,10 @@ Replacing a deal after at least one move without winning records it once as **ab
 Press **F6** twice to start a new deal using the other rule profile. Draw One and
 Draw Three records use the same local history format and are labeled separately.
 
+**Thoughtful** opens all 28 Klondike tableau cards from the start. It uses
+Draw Three and unlimited stock recycling, with separate save and history identity.
+Choose it from **F10**; the Klondike **F6** draw-mode change is not offered there.
+
 In **FreeCell**, **Q** sends the selected or focused exposed card to its
 foundation if legal. **F7** or **Auto** moves safe cards to foundations one at
 a time. Other input, including Escape and Undo, stops Auto. FreeCell does

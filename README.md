@@ -1,2 +1,112 @@
-# solgame
-A native solitaire collection for Linux, written in Rust.
+# Solgame
+
+Solgame is a native Rust solitaire project for Linux. The first milestone is
+draw-one Klondike: a complete deal playable by mouse or keyboard. Follow the
+[playable-game epic](../../issues/1) and the [open issues](../../issues) for
+implementation status and the roadmap.
+
+## Run locally
+
+With Nix flakes enabled and [direnv](https://direnv.net/docs/hook.html) plus
+[nix-direnv](https://github.com/nix-community/nix-direnv) already hooked into your
+shell, review the checked-in `.envrc` and `flake.nix`, then run once from the clone:
+
+```sh
+direnv allow
+```
+
+The pinned development shell loads when you enter the repository and unloads
+when you leave it. Verify the toolchain and start Solgame:
+
+```sh
+direnv exec . sh -c 'cargo --version && rustc --version'
+cargo run --locked -p solgame-app
+```
+
+Without a direnv hook, use the same shell explicitly:
+
+```sh
+nix develop --no-write-lock-file -c cargo run --locked -p solgame-app
+```
+
+The flake supplies Cargo, rustc, rustfmt, Clippy, pkg-config, and Linux
+X11/Wayland/OpenGL/audio libraries on x86-64 and AArch64. This is a development
+shell, not a system-wide Rust installation. Playing still requires a graphical
+Linux desktop and working graphics drivers; the rules tests need no display.
+
+## Structure
+
+- `crates/solgame-core`: cards, legal moves, deterministic deals and undo.
+  No rendering or input dependencies.
+- `crates/solgame-app`: desktop window, input, layout and drawing.
+
+Keep all rule decisions in the core. Input asks the engine to make a move;
+rendering presents the resulting state. Use original artwork and text, or
+document source and licence before introducing third-party materials.
+
+## Development checks
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+cargo build --locked -p solgame-app
+```
+
+On the initial bootstrap only, if no lockfile is present, run
+`cargo generate-lockfile` before the checks above. CI also publishes its
+resolved `Cargo.lock` as the **solgame-cargo-lock** artifact for review;
+subsequent builds should use the committed lockfile.
+
+Link pull requests to their issue, describe how to test the change, and use
+Conventional Commit titles. Keep Cargo.lock and flake.lock in version
+control so builds use the recorded dependency versions.
+
+Klondike starts in manual mode. F7 or the Auto button toggles safe foundation transfers, one card at a time; it never draws or guesses tableau moves. Esc stops it. Undo stops it and restores one move. Q sends the selected or focused card to its matching foundation when legal. D plays the stock manually.
+
+## Playing the test build
+
+Use **F2–F4** to switch the table, card fronts and card backs. **F7** toggles safe
+autoplay; **F8** finishes a deal only when the visible board can be completed
+without drawing from the stock or revealing hidden cards. **Q** moves the
+selected card to its foundation, and **D** plays the stock.
+
+Pass `--reduced-motion` to skip win animations, or press Escape during a celebration.
+
+Press **F5** for up to eight recent wins stored locally. Replaying a deal
+starts a separate attempt; undoing and winning again keeps the first result.
+Leaving an unfinished deal does not count as a loss.
+
+Press **F6** twice to start a new deal using the other rule profile. Draw One and
+Draw Three records use the same local history format and are labeled separately.
+
+F9 cycles Klondike → FreeCell → one-suit Spider. Repeat F9 to confirm,
+or press Escape to keep the current deal. In Spider, click the stock or
+focus it and press Enter to deal a row. Spider has no statistics or autoplay yet.
+
+For an unfinished **Klondike**, **FreeCell**, **one-suit Spider** or **Pyramid** deal, press
+**F11** twice to save it locally or
+**F12** twice to replace the current deal with your saved one. Escape cancels
+either confirmation. Resume keeps the original attempt, elapsed play time and
+undoable moves. There is one save slot and no automatic saving.
+
+Press **F10** for the game catalog. Type to filter variants, then use the arrow
+keys and Enter to choose one. Favorite markers are saved locally. Opening the
+catalog does not replace your deal; choosing another game requires confirmation.
+
+On a fresh deal, cards glide into place. A click during the brief animation
+settles the board without selecting or dragging a card; click again to play.
+Keyboard shortcuts work immediately. Resuming a checkpoint shows the saved
+board directly. Use `--reduced-motion` to skip deal and win animations.
+
+**F5** shows recent locally recorded wins from both Klondike modes, FreeCell,
+one-suit Spider, and Pyramid. Undoing and winning again keeps the first result for the
+same attempt; replay starts a distinct attempt.
+
+In Klondike, a brief outline confirms a card reaching a foundation, including
+manual placements and moves made by Quick Move, Autoplay, or Finish. The
+outline does not move cards or affect clicks, and is off with `--reduced-motion`.
+
+In **F5** history, press **Tab** or choose **Summary** to see recorded wins and
+the quickest recorded time per game. Only this device's verified native win
+records are counted; unfinished deals are not included.

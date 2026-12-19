@@ -1,0 +1,86 @@
+# Native Linux playtest
+
+Run this from the checkout root in a terminal on a graphical Linux desktop.
+Use the repo's [direnv setup](../README.md#run-locally), or enter the same shell
+with `nix develop --no-write-lock-file` if you do not use direnv.
+
+## 1. Build and launch with disposable app data
+
+In the same terminal:
+
+```sh
+cargo build --locked -p solgame-app
+cargo test --locked --workspace complete_known_deal_via_keyboard_controls
+
+solgame_smoke="$(mktemp -d /tmp/solgame-smoke.XXXXXXXX)" &&
+  mkdir -p -- "$solgame_smoke/config" "$solgame_smoke/data" &&
+  printf 'Isolated test data: %s\n' "$solgame_smoke" &&
+  env XDG_CONFIG_HOME="$solgame_smoke/config" XDG_DATA_HOME="$solgame_smoke/data" \
+    cargo run --locked -p solgame-app -- --seed 5
+```
+
+If either directory command fails, do not launch. Keep that terminal open: the
+second launch below uses the same temporary directory. On Linux, Solgame reads
+absolute `XDG_CONFIG_HOME` for appearance and catalog favorites and absolute
+`XDG_DATA_HOME` for the one-slot checkpoint and local win history. Those
+overrides apply only to the launched process and do not touch your default
+Solgame files. Do not copy test files back into your real profile.
+
+The Cargo test above verifies the seeded keyboard replay in the controller,
+not graphics, native input, Nix or direnv.
+
+## 2. Play the five catalog entries
+
+Open **Games (F10)**; starting a game takes confirmation. Check that Escape
+before confirmation keeps the current board. Then try each entry:
+
+| Game | Find one action to verify |
+| --- | --- |
+| Klondike · Draw 1 | On the initial seed 5, use D once: one card enters the waste. |
+| Klondike · Draw 3 | Press D: up to three cards fan out; only the top card can be played. |
+| FreeCell | Move an exposed column card to a free cell using click or Tab/Enter. |
+| Spider · One Suit | Click the stock, or focus it and press Enter; one row deals onto all ten columns when legal. |
+| Pyramid | Use D to draw; select two exposed cards totaling 13, or remove an exposed King by itself. A covered card must not select. |
+
+In each game check **U** restores the last action. **R** twice should replay
+the same seed and game; **N** twice should start a new seed without changing
+the game. Try one transfer or selection with the mouse and with Tab/Enter.
+
+## 3. Check save, appearance and display
+
+- **Checkpoint:** In an unfinished game with at least one move, press **F11**
+  twice to save. Note the variant, seed and visible board. Change a card or
+  start another deal; **F12** twice should restore the saved variant, seed and
+  board. **U** should still undo a move from before the save. Repeat with
+  Pyramid to check its separate move format. Escape should cancel either prompt.
+- **History (F5):** Confirm fresh test history is empty. If you finish a
+  deal, the win should appear once, even after undoing and winning again.
+  Replaying starts a new attempt. If you do not finish a deal, mark the win
+  path as not exercised rather than inferring success.
+- **Shortcuts (F1) and Appearance (A):** Open with keyboard and mouse; close
+  with Escape and Close. Check displayed shortcuts match the selected game.
+  Change each named preview with the mouse or Tab/Enter; F2/F3/F4 should
+  still work. Restart with the same isolated directories and confirm
+  appearance choices persist.
+- **Motion:** During an animated deal, click once on the board to settle it;
+  the click must not play a card. Click again to play. After closing the app,
+  launch again with the same test data, explicitly disabling motion:
+
+  ```sh
+  test -n "${solgame_smoke:-}" &&
+    test -d "$solgame_smoke/config" &&
+    test -d "$solgame_smoke/data" &&
+    env XDG_CONFIG_HOME="$solgame_smoke/config" XDG_DATA_HOME="$solgame_smoke/data" \
+      cargo run --locked -p solgame-app -- --seed 5 --reduced-motion
+  ```
+
+  Check the first click acts without waiting for a deal animation. If you
+  reach a win, check that reduced motion does not run the celebration.
+- **Narrow window / HiDPI:** Resize to roughly 800×550 or smaller if usable,
+  then test again at the desktop's usual high-DPI scale if available. Check
+  that an edge-column card, stock, header buttons and modal Close targets
+  agree with their visible bounds and that text remains readable.
+
+Record the commit, distro, desktop session and scale, what passed, what was
+not exercised, and the variant, seed and steps for any issue. Leave the disposable
+directory in place if its contents are needed to reproduce a fault.

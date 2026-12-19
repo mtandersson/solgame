@@ -1,0 +1,13 @@
+[package]
+name = "solgame-app"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "solgame"
+path = "src/main.rs"
+
+[dependencies]
+macroquad = { version = "0.4", default-features = false }
+solgame-core = { path = "../solgame-core" }

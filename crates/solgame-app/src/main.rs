@@ -1,0 +1,2365 @@
+mod appearance;
+mod appearance_panel;
+mod art;
+mod catalog;
+mod deal_motion;
+mod foundation_motion;
+mod freecell_table;
+mod shortcut_help;
+mod spider_table;
+mod table;
+mod table_theme;
+mod variant;
+mod victory;
+
+use appearance::Appearance;
+use appearance_panel::Panel;
+use art::{
+    card_back_themed, centered, face_band, face_themed, frame, pip, plate, rgb, words, BackTheme,
+    FaceTheme,
+};
+use catalog::{Catalog, CatalogAction};
+use deal_motion::{DealMotion, DealPointer};
+use foundation_motion::FoundationMotion;
+use freecell_table::{FreeTable, Spot as FreeSpot};
+use macroquad::prelude::*;
+use solgame_app::history::{History, Summary, Variant, Win};
+use solgame_app::pyramid_board::{self, PyramidTable, Spot as PyramidSpot};
+use solgame_app::resume::{Profile as CheckpointProfile, Resumed, Store};
+use solgame_core::{Card, DrawProfile, Game, Suit};
+use spider_table::{SpiderTable, Spot as SpiderSpot};
+use table::{Spot, Table};
+use variant::Variant as CatalogVariant;
+use victory::Victory;
+
+const W: f32 = 1000.;
+const H: f32 = 685.;
+const CW: f32 = 117.;
+const CH: f32 = 145.;
+const TOP: f32 = 108.;
+
+const LAYOUT: solgame_app::board::BoardLayout = solgame_app::board::BoardLayout::KLONDIKE;
+use solgame_app::board::Zone;
+
+fn card_rect(col: usize, y: f32) -> Rect {
+    LAYOUT.card_rect(col, y)
+}
+fn slot(spot: Spot) -> Rect {
+    let zone = match spot {
+        Spot::Stock => Zone::Stock,
+        Spot::Waste => Zone::Waste,
+        Spot::Base(suit) => Zone::Foundation(suit),
+        Spot::Column(column, _) => Zone::Column(column),
+    };
+    LAYOUT
+        .slot(zone)
+        .expect("Klondike spot appears on the board")
+}
+fn column_layout(game: &Game, column: usize) -> Vec<Rect> {
+    LAYOUT.column(game, column)
+}
+fn waste_rect(game: &Game, index: usize) -> Rect {
+    let mut r = slot(Spot::Waste);
+    if game.draw_profile() == DrawProfile::Three {
+        r.y = TOP - 19. + index as f32 * 25.;
+    }
+    r
+}
+
+fn waste_count(game: &Game) -> usize {
+    game.waste().len().min(match game.draw_profile() {
+        DrawProfile::One => 1,
+        DrawProfile::Three => 3,
+    })
+}
+
+fn waste_top(game: &Game) -> Rect {
+    if game.waste().is_empty() {
+        slot(Spot::Waste)
+    } else {
+        waste_rect(game, waste_count(game) - 1)
+    }
+}
+
+fn hit(table: &Table, p: Vec2) -> Option<Spot> {
+    for s in [Spot::Stock, Spot::Waste]
+        .into_iter()
+        .chain(Suit::ALL.into_iter().map(Spot::Base))
+    {
+        if (if s == Spot::Waste {
+            waste_top(&table.game)
+        } else {
+            slot(s)
+        })
+        .contains(p)
+        {
+            return Some(s);
+        }
+    }
+    LAYOUT
+        .hit_tableau(&table.game, p)
+        .map(|(col, card)| Spot::Column(col, card))
+}
+fn outline(table: &Table, s: Spot, r: Rect, keys: bool) {
+    if table.selected == Some(s) {
+        frame(r, rgb(0xffc967));
+    } else if keys && s == table.focus {
+        frame(r, rgb(0xa6e7dc));
+    }
+}
+fn empty(r: Rect, caption: Option<&str>) {
+    plate(r, 5., rgb(0x35685c));
+    plate(
+        Rect::new(r.x + 1.5, r.y + 1.5, r.w - 3., r.h - 3.),
+        4.,
+        rgb(0x214c41),
+    );
+    if let Some(t) = caption {
+        centered(t, r.x + r.w / 2., r.y + r.h / 2. + 5., 17., rgb(0xa5bcaa));
+    }
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Action {
+    Auto,
+    Finish,
+    Undo,
+    Restart,
+    New,
+    Rules,
+}
+const BTNS: [(Action, &str, f32, f32); 5] = [
+    (Action::Finish, "Finish (F8)", 324., 129.),
+    (Action::Auto, "Auto: off (F7)", 463., 152.),
+    (Action::Undo, "Undo (U)", 625., 103.),
+    (Action::Restart, "Replay (R)", 737., 105.),
+    (Action::New, "New (N)", 851., 118.),
+];
+const RULES_BUTTON: (Action, &str, f32, f32) = (Action::Rules, "", 192., 127.);
+fn button_rect(x: f32, w: f32) -> Rect {
+    Rect::new(x, 28., w, 37.)
+}
+fn appearance_rect(index: usize) -> Rect {
+    let r = card_rect(2, TOP);
+    Rect::new(r.x, r.y + 15. + index as f32 * 40., r.w, 30.)
+}
+fn cycle_appearance(look: &mut Appearance, index: usize) {
+    match index {
+        0 => look.table = look.table.next(),
+        1 => look.face = look.face.next(),
+        _ => look.back = look.back.next(),
+    }
+    if let Err(error) = look.save() {
+        eprintln!("Could not save appearance: {error}");
+    }
+}
+fn draw_foundation_motion(motion: &FoundationMotion, now: f64) {
+    for (suit, phase) in motion.active(now) {
+        let rect = slot(Spot::Base(suit));
+        let margin = 1.5 + phase * 4.0;
+        let mut color = rgb(0xffd88b);
+        color.a = (1.0 - phase) * 0.82;
+        draw_rectangle_lines(
+            rect.x - margin,
+            rect.y - margin,
+            rect.w + margin * 2.0,
+            rect.h + margin * 2.0,
+            2.0,
+            color,
+        );
+    }
+}
+
+fn draw_deal_accent(motion: DealMotion, column: usize, card: Rect) {
+    if let Some((rect, opacity)) = motion.accent(column, card) {
+        let mut color = rgb(0xf0cd91);
+        color.a = opacity;
+        plate(rect, 1.5, color);
+    }
+}
+
+fn tableau_card(
+    card: solgame_core::Card,
+    face_up: bool,
+    rect: Rect,
+    next: Option<&Rect>,
+    look: Appearance,
+) {
+    if !face_up {
+        card_back_themed(rect, look.back);
+    } else if let Some(next) = next {
+        face_band(
+            Rect::new(rect.x, rect.y, rect.w, next.y - rect.y),
+            card,
+            look.face,
+        );
+    } else {
+        face_themed(rect, card, look.face);
+    }
+}
+
+const FREE_LAYOUT: solgame_app::board::BoardLayout = solgame_app::board::BoardLayout::FREECELL;
+const MODE_RECT: Rect = Rect::new(30., 5., 147., 19.);
+const HISTORY_RECT: Rect = Rect::new(322., 5., 118., 19.);
+const HELP_RECT: Rect = Rect::new(452., 5., 118., 19.);
+const HELP_CLOSE: Rect = Rect::new(722., 552., 100., 35.);
+const HISTORY_CLOSE: Rect = Rect::new(707., 528., 102., 35.);
+const HISTORY_VIEW: Rect = Rect::new(632., 124., 177., 36.);
+
+const SAVE_RECT: Rect = Rect::new(730., 5., 104., 19.);
+const RESUME_RECT: Rect = Rect::new(846., 5., 124., 19.);
+const CHECKPOINT_PANEL: Rect = Rect::new(240., 246., 520., 193.);
+const CHECKPOINT_CANCEL: Rect = Rect::new(265., 374., 142., 40.);
+const CHECKPOINT_CONFIRM: Rect = Rect::new(547., 374., 188., 40.);
+
+fn shortcut_button(rect: Rect, label: &str, size: f32, mouse: Vec2) {
+    plate(
+        rect,
+        3.,
+        rgb(if rect.contains(mouse) {
+            0x426c5c
+        } else {
+            0x224b3f
+        }),
+    );
+    centered(
+        label,
+        rect.x + rect.w / 2.,
+        rect.y + rect.h / 2. + size * 0.28,
+        size,
+        rgb(0xf0cd91),
+    );
+}
+
+fn mode_button() {
+    // All variants share the same top strip and logical viewport.
+    let (x, y) = mouse_position();
+    let scale = (screen_width() / W).min(screen_height() / H).max(0.01);
+    let offset = (vec2(screen_width(), screen_height()) / scale - vec2(W, H)) / 2.;
+    let mouse = vec2(x, y) / scale - offset;
+    shortcut_button(MODE_RECT, "Change game (F9)", 16., mouse);
+    shortcut_button(catalog::BUTTON, "Games (F10)", 16., mouse);
+    shortcut_button(HISTORY_RECT, "History (F5)", 16., mouse);
+    shortcut_button(HELP_RECT, "Shortcuts (F1)", 16., mouse);
+    shortcut_button(appearance_panel::BUTTON, "Appearance (A)", 16., mouse);
+    shortcut_button(SAVE_RECT, "Save (F11)", 16., mouse);
+    shortcut_button(RESUME_RECT, "Continue (F12)", 16., mouse);
+}
+
+fn shortcut(pressed: bool, filtered_click: bool, mouse: Vec2, rect: Rect) -> bool {
+    pressed || (filtered_click && rect.contains(mouse))
+}
+fn free_hit(table: &FreeTable, point: Vec2) -> Option<FreeSpot> {
+    FREE_LAYOUT
+        .top_zones()
+        .iter()
+        .find(|&&zone| FREE_LAYOUT.slot(zone).is_some_and(|r| r.contains(point)))
+        .map(|&zone| FreeSpot(zone, 0))
+        .or_else(|| {
+            FREE_LAYOUT
+                .hit_tableau(&table.game, point)
+                .map(|(col, idx)| FreeSpot(Zone::Column(col), idx))
+        })
+}
+fn free_outline(table: &FreeTable, spot: FreeSpot, rect: Rect, keys: bool) {
+    if table.selected == Some(spot) {
+        frame(rect, rgb(0xffc967));
+    } else if keys && table.focus == spot {
+        frame(rect, rgb(0xa6e7dc));
+    }
+}
+fn render_free(
+    table: &FreeTable,
+    keys: bool,
+    confirm: Option<Action>,
+    switching: bool,
+    look: Appearance,
+    motion: DealMotion,
+) {
+    shell(look, "FreeCell");
+    mode_button();
+    words(
+        &format!("Deal {}", table.game.seed()),
+        220.,
+        81.,
+        16.,
+        rgb(0xbed0ba),
+    );
+    for (a, label, x, w) in BTNS {
+        if matches!(a, Action::Auto | Action::Finish) {
+            continue;
+        }
+        let r = button_rect(x, w);
+        plate(
+            r,
+            6.,
+            rgb(if confirm == Some(a) {
+                0x876634
+            } else {
+                0x2b5246
+            }),
+        );
+        centered(
+            if confirm == Some(a) {
+                "Confirm?"
+            } else {
+                label
+            },
+            r.x + r.w / 2.,
+            r.y + 24.,
+            21.,
+            rgb(0xfbf5e4),
+        );
+    }
+    for &zone in FREE_LAYOUT.top_zones() {
+        let r = FREE_LAYOUT.slot(zone).expect("FreeCell zone");
+        let value = match zone {
+            Zone::Cell(i) => table.game.cells()[i],
+            Zone::Foundation(suit) => table.game.foundation(suit).last().copied(),
+            _ => None,
+        };
+        if let Some(card) = value {
+            face_themed(r, card, look.face);
+        } else {
+            empty(r, None);
+            if let Zone::Foundation(suit) = zone {
+                pip(suit, r.x + r.w / 2., r.y + r.h / 2., 15., rgb(0x6a9080));
+            }
+        }
+        free_outline(table, FreeSpot(zone, 0), r, keys);
+    }
+    words("FREE CELLS", 30., 263., 17., rgb(0xc3d4c2));
+    words("FOUNDATIONS", 506., 263., 17., rgb(0xc3d4c2));
+    for (col, cards) in table.game.columns().iter().enumerate() {
+        let zone = Zone::Column(col);
+        let rects = FREE_LAYOUT.column(&table.game, col);
+        if cards.is_empty() {
+            let rect = FREE_LAYOUT.slot(zone).expect("FreeCell column");
+            empty(rect, None);
+            free_outline(table, FreeSpot(zone, 0), rect, keys);
+        }
+        if let Some(&first) = rects.first() {
+            draw_deal_accent(motion, col, first);
+        }
+        for (i, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
+            let rect = motion.project(col, rect);
+            let next = rects.get(i + 1).map(|&r| motion.project(col, r));
+            tableau_card(card, true, rect, next.as_ref(), look);
+            free_outline(table, FreeSpot(zone, i), rect, keys);
+        }
+    }
+    draw_rectangle(0., 626., W, H - 626., rgb(0x15382f));
+    words(
+        if switching {
+            "Start a new Spider deal? Press F9 again or Esc to cancel."
+        } else if confirm.is_some() {
+            "Repeat the command to confirm or Esc to cancel."
+        } else if motion.active() {
+            "Dealing… Click to skip, or use the keyboard to play."
+        } else if table.game.is_won() {
+            "You won! Start a new deal, replay, or undo."
+        } else {
+            table.message
+        },
+        30.,
+        651.,
+        21.,
+        rgb(0xf0cd91),
+    );
+    words("Tab/arrows: navigate    Enter: move    U: undo    R: replay    N: new    F2/F3/F4: appearance    F9: change game",30.,674.,17.,rgb(0xc3d4c2));
+}
+fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Action>) -> bool {
+    if action == Action::Undo {
+        *confirm = None;
+        table.undo();
+    } else if matches!(action, Action::New | Action::Restart) {
+        if *confirm == Some(action) {
+            let seed = if action == Action::Restart {
+                table.game.seed()
+            } else {
+                table.game.seed().wrapping_add(1)
+            };
+            *table = FreeTable::new(seed);
+            *confirm = None;
+            return true;
+        } else {
+            *confirm = Some(action);
+        }
+    }
+    false
+}
+
+const SPIDER_LAYOUT: solgame_app::board::BoardLayout = solgame_app::board::BoardLayout::SPIDER;
+fn spider_hit(table: &SpiderTable, point: Vec2) -> Option<SpiderSpot> {
+    SPIDER_LAYOUT
+        .top_zones()
+        .iter()
+        .find(|&&zone| SPIDER_LAYOUT.slot(zone).is_some_and(|r| r.contains(point)))
+        .map(|&zone| SpiderSpot(zone, 0))
+        .or_else(|| {
+            SPIDER_LAYOUT
+                .hit_tableau(&table.game, point)
+                .map(|(col, idx)| SpiderSpot(Zone::Column(col), idx))
+        })
+}
+fn spider_outline(table: &SpiderTable, spot: SpiderSpot, rect: Rect, keys: bool) {
+    if table.selected == Some(spot) {
+        frame(rect, rgb(0xffc967));
+    } else if keys && table.focus == spot {
+        frame(rect, rgb(0xa6e7dc));
+    }
+}
+fn render_spider(
+    table: &SpiderTable,
+    keys: bool,
+    confirm: Option<Action>,
+    switching: bool,
+    look: Appearance,
+    motion: DealMotion,
+) {
+    shell(look, "Spider");
+    mode_button();
+    words(
+        &format!("Deal {}", table.game.seed()),
+        220.,
+        81.,
+        16.,
+        rgb(0xbed0ba),
+    );
+    for (a, label, x, w) in BTNS {
+        if matches!(a, Action::Auto | Action::Finish) {
+            continue;
+        }
+        let r = button_rect(x, w);
+        plate(
+            r,
+            6.,
+            rgb(if confirm == Some(a) {
+                0x876634
+            } else {
+                0x2b5246
+            }),
+        );
+        centered(
+            if confirm == Some(a) {
+                "Confirm?"
+            } else {
+                label
+            },
+            r.x + r.w / 2.,
+            r.y + 24.,
+            21.,
+            rgb(0xfbf5e4),
+        );
+    }
+    for &zone in SPIDER_LAYOUT.top_zones() {
+        let r = SPIDER_LAYOUT.slot(zone).expect("Spider zone");
+        if table.game.stock_len() == 0 {
+            empty(r, Some("Empty"));
+        } else {
+            card_back_themed(r, look.back);
+        }
+        spider_outline(table, SpiderSpot(zone, 0), r, keys);
+    }
+    words(
+        &format!("STOCK: {} rows left", table.game.stock_len() / 10),
+        30.,
+        236.,
+        17.,
+        rgb(0xc3d4c2),
+    );
+    words(
+        &format!("COMPLETED RUNS: {} / 8", table.game.completed_runs()),
+        215.,
+        170.,
+        24.,
+        rgb(0xc3d4c2),
+    );
+    for (col, cards) in table.game.columns().iter().enumerate() {
+        let zone = Zone::Column(col);
+        let rects = SPIDER_LAYOUT.column(&table.game, col);
+        if cards.is_empty() {
+            let rect = SPIDER_LAYOUT.slot(zone).expect("Spider column");
+            empty(rect, None);
+            spider_outline(table, SpiderSpot(zone, 0), rect, keys);
+        }
+        if let Some(&first) = rects.first() {
+            draw_deal_accent(motion, col, first);
+        }
+        for (i, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
+            let rect = motion.project(col, rect);
+            let next = rects.get(i + 1).map(|&r| motion.project(col, r));
+            tableau_card(
+                Card {
+                    suit: Suit::Spades,
+                    rank: card.rank,
+                },
+                card.face_up,
+                rect,
+                next.as_ref(),
+                look,
+            );
+            spider_outline(table, SpiderSpot(zone, i), rect, keys);
+        }
+    }
+    draw_rectangle(0., 626., W, H - 626., rgb(0x15382f));
+    words(
+        if switching {
+            "Start a new Klondike deal? Press F9 again or Esc to cancel."
+        } else if confirm.is_some() {
+            "Repeat the command to confirm or Esc to cancel."
+        } else if motion.active() {
+            "Dealing… Click to skip, or use the keyboard to play."
+        } else if table.game.is_won() {
+            "You won! Start a new deal, replay, or undo."
+        } else {
+            table.message
+        },
+        30.,
+        651.,
+        21.,
+        rgb(0xf0cd91),
+    );
+    words("Tab/arrows: navigate    Enter: move    U: undo    R: replay    N: new    F2/F3/F4: appearance    F9: change game",30.,674.,17.,rgb(0xc3d4c2));
+}
+fn spider_command(table: &mut SpiderTable, action: Action, confirm: &mut Option<Action>) -> bool {
+    if action == Action::Undo {
+        *confirm = None;
+        table.undo();
+    } else if matches!(action, Action::New | Action::Restart) {
+        if *confirm == Some(action) {
+            let seed = if action == Action::Restart {
+                table.game.seed()
+            } else {
+                table.game.seed().wrapping_add(1)
+            };
+            *table = SpiderTable::new(seed);
+            *confirm = None;
+            return true;
+        } else {
+            *confirm = Some(action);
+        }
+    }
+    false
+}
+
+fn shell(look: Appearance, title: &str) {
+    clear_background(look.table.margin());
+    look.table.draw(Rect::new(0., 0., W, H));
+    draw_rectangle(0., 0., W, 87., rgb(0x15382f));
+    words("S O L G A M E", 30., 35., 21., rgb(0xf0cd91));
+    words(title, 29., 71., 40., rgb(0xfff9e9));
+}
+fn render(
+    table: &Table,
+    keys: bool,
+    confirm: Option<Action>,
+    mouse: Vec2,
+    look: Appearance,
+    victory: &Victory,
+    motion: DealMotion,
+) {
+    shell(look, "Klondike");
+    mode_button();
+    words(
+        &format!("Deal {}", table.game.seed()),
+        220.,
+        81.,
+        16.,
+        rgb(0xbed0ba),
+    );
+    for (a, label, x, w) in BTNS.into_iter().chain([RULES_BUTTON]) {
+        let r = button_rect(x, w);
+        plate(
+            r,
+            6.,
+            if confirm == Some(a) {
+                rgb(0x876634)
+            } else if r.contains(mouse) {
+                rgb(0x426c5c)
+            } else {
+                rgb(0x2b5246)
+            },
+        );
+        centered(
+            if confirm == Some(a) {
+                if a == Action::Rules {
+                    "New deal?"
+                } else {
+                    "Confirm?"
+                }
+            } else if a == Action::Rules {
+                match table.game.draw_profile() {
+                    DrawProfile::One => "Draw 1 (F6)",
+                    DrawProfile::Three => "Draw 3 (F6)",
+                }
+            } else if a == Action::Auto && table.autoplay {
+                "Auto: on (F7)"
+            } else if a == Action::Finish && table.is_finishing() {
+                "Stop (F8)"
+            } else {
+                label
+            },
+            r.x + r.w / 2.,
+            r.y + 24.,
+            21.,
+            rgb(0xfbf5e4),
+        );
+    }
+    for s in [Spot::Stock, Spot::Waste]
+        .into_iter()
+        .chain(Suit::ALL.into_iter().map(Spot::Base))
+    {
+        let r = if s == Spot::Waste {
+            waste_top(&table.game)
+        } else {
+            slot(s)
+        };
+        match s {
+            Spot::Stock => {
+                if table.game.stock_len() > 0 {
+                    card_back_themed(r, look.back);
+                } else if table.game.waste().is_empty() {
+                    empty(r, Some("Empty"));
+                } else {
+                    empty(r, Some("Recycle"));
+                }
+                centered(
+                    &format!("STOCK  {}", table.game.stock_len()),
+                    r.x + CW / 2.,
+                    r.y + CH + 21.,
+                    17.,
+                    rgb(0xc3d4c2),
+                );
+            }
+            Spot::Waste => {
+                let count = waste_count(&table.game);
+                if count == 0 {
+                    empty(r, None);
+                }
+                let cards = table.game.waste();
+                for (i, &card) in cards[cards.len() - count..].iter().enumerate() {
+                    face_themed(waste_rect(&table.game, i), card, look.face);
+                }
+                centered(
+                    "WASTE",
+                    r.x + CW / 2.,
+                    (r.y + CH + 21.).min(294.),
+                    15.,
+                    rgb(0xc3d4c2),
+                );
+            }
+            Spot::Base(suit) => {
+                let cards = table.game.foundation(suit);
+                let index = Suit::ALL.iter().position(|v| *v == suit).unwrap();
+                if let Some(&c) = cards.iter().rev().nth(victory.departed(index)) {
+                    face_themed(r, c, look.face);
+                } else {
+                    empty(r, None);
+                    pip(suit, r.x + CW / 2., r.y + CH / 2., 15., rgb(0x6a9080));
+                }
+            }
+            _ => unreachable!(),
+        }
+        outline(table, s, r, keys);
+    }
+    words(
+        "FOUNDATIONS",
+        slot(Spot::Base(Suit::ALL[0])).x,
+        TOP + CH + 21.,
+        17.,
+        rgb(0xc3d4c2),
+    );
+    for c in 0..7 {
+        let cards = table.game.column(c);
+        if cards.is_empty() {
+            let s = Spot::Column(c, 0);
+            let r = slot(s);
+            empty(r, Some("K"));
+            outline(table, s, r, keys);
+        } else {
+            let rects = column_layout(&table.game, c);
+            if let Some(&first) = rects.first() {
+                draw_deal_accent(motion, c, first);
+            }
+            for (i, (&v, &r)) in cards.iter().zip(&rects).enumerate() {
+                let r = motion.project(c, r);
+                let next = rects.get(i + 1).map(|&r| motion.project(c, r));
+                tableau_card(v.card, v.face_up, r, next.as_ref(), look);
+                outline(table, Spot::Column(c, i), r, keys);
+            }
+        }
+    }
+    for (index, label) in [
+        format!("{} · F2", look.table.label()).as_str(),
+        match look.face {
+            FaceTheme::Classic => "Classic face · F3",
+            FaceTheme::LargeIndex => "Large index · F3",
+        },
+        match look.back {
+            BackTheme::Lattice => "Lattice back · F4",
+            BackTheme::Beacon => "Beacon back · F4",
+        },
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let r = appearance_rect(index);
+        plate(
+            r,
+            5.,
+            rgb(if r.contains(mouse) {
+                0x426c5c
+            } else {
+                0x15382f
+            }),
+        );
+        centered(label, r.x + r.w / 2., r.y + 21., 17., rgb(0xfff9e9));
+    }
+    for card in victory.cards() {
+        let suit = Suit::ALL[card.foundation];
+        let mut r = slot(Spot::Base(suit));
+        r.x += card.dx * CW;
+        r.y += card.dy * CH;
+        if let Some(&c) = table.game.foundation(suit).get(usize::from(card.rank - 1)) {
+            face_themed(r, c, look.face);
+        }
+    }
+    draw_rectangle(0., 626., W, H - 626., rgb(0x15382f));
+    let progress;
+    let msg = if confirm == Some(Action::Rules) {
+        match table.game.draw_profile() {
+            DrawProfile::One => "Start a new Draw 3 deal? Press F6 again or Esc to cancel.",
+            DrawProfile::Three => "Start a new Draw 1 deal? Press F6 again or Esc to cancel.",
+        }
+    } else if confirm.is_some() {
+        "Press the same command again to replace this deal, or Esc to keep playing."
+    } else if motion.active() {
+        "Dealing… Click to skip, or use the keyboard to play."
+    } else if victory.active() {
+        "You won! Press Esc to skip the celebration."
+    } else if table.game.is_won() {
+        "You won! Start a new deal, replay this one, or undo."
+    } else if table.is_finishing() {
+        progress = format!(
+            "Finishing: {} left. Esc or click to stop.",
+            table.finish_remaining()
+        );
+        &progress
+    } else {
+        table.message
+    };
+    words(msg, 30., 651., 21., rgb(0xf0cd91));
+    words("Tab/arrows: navigate    Enter: move    D: draw    Q: foundation    F5: history    F6: rules    F7: auto    F8: finish    U: undo    Esc: stop",30.,674.,17.,rgb(0xc3d4c2));
+}
+fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, look: Appearance) {
+    shell(look, "Pyramid");
+    let (x, y) = mouse_position();
+    let scale = (screen_width() / W).min(screen_height() / H).max(0.01);
+    let offset = (vec2(screen_width(), screen_height()) / scale - vec2(W, H)) / 2.;
+    let mouse = vec2(x, y) / scale - offset;
+    shortcut_button(catalog::BUTTON, "Games (F10)", 16., mouse);
+    shortcut_button(HISTORY_RECT, "History (F5)", 16., mouse);
+    shortcut_button(HELP_RECT, "Shortcuts (F1)", 16., mouse);
+    shortcut_button(appearance_panel::BUTTON, "Appearance (A)", 16., mouse);
+    shortcut_button(SAVE_RECT, "Save (F11)", 16., mouse);
+    shortcut_button(RESUME_RECT, "Continue (F12)", 16., mouse);
+    words(
+        &format!("Deal {}", active.game().seed()),
+        220.,
+        81.,
+        16.,
+        rgb(0xbed0ba),
+    );
+    for (action, label, x, w) in BTNS {
+        if matches!(action, Action::Undo | Action::Restart | Action::New) {
+            shortcut_button(
+                button_rect(x, w),
+                if confirm == Some(action) {
+                    "Confirm?"
+                } else {
+                    label
+                },
+                21.,
+                mouse,
+            );
+        }
+    }
+    let view = active.game().view();
+    for tile in pyramid_board::tiles(&view) {
+        if let Some(card) = tile.card {
+            face_themed(tile.rect, card, look.face);
+            if !tile.interactive {
+                draw_rectangle(
+                    tile.rect.x,
+                    tile.rect.y,
+                    tile.rect.w,
+                    tile.rect.h,
+                    Color::new(0.09, 0.21, 0.17, 0.21),
+                );
+            }
+        } else if tile.spot == PyramidSpot::Stock && tile.interactive {
+            card_back_themed(tile.rect, look.back);
+        } else {
+            empty(tile.rect, None);
+        }
+        if tile.interactive {
+            let selected = active
+                .selection()
+                .is_some_and(|source| tile.spot == PyramidSpot::Card(source));
+            if selected || (keys && active.focus() == Some(tile.spot)) {
+                frame(tile.rect, rgb(if selected { 0xffc967 } else { 0xa6e7dc }));
+            }
+        }
+    }
+    words(
+        &format!("Stock: {}", view.stock_count),
+        30.,
+        213.,
+        17.,
+        rgb(0xc3d4c2),
+    );
+    words(
+        &format!("Waste: {}", view.waste_count),
+        105.,
+        213.,
+        17.,
+        rgb(0xc3d4c2),
+    );
+    draw_rectangle(0., 626., W, H - 626., rgb(0x15382f));
+    words(
+        if confirm.is_some() {
+            "Repeat the command to confirm or Esc to cancel."
+        } else {
+            active.status()
+        },
+        30.,
+        651.,
+        21.,
+        rgb(0xf0cd91),
+    );
+    words("Enter: select/move    D: draw    F1: shortcuts    F5: history    F10: games    F11/F12: save/resume", 30., 674., 17., rgb(0xc3d4c2));
+}
+
+fn render_shortcuts(variant: CatalogVariant, mouse: Vec2) {
+    draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
+    plate(Rect::new(152., 85., 696., 525.), 12., rgb(0x15382f));
+    words("Keyboard shortcuts", 183., 132., 36., rgb(0xf0cd91));
+    words(variant.title(), 184., 162., 21., rgb(0xc3d4c2));
+    for (index, &(key, action)) in variant
+        .common_shortcuts()
+        .iter()
+        .chain(variant.specific())
+        .enumerate()
+    {
+        let y = 201. + index as f32 * 25.;
+        words(key, 184., y, 18., rgb(0xf0cd91));
+        words(action, 374., y, 18., rgb(0xfbf5e4));
+    }
+    words(
+        "F1 or Esc: return to the deal",
+        184.,
+        577.,
+        20.,
+        rgb(0xc3d4c2),
+    );
+    shortcut_button(HELP_CLOSE, "Close", 20., mouse);
+}
+
+fn render_history(
+    recent: &Result<Vec<Win>, String>,
+    summary: Option<&Result<Summary, String>>,
+    mouse: Vec2,
+) {
+    draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
+    plate(Rect::new(152., 94., 696., 492.), 12., rgb(0x15382f));
+    let title = if summary.is_some() {
+        "Win summary"
+    } else {
+        "Recent wins"
+    };
+    words(title, 183., 148., 36., rgb(0xf0cd91));
+    words("Local history only", 184., 178., 18., rgb(0xc3d4c2));
+    shortcut_button(
+        HISTORY_VIEW,
+        if summary.is_some() {
+            "Recent wins (Tab)"
+        } else {
+            "Summary (Tab)"
+        },
+        18.,
+        mouse,
+    );
+    if let Some(summary) = summary {
+        render_win_summary(summary);
+    } else {
+        match recent {
+            Ok(wins) if wins.is_empty() => {
+                words(
+                    "No finished wins recorded yet.",
+                    184.,
+                    240.,
+                    24.,
+                    rgb(0xfbf5e4),
+                );
+            }
+            Ok(wins) => {
+                words("Game", 184., 220., 20., rgb(0xf0cd91));
+                words("Deal", 370., 220., 20., rgb(0xf0cd91));
+                words("Time", 663., 220., 20., rgb(0xf0cd91));
+                words("Moves", 748., 220., 20., rgb(0xf0cd91));
+                for (index, win) in wins.iter().enumerate() {
+                    let y = 257. + index as f32 * 33.;
+                    let name = win.deal.variant.title();
+                    let seconds = win.elapsed_ms / 1000;
+                    words(name, 184., y, 18., rgb(0xfbf5e4));
+                    words(&win.deal.seed.to_string(), 370., y, 18., rgb(0xfbf5e4));
+                    words(
+                        &format!("{}:{:02}", seconds / 60, seconds % 60),
+                        663.,
+                        y,
+                        18.,
+                        rgb(0xfbf5e4),
+                    );
+                    words(&win.moves.to_string(), 748., y, 18., rgb(0xfbf5e4));
+                }
+            }
+            Err(_) => {
+                words(
+                    "Could not read local history. Your deal is unchanged.",
+                    184.,
+                    240.,
+                    21.,
+                    rgb(0xfbf5e4),
+                );
+                words(
+                    "Check accessibility of the Solgame data directory.",
+                    184.,
+                    270.,
+                    18.,
+                    rgb(0xc3d4c2),
+                );
+            }
+        }
+    }
+    shortcut_button(HISTORY_CLOSE, "Close", 20., mouse);
+    words(
+        "F5 or Esc: return to the deal",
+        184.,
+        552.,
+        20.,
+        rgb(0xc3d4c2),
+    );
+}
+
+fn render_win_summary(summary: &Result<Summary, String>) {
+    let Ok(summary) = summary else {
+        words(
+            "Local win totals unavailable.",
+            184.,
+            243.,
+            24.,
+            rgb(0xfbf5e4),
+        );
+        words(
+            "A record could not be verified, or the scan limit was exceeded.",
+            184.,
+            277.,
+            18.,
+            rgb(0xc3d4c2),
+        );
+        return;
+    };
+    words("Game", 184., 220., 20., rgb(0xf0cd91));
+    words("Recorded wins", 437., 220., 20., rgb(0xf0cd91));
+    words("Quickest recorded", 633., 220., 20., rgb(0xf0cd91));
+    for (index, variant) in Variant::ALL.into_iter().enumerate() {
+        let y = 257. + index as f32 * 36.;
+        let row = summary.for_variant(variant);
+        let quickest = row.quickest_ms.map_or_else(
+            || "—".to_owned(),
+            |ms| {
+                let seconds = ms / 1_000;
+                format!("{}:{:02}.{:03}", seconds / 60, seconds % 60, ms % 1_000)
+            },
+        );
+        words(variant.title(), 184., y, 18., rgb(0xfbf5e4));
+        words(&row.wins.to_string(), 437., y, 18., rgb(0xfbf5e4));
+        words(&quickest, 633., y, 18., rgb(0xfbf5e4));
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CheckpointCommand {
+    Save,
+    Resume,
+}
+
+impl CheckpointCommand {
+    fn prompt(self) -> &'static str {
+        match self {
+            Self::Save => "Save this deal and replace any previous save?",
+            Self::Resume => "Replace this deal with the saved one?",
+        }
+    }
+}
+
+fn checkpoint_input(
+    pending: Option<CheckpointCommand>,
+    save_key: bool,
+    resume_key: bool,
+    escape: bool,
+    filtered_click: bool,
+    mouse: Vec2,
+) -> (Option<CheckpointCommand>, bool) {
+    if escape {
+        return (None, true);
+    }
+    if filtered_click
+        && pending.is_some()
+        && (CHECKPOINT_CANCEL.contains(mouse) || !CHECKPOINT_PANEL.contains(mouse))
+    {
+        return (None, true);
+    }
+    if save_key {
+        (Some(CheckpointCommand::Save), false)
+    } else if resume_key {
+        (Some(CheckpointCommand::Resume), false)
+    } else if filtered_click {
+        if let Some(command) = pending {
+            (CHECKPOINT_CONFIRM.contains(mouse).then_some(command), false)
+        } else if SAVE_RECT.contains(mouse) {
+            (Some(CheckpointCommand::Save), false)
+        } else if RESUME_RECT.contains(mouse) {
+            (Some(CheckpointCommand::Resume), false)
+        } else {
+            (None, false)
+        }
+    } else {
+        (None, false)
+    }
+}
+
+fn checkpoint_dialog(request: CheckpointCommand, mouse: Vec2) {
+    draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
+    plate(CHECKPOINT_PANEL, 12., rgb(0x15382f));
+    let (heading, keys, confirm) = match request {
+        CheckpointCommand::Save => (
+            "Save current deal",
+            "F11 confirms · Esc cancels",
+            "Save deal",
+        ),
+        CheckpointCommand::Resume => (
+            "Continue saved deal",
+            "F12 confirms · Esc cancels",
+            "Continue deal",
+        ),
+    };
+    words(heading, 266., 289., 31., rgb(0xf0cd91));
+    words(request.prompt(), 266., 325., 20., rgb(0xfbf5e4));
+    words(keys, 266., 351., 17., rgb(0xc3d4c2));
+    shortcut_button(CHECKPOINT_CANCEL, "Cancel", 20., mouse);
+    shortcut_button(CHECKPOINT_CONFIRM, confirm, 20., mouse);
+}
+
+fn save_win(history: &std::io::Result<History>, win: Win) -> bool {
+    let saved = history
+        .as_ref()
+        .map_err(ToString::to_string)
+        .and_then(|store| store.record(win).map_err(|error| error.to_string()));
+    if let Err(error) = saved {
+        eprintln!("Could not save local game history: {error}");
+        false
+    } else {
+        true
+    }
+}
+
+fn checkpoint_message(message: &str) {
+    draw_rectangle(0., 626., W, 39., rgb(0x15382f));
+    words(message, 30., 651., 21., rgb(0xf0cd91));
+}
+
+fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> bool {
+    if action == Action::Finish {
+        *confirm = None;
+        table.toggle_finish();
+        return false;
+    }
+    table.stop_finish();
+    if action == Action::Auto {
+        *confirm = None;
+        table.toggle_autoplay();
+        return false;
+    }
+    if action == Action::Undo {
+        *confirm = None;
+        table.undo();
+        return false;
+    }
+    if *confirm != Some(action) {
+        *confirm = Some(action);
+        return false;
+    }
+    let seed = table.game.seed();
+    let mut profile = table.game.draw_profile();
+    if action == Action::Rules {
+        profile = match profile {
+            DrawProfile::One => DrawProfile::Three,
+            DrawProfile::Three => DrawProfile::One,
+        };
+    }
+    *table = Table::with_draw_profile(
+        if action == Action::Restart {
+            seed
+        } else {
+            seed.wrapping_add(1)
+        },
+        profile,
+    );
+    *confirm = None;
+    true
+}
+/// At most one game action per keyboard frame, including simultaneous presses.
+fn play_keys(table: &mut Table, pressed: impl Fn(KeyCode) -> bool, shift: bool) -> bool {
+    use KeyCode::*;
+    if pressed(F8) {
+        table.toggle_finish();
+    } else if pressed(F7) {
+        table.toggle_autoplay();
+    } else if pressed(Q) {
+        table.quick_move();
+    } else if pressed(Enter) || pressed(Space) {
+        table.activate(table.focus);
+    } else if pressed(D) {
+        table.draw();
+    } else if pressed(Tab) || pressed(Left) || pressed(Right) {
+        table.change_pile(if pressed(Left) || (pressed(Tab) && shift) {
+            -1
+        } else {
+            1
+        });
+    } else if pressed(Up) || pressed(Down) {
+        table.change_depth(if pressed(Up) { -1 } else { 1 });
+    } else {
+        return false;
+    }
+    true
+}
+
+#[cfg(test)]
+mod input_tests {
+    use super::*;
+    #[test]
+    fn concurrent_play_keys_cannot_draw_a_second_card() {
+        let mut table = Table::new(5);
+        let stock = table.game.stock_len();
+        table.focus = Spot::Column(2, 2);
+        play_keys(&mut table, |k| matches!(k, KeyCode::Q | KeyCode::D), false);
+        assert_eq!(table.game.move_count(), 1);
+        assert_eq!(table.game.stock_len(), stock);
+        table.focus = Spot::Stock;
+        play_keys(
+            &mut table,
+            |k| matches!(k, KeyCode::Enter | KeyCode::D),
+            false,
+        );
+        assert_eq!(table.game.move_count(), 2);
+        assert_eq!(table.game.stock_len(), stock - 1);
+    }
+}
+fn board_enabled(confirm: Option<Action>, celebration_active: bool) -> bool {
+    confirm.is_none() && !celebration_active
+}
+
+fn settings() -> Conf {
+    Conf {
+        window_title: "Solgame".to_owned(),
+        window_width: 1000,
+        window_height: 685,
+        window_resizable: true,
+        high_dpi: true,
+        ..Default::default()
+    }
+}
+fn start_seed() -> u64 {
+    let mut args = std::env::args().skip(1);
+    while let Some(a) = args.next() {
+        if a == "--seed" {
+            if let Some(seed) = args.next().and_then(|v| v.parse().ok()) {
+                return seed;
+            }
+        }
+    }
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+fn replace_catalog_deal(
+    table: &mut Table,
+    free: &mut Option<FreeTable>,
+    spider: &mut Option<SpiderTable>,
+    pyramid: &mut Option<PyramidTable>,
+    variant: CatalogVariant,
+) {
+    let seed = pyramid
+        .as_ref()
+        .map(|active| active.game().seed())
+        .or_else(|| spider.as_ref().map(|active| active.game.seed()))
+        .or_else(|| free.as_ref().map(|active| active.game.seed()))
+        .unwrap_or_else(|| table.game.seed())
+        .wrapping_add(1);
+    *free = None;
+    *spider = None;
+    *pyramid = None;
+    match variant.checkpoint_profile() {
+        CheckpointProfile::PyramidSinglePass => *pyramid = Some(PyramidTable::new(seed)),
+        CheckpointProfile::FreeCell => *free = Some(FreeTable::new(seed)),
+        CheckpointProfile::SpiderOne => *spider = Some(SpiderTable::new(seed)),
+        CheckpointProfile::Klondike(profile) => *table = Table::with_draw_profile(seed, profile),
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
+    let mut table = Table::with_draw_profile(u64::MAX, DrawProfile::Three);
+    table.draw();
+    let original = table.checkpoint().unwrap();
+    let mut free = None;
+    let mut spider = None;
+    let mut pyramid = None;
+    replace_catalog_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        CatalogVariant::SpiderOneSuit,
+    );
+    assert_eq!(spider.as_ref().map(|active| active.game.seed()), Some(0));
+    assert!(free.is_none());
+    replace_catalog_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        CatalogVariant::FreeCell,
+    );
+    assert_eq!(free.as_ref().map(|active| active.game.seed()), Some(1));
+    assert!(spider.is_none());
+    replace_catalog_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        CatalogVariant::DrawOne,
+    );
+    assert_eq!(table.game.seed(), 2);
+    assert_eq!(table.game.draw_profile(), DrawProfile::One);
+    assert!(free.is_none() && spider.is_none());
+    replace_catalog_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        CatalogVariant::DrawThree,
+    );
+    assert_eq!(table.game.seed(), 3);
+    assert_eq!(table.game.draw_profile(), DrawProfile::Three);
+    let new_attempt = table.checkpoint().unwrap();
+    assert_ne!(original.attempt, new_attempt.attempt);
+    assert_eq!(original.actions.len(), 1);
+    assert!(new_attempt.actions.is_empty());
+    replace_catalog_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        CatalogVariant::Pyramid,
+    );
+    assert_eq!(pyramid.as_ref().map(|active| active.game().seed()), Some(4));
+    assert!(free.is_none() && spider.is_none());
+    replace_catalog_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        CatalogVariant::SpiderOneSuit,
+    );
+    assert_eq!(spider.as_ref().map(|active| active.game.seed()), Some(5));
+    assert!(pyramid.is_none());
+}
+
+#[macroquad::main(settings)]
+async fn main() {
+    let mut table = Table::new(start_seed());
+    let mut free = None::<FreeTable>;
+    let mut spider = None::<SpiderTable>;
+    let mut pyramid = None::<PyramidTable>;
+    let mut spider_down = None::<(SpiderSpot, Vec2)>;
+    let mut switching = false;
+    let mut catalog = None::<Catalog>;
+    let mut free_down = None::<(FreeSpot, Vec2)>;
+    let reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
+    let mut victory = Victory::default();
+    let mut deal_motion = DealMotion::default();
+    let mut foundation_motion = FoundationMotion::default();
+    let mut deal_pointer = DealPointer::default();
+    deal_motion.begin(reduced_motion);
+    let mut keys = false;
+    let history = History::for_user();
+    let checkpoint_store = Store::for_user();
+    let mut pending_checkpoint = None;
+    let mut panel = None;
+    let mut appearance_focus = 0usize;
+    let mut checkpoint_status = None;
+    let mut unrecorded_win = false;
+    let mut recent = None;
+    let mut history_summary = None;
+    let mut history_save_failed = false;
+    let mut look = Appearance::load();
+    let mut confirm = None;
+    let mut next_auto = 0.;
+    let mut down: Option<(Spot, Vec2)> = None;
+    loop {
+        let scale = (screen_width() / W).min(screen_height() / H).max(0.01);
+        let full = vec2(screen_width() / scale, screen_height() / scale);
+        let off = (full - vec2(W, H)) / 2.;
+        set_camera(&Camera2D::from_display_rect(Rect::new(
+            -off.x, -off.y, full.x, full.y,
+        )));
+        let (mx, my) = mouse_position();
+        let mouse = vec2(mx, my) / scale - off;
+        let raw_press = is_mouse_button_pressed(MouseButton::Left);
+        let (left_pressed, left_down, left_released) = deal_pointer.filter_left(
+            deal_motion.active(),
+            raw_press,
+            is_mouse_button_down(MouseButton::Left),
+            is_mouse_button_released(MouseButton::Left),
+        );
+        let interrupted = !get_keys_pressed().is_empty()
+            || raw_press
+            || [MouseButton::Middle, MouseButton::Right]
+                .into_iter()
+                .any(|button| is_mouse_button_pressed(button) || is_mouse_button_released(button))
+            || mouse_wheel() != (0., 0.);
+        deal_motion.advance(get_frame_time(), interrupted);
+        let help_key = shortcut(
+            is_key_pressed(KeyCode::F1),
+            left_pressed,
+            mouse,
+            if panel == Some(Panel::Help) {
+                HELP_CLOSE
+            } else {
+                HELP_RECT
+            },
+        );
+        let appearance_key = shortcut(
+            is_key_pressed(KeyCode::A),
+            left_pressed,
+            mouse,
+            if panel == Some(Panel::Appearance) {
+                appearance_panel::CLOSE
+            } else {
+                appearance_panel::BUTTON
+            },
+        );
+        let escape = is_key_pressed(KeyCode::Escape);
+        let help_can_open = catalog.is_none()
+            && pending_checkpoint.is_none()
+            && recent.is_none()
+            && confirm.is_none()
+            && !switching
+            && !victory.active();
+        let next_panel =
+            appearance_panel::route(panel, help_key, appearance_key, escape, help_can_open);
+        if panel.is_some() || next_panel.is_some() {
+            if panel == Some(Panel::Appearance) && next_panel == panel {
+                let pressed = is_key_pressed;
+                use KeyCode::*;
+                if let Some(index) = [F2, F3, F4].into_iter().position(pressed) {
+                    appearance_focus = index;
+                    cycle_appearance(&mut look, index);
+                } else if pressed(Tab) || pressed(Left) || pressed(Right) {
+                    let backward = pressed(Left)
+                        || (pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift)));
+                    appearance_focus = (appearance_focus + if backward { 2 } else { 1 }) % 3;
+                } else if pressed(Enter) || pressed(Space) {
+                    cycle_appearance(&mut look, appearance_focus);
+                } else if let Some(index) = left_pressed
+                    .then(|| appearance_panel::choice_at(mouse))
+                    .flatten()
+                {
+                    appearance_focus = index;
+                    cycle_appearance(&mut look, index);
+                }
+            }
+            down = None;
+            free_down = None;
+            spider_down = None;
+            panel = next_panel;
+            next_auto = get_time() + 0.22;
+            let variant = if let Some(active) = &pyramid {
+                render_pyramid(active, keys, confirm, look);
+                CatalogVariant::Pyramid
+            } else if let Some(active) = &spider {
+                render_spider(active, keys, confirm, false, look, DealMotion::default());
+                CatalogVariant::SpiderOneSuit
+            } else if let Some(active) = &free {
+                render_free(active, keys, confirm, false, look, DealMotion::default());
+                CatalogVariant::FreeCell
+            } else {
+                render(
+                    &table,
+                    keys,
+                    confirm,
+                    mouse,
+                    look,
+                    &victory,
+                    DealMotion::default(),
+                );
+                CatalogVariant::from_klondike(table.game.draw_profile())
+            };
+            match panel {
+                Some(Panel::Help) => render_shortcuts(variant, mouse),
+                Some(Panel::Appearance) => {
+                    appearance_panel::draw(look, appearance_focus, mouse, W, H)
+                }
+                None => {}
+            }
+            next_frame().await;
+            continue;
+        }
+        let (checkpoint_key, checkpoint_cancelled) = checkpoint_input(
+            pending_checkpoint,
+            is_key_pressed(KeyCode::F11),
+            is_key_pressed(KeyCode::F12),
+            is_key_pressed(KeyCode::Escape),
+            left_pressed,
+            mouse,
+        );
+        if catalog.is_none()
+            && !switching
+            && recent.is_none()
+            && (pending_checkpoint.is_some()
+                || (checkpoint_key.is_some() && confirm.is_none() && !victory.active()))
+        {
+            down = None;
+            free_down = None;
+            spider_down = None;
+            if checkpoint_cancelled {
+                pending_checkpoint = None;
+                checkpoint_status = None;
+            } else if let Some(request) = checkpoint_key {
+                if pending_checkpoint != Some(request) {
+                    pending_checkpoint = Some(request);
+                    checkpoint_status = None;
+                } else {
+                    pending_checkpoint = None;
+                    let result: Result<(), String> = (|| {
+                        let store = checkpoint_store.as_ref().map_err(ToString::to_string)?;
+                        match request {
+                            CheckpointCommand::Save => {
+                                let checkpoint = if let Some(active) = &pyramid {
+                                    active.checkpoint()
+                                } else if let Some(active) = &spider {
+                                    active.checkpoint()
+                                } else if let Some(active) = &free {
+                                    active.checkpoint()
+                                } else {
+                                    table.checkpoint()
+                                }
+                                .map_err(|e| e.to_string())?;
+                                store.save(&checkpoint).map_err(|e| e.to_string())?;
+                            }
+                            CheckpointCommand::Resume => {
+                                let (checkpoint, restored) = store
+                                    .load()
+                                    .map_err(|e| e.to_string())?
+                                    .ok_or("No local checkpoint found")?;
+                                if unrecorded_win {
+                                    return Err("A win could not be recorded this session".into());
+                                }
+                                let history = history.as_ref().map_err(ToString::to_string)?;
+                                if history
+                                    .get(checkpoint.attempt)
+                                    .map_err(|e| e.to_string())?
+                                    .is_some()
+                                {
+                                    return Err(
+                                        "This saved attempt already won; start a fresh deal".into(),
+                                    );
+                                }
+                                match restored {
+                                    Resumed::Klondike(game) => {
+                                        table = Table::from_checkpoint(checkpoint, game, history)
+                                            .map_err(|e| e.to_string())?;
+                                        free = None;
+                                        spider = None;
+                                        pyramid = None;
+                                    }
+                                    Resumed::FreeCell(game) => {
+                                        free = Some(
+                                            FreeTable::from_checkpoint(checkpoint, game)
+                                                .map_err(|e| e.to_string())?,
+                                        );
+                                        spider = None;
+                                        pyramid = None;
+                                    }
+                                    Resumed::Spider(game) => {
+                                        spider = Some(
+                                            SpiderTable::from_checkpoint(checkpoint, game)
+                                                .map_err(|e| e.to_string())?,
+                                        );
+                                        free = None;
+                                        pyramid = None;
+                                    }
+                                    Resumed::Pyramid(game) => {
+                                        pyramid = Some(
+                                            PyramidTable::from_checkpoint(
+                                                checkpoint, game, history,
+                                            )
+                                            .map_err(|e| e.to_string())?,
+                                        );
+                                        free = None;
+                                        spider = None;
+                                    }
+                                }
+                                victory = Victory::default();
+                                deal_motion = DealMotion::default();
+                                foundation_motion.clear();
+                                history_save_failed = false;
+                            }
+                        }
+                        Ok(())
+                    })();
+                    checkpoint_status = Some(match result {
+                        Ok(()) if request == CheckpointCommand::Save => "Deal saved locally.",
+                        Ok(()) => "Saved deal resumed.",
+                        Err(error) => {
+                            eprintln!("Checkpoint: {error}");
+                            match request {
+                                CheckpointCommand::Save => "Could not confirm the save. This deal is unchanged.",
+                                CheckpointCommand::Resume => "Could not resume a saved unfinished deal. This deal is unchanged.",
+                            }
+                        }
+                    });
+                }
+            }
+            if let Some(active) = &pyramid {
+                render_pyramid(active, keys, confirm, look);
+            } else if let Some(active) = &spider {
+                render_spider(active, keys, confirm, false, look, DealMotion::default());
+            } else if let Some(active) = &free {
+                render_free(active, keys, confirm, false, look, DealMotion::default());
+            } else {
+                render(
+                    &table,
+                    keys,
+                    confirm,
+                    mouse,
+                    look,
+                    &victory,
+                    DealMotion::default(),
+                );
+            }
+            if let Some(request) = pending_checkpoint {
+                checkpoint_dialog(request, mouse);
+            } else if let Some(status) = checkpoint_status {
+                checkpoint_message(status);
+            }
+            next_auto = get_time() + 0.22;
+            next_frame().await;
+            continue;
+        }
+        if get_last_key_pressed().is_some() || left_pressed {
+            checkpoint_status = None;
+        }
+        let catalog_key = shortcut(
+            is_key_pressed(KeyCode::F10) || (pyramid.is_some() && is_key_pressed(KeyCode::F9)),
+            left_pressed,
+            mouse,
+            catalog::BUTTON,
+        );
+        if let Some(picker) = &mut catalog {
+            match picker.input(mouse, left_pressed) {
+                CatalogAction::Close => {
+                    catalog = None;
+                    next_auto = get_time() + 0.22;
+                }
+                CatalogAction::KeepOpen => {}
+                CatalogAction::Replace(variant) => {
+                    replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, variant);
+                    foundation_motion.clear();
+                    deal_motion.begin(reduced_motion || variant == CatalogVariant::Pyramid);
+                    confirm = None;
+                    victory = Victory::default();
+                    history_save_failed = false;
+                    next_auto = get_time() + 0.22;
+                    catalog = None;
+                }
+            }
+            if let Some(active) = &pyramid {
+                render_pyramid(active, keys, confirm, look);
+            } else if let Some(spider) = &spider {
+                render_spider(spider, keys, confirm, false, look, deal_motion);
+            } else if let Some(free) = &free {
+                render_free(free, keys, confirm, false, look, deal_motion);
+            } else {
+                render(&table, keys, confirm, mouse, look, &victory, deal_motion);
+            }
+            if let Some(picker) = &catalog {
+                picker.draw();
+            }
+            next_frame().await;
+            continue;
+        }
+        if catalog_key
+            && recent.is_none()
+            && pending_checkpoint.is_none()
+            && confirm.is_none()
+            && !switching
+            && !is_key_pressed(KeyCode::Escape)
+        {
+            let mode = if pyramid.is_some() {
+                CatalogVariant::Pyramid
+            } else if spider.is_some() {
+                CatalogVariant::SpiderOneSuit
+            } else if free.is_some() {
+                CatalogVariant::FreeCell
+            } else {
+                CatalogVariant::from_klondike(table.game.draw_profile())
+            };
+            down = None;
+            free_down = None;
+            spider_down = None;
+            if let Some(active) = &pyramid {
+                render_pyramid(active, keys, confirm, look);
+            } else if let Some(spider) = &spider {
+                render_spider(spider, keys, confirm, false, look, DealMotion::default());
+            } else if let Some(free) = &free {
+                render_free(free, keys, confirm, false, look, DealMotion::default());
+            } else {
+                render(
+                    &table,
+                    keys,
+                    confirm,
+                    mouse,
+                    look,
+                    &victory,
+                    DealMotion::default(),
+                );
+            }
+            while get_char_pressed().is_some() {}
+            let picker = Catalog::new(mode);
+            picker.draw();
+            catalog = Some(picker);
+            next_frame().await;
+            continue;
+        }
+        let history_key = shortcut(
+            is_key_pressed(KeyCode::F5),
+            left_pressed,
+            mouse,
+            if recent.is_some() {
+                HISTORY_CLOSE
+            } else {
+                HISTORY_RECT
+            },
+        );
+        let escape = is_key_pressed(KeyCode::Escape);
+        if recent.is_some() || (history_key && !escape && confirm.is_none() && !victory.active()) {
+            down = None;
+            free_down = None;
+            spider_down = None;
+            if recent.is_some() && (history_key || escape) {
+                recent = None;
+                history_summary = None;
+                next_auto = get_time() + 0.22;
+            } else if recent.is_none() {
+                let loaded = history
+                    .as_ref()
+                    .map_err(ToString::to_string)
+                    .and_then(|store| store.recent().map_err(|error| error.to_string()));
+                if let Err(error) = &loaded {
+                    eprintln!("Could not read local game history: {error}");
+                }
+                recent = Some(loaded);
+            } else if shortcut(
+                is_key_pressed(KeyCode::Tab),
+                left_pressed,
+                mouse,
+                HISTORY_VIEW,
+            ) {
+                history_summary = if history_summary.is_some() {
+                    None
+                } else {
+                    let totals = history
+                        .as_ref()
+                        .map_err(ToString::to_string)
+                        .and_then(|store| store.summary().map_err(|error| error.to_string()));
+                    if let Err(error) = &totals {
+                        eprintln!("Could not summarize local game history: {error}");
+                    }
+                    Some(totals)
+                };
+            }
+            if let Some(active) = &pyramid {
+                render_pyramid(active, keys, confirm, look);
+            } else if let Some(active) = &spider {
+                render_spider(active, keys, confirm, false, look, DealMotion::default());
+            } else if let Some(active) = &free {
+                render_free(active, keys, confirm, false, look, DealMotion::default());
+            } else {
+                render(
+                    &table,
+                    keys,
+                    confirm,
+                    mouse,
+                    look,
+                    &victory,
+                    DealMotion::default(),
+                );
+            }
+            if let Some(loaded) = &recent {
+                render_history(loaded, history_summary.as_ref(), mouse);
+            }
+            next_frame().await;
+            continue;
+        }
+        if let Some(active) = &mut pyramid {
+            use KeyCode::*;
+            for (index, key) in [F2, F3, F4].into_iter().enumerate() {
+                if is_key_pressed(key) {
+                    cycle_appearance(&mut look, index);
+                }
+            }
+            let pressed = is_key_pressed;
+            let undo = pressed(U)
+                || ((is_key_down(LeftControl) || is_key_down(RightControl)) && pressed(Z));
+            let clicked_action = || {
+                BTNS.iter()
+                    .find(|(action, _, x, w)| {
+                        left_pressed
+                            && matches!(action, Action::Undo | Action::Restart | Action::New)
+                            && button_rect(*x, *w).contains(mouse)
+                    })
+                    .map(|button| button.0)
+            };
+            let action = if undo {
+                Some(Action::Undo)
+            } else if pressed(R) {
+                Some(Action::Restart)
+            } else if pressed(N) {
+                Some(Action::New)
+            } else {
+                clicked_action()
+            };
+            if pressed(Escape) {
+                confirm = None;
+                active.cancel();
+            } else if let Some(action) = action {
+                if action == Action::Undo {
+                    active.undo();
+                    confirm = None;
+                } else if confirm == Some(action) {
+                    if action == Action::Restart {
+                        active.replay();
+                    } else {
+                        active.new_deal();
+                    }
+                    confirm = None;
+                    history_save_failed = false;
+                } else {
+                    confirm = Some(action);
+                }
+            } else if confirm.is_none() {
+                if pressed(Tab) || pressed(Left) || pressed(Right) {
+                    keys = true;
+                    active.step(
+                        if pressed(Left)
+                            || (pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift)))
+                        {
+                            -1
+                        } else {
+                            1
+                        },
+                    );
+                } else if pressed(Up) || pressed(Down) {
+                    keys = true;
+                    active.vertical(pressed(Down) && !pressed(Up));
+                } else if pressed(D) {
+                    active.activate(PyramidSpot::Stock);
+                } else if pressed(Enter) || pressed(Space) {
+                    keys = true;
+                    if let Some(spot) = active.focus() {
+                        active.activate(spot);
+                    }
+                } else if left_pressed {
+                    keys = false;
+                    if let Some(spot) = pyramid_board::hit(&active.game().view(), mouse) {
+                        active.activate(spot);
+                    }
+                }
+            }
+            if let Some(win) = active.observe_win() {
+                history_save_failed = !save_win(&history, win);
+                unrecorded_win |= history_save_failed;
+            }
+            render_pyramid(active, keys, confirm, look);
+            if history_save_failed && active.game().outcome() == solgame_core::pyramid::Outcome::Won
+            {
+                checkpoint_message(
+                    "You won! Could not save local history. Your deal is unchanged.",
+                );
+            }
+            if let Some(status) = checkpoint_status {
+                checkpoint_message(status);
+            }
+            next_frame().await;
+            continue;
+        }
+        let mode_key = is_key_pressed(KeyCode::F9) || (left_pressed && MODE_RECT.contains(mouse));
+        if recent.is_none() && !is_key_pressed(KeyCode::Escape) && mode_key {
+            confirm = None;
+            down = None;
+            free_down = None;
+            spider_down = None;
+            if switching {
+                foundation_motion.clear();
+                if let Some(previous) = spider.take() {
+                    table = Table::with_draw_profile(
+                        previous.game.seed().wrapping_add(1),
+                        table.game.draw_profile(),
+                    );
+                } else if let Some(previous) = free.take() {
+                    spider = Some(SpiderTable::new(previous.game.seed().wrapping_add(1)));
+                } else {
+                    free = Some(FreeTable::new(table.game.seed().wrapping_add(1)));
+                }
+                victory = Victory::default();
+                history_save_failed = false;
+                switching = false;
+                deal_motion.begin(reduced_motion);
+                next_frame().await;
+                continue;
+            }
+            switching = true;
+        }
+        if switching {
+            if is_key_pressed(KeyCode::Escape) {
+                switching = false;
+            }
+            if let Some(spider) = &spider {
+                render_spider(
+                    spider,
+                    keys,
+                    confirm,
+                    switching,
+                    look,
+                    DealMotion::default(),
+                );
+            } else if let Some(free) = &free {
+                render_free(free, keys, confirm, switching, look, DealMotion::default());
+            } else {
+                render(
+                    &table,
+                    keys,
+                    confirm,
+                    mouse,
+                    look,
+                    &victory,
+                    DealMotion::default(),
+                );
+                if switching {
+                    draw_rectangle(0., 626., W, 39., rgb(0x15382f));
+                    words(
+                        "Start a new FreeCell deal? Press F9 again or Esc to cancel.",
+                        30.,
+                        651.,
+                        21.,
+                        rgb(0xf0cd91),
+                    );
+                }
+            }
+            next_frame().await;
+            continue;
+        }
+        if let Some(free) = &mut free {
+            use KeyCode::*;
+            for (index, key) in [F2, F3, F4].into_iter().enumerate() {
+                if is_key_pressed(key) {
+                    cycle_appearance(&mut look, index);
+                }
+            }
+            let pressed = is_key_pressed;
+            let undo = pressed(U)
+                || ((is_key_down(LeftControl) || is_key_down(RightControl)) && pressed(Z));
+            let action = if undo {
+                Some(Action::Undo)
+            } else if pressed(R) {
+                Some(Action::Restart)
+            } else if pressed(N) {
+                Some(Action::New)
+            } else {
+                None
+            };
+            if pressed(Escape) {
+                confirm = None;
+                free.cancel();
+                free_down = None;
+            } else if let Some(action) = action {
+                if free_command(free, action, &mut confirm) {
+                    history_save_failed = false;
+                    deal_motion.begin(reduced_motion);
+                }
+                free_down = None;
+            } else if left_pressed {
+                keys = false;
+                if let Some((action, _, _, _)) = BTNS.iter().find(|(a, _, x, w)| {
+                    !matches!(a, Action::Auto | Action::Finish)
+                        && button_rect(*x, *w).contains(mouse)
+                }) {
+                    if free_command(free, *action, &mut confirm) {
+                        history_save_failed = false;
+                        deal_motion.begin(reduced_motion);
+                    }
+                } else if confirm.is_none() {
+                    free_down = free_hit(free, mouse).map(|spot| (spot, mouse));
+                }
+            } else if confirm.is_none() {
+                if pressed(Tab) || pressed(Left) || pressed(Right) {
+                    keys = true;
+                    free_down = None;
+                    let shift = is_key_down(LeftShift) || is_key_down(RightShift);
+                    free.step(if pressed(Left) || (pressed(Tab) && shift) {
+                        -1
+                    } else {
+                        1
+                    });
+                } else if pressed(Up) || pressed(Down) {
+                    keys = true;
+                    free_down = None;
+                    free.depth(if pressed(Up) { -1 } else { 1 });
+                } else if pressed(Enter) || pressed(Space) {
+                    keys = true;
+                    free_down = None;
+                    free.activate(free.focus);
+                } else if left_released {
+                    if let Some((source, origin)) = free_down.take() {
+                        if let Some(target) = free_hit(free, mouse) {
+                            if source.0 != target.0 && origin.distance(mouse) > 7. {
+                                free.transfer(source, target);
+                            } else if source.0 == target.0 {
+                                free.activate(source);
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some(win) = free.observe_win() {
+                history_save_failed = !save_win(&history, win);
+                unrecorded_win |= history_save_failed;
+            }
+            render_free(free, keys, confirm, false, look, deal_motion);
+            if history_save_failed && free.game.is_won() {
+                checkpoint_message(
+                    "You won! Could not save local history. Your deal is unchanged.",
+                );
+            }
+            if let Some(status) = checkpoint_status {
+                checkpoint_message(status);
+            }
+            next_frame().await;
+            continue;
+        }
+        if let Some(spider) = &mut spider {
+            use KeyCode::*;
+            for (index, key) in [F2, F3, F4].into_iter().enumerate() {
+                if is_key_pressed(key) {
+                    cycle_appearance(&mut look, index);
+                }
+            }
+            let pressed = is_key_pressed;
+            let undo = pressed(U)
+                || ((is_key_down(LeftControl) || is_key_down(RightControl)) && pressed(Z));
+            let action = if undo {
+                Some(Action::Undo)
+            } else if pressed(R) {
+                Some(Action::Restart)
+            } else if pressed(N) {
+                Some(Action::New)
+            } else {
+                None
+            };
+            if pressed(Escape) {
+                confirm = None;
+                spider.cancel();
+                spider_down = None;
+            } else if let Some(action) = action {
+                if spider_command(spider, action, &mut confirm) {
+                    history_save_failed = false;
+                    deal_motion.begin(reduced_motion);
+                }
+                spider_down = None;
+            } else if left_pressed {
+                keys = false;
+                if let Some((action, _, _, _)) = BTNS.iter().find(|(a, _, x, w)| {
+                    !matches!(a, Action::Auto | Action::Finish)
+                        && button_rect(*x, *w).contains(mouse)
+                }) {
+                    if spider_command(spider, *action, &mut confirm) {
+                        history_save_failed = false;
+                        deal_motion.begin(reduced_motion);
+                    }
+                } else if confirm.is_none() {
+                    spider_down = spider_hit(spider, mouse).map(|spot| (spot, mouse));
+                }
+            } else if confirm.is_none() {
+                if pressed(Tab) || pressed(Left) || pressed(Right) {
+                    keys = true;
+                    spider_down = None;
+                    let shift = is_key_down(LeftShift) || is_key_down(RightShift);
+                    spider.step(if pressed(Left) || (pressed(Tab) && shift) {
+                        -1
+                    } else {
+                        1
+                    });
+                } else if pressed(Up) || pressed(Down) {
+                    keys = true;
+                    spider_down = None;
+                    spider.depth(if pressed(Up) { -1 } else { 1 });
+                } else if pressed(Enter) || pressed(Space) {
+                    keys = true;
+                    spider_down = None;
+                    spider.activate(spider.focus);
+                } else if left_released {
+                    if let Some((source, origin)) = spider_down.take() {
+                        if let Some(target) = spider_hit(spider, mouse) {
+                            if source.0 != target.0 && origin.distance(mouse) > 7. {
+                                spider.transfer(source, target);
+                            } else if source.0 == target.0 {
+                                spider.activate(source);
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some(win) = spider.observe_win() {
+                history_save_failed = !save_win(&history, win);
+                unrecorded_win |= history_save_failed;
+            }
+            render_spider(spider, keys, confirm, false, look, deal_motion);
+            if history_save_failed && spider.game.is_won() {
+                checkpoint_message(
+                    "You won! Could not save local history. Your deal is unchanged.",
+                );
+            }
+            if let Some(status) = checkpoint_status {
+                checkpoint_message(status);
+            }
+            next_frame().await;
+            continue;
+        }
+        for (index, key) in [KeyCode::F2, KeyCode::F3, KeyCode::F4]
+            .into_iter()
+            .enumerate()
+        {
+            if is_key_pressed(key) {
+                cycle_appearance(&mut look, index);
+            }
+        }
+        let before_foundations = FoundationMotion::lengths(&table.game);
+        let mut suppress_foundation_motion = false;
+        let skip = is_key_pressed(KeyCode::Escape);
+        let celebration_active = victory.active();
+        if celebration_active {
+            down = None;
+        }
+        let mut keyboard_handled = false;
+        if skip {
+            table.autoplay = false;
+            table.cancel();
+            confirm = None;
+            down = None;
+            keyboard_handled = true;
+        } else if is_key_pressed(KeyCode::U)
+            || ((is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl))
+                && is_key_pressed(KeyCode::Z))
+        {
+            command(&mut table, Action::Undo, &mut confirm);
+            suppress_foundation_motion = true;
+            keyboard_handled = true;
+        } else if is_key_pressed(KeyCode::R)
+            || is_key_pressed(KeyCode::N)
+            || is_key_pressed(KeyCode::F6)
+        {
+            if command(
+                &mut table,
+                if is_key_pressed(KeyCode::R) {
+                    Action::Restart
+                } else if is_key_pressed(KeyCode::F6) {
+                    Action::Rules
+                } else {
+                    Action::New
+                },
+                &mut confirm,
+            ) {
+                deal_motion.begin(reduced_motion);
+                suppress_foundation_motion = true;
+            }
+            keyboard_handled = true;
+        } else if board_enabled(confirm, celebration_active)
+            && play_keys(
+                &mut table,
+                is_key_pressed,
+                is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift),
+            )
+        {
+            keyboard_handled = true;
+        }
+        if keyboard_handled {
+            down = None;
+            keys = true;
+        }
+        if !keyboard_handled && left_pressed {
+            keys = false;
+            if let Some(index) = (0..3).find(|&index| appearance_rect(index).contains(mouse)) {
+                cycle_appearance(&mut look, index);
+                down = None;
+            } else if let Some((a, _, _, _)) = BTNS
+                .iter()
+                .chain(std::iter::once(&RULES_BUTTON))
+                .find(|(_, _, x, w)| button_rect(*x, *w).contains(mouse))
+            {
+                if board_enabled(confirm, celebration_active)
+                    || !matches!(a, Action::Auto | Action::Finish)
+                {
+                    if command(&mut table, *a, &mut confirm) {
+                        deal_motion.begin(reduced_motion);
+                        suppress_foundation_motion = true;
+                    }
+                    suppress_foundation_motion |= *a == Action::Undo;
+                }
+                down = None;
+            } else if board_enabled(confirm, celebration_active) {
+                table.stop_finish();
+                down = hit(&table, mouse).map(|s| (s, mouse));
+            }
+        }
+        if !keyboard_handled && board_enabled(confirm, celebration_active) && left_released {
+            if let Some((s, origin)) = down.take() {
+                if let Some(end) = hit(&table, mouse) {
+                    if origin.distance(mouse) > 7. && !s.same_pile(end) {
+                        // Drags transfer an actual face-up source only; never accidentally deal stock.
+                        if !matches!(s, Spot::Stock) && !matches!(end, Spot::Stock) {
+                            table.selected = None;
+                            table.activate(s);
+                            if table.selected == Some(s) {
+                                table.activate(end);
+                            }
+                        }
+                    } else if s.same_pile(end) {
+                        table.activate(s);
+                    }
+                }
+            }
+        }
+        let now = get_time();
+        if keyboard_handled
+            || get_last_key_pressed().is_some()
+            || left_down
+            || left_released
+            || !board_enabled(confirm, celebration_active)
+        {
+            next_auto = now + 0.22;
+        } else if now >= next_auto && (table.is_finishing() || table.autoplay) {
+            if table.is_finishing() {
+                table.tick_finish();
+            } else {
+                table.tick_autoplay();
+            }
+            next_auto = now + 0.22;
+        }
+        if let Some(win) = table.observe_win() {
+            history_save_failed = !save_win(&history, win);
+            unrecorded_win |= history_save_failed;
+        }
+        victory.update(table.game.is_won(), reduced_motion, skip, get_frame_time());
+        render(&table, keys, confirm, mouse, look, &victory, deal_motion);
+        if suppress_foundation_motion || reduced_motion || victory.active() {
+            foundation_motion.clear();
+        } else {
+            foundation_motion.observe(
+                before_foundations,
+                FoundationMotion::lengths(&table.game),
+                now,
+            );
+            if confirm.is_none() {
+                draw_foundation_motion(&foundation_motion, now);
+            }
+        }
+
+        if let Some(status) = checkpoint_status {
+            checkpoint_message(status);
+        }
+        if history_save_failed && table.game.is_won() && confirm.is_none() && !victory.active() {
+            draw_rectangle(0., 626., W, 39., rgb(0x15382f));
+            words(
+                "You won! Could not save local history. Your deal is unchanged.",
+                30.,
+                651.,
+                21.,
+                rgb(0xf0cd91),
+            );
+        }
+        next_frame().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn foundation_pulse_uses_committed_quick_move_and_autoplay_results() {
+        for key in [KeyCode::Q, KeyCode::F7] {
+            let mut table = Table::new(5);
+            let mut pulse = FoundationMotion::default();
+            let before = FoundationMotion::lengths(&table.game);
+            if key == KeyCode::Q {
+                table.activate(Spot::Column(2, 2)); // Exposed heart ace.
+            }
+            assert!(play_keys(&mut table, |pressed| pressed == key, false));
+            if key == KeyCode::F7 {
+                pulse.observe(before, FoundationMotion::lengths(&table.game), 1.0);
+                assert_eq!(pulse.active(1.0).count(), 0); // Toggle alone is not a placement.
+                table.tick_autoplay();
+            }
+            pulse.observe(before, FoundationMotion::lengths(&table.game), 1.1);
+            let after = table.game.clone();
+            assert_eq!(pulse.active(1.1).count(), 1);
+            assert_eq!(after, table.game);
+            table.undo();
+            pulse.clear();
+            assert_eq!(pulse.active(1.1).count(), 0);
+            assert_eq!(before, FoundationMotion::lengths(&table.game));
+        }
+    }
+
+    #[test]
+    fn rules_require_confirmation_and_replay_keeps_profile() {
+        let mut table = Table::new(42);
+        let mut confirm = None;
+        table.activate(Spot::Stock);
+        let original = table.game.clone();
+        command(&mut table, Action::Rules, &mut confirm);
+        assert!(confirm == Some(Action::Rules));
+        assert_eq!(table.game, original);
+        command(&mut table, Action::Rules, &mut confirm);
+        assert!(confirm.is_none());
+        assert_eq!(table.game.draw_profile(), DrawProfile::Three);
+        assert_eq!(table.history_deal().variant, Variant::KlondikeDrawThree);
+        assert_eq!(table.history_deal().seed, table.game.seed());
+        assert_eq!(table.game.seed(), 43);
+        table.activate(Spot::Stock);
+        assert_eq!(table.game.waste().len(), 3);
+        command(&mut table, Action::Restart, &mut confirm);
+        command(&mut table, Action::Restart, &mut confirm);
+        assert_eq!(table.game.draw_profile(), DrawProfile::Three);
+        assert_eq!(table.history_deal().variant, Variant::KlondikeDrawThree);
+        assert_eq!(table.history_deal().seed, table.game.seed());
+        assert_eq!(table.game.seed(), 43);
+        assert!(table.game.waste().is_empty());
+    }
+
+    #[test]
+    fn only_waste_top_is_interactive() {
+        let mut table = Table::with_draw_profile(42, DrawProfile::Three);
+        table.activate(Spot::Stock);
+        table.activate(Spot::Stock);
+        assert_eq!(table.game.waste().len(), 6);
+        assert_eq!(waste_count(&table.game), 3);
+        for i in [0, 1] {
+            let r = waste_rect(&table.game, i);
+            assert_eq!(hit(&table, vec2(r.x + 10., r.y + 10.)), None);
+        }
+        let r = waste_top(&table.game);
+        assert_eq!(hit(&table, vec2(r.x + 10., r.y + 10.)), Some(Spot::Waste));
+    }
+
+    #[test]
+    fn board_actions_are_blocked_during_win_animation_or_confirmation() {
+        assert!(board_enabled(None, false));
+        assert!(!board_enabled(None, true));
+        assert!(!board_enabled(Some(Action::Restart), false));
+        assert!(!board_enabled(Some(Action::Restart), true));
+    }
+}
+
+#[cfg(test)]
+mod shortcut_tests {
+    use super::*;
+    #[test]
+    fn header_targets_never_overlap_toolbar_or_each_other() {
+        let header = [
+            MODE_RECT,
+            catalog::BUTTON,
+            HISTORY_RECT,
+            HELP_RECT,
+            appearance_panel::BUTTON,
+            SAVE_RECT,
+            RESUME_RECT,
+        ];
+        for (index, rect) in header.iter().enumerate() {
+            assert!(rect.y + rect.h < button_rect(0., 1.).y);
+            assert!(rect.x + rect.w < W);
+            for other in header.iter().skip(index + 1) {
+                assert!(rect.x + rect.w < other.x);
+            }
+        }
+    }
+
+    #[test]
+    fn checkpoint_mouse_route_uses_same_confirmation_and_consumes_dismissal() {
+        let center = |r: Rect| vec2(r.x + r.w / 2., r.y + r.h / 2.);
+        for (rect, command, save_key, resume_key) in [
+            (SAVE_RECT, CheckpointCommand::Save, true, false),
+            (RESUME_RECT, CheckpointCommand::Resume, false, true),
+        ] {
+            let press =
+                |pending, mouse| checkpoint_input(pending, false, false, false, true, mouse);
+            let initial = press(None, center(rect));
+            assert!(
+                initial == checkpoint_input(None, save_key, resume_key, false, false, Vec2::ZERO)
+            );
+            assert!(initial == (Some(command), false));
+            assert!(press(Some(command), center(CHECKPOINT_CONFIRM)) == initial);
+            assert!(press(Some(command), center(CHECKPOINT_CANCEL)) == (None, true));
+            assert!(press(Some(command), center(rect)) == (None, true));
+            assert!(press(Some(command), vec2(30., 297.)) == (None, true));
+            assert!(
+                checkpoint_input(None, false, false, false, false, center(rect)) == (None, false)
+            );
+        }
+    }
+
+    #[test]
+    fn key_and_filtered_mouse_share_route_and_modal_close_only() {
+        let center = |r: Rect| vec2(r.x + r.w / 2., r.y + r.h / 2.);
+        for rect in [
+            catalog::BUTTON,
+            HISTORY_RECT,
+            HISTORY_CLOSE,
+            HISTORY_VIEW,
+            HELP_RECT,
+            HELP_CLOSE,
+        ] {
+            assert!(shortcut(true, false, Vec2::ZERO, rect));
+            assert!(shortcut(false, true, center(rect), rect));
+            assert!(!shortcut(false, false, center(rect), rect));
+        }
+        assert!(!shortcut(false, true, center(HISTORY_RECT), HISTORY_CLOSE));
+        assert!(!shortcut(false, true, center(HISTORY_CLOSE), HISTORY_RECT));
+    }
+}

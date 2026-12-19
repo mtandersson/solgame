@@ -1,0 +1,268 @@
+//! FreeCell rules. Moves are atomic, and foundations never return cards.
+use crate::{Card, DealRng, Rank, Suit};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pile {
+    Column(usize),
+    Cell(usize),
+    Foundation(Suit),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Move {
+    pub from: Pile,
+    pub to: Pile,
+    pub count: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IllegalMove;
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+struct Board {
+    columns: [Vec<Card>; 8],
+    cells: [Option<Card>; 4],
+    foundations: [Vec<Card>; 4],
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Game {
+    seed: u64,
+    board: Board,
+    history: Vec<Board>,
+}
+
+fn is_red(card: Card) -> bool {
+    matches!(card.suit, Suit::Hearts | Suit::Diamonds)
+}
+
+fn builds_on(above: Card, below: Card) -> bool {
+    below.rank.value() == above.rank.value() + 1 && is_red(above) != is_red(below)
+}
+
+impl Game {
+    pub const SHUFFLE_VERSION: u8 = 1;
+
+    pub fn new(seed: u64) -> Self {
+        let mut deck: Vec<_> = Suit::ALL
+            .into_iter()
+            .flat_map(|suit| Rank::ALL.map(|rank| Card { suit, rank }))
+            .collect();
+        let mut rng = DealRng(seed);
+        for i in (1..deck.len()).rev() {
+            deck.swap(i, rng.below((i + 1) as u64));
+        }
+        let mut board = Board::default();
+        for (i, card) in deck.into_iter().rev().enumerate() {
+            board.columns[i % 8].push(card);
+        }
+        Self {
+            seed,
+            board,
+            history: Vec::new(),
+        }
+    }
+
+    pub const fn seed(&self) -> u64 {
+        self.seed
+    }
+    pub fn columns(&self) -> &[Vec<Card>; 8] {
+        &self.board.columns
+    }
+    pub fn cells(&self) -> &[Option<Card>; 4] {
+        &self.board.cells
+    }
+    pub fn foundation(&self, suit: Suit) -> &[Card] {
+        &self.board.foundations[suit as usize]
+    }
+    pub fn is_won(&self) -> bool {
+        self.board.foundations.iter().all(|pile| pile.len() == 13)
+    }
+
+    /// Maximum transferable ordered suffix, assuming this destination is legal.
+    /// An empty target cannot be used as temporary storage.
+    pub fn sequence_capacity(&self, target_column: usize) -> Option<usize> {
+        self.columns().get(target_column)?;
+        let empty_cells = self.cells().iter().filter(|cell| cell.is_none()).count();
+        let spare_columns = self
+            .columns()
+            .iter()
+            .enumerate()
+            .filter(|(index, column)| *index != target_column && column.is_empty())
+            .count();
+        Some((empty_cells + 1) << spare_columns)
+    }
+
+    pub fn can_apply(&self, mv: Move) -> bool {
+        if mv.from == mv.to || mv.count == 0 {
+            return false;
+        }
+        let cards = match mv.from {
+            Pile::Column(column) => self
+                .columns()
+                .get(column)
+                .and_then(|pile| pile.len().checked_sub(mv.count).map(|i| &pile[i..])),
+            Pile::Cell(cell) if mv.count == 1 => self
+                .cells()
+                .get(cell)
+                .and_then(|slot| slot.as_ref())
+                .map(std::slice::from_ref),
+            _ => None,
+        };
+        let Some(cards) = cards else {
+            return false;
+        };
+        let bottom = cards[0];
+        match mv.to {
+            Pile::Column(column) => self.columns().get(column).is_some_and(|dest| {
+                mv.count <= self.sequence_capacity(column).expect("known column")
+                    && cards.windows(2).all(|pair| builds_on(pair[1], pair[0]))
+                    && dest.last().is_none_or(|&top| builds_on(bottom, top))
+            }),
+            Pile::Cell(cell) => {
+                mv.count == 1 && self.cells().get(cell).is_some_and(Option::is_none)
+            }
+            Pile::Foundation(suit) => {
+                mv.count == 1
+                    && bottom.suit == suit
+                    && usize::from(bottom.rank.value()) == self.foundation(suit).len() + 1
+            }
+        }
+    }
+
+    pub fn apply(&mut self, mv: Move) -> Result<(), IllegalMove> {
+        if !self.can_apply(mv) {
+            return Err(IllegalMove);
+        }
+        self.history.push(self.board.clone());
+        let cards = match mv.from {
+            Pile::Column(column) => {
+                let pile = &mut self.board.columns[column];
+                pile.split_off(pile.len() - mv.count)
+            }
+            Pile::Cell(cell) => vec![self.board.cells[cell].take().expect("validated cell")],
+            Pile::Foundation(_) => unreachable!("foundations are destinations only"),
+        };
+        match mv.to {
+            Pile::Column(column) => self.board.columns[column].extend(cards),
+            Pile::Cell(cell) => self.board.cells[cell] = Some(cards[0]),
+            Pile::Foundation(suit) => self.board.foundations[suit as usize].extend(cards),
+        }
+        Ok(())
+    }
+
+    pub fn undo(&mut self) -> bool {
+        if let Some(board) = self.history.pop() {
+            self.board = board;
+            true
+        } else {
+            false
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use Pile::*;
+    use Rank::*;
+    use Suit::*;
+
+    fn card(suit: Suit, rank: Rank) -> Card {
+        Card { suit, rank }
+    }
+    fn mv(from: Pile, to: Pile, count: usize) -> Move {
+        Move { from, to, count }
+    }
+    fn blank() -> Game {
+        Game {
+            seed: 0,
+            board: Board::default(),
+            history: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn seeded_deal_has_all_cards_and_correct_column_sizes() {
+        let game = Game::new(42);
+        assert_eq!(game, Game::new(42));
+        assert_ne!(game.columns(), Game::new(43).columns());
+        assert_eq!(
+            game.columns().each_ref().map(Vec::len),
+            [7, 7, 7, 7, 6, 6, 6, 6]
+        );
+        assert_eq!(
+            game.columns()
+                .iter()
+                .flatten()
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
+            52
+        );
+        assert_eq!(game.cells(), &[None; 4]);
+        assert!(Suit::ALL
+            .into_iter()
+            .all(|suit| game.foundation(suit).is_empty()));
+    }
+
+    #[test]
+    fn capacity_excludes_empty_destination_and_rejects_without_mutation() {
+        let mut game = blank();
+        game.board.columns[0] = vec![card(Spades, Three), card(Hearts, Two), card(Clubs, Ace)];
+        for index in 2..8 {
+            game.board.columns[index].push(card(Spades, King));
+        }
+        game.board.cells = [Some(card(Hearts, King)); 4];
+        game.board.cells[0] = None;
+        assert_eq!(game.sequence_capacity(1), Some(2));
+        assert_eq!(game.sequence_capacity(2), Some(4));
+        let initial = game.clone();
+        assert_eq!(game.apply(mv(Column(0), Column(1), 3)), Err(IllegalMove));
+        assert_eq!(game, initial);
+        assert!(!game.undo());
+        game.apply(mv(Column(0), Column(1), 2)).unwrap();
+        assert_eq!(game.columns()[1], [card(Hearts, Two), card(Clubs, Ace)]);
+        assert!(game.undo());
+        assert_eq!(game, initial);
+    }
+
+    #[test]
+    fn final_foundation_move_transitions_to_win_and_undo_reverses_it() {
+        let mut game = blank();
+        for suit in Suit::ALL {
+            game.board.foundations[suit as usize] =
+                Rank::ALL.into_iter().map(|rank| card(suit, rank)).collect();
+        }
+        let last = game.board.foundations[Hearts as usize].pop().unwrap();
+        game.board.cells[0] = Some(last);
+        assert!(!game.is_won());
+        let final_move = mv(Cell(0), Foundation(Hearts), 1);
+        game.apply(final_move).unwrap();
+        assert!(game.is_won());
+        assert!(game.undo());
+        assert!(!game.is_won());
+        assert_eq!(game.cells()[0], Some(last));
+        game.apply(final_move).unwrap();
+        assert!(game.is_won());
+    }
+
+    #[test]
+    fn cell_and_foundation_accept_only_accessible_single_cards() {
+        let mut game = blank();
+        game.board.columns[0] = vec![card(Hearts, Two), card(Hearts, Ace)];
+        assert!(!game.can_apply(mv(Column(0), Cell(0), 2)));
+        game.apply(mv(Column(0), Cell(0), 1)).unwrap();
+        assert!(!game.can_apply(mv(Column(0), Cell(0), 1)));
+        assert!(!game.can_apply(mv(Column(0), Foundation(Hearts), 1)));
+        assert!(!game.can_apply(mv(Cell(0), Foundation(Clubs), 1)));
+        game.apply(mv(Cell(0), Foundation(Hearts), 1)).unwrap();
+        game.apply(mv(Column(0), Foundation(Hearts), 1)).unwrap();
+        assert!(!game.can_apply(mv(Foundation(Hearts), Column(1), 1)));
+        assert_eq!(
+            game.foundation(Hearts),
+            [card(Hearts, Ace), card(Hearts, Two)]
+        );
+        assert!(game.undo());
+        assert_eq!(game.columns()[0], [card(Hearts, Two)]);
+    }
+}

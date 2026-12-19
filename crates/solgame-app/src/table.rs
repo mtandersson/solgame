@@ -1,0 +1,540 @@
+//! Input translation only. Legality, dealing and undo belong to the rules engine.
+use solgame_app::history::{Attempt, Deal, History, Variant, Win};
+use solgame_app::resume::{Action as SavedAction, Checkpoint, Profile, MAX_ACTIONS};
+use solgame_core::{Destination, DrawProfile, Game, Move, Source, Suit};
+use std::collections::VecDeque;
+use std::io;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Spot {
+    Stock,
+    Waste,
+    Base(Suit),
+    Column(usize, usize),
+}
+
+impl Spot {
+    pub fn same_pile(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::Column(a, _), Self::Column(b, _)) => a == b,
+            _ => self == other,
+        }
+    }
+
+    fn source(self, game: &Game) -> Option<Source> {
+        match self {
+            Self::Waste if !game.waste().is_empty() => Some(Source::Waste),
+            Self::Base(s) if !game.foundation(s).is_empty() => Some(Source::Foundation(s)),
+            Self::Column(c, i) if game.column(c).get(i).is_some_and(|t| t.face_up) => {
+                Some(Source::Tableau {
+                    column: c,
+                    index: i,
+                })
+            }
+            _ => None,
+        }
+    }
+
+    fn destination(self) -> Option<Destination> {
+        match self {
+            Self::Base(s) => Some(Destination::Foundation(s)),
+            Self::Column(c, _) => Some(Destination::Tableau(c)),
+            _ => None,
+        }
+    }
+
+    fn ordinal(self) -> usize {
+        match self {
+            Self::Stock => 0,
+            Self::Waste => 1,
+            Self::Base(s) => 2 + Suit::ALL.iter().position(|v| *v == s).unwrap(),
+            Self::Column(c, _) => 6 + c,
+        }
+    }
+
+    fn numbered(n: usize, game: &Game) -> Self {
+        match n {
+            0 => Self::Stock,
+            1 => Self::Waste,
+            2..=5 => Self::Base(Suit::ALL[n - 2]),
+            _ => Self::Column(n - 6, game.column(n - 6).len().saturating_sub(1)),
+        }
+    }
+}
+
+pub struct Table {
+    pub game: Game,
+    attempt: Attempt,
+    timeline: Vec<SavedAction>,
+    observed_win: bool,
+    pub autoplay: bool,
+    finish: VecDeque<Move>,
+    pub focus: Spot,
+    pub selected: Option<Spot>,
+    pub message: &'static str,
+}
+
+impl Table {
+    pub fn new(seed: u64) -> Self {
+        Self::with_draw_profile(seed, DrawProfile::One)
+    }
+
+    pub fn with_draw_profile(seed: u64, profile: DrawProfile) -> Self {
+        Self {
+            game: Game::with_draw_profile(seed, profile),
+            attempt: Attempt::start(Deal {
+                variant: match profile {
+                    DrawProfile::One => Variant::KlondikeDrawOne,
+                    DrawProfile::Three => Variant::KlondikeDrawThree,
+                },
+                shuffle_version: Game::SHUFFLE_VERSION,
+                seed,
+            }),
+            timeline: Vec::new(),
+            observed_win: false,
+            autoplay: false,
+            finish: VecDeque::new(),
+            focus: Spot::Stock,
+            selected: None,
+            message: "Ready to play.",
+        }
+    }
+
+    fn apply(&mut self, mv: Move) -> bool {
+        if self.game.apply(mv).is_err() {
+            return false;
+        }
+        if self.timeline.len() < MAX_ACTIONS {
+            self.timeline.push(SavedAction::Klondike(mv));
+        }
+        true
+    }
+
+    pub fn checkpoint(&self) -> io::Result<Checkpoint> {
+        if self.attempt.has_won() || self.game.is_won() {
+            return Err(io::Error::other("Only unfinished attempts can be saved"));
+        }
+        if self.timeline.len() != self.game.move_count() {
+            return Err(io::Error::other(
+                "This deal exceeds the checkpoint move limit",
+            ));
+        }
+        Ok(Checkpoint {
+            attempt: self.attempt.id(),
+            profile: Profile::Klondike(self.game.draw_profile()),
+            shuffle_version: Game::SHUFFLE_VERSION,
+            seed: self.game.seed(),
+            elapsed_ms: self.attempt.elapsed_ms(),
+            actions: self.timeline.clone(),
+        })
+    }
+
+    pub fn from_checkpoint(
+        checkpoint: Checkpoint,
+        game: Game,
+        history: &History,
+    ) -> io::Result<Self> {
+        if game.is_won() || history.get(checkpoint.attempt)?.is_some() {
+            return Err(io::Error::other(
+                "This saved attempt already won; start a fresh deal",
+            ));
+        }
+        let mut table = Self::with_draw_profile(game.seed(), game.draw_profile());
+        table.attempt = Attempt::resume_unwon(
+            checkpoint.attempt,
+            table.attempt.deal(),
+            checkpoint.elapsed_ms,
+        );
+        table.game = game;
+        table.timeline = checkpoint.actions;
+        table.message = "Saved deal resumed.";
+        Ok(table)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn history_deal(&self) -> Deal {
+        self.attempt.deal()
+    }
+
+    /// Poll after applying frame input and automatic moves. Undo resets only
+    /// the transition detector, not the identity or original statistics.
+    pub fn observe_win(&mut self) -> Option<Win> {
+        let won = self.game.is_won();
+        let was_won = std::mem::replace(&mut self.observed_win, won);
+        (won && !was_won).then(|| self.attempt.won(self.game.move_count() as u64))
+    }
+
+    pub fn is_finishing(&self) -> bool {
+        self.finish_remaining() != 0
+    }
+
+    pub fn finish_remaining(&self) -> usize {
+        self.finish.len()
+    }
+
+    pub fn stop_finish(&mut self) {
+        if self.is_finishing() {
+            self.finish.clear();
+            self.message = "Finish stopped.";
+        }
+    }
+
+    pub fn toggle_finish(&mut self) {
+        if self.is_finishing() {
+            self.stop_finish();
+        } else if let Some(plan) = self.game.finish_plan() {
+            self.finish = plan.into();
+            self.autoplay = false;
+            self.selected = None;
+            self.message = "Finishing. Press Esc or click to stop.";
+        } else {
+            self.message = "No complete finish available.";
+        }
+    }
+
+    pub fn tick_finish(&mut self) {
+        if let Some(mv) = self.finish.pop_front() {
+            if self.apply(mv) {
+                self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
+            } else {
+                self.finish.clear();
+                self.message = "Finish stopped: the board has changed.";
+            }
+        }
+    }
+
+    pub fn change_pile(&mut self, step: i32) {
+        let n = (self.focus.ordinal() as i32 + step).rem_euclid(13) as usize;
+        self.focus = Spot::numbered(n, &self.game);
+    }
+
+    pub fn change_depth(&mut self, step: i32) {
+        if let Spot::Column(c, i) = self.focus {
+            let cards = self.game.column(c);
+            if let Some(first) = cards.iter().position(|t| t.face_up) {
+                let last = cards.len() - 1;
+                self.focus = Spot::Column(
+                    c,
+                    (i as i32 + step).clamp(first as i32, last as i32) as usize,
+                );
+            }
+        }
+    }
+
+    pub fn toggle_autoplay(&mut self) {
+        self.stop_finish();
+        self.autoplay = !self.autoplay;
+        self.selected = None;
+        self.message = if self.autoplay {
+            "Safe autoplay on."
+        } else {
+            "Safe autoplay off."
+        };
+    }
+
+    pub fn tick_autoplay(&mut self) {
+        if self.is_finishing() || !self.autoplay || self.selected.is_some() {
+            return;
+        }
+        if let Some(mv) = self.game.safe_foundation_move() {
+            if self.apply(mv) {
+                self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
+                self.message = "Safe card moved to foundation.";
+            }
+        }
+    }
+
+    pub fn quick_move(&mut self) {
+        self.stop_finish();
+        let spot = self.selected.unwrap_or(self.focus);
+        if let Some(mv) = spot
+            .source(&self.game)
+            .and_then(|src| self.game.foundation_move(src))
+        {
+            if self.apply(mv) {
+                self.selected = None;
+                self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
+                self.message = "Card moved to foundation.";
+            }
+        }
+    }
+
+    pub fn cancel(&mut self) {
+        self.stop_finish();
+        self.selected = None;
+        self.message = "Selection cleared.";
+    }
+
+    pub fn draw(&mut self) {
+        self.stop_finish();
+        self.selected = None;
+        self.message = if self.apply(Move::Draw) {
+            "Stock played."
+        } else {
+            "No cards to draw."
+        };
+    }
+
+    pub fn undo(&mut self) {
+        self.stop_finish();
+        self.autoplay = false;
+        self.selected = None;
+        self.message = if self.game.undo() {
+            self.timeline.truncate(self.game.move_count());
+            "Move undone."
+        } else {
+            "Nothing to undo."
+        };
+        self.focus = Spot::numbered(self.focus.ordinal(), &self.game);
+    }
+
+    pub fn activate(&mut self, spot: Spot) {
+        self.stop_finish();
+        self.focus = spot;
+        if spot == Spot::Stock {
+            self.draw();
+            return;
+        }
+        let Some(picked) = self.selected else {
+            if spot.source(&self.game).is_some() {
+                self.selected = Some(spot);
+                self.message = "Choose a destination.";
+            } else {
+                self.message = "No face-up card here.";
+            }
+            return;
+        };
+        if picked.same_pile(spot) {
+            self.cancel();
+            return;
+        }
+        if let (Some(from), Some(to)) = (picked.source(&self.game), spot.destination()) {
+            if self.apply(Move::Transfer { from, to }) {
+                self.selected = None;
+                self.focus = Spot::numbered(spot.ordinal(), &self.game);
+                self.message = "Card moved.";
+                return;
+            }
+        }
+        self.message = "Not a legal move. Choose another pile or press Esc.";
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use solgame_app::resume::{Resumed, Store};
+    #[test]
+    fn opt_in_undo_and_quick_move() {
+        let mut t = Table::new(5);
+        t.tick_autoplay();
+        t.quick_move(); // Stock focus is never a foundation transfer.
+        assert_eq!(t.game.move_count(), 0);
+        t.toggle_autoplay();
+        t.tick_autoplay();
+        assert_eq!(t.game.move_count(), 1);
+        t.undo();
+        t.tick_autoplay();
+        assert_eq!(t.game.move_count(), 0);
+        t.activate(Spot::Column(2, 2)); // seed 5: exposed heart ace
+        t.change_pile(1);
+        t.quick_move();
+        assert_eq!(t.game.foundation(Suit::Hearts).len(), 1);
+        assert!(t.selected.is_none());
+    }
+    #[test]
+    fn traverses_all_piles_both_ways() {
+        let mut t = Table::new(10);
+        let mut seen = [false; 13];
+        for _ in 0..13 {
+            seen[t.focus.ordinal()] = true;
+            t.change_pile(1);
+        }
+        assert!(seen.into_iter().all(|v| v));
+        assert_eq!(t.focus, Spot::Stock);
+        t.change_pile(-1);
+        assert!(matches!(t.focus, Spot::Column(6, _)));
+    }
+    #[test]
+    fn keyboard_stock_undo_and_cancel() {
+        let mut t = Table::new(10);
+        t.activate(t.focus);
+        assert_eq!(t.game.waste().len(), 1);
+        t.change_pile(1);
+        t.activate(t.focus);
+        assert_eq!(t.selected, Some(Spot::Waste));
+        t.undo();
+        assert_eq!(t.selected, None);
+        assert!(t.game.waste().is_empty());
+    }
+    #[test]
+    fn transfer_uses_engine_then_undo_restores_board() {
+        for seed in 0..100 {
+            let mut t = Table::new(seed);
+            for src in 0..7 {
+                let i = t.game.column(src).len() - 1;
+                for dst in 0..7 {
+                    if !t.game.can_apply(Move::Transfer {
+                        from: Source::Tableau {
+                            column: src,
+                            index: i,
+                        },
+                        to: Destination::Tableau(dst),
+                    }) {
+                        continue;
+                    }
+                    let card = t.game.column(src)[i].card;
+                    t.activate(Spot::Column(src, i));
+                    t.activate(Spot::Column(dst, 0));
+                    assert_eq!(t.selected, None);
+                    assert_eq!(t.game.column(dst).last().unwrap().card, card);
+                    t.undo();
+                    assert_eq!(t.game.column(src)[i].card, card);
+                    return;
+                }
+            }
+        }
+        panic!("no move on any test deal");
+    }
+
+    fn replay_known_deal(stop_when_finishable: bool) -> Table {
+        let mut table = Table::new(5);
+        // Replay the shared winning deal using only actions exposed in the keyboard UI.
+        for token in
+            include_str!("../../solgame-core/tests/fixtures/seed-5.replay").split_whitespace()
+        {
+            if stop_when_finishable && table.game.finish_plan().is_some_and(|p| p.len() >= 2) {
+                return table;
+            }
+            if token == "D" {
+                table.draw();
+                continue;
+            }
+            let (src, dst) = token.split_once('>').unwrap();
+            let position = |name: &str| -> usize {
+                match name {
+                    "W" => 1,
+                    "C" => 2,
+                    "D" => 3,
+                    "H" => 4,
+                    "S" => 5,
+                    column => 5 + column.parse::<usize>().unwrap(),
+                }
+            };
+            let (pile, index) = src.split_once('.').map_or((src, None), |(p, i)| {
+                (p, Some(i.parse::<usize>().unwrap() - 1))
+            });
+            while table.focus.ordinal() != position(pile) {
+                table.change_pile(1);
+            }
+            if let Spot::Column(c, _) = table.focus {
+                let top = table.game.column(c).len() - 1;
+                // Down and up on an active column are the only way to choose the substack.
+                for _ in 0..top {
+                    table.change_depth(1);
+                }
+                for _ in index.unwrap_or(top)..top {
+                    table.change_depth(-1);
+                }
+            }
+            table.activate(table.focus);
+            assert!(table.selected.is_some(), "unselectable source at {token}");
+            while table.focus.ordinal() != position(dst) {
+                table.change_pile(1);
+            }
+            table.activate(table.focus);
+            assert_eq!(table.selected, None, "transfer rejected at {token}");
+        }
+        assert!(!stop_when_finishable, "no finishable position found");
+        table
+    }
+
+    #[test]
+    fn draw_three_save_resume_keeps_board_undo_time_and_attempt_id() -> io::Result<()> {
+        let mut table = Table::with_draw_profile(42, DrawProfile::Three);
+        table.draw();
+        table.draw();
+        table.undo();
+        let checkpoint = table.checkpoint()?;
+        assert_eq!(checkpoint.actions, vec![SavedAction::Klondike(Move::Draw)]);
+        let dir = std::env::temp_dir().join(format!(
+            "solgame-checkpoint-table-{}-{:?}",
+            std::process::id(),
+            checkpoint.attempt
+        ));
+        let path = dir.join("checkpoint");
+        let store = Store::new(path.clone());
+        let history = History::new(dir.join("history"));
+        store.save(&checkpoint)?;
+        let (checkpoint_disk, Resumed::Klondike(game)) = store.load()?.unwrap() else {
+            panic!("wrong engine")
+        };
+        let mut resumed = Table::from_checkpoint(checkpoint_disk, game, &history)?;
+        assert_eq!(resumed.game, table.game);
+        assert_eq!(resumed.checkpoint()?.attempt, checkpoint.attempt);
+        assert!(resumed.checkpoint()?.elapsed_ms >= checkpoint.elapsed_ms);
+        resumed.undo();
+        assert_eq!(
+            resumed.game,
+            Game::with_draw_profile(42, DrawProfile::Three)
+        );
+        assert!(resumed.checkpoint()?.actions.is_empty());
+        assert_ne!(
+            Table::with_draw_profile(42, DrawProfile::Three)
+                .checkpoint()?
+                .attempt,
+            checkpoint.attempt
+        );
+        std::fs::remove_file(path)?;
+        std::fs::remove_dir(dir)
+    }
+
+    #[test]
+    fn complete_known_deal_via_keyboard_controls() {
+        let mut table = replay_known_deal(false);
+        assert!(table.game.is_won());
+        let win = table.observe_win().unwrap();
+        assert_eq!(win.deal.seed, 5);
+        assert_eq!(win.deal.variant, Variant::KlondikeDrawOne);
+        assert_eq!(win.moves, table.game.move_count() as u64);
+        assert_eq!(table.observe_win(), None);
+        assert!(table.checkpoint().is_err());
+        table.undo();
+        assert!(table.checkpoint().is_err());
+        assert_eq!(table.observe_win(), None);
+        table.toggle_finish();
+        table.tick_finish();
+        assert_eq!(table.observe_win(), Some(win));
+        let mut replay = replay_known_deal(false);
+        assert_ne!(replay.observe_win().unwrap().attempt, win.attempt);
+    }
+
+    #[test]
+    fn finish_is_explicit_steps_once_and_stays_stopped_after_manual_input() {
+        let mut table = replay_known_deal(true);
+        let before = table.game.clone();
+        let moves = before.move_count();
+        table.tick_finish();
+        assert_eq!(table.game, before);
+        table.toggle_autoplay();
+        table.toggle_finish();
+        assert!(!table.autoplay);
+        assert!(table.is_finishing());
+        assert_eq!(table.game, before);
+        table.tick_finish();
+        assert_eq!(table.game.move_count(), moves + 1);
+        table.cancel();
+        table.tick_finish();
+        assert_eq!(table.game.move_count(), moves + 1);
+        table.toggle_finish();
+        table.undo();
+        table.tick_finish();
+        assert!(!table.is_finishing());
+        assert_eq!(table.game, before);
+        table.toggle_finish();
+        while table.is_finishing() {
+            table.tick_finish();
+        }
+        assert!(table.game.is_won());
+    }
+}

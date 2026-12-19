@@ -1,0 +1,150 @@
+use crate::{
+    art::{BackTheme, FaceTheme},
+    table_theme::TableTheme,
+};
+use std::path::PathBuf;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Appearance {
+    pub table: TableTheme,
+    pub face: FaceTheme,
+    pub back: BackTheme,
+}
+
+impl Appearance {
+    fn parse(input: &str) -> Self {
+        let mut result = Self::default();
+        for line in input.lines() {
+            match line {
+                "table=felt" => result.table = TableTheme::Felt,
+                "table=midnight" => result.table = TableTheme::Midnight,
+                "table=walnut" => result.table = TableTheme::Walnut,
+                "face=classic" => result.face = FaceTheme::Classic,
+                "face=large-index" => result.face = FaceTheme::LargeIndex,
+                "back=lattice" => result.back = BackTheme::Lattice,
+                "back=beacon" => result.back = BackTheme::Beacon,
+                _ => {}
+            }
+        }
+        result
+    }
+
+    fn encode(self) -> String {
+        let table = match self.table {
+            TableTheme::Felt => "felt",
+            TableTheme::Midnight => "midnight",
+            TableTheme::Walnut => "walnut",
+        };
+        let face = match self.face {
+            FaceTheme::Classic => "classic",
+            FaceTheme::LargeIndex => "large-index",
+        };
+        let back = match self.back {
+            BackTheme::Lattice => "lattice",
+            BackTheme::Beacon => "beacon",
+        };
+        format!("table={table}\nface={face}\nback={back}\n")
+    }
+
+    pub fn load() -> Self {
+        use std::io::Read;
+        let mut input = String::new();
+        if path()
+            .and_then(|path| std::fs::File::open(path).ok())
+            .is_some_and(|file| file.take(1024).read_to_string(&mut input).is_ok())
+        {
+            Self::parse(&input)
+        } else {
+            Self::default()
+        }
+    }
+
+    pub fn save(self) -> std::io::Result<()> {
+        let path = path().ok_or_else(|| std::io::Error::other("No user data directory"))?;
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        atomic_save(&path, self.encode().as_bytes())
+    }
+}
+
+pub(crate) fn atomic_save(path: &std::path::Path, contents: &[u8]) -> std::io::Result<()> {
+    use std::{fs, io::Write, time::SystemTime};
+
+    let nonce = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let scratch = path.with_extension(format!("{}.{}.tmp", std::process::id(), nonce));
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&scratch)?;
+    let result = file.write_all(contents).and_then(|_| file.sync_all());
+    drop(file);
+    let result = result.and_then(|_| fs::rename(&scratch, path));
+    if result.is_err() {
+        let _ = fs::remove_file(scratch);
+    }
+    result
+}
+
+fn absolute_env(key: &str) -> Option<PathBuf> {
+    std::env::var_os(key)
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+}
+
+fn path() -> Option<PathBuf> {
+    user_config("appearance.conf")
+}
+
+pub(crate) fn user_config(name: &str) -> Option<PathBuf> {
+    let dir = if cfg!(target_os = "windows") {
+        absolute_env("APPDATA")
+    } else if cfg!(target_os = "macos") {
+        absolute_env("HOME").map(|p| p.join("Library/Application Support"))
+    } else {
+        absolute_env("XDG_CONFIG_HOME").or_else(|| absolute_env("HOME").map(|p| p.join(".config")))
+    }?;
+    Some(dir.join("solgame").join(name))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn atomic_save_replaces_existing_preferences() -> std::io::Result<()> {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::SystemTime::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let dir =
+            std::env::temp_dir().join(format!("solgame-appearance-{}-{nonce}", std::process::id()));
+        std::fs::create_dir(&dir)?;
+        let result = (|| {
+            let path = dir.join("appearance.conf");
+            atomic_save(&path, b"table=felt\n")?;
+            atomic_save(&path, b"table=walnut\n")?;
+            assert_eq!(std::fs::read(path)?, b"table=walnut\n");
+            assert_eq!(std::fs::read_dir(&dir)?.count(), 1);
+            Ok(())
+        })();
+        let cleanup = std::fs::remove_dir_all(dir);
+        result.and(cleanup)
+    }
+
+    #[test]
+    fn preferences_round_trip() {
+        let appearance = Appearance {
+            table: TableTheme::Walnut,
+            face: FaceTheme::LargeIndex,
+            back: BackTheme::Beacon,
+        };
+        assert_eq!(Appearance::parse(&appearance.encode()), appearance);
+        assert_eq!(
+            Appearance::parse("table=invalid\nface=unknown"),
+            Appearance::default()
+        );
+    }
+}

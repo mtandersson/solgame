@@ -5,14 +5,14 @@ use std::sync::{Arc, LazyLock};
 
 use super::{
     forty_thieves::{
-        amber_lock, copper_gate, crown_relay, forty_thieves, glass_arcade, harbor_lights,
-        high_meadow, kingfisher, lantern_walk, mirror_hall, moon_ladder, north_wind, painted_steps,
-        pocket_parade, rainfall, redwood_trail, silk_road, silver_spire, snow_bridge,
-        sunrise_ridge, switchback, three_keys, tidal_ring, AMBER_LOCK, COPPER_GATE, CROWN_RELAY,
-        FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER, LANTERN_WALK,
-        MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS, POCKET_PARADE, RAINFALL,
-        REDWOOD_TRAIL, SILK_ROAD, SILVER_SPIRE, SNOW_BRIDGE, SUNRISE_RIDGE, SWITCHBACK, THREE_KEYS,
-        TIDAL_RING,
+        amber_lock, copper_gate, crosscurrent, crown_relay, forty_thieves, glass_arcade,
+        harbor_lights, high_meadow, kingfisher, lantern_walk, mirror_hall, moon_ladder, north_wind,
+        painted_steps, pocket_parade, rainfall, redwood_trail, silk_road, silver_spire,
+        snow_bridge, sunrise_ridge, switchback, three_keys, tidal_ring, AMBER_LOCK, COPPER_GATE,
+        CROSSCURRENT, CROWN_RELAY, FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW,
+        KINGFISHER, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS,
+        POCKET_PARADE, RAINFALL, REDWOOD_TRAIL, SILK_ROAD, SILVER_SPIRE, SNOW_BRIDGE,
+        SUNRISE_RIDGE, SWITCHBACK, THREE_KEYS, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -109,7 +109,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 41] = [
+const DEFINITIONS: [Definition; 42] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -576,6 +576,30 @@ const DEFINITIONS: [Definition; 41] = [
             },
             difficulty: Difficulty::Hard,
             tags: &["two decks", "alternating", "kings", "one pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: CROSSCURRENT,
+        factory: crosscurrent,
+        metadata: Metadata {
+            name: "Crosscurrent",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build up or down by alternating colour. Move ordered runs.",
+                layout: "1 holding cell. Deal across ten columns (3, 1, 2, 4, 3, 1, 2, 4, 3, 1 cards). Expose up to 1 per column.",
+                stock: "Deal 28 stock cards in rows of ten, left to right. Gaps allowed.",
+                tip: "Weave a run in both directions before the next row covers it.",
+                objective: "Build four suited foundations from Ace up to King.",
+                moves: &[
+                    "Build up or down by alternating colour.",
+                    "Move ordered runs. Any card can lead into a space.",
+                    "Park a column card in each free cell.",
+                    "Build foundations by suit from Ace up to King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "by alternating colour", "runs", "deal rows"],
             navigation: Navigation::Piles,
         },
     },
@@ -1186,6 +1210,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "crosscurrent",
                 "sunrise-ridge",
                 "rainfall",
                 "amber-lock",
@@ -1256,6 +1281,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            crosscurrent(),
             sunrise_ridge(),
             rainfall(),
             amber_lock(),

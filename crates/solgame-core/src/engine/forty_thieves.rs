@@ -745,3 +745,27 @@ pub fn sunrise_ridge() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const CROSSCURRENT: &str = "crosscurrent";
+pub fn crosscurrent() -> Arc<GameSpec> {
+    build_table(
+        CROSSCURRENT,
+        "Crosscurrent",
+        TableRules {
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            cells: 1,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [3, 1, 2, 4, 3, 1, 2, 4, 3, 1],
+            visible: 1,
+            supply: Supply::Rows {
+                fill_gaps_first: false,
+            },
+            reverse: false,
+        },
+    )
+}

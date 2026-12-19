@@ -1,7 +1,8 @@
 use crate::board::{BoardLayout, Zone};
+pub use crate::freecell_game::FreecellGame as Game;
 use crate::history::{AttemptId, Win};
 use crate::resume::{Action as SavedAction, Checkpoint, HistoryProfile, Profile, Timeline};
-use solgame_core::freecell::{Game, Move, Pile, Profile as RulesProfile};
+use solgame_core::freecell::{Move, Pile, Profile as RulesProfile};
 use std::io;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,7 +83,19 @@ impl FreeTable {
         self.timeline.checkpoint(self.game.is_won())
     }
 
-    pub fn from_checkpoint(checkpoint: Checkpoint, game: Game) -> io::Result<Self> {
+    pub fn from_checkpoint(
+        checkpoint: Checkpoint,
+        legacy: solgame_core::freecell::Game,
+    ) -> io::Result<Self> {
+        // The legacy replay validated the file; rebuild the position on the shared engine.
+        let mut game = Game::with_profile(legacy.seed(), legacy.profile());
+        for action in &checkpoint.actions {
+            let SavedAction::FreeCell(mv) = *action else {
+                return Err(io::Error::other("Illegal resume action"));
+            };
+            game.apply(mv)
+                .map_err(|_| io::Error::other("Illegal resume action"))?;
+        }
         let profile = Self::history_profile(game.profile());
         if checkpoint.profile != Profile::from(profile) || checkpoint.seed != game.seed() {
             return Err(io::Error::other(

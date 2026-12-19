@@ -635,7 +635,7 @@ fn free_outline(table: &FreeTable, spot: FreeSpot, rect: Rect, keys: bool) {
     }
 }
 fn freecell_cell_rank(
-    game: &solgame_core::freecell::Game,
+    game: &solgame_app::freecell_game::FreecellGame,
     tableau_count: usize,
     cell: usize,
 ) -> Option<usize> {
@@ -4935,7 +4935,7 @@ mod shortcut_tests {
 #[cfg(test)]
 mod session_autoplay_tests {
     use super::*;
-    use solgame_core::freecell::Game as FreeGame;
+    use solgame_app::freecell_game::FreecellGame as FreeGame;
 
     #[test]
     fn new_klondike_keeps_choice_and_undo_pauses_without_replaying() {

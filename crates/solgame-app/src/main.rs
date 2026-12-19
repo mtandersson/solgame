@@ -442,6 +442,7 @@ fn preview_choice(look: &mut Appearance, index: usize, back: bool) {
             }
         }
         14 => look.four_colour = !look.four_colour,
+        appearance_panel::SCORING => look.standard_score = !look.standard_score,
         11 => *look = Appearance::default(),
         4 => look.confirm_abandon = !look.confirm_abandon,
         _ => {}
@@ -1294,7 +1295,7 @@ fn render(
         table.message
     };
     chrome::message(msg);
-    chrome::status(
+    chrome::status_with_score(
         title,
         table.progress(),
         (
@@ -1305,6 +1306,7 @@ fn render(
                 .sum::<usize>(),
         ),
         look.show_timer,
+        table.standard_score(),
     );
     let board = pile_help::Board::Klondike(&table.game);
     if board.supported() {
@@ -2096,6 +2098,7 @@ impl PreparedCheckpoint {
         pyramid: &mut Option<PyramidTable>,
         golf: &mut Option<GolfTable>,
     ) {
+        let scoring = table.next_standard_score();
         *free = None;
         *spider = None;
         *pyramid = None;
@@ -2109,6 +2112,7 @@ impl PreparedCheckpoint {
             Self::Pyramid(active) => *pyramid = Some(active),
             Self::Golf(active) => *golf = Some(active),
         }
+        table.set_next_standard_score(scoring);
     }
 }
 
@@ -2707,6 +2711,7 @@ fn launch_deal(
     profile: CheckpointProfile,
     seed: u64,
 ) {
+    let scoring = table.next_standard_score();
     *free = None;
     *spider = None;
     *pyramid = None;
@@ -2758,13 +2763,14 @@ fn launch_deal(
             ))
         }
         CheckpointProfile::SpiderOne => *spider = Some(SpiderTable::new(seed)),
-        CheckpointProfile::Klondike(profile) => *table = Table::with_draw_profile(seed, profile),
+        CheckpointProfile::Klondike(profile) => *table = Table::classic(seed, profile, scoring),
         CheckpointProfile::Thoughtful => *table = Table::thoughtful(seed),
         CheckpointProfile::Whitehead => *table = Table::whitehead(seed),
         CheckpointProfile::Easthaven => *table = Table::easthaven(seed),
         CheckpointProfile::Yukon => *table = Table::yukon(seed),
         CheckpointProfile::Russian => *table = Table::russian(seed),
     }
+    table.set_next_standard_score(scoring);
 }
 
 #[cfg(test)]
@@ -3048,7 +3054,7 @@ async fn main() {
     art::load_fonts();
     let mut look = Appearance::load();
     let mut original = look;
-    let mut table = Table::with_draw_profile(start_seed(), look.draw);
+    let mut table = Table::classic(start_seed(), look.draw, look.standard_score);
     let mut free = None::<FreeTable>;
     let mut spider = None::<SpiderTable>;
     let mut pyramid = None::<PyramidTable>;
@@ -3425,7 +3431,7 @@ async fn main() {
                     appearance_focus = index;
                     preview_choice(&mut look, index, false);
                 } else if (pressed(Left) || pressed(Right))
-                    && matches!(appearance_focus, 9 | 10 | 14)
+                    && matches!(appearance_focus, 9 | 10 | 14 | appearance_panel::SCORING)
                 {
                     preview_choice(&mut look, appearance_focus, pressed(Left));
                 } else if pressed(Tab)
@@ -3448,6 +3454,8 @@ async fn main() {
                         look.style = palette::Style::ALL[i];
                     } else if group == 14 {
                         look.four_colour = i == 1;
+                    } else if group == appearance_panel::SCORING {
+                        look.standard_score = i == 1;
                     } else {
                         look.draw = [DrawProfile::One, DrawProfile::Three][i];
                     }
@@ -3471,6 +3479,7 @@ async fn main() {
             }
             if panel == Some(Panel::Appearance) && next_panel.is_none() {
                 if commit_options {
+                    table.set_next_standard_score(look.standard_score);
                     if original.auto_move != look.auto_move {
                         session_auto = look.auto_move;
                         inherit_active_autoplay(
@@ -4321,9 +4330,10 @@ async fn main() {
             if switching || !look.confirm_abandon {
                 foundation_motion.clear();
                 if let Some(previous) = spider.take() {
-                    table = Table::with_draw_profile(
+                    table = Table::classic(
                         previous.game.seed().wrapping_add(1),
                         table.game.draw_profile(),
+                        look.standard_score,
                     );
                 } else if let Some(previous) = free.take() {
                     spider = Some(SpiderTable::new(previous.game.seed().wrapping_add(1)));

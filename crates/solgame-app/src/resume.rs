@@ -884,6 +884,7 @@ pub fn legacy_klondike_to_generic(checkpoint: &Checkpoint) -> io::Result<SaveGam
         deal: generic.deal_id(),
         attempt: checkpoint.attempt.to_bytes(),
         elapsed_ms: checkpoint.elapsed_ms,
+        standard_score: false,
         actions,
     })
 }

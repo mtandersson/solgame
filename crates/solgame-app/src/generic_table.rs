@@ -182,6 +182,7 @@ impl GenericTable {
             deal: self.game.deal_id(),
             attempt: self.attempt.id().to_bytes(),
             elapsed_ms: self.attempt.elapsed_ms(),
+            standard_score: false,
             actions: self.timeline[..self.game.move_count()].to_vec(),
         })
     }

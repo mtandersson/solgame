@@ -95,6 +95,7 @@ pub enum HistoryProfile {
     FreeCell,
     SpiderOne,
     PyramidSinglePass,
+    GolfNonWrapping,
 }
 
 impl From<HistoryProfile> for Profile {
@@ -103,6 +104,7 @@ impl From<HistoryProfile> for Profile {
             HistoryProfile::FreeCell => Self::FreeCell,
             HistoryProfile::SpiderOne => Self::SpiderOne,
             HistoryProfile::PyramidSinglePass => Self::PyramidSinglePass,
+            HistoryProfile::GolfNonWrapping => Self::GolfNonWrapping,
         }
     }
 }
@@ -122,6 +124,7 @@ impl Timeline {
             HistoryProfile::FreeCell => Variant::FreeCell,
             HistoryProfile::SpiderOne => Variant::SpiderOne,
             HistoryProfile::PyramidSinglePass => Variant::PyramidSinglePass,
+            HistoryProfile::GolfNonWrapping => Variant::GolfNonWrapping,
         };
         Deal {
             variant,

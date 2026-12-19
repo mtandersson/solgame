@@ -29,7 +29,7 @@ use foundation_motion::FoundationMotion;
 use freecell_table::{FreeTable, Spot as FreeSpot};
 use golf_table::{GolfTable, Spot as GolfSpot};
 use macroquad::prelude::*;
-use solgame_app::history::{History, Summary, Variant, Win};
+use solgame_app::history::{AttemptId, History, Summary, Variant, Win};
 use solgame_app::pyramid_board::{self, PyramidTable, Spot as PyramidSpot};
 use solgame_app::resume::{Profile as CheckpointProfile, Resumed, Store};
 use solgame_core::{Card, DrawProfile, Game, Suit};
@@ -771,6 +771,7 @@ fn render_golf(
     toolbar(
         &[
             chrome::Tool::Games,
+            chrome::Tool::History,
             chrome::Tool::Save,
             chrome::Tool::Resume,
             chrome::Tool::Help,
@@ -1126,11 +1127,6 @@ impl PreparedCheckpoint {
             .load()
             .map_err(|e| e.to_string())?
             .ok_or("No local checkpoint found")?;
-        if let Resumed::Golf(game) = restored {
-            return GolfTable::from_checkpoint(checkpoint, game)
-                .map(Self::Golf)
-                .map_err(|e| e.to_string());
-        }
         if unrecorded_win {
             return Err("A win could not be recorded this session".into());
         }
@@ -1155,7 +1151,7 @@ impl PreparedCheckpoint {
             Resumed::Pyramid(game) => {
                 PyramidTable::from_checkpoint(checkpoint, game, history).map(Self::Pyramid)
             }
-            Resumed::Golf(_) => unreachable!("Golf restored without history"),
+            Resumed::Golf(game) => GolfTable::from_checkpoint(checkpoint, game).map(Self::Golf),
         }
         .map_err(|e| e.to_string())
     }
@@ -1238,6 +1234,17 @@ fn checkpoint_dialog(request: CheckpointCommand, mouse: Vec2) {
     words(keys, 266., 351., 17., rgb(0xc3d4c2));
     shortcut_button(CHECKPOINT_CANCEL, "Cancel", 20., mouse);
     shortcut_button(CHECKPOINT_CONFIRM, confirm, 20., mouse);
+}
+
+fn abandoned_on_replacement(
+    previous: Option<(AttemptId, Option<Win>)>,
+    current: Option<(AttemptId, Option<Win>)>,
+) -> Option<Win> {
+    let (previous, record) = previous?;
+    if current.is_some_and(|(current, _)| current == previous) {
+        return None;
+    }
+    record
 }
 
 fn save_win(history: &std::io::Result<History>, win: Win) -> bool {
@@ -1535,7 +1542,7 @@ async fn main() {
     let mut history_summary = None;
     let mut history_save_failed = false;
     let mut look = Appearance::load();
-    let mut open_attempt = None::<(solgame_app::history::AttemptId, Option<Win>)>;
+    let mut open_attempt = None;
     let mut confirm = None;
     let mut next_auto = 0.;
     let mut down: Option<(Spot, Vec2)> = None;
@@ -1554,8 +1561,8 @@ async fn main() {
         };
         recent_games::observe_launch(&mut last_played, active_variant);
         // A deal replaced after at least one move, unwon, is recorded as abandoned.
-        let state = if golf.is_some() {
-            None
+        let state = if let Some(active) = &golf {
+            Some(active.attempt_state())
         } else if let Some(active) = &pyramid {
             Some(active.attempt_state())
         } else if let Some(active) = &spider {
@@ -1565,12 +1572,10 @@ async fn main() {
         } else {
             Some(table.attempt_state())
         };
-        if let Some((previous, Some(record))) = open_attempt {
-            if state.as_ref().is_none_or(|current| previous != current.0) {
-                if let Ok(history) = &history {
-                    if let Err(error) = history.record_abandoned(record) {
-                        eprintln!("Could not save abandoned deal: {error}");
-                    }
+        if let Some(record) = abandoned_on_replacement(open_attempt, state) {
+            if let Ok(history) = &history {
+                if let Err(error) = history.record_abandoned(record) {
+                    eprintln!("Could not save abandoned deal: {error}");
                 }
             }
         }
@@ -1875,64 +1880,6 @@ async fn main() {
             next_frame().await;
             continue;
         }
-        if let Some(active) = &mut golf {
-            use KeyCode::*;
-            for (index, key) in [F2, F3, F4].into_iter().enumerate() {
-                if is_key_pressed(key) {
-                    cycle_appearance(&mut look, index);
-                }
-            }
-            let pressed = is_key_pressed;
-            let undo = pressed(U)
-                || ((is_key_down(LeftControl) || is_key_down(RightControl)) && pressed(Z));
-            let clicked_action = || {
-                BTNS.iter()
-                    .find(|(action, _, x, w)| {
-                        left_pressed
-                            && matches!(action, Action::Undo | Action::Restart | Action::New)
-                            && button_rect(*x, *w).contains(mouse)
-                    })
-                    .map(|button| button.0)
-            };
-            let action = if undo {
-                Some(Action::Undo)
-            } else if pressed(R) {
-                Some(Action::Restart)
-            } else if pressed(N) {
-                Some(Action::New)
-            } else {
-                clicked_action()
-            };
-            if pressed(Escape) {
-                confirm = None;
-            } else if let Some(action) = action {
-                if action == Action::Undo {
-                    active.undo();
-                    confirm = None;
-                } else if confirm == Some(action) {
-                    if action == Action::Restart {
-                        active.replay();
-                    } else {
-                        active.new_deal();
-                    }
-                    confirm = None;
-                } else {
-                    confirm = Some(action);
-                }
-            } else if confirm.is_none() {
-                if active.keys(pressed, is_key_down(LeftShift) || is_key_down(RightShift)) {
-                    keys = true;
-                } else if left_pressed && active.click(mouse) {
-                    keys = false;
-                }
-            }
-            render_golf(active, keys, confirm, look, mouse);
-            if let Some(status) = checkpoint_status {
-                checkpoint_message(status);
-            }
-            next_frame().await;
-            continue;
-        }
         let history_key = shortcut(
             is_key_pressed(KeyCode::F5),
             left_pressed,
@@ -1980,7 +1927,9 @@ async fn main() {
                     Some(totals)
                 };
             }
-            if let Some(active) = &pyramid {
+            if let Some(active) = &golf {
+                render_golf(active, keys, confirm, look, mouse);
+            } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look);
             } else if let Some(active) = &spider {
                 render_spider(active, keys, confirm, false, look, DealMotion::default());
@@ -1999,6 +1948,74 @@ async fn main() {
             }
             if let Some(loaded) = &recent {
                 render_history(loaded, history_summary.as_ref(), mouse);
+            }
+            next_frame().await;
+            continue;
+        }
+        if let Some(active) = &mut golf {
+            use KeyCode::*;
+            for (index, key) in [F2, F3, F4].into_iter().enumerate() {
+                if is_key_pressed(key) {
+                    cycle_appearance(&mut look, index);
+                }
+            }
+            let pressed = is_key_pressed;
+            let undo = pressed(U)
+                || ((is_key_down(LeftControl) || is_key_down(RightControl)) && pressed(Z));
+            let clicked_action = || {
+                BTNS.iter()
+                    .find(|(action, _, x, w)| {
+                        left_pressed
+                            && matches!(action, Action::Undo | Action::Restart | Action::New)
+                            && button_rect(*x, *w).contains(mouse)
+                    })
+                    .map(|button| button.0)
+            };
+            let action = if undo {
+                Some(Action::Undo)
+            } else if pressed(R) {
+                Some(Action::Restart)
+            } else if pressed(N) {
+                Some(Action::New)
+            } else {
+                clicked_action()
+            };
+            if pressed(Escape) {
+                confirm = None;
+            } else if let Some(action) = action {
+                if action == Action::Undo {
+                    active.undo();
+                    confirm = None;
+                } else if confirm == Some(action) {
+                    if action == Action::Restart {
+                        active.replay();
+                    } else {
+                        active.new_deal();
+                    }
+                    confirm = None;
+                    history_save_failed = false;
+                } else {
+                    confirm = Some(action);
+                }
+            } else if confirm.is_none() {
+                if active.keys(pressed, is_key_down(LeftShift) || is_key_down(RightShift)) {
+                    keys = true;
+                } else if left_pressed && active.click(mouse) {
+                    keys = false;
+                }
+            }
+            if let Some(win) = active.observe_win() {
+                history_save_failed = !save_win(&history, win);
+                unrecorded_win |= history_save_failed;
+            }
+            render_golf(active, keys, confirm, look, mouse);
+            if history_save_failed && active.game().outcome() == solgame_core::golf::Outcome::Won {
+                checkpoint_message(
+                    "You won! Could not save local history. Your deal is unchanged.",
+                );
+            }
+            if let Some(status) = checkpoint_status {
+                checkpoint_message(status);
             }
             next_frame().await;
             continue;
@@ -2723,5 +2740,146 @@ mod shortcut_tests {
         assert_eq!(table.checkpoint()?.attempt, klondike.attempt);
         std::fs::remove_file(path)?;
         std::fs::remove_dir(root)
+    }
+    #[test]
+    fn golf_native_outcomes_follow_wins_stuck_replacement_and_resume_identity(
+    ) -> std::io::Result<()> {
+        use solgame_core::golf::{Action as GolfAction, Outcome};
+
+        fn play(table: &mut GolfTable, action: GolfAction) {
+            let count = table.game().move_count();
+            match action {
+                GolfAction::Draw => {
+                    assert!(table.keys(|key| key == KeyCode::D, false));
+                }
+                GolfAction::Play { column } => {
+                    let target = GolfSpot::Column(column);
+                    for _ in 0..=solgame_core::golf::COLUMNS {
+                        if table.focus() == target {
+                            break;
+                        }
+                        assert!(table.keys(|key| key == KeyCode::Tab, false));
+                    }
+                    assert_eq!(table.focus(), target);
+                    assert!(table.keys(|key| key == KeyCode::Enter, false));
+                }
+            }
+            assert_eq!(table.game().move_count(), count + 1);
+        }
+        let mut golf = GolfTable::new(0);
+        let moves: Vec<_> = include_str!("../../solgame-core/tests/fixtures/golf-seed-0.replay")
+            .split_whitespace()
+            .map(|token| {
+                if token == "D" {
+                    GolfAction::Draw
+                } else {
+                    GolfAction::Play {
+                        column: token.parse().unwrap(),
+                    }
+                }
+            })
+            .collect();
+        let (&last, prefix) = moves.split_last().unwrap();
+        for &action in prefix {
+            play(&mut golf, action);
+            assert_eq!(golf.observe_win(), None);
+        }
+        let snapshot = golf.checkpoint()?;
+        let root = std::env::temp_dir().join(format!(
+            "solgame-golf-history-{}-{:?}",
+            std::process::id(),
+            snapshot.attempt
+        ));
+        let store = Store::new(root.join("checkpoint"));
+        let history_dir = root.join("history");
+        let store_history = Ok(History::new(history_dir.clone()));
+        let history = store_history.as_ref().unwrap();
+        store.save(&snapshot)?;
+        let PreparedCheckpoint::Golf(resumed) =
+            PreparedCheckpoint::load(&store, &store_history, false).unwrap()
+        else {
+            panic!("wrong engine")
+        };
+        assert_eq!(golf.game(), resumed.game());
+        assert_eq!(
+            abandoned_on_replacement(Some(golf.attempt_state()), Some(resumed.attempt_state())),
+            None
+        );
+        golf.replay();
+        let abandoned =
+            abandoned_on_replacement(Some(resumed.attempt_state()), Some(golf.attempt_state()))
+                .unwrap();
+        assert_eq!(abandoned.attempt, snapshot.attempt);
+        assert!(history.record_abandoned(abandoned)?);
+        assert_eq!(
+            history
+                .summary()?
+                .for_variant(Variant::GolfNonWrapping)
+                .abandoned,
+            1
+        );
+        let PreparedCheckpoint::Golf(mut resumed) =
+            PreparedCheckpoint::load(&store, &store_history, false).unwrap()
+        else {
+            panic!("wrong engine")
+        };
+        play(&mut resumed, last);
+        assert_eq!(resumed.game().outcome(), Outcome::Won);
+        let win = resumed.observe_win().unwrap();
+        assert_eq!(win.deal.variant, Variant::GolfNonWrapping);
+        assert_eq!(win.deal.seed, 0);
+        assert_eq!(win.moves, 51);
+        assert_eq!(win.attempt, snapshot.attempt);
+        assert!(win.elapsed_ms >= snapshot.elapsed_ms);
+        assert!(history.record(win)?);
+        assert_eq!(resumed.observe_win(), None);
+        resumed.undo();
+        assert_eq!(resumed.observe_win(), None);
+        assert_eq!(resumed.attempt_state().1, None);
+        assert!(resumed.checkpoint().is_err());
+        play(&mut resumed, last);
+        assert_eq!(resumed.observe_win(), Some(win));
+        assert!(!history.record(win)?);
+        assert!(PreparedCheckpoint::load(&store, &store_history, false).is_err());
+        assert_eq!(history.recent()?, vec![win]);
+
+        let mut stuck = GolfTable::new(1);
+        while let Some(action) = stuck.game().legal_actions().last().copied() {
+            play(&mut stuck, action);
+        }
+        assert_eq!(stuck.game().outcome(), Outcome::Stuck);
+        assert_eq!(stuck.observe_win(), None);
+        let stuck_state = stuck.attempt_state();
+        assert_eq!(
+            abandoned_on_replacement(Some(stuck_state), Some(stuck_state)),
+            None
+        );
+        let totals = history.summary()?.for_variant(Variant::GolfNonWrapping);
+        assert_eq!((totals.wins, totals.abandoned, totals.played()), (1, 0, 1));
+        stuck.undo();
+        assert_eq!(stuck.game().outcome(), Outcome::InProgress);
+        let before_replay = stuck.attempt_state();
+        stuck.replay();
+        let abandon =
+            abandoned_on_replacement(Some(before_replay), Some(stuck.attempt_state())).unwrap();
+        assert_eq!(abandon.attempt, stuck_state.0);
+        assert_eq!(stuck.game().seed(), 1);
+        assert_ne!(stuck.attempt_state().0, abandon.attempt);
+        assert!(history.record_abandoned(abandon)?);
+        assert!(!history.record_abandoned(abandon)?);
+        let summary = history.summary()?;
+        let totals = summary.for_variant(Variant::GolfNonWrapping);
+        assert_eq!((totals.wins, totals.abandoned, totals.played()), (1, 1, 2));
+        assert_eq!(summary.for_variant(Variant::KlondikeDrawOne).played(), 0);
+        let file = std::fs::read_dir(&history_dir)?
+            .filter_map(Result::ok)
+            .find(|entry| entry.file_type().is_ok_and(|f| f.is_file()))
+            .unwrap()
+            .path();
+        assert!(std::fs::read_to_string(&file)?.contains("\ngolf-1\n"));
+        std::fs::write(&file, b"bad Golf win")?;
+        assert!(history.record(win).is_err());
+        assert_eq!(std::fs::read(&file)?, b"bad Golf win");
+        std::fs::remove_dir_all(root)
     }
 }

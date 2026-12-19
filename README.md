@@ -100,7 +100,7 @@ Keyboard shortcuts work immediately. Resuming a checkpoint shows the saved
 board directly. Moves and undo glide cards to their new places in Klondike and FreeCell (one shared queue; the board is always already final, so input never waits). Turn on **Reduced motion** in the Appearance panel (**A**, then **M**) or pass `--reduced-motion` to skip glides, deal and win animations. The panel choice is saved.
 
 **F5** shows recent locally recorded wins from both Klondike modes, FreeCell,
-one-suit Spider, and Pyramid. Undoing and winning again keeps the first result for the
+one-suit Spider, Pyramid, and Golf. Undoing and winning again keeps the first result for the
 same attempt; replay starts a distinct attempt.
 
 In Klondike, a brief outline confirms a card reaching a foundation, including

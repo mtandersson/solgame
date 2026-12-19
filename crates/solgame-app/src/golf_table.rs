@@ -1,8 +1,11 @@
 use macroquad::prelude::{KeyCode, Vec2};
 use solgame_app::board::{BoardLayout, Zone};
-use solgame_app::resume::{Action as SavedAction, Checkpoint, Profile as SavedProfile};
+use solgame_app::history::{AttemptId, Win};
+use solgame_app::resume::{
+    Action as SavedAction, Checkpoint, HistoryProfile, Profile as SavedProfile, Timeline,
+};
 use solgame_core::golf::{Action, Game, MoveError, Outcome, Profile, COLUMNS};
-use std::{io, time::Instant};
+use std::io;
 
 pub const LAYOUT: BoardLayout = BoardLayout::KLONDIKE;
 
@@ -14,8 +17,7 @@ pub enum Spot {
 
 pub struct GolfTable {
     game: Game,
-    timeline: Checkpoint,
-    started: Instant,
+    timeline: Timeline,
     focus: Spot,
     message: &'static str,
 }
@@ -24,8 +26,7 @@ impl GolfTable {
     pub fn new(seed: u64) -> Self {
         Self {
             game: Game::new(seed, Profile::NonWrapping),
-            timeline: Checkpoint::new(SavedProfile::GolfNonWrapping, seed),
-            started: Instant::now(),
+            timeline: Timeline::new(HistoryProfile::GolfNonWrapping, seed),
             focus: Spot::Stock,
             message: "Move an exposed card one rank above or below the waste.",
         }
@@ -35,11 +36,19 @@ impl GolfTable {
         if self.game.outcome() != Outcome::InProgress {
             return Err(io::Error::other("Only in-progress Golf deals can be saved"));
         }
-        let mut checkpoint = self.timeline.clone();
-        checkpoint.elapsed_ms = checkpoint
-            .elapsed_ms
-            .saturating_add(self.started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64);
-        Ok(checkpoint)
+        self.timeline.checkpoint(false)
+    }
+
+    /// Stuck is still an unwon attempt; the shared replacement observer,
+    /// not the rule transition, decides whether the player abandoned it.
+    pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {
+        self.timeline
+            .attempt_state(self.game.outcome() == Outcome::Won)
+    }
+
+    pub fn observe_win(&mut self) -> Option<Win> {
+        self.timeline
+            .observe_win(self.game.outcome() == Outcome::Won)
     }
 
     pub fn from_checkpoint(timeline: Checkpoint, game: Game) -> io::Result<Self> {
@@ -55,8 +64,7 @@ impl GolfTable {
         }
         Ok(Self {
             game,
-            timeline,
-            started: Instant::now(),
+            timeline: Timeline::from_checkpoint(HistoryProfile::GolfNonWrapping, timeline)?,
             focus: Spot::Stock,
             message: "Saved deal resumed.",
         })
@@ -95,7 +103,7 @@ impl GolfTable {
         };
         self.message = match self.game.apply(action) {
             Ok(()) => {
-                self.timeline.actions.push(SavedAction::Golf(action));
+                self.timeline.applied(SavedAction::Golf(action));
                 if spot == Spot::Stock {
                     "Drew one card from the stock."
                 } else {
@@ -138,7 +146,7 @@ impl GolfTable {
 
     pub fn undo(&mut self) {
         self.message = if self.game.undo() {
-            self.timeline.actions.pop();
+            self.timeline.undone();
             "Move undone."
         } else {
             "Nothing to undo."

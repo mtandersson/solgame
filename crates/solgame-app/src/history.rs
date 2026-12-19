@@ -58,15 +58,17 @@ pub enum Variant {
     FreeCell,
     SpiderOne,
     PyramidSinglePass,
+    GolfNonWrapping,
 }
 
 impl Variant {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
         Self::SpiderOne,
         Self::PyramidSinglePass,
+        Self::GolfNonWrapping,
     ];
 
     pub const fn title(self) -> &'static str {
@@ -76,6 +78,7 @@ impl Variant {
             Self::FreeCell => "FreeCell",
             Self::SpiderOne => "Spider · One suit",
             Self::PyramidSinglePass => "Pyramid",
+            Self::GolfNonWrapping => "Golf",
         }
     }
 }
@@ -408,6 +411,7 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::FreeCell => "freecell",
         Variant::SpiderOne => "spider-1",
         Variant::PyramidSinglePass => "pyramid-1",
+        Variant::GolfNonWrapping => "golf-1",
     };
     format!(
         "{magic}\n{}\n{variant}\n{}\n{}\n{}\n{}\n",
@@ -439,6 +443,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("freecell") => Variant::FreeCell,
         Some("spider-1") => Variant::SpiderOne,
         Some("pyramid-1") => Variant::PyramidSinglePass,
+        Some("golf-1") => Variant::GolfNonWrapping,
         _ => return Err(bad_record()),
     };
     fn number<T: std::str::FromStr>(lines: &mut std::str::Lines<'_>) -> io::Result<T> {

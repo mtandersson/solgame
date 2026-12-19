@@ -479,16 +479,7 @@ pub fn status(
     remaining: (&str, usize),
     show_timer: bool,
 ) {
-    status_with_score(title, progress, remaining, show_timer, None);
-}
-
-pub fn status_with_score(
-    title: &str,
-    progress: solgame_app::history::Win,
-    remaining: (&str, usize),
-    show_timer: bool,
-    score: Option<i64>,
-) {
+    let score = progress.score;
     let v = crate::viewport::visible();
     draw_rectangle(
         v.x,
@@ -522,7 +513,7 @@ pub fn status_with_score(
         (0.14, format!("{} {}", remaining.0, remaining.1)),
         (
             if score.is_some() { 0.12 } else { 0. },
-            score.map(|p| format!("Score {p}")).unwrap_or_default(),
+            score.map(|score| score.label()).unwrap_or_default(),
         ),
         (0.10, String::from("F1 Help")),
     ];

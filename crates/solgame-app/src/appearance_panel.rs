@@ -4,7 +4,7 @@ use crate::{
     art::{card_back_themed, centered, face_themed, plate, rgb, words, BackTheme, FaceTheme},
 };
 use macroquad::prelude::*;
-use solgame_core::{Card, Rank, Suit};
+use solgame_core::{scoring::Mode as ScoringMode, Card, Rank, Suit};
 
 pub const BUTTON: Rect = crate::chrome::Tool::Look.rect();
 pub const CLOSE: Rect = Rect::new(712., 608., 104., 33.);
@@ -12,10 +12,22 @@ pub const CANCEL: Rect = Rect::new(592., 608., 104., 33.);
 pub const RESTORE: Rect = Rect::new(183., 608., 172., 33.);
 pub const COUNT: usize = 16;
 pub const SCORING: usize = 15;
+pub const SCORE_MODES: [ScoringMode; 3] =
+    [ScoringMode::None, ScoringMode::Standard, ScoringMode::Vegas];
+pub fn score_index(mode: ScoringMode) -> usize {
+    SCORE_MODES
+        .iter()
+        .position(|&available| available == mode)
+        .expect("all scoring modes have an option")
+}
 const SEGMENT_TITLE_SIZE: f32 = 16.;
 const SEGMENT_TITLE_GAP: f32 = 7.;
 fn segment(group: usize, i: usize) -> Rect {
-    let width = if group == 9 { 80. } else { 120. };
+    let width = if matches!(group, 9 | SCORING) {
+        80.
+    } else {
+        120.
+    };
     Rect::new(
         574. + width * i as f32,
         match group {
@@ -30,7 +42,7 @@ fn segment(group: usize, i: usize) -> Rect {
     )
 }
 pub fn segment_at(mouse: Vec2) -> Option<(usize, usize)> {
-    for (group, n) in [(9, 3), (10, 2), (14, 2), (SCORING, 2)] {
+    for (group, n) in [(9, 3), (10, 2), (14, 2), (SCORING, SCORE_MODES.len())] {
         for i in 0..n {
             if segment(group, i).contains(mouse) {
                 return Some((group, i));
@@ -255,8 +267,8 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2, width: f32, height: f32
         (
             SCORING,
             "Klondike score · next deal",
-            &["None", "Standard"][..],
-            usize::from(look.standard_score),
+            &["None", "Standard", "Vegas"][..],
+            score_index(look.scoring),
         ),
     ] {
         let r = segment(group, 0);
@@ -350,7 +362,7 @@ mod tests {
             let title_top = first.y - SEGMENT_TITLE_GAP - SEGMENT_TITLE_SIZE;
             assert!(title_top >= previous_bottom + 2.);
             assert!(first.bottom() + 2. <= CLOSE.y);
-            for index in 0..if group == 9 { 3 } else { 2 } {
+            for index in 0..if matches!(group, 9 | SCORING) { 3 } else { 2 } {
                 assert_eq!(
                     segment_at(segment(group, index).center()),
                     Some((group, index))

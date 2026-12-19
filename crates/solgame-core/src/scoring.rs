@@ -89,6 +89,10 @@ impl Score {
         })
     }
 
+    pub const fn mode(self) -> Mode {
+        self.mode
+    }
+
     /// The mode's per-deal score at the supplied active-play elapsed time.
     pub fn points(self, elapsed: Duration) -> i64 {
         match self.mode {

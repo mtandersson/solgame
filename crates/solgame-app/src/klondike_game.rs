@@ -46,6 +46,11 @@ impl KlondikeGame {
         Self::start(id, seed, KlondikeLayout::Classic, draw)
     }
 
+    pub fn vegas(seed: u64, draw: DrawProfile) -> Self {
+        let rules = RuleGame::new(specs::vegas(draw), seed).expect("Vegas rules are valid");
+        Self::wrap(rules, KlondikeLayout::Classic, draw)
+    }
+
     pub fn thoughtful(seed: u64) -> Self {
         Self::start(
             specs::THOUGHTFUL,
@@ -102,8 +107,12 @@ impl KlondikeGame {
 
     fn family(id: &str) -> Option<(KlondikeLayout, DrawProfile)> {
         Some(match id {
-            specs::KLONDIKE_DRAW1 => (KlondikeLayout::Classic, DrawProfile::One),
-            specs::KLONDIKE_DRAW3 => (KlondikeLayout::Classic, DrawProfile::Three),
+            specs::KLONDIKE_DRAW1 | specs::VEGAS_DRAW1 => {
+                (KlondikeLayout::Classic, DrawProfile::One)
+            }
+            specs::KLONDIKE_DRAW3 | specs::VEGAS_DRAW3 => {
+                (KlondikeLayout::Classic, DrawProfile::Three)
+            }
             specs::THOUGHTFUL => (KlondikeLayout::Thoughtful, DrawProfile::Three),
             specs::WHITEHEAD => (KlondikeLayout::Whitehead, DrawProfile::One),
             specs::EASTHAVEN => (KlondikeLayout::Easthaven, DrawProfile::One),

@@ -56,6 +56,7 @@ use solgame_app::pyramid_board::{self, PyramidTable, Spot as PyramidSpot};
 use solgame_app::resume::{Profile as CheckpointProfile, Resumed, Store};
 use solgame_app::session::{dispatch, Command as SessionCommand};
 use solgame_app::table::{Spot, Table};
+use solgame_core::scoring::Mode as ScoringMode;
 use solgame_core::{DrawProfile, KlondikeLayout, Move, Suit};
 use spider_table::{SpiderTable, Spot as SpiderSpot};
 use variant::Variant as CatalogVariant;
@@ -444,7 +445,11 @@ fn preview_choice(look: &mut Appearance, index: usize, back: bool) {
             }
         }
         14 => look.four_colour = !look.four_colour,
-        appearance_panel::SCORING => look.standard_score = !look.standard_score,
+        appearance_panel::SCORING => {
+            let modes = appearance_panel::SCORE_MODES;
+            let current = appearance_panel::score_index(look.scoring);
+            look.scoring = modes[(current + if back { modes.len() - 1 } else { 1 }) % modes.len()];
+        }
         11 => *look = Appearance::default(),
         4 => look.confirm_abandon = !look.confirm_abandon,
         _ => {}
@@ -1133,6 +1138,8 @@ fn render(
             Spot::Stock => {
                 if table.game.stock_len() > 0 {
                     card_back_themed(r, look.back);
+                } else if table.vegas_stock_exhausted() {
+                    empty(r, Some("No passes"));
                 } else if !table.game.can_apply(Move::Draw) {
                     empty(r, Some("Empty"));
                 } else {
@@ -1283,7 +1290,7 @@ fn render(
         table.message
     };
     chrome::message(msg);
-    chrome::status_with_score(
+    chrome::status(
         title,
         table.progress(),
         (
@@ -1294,7 +1301,6 @@ fn render(
                 .sum::<usize>(),
         ),
         look.show_timer,
-        table.standard_score(),
     );
     let board = pile_help::Board::Klondike(&table.game);
     if board.supported() {
@@ -1789,8 +1795,28 @@ fn help_clock_transition(current: Option<Panel>, next: Option<Panel>) -> Option<
     (was_help != show_help).then_some(show_help)
 }
 
+fn active_rules(
+    variant: CatalogVariant,
+    mode: ScoringMode,
+) -> solgame_core::engine::registry::RuleText {
+    let mut rules = variant.metadata().rules;
+    if mode == ScoringMode::Vegas {
+        let stock = match variant {
+            CatalogVariant::DrawOne => Some("Turn one card at a time. Vegas allows one pass through the stock, with no recycling."),
+            CatalogVariant::DrawThree => Some("Turn up to three cards at a time. Vegas allows three passes through the stock, including the first pass."),
+            _ => None,
+        };
+        if let Some(stock) = stock {
+            rules.stock = stock;
+            rules.tip = "Vegas uses simulated points. Each deal starts at −52; each card in a foundation earns 5 points.";
+        }
+    }
+    rules
+}
+
 fn render_help(
     variant: CatalogVariant,
+    mode: ScoringMode,
     tab: rules_help::Tab,
     scroll: &rules_help::RulesScroll,
     mouse: Vec2,
@@ -1814,7 +1840,7 @@ fn render_help(
         }
     }
     match tab {
-        Tab::Rules => scroll.draw(variant.metadata().rules, HELP_BODY),
+        Tab::Rules => scroll.draw(active_rules(variant, mode), HELP_BODY),
         Tab::Shortcuts => {
             for (index, &(key, action)) in variant
                 .common_shortcuts()
@@ -1886,7 +1912,7 @@ fn render_history(
                 words("Time", 663., 220., 20., rgb(palette().accent));
                 words("Moves", 748., 220., 20., rgb(palette().accent));
                 words("Date (UTC)", 539., 220., 18., rgb(palette().accent));
-                words("Standard score", 812., 220., 16., rgb(palette().accent));
+                words("Score mode / pts", 812., 220., 16., rgb(palette().accent));
                 let start = replay.start();
                 for (index, win) in wins
                     .iter()
@@ -1929,10 +1955,7 @@ fn render_history(
                         rgb(palette().ink),
                     );
                     words(&win.moves.to_string(), 748., y, 18., rgb(palette().ink));
-                    let score = match win.score {
-                        Some(RecordedScore::Standard(points)) => points.to_string(),
-                        None => "—".into(),
-                    };
+                    let score = win.score.map_or("—".into(), RecordedScore::label);
                     let size =
                         (16. * (128. / art::text_width(&score, 16.).max(1.)).min(1.)).floor();
                     words(&score, 812., y, size, rgb(palette().ink));
@@ -2099,7 +2122,7 @@ impl PreparedCheckpoint {
         pyramid: &mut Option<PyramidTable>,
         golf: &mut Option<GolfTable>,
     ) {
-        let scoring = table.next_standard_score();
+        let scoring = table.next_scoring();
         *free = None;
         *spider = None;
         *pyramid = None;
@@ -2113,7 +2136,7 @@ impl PreparedCheckpoint {
             Self::Pyramid(active) => *pyramid = Some(active),
             Self::Golf(active) => *golf = Some(active),
         }
-        table.set_next_standard_score(scoring);
+        table.set_next_scoring(scoring);
     }
 }
 
@@ -2255,12 +2278,11 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> b
             DrawProfile::Three => DrawProfile::One,
         };
     }
-    let next_seed = if action == Action::Restart {
-        seed
+    if action == Action::Restart {
+        table.restart_deal();
     } else {
-        seed.wrapping_add(1)
-    };
-    table.replace_deal(next_seed, profile);
+        table.replace_deal(seed.wrapping_add(1), profile);
+    }
     *confirm = None;
     true
 }
@@ -2398,6 +2420,107 @@ fn replace_catalog_deal(
         })
         .wrapping_add(1);
     launch_deal(table, free, spider, pyramid, golf, profile, seed);
+}
+
+#[cfg(test)]
+#[test]
+fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std::io::Result<()> {
+    use solgame_core::engine::klondike::{KLONDIKE_DRAW3, VEGAS_DRAW3};
+    let dir = std::env::temp_dir().join(format!("solgame-vegas-slot-{}", std::process::id()));
+    let history = Ok(History::new(dir.join("history")));
+    let checkpoint = Store::new(dir.join("checkpoint"));
+    let slot = |id: &str| Store::in_dir(&dir.join("slots"), id);
+    let mut table = Table::classic(5, DrawProfile::Three, ScoringMode::Vegas);
+    let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+    assert_eq!(
+        CatalogVariant::from_klondike_game(&table.game),
+        CatalogVariant::DrawThree
+    );
+    assert!(
+        active_rules(CatalogVariant::DrawThree, table.scoring_mode())
+            .stock
+            .contains("three passes")
+    );
+    table.draw();
+    let vegas = table.save()?;
+    assert_eq!(vegas.deal.game.as_str(), VEGAS_DRAW3);
+    checkpoint.save_generic(&vegas)?;
+    let change = switch_game_with_autosave(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        &mut golf,
+        CatalogVariant::FreeCell,
+        &history,
+        false,
+        &slot,
+    );
+    assert!(change.saved && !change.resumed);
+    assert!(slot(VEGAS_DRAW3)?.exists());
+    assert!(!slot(KLONDIKE_DRAW3)?.exists());
+    table.set_next_scoring(ScoringMode::Standard);
+    let change = switch_game_with_autosave(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        &mut golf,
+        CatalogVariant::DrawThree,
+        &history,
+        false,
+        &slot,
+    );
+    assert!(!change.resumed);
+    assert_eq!(table.scoring_mode(), ScoringMode::Standard);
+    assert_eq!(table.save()?.deal.game.as_str(), KLONDIKE_DRAW3);
+    assert!(slot(VEGAS_DRAW3)?.exists());
+
+    PreparedCheckpoint::load(&checkpoint, &history, false)
+        .map_err(std::io::Error::other)?
+        .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+    assert_eq!(table.scoring_mode(), ScoringMode::Vegas);
+    assert_eq!(table.next_scoring(), ScoringMode::Standard);
+    assert_eq!(table.save()?.attempt, vegas.attempt);
+
+    table.set_next_scoring(ScoringMode::Vegas);
+    launch_deal(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        &mut golf,
+        CheckpointProfile::Klondike(DrawProfile::Three),
+        77,
+    );
+    assert_eq!(table.save()?.deal.game.as_str(), VEGAS_DRAW3);
+    assert_eq!(table.game.seed(), 77);
+    let _ = switch_game_with_autosave(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        &mut golf,
+        CatalogVariant::FreeCell,
+        &history,
+        false,
+        &slot,
+    );
+    let change = switch_game_with_autosave(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        &mut golf,
+        CatalogVariant::DrawThree,
+        &history,
+        false,
+        &slot,
+    );
+    assert!(change.resumed);
+    assert_eq!(table.save()?.attempt, vegas.attempt);
+    assert!(!slot(VEGAS_DRAW3)?.exists());
+    std::fs::remove_dir_all(dir)
 }
 
 #[cfg(test)]
@@ -2709,7 +2832,7 @@ fn launch_deal(
     profile: CheckpointProfile,
     seed: u64,
 ) {
-    let scoring = table.next_standard_score();
+    let scoring = table.next_scoring();
     *free = None;
     *spider = None;
     *pyramid = None;
@@ -2768,7 +2891,7 @@ fn launch_deal(
         CheckpointProfile::Yukon => *table = Table::yukon(seed),
         CheckpointProfile::Russian => *table = Table::russian(seed),
     }
-    table.set_next_standard_score(scoring);
+    table.set_next_scoring(scoring);
 }
 
 #[cfg(test)]
@@ -3052,7 +3175,7 @@ async fn main() {
     art::load_fonts();
     let mut look = Appearance::load();
     let mut original = look;
-    let mut table = Table::classic(start_seed(), look.draw, look.standard_score);
+    let mut table = Table::classic(start_seed(), look.draw, look.scoring);
     let mut free = None::<FreeTable>;
     let mut spider = None::<SpiderTable>;
     let mut pyramid = None::<PyramidTable>;
@@ -3473,7 +3596,10 @@ async fn main() {
                 };
                 help_tab.switch(is_key_pressed(KeyCode::Tab), clicked_tab);
                 if help_tab == rules_help::Tab::Rules {
-                    rules_scroll.input(active_variant.metadata().rules, HELP_BODY);
+                    rules_scroll.input(
+                        active_rules(active_variant, table.scoring_mode()),
+                        HELP_BODY,
+                    );
                 }
             }
             if let Some(picker) = &mut face_picker {
@@ -3518,7 +3644,7 @@ async fn main() {
                     } else if group == 14 {
                         look.four_colour = i == 1;
                     } else if group == appearance_panel::SCORING {
-                        look.standard_score = i == 1;
+                        look.scoring = appearance_panel::SCORE_MODES[i];
                     } else {
                         look.draw = [DrawProfile::One, DrawProfile::Three][i];
                     }
@@ -3542,7 +3668,7 @@ async fn main() {
             }
             if panel == Some(Panel::Appearance) && next_panel.is_none() {
                 if commit_options {
-                    table.set_next_standard_score(look.standard_score);
+                    table.set_next_scoring(look.scoring);
                     if original.auto_move != look.auto_move {
                         session_auto = look.auto_move;
                         inherit_active_autoplay(
@@ -3600,7 +3726,13 @@ async fn main() {
                 CatalogVariant::from_klondike_game(&table.game)
             };
             match panel {
-                Some(Panel::Help) => render_help(variant, help_tab, &rules_scroll, mouse),
+                Some(Panel::Help) => render_help(
+                    variant,
+                    table.scoring_mode(),
+                    help_tab,
+                    &rules_scroll,
+                    mouse,
+                ),
                 Some(Panel::Appearance) => {
                     if let Some(picker) = face_picker {
                         picker.draw(look, mouse);
@@ -3896,7 +4028,7 @@ async fn main() {
                         deal_picker::Outcome::Cancel => picker = None,
                         deal_picker::Outcome::Waiting => {}
                         deal_picker::Outcome::Start(seed) => {
-                            launch = active_variant.checkpoint_profile().map(|p| (p, seed));
+                            launch = active_variant.checkpoint_profile().map(|p| (p, seed, None));
                             picker = None;
                         }
                     }
@@ -3986,7 +4118,9 @@ async fn main() {
                             mouse,
                             history_replay::BUTTON,
                         ) {
-                            history_selection.request(wins)
+                            history_selection.request(wins).map(|(profile, seed)| {
+                                (profile, seed, history_selection.replay_scoring(wins))
+                            })
                         } else {
                             if left_pressed {
                                 history_selection.cancel();
@@ -3996,7 +4130,11 @@ async fn main() {
                     launch = replay_action;
                 }
             }
-            if let Some((profile, seed)) = launch {
+            if let Some((profile, seed, replay_mode)) = launch {
+                let next_mode = table.next_scoring();
+                if let Some(mode) = replay_mode {
+                    table.set_next_scoring(mode);
+                }
                 launch_deal(
                     &mut table,
                     &mut free,
@@ -4006,6 +4144,7 @@ async fn main() {
                     profile,
                     seed,
                 );
+                table.set_next_scoring(next_mode);
                 inherit_active_autoplay(
                     &mut table,
                     free.as_mut(),
@@ -4396,7 +4535,7 @@ async fn main() {
                     table = Table::classic(
                         previous.game.seed().wrapping_add(1),
                         table.game.draw_profile(),
-                        look.standard_score,
+                        look.scoring,
                     );
                 } else if let Some(previous) = free.take() {
                     spider = Some(SpiderTable::new(previous.game.seed().wrapping_add(1)));

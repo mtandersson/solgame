@@ -103,6 +103,7 @@ impl GenericSpider {
             _ => MoveError::InvalidRun,
         })?;
         self.refresh();
+        crate::feedback::applied(&self.game, &events);
         self.cleared = self.cleared_runs(&events);
         Ok(())
     }

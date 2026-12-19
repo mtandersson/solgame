@@ -130,6 +130,9 @@ impl GolfTable {
     /// The common validated move path for desktop and headless players.
     pub fn execute(&mut self, action: Action) -> Result<(), MoveError> {
         let result = self.game.apply(action);
+        if result.is_err() {
+            crate::feedback::rejected();
+        }
         self.message = match &result {
             Ok(()) => {
                 self.timeline.applied(SavedAction::Golf(action));

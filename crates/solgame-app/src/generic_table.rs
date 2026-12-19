@@ -159,7 +159,8 @@ impl GenericTable {
     /// Apply an engine-validated board action and extend the same timeline
     /// used by the desktop controller. Invalid actions leave it untouched.
     pub fn execute(&mut self, action: Action) -> Result<(), solgame_core::engine::IllegalMove> {
-        self.game.apply(action)?;
+        let events = self.game.apply(action)?;
+        crate::feedback::applied(&self.game, &events);
         if self.game.move_count() == 1 {
             self.attempt.set_clock_paused(false);
         }
@@ -351,6 +352,7 @@ impl GenericTable {
                 "Stock played."
             }
         } else {
+            crate::feedback::rejected();
             "No cards to draw."
         };
     }
@@ -417,6 +419,7 @@ impl GenericTable {
                 return;
             }
         }
+        crate::feedback::rejected();
         self.message = "Not a legal move. Choose another pile or press Esc.";
     }
 }

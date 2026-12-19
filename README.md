@@ -72,6 +72,11 @@ to return to the table. Hover over a toolbar button to see its shortcut.
 View remembers the toolbar (**Ctrl+T**), status bar (**Ctrl+B**) and
 fullscreen (**Ctrl+F**) settings. **Ctrl+I** opens About. **Ctrl+Q** exits.
 
+Sound is off by default. In Options, **Ctrl+M** toggles sound and **Ctrl+L**
+cycles the volume through 25%, 50%, 75% and 100%. Both settings persist
+independently of reduced motion. Linux playback uses `aplay` from
+`alsa-utils`. See [sound sources](crates/solgame-app/assets/sounds/README.md).
+
 Use **F2–F4** to switch the table, card fronts and card backs. **F7** toggles safe
 autoplay; **F8** finishes a deal only when the visible board can be completed
 without drawing from the stock or revealing hidden cards. **Q** moves the

@@ -6,10 +6,10 @@ use std::sync::{Arc, LazyLock};
 use super::{
     forty_thieves::{
         copper_gate, forty_thieves, glass_arcade, harbor_lights, high_meadow, kingfisher,
-        mirror_hall, moon_ladder, painted_steps, pocket_parade, silk_road, snow_bridge, switchback,
-        tidal_ring, COPPER_GATE, FORTY_THIEVES, GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW,
-        KINGFISHER, MIRROR_HALL, MOON_LADDER, PAINTED_STEPS, POCKET_PARADE, SILK_ROAD, SNOW_BRIDGE,
-        SWITCHBACK, TIDAL_RING,
+        lantern_walk, mirror_hall, moon_ladder, painted_steps, pocket_parade, silk_road,
+        snow_bridge, switchback, tidal_ring, COPPER_GATE, FORTY_THIEVES, GLASS_ARCADE,
+        HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER, LANTERN_WALK, MIRROR_HALL, MOON_LADDER,
+        PAINTED_STEPS, POCKET_PARADE, SILK_ROAD, SNOW_BRIDGE, SWITCHBACK, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -106,7 +106,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 32] = [
+const DEFINITIONS: [Definition; 33] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -577,6 +577,30 @@ const DEFINITIONS: [Definition; 32] = [
         },
     },
     Definition {
+        id: LANTERN_WALK,
+        factory: lantern_walk,
+        metadata: Metadata {
+            name: "Lantern Walk",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down (King on Ace allowed) by alternating colour. Move ordered runs.",
+                layout: "1 holding cell. Deal across ten columns (1, 2, 3, 4, 5, 5, 4, 3, 2, 1 cards). Expose up to 1 per column.",
+                stock: "Draw 3 at a time from 22 cards. One redeal.",
+                tip: "Park a waste card in the cell to change which cards surface on the second pass.",
+                objective: "Build four suited foundations from Ace up to King.",
+                moves: &[
+                    "Build down (King on Ace allowed) by alternating colour.",
+                    "Move ordered runs. Any card can lead into a space.",
+                    "Park a column or waste card in a free cell. Draw 3 at a time from 22 cards. One redeal.",
+                    "Build foundations by suit from Ace up to King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "by alternating colour", "runs", "draw 3"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
         id: GLASS_ARCADE,
         factory: glass_arcade,
         metadata: Metadata {
@@ -967,6 +991,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "lantern-walk",
                 "glass-arcade",
                 "kingfisher",
                 "pocket-parade",
@@ -1028,6 +1053,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            lantern_walk(),
             glass_arcade(),
             kingfisher(),
             pocket_parade(),

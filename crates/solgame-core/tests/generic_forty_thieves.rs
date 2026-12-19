@@ -394,3 +394,16 @@ fn glass_arcade_opening_and_replay() {
         |a, b| a.rank.value().abs_diff(b.rank.value()) == 1 && a.suit.is_red() == b.suit.is_red(),
     );
 }
+
+#[test]
+fn lantern_walk_opening_and_replay() {
+    check_cells("lantern-walk", 1);
+    check_table(
+        "lantern-walk",
+        [1, 2, 3, 4, 5, 5, 4, 3, 2, 1],
+        1,
+        3,
+        2,
+        |a, b| a.rank.value() % 13 + 1 == b.rank.value() && a.suit.is_red() != b.suit.is_red(),
+    );
+}

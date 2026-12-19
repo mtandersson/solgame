@@ -1,0 +1,77 @@
+use macroquad::prelude::*;
+
+/// Letterbox a top-left-origin board onto the default framebuffer.
+#[derive(Clone, Copy)]
+pub struct Viewport {
+    scale: f32,
+    full: Vec2,
+    offset: Vec2,
+}
+
+impl Viewport {
+    pub fn new(screen: Vec2, board: Vec2) -> Self {
+        let scale = (screen.x / board.x).min(screen.y / board.y).max(0.01);
+        let full = screen / scale;
+        Self {
+            scale,
+            full,
+            offset: (full - board) / 2.,
+        }
+    }
+
+    pub fn camera(self) -> Camera2D {
+        Camera2D {
+            target: self.full / 2. - self.offset,
+            // Camera2D::matrix negates zoom.y for the default framebuffer.
+            // Positive zoom therefore puts board y=0 above board y=height.
+            zoom: 2. / self.full,
+            ..Default::default()
+        }
+    }
+
+    pub fn pointer(self, screen_position: Vec2) -> Vec2 {
+        screen_position / self.scale - self.offset
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use macroquad::camera::Camera;
+
+    // Apply the same clip-to-window mapping used by Macroquad::world_to_screen
+    // without requiring a window/context. The camera matrix is Macroquad's.
+    fn projected(camera: Camera2D, screen: Vec2, board_point: Vec2) -> Vec2 {
+        let clip = camera.matrix().transform_point3(board_point.extend(0.));
+        vec2((clip.x + 1.) * screen.x / 2., (1. - clip.y) * screen.y / 2.)
+    }
+
+    fn assert_close(actual: Vec2, expected: Vec2) {
+        assert!(
+            (actual - expected).abs().max_element() < 0.001,
+            "{actual:?} != {expected:?}"
+        );
+    }
+
+    #[test]
+    fn screen_camera_is_upright_and_pointer_agrees_across_viewports() {
+        let board = vec2(1000., 685.);
+        for screen in [board, vec2(1280., 720.), vec2(800., 720.), board * 2.] {
+            let viewport = Viewport::new(screen, board);
+            let scale = (screen.x / board.x).min(screen.y / board.y);
+            let gutter = (screen - board * scale) / 2.;
+            assert_close(projected(viewport.camera(), screen, Vec2::ZERO), gutter);
+            assert_close(projected(viewport.camera(), screen, board), screen - gutter);
+            for point in [
+                vec2(193., 14.),
+                vec2(52., 118.),
+                vec2(450., 310.),
+                vec2(960., 654.),
+            ] {
+                let rendered = projected(viewport.camera(), screen, point);
+                assert_close(rendered, point * scale + gutter);
+                assert_close(viewport.pointer(rendered), point);
+            }
+        }
+    }
+}

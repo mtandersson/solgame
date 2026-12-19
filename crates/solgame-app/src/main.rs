@@ -2128,8 +2128,7 @@ impl PreparedCheckpoint {
         let history = history.as_ref().map_err(ToString::to_string)?;
         let (checkpoint, restored) = match saved {
             solgame_app::resume::Saved::Generic(save)
-                if save.deal.game.as_str()
-                    == solgame_core::engine::forty_thieves::FORTY_THIEVES =>
+                if matches!(save.deal.game.as_str(), "forty-thieves" | "copper-gate") =>
             {
                 return GenericTable::from_save(save, history)
                     .map(Self::FortyThieves)
@@ -2945,6 +2944,13 @@ fn live_rules<'a>(
     }
 }
 
+fn catalog_for_table(active: &GenericTable) -> CatalogVariant {
+    crate::variant::VARIANTS
+        .into_iter()
+        .find(|item| item.history_variant() == active.variant())
+        .expect("generic game has a catalog entry")
+}
+
 fn launch_deal(
     table: &mut Table,
     free: &mut Option<FreeTable>,
@@ -2961,9 +2967,14 @@ fn launch_deal(
     *golf = None;
     table.forty = None;
     match profile {
-        CheckpointProfile::FortyThieves => {
+        CheckpointProfile::FortyThieves | CheckpointProfile::CopperGate => {
+            let id = if profile == CheckpointProfile::CopperGate {
+                "copper-gate"
+            } else {
+                "forty-thieves"
+            };
             table.forty = Some(Box::new(
-                GenericTable::new("forty-thieves", seed).expect("registered Forty Thieves"),
+                GenericTable::new(id, seed).expect("registered two-deck game"),
             ))
         }
         CheckpointProfile::SpiderTwo => {
@@ -3527,8 +3538,8 @@ async fn main() {
                 }
             }
         }
-        let active_variant = if table.forty.is_some() {
-            CatalogVariant::FortyThieves
+        let active_variant = if let Some(active) = &table.forty {
+            catalog_for_table(active)
         } else if golf.is_some() {
             CatalogVariant::Golf
         } else if pyramid.is_some() {
@@ -4007,7 +4018,7 @@ async fn main() {
             next_auto = get_time() + 0.22;
             let variant = if let Some(active) = &table.forty {
                 render_generic(active, keys, confirm, look);
-                CatalogVariant::FortyThieves
+                catalog_for_table(active)
             } else if let Some(active) = &golf {
                 render_golf(active, keys, confirm, look, DealMotion::default());
                 CatalogVariant::Golf
@@ -4615,8 +4626,8 @@ async fn main() {
                             .game
                             .seed()
                             .wrapping_add(u64::from(action == Action::New));
-                        **active = GenericTable::new("forty-thieves", seed)
-                            .expect("registered Forty Thieves");
+                        **active = GenericTable::new(active.game.spec().id.as_str(), seed)
+                            .expect("registered two-deck game");
                         confirm = None;
                         history_save_failed = false;
                     }

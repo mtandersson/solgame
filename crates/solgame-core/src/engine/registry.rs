@@ -4,7 +4,7 @@
 use std::sync::{Arc, LazyLock};
 
 use super::{
-    forty_thieves::{forty_thieves, FORTY_THIEVES},
+    forty_thieves::{copper_gate, forty_thieves, COPPER_GATE, FORTY_THIEVES},
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
     klondike::{
@@ -100,7 +100,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 19] = [
+const DEFINITIONS: [Definition; 20] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -546,6 +546,30 @@ const DEFINITIONS: [Definition; 19] = [
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: COPPER_GATE,
+        factory: copper_gate,
+        metadata: Metadata {
+            name: "Copper Gate",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Move alternating runs and open gates for Kings.",
+                layout: "Deal four face-up cards to each of ten columns and leave the other 64 in the stock.",
+                stock: "Turn one card onto the waste at a time; only its top card is playable and there are no redeals.",
+                tip: "Clear a column when a King is ready to lead a new run.",
+                objective: "Move all 104 cards to the foundations.",
+                moves: &[
+                    "Each column begins with four exposed cards.",
+                    "Build down by alternating colour. Move matching runs. Only Kings can lead into gaps.",
+                    "Draw one card to the waste. You cannot recycle the stock.",
+                    "Start each foundation with an Ace and build upward in that suit.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["two decks", "alternating", "kings", "one pass"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -648,6 +672,7 @@ mod tests {
                 "seahaven-towers",
                 "spiderette",
                 "forty-thieves",
+                "copper-gate",
             ]
         );
         for entry in entries() {
@@ -696,6 +721,7 @@ mod tests {
             seahaven(),
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
+            copper_gate(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

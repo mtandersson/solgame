@@ -90,6 +90,7 @@ pub enum Variant {
     Seahaven,
     Spiderette,
     FortyThieves,
+    CopperGate,
 }
 
 impl Variant {
@@ -105,6 +106,7 @@ impl Variant {
         };
         Some(match id {
             solgame_core::engine::forty_thieves::FORTY_THIEVES => Self::FortyThieves,
+            solgame_core::engine::forty_thieves::COPPER_GATE => Self::CopperGate,
             KLONDIKE_DRAW1 | VEGAS_DRAW1 => Self::KlondikeDrawOne,
             KLONDIKE_DRAW3 | VEGAS_DRAW3 => Self::KlondikeDrawThree,
             THOUGHTFUL => Self::Thoughtful,
@@ -121,7 +123,7 @@ impl Variant {
         })
     }
 
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
@@ -140,6 +142,7 @@ impl Variant {
         Self::Seahaven,
         Self::Spiderette,
         Self::FortyThieves,
+        Self::CopperGate,
     ];
 
     pub const fn title(self) -> &'static str {
@@ -160,6 +163,7 @@ impl Variant {
             Self::Seahaven => "Seahaven Towers",
             Self::Spiderette => "Spiderette",
             Self::FortyThieves => "Forty Thieves",
+            Self::CopperGate => "Copper Gate",
             Self::PyramidSinglePass => "Pyramid",
             Self::GolfNonWrapping => "Golf",
         }
@@ -693,6 +697,7 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::Seahaven => "seahaven-towers",
         Variant::Spiderette => "spiderette",
         Variant::FortyThieves => "forty-thieves",
+        Variant::CopperGate => "copper-gate",
         Variant::PyramidSinglePass => "pyramid-1",
         Variant::GolfNonWrapping => "golf-1",
     };
@@ -757,6 +762,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("seahaven-towers") => Variant::Seahaven,
         Some("spiderette") => Variant::Spiderette,
         Some("forty-thieves") => Variant::FortyThieves,
+        Some("copper-gate") => Variant::CopperGate,
         Some("pyramid-1") => Variant::PyramidSinglePass,
         Some("golf-1") => Variant::GolfNonWrapping,
         _ => return Err(bad_record()),

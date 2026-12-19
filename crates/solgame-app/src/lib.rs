@@ -18,3 +18,4 @@ pub mod session;
 pub mod spider_game;
 #[doc(hidden)]
 pub mod table;
+pub mod vegas_ledger;

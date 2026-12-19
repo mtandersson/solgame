@@ -11,6 +11,21 @@ pub enum Zone {
     Column(usize),
 }
 
+/// Width of the nominal board that the layout constants are written for.
+const BOARD_WIDTH: f32 = 1000.;
+/// Piles never spread beyond this multiple of their nominal pitch.
+const MAX_GAP_GROWTH: f32 = 1.6;
+
+thread_local! {
+    static SPAN: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((0., BOARD_WIDTH)) };
+}
+
+/// Tell the layouts which horizontal span of board space is on screen. Wider
+/// than the nominal board, the piles spread apart (up to a limit) and stay centred.
+pub fn set_visible_span(x: f32, width: f32) {
+    SPAN.with(|span| span.set((x, width.max(BOARD_WIDTH))));
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct BoardLayout {
     pub card_width: f32,
@@ -135,8 +150,13 @@ impl BoardLayout {
     }
 
     pub fn card_rect(self, column: usize, y: f32) -> Rect {
+        let (span_x, span_w) = SPAN.with(std::cell::Cell::get);
+        let spread = (self.columns.max(2) - 1) as f32;
+        let gap = (self.gap + (span_w - BOARD_WIDTH) / spread).min(self.gap * MAX_GAP_GROWTH);
+        // Centre the grown row: with no extra width this is exactly `left`.
+        let left = span_x + self.left + (span_w - BOARD_WIDTH - (gap - self.gap) * spread) / 2.;
         Rect::new(
-            self.left + column as f32 * self.gap,
+            left + column as f32 * gap,
             y,
             self.card_width,
             self.card_height,
@@ -239,6 +259,20 @@ mod tests {
         fn face_up(&self, _: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
             self.0.iter().copied()
         }
+    }
+
+    #[test]
+    fn wide_spans_spread_piles_symmetrically_and_reset() {
+        let board = BoardLayout::KLONDIKE;
+        let nominal = board.card_rect(0, 0.).x;
+        set_visible_span(-200., 1400.);
+        let (first, last) = (board.card_rect(0, 0.), board.card_rect(6, 0.));
+        assert!(first.x - -200. > nominal, "piles keep a margin");
+        assert!((first.x + 200. - (1200. - last.right())).abs() < 2., "centred");
+        assert!(board.card_rect(1, 0.).x - first.x > board.gap);
+        assert!(board.card_rect(1, 0.).x - first.x <= board.gap * MAX_GAP_GROWTH + 0.01);
+        set_visible_span(0., 1000.);
+        assert_eq!(board.card_rect(0, 0.).x, nominal);
     }
 
     #[test]

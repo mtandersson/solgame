@@ -23,14 +23,14 @@ impl Viewport {
     pub fn new(screen: Vec2, board: Vec2) -> Self {
         let scale = (screen.x / board.x).min(screen.y / board.y).max(0.01);
         let full = screen / scale;
-        VISIBLE.with(|v| {
-            v.set(Rect::new(
-                -(full.x - board.x) / 2.,
-                -(full.y - board.y) / 2.,
-                full.x,
-                full.y,
-            ))
-        });
+        let visible = Rect::new(
+            -(full.x - board.x) / 2.,
+            -(full.y - board.y) / 2.,
+            full.x,
+            full.y,
+        );
+        VISIBLE.with(|v| v.set(visible));
+        solgame_app::board::set_visible_span(visible.x, visible.w);
         Self {
             scale,
             full,

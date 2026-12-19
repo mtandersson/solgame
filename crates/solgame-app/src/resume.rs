@@ -23,11 +23,19 @@ pub enum Profile {
     Klondike(DrawProfile),
     FreeCell,
     SpiderOne,
+    SpiderTwo,
     PyramidSinglePass,
     GolfNonWrapping,
 }
 
 impl Profile {
+    pub const fn from_spider(profile: spider::Profile) -> Self {
+        match profile {
+            spider::Profile::OneSuit => Self::SpiderOne,
+            spider::Profile::TwoSuit => Self::SpiderTwo,
+        }
+    }
+
     fn code(self) -> u8 {
         match self {
             Self::Klondike(DrawProfile::One) => 0,
@@ -36,6 +44,7 @@ impl Profile {
             Self::SpiderOne => 3,
             Self::PyramidSinglePass => 4,
             Self::GolfNonWrapping => 5,
+            Self::SpiderTwo => 6,
         }
     }
 
@@ -47,6 +56,7 @@ impl Profile {
             3 => Ok(Self::SpiderOne),
             4 => Ok(Self::PyramidSinglePass),
             5 => Ok(Self::GolfNonWrapping),
+            6 => Ok(Self::SpiderTwo),
             _ => Err(invalid("Unsupported resume profile")),
         }
     }
@@ -55,7 +65,7 @@ impl Profile {
         match self {
             Self::Klondike(_) => Game::SHUFFLE_VERSION,
             Self::FreeCell => freecell::Game::SHUFFLE_VERSION,
-            Self::SpiderOne => spider::Game::SHUFFLE_VERSION,
+            Self::SpiderOne | Self::SpiderTwo => spider::Game::SHUFFLE_VERSION,
             Self::PyramidSinglePass => pyramid::Game::SHUFFLE_VERSION,
             Self::GolfNonWrapping => golf::Game::SHUFFLE_VERSION,
         }
@@ -109,9 +119,19 @@ impl From<HistoryProfile> for Profile {
     }
 }
 
-/// Bounded applied-action timeline with native first-win accounting.
+enum TimelineAttempt {
+    Recorded(Attempt),
+    CheckpointOnly {
+        id: AttemptId,
+        seed: u64,
+        started: std::time::Instant,
+        elapsed_ms: u64,
+    },
+}
+
+/// Bounded applied-action timeline, with native history for eligible profiles only.
 pub struct Timeline {
-    attempt: Attempt,
+    attempt: TimelineAttempt,
     profile: Profile,
     observed_win: bool,
     actions: Vec<Action>,
@@ -135,7 +155,7 @@ impl Timeline {
 
     pub fn new(profile: HistoryProfile, seed: u64) -> Self {
         Self {
-            attempt: Attempt::start(Self::deal(profile, seed)),
+            attempt: TimelineAttempt::Recorded(Attempt::start(Self::deal(profile, seed))),
             profile: profile.into(),
             observed_win: false,
             actions: Vec::new(),
@@ -148,7 +168,11 @@ impl Timeline {
             return Err(invalid("Checkpoint is not for this history profile"));
         }
         Ok(Self {
-            attempt: Attempt::resume_unwon(c.attempt, Self::deal(profile, c.seed), c.elapsed_ms),
+            attempt: TimelineAttempt::Recorded(Attempt::resume_unwon(
+                c.attempt,
+                Self::deal(profile, c.seed),
+                c.elapsed_ms,
+            )),
             profile: c.profile,
             observed_win: false,
             depth: c.actions.len(),
@@ -156,19 +180,63 @@ impl Timeline {
         })
     }
 
+    pub fn new_spider(profile: spider::Profile, seed: u64) -> Self {
+        match profile {
+            spider::Profile::OneSuit => Self::new(HistoryProfile::SpiderOne, seed),
+            spider::Profile::TwoSuit => {
+                Self::from_two_suit_checkpoint(Checkpoint::new(Profile::SpiderTwo, seed))
+            }
+        }
+    }
+
+    fn from_two_suit_checkpoint(c: Checkpoint) -> Self {
+        Self {
+            attempt: TimelineAttempt::CheckpointOnly {
+                id: c.attempt,
+                seed: c.seed,
+                started: std::time::Instant::now(),
+                elapsed_ms: c.elapsed_ms,
+            },
+            profile: Profile::SpiderTwo,
+            observed_win: false,
+            depth: c.actions.len(),
+            actions: c.actions,
+        }
+    }
+
+    pub fn from_spider_checkpoint(profile: spider::Profile, c: Checkpoint) -> io::Result<Self> {
+        if Profile::from_spider(profile) != c.profile {
+            return Err(invalid("Checkpoint is not for this Spider profile"));
+        }
+        match profile {
+            spider::Profile::OneSuit => Self::from_checkpoint(HistoryProfile::SpiderOne, c),
+            spider::Profile::TwoSuit => Ok(Self::from_two_suit_checkpoint(c)),
+        }
+    }
+
     /// The attempt's identity, plus its record when it is an unfinished deal
     /// with at least one move on the board (a candidate for abandonment).
     pub fn attempt_state(&self, won: bool) -> (AttemptId, Option<Win>) {
-        let open = !won && !self.attempt.has_won() && self.depth > 0;
-        (
-            self.attempt.id(),
-            open.then(|| self.attempt.progress(self.depth as u64)),
-        )
+        match &self.attempt {
+            TimelineAttempt::Recorded(attempt) => {
+                let open = !won && !attempt.has_won() && self.depth > 0;
+                (
+                    attempt.id(),
+                    open.then(|| attempt.progress(self.depth as u64)),
+                )
+            }
+            TimelineAttempt::CheckpointOnly { id, .. } => (*id, None),
+        }
     }
 
     pub fn observe_win(&mut self, won: bool) -> Option<Win> {
         let was_won = std::mem::replace(&mut self.observed_win, won);
-        (won && !was_won).then(|| self.attempt.won(self.depth as u64))
+        match &mut self.attempt {
+            TimelineAttempt::Recorded(attempt) if won && !was_won => {
+                Some(attempt.won(self.depth as u64))
+            }
+            _ => None,
+        }
     }
 
     pub fn applied(&mut self, action: Action) {
@@ -184,7 +252,7 @@ impl Timeline {
     }
 
     pub fn checkpoint(&self, won: bool) -> io::Result<Checkpoint> {
-        if won || self.attempt.has_won() {
+        if won || matches!(&self.attempt, TimelineAttempt::Recorded(a) if a.has_won()) {
             return Err(io::Error::other("Only unfinished attempts can be saved"));
         }
         if self.depth != self.actions.len() {
@@ -192,12 +260,27 @@ impl Timeline {
                 "This deal exceeds the checkpoint move limit",
             ));
         }
+        let (attempt, seed, elapsed_ms) = match &self.attempt {
+            TimelineAttempt::Recorded(a) => (a.id(), a.deal().seed, a.elapsed_ms()),
+            TimelineAttempt::CheckpointOnly {
+                id,
+                seed,
+                started,
+                elapsed_ms,
+            } => (
+                *id,
+                *seed,
+                elapsed_ms.saturating_add(
+                    u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+                ),
+            ),
+        };
         Ok(Checkpoint {
-            attempt: self.attempt.id(),
+            attempt,
             profile: self.profile,
-            seed: self.attempt.deal().seed,
+            seed,
             shuffle_version: self.profile.shuffle_version(),
-            elapsed_ms: self.attempt.elapsed_ms(),
+            elapsed_ms,
             actions: self.actions.clone(),
         })
     }
@@ -228,6 +311,10 @@ impl Checkpoint {
             }
             Profile::FreeCell => Resumed::FreeCell(freecell::Game::new(self.seed)),
             Profile::SpiderOne => Resumed::Spider(spider::Game::new(self.seed)),
+            Profile::SpiderTwo => Resumed::Spider(spider::Game::with_profile(
+                self.seed,
+                spider::Profile::TwoSuit,
+            )),
             Profile::PyramidSinglePass => {
                 Resumed::Pyramid(pyramid::Game::new(self.seed, pyramid::Profile::SinglePass))
             }
@@ -402,7 +489,9 @@ fn decode_action(profile: Profile, record: [u8; 4]) -> io::Result<Action> {
     let [op, src, index, dst] = record;
     let action = match (profile, record) {
         (Profile::Klondike(_), [0, 0, 0, 0]) => Action::Klondike(Move::Draw),
-        (Profile::SpiderOne, [0, 0, 0, 0]) => Action::Spider(spider::Action::DealRow),
+        (Profile::SpiderOne | Profile::SpiderTwo, [0, 0, 0, 0]) => {
+            Action::Spider(spider::Action::DealRow)
+        }
         (Profile::Klondike(_), _) if op == 1 => {
             let from = match src {
                 0..=6 => Source::Tableau {
@@ -425,11 +514,13 @@ fn decode_action(profile: Profile, record: [u8; 4]) -> io::Result<Action> {
             to: freecell_pile(dst)?,
             count: index.into(),
         }),
-        (Profile::SpiderOne, _) if op == 1 => Action::Spider(spider::Action::Move {
-            from: src.into(),
-            index: index.into(),
-            to: dst.into(),
-        }),
+        (Profile::SpiderOne | Profile::SpiderTwo, _) if op == 1 => {
+            Action::Spider(spider::Action::Move {
+                from: src.into(),
+                index: index.into(),
+                to: dst.into(),
+            })
+        }
         (Profile::PyramidSinglePass, [0, 0, 0, 0]) => Action::Pyramid(pyramid::Action::Draw),
         (Profile::PyramidSinglePass, [1, source, 0, 0]) => {
             Action::Pyramid(pyramid::Action::RemoveKing(pyramid_source(source)?))
@@ -670,6 +761,41 @@ mod tests {
         c.seed = seed;
         assert_eq!(terminal.outcome(), pyramid::Outcome::Stuck);
         assert!(c.replay().is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn spider_checkpoint_wire_tags_keep_one_suit_bytes_unchanged() -> io::Result<()> {
+        for (profile, tag, mode) in [
+            (Profile::SpiderOne, 3, spider::Profile::OneSuit),
+            (Profile::SpiderTwo, 6, spider::Profile::TwoSuit),
+        ] {
+            let c = checkpoint(profile, vec![Action::Spider(spider::Action::DealRow)]);
+            let mut expected = b"SOLGAME-RESUME-2\n".to_vec();
+            expected.extend(c.attempt.key().bytes());
+            expected.extend([tag, 1]);
+            expected.extend(c.seed.to_le_bytes());
+            expected.extend(c.elapsed_ms.to_le_bytes());
+            expected.extend([1, 0, 0, 0, 0, 0]);
+            let bytes = c.encode()?;
+            assert_eq!(bytes, expected);
+            let (decoded, Resumed::Spider(game)) = Checkpoint::decode(&bytes)? else {
+                panic!("wrong engine");
+            };
+            assert_eq!(decoded, c);
+            assert_eq!(game.profile(), mode);
+            assert_eq!(game.stock_len(), 40);
+
+            if mode == spider::Profile::TwoSuit {
+                let mut timeline = Timeline::from_spider_checkpoint(mode, decoded)?;
+                assert_eq!(timeline.observe_win(true), None);
+                assert_eq!(timeline.attempt_state(false), (c.attempt, None));
+                assert!(Timeline::from_spider_checkpoint(spider::Profile::OneSuit, c).is_err());
+                let mut wrong_version = bytes;
+                wrong_version[MAGIC.len() + KEY_LEN + 1] = 2;
+                assert!(Checkpoint::decode(&wrong_version).is_err());
+            }
+        }
         Ok(())
     }
 

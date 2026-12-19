@@ -1428,17 +1428,6 @@ fn start_seed() -> u64 {
         .unwrap_or_default()
         .as_secs()
 }
-enum LaunchProfile {
-    Persisted(CheckpointProfile),
-    SpiderTwo,
-}
-
-impl From<CheckpointProfile> for LaunchProfile {
-    fn from(value: CheckpointProfile) -> Self {
-        Self::Persisted(value)
-    }
-}
-
 fn replace_catalog_deal(
     table: &mut Table,
     free: &mut Option<FreeTable>,
@@ -1447,11 +1436,7 @@ fn replace_catalog_deal(
     golf: &mut Option<GolfTable>,
     variant: CatalogVariant,
 ) {
-    let profile = if variant == CatalogVariant::SpiderTwoSuit {
-        LaunchProfile::SpiderTwo
-    } else if let Some(profile) = variant.checkpoint_profile() {
-        profile.into()
-    } else {
+    let Some(profile) = variant.checkpoint_profile() else {
         return;
     };
     let seed = golf
@@ -1471,33 +1456,25 @@ fn launch_deal(
     spider: &mut Option<SpiderTable>,
     pyramid: &mut Option<PyramidTable>,
     golf: &mut Option<GolfTable>,
-    profile: impl Into<LaunchProfile>,
+    profile: CheckpointProfile,
     seed: u64,
 ) {
     *free = None;
     *spider = None;
     *pyramid = None;
     *golf = None;
-    match profile.into() {
-        LaunchProfile::SpiderTwo => {
+    match profile {
+        CheckpointProfile::SpiderTwo => {
             *spider = Some(SpiderTable::with_profile(
                 seed,
                 solgame_core::spider::Profile::TwoSuit,
             ))
         }
-        LaunchProfile::Persisted(CheckpointProfile::GolfNonWrapping) => {
-            *golf = Some(GolfTable::new(seed))
-        }
-        LaunchProfile::Persisted(CheckpointProfile::PyramidSinglePass) => {
-            *pyramid = Some(PyramidTable::new(seed))
-        }
-        LaunchProfile::Persisted(CheckpointProfile::FreeCell) => *free = Some(FreeTable::new(seed)),
-        LaunchProfile::Persisted(CheckpointProfile::SpiderOne) => {
-            *spider = Some(SpiderTable::new(seed))
-        }
-        LaunchProfile::Persisted(CheckpointProfile::Klondike(profile)) => {
-            *table = Table::with_draw_profile(seed, profile)
-        }
+        CheckpointProfile::GolfNonWrapping => *golf = Some(GolfTable::new(seed)),
+        CheckpointProfile::PyramidSinglePass => *pyramid = Some(PyramidTable::new(seed)),
+        CheckpointProfile::FreeCell => *free = Some(FreeTable::new(seed)),
+        CheckpointProfile::SpiderOne => *spider = Some(SpiderTable::new(seed)),
+        CheckpointProfile::Klondike(profile) => *table = Table::with_draw_profile(seed, profile),
     }
 }
 
@@ -2918,6 +2895,91 @@ mod shortcut_tests {
         assert!(!shortcut(false, true, center(HISTORY_RECT), HISTORY_CLOSE));
         assert!(!shortcut(false, true, center(HISTORY_CLOSE), HISTORY_RECT));
     }
+    #[test]
+    fn two_suit_spider_checkpoint_replaces_only_after_confirmation() -> std::io::Result<()> {
+        use solgame_core::spider::{Action as SpiderAction, Game, Profile};
+        let mut table = Table::with_draw_profile(42, DrawProfile::Three);
+        table.draw();
+        let klondike = table.checkpoint()?;
+        let root =
+            std::env::temp_dir().join(format!("solgame-two-suit-router-{:?}", klondike.attempt));
+        let path = root.join("checkpoint");
+        let store = Store::new(path.clone());
+        let history = Ok(History::new(root.join("history")));
+        let mut free = None;
+        let mut spider = None;
+        let mut pyramid = None;
+        let mut golf = None;
+
+        let mut original = SpiderTable::with_profile(42, Profile::TwoSuit);
+        let action = original
+            .game
+            .legal_actions()
+            .find(|action| {
+                let SpiderAction::Move { from, index, to } = *action else {
+                    return false;
+                };
+                let piles = original.game.columns();
+                piles[from][index].suit != piles[to].last().unwrap().suit
+            })
+            .expect("fixture has a legal mixed-suit build");
+        let SpiderAction::Move { from, to, index } = action else {
+            unreachable!()
+        };
+        original.transfer(
+            SpiderSpot(Zone::Column(from), index),
+            SpiderSpot(Zone::Column(to), 0),
+        );
+        let mixed_columns = original.game.columns().clone();
+        original.activate(SpiderSpot(Zone::Stock, 0));
+        let checkpoint = original.checkpoint()?;
+        assert_eq!(checkpoint.profile, CheckpointProfile::SpiderTwo);
+        assert_eq!(
+            checkpoint.actions,
+            [
+                solgame_app::resume::Action::Spider(action),
+                solgame_app::resume::Action::Spider(SpiderAction::DealRow),
+            ]
+        );
+        store.save(&klondike)?;
+        store.save(&checkpoint)?;
+
+        let mut pending = None;
+        assert!(!accept_checkpoint(&mut pending, CheckpointCommand::Resume));
+        assert!(spider.is_none());
+        assert_eq!(table.checkpoint()?.attempt, klondike.attempt);
+        assert!(accept_checkpoint(&mut pending, CheckpointCommand::Resume));
+        PreparedCheckpoint::load(&store, &history, false)
+            .unwrap()
+            .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+        let active = spider.as_mut().unwrap();
+        assert_eq!(active.game.profile(), Profile::TwoSuit);
+        assert_eq!(active.game.seed(), 42);
+        assert_eq!(active.game.columns(), original.game.columns());
+        assert_eq!(active.game.stock_len(), 40);
+        assert_eq!(active.checkpoint()?.attempt, checkpoint.attempt);
+        assert!(active.checkpoint()?.elapsed_ms >= checkpoint.elapsed_ms);
+        assert!(active.attempt_state().is_none());
+        active.undo();
+        assert_eq!(active.game.columns(), &mixed_columns);
+        active.undo();
+        assert_eq!(
+            active.game.columns(),
+            Game::with_profile(42, Profile::TwoSuit).columns()
+        );
+        assert!(active.checkpoint()?.actions.is_empty());
+
+        let mut corrupt = std::fs::read(&path)?;
+        corrupt.pop();
+        std::fs::write(&path, &corrupt)?;
+        assert!(PreparedCheckpoint::load(&store, &history, false).is_err());
+        assert!(store.save(&klondike).is_err());
+        assert_eq!(std::fs::read(&path)?, corrupt);
+        assert_eq!(active.checkpoint()?.attempt, checkpoint.attempt);
+        std::fs::remove_file(path)?;
+        std::fs::remove_dir(root)
+    }
+
     #[test]
     fn golf_checkpoint_routes_both_ways_only_after_confirmation_and_failure_keeps_board(
     ) -> std::io::Result<()> {

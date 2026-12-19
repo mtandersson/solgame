@@ -25,7 +25,9 @@ impl Variant {
             ],
             Some(Profile::FreeCell) => &[],
             Some(Profile::PyramidSinglePass) => &[("D", "Draw one card from the stock; no redeal")],
-            Some(Profile::SpiderOne) => &[("Enter on stock", "Deal a row when allowed")],
+            Some(Profile::SpiderOne | Profile::SpiderTwo) => {
+                &[("Enter on stock", "Deal a row when allowed")]
+            }
             Some(Profile::GolfNonWrapping) => &[("D", "Draw one card from the stock; no redeal")],
             None => &[("Enter on stock", "Deal a row when allowed")],
         }
@@ -74,7 +76,8 @@ const GOLF_COMMON: &[(&str, &str)] = &[
     ("Esc", "Cancel a confirmation or overlay"),
 ];
 const SPIDER_TWO_COMMON: &[(&str, &str)] = &[
-    COMMON[0], COMMON[1], COMMON[2], COMMON[3], COMMON[4], COMMON[5], COMMON[7], COMMON[9],
+    COMMON[0], COMMON[1], COMMON[2], COMMON[3], COMMON[4], COMMON[5], COMMON[7], COMMON[8],
+    COMMON[9],
 ];
 
 pub const COMMON: &[(&str, &str)] = &[
@@ -114,10 +117,7 @@ mod tests {
         assert_eq!(Variant::DrawOne.specific(), Variant::DrawThree.specific());
         for variant in crate::variant::VARIANTS {
             let common = variant.common_shortcuts();
-            assert_eq!(
-                common.iter().any(|(key, _)| *key == "F11 / F12"),
-                variant != Variant::SpiderTwoSuit
-            );
+            assert!(common.iter().any(|(key, _)| *key == "F11 / F12"));
             assert_eq!(
                 common.iter().any(|(key, _)| *key == "F5"),
                 variant != Variant::SpiderTwoSuit

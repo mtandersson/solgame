@@ -81,10 +81,10 @@ Press **F10** for the game catalog. Type to filter variants, then use the arrow
 keys and Enter to choose one. Favorite markers are saved locally. Opening the
 catalog does not replace your deal; choosing another game requires confirmation.
 
-Fresh deals briefly highlight each column in sequence. Cards stay in place,
-so a click always targets the card you see. Input clears the effect; resuming
-a checkpoint shows the saved board without replaying the animation.
-Use `--reduced-motion` to skip both the opening highlight and win animation.
+On a fresh deal, cards glide into place. A click during the brief animation
+settles the board without selecting or dragging a card; click again to play.
+Keyboard shortcuts work immediately. Resuming a checkpoint shows the saved
+board directly. Use `--reduced-motion` to skip deal and win animations.
 
 **F5** shows recent locally recorded wins from both Klondike modes, FreeCell,
 and one-suit Spider. Undoing and winning again keeps the first result for the

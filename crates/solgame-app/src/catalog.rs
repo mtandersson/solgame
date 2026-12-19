@@ -185,7 +185,7 @@ impl Catalog {
             .is_none_or(|path| save_favorites(&path, self.favorites).is_err());
     }
 
-    pub fn input(&mut self, mouse: Vec2) -> CatalogAction {
+    pub fn input(&mut self, mouse: Vec2, click: bool) -> CatalogAction {
         use KeyCode::*;
         // Macroquad keeps unconsumed characters across frames; drain even on control actions.
         let mut typed = [0_u8; MAX_QUERY];
@@ -202,7 +202,6 @@ impl Catalog {
         if is_key_pressed(Escape) || is_key_pressed(F10) {
             return CatalogAction::Close;
         }
-        let click = is_mouse_button_pressed(MouseButton::Left);
         if click && BACK.contains(mouse) {
             return CatalogAction::Close;
         }

@@ -1,4 +1,4 @@
-//! Opening presentation only. The board and its hitboxes never move.
+//! Opening presentation only. The model and settled hitboxes never move.
 use macroquad::prelude::Rect;
 
 #[derive(Clone, Copy, Default)]
@@ -22,6 +22,21 @@ impl DealMotion {
         }
     }
 
+    pub fn active(self) -> bool {
+        self.0.is_some()
+    }
+
+    /// Packets move as a unit to keep their exposed rank bands readable.
+    pub fn project(self, column: usize, mut rect: Rect) -> Rect {
+        if let Some(time) = self.0 {
+            let phase = ((time - column as f32 * Self::STAGGER) / Self::FLIGHT).clamp(0.0, 1.0);
+            let remaining = (1.0 - phase).powi(3);
+            rect.x += (24.0 - column as f32 * 5.0) * remaining;
+            rect.y -= 32.0 * remaining;
+        }
+        rect
+    }
+
     /// Animation occupies the 6px immediately left of a column, never its hit area.
     pub fn accent(self, column: usize, card: Rect) -> Option<(Rect, f32)> {
         let age = self.0? - column as f32 * Self::STAGGER;
@@ -37,6 +52,34 @@ impl DealMotion {
     }
 }
 
+/// A press made while obsolete visual bounds are showing can only dismiss them.
+#[derive(Default)]
+pub struct DealPointer {
+    suppress_left_until_release: bool,
+}
+
+impl DealPointer {
+    /// Returns filtered (press, held, release) for the UI's only primary button.
+    pub fn filter_left(
+        &mut self,
+        moving: bool,
+        pressed: bool,
+        held: bool,
+        released: bool,
+    ) -> (bool, bool, bool) {
+        if moving && (pressed || held || released) {
+            self.suppress_left_until_release = true;
+        }
+        if self.suppress_left_until_release {
+            if released || !held {
+                self.suppress_left_until_release = false;
+            }
+            return (false, false, false);
+        }
+        (pressed, held, released)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -49,8 +92,11 @@ mod tests {
         motion.advance(0.25, false);
         assert!(motion.accent(0, TARGET).is_none());
         assert!(motion.accent(9, TARGET).is_some());
+        assert_eq!(motion.project(0, TARGET), TARGET);
+        assert_ne!(motion.project(9, TARGET), TARGET);
         motion.advance(0.3, false);
         assert!(motion.accent(9, TARGET).is_none());
+        assert_eq!(motion.project(9, TARGET), TARGET);
     }
 
     #[test]
@@ -87,6 +133,49 @@ mod tests {
         for _ in 0..2 {
             motion.begin(true);
             assert!(motion.accent(0, TARGET).is_none());
+            assert_eq!(motion.project(0, TARGET), TARGET);
+            assert!(!motion.active());
         }
+    }
+    #[test]
+    fn click_and_drag_start_during_motion_are_consumed_through_release() {
+        let mut pointer = DealPointer::default();
+        for (moving, press, held, release) in [
+            (true, true, true, false),
+            (false, false, true, false),
+            (false, false, false, true),
+        ] {
+            assert_eq!(
+                pointer.filter_left(moving, press, held, release),
+                (false, false, false)
+            );
+        }
+        assert_eq!(
+            pointer.filter_left(false, true, true, false),
+            (true, true, false)
+        );
+        assert_eq!(
+            pointer.filter_left(false, false, false, true),
+            (false, false, true)
+        );
+    }
+
+    #[test]
+    fn same_frame_edges_and_keyboard_settle_use_pre_input_motion_state() {
+        let mut pointer = DealPointer::default();
+        let mut motion = DealMotion::default();
+        motion.begin(false);
+        assert_ne!(motion.project(0, TARGET), TARGET);
+        let before_input = motion.active();
+        motion.advance(0.0, true); // keyboard can still dispatch normally this frame
+        assert_eq!(motion.project(0, TARGET), TARGET);
+        assert_eq!(
+            pointer.filter_left(before_input, true, false, true),
+            (false, false, false)
+        );
+        assert_eq!(
+            pointer.filter_left(false, true, true, false),
+            (true, true, false)
+        );
     }
 }

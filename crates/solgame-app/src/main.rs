@@ -14,7 +14,7 @@ use art::{
     FaceTheme,
 };
 use catalog::{Catalog, CatalogAction, Variant as CatalogVariant};
-use deal_motion::DealMotion;
+use deal_motion::{DealMotion, DealPointer};
 use freecell_table::{FreeTable, Spot as FreeSpot};
 use macroquad::prelude::*;
 use solgame_app::history::{History, Variant, Win};
@@ -279,7 +279,9 @@ fn render_free(
             draw_deal_accent(motion, col, first);
         }
         for (i, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
-            tableau_card(card, true, rect, rects.get(i + 1), look);
+            let rect = motion.project(col, rect);
+            let next = rects.get(i + 1).map(|&r| motion.project(col, r));
+            tableau_card(card, true, rect, next.as_ref(), look);
             free_outline(table, FreeSpot(zone, i), rect, keys);
         }
     }
@@ -289,6 +291,8 @@ fn render_free(
             "Start a new Spider deal? Press F9 again or Esc to cancel."
         } else if confirm.is_some() {
             "Repeat the command to confirm or Esc to cancel."
+        } else if motion.active() {
+            "Dealing… Click to skip, or use the keyboard to play."
         } else if table.game.is_won() {
             "You won! Start a new deal, replay, or undo."
         } else {
@@ -420,6 +424,8 @@ fn render_spider(
             draw_deal_accent(motion, col, first);
         }
         for (i, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
+            let rect = motion.project(col, rect);
+            let next = rects.get(i + 1).map(|&r| motion.project(col, r));
             tableau_card(
                 Card {
                     suit: Suit::Spades,
@@ -427,7 +433,7 @@ fn render_spider(
                 },
                 card.face_up,
                 rect,
-                rects.get(i + 1),
+                next.as_ref(),
                 look,
             );
             spider_outline(table, SpiderSpot(zone, i), rect, keys);
@@ -439,6 +445,8 @@ fn render_spider(
             "Start a new Klondike deal? Press F9 again or Esc to cancel."
         } else if confirm.is_some() {
             "Repeat the command to confirm or Esc to cancel."
+        } else if motion.active() {
+            "Dealing… Click to skip, or use the keyboard to play."
         } else if table.game.is_won() {
             "You won! Start a new deal, replay, or undo."
         } else {
@@ -612,7 +620,9 @@ fn render(
                 draw_deal_accent(motion, c, first);
             }
             for (i, (&v, &r)) in cards.iter().zip(&rects).enumerate() {
-                tableau_card(v.card, v.face_up, r, rects.get(i + 1), look);
+                let r = motion.project(c, r);
+                let next = rects.get(i + 1).map(|&r| motion.project(c, r));
+                tableau_card(v.card, v.face_up, r, next.as_ref(), look);
                 outline(table, Spot::Column(c, i), r, keys);
             }
         }
@@ -661,6 +671,8 @@ fn render(
         }
     } else if confirm.is_some() {
         "Press the same command again to replace this deal, or Esc to keep playing."
+    } else if motion.active() {
+        "Dealing… Click to skip, or use the keyboard to play."
     } else if victory.active() {
         "You won! Press Esc to skip the celebration."
     } else if table.game.is_won() {
@@ -964,6 +976,7 @@ async fn main() {
     let reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
     let mut victory = Victory::default();
     let mut deal_motion = DealMotion::default();
+    let mut deal_pointer = DealPointer::default();
     deal_motion.begin(reduced_motion);
     let mut keys = false;
     let history = History::for_user();
@@ -986,8 +999,16 @@ async fn main() {
         )));
         let (mx, my) = mouse_position();
         let mouse = vec2(mx, my) / scale - off;
+        let raw_press = is_mouse_button_pressed(MouseButton::Left);
+        let (left_pressed, left_down, left_released) = deal_pointer.filter_left(
+            deal_motion.active(),
+            raw_press,
+            is_mouse_button_down(MouseButton::Left),
+            is_mouse_button_released(MouseButton::Left),
+        );
         let interrupted = !get_keys_pressed().is_empty()
-            || [MouseButton::Left, MouseButton::Middle, MouseButton::Right]
+            || raw_press
+            || [MouseButton::Middle, MouseButton::Right]
                 .into_iter()
                 .any(|button| is_mouse_button_pressed(button) || is_mouse_button_released(button))
             || mouse_wheel() != (0., 0.);
@@ -1115,13 +1136,13 @@ async fn main() {
             next_frame().await;
             continue;
         }
-        if get_last_key_pressed().is_some() || is_mouse_button_pressed(MouseButton::Left) {
+        if get_last_key_pressed().is_some() || left_pressed {
             checkpoint_status = None;
         }
-        let catalog_key = is_key_pressed(KeyCode::F10)
-            || (is_mouse_button_pressed(MouseButton::Left) && catalog::BUTTON.contains(mouse));
+        let catalog_key =
+            is_key_pressed(KeyCode::F10) || (left_pressed && catalog::BUTTON.contains(mouse));
         if let Some(picker) = &mut catalog {
-            match picker.input(mouse) {
+            match picker.input(mouse, left_pressed) {
                 CatalogAction::Close => {
                     catalog = None;
                     next_auto = get_time() + 0.22;
@@ -1191,8 +1212,7 @@ async fn main() {
             next_frame().await;
             continue;
         }
-        let mode_key = is_key_pressed(KeyCode::F9)
-            || (is_mouse_button_pressed(MouseButton::Left) && MODE_RECT.contains(mouse));
+        let mode_key = is_key_pressed(KeyCode::F9) || (left_pressed && MODE_RECT.contains(mouse));
         if recent.is_none() && !is_key_pressed(KeyCode::Escape) && mode_key {
             confirm = None;
             down = None;
@@ -1326,7 +1346,7 @@ async fn main() {
                     deal_motion.begin(reduced_motion);
                 }
                 free_down = None;
-            } else if is_mouse_button_pressed(MouseButton::Left) {
+            } else if left_pressed {
                 keys = false;
                 if let Some((action, _, _, _)) = BTNS.iter().find(|(a, _, x, w)| {
                     !matches!(a, Action::Auto | Action::Finish)
@@ -1357,7 +1377,7 @@ async fn main() {
                     keys = true;
                     free_down = None;
                     free.activate(free.focus);
-                } else if is_mouse_button_released(MouseButton::Left) {
+                } else if left_released {
                     if let Some((source, origin)) = free_down.take() {
                         if let Some(target) = free_hit(free, mouse) {
                             if source.0 != target.0 && origin.distance(mouse) > 7. {
@@ -1414,7 +1434,7 @@ async fn main() {
                     deal_motion.begin(reduced_motion);
                 }
                 spider_down = None;
-            } else if is_mouse_button_pressed(MouseButton::Left) {
+            } else if left_pressed {
                 keys = false;
                 if let Some((action, _, _, _)) = BTNS.iter().find(|(a, _, x, w)| {
                     !matches!(a, Action::Auto | Action::Finish)
@@ -1445,7 +1465,7 @@ async fn main() {
                     keys = true;
                     spider_down = None;
                     spider.activate(spider.focus);
-                } else if is_mouse_button_released(MouseButton::Left) {
+                } else if left_released {
                     if let Some((source, origin)) = spider_down.take() {
                         if let Some(target) = spider_hit(spider, mouse) {
                             if source.0 != target.0 && origin.distance(mouse) > 7. {
@@ -1530,7 +1550,7 @@ async fn main() {
             down = None;
             keys = true;
         }
-        if !keyboard_handled && is_mouse_button_pressed(MouseButton::Left) {
+        if !keyboard_handled && left_pressed {
             keys = false;
             if let Some(index) = (0..3).find(|&index| appearance_rect(index).contains(mouse)) {
                 cycle_appearance(&mut look, index);
@@ -1552,10 +1572,7 @@ async fn main() {
                 down = hit(&table, mouse).map(|s| (s, mouse));
             }
         }
-        if !keyboard_handled
-            && board_enabled(confirm, celebration_active)
-            && is_mouse_button_released(MouseButton::Left)
-        {
+        if !keyboard_handled && board_enabled(confirm, celebration_active) && left_released {
             if let Some((s, origin)) = down.take() {
                 if let Some(end) = hit(&table, mouse) {
                     if origin.distance(mouse) > 7. && !s.same_pile(end) {
@@ -1576,8 +1593,8 @@ async fn main() {
         let now = get_time();
         if keyboard_handled
             || get_last_key_pressed().is_some()
-            || is_mouse_button_down(MouseButton::Left)
-            || is_mouse_button_released(MouseButton::Left)
+            || left_down
+            || left_released
             || !board_enabled(confirm, celebration_active)
         {
             next_auto = now + 0.22;

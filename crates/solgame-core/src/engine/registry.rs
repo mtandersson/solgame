@@ -5,16 +5,16 @@ use std::sync::{Arc, LazyLock};
 
 use super::{
     forty_thieves::{
-        amber_lock, copper_gate, crosscurrent, crown_relay, dawn_chorus, forty_thieves,
-        glass_arcade, harbor_lights, high_meadow, kingfisher, kings_ferry, lantern_walk,
-        mirror_hall, moon_ladder, north_wind, painted_steps, pocket_parade, rainfall,
+        amber_lock, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
+        forty_thieves, glass_arcade, harbor_lights, high_meadow, kingfisher, kings_ferry,
+        lantern_walk, mirror_hall, moon_ladder, north_wind, painted_steps, pocket_parade, rainfall,
         redwood_trail, river_junction, silk_road, silver_spire, slate_quarry, snow_bridge,
         spiral_court, stone_orchard, sunrise_ridge, switchback, three_keys, tidal_ring, AMBER_LOCK,
-        COPPER_GATE, CROSSCURRENT, CROWN_RELAY, DAWN_CHORUS, FORTY_THIEVES, GLASS_ARCADE,
-        HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER, KINGS_FERRY, LANTERN_WALK, MIRROR_HALL,
-        MOON_LADDER, NORTH_WIND, PAINTED_STEPS, POCKET_PARADE, RAINFALL, REDWOOD_TRAIL,
-        RIVER_JUNCTION, SILK_ROAD, SILVER_SPIRE, SLATE_QUARRY, SNOW_BRIDGE, SPIRAL_COURT,
-        STONE_ORCHARD, SUNRISE_RIDGE, SWITCHBACK, THREE_KEYS, TIDAL_RING,
+        AUTUMN_LOOP, COPPER_GATE, CROSSCURRENT, CROWN_RELAY, DAWN_CHORUS, FORTY_THIEVES,
+        GLASS_ARCADE, HARBOR_LIGHTS, HIGH_MEADOW, KINGFISHER, KINGS_FERRY, LANTERN_WALK,
+        MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS, POCKET_PARADE, RAINFALL,
+        REDWOOD_TRAIL, RIVER_JUNCTION, SILK_ROAD, SILVER_SPIRE, SLATE_QUARRY, SNOW_BRIDGE,
+        SPIRAL_COURT, STONE_ORCHARD, SUNRISE_RIDGE, SWITCHBACK, THREE_KEYS, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -111,7 +111,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 48] = [
+const DEFINITIONS: [Definition; 49] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -578,6 +578,30 @@ const DEFINITIONS: [Definition; 48] = [
             },
             difficulty: Difficulty::Hard,
             tags: &["two decks", "alternating", "kings", "one pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: AUTUMN_LOOP,
+        factory: autumn_loop,
+        metadata: Metadata {
+            name: "Autumn Loop",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down (King on Ace allowed) by alternating colour. Move single cards.",
+                layout: "2 holding cells. Deal across ten columns (3, 4, 5, 4, 3, 3, 4, 5, 4, 3 cards). Expose up to 2 per column.",
+                stock: "Deal 14 stock cards in rows of ten, left to right. Fill gaps before dealing.",
+                tip: "Keep a cell available to fill a gap. The last row lands on four columns.",
+                objective: "Build four suited foundations from Ace up to King.",
+                moves: &[
+                    "Build down (King on Ace allowed) by alternating colour.",
+                    "Move single cards. Any card can lead into a space.",
+                    "Park a column card in each free cell.",
+                    "Build foundations by suit from Ace up to King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "by alternating colour", "single card", "deal rows"],
             navigation: Navigation::Piles,
         },
     },
@@ -1356,6 +1380,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "autumn-loop",
                 "dawn-chorus",
                 "river-junction",
                 "slate-quarry",
@@ -1433,6 +1458,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            autumn_loop(),
             dawn_chorus(),
             river_junction(),
             slate_quarry(),

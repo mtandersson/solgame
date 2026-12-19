@@ -913,3 +913,27 @@ pub fn dawn_chorus() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const AUTUMN_LOOP: &str = "autumn-loop";
+pub fn autumn_loop() -> Arc<GameSpec> {
+    build_table(
+        AUTUMN_LOOP,
+        "Autumn Loop",
+        TableRules {
+            build: Link {
+                rank: RankStep::DescendingWrap,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            cells: 2,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [3, 4, 5, 4, 3, 3, 4, 5, 4, 3],
+            visible: 2,
+            supply: Supply::Rows {
+                fill_gaps_first: true,
+            },
+            reverse: false,
+        },
+    )
+}

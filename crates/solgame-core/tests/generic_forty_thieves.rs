@@ -619,3 +619,16 @@ fn dawn_chorus_opening_and_replay() {
         |a, b| a.rank.value() == b.rank.value() + 1 && a.suit.is_red() == b.suit.is_red(),
     );
 }
+
+#[test]
+fn autumn_loop_opening_and_replay() {
+    check_cells("autumn-loop", 2);
+    check_table(
+        "autumn-loop",
+        [3, 4, 5, 4, 3, 3, 4, 5, 4, 3],
+        2,
+        10,
+        0,
+        |a, b| a.rank.value() % 13 + 1 == b.rank.value() && a.suit.is_red() != b.suit.is_red(),
+    );
+}

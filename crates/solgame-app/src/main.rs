@@ -11,6 +11,7 @@ mod table;
 mod table_theme;
 mod variant;
 mod victory;
+mod viewport;
 
 use appearance::Appearance;
 use appearance_panel::Panel;
@@ -31,6 +32,7 @@ use spider_table::{SpiderTable, Spot as SpiderSpot};
 use table::{Spot, Table};
 use variant::Variant as CatalogVariant;
 use victory::Victory;
+use viewport::Viewport;
 
 const W: f32 = 1000.;
 const H: f32 = 685.;
@@ -233,9 +235,8 @@ fn shortcut_button(rect: Rect, label: &str, size: f32, mouse: Vec2) {
 fn mode_button() {
     // All variants share the same top strip and logical viewport.
     let (x, y) = mouse_position();
-    let scale = (screen_width() / W).min(screen_height() / H).max(0.01);
-    let offset = (vec2(screen_width(), screen_height()) / scale - vec2(W, H)) / 2.;
-    let mouse = vec2(x, y) / scale - offset;
+    let viewport = Viewport::new(vec2(screen_width(), screen_height()), vec2(W, H));
+    let mouse = viewport.pointer(vec2(x, y));
     shortcut_button(MODE_RECT, "Change game (F9)", 16., mouse);
     shortcut_button(catalog::BUTTON, "Games (F10)", 16., mouse);
     shortcut_button(HISTORY_RECT, "History (F5)", 16., mouse);
@@ -754,9 +755,8 @@ fn render(
 fn render_pyramid(active: &PyramidTable, keys: bool, confirm: Option<Action>, look: Appearance) {
     shell(look, "Pyramid");
     let (x, y) = mouse_position();
-    let scale = (screen_width() / W).min(screen_height() / H).max(0.01);
-    let offset = (vec2(screen_width(), screen_height()) / scale - vec2(W, H)) / 2.;
-    let mouse = vec2(x, y) / scale - offset;
+    let viewport = Viewport::new(vec2(screen_width(), screen_height()), vec2(W, H));
+    let mouse = viewport.pointer(vec2(x, y));
     shortcut_button(catalog::BUTTON, "Games (F10)", 16., mouse);
     shortcut_button(HISTORY_RECT, "History (F5)", 16., mouse);
     shortcut_button(HELP_RECT, "Shortcuts (F1)", 16., mouse);
@@ -1322,14 +1322,10 @@ async fn main() {
     let mut next_auto = 0.;
     let mut down: Option<(Spot, Vec2)> = None;
     loop {
-        let scale = (screen_width() / W).min(screen_height() / H).max(0.01);
-        let full = vec2(screen_width() / scale, screen_height() / scale);
-        let off = (full - vec2(W, H)) / 2.;
-        set_camera(&Camera2D::from_display_rect(Rect::new(
-            -off.x, -off.y, full.x, full.y,
-        )));
+        let viewport = Viewport::new(vec2(screen_width(), screen_height()), vec2(W, H));
+        set_camera(&viewport.camera());
         let (mx, my) = mouse_position();
-        let mouse = vec2(mx, my) / scale - off;
+        let mouse = viewport.pointer(vec2(mx, my));
         let raw_press = is_mouse_button_pressed(MouseButton::Left);
         let (left_pressed, left_down, left_released) = deal_pointer.filter_left(
             deal_motion.active(),

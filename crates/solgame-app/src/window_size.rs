@@ -38,24 +38,33 @@ fn work_area() -> Option<(i32, i32)> {
         if atom == x11rb::NONE {
             return None;
         }
-        let reply = conn.get_property(false, root, atom, AtomEnum::CARDINAL, offset, count)
-            .ok()?.reply().ok()?;
+        let reply = conn
+            .get_property(false, root, atom, AtomEnum::CARDINAL, offset, count)
+            .ok()?
+            .reply()
+            .ok()?;
         let data: Vec<_> = reply.value32()?.collect();
         (data.len() == count as usize).then_some(data)
     };
 
     // RandR 1.5 can split one root desktop into multiple physical monitors.
     // Prefer the primary, otherwise use the monitor containing the pointer.
-    let monitors = randr::get_monitors(&conn, root, true).ok().and_then(|r| r.reply().ok());
+    let monitors = randr::get_monitors(&conn, root, true)
+        .ok()
+        .and_then(|r| r.reply().ok());
     let monitor = monitors.as_ref().and_then(|r| {
-        r.monitors.iter().find(|m| m.primary).or_else(|| {
-            let pointer = conn.query_pointer(root).ok()?.reply().ok()?;
-            r.monitors.iter().find(|m| {
-                let dx = i32::from(pointer.root_x) - i32::from(m.x);
-                let dy = i32::from(pointer.root_y) - i32::from(m.y);
-                (0..i32::from(m.width)).contains(&dx) && (0..i32::from(m.height)).contains(&dy)
+        r.monitors
+            .iter()
+            .find(|m| m.primary)
+            .or_else(|| {
+                let pointer = conn.query_pointer(root).ok()?.reply().ok()?;
+                r.monitors.iter().find(|m| {
+                    let dx = i32::from(pointer.root_x) - i32::from(m.x);
+                    let dy = i32::from(pointer.root_y) - i32::from(m.y);
+                    (0..i32::from(m.width)).contains(&dx) && (0..i32::from(m.height)).contains(&dy)
+                })
             })
-        }).or_else(|| r.monitors.first())
+            .or_else(|| r.monitors.first())
     });
     let bounds = match monitor {
         Some(m) => (
@@ -75,7 +84,9 @@ fn work_area() -> Option<(i32, i32)> {
     };
     // EWMH work areas are per virtual desktop, not per monitor.
     let desktop = read(b"_NET_CURRENT_DESKTOP", 0, 1).map_or(0, |d| d[0]);
-    let area = desktop.checked_mul(4).and_then(|offset| read(b"_NET_WORKAREA", offset, 4));
+    let area = desktop
+        .checked_mul(4)
+        .and_then(|offset| read(b"_NET_WORKAREA", offset, 4));
     Some(intersect(bounds, area.as_deref()))
 }
 

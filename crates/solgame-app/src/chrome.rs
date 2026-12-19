@@ -20,19 +20,21 @@ const ICON: u32 = 0x2a5ea8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tool {
+    // Slot order is the declaration order. Buttons every game shows come first,
+    // then those only some games offer, so a game never has a gap in its toolbar.
     Games,
-    Change,
-    New,
-    Replay,
-    Undo,
-    Finish,
-    Auto,
-    Draw,
-    History,
-    Look,
     Save,
     Resume,
     Help,
+    Look,
+    New,
+    Replay,
+    Undo,
+    History,
+    Change,
+    Finish,
+    Auto,
+    Draw,
 }
 
 impl Tool {
@@ -225,6 +227,24 @@ mod tests {
         Tool::Resume,
         Tool::Help,
     ];
+
+    #[test]
+    fn each_game_toolbar_is_contiguous() {
+        use Tool::*;
+        let sets: [&[Tool]; 4] = [
+            &[Games, Save, Resume, Help, Look, New, Replay, Undo],
+            &[Games, Save, Resume, Help, Look, New, Replay, Undo, History],
+            &[
+                Games, Save, Resume, Help, Look, New, Replay, Undo, History, Change,
+            ],
+            &ALL,
+        ];
+        for set in sets {
+            let mut slots: Vec<usize> = set.iter().map(|t| t.index()).collect();
+            slots.sort_unstable();
+            assert_eq!(slots, (0..set.len()).collect::<Vec<_>>());
+        }
+    }
 
     #[test]
     fn slots_fit_the_header_and_never_overlap() {

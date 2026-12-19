@@ -109,6 +109,11 @@ not offer **Finish**. **Baker’s Game** shares the FreeCell controls and
 spare-space limits, but tableau cards and moved groups build down in one suit.
 It keeps its own saves and records. A random deal is not guaranteed to be solvable.
 
+**Eight Off** has eight single-card cells, with the first four filled at the
+start. Move one card at a time, build down in the same suit, and use only
+Kings to refill empty columns. Select it from **F10**; the keyboard and mouse
+reach all eight cells.
+
 F9 cycles Klondike → FreeCell → one-suit Spider. Repeat F9 to confirm,
 or press Escape to keep the current deal. In Spider, click the stock or
 focus it and press Enter to deal a row. Spider has no statistics or autoplay yet.

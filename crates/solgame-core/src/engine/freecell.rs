@@ -8,6 +8,7 @@ use crate::{freecell::Profile, Rank, Suit};
 
 pub const FREECELL: &str = "freecell";
 pub const BAKERS: &str = "bakers";
+pub const EIGHT_OFF: &str = "eight-off";
 
 pub fn freecell() -> Arc<GameSpec> {
     build(Profile::Classic, FREECELL, "FreeCell")
@@ -17,9 +18,13 @@ pub fn bakers() -> Arc<GameSpec> {
     build(Profile::Bakers, BAKERS, "Baker’s Game")
 }
 
+pub fn eight_off() -> Arc<GameSpec> {
+    build(Profile::EightOff, EIGHT_OFF, "Eight Off")
+}
+
 fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
     let mut zones = Vec::new();
-    for i in 0..4u8 {
+    for i in 0..profile.cell_count() as u8 {
         zones.push(
             ZoneSpec::new(
                 format!("cell{}", i + 1),
@@ -36,7 +41,7 @@ fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
                 format!("foundation{}", i + 1),
                 ZoneRole::Foundation,
                 Layout::Pile,
-                (4 + i as u8, 0),
+                (profile.cell_count() as u8 + i as u8, 0),
             )
             .fixed_suit(suit),
         );
@@ -66,7 +71,7 @@ fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
         max_run,
         run: build_down,
         onto: build_down,
-        empty: EmptyAccepts::Any,
+        empty: profile.vacancy(),
     };
     let to_foundation = |from| MoveRule {
         from,
@@ -84,12 +89,26 @@ fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
         decks: 1,
         run_suits: None,
         zones,
-        deal: vec![DealStep::RoundRobin {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        }],
+        deal: if profile == Profile::EightOff {
+            vec![
+                DealStep::Heights {
+                    role: ZoneRole::Tableau,
+                    heights: vec![Profile::EIGHT_OFF_HEIGHT as u8; 8],
+                    face_up_tail: Profile::EIGHT_OFF_HEIGHT as u8,
+                },
+                DealStep::RoundRobin {
+                    role: ZoneRole::Cell,
+                    face_up: true,
+                },
+            ]
+        } else {
+            vec![DealStep::RoundRobin {
+                role: ZoneRole::Tableau,
+                face_up: true,
+            }]
+        },
         rules: vec![
-            to_tableau(ZoneRole::Tableau, MaxRun::FreeCells),
+            to_tableau(ZoneRole::Tableau, profile.max_tableau_run()),
             to_tableau(ZoneRole::Cell, MaxRun::One),
             MoveRule {
                 from: ZoneRole::Tableau,

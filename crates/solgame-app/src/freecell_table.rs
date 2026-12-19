@@ -33,11 +33,13 @@ impl FreeTable {
     }
 
     pub fn with_profile(seed: u64, profile: RulesProfile) -> Self {
+        let game = Game::with_profile(seed, profile);
+        let focus = Spot(Zone::Column(0), game.columns()[0].len().saturating_sub(1));
         Self {
-            game: Game::with_profile(seed, profile),
+            game,
             timeline: Timeline::new(Self::history_profile(profile), seed),
             autoplay_due: None,
-            focus: Spot(Zone::Column(0), 6),
+            focus,
             selected: None,
             message: "Ready to play.",
         }
@@ -47,6 +49,7 @@ impl FreeTable {
         match profile {
             RulesProfile::Classic => HistoryProfile::FreeCell,
             RulesProfile::Bakers => HistoryProfile::Bakers,
+            RulesProfile::EightOff => HistoryProfile::EightOff,
         }
     }
 
@@ -80,9 +83,17 @@ impl FreeTable {
         Ok(table)
     }
 
+    pub const fn layout(&self) -> BoardLayout {
+        match self.game.profile() {
+            RulesProfile::Classic | RulesProfile::Bakers => BoardLayout::FREECELL,
+            RulesProfile::EightOff => BoardLayout::EIGHT_OFF,
+        }
+    }
+
     pub fn step(&mut self, step: isize) {
         self.stop_autoplay();
-        let zones: Vec<_> = BoardLayout::FREECELL
+        let zones: Vec<_> = self
+            .layout()
             .top_zones()
             .iter()
             .copied()
@@ -133,7 +144,7 @@ impl FreeTable {
                 .get(col)?
                 .len()
                 .checked_sub(index)
-                .filter(|&n| n > 0),
+                .filter(|&n| n > 0 && (self.game.profile().can_move_runs() || n == 1)),
             Zone::Cell(i) => self.game.cells().get(i)?.map(|_| 1),
             _ => None,
         }

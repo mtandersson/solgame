@@ -3,7 +3,7 @@
 //! capacity formula), same boards and undo. Cell-to-cell moves are the one
 //! deliberate difference and are excluded from candidates.
 use solgame_core::engine::{
-    freecell::{bakers, freecell, BAKERS},
+    freecell::{bakers, eight_off, freecell, BAKERS, EIGHT_OFF},
     Action, Game as _, Outcome, RuleGame, ZoneId, ZoneRole,
 };
 use solgame_core::freecell::{Game, Move, Pile, Profile};
@@ -33,11 +33,11 @@ fn candidates(legacy: &Game) -> Vec<Move> {
             sources.push((Pile::Column(c), count));
         }
     }
-    for c in 0..4 {
+    for c in 0..legacy.cells().len() {
         sources.push((Pile::Cell(c), 1));
     }
     let mut dests: Vec<_> = (0..8).map(Pile::Column).collect();
-    dests.extend((0..4).map(Pile::Cell));
+    dests.extend((0..legacy.cells().len()).map(Pile::Cell));
     dests.extend(Suit::ALL.map(Pile::Foundation));
     let mut out = vec![];
     for &(from, count) in &sources {
@@ -254,7 +254,7 @@ impl From<&Game> for BakerPosition {
             .columns()
             .each_ref()
             .map(|cards| cards.iter().copied().map(index).collect());
-        let mut cells = g.cells().map(|card| card.map(index));
+        let mut cells: [Option<u8>; 4] = std::array::from_fn(|i| g.cells()[i].map(index));
         columns.sort();
         cells.sort();
         Self {
@@ -419,4 +419,103 @@ fn quick_and_safe_foundation_advice_match_legacy() {
         }
     }
     assert!(seen_safe > 0 && seen_quick > 0);
+}
+
+#[test]
+fn eight_off_pins_filled_cells_and_single_card_king_vacancies_through_replay_and_undo() {
+    use std::collections::HashSet;
+    let seed = 810;
+    let mut generic = RuleGame::new(eight_off(), seed).unwrap();
+    let mut native = Game::with_profile(seed, Profile::EightOff);
+    assert_eq!(generic.spec().id.as_str(), EIGHT_OFF);
+    assert_eq!(native.cells().len(), 8);
+    assert!(native.cells()[..4].iter().all(Option::is_some));
+    assert!(native.cells()[4..].iter().all(Option::is_none));
+    let initial = (native.clone(), generic.clone());
+    let mut fixture = include_str!("fixtures/eight-off-seed-810.instances")
+        .lines()
+        .map(|line| {
+            line.split_whitespace()
+                .map(|word| word.parse::<usize>().unwrap())
+                .collect::<Vec<_>>()
+        });
+    let tab = generic.spec().zones_of(ZoneRole::Tableau);
+    for id in tab {
+        let pile = generic.zone(id);
+        assert!(pile.iter().all(|card| card.face_up));
+        assert_eq!(pile.len(), 6);
+        assert!(pile
+            .iter()
+            .map(|card| card.instance.0)
+            .eq(fixture.next().unwrap()));
+    }
+    let cells = generic.spec().zones_of(ZoneRole::Cell);
+    assert_eq!(cells.len(), 8);
+    assert!(cells[..4].iter().all(|&id| generic.zone(id).len() == 1));
+    assert!(cells[4..].iter().all(|&id| generic.zone(id).is_empty()));
+    assert!(cells
+        .iter()
+        .flat_map(|&id| generic.zone(id))
+        .map(|card| card.instance.0)
+        .eq(fixture.next().unwrap()));
+    assert!(fixture.next().is_none());
+    assert_same_board(&generic, &native);
+
+    let mv = |from, to| Move { from, to, count: 1 };
+    let pair = Move {
+        from: Pile::Column(4),
+        to: Pile::Column(2),
+        count: 2,
+    };
+    // Q♥–J♥ would fit onto K♥ if supermoves were allowed, despite four spare cells.
+    assert_eq!(native.sequence_capacity(2), Some(1));
+    assert!(!native.can_apply(pair));
+    assert!(!generic.can_apply(to_action(&generic, pair)));
+    assert!(!generic.can_lift(zone(&generic, pair.from), 2));
+    // FreeCell's existing generic/native distinction around pointless cell-to-cell
+    // moves is kept out of this comparison, as for the other FreeCell profiles.
+    let moves = [
+        mv(Pile::Column(7), Pile::Column(3)), // 4♣ onto 5♣
+        mv(Pile::Column(7), Pile::Foundation(Suit::Hearts)), // expose and take A♥
+        mv(Pile::Column(7), Pile::Cell(4)),
+        mv(Pile::Column(7), Pile::Cell(5)),
+        mv(Pile::Column(7), Pile::Cell(6)),
+        mv(Pile::Column(7), Pile::Cell(7)),
+        mv(Pile::Column(2), Pile::Column(7)), // a King fills the new vacancy
+    ];
+    for action in moves {
+        for candidate in candidates(&native) {
+            assert_eq!(
+                native.can_apply(candidate),
+                generic.can_apply(to_action(&generic, candidate))
+            );
+        }
+        if native.columns()[7].is_empty() {
+            for source in [Pile::Column(0), Pile::Cell(4)] {
+                let non_king = mv(source, Pile::Column(7));
+                assert!(!native.can_apply(non_king));
+                assert!(!generic.can_apply(to_action(&generic, non_king)));
+            }
+        }
+        generic.apply(to_action(&generic, action)).unwrap();
+        native.apply(action).unwrap();
+        assert_same_board(&generic, &native);
+        let view = generic.view();
+        let unique: HashSet<_> = view
+            .zones
+            .iter()
+            .flat_map(|zone| zone.cards)
+            .map(|card| card.instance)
+            .collect();
+        assert_eq!(unique.len(), 52);
+    }
+    assert_eq!(
+        native.columns()[7].last().unwrap().rank,
+        solgame_core::Rank::King
+    );
+    while native.undo() {
+        assert!(generic.undo());
+        assert_same_board(&generic, &native);
+    }
+    assert_eq!((native, generic), initial);
 }

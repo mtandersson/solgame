@@ -786,16 +786,17 @@ mod tests {
             catalog.row_under_pointer(hit),
             Some((VISIBLE_ROWS - 1, last))
         );
+        let baker = VARIANTS.iter().position(|v| *v == Variant::Bakers).unwrap();
         catalog.query = "Baker's".into();
         catalog.rebuild();
-        assert_eq!(catalog.matches, [last]);
+        assert_eq!(catalog.matches, [baker]);
         assert_eq!(catalog.first_visible, 0);
         assert!(catalog.row_under_pointer(hit).is_none());
         assert!(!catalog.scroll(hit, 1.));
         let top = row(0);
         assert_eq!(
             catalog.row_under_pointer(vec2(top.x + 5., top.y + 5.)),
-            Some((0, last))
+            Some((0, baker))
         );
     }
 
@@ -845,6 +846,7 @@ mod tests {
             "no stock or waste",
             "same suit",
             "spare columns",
+            "The first four cells",
         ]) {
             let rules = variant.metadata().rules;
             assert!(!rules.objective.is_empty());
@@ -1001,6 +1003,9 @@ mod tests {
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::Bakers));
+        catalog.step(true);
+        assert!(catalog.start().is_none());
+        assert_eq!(catalog.start(), Some(Variant::EightOff));
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::DrawOne));
@@ -1951,6 +1956,176 @@ mod tests {
             assert!(!free_command(active, Action::New, &mut confirm));
             assert!(free_command(active, Action::New, &mut confirm));
             assert_eq!(active.game, Game::with_profile(2, RulesProfile::Bakers));
+            Ok(())
+        })();
+        result.and(std::fs::remove_dir_all(dir))
+    }
+    #[test]
+    fn eight_off_routes_all_eight_cells_and_preserves_checkpoint_and_replay() -> io::Result<()> {
+        use crate::{
+            free_held, free_hit, freecell_cell_rank, launch_deal, replace_catalog_deal, DealMotion,
+            FreeSpot, PreparedCheckpoint, Table, Zone,
+        };
+        use solgame_app::{
+            history::{Attempt, Deal},
+            resume::{Profile, Store},
+        };
+        use solgame_core::freecell::{Game, Profile as RulesProfile};
+
+        let mut picker = Catalog::new(Variant::FreeCell);
+        picker.recent_only = false;
+        picker.favorites_only = false;
+        picker.query = "eight off".into();
+        picker.rebuild();
+        assert_eq!(picker.matches.len(), 1);
+        assert!(picker.preview_input(true, false));
+        assert_eq!(picker.preview, Some(Variant::EightOff));
+        assert_eq!(
+            NativeVariant::from_game_id(solgame_core::engine::freecell::EIGHT_OFF),
+            Some(NativeVariant::EightOff)
+        );
+        picker.preview_input(false, true);
+        assert!(picker.start().is_none());
+        let chosen = picker.start().unwrap();
+
+        let mut table = Table::new(809);
+        let mut free = None;
+        let mut spider = None;
+        let mut pyramid = None;
+        let mut golf = None;
+        replace_catalog_deal(
+            &mut table,
+            &mut free,
+            &mut spider,
+            &mut pyramid,
+            &mut golf,
+            chosen,
+        );
+        let active = free.as_mut().unwrap();
+        assert_eq!(active.game, Game::with_profile(810, RulesProfile::EightOff));
+        assert_eq!(active.focus, FreeSpot(Zone::Column(0), 5));
+        let layout = active.layout();
+        let top = layout.top_zones();
+        assert_eq!(top.len(), 12);
+        for (x, width) in [(0., 1000.), (-250., 1500.)] {
+            solgame_app::board::set_visible_span(x, width);
+            for (i, &zone) in top.iter().enumerate() {
+                let r = layout.slot(zone).unwrap();
+                assert!(r.x >= x && r.right() <= x + width);
+                assert!(r.bottom() < layout.row);
+                assert_eq!(free_hit(active, r.center()), Some(FreeSpot(zone, 0)));
+                assert!(top[i + 1..]
+                    .iter()
+                    .all(|&other| !r.overlaps(&layout.slot(other).unwrap())));
+            }
+        }
+        solgame_app::board::set_visible_span(0., 1000.);
+        let focus = active.focus;
+        let mut seen = Vec::new();
+        for _ in 0..20 {
+            seen.push(active.focus.0);
+            active.step(1);
+        }
+        assert_eq!(active.focus, focus);
+        assert!(top.iter().all(|zone| seen.contains(zone)));
+
+        let mut motion = DealMotion::default();
+        motion.begin(false);
+        assert_eq!(DealMotion::rank(&[6; 8], 7, 5), 47);
+        for i in 0..8 {
+            assert_eq!(
+                freecell_cell_rank(&active.game, 48, i),
+                (i < 4).then_some(48 + i)
+            );
+            assert_eq!(
+                free_held(active, FreeSpot(Zone::Cell(i), 0), Vec2::ZERO).is_some(),
+                i < 4
+            );
+        }
+        assert!(motion.active() && !motion.landed(51, 52));
+        let spot = |column, index| FreeSpot(Zone::Column(column), index);
+        assert!(free_held(active, spot(4, 4), Vec2::ZERO).is_none());
+        active.activate(spot(4, 4));
+        assert!(active.selected.is_none());
+
+        // An actual extra cell (slot 8) accepts a normal card and survives round-trip.
+        active.activate(spot(0, 5));
+        active.activate(FreeSpot(Zone::Cell(7), 0));
+        assert!(free_held(active, FreeSpot(Zone::Cell(7), 0), Vec2::ZERO).is_some());
+        let board = active.game.clone();
+        let checkpoint = active.checkpoint()?;
+        assert_eq!(checkpoint.profile, Profile::EightOff);
+        assert_eq!(checkpoint.actions.len(), 1);
+        let dir =
+            std::env::temp_dir().join(format!("solgame-eight-off-route-{:?}", checkpoint.attempt));
+        let store = Store::new(dir.join("checkpoint"));
+        let history = Ok(History::new(dir.join("history")));
+        let result = (|| {
+            store.save(&checkpoint)?;
+            launch_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                Profile::FreeCell,
+                810,
+            );
+            assert_eq!(free.as_ref().unwrap().game, Game::new(810));
+            PreparedCheckpoint::load(&store, &history, false)
+                .unwrap()
+                .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+            let restored = free.as_mut().unwrap();
+            assert_eq!(restored.game, board);
+            assert_eq!(restored.checkpoint()?.attempt, checkpoint.attempt);
+            restored.undo();
+            assert_eq!(
+                restored.game,
+                Game::with_profile(810, RulesProfile::EightOff)
+            );
+
+            let history_ref = history.as_ref().unwrap();
+            let seeded_record = Attempt::resume_unwon(
+                checkpoint.attempt,
+                Deal {
+                    variant: NativeVariant::EightOff,
+                    shuffle_version: checkpoint.shuffle_version,
+                    seed: checkpoint.seed,
+                },
+                5000,
+            )
+            .won(82);
+            assert!(history_ref.record(seeded_record)?);
+            assert_eq!(
+                history_ref
+                    .summary()?
+                    .for_variant(NativeVariant::EightOff)
+                    .wins,
+                1
+            );
+            assert_eq!(
+                history_ref
+                    .summary()?
+                    .for_variant(NativeVariant::FreeCell)
+                    .wins,
+                0
+            );
+            let wins = history_ref.recent()?;
+            let mut replay = crate::history_replay::Selection::default();
+            assert!(replay.request(&wins).is_none());
+            let (profile, seed) = replay.request(&wins).unwrap();
+            launch_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                profile,
+                seed,
+            );
+            let active = free.as_ref().unwrap();
+            assert_eq!(active.game, Game::with_profile(810, RulesProfile::EightOff));
+            assert_ne!(active.checkpoint()?.attempt, checkpoint.attempt);
             Ok(())
         })();
         result.and(std::fs::remove_dir_all(dir))

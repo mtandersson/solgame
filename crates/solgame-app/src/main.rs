@@ -132,10 +132,12 @@ fn free_held(table: &FreeTable, spot: FreeSpot, press: Vec2) -> Option<held::Hel
     match spot.0 {
         Zone::Column(c) => {
             let cards = table.game.columns().get(c)?.get(spot.1..)?;
-            if !table.game.is_ordered_run(cards) {
+            if !table.game.is_ordered_run(cards)
+                || (!table.game.profile().can_move_runs() && cards.len() != 1)
+            {
                 return None;
             }
-            let rects = FREE_LAYOUT.column(&table.game, c);
+            let rects = table.layout().column(&table.game, c);
             let lifted: Vec<_> = cards
                 .iter()
                 .zip(&rects[spot.1..])
@@ -145,7 +147,7 @@ fn free_held(table: &FreeTable, spot: FreeSpot, press: Vec2) -> Option<held::Hel
         }
         Zone::Cell(i) => {
             let card = (*table.game.cells().get(i)?)?;
-            let rect = FREE_LAYOUT.slot(spot.0)?;
+            let rect = table.layout().slot(spot.0)?;
             held::Held::lift(held::Source::Cell(i), press, &[(card, rect)])
         }
         _ => None,
@@ -406,7 +408,7 @@ fn paint_dealt(
 fn dealt_card(
     motion: DealMotion,
     origin: Rect,
-    lens: &[usize],
+    (lens, total): (&[usize], usize),
     (column, index): (usize, usize),
     card: solgame_core::Card,
     face_up: bool,
@@ -415,7 +417,6 @@ fn dealt_card(
     look: Appearance,
     track: bool,
 ) {
-    let total: usize = lens.iter().sum();
     if paint_dealt(
         motion,
         origin,
@@ -465,7 +466,6 @@ fn tableau_card(
     }
 }
 
-const FREE_LAYOUT: solgame_app::board::BoardLayout = solgame_app::board::BoardLayout::FREECELL;
 const MODE_RECT: Rect = chrome::Tool::Change.rect();
 const HISTORY_RECT: Rect = chrome::Tool::History.rect();
 const HELP_RECT: Rect = chrome::Tool::Help.rect();
@@ -525,13 +525,14 @@ fn shortcut(pressed: bool, filtered_click: bool, mouse: Vec2, rect: Rect) -> boo
     pressed || (filtered_click && rect.contains(mouse))
 }
 fn free_hit(table: &FreeTable, point: Vec2) -> Option<FreeSpot> {
-    FREE_LAYOUT
+    let layout = table.layout();
+    layout
         .top_zones()
         .iter()
-        .find(|&&zone| FREE_LAYOUT.slot(zone).is_some_and(|r| r.contains(point)))
+        .find(|&&zone| layout.slot(zone).is_some_and(|r| r.contains(point)))
         .map(|&zone| FreeSpot(zone, 0))
         .or_else(|| {
-            FREE_LAYOUT
+            layout
                 .hit_tableau(&table.game, point)
                 .map(|(col, idx)| FreeSpot(Zone::Column(col), idx))
         })
@@ -543,6 +544,21 @@ fn free_outline(table: &FreeTable, spot: FreeSpot, rect: Rect, keys: bool) {
         frame(rect, rgb(0xa6e7dc));
     }
 }
+fn freecell_cell_rank(
+    game: &solgame_core::freecell::Game,
+    tableau_count: usize,
+    cell: usize,
+) -> Option<usize> {
+    game.cells().get(cell)?.as_ref()?;
+    Some(
+        tableau_count
+            + game.cells()[..cell]
+                .iter()
+                .filter(|cell| cell.is_some())
+                .count(),
+    )
+}
+
 fn render_free(
     table: &FreeTable,
     keys: bool,
@@ -566,15 +582,38 @@ fn render_free(
         false,
         None,
     );
-    for &zone in FREE_LAYOUT.top_zones() {
-        let r = FREE_LAYOUT.slot(zone).expect("FreeCell zone");
+    let layout = table.layout();
+    let lens: Vec<usize> = table.game.columns().iter().map(Vec::len).collect();
+    let tableau_count: usize = lens.iter().sum();
+    let cell_count = table
+        .game
+        .cells()
+        .iter()
+        .filter(|cell| cell.is_some())
+        .count();
+    let total = tableau_count + cell_count;
+    let view = viewport::visible();
+    let deck = Rect::new(view.x + (view.w - CW) / 2., TOP, CW, CH);
+    for &zone in layout.top_zones() {
+        let r = layout.slot(zone).expect("FreeCell zone");
         let value = match zone {
             Zone::Cell(i) => table.game.cells()[i],
             Zone::Foundation(suit) => table.game.foundation(suit).last().copied(),
             _ => None,
         };
         let lifted = matches!(zone, Zone::Cell(i) if held::hides(held::Source::Cell(i)));
-        if let Some(card) = value.filter(|_| !lifted) {
+        let value = value.filter(|_| !lifted);
+        if let Zone::Cell(i) = zone {
+            if let Some(card) = value {
+                let rank =
+                    freecell_cell_rank(&table.game, tableau_count, i).expect("occupied cell");
+                if !paint_dealt(motion, deck, (rank, total), r, card, true) {
+                    empty(r, None);
+                    continue;
+                }
+            }
+        }
+        if let Some(card) = value {
             board_face(r, card, look.face);
         } else {
             empty(r, None);
@@ -584,32 +623,19 @@ fn render_free(
         }
         free_outline(table, FreeSpot(zone, 0), r, keys);
     }
-    words(
-        "FREE CELLS",
-        FREE_LAYOUT.card_rect(0, 0.).x,
-        263.,
-        17.,
-        rgb(0xc3d4c2),
-    );
-    words(
-        "FOUNDATIONS",
-        FREE_LAYOUT
-            .slot(Zone::Foundation(Suit::Clubs))
-            .expect("FreeCell foundation")
-            .x,
-        263.,
-        17.,
-        rgb(0xc3d4c2),
-    );
-    let lens: Vec<usize> = table.game.columns().iter().map(Vec::len).collect();
-    let view = viewport::visible();
-    let deck = Rect::new(view.x + (view.w - CW) / 2., TOP, CW, CH);
+    for (zone, title) in [
+        (Zone::Cell(0), "FREE CELLS"),
+        (Zone::Foundation(Suit::Clubs), "FOUNDATIONS"),
+    ] {
+        let rect = layout.slot(zone).expect("FreeCell header zone");
+        words(title, rect.x, rect.bottom() + 23., 17., rgb(0xc3d4c2));
+    }
     for (col, cards) in table.game.columns().iter().enumerate() {
         let zone = Zone::Column(col);
-        let rects = FREE_LAYOUT.column(&table.game, col);
+        let rects = layout.column(&table.game, col);
         if cards.is_empty() {
-            let rect = FREE_LAYOUT.slot(zone).expect("FreeCell column");
-            empty(rect, None);
+            let rect = layout.slot(zone).expect("FreeCell column");
+            empty(rect, table.game.profile().king_vacancy().then_some("K"));
             free_outline(table, FreeSpot(zone, 0), rect, keys);
         }
         for (i, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
@@ -619,7 +645,7 @@ fn render_free(
             dealt_card(
                 motion,
                 deck,
-                &lens,
+                (&lens, total),
                 (col, i),
                 card,
                 true,
@@ -801,7 +827,7 @@ fn render_spider(
                 dealt_card(
                     motion,
                     deck,
-                    &lens,
+                    (&lens, lens.iter().sum()),
                     (col, i),
                     face,
                     card.face_up,
@@ -988,7 +1014,7 @@ fn render(
                 dealt_card(
                     motion,
                     slot(Spot::Stock),
-                    &lens,
+                    (&lens, lens.iter().sum()),
                     (c, i),
                     v.card,
                     v.face_up,
@@ -1896,6 +1922,12 @@ fn launch_deal(
         CheckpointProfile::GolfNonWrapping => *golf = Some(GolfTable::new(seed)),
         CheckpointProfile::PyramidSinglePass => *pyramid = Some(PyramidTable::new(seed)),
         CheckpointProfile::FreeCell => *free = Some(FreeTable::new(seed)),
+        CheckpointProfile::EightOff => {
+            *free = Some(FreeTable::with_profile(
+                seed,
+                solgame_core::freecell::Profile::EightOff,
+            ))
+        }
         CheckpointProfile::Bakers => {
             *free = Some(FreeTable::with_profile(
                 seed,

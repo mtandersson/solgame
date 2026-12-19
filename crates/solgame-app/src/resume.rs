@@ -34,6 +34,7 @@ pub enum Profile {
     Russian,
     FreeCell,
     Bakers,
+    EightOff,
     SpiderOne,
     SpiderTwo,
     SpiderFour,
@@ -66,6 +67,7 @@ impl Profile {
             Self::Yukon => 11,
             Self::Russian => 12,
             Self::Bakers => 13,
+            Self::EightOff => 14,
         }
     }
 
@@ -85,6 +87,7 @@ impl Profile {
             11 => Ok(Self::Yukon),
             12 => Ok(Self::Russian),
             13 => Ok(Self::Bakers),
+            14 => Ok(Self::EightOff),
             _ => Err(invalid("Unsupported resume profile")),
         }
     }
@@ -97,7 +100,7 @@ impl Profile {
             | Self::Easthaven
             | Self::Yukon
             | Self::Russian => Game::SHUFFLE_VERSION,
-            Self::FreeCell | Self::Bakers => freecell::Game::SHUFFLE_VERSION,
+            Self::FreeCell | Self::Bakers | Self::EightOff => freecell::Game::SHUFFLE_VERSION,
             Self::SpiderOne | Self::SpiderTwo => spider::Game::SHUFFLE_VERSION,
             Self::SpiderFour => solgame_core::engine::spider::SPIDER_4SUIT_SHUFFLE_REVISION,
             Self::PyramidSinglePass => pyramid::Game::SHUFFLE_VERSION,
@@ -138,6 +141,7 @@ pub struct Checkpoint {
 pub enum HistoryProfile {
     FreeCell,
     Bakers,
+    EightOff,
     SpiderOne,
     SpiderTwo,
     SpiderFour,
@@ -150,6 +154,7 @@ impl From<HistoryProfile> for Profile {
         match profile {
             HistoryProfile::FreeCell => Self::FreeCell,
             HistoryProfile::Bakers => Self::Bakers,
+            HistoryProfile::EightOff => Self::EightOff,
             HistoryProfile::SpiderOne => Self::SpiderOne,
             HistoryProfile::SpiderTwo => Self::SpiderTwo,
             HistoryProfile::SpiderFour => Self::SpiderFour,
@@ -173,6 +178,7 @@ impl Timeline {
         let variant = match profile {
             HistoryProfile::FreeCell => Variant::FreeCell,
             HistoryProfile::Bakers => Variant::Bakers,
+            HistoryProfile::EightOff => Variant::EightOff,
             HistoryProfile::SpiderOne => Variant::SpiderOne,
             HistoryProfile::SpiderTwo => Variant::SpiderTwo,
             HistoryProfile::SpiderFour => Variant::SpiderFour,
@@ -314,6 +320,10 @@ impl Checkpoint {
                 self.seed,
                 freecell::Profile::Bakers,
             )),
+            Profile::EightOff => Resumed::FreeCell(freecell::Game::with_profile(
+                self.seed,
+                freecell::Profile::EightOff,
+            )),
             Profile::SpiderOne => Resumed::Spider(SpiderGame::new(self.seed)),
             Profile::SpiderTwo => {
                 Resumed::Spider(SpiderGame::with_profile(self.seed, SpiderProfile::TwoSuit))
@@ -427,7 +437,8 @@ fn encode_action(action: Action) -> io::Result<[u8; 4]> {
     fn freecell_pile(pile: freecell::Pile) -> io::Result<u8> {
         match pile {
             freecell::Pile::Column(n) => bounded(n, 8),
-            freecell::Pile::Cell(n) => Ok(8 + bounded(n, 4)?),
+            freecell::Pile::Cell(n @ 0..=3) => Ok(8 + bounded(n, 4)?),
+            freecell::Pile::Cell(n) => Ok(16 + bounded(n - 4, 4)?),
             freecell::Pile::Foundation(suit) => Ok(12 + suit_code(suit)),
         }
     }
@@ -476,11 +487,14 @@ fn encode_action(action: Action) -> io::Result<[u8; 4]> {
 }
 
 fn decode_action(profile: Profile, record: [u8; 4]) -> io::Result<Action> {
-    fn freecell_pile(code: u8) -> io::Result<freecell::Pile> {
+    fn freecell_pile(code: u8, profile: Profile) -> io::Result<freecell::Pile> {
         Ok(match code {
             0..=7 => freecell::Pile::Column(usize::from(code)),
             8..=11 => freecell::Pile::Cell(usize::from(code - 8)),
             12..=15 => freecell::Pile::Foundation(Suit::ALL[usize::from(code - 12)]),
+            16..=19 if profile == Profile::EightOff => {
+                freecell::Pile::Cell(usize::from(code - 16) + 4)
+            }
             _ => return Err(invalid("Invalid resume FreeCell pile")),
         })
     }
@@ -526,11 +540,13 @@ fn decode_action(profile: Profile, record: [u8; 4]) -> io::Result<Action> {
             };
             Action::Klondike(Move::Transfer { from, to })
         }
-        (Profile::FreeCell | Profile::Bakers, _) if op == 1 => Action::FreeCell(freecell::Move {
-            from: freecell_pile(src)?,
-            to: freecell_pile(dst)?,
-            count: index.into(),
-        }),
+        (Profile::FreeCell | Profile::Bakers | Profile::EightOff, _) if op == 1 => {
+            Action::FreeCell(freecell::Move {
+                from: freecell_pile(src, profile)?,
+                to: freecell_pile(dst, profile)?,
+                count: index.into(),
+            })
+        }
         (Profile::SpiderOne | Profile::SpiderTwo | Profile::SpiderFour, _) if op == 1 => {
             Action::Spider(spider::Action::Move {
                 from: src.into(),
@@ -639,7 +655,7 @@ impl Store {
         if klondike_game_id(checkpoint.profile).is_some() {
             return legacy_klondike_to_generic(&checkpoint).map(|s| Some(Saved::Generic(s)));
         }
-        Ok(Some(Saved::Legacy(checkpoint, resumed)))
+        Ok(Some(Saved::Legacy(checkpoint, Box::new(resumed))))
     }
 
     /// Cooperating writers serialize with an exclusive sibling lock. A stale
@@ -656,7 +672,11 @@ impl Store {
         // Refuse anything the registry cannot replay, as the legacy writer does.
         save.replay()
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-        let label: String = save.attempt.iter().map(|b| format!("{b:02x}")).collect();
+        use std::fmt::Write as _;
+        let mut label = String::with_capacity(save.attempt.len() * 2);
+        for b in &save.attempt {
+            write!(&mut label, "{b:02x}").expect("writing to a String cannot fail");
+        }
         self.write_atomic(&bytes, &label)
     }
 
@@ -700,7 +720,7 @@ impl Store {
 /// What a checkpoint file holds.
 #[derive(Debug)]
 pub enum Saved {
-    Legacy(Checkpoint, Resumed),
+    Legacy(Checkpoint, Box<Resumed>),
     Generic(SaveGame),
 }
 
@@ -1022,6 +1042,36 @@ mod tests {
         assert_eq!(game.profile(), freecell::Profile::Bakers);
         checkpoint.profile = Profile::FreeCell;
         assert!(checkpoint.replay().is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn eight_off_extra_cell_codes_leave_existing_freecell_codes_unchanged() -> io::Result<()> {
+        let mv = Action::FreeCell(freecell::Move {
+            from: freecell::Pile::Column(0),
+            to: freecell::Pile::Cell(7),
+            count: 1,
+        });
+        let mut checkpoint = Checkpoint::new(Profile::EightOff, 810);
+        checkpoint.actions = vec![mv];
+        let bytes = checkpoint.encode()?;
+        assert_eq!(bytes[MAGIC.len() + checkpoint.attempt.key().len()], 14);
+        assert_eq!(encode_action(mv)?, [1, 0, 1, 19]);
+        assert_eq!(
+            decode_action(Profile::EightOff, [1, 0, 1, 12])?,
+            Action::FreeCell(freecell::Move {
+                from: freecell::Pile::Column(0),
+                to: freecell::Pile::Foundation(Suit::Clubs),
+                count: 1,
+            })
+        );
+        let (decoded, Resumed::FreeCell(game)) = Checkpoint::decode(&bytes)? else {
+            panic!("Eight Off resumes through FreeCell");
+        };
+        assert_eq!(decoded, checkpoint);
+        assert_eq!(game.profile(), freecell::Profile::EightOff);
+        assert!(decode_action(Profile::FreeCell, [1, 0, 1, 19]).is_err());
+        assert!(decode_action(Profile::Bakers, [1, 0, 1, 19]).is_err());
         Ok(())
     }
 

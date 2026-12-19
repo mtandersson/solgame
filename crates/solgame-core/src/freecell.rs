@@ -1,6 +1,6 @@
 //! FreeCell rules. Moves are atomic, and foundations never return cards.
 use crate::{
-    engine::{ColourRule, Link, RankStep, SuitRule},
+    engine::{ColourRule, EmptyAccepts, Link, MaxRun, RankStep, SuitRule},
     Card, DealRng, Rank, Suit,
 };
 
@@ -8,19 +8,53 @@ use crate::{
 pub enum Profile {
     Classic,
     Bakers,
+    EightOff,
 }
 
 impl Profile {
+    pub(crate) const EIGHT_OFF_HEIGHT: usize = 6;
+
+    pub const fn cell_count(self) -> usize {
+        match self {
+            Self::EightOff => 8,
+            _ => 4,
+        }
+    }
+
+    pub const fn can_move_runs(self) -> bool {
+        !matches!(self, Self::EightOff)
+    }
+
+    pub(crate) const fn max_tableau_run(self) -> MaxRun {
+        if self.can_move_runs() {
+            MaxRun::FreeCells
+        } else {
+            MaxRun::One
+        }
+    }
+
+    pub const fn king_vacancy(self) -> bool {
+        matches!(self, Self::EightOff)
+    }
+
+    pub(crate) const fn vacancy(self) -> EmptyAccepts {
+        if self.king_vacancy() {
+            EmptyAccepts::Rank(Rank::King)
+        } else {
+            EmptyAccepts::Any
+        }
+    }
+
     pub(crate) const fn tableau_link(self) -> Link {
         Link {
             rank: RankStep::Descending,
             colour: match self {
                 Self::Classic => ColourRule::Alternating,
-                Self::Bakers => ColourRule::Any,
+                Self::Bakers | Self::EightOff => ColourRule::Any,
             },
             suit: match self {
                 Self::Classic => SuitRule::Any,
-                Self::Bakers => SuitRule::Same,
+                Self::Bakers | Self::EightOff => SuitRule::Same,
             },
         }
     }
@@ -46,7 +80,7 @@ pub struct IllegalMove;
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 struct Board {
     columns: [Vec<Card>; 8],
-    cells: [Option<Card>; 4],
+    cells: [Option<Card>; 8],
     foundations: [Vec<Card>; 4],
 }
 
@@ -75,8 +109,17 @@ impl Game {
             deck.swap(i, rng.below((i + 1) as u64));
         }
         let mut board = Board::default();
-        for (i, card) in deck.into_iter().rev().enumerate() {
+        let tableau_len = if profile == Profile::EightOff {
+            Profile::EIGHT_OFF_HEIGHT * board.columns.len()
+        } else {
+            deck.len()
+        };
+        let mut dealt = deck.into_iter().rev();
+        for (i, card) in dealt.by_ref().take(tableau_len).enumerate() {
             board.columns[i % 8].push(card);
+        }
+        for (slot, card) in board.cells.iter_mut().zip(dealt) {
+            *slot = Some(card);
         }
         Self {
             seed,
@@ -103,8 +146,8 @@ impl Game {
     pub fn columns(&self) -> &[Vec<Card>; 8] {
         &self.board.columns
     }
-    pub fn cells(&self) -> &[Option<Card>; 4] {
-        &self.board.cells
+    pub fn cells(&self) -> &[Option<Card>] {
+        &self.board.cells[..self.profile.cell_count()]
     }
     pub fn foundation(&self, suit: Suit) -> &[Card] {
         &self.board.foundations[suit as usize]
@@ -117,6 +160,9 @@ impl Game {
     /// An empty target cannot be used as temporary storage.
     pub fn sequence_capacity(&self, target_column: usize) -> Option<usize> {
         self.columns().get(target_column)?;
+        if !self.profile.can_move_runs() {
+            return Some(1);
+        }
         let empty_cells = self.cells().iter().filter(|cell| cell.is_none()).count();
         let spare_columns = self
             .columns()
@@ -151,9 +197,10 @@ impl Game {
             Pile::Column(column) => self.columns().get(column).is_some_and(|dest| {
                 mv.count <= self.sequence_capacity(column).expect("known column")
                     && self.is_ordered_run(cards)
-                    && dest
-                        .last()
-                        .is_none_or(|&top| self.profile.tableau_link().holds(bottom, top))
+                    && dest.last().map_or_else(
+                        || !self.profile.king_vacancy() || bottom.rank == Rank::King,
+                        |&top| self.profile.tableau_link().holds(bottom, top),
+                    )
             }),
             Pile::Cell(cell) => {
                 mv.count == 1 && self.cells().get(cell).is_some_and(Option::is_none)
@@ -192,9 +239,9 @@ impl Game {
                 let Pile::Foundation(suit) = mv.to else {
                     return false;
                 };
-                // In Baker's, only the previous rank of this suit can use the card as
+                // With suited building, only the previous rank of this suit can use the card as
                 // a tableau parent, and a legal foundation move proves it is home.
-                if self.profile == Profile::Bakers {
+                if self.profile != Profile::Classic {
                     return true;
                 }
                 let needed = self.foundation(suit).len();
@@ -328,7 +375,7 @@ mod tests {
         for index in 2..8 {
             game.board.columns[index].push(card(Spades, King));
         }
-        game.board.cells = [Some(card(Hearts, King)); 4];
+        game.board.cells[..4].fill(Some(card(Hearts, King)));
         game.board.cells[0] = None;
         assert_eq!(game.sequence_capacity(1), Some(2));
         assert_eq!(game.sequence_capacity(2), Some(4));

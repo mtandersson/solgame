@@ -39,7 +39,7 @@ impl Variant {
                 ("Q", "Move the selected or focused card to a foundation"),
                 ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
             ],
-            Some(Profile::FreeCell | Profile::Bakers) => &[
+            Some(Profile::FreeCell | Profile::Bakers | Profile::EightOff) => &[
                 ("Q", "Move the selected or focused card to a foundation"),
                 ("F7", "Toggle safe autoplay; other input stops it"),
             ],

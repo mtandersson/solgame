@@ -29,9 +29,8 @@ impl SpiderTable {
             message: "Move descending runs. Fill every column before dealing a stock row.",
         }
     }
-    pub fn attempt_state(&self) -> Option<(AttemptId, Option<Win>)> {
-        (self.game.profile() == SpiderProfile::OneSuit)
-            .then(|| self.timeline.attempt_state(self.game.is_won()))
+    pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {
+        self.timeline.attempt_state(self.game.is_won())
     }
 
     pub fn observe_win(&mut self) -> Option<Win> {
@@ -189,7 +188,10 @@ mod tests {
         let before = table.game.clone();
         table.activate(Spot(Zone::Stock, 0));
         assert_eq!(table.game.stock_len(), 40);
-        assert!(table.attempt_state().is_none());
+        assert_eq!(
+            table.attempt_state().1.unwrap().deal.variant,
+            solgame_app::history::Variant::SpiderTwo
+        );
         assert!(table.observe_win().is_none());
         assert_eq!(table.checkpoint().unwrap().profile, Profile::SpiderTwo);
         let checkpoint = SpiderTable::new(42).checkpoint().unwrap();

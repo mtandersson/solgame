@@ -104,6 +104,7 @@ pub struct Checkpoint {
 pub enum HistoryProfile {
     FreeCell,
     SpiderOne,
+    SpiderTwo,
     PyramidSinglePass,
     GolfNonWrapping,
 }
@@ -113,25 +114,16 @@ impl From<HistoryProfile> for Profile {
         match profile {
             HistoryProfile::FreeCell => Self::FreeCell,
             HistoryProfile::SpiderOne => Self::SpiderOne,
+            HistoryProfile::SpiderTwo => Self::SpiderTwo,
             HistoryProfile::PyramidSinglePass => Self::PyramidSinglePass,
             HistoryProfile::GolfNonWrapping => Self::GolfNonWrapping,
         }
     }
 }
 
-enum TimelineAttempt {
-    Recorded(Attempt),
-    CheckpointOnly {
-        id: AttemptId,
-        seed: u64,
-        started: std::time::Instant,
-        elapsed_ms: u64,
-    },
-}
-
-/// Bounded applied-action timeline, with native history for eligible profiles only.
+/// Bounded applied-action timeline with native first-win accounting.
 pub struct Timeline {
-    attempt: TimelineAttempt,
+    attempt: Attempt,
     profile: Profile,
     observed_win: bool,
     actions: Vec<Action>,
@@ -143,6 +135,7 @@ impl Timeline {
         let variant = match profile {
             HistoryProfile::FreeCell => Variant::FreeCell,
             HistoryProfile::SpiderOne => Variant::SpiderOne,
+            HistoryProfile::SpiderTwo => Variant::SpiderTwo,
             HistoryProfile::PyramidSinglePass => Variant::PyramidSinglePass,
             HistoryProfile::GolfNonWrapping => Variant::GolfNonWrapping,
         };
@@ -155,7 +148,7 @@ impl Timeline {
 
     pub fn new(profile: HistoryProfile, seed: u64) -> Self {
         Self {
-            attempt: TimelineAttempt::Recorded(Attempt::start(Self::deal(profile, seed))),
+            attempt: Attempt::start(Self::deal(profile, seed)),
             profile: profile.into(),
             observed_win: false,
             actions: Vec::new(),
@@ -168,11 +161,7 @@ impl Timeline {
             return Err(invalid("Checkpoint is not for this history profile"));
         }
         Ok(Self {
-            attempt: TimelineAttempt::Recorded(Attempt::resume_unwon(
-                c.attempt,
-                Self::deal(profile, c.seed),
-                c.elapsed_ms,
-            )),
+            attempt: Attempt::resume_unwon(c.attempt, Self::deal(profile, c.seed), c.elapsed_ms),
             profile: c.profile,
             observed_win: false,
             depth: c.actions.len(),
@@ -180,63 +169,34 @@ impl Timeline {
         })
     }
 
-    pub fn new_spider(profile: spider::Profile, seed: u64) -> Self {
+    fn spider_history_profile(profile: spider::Profile) -> HistoryProfile {
         match profile {
-            spider::Profile::OneSuit => Self::new(HistoryProfile::SpiderOne, seed),
-            spider::Profile::TwoSuit => {
-                Self::from_two_suit_checkpoint(Checkpoint::new(Profile::SpiderTwo, seed))
-            }
+            spider::Profile::OneSuit => HistoryProfile::SpiderOne,
+            spider::Profile::TwoSuit => HistoryProfile::SpiderTwo,
         }
     }
 
-    fn from_two_suit_checkpoint(c: Checkpoint) -> Self {
-        Self {
-            attempt: TimelineAttempt::CheckpointOnly {
-                id: c.attempt,
-                seed: c.seed,
-                started: std::time::Instant::now(),
-                elapsed_ms: c.elapsed_ms,
-            },
-            profile: Profile::SpiderTwo,
-            observed_win: false,
-            depth: c.actions.len(),
-            actions: c.actions,
-        }
+    pub fn new_spider(profile: spider::Profile, seed: u64) -> Self {
+        Self::new(Self::spider_history_profile(profile), seed)
     }
 
     pub fn from_spider_checkpoint(profile: spider::Profile, c: Checkpoint) -> io::Result<Self> {
-        if Profile::from_spider(profile) != c.profile {
-            return Err(invalid("Checkpoint is not for this Spider profile"));
-        }
-        match profile {
-            spider::Profile::OneSuit => Self::from_checkpoint(HistoryProfile::SpiderOne, c),
-            spider::Profile::TwoSuit => Ok(Self::from_two_suit_checkpoint(c)),
-        }
+        Self::from_checkpoint(Self::spider_history_profile(profile), c)
     }
 
     /// The attempt's identity, plus its record when it is an unfinished deal
     /// with at least one move on the board (a candidate for abandonment).
     pub fn attempt_state(&self, won: bool) -> (AttemptId, Option<Win>) {
-        match &self.attempt {
-            TimelineAttempt::Recorded(attempt) => {
-                let open = !won && !attempt.has_won() && self.depth > 0;
-                (
-                    attempt.id(),
-                    open.then(|| attempt.progress(self.depth as u64)),
-                )
-            }
-            TimelineAttempt::CheckpointOnly { id, .. } => (*id, None),
-        }
+        let open = !won && !self.attempt.has_won() && self.depth > 0;
+        (
+            self.attempt.id(),
+            open.then(|| self.attempt.progress(self.depth as u64)),
+        )
     }
 
     pub fn observe_win(&mut self, won: bool) -> Option<Win> {
         let was_won = std::mem::replace(&mut self.observed_win, won);
-        match &mut self.attempt {
-            TimelineAttempt::Recorded(attempt) if won && !was_won => {
-                Some(attempt.won(self.depth as u64))
-            }
-            _ => None,
-        }
+        (won && !was_won).then(|| self.attempt.won(self.depth as u64))
     }
 
     pub fn applied(&mut self, action: Action) {
@@ -252,7 +212,7 @@ impl Timeline {
     }
 
     pub fn checkpoint(&self, won: bool) -> io::Result<Checkpoint> {
-        if won || matches!(&self.attempt, TimelineAttempt::Recorded(a) if a.has_won()) {
+        if won || self.attempt.has_won() {
             return Err(io::Error::other("Only unfinished attempts can be saved"));
         }
         if self.depth != self.actions.len() {
@@ -260,27 +220,12 @@ impl Timeline {
                 "This deal exceeds the checkpoint move limit",
             ));
         }
-        let (attempt, seed, elapsed_ms) = match &self.attempt {
-            TimelineAttempt::Recorded(a) => (a.id(), a.deal().seed, a.elapsed_ms()),
-            TimelineAttempt::CheckpointOnly {
-                id,
-                seed,
-                started,
-                elapsed_ms,
-            } => (
-                *id,
-                *seed,
-                elapsed_ms.saturating_add(
-                    u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-                ),
-            ),
-        };
         Ok(Checkpoint {
-            attempt,
+            attempt: self.attempt.id(),
             profile: self.profile,
-            seed,
+            seed: self.attempt.deal().seed,
             shuffle_version: self.profile.shuffle_version(),
-            elapsed_ms,
+            elapsed_ms: self.attempt.elapsed_ms(),
             actions: self.actions.clone(),
         })
     }
@@ -787,9 +732,6 @@ mod tests {
             assert_eq!(game.stock_len(), 40);
 
             if mode == spider::Profile::TwoSuit {
-                let mut timeline = Timeline::from_spider_checkpoint(mode, decoded)?;
-                assert_eq!(timeline.observe_win(true), None);
-                assert_eq!(timeline.attempt_state(false), (c.attempt, None));
                 assert!(Timeline::from_spider_checkpoint(spider::Profile::OneSuit, c).is_err());
                 let mut wrong_version = bytes;
                 wrong_version[MAGIC.len() + KEY_LEN + 1] = 2;
@@ -805,12 +747,14 @@ mod tests {
         for (profile, variant) in [
             (Profile::FreeCell, Variant::FreeCell),
             (Profile::SpiderOne, Variant::SpiderOne),
+            (Profile::SpiderTwo, Variant::SpiderTwo),
         ] {
             let mut checkpoint = checkpoint(profile, Vec::new());
             checkpoint.elapsed_ms = 31_000;
             let history_profile = match profile {
                 Profile::FreeCell => HistoryProfile::FreeCell,
                 Profile::SpiderOne => HistoryProfile::SpiderOne,
+                Profile::SpiderTwo => HistoryProfile::SpiderTwo,
                 _ => unreachable!(),
             };
             let mut timeline = Timeline::from_checkpoint(history_profile, checkpoint.clone())?;

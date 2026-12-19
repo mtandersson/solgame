@@ -21,4 +21,6 @@ checkpoint uses profile tag 3 for One Suit and 6 for Two Suit, with
 shuffle version 1 for both. The existing four-byte Spider actions are
 unchanged: deal a row or move a suffix by source, index, and destination.
 Loading replays legal actions with the tagged deck, rebuilding undo and
-the exact cards. Two Suit is not recorded in native outcome history yet.
+the exact cards. Local outcome history distinguishes the two profiles
+with IDs `spider-1` and `spider-2`. Replaying an outcome starts a new
+attempt with the original profile and seed.

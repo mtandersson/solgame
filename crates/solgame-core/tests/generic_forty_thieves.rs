@@ -1,0 +1,132 @@
+use std::collections::{BTreeSet, HashMap};
+
+use solgame_core::engine::{
+    forty_thieves::{forty_thieves, FORTY_THIEVES},
+    registry,
+    save::SaveGame,
+    Action, Game as _, IllegalMove, RuleGame, ZoneRole,
+};
+
+fn assert_full_deck(game: &RuleGame) {
+    let mut ids = BTreeSet::new();
+    let mut faces = HashMap::new();
+    for zone in game.view().zones {
+        for card in zone.cards {
+            assert!(ids.insert(card.instance.0));
+            *faces.entry(card.card).or_insert(0) += 1;
+        }
+    }
+    assert_eq!(ids, (0..104).collect());
+    assert_eq!(faces.len(), 52);
+    assert!(faces.values().all(|&count| count == 2));
+}
+
+#[test]
+fn forty_thieves_exact_deal_and_one_pass_replay_preserve_duplicate_instances() {
+    let mut game = RuleGame::new(forty_thieves(), 33).unwrap();
+    let initial = game.clone();
+    let entry = registry::lookup_str(FORTY_THIEVES).unwrap();
+    assert_eq!(entry.start(33).unwrap(), initial);
+    let columns = game.spec().zones_of(ZoneRole::Tableau);
+    let foundations = game.spec().zones_of(ZoneRole::Foundation);
+    let stock = game.spec().first_of(ZoneRole::Stock).unwrap();
+    let waste = game.spec().first_of(ZoneRole::Waste).unwrap();
+    assert_eq!(columns.len(), 10);
+    assert_eq!(foundations.len(), 8);
+    assert!(foundations.iter().all(|&zone| game.zone(zone).is_empty()));
+    assert!(game.zone(waste).is_empty());
+    let fixture: Vec<Vec<usize>> = include_str!("fixtures/forty-thieves-seed-33.instances")
+        .lines()
+        .map(|line| {
+            line.split_whitespace()
+                .map(|n| n.parse().unwrap())
+                .collect()
+        })
+        .collect();
+    for (&col, ids) in columns.iter().zip(&fixture) {
+        assert_eq!(game.zone(col).len(), 4);
+        assert!(game.zone(col).iter().all(|card| card.face_up));
+        assert_eq!(
+            game.zone(col)
+                .iter()
+                .map(|card| card.instance.0)
+                .collect::<Vec<_>>(),
+            *ids
+        );
+    }
+    assert_eq!(game.zone(stock).len(), 64);
+    assert!(game.zone(stock).iter().all(|card| !card.face_up));
+    assert_eq!(
+        game.zone(stock)
+            .iter()
+            .rev()
+            .map(|card| card.instance.0)
+            .collect::<Vec<_>>(),
+        fixture[10]
+    );
+    assert_full_deck(&game);
+
+    let mv = |from, to| Action::Move { from, to, count: 1 };
+    let a = *game.zone(columns[0]).last().unwrap();
+    let b = *game.zone(columns[6]).last().unwrap();
+    assert_eq!(a.card, b.card);
+    assert_ne!(a.instance, b.instance);
+    let mut actions = vec![
+        mv(columns[0], foundations[0]),
+        mv(columns[6], foundations[7]),
+        mv(columns[2], columns[7]),
+    ];
+    assert!(!game.can_apply(mv(columns[5], columns[8]))); // Descending, wrong suit.
+    assert!(!game.can_apply(mv(columns[3], foundations[0]))); // Not an ace.
+    for &action in &actions {
+        game.apply(action).unwrap();
+        assert_full_deck(&game);
+    }
+    assert_eq!(game.zone(foundations[0]), &[a]);
+    assert_eq!(game.zone(foundations[7]), &[b]);
+    assert!(!game.can_apply(mv(foundations[0], columns[6])));
+    assert!(!game.can_lift(columns[7], 2)); // A fitted pair still moves one at a time.
+    let mut played_waste = 0;
+    for (offset, &id) in fixture[10].iter().enumerate() {
+        game.apply(Action::Draw).unwrap();
+        actions.push(Action::Draw);
+        let last = game.zone(waste).last().unwrap();
+        assert_eq!(last.instance.0, id);
+        assert!(last.face_up);
+        assert_eq!(game.zone(waste).len(), offset + 1 - played_waste);
+        assert_eq!(game.zone(stock).len(), 63 - offset);
+        if id == 13 {
+            let third_ace = *last;
+            assert!(!game.can_lift(waste, 2));
+            assert!(!game.can_apply(mv(waste, foundations[0])));
+            let action = mv(waste, foundations[1]);
+            game.apply(action).unwrap();
+            actions.push(action);
+            played_waste += 1;
+            assert_eq!(game.zone(foundations[1]), &[third_ace]);
+        }
+        assert_full_deck(&game);
+    }
+    assert_eq!(game.apply(Action::Draw), Err(IllegalMove::NoRedeals));
+
+    let mut save = SaveGame::new(game.deal_id());
+    save.actions = actions;
+    let decoded = SaveGame::decode(&save.encode().unwrap()).unwrap();
+    assert_eq!(decoded, save);
+    let mut resumed = decoded.replay().unwrap();
+    assert_eq!(resumed, game);
+    for _ in 0..save.actions.len() {
+        assert!(game.undo());
+        assert!(resumed.undo());
+        assert_eq!(resumed, game);
+        assert_full_deck(&game);
+    }
+    assert!(!game.undo());
+    assert_eq!(game.view(), initial.view());
+    for _ in 0..save.actions.len() {
+        assert!(game.redo());
+        assert_full_deck(&game);
+    }
+    assert!(!game.redo());
+    assert_eq!(game.view(), decoded.replay().unwrap().view());
+}

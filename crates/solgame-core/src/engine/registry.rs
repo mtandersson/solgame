@@ -4,6 +4,7 @@
 use std::sync::{Arc, LazyLock};
 
 use super::{
+    forty_thieves::{forty_thieves, FORTY_THIEVES},
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
     klondike::{
@@ -98,7 +99,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 17] = [
+const DEFINITIONS: [Definition; 18] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -497,6 +498,30 @@ const DEFINITIONS: [Definition; 17] = [
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: FORTY_THIEVES,
+        factory: forty_thieves,
+        metadata: Metadata {
+            name: "Forty Thieves",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Make room in ten columns and build eight foundations with two decks.",
+                layout: "Deal four face-up cards to each of ten columns and leave the other 64 in the stock.",
+                stock: "Turn one card onto the waste at a time; only its top card is playable and there are no redeals.",
+                tip: "Keep a column open so you can rearrange blocked cards one at a time.",
+                objective: "Move all 104 cards to the foundations.",
+                moves: &[
+                    "Each column begins with four exposed cards.",
+                    "Move one card at a time, building downward in suit. Any card fits a gap.",
+                    "Draw one card to the waste. You cannot recycle the stock.",
+                    "Start each foundation with an Ace and build upward in that suit.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["two decks", "same suit", "single card", "one pass"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -575,7 +600,7 @@ mod tests {
     }
 
     #[test]
-    fn stable_ids_and_order_match_native_catalog() {
+    fn stable_ids_and_order() {
         let ids: Vec<_> = entries().iter().map(|entry| entry.id().as_str()).collect();
         assert_eq!(
             ids,
@@ -597,6 +622,7 @@ mod tests {
                 "eight-off",
                 "seahaven-towers",
                 "spiderette",
+                "forty-thieves",
             ]
         );
         for entry in entries() {
@@ -643,6 +669,7 @@ mod tests {
             eight_off(),
             seahaven(),
             spider_with_profile(SpiderProfile::Spiderette),
+            forty_thieves(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

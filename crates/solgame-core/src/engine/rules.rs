@@ -691,6 +691,72 @@ mod tests {
     use crate::engine::spider::{spider_with_profile, SpiderProfile};
 
     #[test]
+    fn forty_thieves_needs_both_identical_kings_to_finish_all_104_cards() {
+        use crate::engine::forty_thieves::forty_thieves;
+
+        let mut game = RuleGame::new(forty_thieves(), 33).unwrap();
+        let columns = game.spec.zones_of(ZoneRole::Tableau);
+        let foundations = game.spec.zones_of(ZoneRole::Foundation);
+        let mut deck: Vec<_> = game
+            .state
+            .zones
+            .iter_mut()
+            .flat_map(|pile| pile.drain(..))
+            .collect();
+        deck.sort_unstable_by_key(|card| card.instance);
+        for card in &mut deck {
+            card.face_up = true;
+        }
+        for (i, &foundation) in foundations.iter().enumerate() {
+            let end = if [0, 4].contains(&i) { 11 } else { 13 };
+            game.state.zones[foundation.index()] = deck[i * 13..i * 13 + end].to_vec();
+        }
+        // Two packs of the same suit leave two distinct Queens and Kings in play.
+        game.state.zones[columns[0].index()] = deck[11..13].iter().rev().copied().collect();
+        game.state.zones[columns[1].index()] = deck[63..65].iter().rev().copied().collect();
+        let before = game.clone();
+        let transfer = |from, to| Action::Move { from, to, count: 1 };
+
+        game.apply(transfer(columns[0], columns[2])).unwrap(); // A Queen fits a gap.
+        game.apply(transfer(columns[2], foundations[0])).unwrap();
+        game.apply(transfer(columns[0], foundations[0])).unwrap();
+        game.apply(transfer(columns[1], foundations[4])).unwrap();
+        assert_eq!(game.outcome(), Outcome::Playing);
+        assert_eq!(
+            foundations
+                .iter()
+                .map(|&z| game.zone(z).len())
+                .sum::<usize>(),
+            103
+        );
+        assert!(!game.can_apply(transfer(columns[1], foundations[0])));
+        let events = game.apply(transfer(columns[1], foundations[4])).unwrap();
+        assert!(events.contains(&Event::Won));
+        assert_eq!(game.outcome(), Outcome::Won);
+        assert!(game.legal_actions().is_empty());
+        assert_eq!(
+            foundations
+                .iter()
+                .map(|&z| game.zone(z).len())
+                .sum::<usize>(),
+            104
+        );
+        let first = game.zone(foundations[0]).last().unwrap();
+        let second = game.zone(foundations[4]).last().unwrap();
+        assert_eq!(first.card, second.card);
+        assert_ne!(first.instance, second.instance);
+        for _ in 0..5 {
+            assert!(game.undo());
+        }
+        assert_eq!(game.view(), before.view());
+        for _ in 0..5 {
+            assert!(game.redo());
+        }
+        assert!(!game.redo());
+        assert_eq!(game.outcome(), Outcome::Won);
+    }
+
+    #[test]
     fn spiderette_partial_row_still_requires_all_columns_and_collects_under_one_action() {
         let mut game = RuleGame::new(spider_with_profile(SpiderProfile::Spiderette), 5).unwrap();
         let columns = game.spec.zones_of(ZoneRole::Tableau);

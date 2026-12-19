@@ -5,6 +5,7 @@
 //! per-game modules (`klondike`) the specs themselves.
 
 pub mod assist;
+pub mod forty_thieves;
 pub mod freecell;
 pub mod golf;
 pub mod klondike;

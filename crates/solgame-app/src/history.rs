@@ -91,6 +91,7 @@ pub enum Variant {
     Spiderette,
     FortyThieves,
     CopperGate,
+    PocketParade,
     MirrorHall,
     SnowBridge,
     HarborLights,
@@ -116,6 +117,7 @@ impl Variant {
         Some(match id {
             solgame_core::engine::forty_thieves::FORTY_THIEVES => Self::FortyThieves,
             solgame_core::engine::forty_thieves::COPPER_GATE => Self::CopperGate,
+            solgame_core::engine::forty_thieves::POCKET_PARADE => Self::PocketParade,
             solgame_core::engine::forty_thieves::MIRROR_HALL => Self::MirrorHall,
             solgame_core::engine::forty_thieves::SNOW_BRIDGE => Self::SnowBridge,
             solgame_core::engine::forty_thieves::HARBOR_LIGHTS => Self::HarborLights,
@@ -141,7 +143,7 @@ impl Variant {
         })
     }
 
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 29] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
@@ -161,6 +163,7 @@ impl Variant {
         Self::Spiderette,
         Self::FortyThieves,
         Self::CopperGate,
+        Self::PocketParade,
         Self::MirrorHall,
         Self::SnowBridge,
         Self::HarborLights,
@@ -191,6 +194,7 @@ impl Variant {
             Self::Spiderette => "Spiderette",
             Self::FortyThieves => "Forty Thieves",
             Self::CopperGate => "Copper Gate",
+            Self::PocketParade => "Pocket Parade",
             Self::MirrorHall => "Mirror Hall",
             Self::SnowBridge => "Snow Bridge",
             Self::HarborLights => "Harbor Lights",
@@ -734,6 +738,7 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::Spiderette => "spiderette",
         Variant::FortyThieves => "forty-thieves",
         Variant::CopperGate => "copper-gate",
+        Variant::PocketParade => "pocket-parade",
         Variant::MirrorHall => "mirror-hall",
         Variant::SnowBridge => "snow-bridge",
         Variant::HarborLights => "harbor-lights",
@@ -808,6 +813,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("spiderette") => Variant::Spiderette,
         Some("forty-thieves") => Variant::FortyThieves,
         Some("copper-gate") => Variant::CopperGate,
+        Some("pocket-parade") => Variant::PocketParade,
         Some("mirror-hall") => Variant::MirrorHall,
         Some("snow-bridge") => Variant::SnowBridge,
         Some("harbor-lights") => Variant::HarborLights,

@@ -16,9 +16,10 @@ fn assert_full_deck(game: &RuleGame) {
             *faces.entry(card.card).or_insert(0) += 1;
         }
     }
-    assert_eq!(ids, (0..104).collect());
+    let decks = game.spec().decks as usize;
+    assert_eq!(ids, (0..52 * decks).collect());
     assert_eq!(faces.len(), 52);
-    assert!(faces.values().all(|&count| count == 2));
+    assert!(faces.values().all(|&count| count == decks));
 }
 
 #[test]
@@ -194,6 +195,30 @@ fn silk_road_opening_and_replay() {
     assert_full_deck(&game);
 }
 
+fn check_cells(id: &str, count: usize) {
+    let mut game = registry::lookup_str(id).unwrap().start(33).unwrap();
+    let cells = game.spec().zones_of(ZoneRole::Cell);
+    assert_eq!(cells.len(), count);
+    let columns = game.spec().zones_of(ZoneRole::Tableau);
+    let mut save = SaveGame::new(game.deal_id());
+    for (i, &to) in cells.iter().enumerate() {
+        let action = Action::Move {
+            from: columns[i],
+            to,
+            count: 1,
+        };
+        game.apply(action).unwrap();
+        save.actions.push(action);
+        assert!(!game.can_apply(Action::Move {
+            from: columns[9],
+            to,
+            count: 1
+        }));
+    }
+    assert_eq!(save.replay().unwrap(), game);
+    assert_full_deck(&game);
+}
+
 fn check_table(
     id: &str,
     heights: [usize; 10],
@@ -224,7 +249,7 @@ fn check_table(
             );
         }
     }
-    let stock = 104 - heights.iter().sum::<usize>();
+    let stock = 52 * game.spec().decks as usize - heights.iter().sum::<usize>();
     let mut save = SaveGame::new(game.deal_id());
     for _ in 0..(stock.div_ceil(draw) + 1) * passes - 1 {
         game.apply(Action::Draw).unwrap();
@@ -328,5 +353,18 @@ fn mirror_hall_opening_and_replay() {
         3,
         2,
         |a, b| a.rank.value() == b.rank.value() + 1 && a.suit.is_red() != b.suit.is_red(),
+    );
+}
+
+#[test]
+fn pocket_parade_opening_and_replay() {
+    check_cells("pocket-parade", 2);
+    check_table(
+        "pocket-parade",
+        [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+        3,
+        1,
+        1,
+        |a, b| a.rank.value() + 1 == b.rank.value() && a.suit == b.suit,
     );
 }

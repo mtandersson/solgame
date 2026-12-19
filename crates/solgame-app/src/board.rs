@@ -148,6 +148,22 @@ impl BoardLayout {
         compact_hidden_first: false,
     };
 
+    pub const STOCK_WITH_CELLS: Self = Self {
+        top_zones: &[
+            Zone::Stock,
+            Zone::Waste,
+            Zone::FoundationPile(0),
+            Zone::FoundationPile(1),
+            Zone::FoundationPile(2),
+            Zone::FoundationPile(3),
+            Zone::Cell(0),
+            Zone::Cell(1),
+            Zone::Cell(2),
+            Zone::Cell(3),
+        ],
+        ..Self::SPIDER
+    };
+
     pub const FORTY_THIEVES: Self = Self {
         top_zones: &[
             Zone::Stock,

@@ -144,6 +144,23 @@ mod tests {
     }
 
     #[test]
+    fn pocket_parade_maps_every_cell_and_foundation() {
+        let game = generic("pocket-parade", 33);
+        let board = GenericBoard::new(&game, BoardLayout::STOCK_WITH_CELLS);
+        for n in 0..game.spec().zones.len() {
+            let zone = ZoneId(n as u16);
+            let area = board.slot(zone).unwrap();
+            assert_eq!(
+                board
+                    .hit(&game, vec2(area.x + area.w / 2., area.y + 2.))
+                    .unwrap()
+                    .zone,
+                zone
+            );
+        }
+    }
+
+    #[test]
     fn forty_thieves_has_twenty_independently_addressable_slots() {
         let game = generic("forty-thieves", 33);
         let board = GenericBoard::new(&game, BoardLayout::FORTY_THIEVES);

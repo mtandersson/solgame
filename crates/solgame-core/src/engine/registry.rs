@@ -6,9 +6,9 @@ use std::sync::{Arc, LazyLock};
 use super::{
     forty_thieves::{
         copper_gate, forty_thieves, harbor_lights, high_meadow, mirror_hall, moon_ladder,
-        painted_steps, silk_road, snow_bridge, switchback, tidal_ring, COPPER_GATE, FORTY_THIEVES,
-        HARBOR_LIGHTS, HIGH_MEADOW, MIRROR_HALL, MOON_LADDER, PAINTED_STEPS, SILK_ROAD,
-        SNOW_BRIDGE, SWITCHBACK, TIDAL_RING,
+        painted_steps, pocket_parade, silk_road, snow_bridge, switchback, tidal_ring, COPPER_GATE,
+        FORTY_THIEVES, HARBOR_LIGHTS, HIGH_MEADOW, MIRROR_HALL, MOON_LADDER, PAINTED_STEPS,
+        POCKET_PARADE, SILK_ROAD, SNOW_BRIDGE, SWITCHBACK, TIDAL_RING,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -105,7 +105,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 29] = [
+const DEFINITIONS: [Definition; 30] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -576,6 +576,30 @@ const DEFINITIONS: [Definition; 29] = [
         },
     },
     Definition {
+        id: POCKET_PARADE,
+        factory: pocket_parade,
+        metadata: Metadata {
+            name: "Pocket Parade",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down in suit. Move single cards.",
+                layout: "2 holding cells. Deal across ten columns (3, 3, 3, 3, 3, 3, 3, 3, 3, 3 cards). All face up.",
+                stock: "Draw 1 at a time from 22 cards. No redeals.",
+                tip: "Leave a cell open to free the next foundation card.",
+                objective: "Build four suited foundations from Ace up to King.",
+                moves: &[
+                    "Build down in suit.",
+                    "Move single cards. Any card can lead into a space.",
+                    "Park a column or waste card in a free cell. Draw 1 at a time from 22 cards. No redeals.",
+                    "Build foundations by suit from Ace up to King.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["holding cells", "in suit", "single card", "draw 1"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
         id: MIRROR_HALL,
         factory: mirror_hall,
         metadata: Metadata {
@@ -894,6 +918,7 @@ mod tests {
                 "spiderette",
                 "forty-thieves",
                 "copper-gate",
+                "pocket-parade",
                 "mirror-hall",
                 "snow-bridge",
                 "harbor-lights",
@@ -952,6 +977,7 @@ mod tests {
             spider_with_profile(SpiderProfile::Spiderette),
             forty_thieves(),
             copper_gate(),
+            pocket_parade(),
             mirror_hall(),
             snow_bridge(),
             harbor_lights(),

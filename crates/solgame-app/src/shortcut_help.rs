@@ -65,6 +65,7 @@ const GOLF_COMMON: &[(&str, &str)] = &[
         "A / F2 / F3 / F4",
         "Appearance panel / change table, faces, or backs",
     ),
+    ("F5", "Open local win history"),
     ("F9 / F10", "Open the game catalog"),
     ("F11 / F12", "Save the current deal / resume the saved deal"),
     ("Esc", "Cancel a confirmation or overlay"),
@@ -107,10 +108,7 @@ mod tests {
         for variant in crate::variant::VARIANTS {
             let common = variant.common_shortcuts();
             assert!(common.iter().any(|(key, _)| *key == "F11 / F12"));
-            assert_eq!(
-                common.iter().any(|(key, _)| *key == "F5"),
-                variant != Variant::Golf
-            );
+            assert!(common.iter().any(|(key, _)| *key == "F5"));
             assert!(common.len() + variant.specific().len() <= 14);
         }
         assert!(Variant::Pyramid

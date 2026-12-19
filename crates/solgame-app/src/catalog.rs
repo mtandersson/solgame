@@ -9,11 +9,11 @@ const ONLY: Rect = Rect::new(458., 183., 171., 33.);
 const RECENT: Rect = Rect::new(637., 183., 127., 33.);
 const MAX_QUERY: usize = 32;
 
-fn read_favorites(path: &std::path::Path) -> io::Result<[bool; 6]> {
+fn read_favorites(path: &std::path::Path) -> io::Result<[bool; 7]> {
     let invalid = || io::Error::new(io::ErrorKind::InvalidData, "Invalid catalog favorites");
     let metadata = match std::fs::symlink_metadata(path) {
         Ok(metadata) => metadata,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok([false; 6]),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok([false; 7]),
         Err(error) => return Err(error),
     };
     if !metadata.is_file() || metadata.len() > 256 {
@@ -30,7 +30,7 @@ fn read_favorites(path: &std::path::Path) -> io::Result<[bool; 6]> {
     if lines.next() != Some("solgame-favorites-v1") {
         return Err(invalid());
     }
-    let mut output = [false; 6];
+    let mut output = [false; 7];
     for line in lines {
         let index = VARIANTS
             .iter()
@@ -43,7 +43,7 @@ fn read_favorites(path: &std::path::Path) -> io::Result<[bool; 6]> {
     Ok(output)
 }
 
-fn save_favorites(path: &std::path::Path, value: [bool; 6]) -> io::Result<()> {
+fn save_favorites(path: &std::path::Path, value: [bool; 7]) -> io::Result<()> {
     // Refuse a known malformed or unreadable destination. The rename publishes
     // atomically, but does not serialize independently racing writers.
     read_favorites(path)?;
@@ -108,6 +108,15 @@ fn rules(variant: Variant) -> (&'static str, [&'static str; 4]) {
                 "Deal a stock row only if all ten columns contain a card.",
             ],
         ),
+        Variant::SpiderTwoSuit => (
+            "Clear all eight complete king-to-ace runs.",
+            [
+                "Build downward by rank. Hearts and spades can mix in a pile.",
+                "Only a descending run of one suit can move or be cleared.",
+                "An empty column accepts any rank.",
+                "Deal a stock row only if all ten columns contain a card.",
+            ],
+        ),
         Variant::Pyramid => (
             "Win by clearing all cards in the pyramid.",
             [
@@ -130,11 +139,11 @@ fn rules(variant: Variant) -> (&'static str, [&'static str; 4]) {
 }
 
 fn row(index: usize) -> Rect {
-    Rect::new(236., 226. + index as f32 * 54., 528., 50.)
+    Rect::new(236., 226. + index as f32 * 46., 528., 43.)
 }
 
 fn favorite_button(row: Rect) -> Rect {
-    Rect::new(row.x + row.w - 70., row.y + 9., 62., 32.)
+    Rect::new(row.x + row.w - 70., row.y + 5., 62., 30.)
 }
 
 pub struct Catalog {
@@ -144,7 +153,7 @@ pub struct Catalog {
     preview: Option<Variant>,
     matches: Vec<usize>,
     query: String,
-    favorites: [bool; 6],
+    favorites: [bool; 7],
     favorites_only: bool,
     recent: Vec<Variant>,
     recent_only: bool,
@@ -155,7 +164,7 @@ pub struct Catalog {
 impl Catalog {
     pub fn new(current: Variant) -> Self {
         let result =
-            user_config("favorites.conf").map_or(Ok([false; 6]), |path| read_favorites(&path));
+            user_config("favorites.conf").map_or(Ok([false; 7]), |path| read_favorites(&path));
         Self {
             current,
             selected: VARIANTS.iter().position(|v| *v == current).unwrap_or(0),
@@ -447,8 +456,8 @@ impl Catalog {
                     0x224b3f
                 }),
             );
-            words(variant.title(), r.x + 14., r.y + 21., 21., rgb(0xfff9e9));
-            words(variant.details(), r.x + 14., r.y + 42., 15., rgb(0xfff9e9));
+            words(variant.title(), r.x + 14., r.y + 18., 20., rgb(0xfff9e9));
+            words(variant.details(), r.x + 14., r.y + 36., 14., rgb(0xfff9e9));
             let star = favorite_button(r);
             plate(star, 5., rgb(0x15382f));
             centered(
@@ -458,7 +467,7 @@ impl Catalog {
                     "Star"
                 },
                 star.x + star.w / 2.,
-                star.y + 22.,
+                star.y + 20.,
                 16.,
                 rgb(0xf0cd91),
             );
@@ -562,7 +571,7 @@ pub enum CatalogAction {
 mod tests {
     use super::*;
     #[test]
-    fn all_six_variant_rows_fit_before_catalog_controls() {
+    fn all_seven_variant_rows_fit_before_catalog_controls() {
         for index in 0..VARIANTS.len() {
             let item = row(index);
             assert!(item.bottom() < START.y);
@@ -578,7 +587,7 @@ mod tests {
         let mut catalog = Catalog::new(Variant::DrawThree);
         catalog.recent = vec![Variant::DrawThree, Variant::DrawOne];
         catalog.recent_only = true;
-        catalog.favorites = [true, true, false, false, false, false];
+        catalog.favorites = [true, true, false, false, false, false, false];
         catalog.favorites_only = true;
         catalog.query = "klondike".to_owned();
         catalog.rebuild();
@@ -610,6 +619,7 @@ mod tests {
             "ten columns",
             "no redeal",
             "do not wrap",
+            "Hearts and spades",
         ]) {
             let (objective, moves) = rules(variant);
             assert!(!objective.is_empty());
@@ -627,7 +637,7 @@ mod tests {
         let mut catalog = Catalog::new(Variant::DrawOne);
         catalog.recent = vec![Variant::Pyramid, Variant::DrawThree, Variant::DrawOne];
         catalog.recent_only = true;
-        catalog.favorites = [true, false, false, false, true, false];
+        catalog.favorites = [true, false, false, false, true, false, false];
         catalog.rebuild();
         assert_eq!(catalog.matches, [4, 1, 0]);
         catalog.favorites_only = true;
@@ -658,8 +668,8 @@ mod tests {
         std::fs::create_dir(&dir)?;
         let result = (|| {
             let path = dir.join("favorites.conf");
-            assert_eq!(read_favorites(&path)?, [false; 6]);
-            let favorites = [true, false, false, true, false, false];
+            assert_eq!(read_favorites(&path)?, [false; 7]);
+            let favorites = [true, false, false, true, false, false, false];
             save_favorites(&path, favorites)?;
             assert_eq!(read_favorites(&path)?, favorites);
             for corrupt in [b"invalid".to_vec(), vec![b'x'; 257]] {
@@ -707,7 +717,7 @@ mod tests {
         assert!(picker.start().is_none());
         picker.query = "sPiDer suit".into();
         picker.rebuild();
-        assert_eq!(picker.matches, vec![3]);
+        assert_eq!(picker.matches, vec![3, 6]);
         assert!(picker.start().is_none());
         assert_eq!(picker.start(), Some(Variant::SpiderOneSuit));
         picker.query = "missing".into();
@@ -734,6 +744,9 @@ mod tests {
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::Golf));
+        catalog.step(true);
+        assert!(catalog.start().is_none());
+        assert_eq!(catalog.start(), Some(Variant::SpiderTwoSuit));
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::DrawOne));

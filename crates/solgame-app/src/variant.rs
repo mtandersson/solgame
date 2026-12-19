@@ -11,6 +11,7 @@ pub enum Variant {
     SpiderOneSuit,
     Pyramid,
     Golf,
+    SpiderTwoSuit,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,13 +20,14 @@ pub enum Navigation {
     ExposedCards,
 }
 
-pub const VARIANTS: [Variant; 6] = [
+pub const VARIANTS: [Variant; 7] = [
     Variant::DrawOne,
     Variant::DrawThree,
     Variant::FreeCell,
     Variant::SpiderOneSuit,
     Variant::Pyramid,
     Variant::Golf,
+    Variant::SpiderTwoSuit,
 ];
 
 impl Variant {
@@ -35,6 +37,7 @@ impl Variant {
             Self::DrawThree => "Klondike · Draw 3",
             Self::FreeCell => "FreeCell",
             Self::SpiderOneSuit => "Spider · One Suit",
+            Self::SpiderTwoSuit => "Spider · Two Suits",
             Self::Pyramid => "Pyramid",
             Self::Golf => "Golf",
         }
@@ -46,6 +49,7 @@ impl Variant {
             Self::DrawThree => "Turn over three stock cards at a time and play the top one.",
             Self::FreeCell => "All cards are visible. Use four temporary cells to open up moves.",
             Self::SpiderOneSuit => "Build same-suit runs from king to ace to clear them.",
+            Self::SpiderTwoSuit => "Build runs of hearts or spades from king to ace.",
             Self::Pyramid => "Pair exposed cards to make 13. Remove kings alone.",
             Self::Golf => "Clear the columns by moving a card one rank from the waste.",
         }
@@ -57,6 +61,7 @@ impl Variant {
             Self::DrawThree => "klondike-three",
             Self::FreeCell => "freecell",
             Self::SpiderOneSuit => "spider-one",
+            Self::SpiderTwoSuit => "spider-two",
             Self::Pyramid => "pyramid",
             Self::Golf => "golf",
         }
@@ -68,6 +73,7 @@ impl Variant {
             Self::DrawThree => Some(Profile::Klondike(DrawProfile::Three)),
             Self::FreeCell => Some(Profile::FreeCell),
             Self::SpiderOneSuit => Some(Profile::SpiderOne),
+            Self::SpiderTwoSuit => None,
             Self::Pyramid => Some(Profile::PyramidSinglePass),
             Self::Golf => Some(Profile::GolfNonWrapping),
         }
@@ -80,12 +86,21 @@ impl Variant {
         }
     }
 
+    pub const fn from_spider(profile: solgame_core::spider::Profile) -> Self {
+        match profile {
+            solgame_core::spider::Profile::OneSuit => Self::SpiderOneSuit,
+            solgame_core::spider::Profile::TwoSuit => Self::SpiderTwoSuit,
+        }
+    }
+
     pub const fn navigation(self) -> Navigation {
         match self {
             Self::Pyramid | Self::Golf => Navigation::ExposedCards,
-            Self::DrawOne | Self::DrawThree | Self::FreeCell | Self::SpiderOneSuit => {
-                Navigation::Piles
-            }
+            Self::DrawOne
+            | Self::DrawThree
+            | Self::FreeCell
+            | Self::SpiderOneSuit
+            | Self::SpiderTwoSuit => Navigation::Piles,
         }
     }
 }
@@ -104,6 +119,7 @@ mod tests {
                 "spider-one",
                 "pyramid",
                 "golf",
+                "spider-two",
             ]
         );
         assert_eq!(
@@ -115,6 +131,7 @@ mod tests {
                 Some(Profile::SpiderOne),
                 Some(Profile::PyramidSinglePass),
                 Some(Profile::GolfNonWrapping),
+                None,
             ]
         );
         for draw in [DrawProfile::One, DrawProfile::Three] {

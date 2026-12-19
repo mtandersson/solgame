@@ -1,7 +1,8 @@
 use solgame_app::board::Zone;
 use solgame_app::history::{AttemptId, Win};
 use solgame_app::resume::{Action as SavedAction, Checkpoint, HistoryProfile, Profile, Timeline};
-use solgame_core::spider::{Action, Game, COLUMN_COUNT};
+use solgame_core::spider::{Action, Game, Profile as SpiderProfile, TableauCard, COLUMN_COUNT};
+use solgame_core::Card;
 use std::io;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -9,7 +10,7 @@ pub struct Spot(pub Zone, pub usize);
 
 pub struct SpiderTable {
     pub game: Game,
-    timeline: Timeline,
+    timeline: Option<Timeline>,
     pub focus: Spot,
     pub selected: Option<Spot>,
     pub message: &'static str,
@@ -17,28 +18,40 @@ pub struct SpiderTable {
 
 impl SpiderTable {
     pub fn new(seed: u64) -> Self {
+        Self::with_profile(seed, SpiderProfile::OneSuit)
+    }
+    pub fn with_profile(seed: u64, profile: SpiderProfile) -> Self {
         Self {
-            game: Game::new(seed),
-            timeline: Timeline::new(HistoryProfile::SpiderOne, seed),
+            game: Game::with_profile(seed, profile),
+            timeline: (profile == SpiderProfile::OneSuit)
+                .then(|| Timeline::new(HistoryProfile::SpiderOne, seed)),
             focus: Spot(Zone::Stock, 0),
             selected: None,
             message: "Move descending runs. Fill every column before dealing a stock row.",
         }
     }
-    pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {
-        self.timeline.attempt_state(self.game.is_won())
+    pub fn attempt_state(&self) -> Option<(AttemptId, Option<Win>)> {
+        self.timeline
+            .as_ref()
+            .map(|timeline| timeline.attempt_state(self.game.is_won()))
     }
 
     pub fn observe_win(&mut self) -> Option<Win> {
-        self.timeline.observe_win(self.game.is_won())
+        self.timeline.as_mut()?.observe_win(self.game.is_won())
     }
 
     pub fn checkpoint(&self) -> io::Result<Checkpoint> {
-        self.timeline.checkpoint(self.game.is_won())
+        self.timeline
+            .as_ref()
+            .ok_or_else(|| io::Error::other("Two-Suit Spider cannot be saved yet"))?
+            .checkpoint(self.game.is_won())
     }
 
     pub fn from_checkpoint(checkpoint: Checkpoint, game: Game) -> io::Result<Self> {
-        if checkpoint.profile != Profile::SpiderOne || checkpoint.seed != game.seed() {
+        if checkpoint.profile != Profile::SpiderOne
+            || checkpoint.seed != game.seed()
+            || game.profile() != SpiderProfile::OneSuit
+        {
             return Err(io::Error::other(
                 "Checkpoint does not match the resumed game",
             ));
@@ -48,7 +61,10 @@ impl SpiderTable {
         }
         let mut table = Self::new(game.seed());
         table.game = game;
-        table.timeline = Timeline::from_checkpoint(HistoryProfile::SpiderOne, checkpoint)?;
+        table.timeline = Some(Timeline::from_checkpoint(
+            HistoryProfile::SpiderOne,
+            checkpoint,
+        )?);
         table.message = "Saved deal resumed.";
         Ok(table)
     }
@@ -58,7 +74,9 @@ impl SpiderTable {
     }
     pub fn undo(&mut self) {
         self.message = if self.game.undo() {
-            self.timeline.undone();
+            if let Some(timeline) = &mut self.timeline {
+                timeline.undone();
+            }
             "Move undone."
         } else {
             "Nothing to undo."
@@ -93,7 +111,9 @@ impl SpiderTable {
         let old_runs = self.game.completed_runs();
         match self.game.apply(action) {
             Ok(()) => {
-                self.timeline.applied(SavedAction::Spider(action));
+                if let Some(timeline) = &mut self.timeline {
+                    timeline.applied(SavedAction::Spider(action));
+                }
                 self.selected = None;
                 self.focus = match target.0 {
                     Zone::Column(col) => Spot(target.0, self.top(col)),
@@ -151,9 +171,45 @@ impl SpiderTable {
     }
 }
 
+pub fn card_face(card: TableauCard) -> Card {
+    Card {
+        rank: card.rank,
+        suit: card.suit,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn two_suit_input_preserves_real_card_faces_and_has_no_one_suit_timeline() {
+        use solgame_core::Suit;
+        let mut table = SpiderTable::with_profile(42, SpiderProfile::TwoSuit);
+        let faces: Vec<_> = table
+            .game
+            .columns()
+            .iter()
+            .flatten()
+            .copied()
+            .filter(|card| card.face_up)
+            .map(card_face)
+            .collect();
+        assert!(faces.iter().any(|card| card.suit == Suit::Hearts));
+        assert!(faces.iter().any(|card| card.suit == Suit::Spades));
+        let before = table.game.clone();
+        table.activate(Spot(Zone::Stock, 0));
+        assert_eq!(table.game.stock_len(), 40);
+        assert!(table.attempt_state().is_none());
+        assert!(table.observe_win().is_none());
+        assert!(table.checkpoint().is_err());
+        let checkpoint = SpiderTable::new(42).checkpoint().unwrap();
+        assert!(SpiderTable::from_checkpoint(checkpoint, before.clone()).is_err());
+        table.undo();
+        assert_eq!(table.game.columns(), before.columns());
+        assert_eq!(table.game.stock_len(), before.stock_len());
+        assert_eq!(table.game.profile(), SpiderProfile::TwoSuit);
+    }
+
     #[test]
     fn checkpoint_restores_applied_moves_and_undo() -> io::Result<()> {
         use solgame_app::resume::{Resumed, Store};

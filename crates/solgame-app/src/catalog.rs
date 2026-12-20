@@ -842,6 +842,25 @@ mod tests {
         let mut picker = Catalog::new(Variant::FreeCell);
         picker.query = "spider".into();
         picker.rebuild();
+        let relaxed = Variant::from_favorite_key("relaxed-spider").unwrap();
+        assert!(picker.matches.iter().any(|&i| VARIANTS[i] == relaxed));
+
+        // Use the ordinary Favorites filter to give the scripted draw a stable
+        // four-game pool, without narrowing what the real gallery search matches.
+        let native_spider = [
+            Variant::SpiderOneSuit,
+            Variant::SpiderTwoSuit,
+            Variant::SpiderFourSuit,
+            Variant::Spiderette,
+        ];
+        picker.favorites = VARIANTS.iter().map(|v| native_spider.contains(v)).collect();
+        picker.choose_filter(1);
+        assert!(picker
+            .matches
+            .iter()
+            .map(|&i| VARIANTS[i])
+            .eq(native_spider));
+
         // These pools have two or three eligible variants. Six is an accepted
         // draw for both by rejection sampling and picks their first entry.
         let first = || {

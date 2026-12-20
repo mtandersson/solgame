@@ -345,8 +345,11 @@ impl RuleGame {
             }
             if rule.run.holds(pair[1].card, pair[0].card) {
                 *chunks.last_mut().expect("one chunk") += 1;
-            } else {
+            } else if rule.onto.holds(pair[1].card, pair[0].card) {
                 chunks.push(1);
+            } else {
+                // The restored packet must be able to land on the packet below it.
+                return None;
             }
         }
         (chunks.len() > 1).then_some(chunks)
@@ -1614,6 +1617,38 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn whitehead_declines_to_lift_an_opposite_colour_boundary() {
+        let mut game = RuleGame::new(super::super::klondike::whitehead(), 38).unwrap();
+        let columns = game.spec.zones_of(ZoneRole::Tableau);
+        let (source, spare, target) = (columns[3], columns[0], columns[4]);
+        let action = Action::CompoundMove {
+            from: source,
+            to: target,
+            count: 2,
+        };
+        assert!(!game.can_lift_compound(source, 2)); // No spare in the initial deal.
+        game.apply(Action::Move {
+            from: spare,
+            to: source,
+            count: 1,
+        })
+        .unwrap();
+        assert!(game.can_apply(action));
+
+        // Replace the upper card with the other colour at the same rank,
+        // keeping a spare and the descending rank relationship.
+        game.state.zones[source.index()]
+            .last_mut()
+            .unwrap()
+            .card
+            .suit = Suit::Hearts;
+        let before = game.clone();
+        assert!(!game.can_lift_compound(source, 2));
+        assert!(game.apply(action).is_err());
+        assert_eq!(game, before);
+    }
     #[test]
     fn buffered_move_requires_visible_ordered_cards_and_explicit_rules() {
         let setup = Action::Move {

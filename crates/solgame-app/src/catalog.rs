@@ -1307,7 +1307,8 @@ mod tests {
             cases.map(|(variant, _)| variant)[..],
             VARIANTS[..cases.len()]
         );
-        for (variant, distinctive) in cases {
+        let golf_case = (golf(), "ace and king cannot follow each other");
+        for (variant, distinctive) in cases.into_iter().chain([golf_case]) {
             let mut catalog = Catalog::new(variant);
             assert!(catalog.preview_input(true, false));
             assert_eq!(catalog.preview, Some(variant));

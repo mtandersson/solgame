@@ -3452,7 +3452,12 @@ async fn choose_opening_game(
     history: &std::io::Result<History>,
     resume_failed: bool,
 ) -> Option<(Option<PreparedCheckpoint>, Option<CatalogVariant>)> {
-    let default = CatalogVariant::from_klondike(look.draw);
+    // Without a deal to resume (zero moves, finished, or resume disabled) the
+    // picker still opens on the patience played last, not on Klondike.
+    let default = recent_games::opening_choice(
+        &recent_games::load(),
+        CatalogVariant::from_klondike(look.draw),
+    );
     let opening_picker = || {
         let mut picker = Catalog::opening(default);
         picker.load_slots(look.scoring);

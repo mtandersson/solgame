@@ -14,6 +14,12 @@ pub fn load() -> Vec<Variant> {
         .unwrap_or_default()
 }
 
+/// The patience to preselect when the app opens without a deal to resume:
+/// the last one played, or `fallback` on a first launch.
+pub fn opening_choice(recent: &[Variant], fallback: Variant) -> Variant {
+    recent.first().copied().unwrap_or(fallback)
+}
+
 /// Observe the variant currently on the board, not the catalog selection.
 pub fn observe_launch(previous: &mut Option<Variant>, variant: Variant) {
     if previous.replace(variant) != Some(variant) {
@@ -120,5 +126,14 @@ mod tests {
             std::fs::remove_dir(dir)?;
         }
         result
+    }
+
+    #[test]
+    fn opening_choice_is_the_last_played_patience_or_the_fallback() {
+        assert_eq!(opening_choice(&[], Variant::DrawOne), Variant::DrawOne);
+        assert_eq!(
+            opening_choice(&[Variant::Pyramid, Variant::FreeCell], Variant::DrawOne),
+            Variant::Pyramid
+        );
     }
 }

@@ -171,8 +171,8 @@ pub fn final_fan_home_action(game: &RuleGame) -> Option<Action> {
 }
 
 /// A complete foundation-only finish, never a partial hint. Refused while any
-/// stock remains or any tableau card is face down; no draw, reveal or tableau
-/// transfer is used.
+/// stock remains or any card is face down. Only direct foundation moves
+/// from the tableau, waste, cells or reserve are considered.
 pub fn finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     let spec = game.spec();
     if game.is_won() {
@@ -180,21 +180,22 @@ pub fn finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     }
     let blocked = spec.zones.iter().enumerate().any(|(i, z)| {
         let cards = game.zone(ZoneId(i as u16));
-        match z.role {
-            ZoneRole::Stock => !cards.is_empty(),
-            ZoneRole::Tableau => cards.iter().any(|c| !c.face_up),
-            _ => false,
-        }
+        (z.role == ZoneRole::Stock && !cards.is_empty()) || cards.iter().any(|c| !c.face_up)
     });
     if blocked {
         return None;
     }
     let mut sim = game.clone();
     let mut plan = Vec::new();
-    let sources: Vec<ZoneId> = [ZoneRole::Tableau, ZoneRole::Waste, ZoneRole::Cell]
-        .into_iter()
-        .flat_map(|role| spec.zones_of(role))
-        .collect();
+    let sources: Vec<ZoneId> = [
+        ZoneRole::Tableau,
+        ZoneRole::Waste,
+        ZoneRole::Cell,
+        ZoneRole::Reserve,
+    ]
+    .into_iter()
+    .flat_map(|role| spec.zones_of(role))
+    .collect();
     let total: usize = (0..spec.zones.len())
         .map(|i| sim.zone(ZoneId(i as u16)).len())
         .sum();

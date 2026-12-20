@@ -15,7 +15,69 @@ pub struct Hit {
     pub index: usize,
 }
 
+/// Where a spec-only game puts its zones: one rectangle per zone, from the
+/// `grid` hints in the spec. Games that fit the shared `BoardLayout` do not use it.
+struct Free {
+    slots: Vec<Rect>,
+    /// Drawing order; the last zone drawn is the first one hit.
+    order: Vec<ZoneId>,
+    /// Offset between fanned cards, face down and face up.
+    step: (f32, f32),
+    /// Fan every pile, not only `FanDown` zones (Clock shows its turned cards).
+    fan_all: bool,
+}
+
+const CARD: (f32, f32) = (86., 108.);
+
+fn free_layout(game: &RuleGame) -> Option<Free> {
+    use solgame_core::engine::{
+        accordion::ACCORDION, canfield::CANFIELD, clock::CLOCK, tripeaks::TRIPEAKS_NON_WRAPPING,
+    };
+    let spec = game.spec();
+    let place = |f: &dyn Fn(usize, ZoneRole, (u8, u8)) -> (f32, f32)| -> Vec<Rect> {
+        spec.zones
+            .iter()
+            .enumerate()
+            .map(|(i, z)| {
+                let (x, y) = f(i, z.role, z.grid);
+                Rect::new(x, y, CARD.0, CARD.1)
+            })
+            .collect()
+    };
+    let order: Vec<ZoneId> = (0..spec.zones.len()).map(|i| ZoneId(i as u16)).collect();
+    let fan_all = spec.id.as_str() == CLOCK;
+    let (slots, step) = match spec.id.as_str() {
+        CANFIELD => (
+            place(&|_, _, (c, r)| (130. + f32::from(c) * 105., 108. + f32::from(r) * 190.)),
+            (12., 28.),
+        ),
+        ACCORDION => (
+            place(&|i, _, _| (20. + (i % 13) as f32 * 72., 108. + (i / 13) as f32 * 125.)),
+            (0., 0.),
+        ),
+        CLOCK => (
+            place(&|_, _, (c, r)| (60. + f32::from(c) * 150., 108. + f32::from(r) * 175.)),
+            (4., 18.),
+        ),
+        TRIPEAKS_NON_WRAPPING => (
+            place(&|_, role, (c, r)| match role {
+                ZoneRole::Stock | ZoneRole::Waste => (45. + f32::from(c) * 53., 480.),
+                _ => (45. + f32::from(c) * 43., 108. + f32::from(r - 1) * 54.),
+            }),
+            (0., 0.),
+        ),
+        _ => return None,
+    };
+    Some(Free {
+        slots,
+        order,
+        step,
+        fan_all,
+    })
+}
+
 pub struct GenericBoard {
+    free: Option<Free>,
     layout: BoardLayout,
     /// Board zone of every engine zone, where the layout has a place for it.
     zones: Vec<Option<Zone>>,
@@ -43,6 +105,48 @@ impl TableauView for Columns<'_> {
 
 impl GenericBoard {
     /// Zones the layout cannot place (extra foundations, discards) get no rectangle.
+    /// Games that place their own zones (Canfield, Accordion, Clock, TriPeaks) ignore `layout`.
+    /// The board of any registered game: spec-only games place their own zones.
+    pub fn for_game(game: &RuleGame) -> Self {
+        Self::new(game, BoardLayout::FORTY_THIEVES)
+    }
+
+    /// Zones in the order they are drawn, so later ones overlap earlier ones.
+    pub fn draw_order(&self, game: &RuleGame) -> Vec<ZoneId> {
+        match &self.free {
+            Some(free) => free.order.clone(),
+            None => (0..game.spec().zones.len())
+                .map(|i| ZoneId(i as u16))
+                .collect(),
+        }
+    }
+
+    /// Whether this game places its zones itself instead of using a shared layout.
+    pub fn places_own_zones(&self) -> bool {
+        self.free.is_some()
+    }
+
+    /// Whether a zone's cards spread out so that each one shows a band.
+    pub fn fanned(&self, game: &RuleGame, zone: ZoneId) -> bool {
+        let spec = &game.spec().zones[zone.index()];
+        match &self.free {
+            Some(free) => free.fan_all || spec.layout == solgame_core::engine::Layout::FanDown,
+            None => spec.role == ZoneRole::Tableau,
+        }
+    }
+
+    /// Whether an empty pile is worth drawing as an outline.
+    pub fn shows_empty(&self, game: &RuleGame, zone: ZoneId) -> bool {
+        let spec = &game.spec().zones[zone.index()];
+        self.free.is_none()
+            || matches!(
+                spec.role,
+                ZoneRole::Stock | ZoneRole::Waste | ZoneRole::Foundation | ZoneRole::Reserve
+            )
+            || spec.layout == solgame_core::engine::Layout::FanDown
+            || game.spec().id.as_str() == solgame_core::engine::clock::CLOCK
+    }
+
     pub fn new(game: &RuleGame, layout: BoardLayout) -> Self {
         let spec = game.spec();
         let tableau = spec.zones_of(ZoneRole::Tableau);
@@ -71,6 +175,7 @@ impl GenericBoard {
             })
             .collect();
         Self {
+            free: free_layout(game),
             layout,
             zones,
             tableau,
@@ -83,12 +188,50 @@ impl GenericBoard {
 
     /// The empty-pile slot of a zone; the base position of its first card.
     pub fn slot(&self, zone: ZoneId) -> Option<Rect> {
+        if let Some(free) = &self.free {
+            return free.slots.get(zone.index()).copied();
+        }
         self.layout.slot((*self.zones.get(zone.index())?)?)
     }
 
     /// One rectangle per card of the zone, bottom to top. Non-tableau piles stack
     /// every card on the slot.
     pub fn card_rects(&self, game: &RuleGame, zone: ZoneId) -> Vec<Rect> {
+        if let Some(free) = &self.free {
+            let base = free.slots[zone.index()];
+            let cards = game.zone(zone);
+            let steps: Vec<f32> = if self.fanned(game, zone) {
+                cards
+                    .iter()
+                    .map(|card| {
+                        if card.face_up {
+                            free.step.1
+                        } else {
+                            free.step.0
+                        }
+                    })
+                    .collect()
+            } else {
+                vec![0.; cards.len()]
+            };
+            // Squeeze a long fan so its top card stays above the board bottom.
+            let spread: f32 = steps.iter().rev().skip(1).sum();
+            let room = crate::board::TABLEAU_BOTTOM - base.y - base.h;
+            let scale = if spread > room && spread > 0. {
+                room.max(0.) / spread
+            } else {
+                1.
+            };
+            let mut y = 0.;
+            return steps
+                .iter()
+                .map(|step| {
+                    let rect = Rect::new(base.x, base.y + y, base.w, base.h);
+                    y += step * scale;
+                    rect
+                })
+                .collect();
+        }
         match self.zones.get(zone.index()).copied().flatten() {
             Some(Zone::Column(column)) => self.layout.column(
                 &Columns {
@@ -107,6 +250,27 @@ impl GenericBoard {
 
     /// Topmost card (or empty slot) under `point`, tableau columns first.
     pub fn hit(&self, game: &RuleGame, point: Vec2) -> Option<Hit> {
+        if let Some(free) = &self.free {
+            // Cards first, then the outlines of visible empty piles; hidden
+            // empty piles must never cover a card that overlaps their slot.
+            for &zone in free.order.iter().rev() {
+                let rects = self.card_rects(game, zone);
+                if let Some(index) = rects.iter().rposition(|r| r.contains(point)) {
+                    return Some(Hit { zone, index });
+                }
+            }
+            return free
+                .order
+                .iter()
+                .rev()
+                .copied()
+                .find(|&zone| {
+                    game.zone(zone).is_empty()
+                        && self.shows_empty(game, zone)
+                        && free.slots[zone.index()].contains(point)
+                })
+                .map(|zone| Hit { zone, index: 0 });
+        }
         let columns = Columns {
             game,
             ids: &self.tableau,
@@ -157,6 +321,56 @@ mod tests {
                     .zone,
                 zone
             );
+        }
+    }
+
+    #[test]
+    fn hidden_empty_piles_never_take_clicks_from_cards_they_overlap() {
+        use solgame_core::engine::Game as _;
+        let mut game = generic("accordion", 2);
+        let action = game
+            .legal_actions()
+            .into_iter()
+            .next()
+            .expect("a fresh Accordion deal has a fold");
+        let Action::Move { from, .. } = action else {
+            panic!("folds are moves")
+        };
+        game.apply(action).unwrap();
+        let board = GenericBoard::for_game(&game);
+        assert!(game.zone(from).is_empty());
+        // The strip where the emptied pile's slot overlaps the pile before it.
+        let before = ZoneId(from.0 - 1);
+        let left = board.slot(before).unwrap();
+        let point = vec2(left.right() - 2., left.center().y);
+        assert!(board.slot(from).unwrap().contains(point));
+        let hit = board.hit(&game, point).unwrap();
+        assert!(!game.zone(before).is_empty());
+        assert_eq!(hit.zone, before);
+    }
+
+    #[test]
+    fn spec_only_games_place_every_zone_on_the_board_and_hit_their_top_cards() {
+        for id in ["canfield", "accordion", "clock", "tripeaks-non-wrapping"] {
+            let game = generic(id, 9);
+            let board = GenericBoard::for_game(&game);
+            for (i, zone) in game.spec().zones.iter().enumerate() {
+                let id = ZoneId(i as u16);
+                let slot = board.slot(id).unwrap();
+                assert!(slot.x >= 0. && slot.right() <= 1000. && slot.bottom() <= 670.);
+                // Peaks above the bottom row are partly covered; their tops still show.
+                let covered = !zone.blocked_by.is_empty();
+                if let (Some(top), false) = (board.card_rects(&game, id).last(), covered) {
+                    let hit = board.hit(&game, top.center()).unwrap();
+                    assert_eq!(
+                        hit.zone,
+                        id,
+                        "{} zone {}",
+                        game.spec().id.as_str(),
+                        zone.name
+                    );
+                }
+            }
         }
     }
 

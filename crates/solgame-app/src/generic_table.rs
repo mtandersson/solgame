@@ -7,7 +7,7 @@ use crate::history::{Attempt, AttemptId, Deal, History, Variant, Win};
 use solgame_core::engine::{
     assist, registry,
     save::{SaveGame, MAX_ACTIONS},
-    Action, Game as _, RuleGame, ZoneId, ZoneRole,
+    Action, Game as _, Layout, RuleGame, ZoneId, ZoneRole,
 };
 use std::collections::VecDeque;
 use std::io;
@@ -60,6 +60,8 @@ impl GenericTable {
                         | ZoneRole::Waste
                         | ZoneRole::Foundation
                         | ZoneRole::Cell
+                        | ZoneRole::Reserve
+                        | ZoneRole::Pyramid
                         | ZoneRole::Tableau
                 )
             })
@@ -143,6 +145,12 @@ impl GenericTable {
     fn source(&self, spot: Spot) -> Option<(ZoneId, usize)> {
         let len = self.game.zone(spot.zone).len();
         let count = match self.role(spot.zone) {
+            // A stacked (unfanned) pile is lifted whole, as in Accordion.
+            ZoneRole::Tableau
+                if self.game.spec().zones[spot.zone.index()].layout == Layout::Pile =>
+            {
+                len
+            }
             ZoneRole::Tableau => len.checked_sub(spot.index).filter(|&c| c > 0)?,
             ZoneRole::Stock => return None,
             _ => 1,
@@ -389,6 +397,18 @@ impl GenericTable {
         }
         self.stop_finish();
         self.focus = spot;
+        // A clock-style game has one forced move: any press plays it.
+        if self.game.spec().clock.is_some() {
+            self.selected = None;
+            if let [action] = self.game.legal_actions()[..] {
+                if self.apply(action) {
+                    self.message = "Card turned.";
+                    return;
+                }
+            }
+            self.message = "No move left.";
+            return;
+        }
         if self.role(spot.zone) == ZoneRole::Stock {
             self.draw();
             return;
@@ -725,5 +745,49 @@ mod tests {
         east.draw();
         assert_eq!(east.message, "Stock row dealt.");
         assert_eq!(east.game.move_count(), 1);
+    }
+
+    #[test]
+    fn spec_only_games_play_save_and_resume_through_the_table() -> io::Result<()> {
+        let history = History::new(
+            std::env::temp_dir().join(format!("solgame-spec-only-{}", std::process::id())),
+        );
+        for id in ["canfield", "accordion", "clock", "tripeaks-non-wrapping"] {
+            let mut table = GenericTable::new(id, 12)?;
+            // Play a few legal moves through the press-and-place controls.
+            for _ in 0..6 {
+                let Some(action) = table.game.legal_actions().into_iter().next() else {
+                    break;
+                };
+                match action {
+                    Action::Move { from, to, .. } => {
+                        let top = table.game.zone(from).len().saturating_sub(1);
+                        table.activate(Spot {
+                            zone: from,
+                            index: top,
+                        });
+                        if table.game.spec().clock.is_none() {
+                            table.activate(Spot { zone: to, index: 0 });
+                        }
+                    }
+                    Action::Draw | Action::DealRow => table.draw(),
+                    _ => break,
+                }
+            }
+            assert!(table.game.move_count() > 0, "{id}");
+            let restored = GenericTable::from_save(table.save()?, &history)?;
+            assert_eq!(restored.game.view(), table.game.view(), "{id}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn clock_plays_its_forced_moves_from_any_press_to_the_end() {
+        let mut table = GenericTable::new("clock", 4).unwrap();
+        for _ in 0..60 {
+            table.activate(table.focus);
+        }
+        assert_ne!(table.game.outcome(), solgame_core::engine::Outcome::Playing);
+        assert_eq!(table.message, "No move left.");
     }
 }

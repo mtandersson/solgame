@@ -41,6 +41,10 @@ pub enum Profile {
     CopperGate,
     EveningStar,
     TurningMill,
+    Canfield,
+    Accordion,
+    Clock,
+    TriPeaks,
     TwinFalls,
     SunVault,
     HiddenBrook,
@@ -118,6 +122,10 @@ impl Profile {
             Self::CopperGate => 18,
             Self::EveningStar => 57,
             Self::TurningMill => 56,
+            Self::Canfield => 100,
+            Self::Accordion => 101,
+            Self::Clock => 102,
+            Self::TriPeaks => 103,
             Self::TwinFalls => 55,
             Self::SunVault => 54,
             Self::HiddenBrook => 53,
@@ -181,6 +189,10 @@ impl Profile {
             18 => Ok(Self::CopperGate),
             57 => Ok(Self::EveningStar),
             56 => Ok(Self::TurningMill),
+            100 => Ok(Self::Canfield),
+            101 => Ok(Self::Accordion),
+            102 => Ok(Self::Clock),
+            103 => Ok(Self::TriPeaks),
             55 => Ok(Self::TwinFalls),
             54 => Ok(Self::SunVault),
             53 => Ok(Self::HiddenBrook),
@@ -240,6 +252,10 @@ impl Profile {
             Self::CopperGate => 1,
             Self::EveningStar => 1,
             Self::TurningMill => 1,
+            Self::Canfield => 1,
+            Self::Accordion => 1,
+            Self::Clock => 1,
+            Self::TriPeaks => 1,
             Self::TwinFalls => 1,
             Self::SunVault => 1,
             Self::HiddenBrook => 1,
@@ -548,6 +564,10 @@ impl Checkpoint {
             | Profile::SunVault
             | Profile::TwinFalls
             | Profile::TurningMill
+            | Profile::Canfield
+            | Profile::Accordion
+            | Profile::Clock
+            | Profile::TriPeaks
             | Profile::EveningStar
             | Profile::CopperGate => {
                 return Err(io::Error::other(

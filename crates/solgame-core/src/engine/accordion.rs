@@ -38,7 +38,7 @@ pub fn accordion() -> Arc<GameSpec> {
         rules: vec![MoveRule {
             from: ZoneRole::Tableau,
             to: ZoneRole::Tableau,
-            max_run: MaxRun::One,
+            max_run: MaxRun::WholePile,
             run: matches,
             onto: matches,
             empty: EmptyAccepts::None,

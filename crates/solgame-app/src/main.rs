@@ -1564,19 +1564,23 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
     );
     let b = GenericBoard::new(&active.game, generic_layout(active));
     let mut stock = 0;
-    for z in active.game.view().zones {
+    let view = active.game.view();
+    for id in b.draw_order(&active.game) {
+        let z = &view.zones[id.index()];
         let Some(slot) = b.slot(z.id) else { continue };
         let role = active.game.spec().zones[z.id.index()].role;
+        let fanned = b.fanned(&active.game, z.id);
         let spots = b.card_rects(&active.game, z.id);
-        let start = if role == ZoneRole::Tableau {
+        let start = if fanned {
             0
         } else {
             z.cards.len().saturating_sub(1)
         };
-        if z.cards.is_empty() {
+        if z.cards.is_empty() && b.shows_empty(&active.game, z.id) {
             empty(
                 slot,
                 Some(match role {
+                    ZoneRole::Foundation if b.places_own_zones() => "",
                     ZoneRole::Foundation => foundation_label(active),
                     ZoneRole::Cell => "Cell",
                     ZoneRole::Stock => "Stock",
@@ -1591,7 +1595,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         for (i, (card, r)) in z.cards.iter().zip(&spots).enumerate().skip(start) {
             if !card.face_up {
                 card_back_themed(*r, look.back);
-            } else if role == ZoneRole::Tableau && i + 1 < spots.len() {
+            } else if fanned && i + 1 < spots.len() {
                 face_band(
                     Rect::new(r.x, r.y, r.w, spots[i + 1].y - r.y),
                     card.card,
@@ -1609,7 +1613,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         .filter_map(|(spot, selected)| spot.map(|spot| (spot, selected)))
         .filter(|(s, _)| s.zone == z.id)
         {
-            let r = if role == ZoneRole::Tableau {
+            let r = if fanned {
                 spots.get(spot.index).copied().unwrap_or(slot)
             } else {
                 slot
@@ -2195,6 +2199,10 @@ impl PreparedCheckpoint {
                         | "sun-vault"
                         | "twin-falls"
                         | "turning-mill"
+                        | "canfield"
+                        | "accordion"
+                        | "clock"
+                        | "tripeaks-non-wrapping"
                         | "evening-star"
                         | "copper-gate"
                 ) =>
@@ -3075,6 +3083,10 @@ fn launch_deal(
         | CheckpointProfile::SunVault
         | CheckpointProfile::TwinFalls
         | CheckpointProfile::TurningMill
+        | CheckpointProfile::Canfield
+        | CheckpointProfile::Accordion
+        | CheckpointProfile::Clock
+        | CheckpointProfile::TriPeaks
         | CheckpointProfile::EveningStar
         | CheckpointProfile::CopperGate => {
             let id = crate::variant::VARIANTS

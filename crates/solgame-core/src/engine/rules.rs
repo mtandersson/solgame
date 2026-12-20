@@ -7,7 +7,7 @@ use super::model::{
 };
 use super::spec::{
     ClockRule, DealId, DealRowWidth, DealStep, EmptyAccepts, GameSpec, MaxRun, MoveRule, PairMatch,
-    PairReach, Redeals, SingleRemoval, SpecError, WinRule, ZoneId, ZoneRole,
+    PairReach, RankStep, Redeals, SingleRemoval, SpecError, SuitRule, WinRule, ZoneId, ZoneRole,
 };
 use crate::{Card, DealRng, Rank, Suit};
 
@@ -274,12 +274,151 @@ impl RuleGame {
                         MaxRun::One => count == 1,
                         MaxRun::WholePile => count == pile.len(),
                         MaxRun::FreeCellsOnly => count <= self.empty_cell_count() + 1,
-                        MaxRun::Unlimited | MaxRun::FreeCells => true,
+                        MaxRun::Unlimited
+                        | MaxRun::UnlimitedWithEmptyBuffers
+                        | MaxRun::FreeCells => true,
                     };
                     size_ok
                         && (rule.max_run == MaxRun::WholePile
                             || run.windows(2).all(|p| rule.run.holds(p[1].card, p[0].card)))
                 })
+    }
+
+    /// Match the visible rank run, then split it into maximal ordinary suited chunks.
+    fn buffered_chunks(&self, from: ZoneId, count: usize) -> Option<Vec<u8>> {
+        let rule = self.rule_for(ZoneRole::Tableau, ZoneRole::Tableau)?;
+        if self.role(from) != Some(ZoneRole::Tableau)
+            || rule.max_run != MaxRun::UnlimitedWithEmptyBuffers
+            || rule.run.rank != RankStep::Descending
+            || rule.run.suit != SuitRule::Same
+            || rule.empty != EmptyAccepts::Any
+            || !(2..=13).contains(&count)
+            || self.spec.zones[from.index()]
+                .blocked_by
+                .iter()
+                .any(|&zone| !self.zone(zone).is_empty())
+        {
+            return None;
+        }
+        let pile = self.zone(from);
+        let start = pile.len().checked_sub(count)?;
+        let run = pile.get(start..)?;
+        // Do not simulate a deal that would reveal an unknown card beneath
+        // the dragged run. This opt-in currently has only open tableau.
+        let hides_below = start > 0 && !pile[start - 1].face_up;
+        if (self.spec.flip_exposed && hides_below) || !run.iter().all(|card| card.face_up) {
+            return None;
+        }
+        let mut chunks = vec![1];
+        for pair in run.windows(2) {
+            if pair[0].card.rank.value() != pair[1].card.rank.value() + 1 {
+                return None;
+            }
+            if rule.run.holds(pair[1].card, pair[0].card) {
+                *chunks.last_mut().expect("one chunk") += 1;
+            } else {
+                chunks.push(1);
+            }
+        }
+        (chunks.len() > 1).then_some(chunks)
+    }
+
+    fn empty_buffer_columns(&self, to: Option<ZoneId>) -> impl Iterator<Item = ZoneId> + '_ {
+        self.spec
+            .zones_of(ZoneRole::Tableau)
+            .into_iter()
+            .filter(move |&zone| Some(zone) != to && self.zone(zone).is_empty())
+    }
+
+    /// May pick up this mixed sequence for an explicit drag or keyboard transfer.
+    /// The destination is still checked using the ordinary engine and proof.
+    pub fn can_lift_compound(&self, from: ZoneId, count: usize) -> bool {
+        self.buffered_chunks(from, count)
+            .is_some_and(|chunks| self.empty_buffer_columns(None).count() >= chunks.len() - 1)
+    }
+
+    fn proof_position(&self) -> Self {
+        Self {
+            spec: Arc::clone(&self.spec),
+            seed: self.seed,
+            state: self.state.clone(),
+            history: crate::History::new(),
+        }
+    }
+
+    fn shift_cards(&mut self, from: ZoneId, count: u8, to: ZoneId, events: &mut Events) {
+        let zones = &mut self.state.zones;
+        let at = zones[from.index()].len() - usize::from(count);
+        let run: Vec<_> = zones[from.index()].drain(at..).collect();
+        zones[to.index()].extend(run);
+        events.push(Event::CardsMoved { from, to, count });
+        self.flip_top(from, events);
+        self.flip_uncovered(events);
+    }
+
+    fn compound_move(
+        &self,
+        from: ZoneId,
+        count: u8,
+        to: ZoneId,
+    ) -> Result<(Snapshot, Events), IllegalMove> {
+        if self.role(to) != Some(ZoneRole::Tableau) || from == to {
+            return Err(IllegalMove::NoRule);
+        }
+        let chunks = self
+            .buffered_chunks(from, usize::from(count))
+            .ok_or(IllegalMove::BrokenRun)?;
+        let (bottom, rest) = chunks.split_first().expect("at least two chunks");
+        let parking: Vec<_> = self
+            .empty_buffer_columns(Some(to))
+            .take(rest.len())
+            .collect();
+        if parking.len() != rest.len() {
+            return Err(IllegalMove::RunTooLong);
+        }
+
+        // Stable, bounded choreography: park one top chunk per initial empty
+        // column, place the bottom chunk, then restore in reverse parking order.
+        // Refuse rather than search occupied/alternate columns. Intermediate
+        // exposure, collection, or other side effects are not hidden by it.
+        let mut proof = self.proof_position();
+        let parked: Vec<_> = parking
+            .into_iter()
+            .zip(rest.iter().rev().copied())
+            .collect();
+        let steps = parked
+            .iter()
+            .map(|&(buffer, count)| (from, count, buffer))
+            .chain(std::iter::once((from, *bottom, to)))
+            .chain(
+                parked
+                    .iter()
+                    .rev()
+                    .map(|&(buffer, count)| (buffer, count, to)),
+            );
+        let last = 2 * rest.len();
+        for (i, (from, count, to)) in steps.enumerate() {
+            let events = proof.apply(Action::Move { from, count, to })?;
+            if i != last && events.as_slice() != [Event::CardsMoved { from, to, count }] {
+                return Err(IllegalMove::NotPlayable);
+            }
+        }
+
+        // Project what the desktop will display: one net move, with the
+        // ordinary settlement machinery, checked against the exact proof.
+        let mut atomic = self.proof_position();
+        let mut events = Events::new();
+        atomic.shift_cards(from, count, to, &mut events);
+        atomic.settle(&mut events);
+        atomic.refill(&mut events);
+        atomic.track_waste_batches(&self.state);
+        if atomic.state != proof.state {
+            return Err(IllegalMove::NotPlayable);
+        }
+        if atomic.is_won() {
+            events.push(Event::Won);
+        }
+        Ok((atomic.state, events))
     }
 
     fn deal_row_plan(&self) -> Result<(ZoneId, Vec<ZoneId>), IllegalMove> {
@@ -584,7 +723,7 @@ impl RuleGame {
         }
         let cap = match rule.max_run {
             MaxRun::One => 1,
-            MaxRun::Unlimited => usize::MAX,
+            MaxRun::Unlimited | MaxRun::UnlimitedWithEmptyBuffers => usize::MAX,
             MaxRun::FreeCells => self.free_cell_capacity(to),
             MaxRun::FreeCellsOnly => self.empty_cell_count() + 1,
             MaxRun::WholePile if count != pile.len() => return Err(IllegalMove::CountOutOfRange),
@@ -1023,10 +1162,21 @@ impl Game for RuleGame {
             Action::Fill => self.compaction_plan().map(|_| ()),
             Action::DealRow => self.deal_row_plan().map(|_| ()),
             Action::Move { from, count, to } => self.check_move(from, count, to),
+            Action::CompoundMove { from, count, to } => {
+                self.compound_move(from, count, to).map(|_| ())
+            }
         }
     }
 
     fn apply(&mut self, action: Action) -> Result<Events, IllegalMove> {
+        if let Action::CompoundMove { from, count, to } = action {
+            if self.is_won() {
+                return Err(IllegalMove::GameOver);
+            }
+            let (after, events) = self.compound_move(from, count, to)?;
+            self.history.push(std::mem::replace(&mut self.state, after));
+            return Ok(events);
+        }
         self.check(action)?;
         let before = self.state.clone();
         let mut events = Events::new();
@@ -1076,15 +1226,8 @@ impl Game for RuleGame {
                 self.state.active = Some(to);
                 events.push(Event::CardsMoved { from, to, count });
             }
-            Action::Move { from, count, to } => {
-                let zones = &mut self.state.zones;
-                let at = zones[from.index()].len() - count as usize;
-                let run: Vec<_> = zones[from.index()].drain(at..).collect();
-                zones[to.index()].extend(run);
-                events.push(Event::CardsMoved { from, to, count });
-                self.flip_top(from, &mut events);
-                self.flip_uncovered(&mut events);
-            }
+            Action::Move { from, count, to } => self.shift_cards(from, count, to, &mut events),
+            Action::CompoundMove { .. } => unreachable!("compound moves handled above"),
             Action::Remove(_) | Action::Pair(..) => {
                 let rule = self.spec.pair.as_ref().expect("checked");
                 let to = self.spec.first_of(rule.to).expect("validated");
@@ -1403,6 +1546,44 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn buffered_move_requires_visible_ordered_cards_and_explicit_rules() {
+        let setup = Action::Move {
+            from: ZoneId(9),
+            to: ZoneId(0),
+            count: 1,
+        };
+        let shortcut = Action::CompoundMove {
+            from: ZoneId(0),
+            to: ZoneId(8),
+            count: 2,
+        };
+        let mut simon = RuleGame::new(super::super::simple_simon::simple_simon(), 1).unwrap();
+        simon.apply(setup).unwrap();
+        assert!(simon.can_apply(shortcut));
+        for index in [7, 8] {
+            let mut hidden = simon.clone();
+            hidden.state.zones[0][index].face_up = false;
+            let before = hidden.clone();
+            assert!(!hidden.can_lift_compound(ZoneId(0), 2));
+            assert!(hidden.apply(shortcut).is_err());
+            assert_eq!(hidden, before);
+        }
+        let mut unordered = simon.clone();
+        unordered.state.zones[0].swap(7, 8);
+        let before = unordered.clone();
+        assert!(!unordered.can_lift_compound(ZoneId(0), 2));
+        assert!(unordered.apply(shortcut).is_err());
+        assert_eq!(unordered, before);
+        let mut ordinary_spec = simon.spec.as_ref().clone();
+        ordinary_spec.rules[0].max_run = MaxRun::Unlimited;
+        simon.spec = Arc::new(ordinary_spec);
+        let before = simon.clone();
+        assert!(!simon.can_lift_compound(ZoneId(0), 2));
+        assert!(simon.apply(shortcut).is_err());
+        assert_eq!(simon, before);
+    }
+
     #[test]
     fn accordion_wins_when_the_whole_deck_sits_in_one_pile() {
         use crate::engine::accordion::accordion;

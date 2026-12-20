@@ -502,6 +502,7 @@ pub fn hints(game: &RuleGame) -> Vec<Action> {
     let mut scored: Vec<(u8, Action)> = Vec::new();
     for action in game.legal_actions() {
         let score = match action {
+            Action::CompoundMove { .. } => continue, // Manual shortcut, not a hint.
             Action::Pair(..) => 95,
             Action::Remove(_) => 90,
             Action::DealRow | Action::Fill | Action::Redeal => 15,

@@ -190,8 +190,7 @@ impl GenericTable {
             }
             _ => 1,
         };
-        self.game
-            .can_lift(spot.zone, count)
+        (self.game.can_lift(spot.zone, count) || self.game.can_lift_compound(spot.zone, count))
             .then_some((spot.zone, count))
     }
 
@@ -873,7 +872,14 @@ impl GenericTable {
                 count: count as u8,
                 to: spot.zone,
             };
-            if self.apply(action) {
+            let moved = self.apply(action)
+                || (self.game.can_lift_compound(from, count)
+                    && self.apply(Action::CompoundMove {
+                        from,
+                        count: count as u8,
+                        to: spot.zone,
+                    }));
+            if moved {
                 self.selected = None;
                 self.focus = self.at(self.ordinal(spot));
                 self.message = "Card moved.";

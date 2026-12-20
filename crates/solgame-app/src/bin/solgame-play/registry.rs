@@ -56,6 +56,9 @@ fn label(game: &RuleGame, action: Action) -> String {
         // Leave the actual typed action in the numbered list, not in the text.
         Action::Move { .. } if game.spec().clock.is_some() => "reveal current Clock card".into(),
         Action::Move { from, to, count } => format!("move {} > {} ({count})", zone(from), zone(to)),
+        Action::CompoundMove { from, to, count } => {
+            format!("compound move {} > {} ({count})", zone(from), zone(to))
+        }
         Action::Remove(z) => format!("remove {}", zone(z)),
         Action::Pair(a, b) => format!("pair {} + {}", zone(a), zone(b)),
     }

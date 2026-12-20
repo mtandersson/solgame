@@ -138,6 +138,7 @@ fn check<G: Gui>(label: &str, make: &dyn Fn() -> G, steps: usize, problems: &mut
                 "{label}: step {step}: replayed table drifted from engine"
             ));
         }
+        let found_before = problems.len();
         let gestures = here.gestures();
         let mut reached: Vec<(Board, Vec<G::S>)> = Vec::new();
         for gesture in gestures {
@@ -165,10 +166,7 @@ fn check<G: Gui>(label: &str, make: &dyn Fn() -> G, steps: usize, problems: &mut
                 ));
             }
         }
-        if !problems
-            .iter()
-            .all(|p| !p.starts_with(&format!("{label}: step {step}")))
-        {
+        if problems.len() != found_before {
             return;
         }
         // Advance with a gesture that leads to a deterministic engine board.

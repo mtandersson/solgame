@@ -9,7 +9,7 @@ test (tests/gui_e2e_klondike.rs). Needs DISPLAY, python-xlib and the built
 `solgame` and `solgame-play` binaries (cargo build -p solgame-app).
 Run with XDG_DATA_HOME/XDG_CONFIG_HOME pointing at a scratch directory.
 """
-import os, subprocess, sys, time
+import atexit, os, subprocess, sys, time
 from Xlib import X, XK, display
 from Xlib.ext import xtest
 
@@ -38,6 +38,9 @@ def key(name, shift=False):
 oracle = subprocess.Popen([os.path.join(bins, "solgame-play"), "--seed", seed],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
 
+atexit.register(lambda: oracle.kill())
+
+
 def ask(line):
     """Send a command, return the board lines printed after it."""
     oracle.stdin.write(line + "\n")
@@ -45,14 +48,17 @@ def ask(line):
     return read_board()
 
 def read_board():
+    """Read one board (header, stock, foundations, columns 1-7) from the oracle."""
     lines = []
-    # Read until the second 'Deal' header of this reply (header, stock, foundations, 7 columns).
     while True:
         l = oracle.stdout.readline().rstrip("\n")
+        if not l:
+            raise SystemExit("solgame-play ended unexpectedly")
+        if l.startswith("Rejected") or l.startswith("Error") or l.startswith("Unknown"):
+            raise SystemExit(f"oracle rejected the replay: {l}")
         lines.append(l)
         if l.startswith("7:"):
-            break
-    return lines
+            return lines
 
 def column_lengths(lines):
     return {int(l.split(":")[0]): len(l.split(":")[1].split()) for l in lines if l[:2] in [f"{i}:" for i in range(1, 8)]}
@@ -87,7 +93,7 @@ for n, token in enumerate(tokens):
     src, dst = token.split(">")
     src_pile, _, pos = src.partition(".")
     lens = board
-    goto(pile_ord(src_pile if not src_pile.isdigit() else src_pile))
+    goto(pile_ord(src_pile))
     if pos:
         for _ in range(lens[int(src_pile)] - int(pos)):
             key("Up")

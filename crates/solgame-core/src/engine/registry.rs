@@ -31,7 +31,7 @@ use super::{
         SPIDER_4SUIT,
     },
     tripeaks::{tripeaks, TRIPEAKS_NON_WRAPPING},
-    GameId, GameSpec, Redeals, RuleGame, SpecError,
+    GameId, GameSpec, Redeals, RuleGame, ScoreScheme, SpecError,
 };
 use crate::DrawProfile;
 
@@ -66,6 +66,8 @@ pub struct Metadata {
     pub difficulty: Difficulty,
     pub tags: &'static [&'static str],
     pub navigation: Navigation,
+    /// Which score the game keeps; see [`ScoreScheme`].
+    pub scoring: ScoreScheme,
 }
 
 /// Short catalog description and complete compact rules preview.
@@ -137,6 +139,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Easy,
             tags: &["foundations", "alternating colors", "draw one"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::Klondike,
         },
     },
     Definition {
@@ -161,6 +164,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Moderate,
             tags: &["foundations", "alternating colors", "draw three"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::Klondike,
         },
     },
     Definition {
@@ -185,6 +189,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Moderate,
             tags: &["foundations", "open information", "temporary cells"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -208,6 +213,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Moderate,
             tags: &["runs", "one suit", "stock rows"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::Spider,
         },
     },
     Definition {
@@ -231,6 +237,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Easy,
             tags: &["pairing", "single pass", "sum 13"],
             navigation: Navigation::ExposedCards,
+            scoring: ScoreScheme::Pyramid,
         },
     },
     Definition {
@@ -254,6 +261,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Easy,
             tags: &["adjacent ranks", "single pass", "no wrapping"],
             navigation: Navigation::ExposedCards,
+            scoring: ScoreScheme::Golf,
         },
     },
     Definition {
@@ -277,6 +285,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Moderate,
             tags: &["adjacent ranks", "single pass", "no wrapping", "peaks"],
             navigation: Navigation::ExposedCards,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -300,6 +309,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["runs", "two suits", "stock rows"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::Spider,
         },
     },
     Definition {
@@ -323,6 +333,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["runs", "four suits", "stock rows"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::Spider,
         },
     },
     Definition {
@@ -347,6 +358,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Moderate,
             tags: &["foundations", "open tableau", "draw three"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -370,6 +382,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Moderate,
             tags: &["foundations", "open tableau", "same colour", "single pass"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -394,6 +407,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["foundations", "stock rows", "single pass"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -418,6 +432,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Moderate,
             tags: &["foundations", "unordered groups", "no stock"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -442,6 +457,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["foundations", "unordered groups", "same suit", "no stock"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -465,6 +481,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["free cells", "foundations", "same suit"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -488,6 +505,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Moderate,
             tags: &["free cells", "foundations", "same suit", "single card"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -511,6 +529,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["free cells", "foundations", "same suit", "single card"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -534,6 +553,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["runs", "same suit", "stock rows", "one deck"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::Spider,
         },
     },
     Definition {
@@ -558,6 +578,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["two decks", "same suit", "single card", "one pass"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -582,6 +603,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["two decks", "alternating", "kings", "one pass"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -606,6 +628,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "in suit", "single card", "draw 2"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -630,6 +653,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "regardless of suit", "single card", "draw 1"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -654,6 +678,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "by matching colour", "runs", "draw 3"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -678,6 +703,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "by alternating colour", "runs", "draw 2"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -702,6 +728,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "in suit", "runs", "draw 1"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -726,6 +753,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "regardless of suit", "runs", "draw 3"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -750,6 +778,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "by matching colour", "single card", "draw 1"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -774,6 +803,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "in suit", "single card", "draw 2"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -798,6 +828,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "by matching colour", "runs", "draw 3"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -822,6 +853,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "by alternating colour", "runs", "draw 1"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -846,6 +878,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "by alternating colour", "single card", "deal rows"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -870,6 +903,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "by matching colour", "single card", "deal rows"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -894,6 +928,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "regardless of suit", "single card", "deal rows"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -918,6 +953,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "in suit", "single card", "deal rows"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -942,6 +978,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "in suit", "runs", "deal rows"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -966,6 +1003,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "regardless of suit", "runs", "deal rows"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -990,6 +1028,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "by matching colour", "runs", "deal rows"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1014,6 +1053,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "by alternating colour", "runs", "deal rows"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1038,6 +1078,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "in suit", "runs", "deal rows"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1062,6 +1103,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "by alternating colour", "runs", "deal rows"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1086,6 +1128,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "by matching colour", "runs", "draw 1"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1110,6 +1153,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "by alternating colour", "single card", "draw 2"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1134,6 +1178,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "by matching colour", "single card", "draw 2"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1158,6 +1203,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "regardless of suit", "runs", "draw 3"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1182,6 +1228,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "in suit", "single card", "draw 1"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1206,6 +1253,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "regardless of suit", "single card", "draw 1"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1230,6 +1278,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "by alternating colour", "runs", "draw 3"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1254,6 +1303,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "by matching colour", "single card", "draw 2"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1278,6 +1328,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "in suit", "runs", "draw 1"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1302,6 +1353,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["holding cells", "in suit", "single card", "draw 1"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1326,6 +1378,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["two decks", "by alternating colour", "runs", "draw 3"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1350,6 +1403,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["two decks", "by alternating colour", "runs", "draw 1"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1374,6 +1428,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["two decks", "in suit", "runs", "draw 2"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1398,6 +1453,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["two decks", "regardless of suit", "single card", "draw 1"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1422,6 +1478,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["two decks", "regardless of suit", "runs", "draw 1"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1446,6 +1503,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["two decks", "by matching colour", "runs", "draw 3"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1470,6 +1528,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["two decks", "by matching colour", "runs", "draw 2"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1494,6 +1553,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["two decks", "by alternating colour", "single card", "draw 1"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
     Definition {
@@ -1518,6 +1578,7 @@ const DEFINITIONS: [Definition; 59] = [
             difficulty: Difficulty::Hard,
             tags: &["two decks", "in suit", "runs", "draw 1"],
             navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
         },
     },
 ];

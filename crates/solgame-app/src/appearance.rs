@@ -272,7 +272,10 @@ mod tests {
         };
         assert_eq!(Appearance::parse(&appearance.encode()), appearance);
         for style in Style::ALL {
-            let styled = Appearance { style, ..appearance };
+            let styled = Appearance {
+                style,
+                ..appearance
+            };
             assert_eq!(Appearance::parse(&styled.encode()), styled);
         }
         let all = Appearance {

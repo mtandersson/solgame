@@ -809,6 +809,12 @@ impl RuleGame {
                 EmptyAccepts::FoundationBase => {
                     self.foundation_base().is_some_and(|r| base.rank == r)
                 }
+                EmptyAccepts::SharedFoundationBase => self
+                    .spec
+                    .zones_of(ZoneRole::Foundation)
+                    .iter()
+                    .find_map(|&home| self.zone(home).first())
+                    .is_none_or(|first| first.card.rank == base.rank),
                 EmptyAccepts::Any => true,
                 EmptyAccepts::None => false,
             },
@@ -1569,6 +1575,24 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                 for (i, card) in deck.drain(..).rev().enumerate() {
                     zones[ids[i % ids.len()].index()].push(CardState {
                         face_up: *face_up,
+                        ..card
+                    });
+                }
+            }
+            DealStep::RoundRobinWithFoundationPromotions { role } => {
+                let ids = spec.zones_of(*role);
+                let homes = spec.zones_of(ZoneRole::Foundation);
+                for (i, card) in deck.drain(..).rev().enumerate() {
+                    let home = homes.iter().copied().find(|&id| {
+                        spec.zones[id.index()].fixed_suit == Some(card.card.suit)
+                            && zones[id.index()].last().is_some_and(|top| {
+                                top.card.rank.value() + 1 == card.card.rank.value()
+                            })
+                    });
+                    // Every card uses its scheduled column seat, even when it goes home instead.
+                    let to = home.unwrap_or(ids[i % ids.len()]);
+                    zones[to.index()].push(CardState {
+                        face_up: true,
                         ..card
                     });
                 }

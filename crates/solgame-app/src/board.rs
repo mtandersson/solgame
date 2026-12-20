@@ -270,6 +270,27 @@ impl BoardLayout {
         ..Self::SPIDER
     };
 
+    /// Open columns below suited homes, with an optional single holding cell.
+    pub const fn open_castle(columns: u8, cell: bool) -> Self {
+        const HOMES: &[Zone] = &[
+            Zone::Foundation(Suit::Clubs),
+            Zone::Foundation(Suit::Diamonds),
+            Zone::Foundation(Suit::Hearts),
+            Zone::Foundation(Suit::Spades),
+        ];
+        const CELL_HOMES: &[Zone] = &[
+            Zone::Cell(0),
+            Zone::Foundation(Suit::Clubs),
+            Zone::Foundation(Suit::Diamonds),
+            Zone::Foundation(Suit::Hearts),
+            Zone::Foundation(Suit::Spades),
+        ];
+        Self {
+            top_zones: if cell { CELL_HOMES } else { HOMES },
+            ..Self::wide_stock(columns)
+        }
+    }
+
     /// Ten short columns and the standard four suited home piles.
     pub const WESTCLIFF: Self = Self {
         top_zones: KLONDIKE,

@@ -173,6 +173,11 @@ impl RulesScroll {
             map: crate::help_map::Map::opening(variant),
         }
     }
+    #[cfg(test)]
+    pub(crate) fn has_board_guide(&self) -> bool {
+        self.help && self.map.is_some()
+    }
+
     fn help_layout(&self, rule: RuleText, rect: Rect) -> Layout {
         let mut doc = layout(
             rule,

@@ -1,5 +1,5 @@
 use crate::appearance::{atomic_save, user_config};
-use crate::art::{centered, plate, rgb, words};
+use crate::art::{centered, plate, rgb};
 use crate::palette::palette;
 use crate::variant::{Variant, VARIANTS};
 use macroquad::prelude::*;
@@ -11,7 +11,7 @@ use std::io::{self, Read};
 mod gallery;
 use gallery::*;
 use solgame_app::history::Summary;
-use solgame_core::engine::registry::Family;
+use solgame_core::{engine::registry::Family, scoring::Mode};
 const MAX_QUERY: usize = 32;
 
 fn read_favorites(path: &std::path::Path) -> io::Result<Vec<bool>> {
@@ -69,8 +69,6 @@ fn save_favorites(path: &std::path::Path, value: &[bool]) -> io::Result<()> {
 }
 
 pub const BUTTON: Rect = crate::chrome::Tool::Games.rect();
-const RULES_CLOSE: Rect = Rect::new(622., 482., 172., 41.);
-const RULES_BODY: Rect = Rect::new(208., 254., 581., 214.);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Surprise {
@@ -126,6 +124,7 @@ pub struct Catalog {
     /// The tile last clicked and when, to recognise a double-click that starts it.
     last_tile: Option<(usize, f64)>,
     preview: Option<Variant>,
+    rules_mode: Mode,
     preview_scroll: crate::rules_help::RulesScroll,
     matches: Vec<usize>,
     first_visible: usize,
@@ -166,6 +165,7 @@ impl Catalog {
             selected: VARIANTS.iter().position(|v| *v == current).unwrap_or(0),
             armed: false,
             preview: None,
+            rules_mode: Mode::Standard,
             preview_scroll: crate::rules_help::RulesScroll::default(),
             matches: (0..VARIANTS.len()).collect(),
             first_visible: 0,
@@ -364,7 +364,8 @@ impl Catalog {
         }
     }
 
-    pub fn load_slots(&mut self, mode: solgame_core::scoring::Mode) {
+    pub fn load_slots(&mut self, mode: Mode) {
+        self.rules_mode = mode;
         if crate::view_options::current().autosave {
             self.saved = VARIANTS
                 .iter()
@@ -405,15 +406,18 @@ impl Catalog {
         if self.preview.is_some() {
             if close {
                 self.preview = None;
+                self.last_tile = None;
             }
             return true;
         }
         if open {
             self.armed = false;
+            self.last_tile = None;
             self.surprise = None;
             if self.matches.contains(&self.selected) {
-                self.preview = Some(VARIANTS[self.selected]);
-                self.preview_scroll = crate::rules_help::RulesScroll::default();
+                let variant = VARIANTS[self.selected];
+                self.preview = Some(variant);
+                self.preview_scroll = crate::rules_help::RulesScroll::for_help(variant);
             }
             return true;
         }
@@ -505,11 +509,13 @@ impl Catalog {
             rules_key
                 || is_key_pressed(Escape)
                 || is_key_pressed(F10)
-                || (click && RULES_CLOSE.contains(mouse)),
+                || (click && crate::PICKER_RULES_CLOSE.contains(mouse)),
         ) {
             if let Some(variant) = self.preview {
-                self.preview_scroll
-                    .input(variant.metadata().rules, RULES_BODY);
+                self.preview_scroll.input(
+                    crate::active_rules(variant, self.rules_mode),
+                    crate::HELP_BODY,
+                );
             }
             return CatalogAction::KeepOpen;
         }
@@ -675,7 +681,7 @@ impl Catalog {
         Some(CatalogAction::Replace(variant))
     }
 
-    pub fn draw(&self) {
+    pub fn draw(&self, mouse: Vec2) {
         gallery::draw(self);
         if self.choosing {
             draw_rectangle(0., 0., 1000., 685., Color::new(0., 0., 0., 0.7));
@@ -717,31 +723,7 @@ impl Catalog {
             );
         }
         if let Some(variant) = self.preview {
-            crate::viewport::scrim(Color::new(0.03, 0.06, 0.05, 0.85));
-            plate(
-                Rect::new(178., 143., 644., 407.),
-                14.,
-                rgb(palette().surface),
-            );
-            words("Rules", 208., 199., 38., rgb(palette().ink));
-            words(variant.title(), 208., 236., 25., rgb(palette().accent));
-            self.preview_scroll
-                .draw(variant.metadata().rules, RULES_BODY);
-            words(
-                "Wheel / arrows to scroll · Esc to close",
-                208.,
-                510.,
-                16.,
-                rgb(palette().muted),
-            );
-            plate(RULES_CLOSE, 6., rgb(palette().selected));
-            centered(
-                "Back to games",
-                RULES_CLOSE.x + RULES_CLOSE.w / 2.,
-                RULES_CLOSE.y + 28.,
-                19.,
-                rgb(palette().ink),
-            );
+            crate::render_rules_dialog(variant, self.rules_mode, None, &self.preview_scroll, mouse);
         }
     }
 }
@@ -1013,6 +995,62 @@ mod tests {
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::DrawThree));
         assert!(!RULES_BUTTON.overlaps(&BACK) && !RULES_BUTTON.overlaps(&START));
+    }
+
+    #[test]
+    fn rules_dialog_captures_selected_aces_up_in_both_pickers() {
+        for opening in [false, true] {
+            let mut catalog = if opening {
+                Catalog::opening(Variant::DrawThree)
+            } else {
+                Catalog::new(Variant::DrawThree)
+            };
+            catalog.query = "aces up".into();
+            catalog.rebuild();
+            let index = catalog.matches[0];
+            catalog.select(index);
+            let selected = VARIANTS[index];
+            assert_eq!(selected.title(), "Aces Up");
+            let first_visible = catalog.first_visible;
+            let focus = catalog.focus;
+            catalog.last_tile = Some((index, 1.));
+            // F2 describes both directions; the initial press only opens.
+            assert!(catalog.preview_input(true, true));
+            assert_eq!(catalog.preview, Some(selected));
+            assert_eq!(catalog.current, Variant::DrawThree);
+            assert!(catalog.last_tile.is_none());
+            assert!(catalog.preview_scroll.has_board_guide());
+            assert!(catalog.start().is_none());
+            let rules = crate::active_rules(selected, Mode::Standard);
+            assert!(rules.objective.contains("48 cards"));
+            assert!(rules.moves[0].contains("Ace ranks above King"));
+            assert!(catalog.preview_input(false, true));
+            assert!(catalog.preview.is_none() && catalog.last_tile.is_none());
+            assert_eq!(catalog.first_visible, first_visible);
+            assert_eq!(catalog.selected, index);
+            assert_eq!(catalog.query, "aces up");
+            assert!(catalog.focus == focus);
+        }
+    }
+
+    #[test]
+    fn shared_rules_accept_every_picker_variant_with_or_without_a_board_guide() {
+        let mut catalog = Catalog::new(Variant::DrawOne);
+        for (index, &variant) in VARIANTS.iter().enumerate() {
+            catalog.selected = index;
+            assert!(catalog.preview_input(true, false));
+            assert_eq!(catalog.preview, Some(variant));
+            let rules = crate::active_rules(variant, Mode::Standard);
+            assert!(!rules.objective.is_empty() && !rules.layout.is_empty());
+            assert!(!rules.moves.is_empty() && !rules.stock.is_empty() && !rules.tip.is_empty());
+            assert_eq!(
+                catalog.preview_scroll.has_board_guide(),
+                crate::help_map::Map::opening(variant).is_some(),
+                "{}",
+                variant.title()
+            );
+            assert!(catalog.preview_input(false, true));
+        }
     }
 
     #[test]

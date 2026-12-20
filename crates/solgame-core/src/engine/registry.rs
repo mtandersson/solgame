@@ -43,8 +43,8 @@ use super::{
         NAPOLEONS_SHOULDER,
     },
     foundation_routes::{
-        aces_and_kings, betsy_ross, calculation, odd_and_even, ACES_AND_KINGS, BETSY_ROSS,
-        CALCULATION, ODD_AND_EVEN,
+        aces_and_kings, betsy_ross, calculation, interregnum, odd_and_even, ACES_AND_KINGS,
+        BETSY_ROSS, CALCULATION, INTERREGNUM, ODD_AND_EVEN,
     },
     fourteen_out::{fourteen_out, FOURTEEN_OUT},
     freecell::{
@@ -3889,6 +3889,33 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: INTERREGNUM,
+        factory: interregnum,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 280 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Interregnum",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Each foundation follows the rank of the indicator above it.",
+                layout: "Eight open indicators sit above eight empty foundations. Eight tableau columns each start with one open card.",
+                stock: "Deal one open card to each tableau column, including gaps. There are eleven rows, no waste and no redeal.",
+                tip: "Several foundations can need the same rank, but only their own indicators can complete them.",
+                objective: "Complete each thirteen-card foundation with its paired indicator.",
+                moves: &[
+                    "Start with the rank above the indicator: a King indicator starts at Ace. Build upward by rank without regard to suit, wrapping through Ace.",
+                    "Only tableau tops can supply the first twelve cards. The exact indicator above that foundation is the only legal thirteenth card.",
+                    "Never move cards between tableau columns. A gap stays open until the next stock row.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "paired foundations", "stock rows"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -4259,6 +4286,7 @@ mod tests {
             betsy_ross(),
             aces_and_kings(),
             odd_and_even(),
+            interregnum(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

@@ -66,6 +66,12 @@ pub enum Layout {
     Row,
 }
 
+/// One marked card determines the next starting rank and caps its own home.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FoundationIndicator {
+    pub source: ZoneId,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ZoneSpec {
     pub name: String,
@@ -79,6 +85,7 @@ pub struct ZoneSpec {
     pub empty_override: Option<EmptyAccepts>,
     /// A target-specific link for an occupied pile.
     pub onto_override: Option<Link>,
+    pub foundation_indicator: Option<FoundationIndicator>,
     /// A face-down last reserve card turns only on explicit player input.
     pub manual_last_reveal: bool,
     /// Most cards the zone can hold (a free cell holds one).
@@ -97,6 +104,7 @@ impl ZoneSpec {
             fixed_suit: None,
             empty_override: None,
             onto_override: None,
+            foundation_indicator: None,
             manual_last_reveal: false,
             capacity: None,
             blocked_by: Vec::new(),
@@ -108,6 +116,10 @@ impl ZoneSpec {
     }
     pub fn capacity(mut self, capacity: u8) -> Self {
         self.capacity = Some(capacity);
+        self
+    }
+    pub fn foundation_indicator(mut self, source: ZoneId) -> Self {
+        self.foundation_indicator = Some(FoundationIndicator { source });
         self
     }
     pub fn onto_override(mut self, link: Link) -> Self {
@@ -610,6 +622,17 @@ impl GameSpec {
             .map(|i| ZoneId(i as u16))
     }
 
+    /// The one home this protected reserve may eventually complete.
+    pub(crate) fn indicator_home(&self, source: ZoneId) -> Option<ZoneId> {
+        self.zones
+            .iter()
+            .position(|zone| {
+                zone.foundation_indicator
+                    .is_some_and(|pair| pair.source == source)
+            })
+            .map(|index| ZoneId(index as u16))
+    }
+
     /// Structural checks; run once when a spec is built or loaded.
     pub fn validate(&self) -> Result<(), SpecError> {
         let err = |m: &str| Err(SpecError(format!("{}: {m}", self.id)));
@@ -619,6 +642,56 @@ impl GameSpec {
         for (i, z) in self.zones.iter().enumerate() {
             if self.zones[..i].iter().any(|o| o.name == z.name) {
                 return err("duplicate zone name");
+            }
+        }
+        if self
+            .zones
+            .iter()
+            .any(|zone| zone.foundation_indicator.is_some())
+        {
+            let protected = |role| matches!(role, ZoneRole::Reserve | ZoneRole::Foundation);
+            for (index, home) in self.zones.iter().enumerate() {
+                let Some(pair) = home.foundation_indicator else {
+                    continue;
+                };
+                if home.role != ZoneRole::Foundation
+                    || home.capacity != Some(13)
+                    || self.indicator_home(pair.source) != Some(ZoneId(index as u16))
+                    || self.zones.get(pair.source.index()).is_none_or(|marker| {
+                        marker.role != ZoneRole::Reserve
+                            || marker.capacity != Some(1)
+                            || marker.manual_last_reveal
+                    })
+                {
+                    return err("a paired foundation needs a unique one-card reserve indicator");
+                }
+            }
+            if self.rules.iter().any(|rule| {
+                rule.to == ZoneRole::Reserve
+                    || rule.from == ZoneRole::Foundation
+                    || (rule.from == ZoneRole::Reserve && rule.to != ZoneRole::Foundation)
+            }) || self.deal_row.is_some_and(|row| {
+                protected(row.to)
+                    || matches!(row.width, DealRowWidth::DivertFinalPartial { to } if protected(to))
+            }) || self
+                .compaction
+                .is_some_and(|compaction| protected(compaction.to))
+                || self.refill.is_some_and(|refill| {
+                    protected(refill.to)
+                        || protected(refill.from)
+                        || refill.fallback.is_some_and(protected)
+                })
+                || self.clock.is_some_and(|clock| protected(clock.role))
+                || self
+                    .collect
+                    .is_some_and(|collect| protected(collect.from) || protected(collect.to))
+                || self.pair.as_ref().is_some_and(|pair| {
+                    protected(pair.to) || pair.from.iter().copied().any(protected)
+                })
+            {
+                return err(
+                    "paired foundation indicators must remain untouched until their final move",
+                );
             }
         }
         if self.gap_redeals().is_some()

@@ -709,6 +709,10 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::GolfNonWrapping => "golf-1",
         Variant::Spec(game) => game.id(),
     };
+    encode_with_key(win, magic, variant)
+}
+
+fn encode_with_key(win: Win, magic: &str, variant: &str) -> String {
     let mut record = format!(
         "{magic}\n{}\n{variant}\n{}\n{}\n{}\n{}\n",
         win.attempt.key(),
@@ -753,7 +757,8 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
     if lines.next() != Some(magic) || lines.next() != Some(id.key().as_str()) {
         return Err(bad_record());
     }
-    let variant = match lines.next() {
+    let key = lines.next();
+    let variant = match key {
         Some("klondike-1") => Variant::KlondikeDrawOne,
         Some("klondike-3") => Variant::KlondikeDrawThree,
         Some("freecell") => Variant::FreeCell,
@@ -806,7 +811,15 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         win.score = Some(score);
     }
     // Reject noncanonical forms including missing final newline or trailing data.
-    if encode(win, magic).as_bytes() == bytes {
+    // A legacy alias has already passed the same strict key lookup. Validate
+    // every other byte against that spelling and write only the canonical key.
+    let expected = match (variant, key) {
+        (Variant::Spec(game), Some(old)) if game.aliases().any(|alias| alias == old) => {
+            encode_with_key(win, magic, old)
+        }
+        _ => encode(win, magic),
+    };
+    if expected.as_bytes() == bytes {
         Ok(win)
     } else {
         Err(bad_record())
@@ -815,6 +828,34 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn history_keys_and_aliases_round_trip_without_collisions() {
+        let mut keys = std::collections::HashSet::new();
+        for &variant in Variant::all() {
+            let win = Attempt::start(Deal {
+                variant,
+                seed: 5,
+                shuffle_version: 1,
+            })
+            .won(7);
+            let canonical = encode(win, WIN_MAGIC);
+            assert!(keys.insert(canonical.lines().nth(2).unwrap().to_string()));
+            assert_eq!(
+                decode(win.attempt, canonical.as_bytes(), WIN_MAGIC).unwrap(),
+                win
+            );
+            if let Variant::Spec(game) = variant {
+                for alias in game.aliases() {
+                    assert!(keys.insert(alias.to_string()));
+                    let old = encode_with_key(win, WIN_MAGIC, alias);
+                    let read = decode(win.attempt, old.as_bytes(), WIN_MAGIC).unwrap();
+                    assert_eq!(encode(read, WIN_MAGIC), canonical);
+                    assert!(decode(win.attempt, old.trim_end().as_bytes(), WIN_MAGIC).is_err());
+                }
+            }
+        }
+    }
+
     #[test]
     fn fresh_deals_wait_and_wins_freeze_the_clock() {
         let mut a = Attempt::start(deal());

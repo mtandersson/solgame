@@ -236,3 +236,71 @@ fn every_catalog_game_resumes_exactly_and_replays_with_a_fresh_attempt() -> std:
     }
     std::fs::remove_dir_all(dir)
 }
+
+#[test]
+fn every_native_opening_has_pointer_targets_at_two_widths() {
+    use solgame_app::{board::set_visible_span, generic_board::GenericBoard, pyramid_board};
+    use solgame_core::engine::{Action, Game as _, ZoneRole};
+    for &game in crate::variant::VARIANTS.iter() {
+        let profile = game.checkpoint_profile().unwrap();
+        if matches!(profile, Profile::Spec(_)) {
+            continue;
+        }
+        let mut table = crate::Table::new(0);
+        let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+        crate::launch_deal(
+            &mut table,
+            &mut free,
+            &mut spider,
+            &mut pyramid,
+            &mut golf,
+            profile,
+            5,
+        );
+        let opening = crate::live_rules(&table, &free, &spider, &pyramid, &golf);
+        for width in [1000., 1400.] {
+            set_visible_span((1000. - width) / 2., width);
+            if let Some(pyramid) = &pyramid {
+                let view = pyramid.game().view();
+                for tile in pyramid_board::tiles(&view).filter(|tile| tile.interactive) {
+                    assert_eq!(
+                        pyramid_board::hit(&view, tile.rect.center()),
+                        Some(tile.spot)
+                    );
+                }
+                continue;
+            }
+            let layout = free
+                .as_ref()
+                .map(|t| t.layout())
+                .or_else(|| spider.as_ref().map(|t| t.layout()))
+                .unwrap_or(crate::LAYOUT);
+            let board = GenericBoard::new(opening, layout);
+            let check = |zone, count: usize| {
+                let cards = board.card_rects(opening, zone);
+                let index = cards.len().saturating_sub(count);
+                let r = cards
+                    .get(index)
+                    .copied()
+                    .unwrap_or_else(|| board.slot(zone).unwrap());
+                let hit = board
+                    .hit(opening, macroquad::prelude::vec2(r.center().x, r.y + 2.))
+                    .unwrap();
+                assert_eq!((hit.zone, hit.index), (zone, index), "{game:?}");
+            };
+            for action in opening.legal_actions() {
+                match action {
+                    Action::Move { from, count, to } => {
+                        check(from, count.into());
+                        check(to, 1);
+                    }
+                    Action::Draw | Action::DealRow => {
+                        check(opening.spec().first_of(ZoneRole::Stock).unwrap(), 1)
+                    }
+                    _ => panic!("unmapped native action {action:?}"),
+                }
+            }
+        }
+        set_visible_span(0., 1000.);
+    }
+}

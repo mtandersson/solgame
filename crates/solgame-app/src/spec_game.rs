@@ -77,6 +77,13 @@ impl SpecGame {
         })
     }
 
+    /// Historical storage keys. Engine save IDs always remain canonical.
+    pub fn aliases(self) -> impl Iterator<Item = &'static str> {
+        LEGACY_KEYS
+            .iter()
+            .filter_map(move |&(alias, id)| (id == self.id()).then_some(alias))
+    }
+
     /// Registry id; also the persisted key in history, favourites and recents.
     pub const fn id(self) -> &'static str {
         self.0
@@ -114,6 +121,13 @@ mod tests {
             SpecGame::from_id("tripeaks-non-wrapping")
         );
         assert!(SpecGame::from_id("tripeaks").is_none());
+        for (alias, id) in LEGACY_KEYS {
+            assert!(registry::lookup_str(alias).is_none());
+            assert_eq!(
+                SpecGame::from_key(alias),
+                Some(SpecGame::from_id(id).unwrap())
+            );
+        }
         for game in SpecGame::all() {
             assert_eq!(SpecGame::from_id(game.id()), Some(*game));
             assert_eq!(SpecGame::from_key(game.id()), Some(*game));

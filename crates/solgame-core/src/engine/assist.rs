@@ -107,7 +107,7 @@ pub fn finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
 /// moves and removals lead, then moves that turn up a face-down card, empty a pile,
 /// or play from the waste or a cell, then other tableau moves, free-cell parking
 /// (unless it reveals a card), a row deal and finally the stock draw. A move that only shifts a whole pile onto
-/// an empty one, or taking a card back off a foundation, is never suggested. Equal
+/// an equivalent empty one, or taking a card back off a foundation, is never suggested. Equal
 /// scores keep the engine's action order, so the list is deterministic. Never
 /// changes the position.
 pub fn hints(game: &RuleGame) -> Vec<Action> {
@@ -128,7 +128,12 @@ pub fn hints(game: &RuleGame) -> Vec<Action> {
                 if role(from) == ZoneRole::Foundation {
                     continue;
                 }
-                if empties && game.zone(to).is_empty() && role(from) == role(to) {
+                // Moving to a gap changes its neighbours, even between single-card slots.
+                if empties
+                    && game.zone(to).is_empty()
+                    && role(from) == role(to)
+                    && spec.gap_redeals().is_none()
+                {
                     continue;
                 }
                 match role(to) {

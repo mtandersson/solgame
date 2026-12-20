@@ -241,6 +241,14 @@ impl PyramidTable {
     pub const fn selection(&self) -> Option<Source> {
         self.selection
     }
+    /// The shared rule engine behind this table, for headless comparison.
+    pub fn rules(&self) -> &solgame_core::engine::RuleGame {
+        self.game.rules()
+    }
+    /// The board as the renderer sees it; `tiles` lists its click targets.
+    pub fn view(&self) -> View {
+        self.game.view()
+    }
     pub fn is_stuck(&self) -> bool {
         self.game.outcome() == Outcome::Stuck
     }

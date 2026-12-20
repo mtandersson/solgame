@@ -3641,6 +3641,157 @@ fn simple_simon_compound_move_uses_native_drag_and_enter_routes() {
 
 #[cfg(test)]
 #[test]
+fn emperor_compound_uses_visible_drag_and_keyboard_with_exact_source_flip() -> std::io::Result<()> {
+    use solgame_core::engine::{forty_thieves::EMPEROR, save::SaveGame, Event, ZoneRole};
+    use solgame_core::{Rank, Suit};
+
+    let history = History::new(std::env::temp_dir().join("solgame-emperor-compound-history"));
+    let prep = [(2, 3), (0, 3), (0, 1), (0, 4), (9, 2), (9, 8), (0, 9)];
+    let setup = |f, t| EngineAction::Move {
+        from: f,
+        count: 1,
+        to: t,
+    };
+    for keyboard in [false, true] {
+        let mut active = GenericTable::new(EMPEROR, 25)?;
+        let columns = active.game.spec().zones_of(ZoneRole::Tableau);
+        let (from, to, buffer) = (columns[4], columns[3], columns[0]);
+        for (f, t) in prep {
+            active.execute(setup(columns[f], columns[t])).unwrap();
+        }
+        let before = active.game.clone();
+        let old_save = active.save()?;
+        let old_bytes = old_save.encode().unwrap();
+        assert_eq!(before.deal_id().rules_revision, 1);
+        assert!(old_bytes.ends_with(&[1, 10, 0, 19, 0, 1]));
+        assert_eq!(
+            SaveGame::decode(&old_bytes).unwrap().replay().unwrap(),
+            before
+        );
+        let pile = before.zone(from);
+        let at = pile.len() - 2;
+        assert!(!pile[at - 1].face_up);
+        assert_eq!(
+            (pile[at].card.rank, pile[at].card.suit),
+            (Rank::Four, Suit::Spades)
+        );
+        assert_eq!(
+            (pile[at + 1].card.rank, pile[at + 1].card.suit),
+            (Rank::Three, Suit::Diamonds)
+        );
+        assert!(before.zone(buffer).is_empty());
+        assert_eq!(
+            columns
+                .iter()
+                .filter(|&&id| before.zone(id).is_empty())
+                .count(),
+            1
+        );
+        assert!(!before.can_lift(from, 2));
+        assert!(!before.can_lift_compound(from, 3));
+        assert!(!before.can_apply(EngineAction::Move { from, to, count: 2 }));
+        let compound = EngineAction::CompoundMove { from, to, count: 2 };
+        assert!(before.can_apply(compound));
+        assert!(!before.legal_actions().contains(&compound));
+        // A different exposed run in the same legal position starts with
+        // a red Queen, but the adjacent-rank King is also red.
+        let wrong_from = columns[8];
+        let wrong_to = columns[7];
+        let wrong_pile = before.zone(wrong_from);
+        let queen = wrong_pile[wrong_pile.len() - 2].card;
+        let king = before.zone(wrong_to).last().unwrap().card;
+        assert_eq!((queen.rank, queen.suit), (Rank::Queen, Suit::Hearts));
+        assert_eq!((king.rank, king.suit), (Rank::King, Suit::Hearts));
+        assert!(before.can_lift_compound(wrong_from, 2));
+        assert!(!before.can_apply(EngineAction::CompoundMove {
+            from: wrong_from,
+            to: wrong_to,
+            count: 2,
+        }));
+        assert!(!before.can_apply(EngineAction::CompoundMove {
+            from,
+            to: buffer,
+            count: 2
+        }));
+        let mut no_buffer = before.clone();
+        no_buffer.apply(setup(columns[1], buffer)).unwrap();
+        assert!(!no_buffer.can_apply(compound));
+        let mut primitive = before.clone();
+        let _ = primitive.apply(setup(from, buffer)).unwrap();
+        let middle = primitive.apply(setup(from, to)).unwrap();
+        assert_eq!(
+            middle,
+            [
+                Event::CardsMoved { from, to, count: 1 },
+                Event::CardFlipped {
+                    zone: from,
+                    index: (at - 1) as u16,
+                    face_up: true
+                },
+            ]
+        );
+        primitive.apply(setup(buffer, to)).unwrap();
+        let mut atomic = before.clone();
+        assert_eq!(
+            atomic.apply(compound).unwrap(),
+            [
+                Event::CardsMoved { from, to, count: 2 },
+                Event::CardFlipped {
+                    zone: from,
+                    index: (at - 1) as u16,
+                    face_up: true
+                },
+            ]
+        );
+        for index in 0..before.spec().zones.len() {
+            let zone = ZoneId(index as u16);
+            assert_eq!(atomic.zone(zone), primitive.zone(zone));
+        }
+
+        let board = GenericBoard::new(&active.game, generic_layout(&active));
+        let start = board.card_rects(&active.game, from)[at].point() + vec2(5., 5.);
+        let end = board.card_rects(&active.game, to).last().unwrap().center();
+        let source = generic_hit(&active, start).unwrap();
+        let target = generic_hit(&active, end).unwrap();
+        assert_eq!((source.zone, source.index, target.zone), (from, at, to));
+        if keyboard {
+            for spot in [source, target] {
+                active.focus = spot;
+                assert_eq!(
+                    shared_keys(&mut active, |key| key == KeyCode::Enter, false),
+                    PlayKeyEffect::ShowFocus
+                );
+            }
+        } else {
+            let lifted = generic_held(&active, source, start).unwrap();
+            assert_eq!(lifted.rects().len(), 2);
+            match release(Some((source, start)), end, Some(&lifted), |p| {
+                generic_hit(&active, p)
+            }) {
+                Some(Gesture::Transfer(source, target)) => active.transfer(source, target),
+                _ => panic!("a supported Emperor run should reach the shared drag release"),
+            }
+        }
+        assert_eq!(active.game, atomic);
+        let mut expected = old_save.actions;
+        expected.push(compound);
+        let bytes = active.save()?.encode().unwrap();
+        assert!(bytes.ends_with(&[8, 14, 0, 13, 0, 2]));
+        let saved = SaveGame::decode(&bytes).unwrap();
+        assert_eq!(saved.actions, expected);
+        let mut resumed = GenericTable::from_save(saved, &history)?;
+        assert_eq!(resumed.game, active.game);
+        resumed.undo();
+        assert_eq!(resumed.game, before);
+        assert!(!resumed.game.zone(from)[at - 1].face_up);
+        resumed.redo();
+        assert_eq!(resumed.game, atomic);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
 fn wildflower_compound_drag_and_enter_keep_the_shared_replay_exact() -> std::io::Result<()> {
     use solgame_core::engine::{flower_garden::WILDFLOWER, save::SaveGame};
     // First 30 ordinary actions of the independently tested seed-7 win.

@@ -46,8 +46,10 @@ use super::{
     gaps::{gaps, GAPS},
     golf::{golf, golf_rush, GOLF_NON_WRAPPING, GOLF_RUSH},
     klondike::{
-        alaska, easthaven, klondike, russian, thoughtful, whitehead, yukon, ALASKA, EASTHAVEN,
-        KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
+        alaska, aunt_mary, big_harp, blind_alleys, eastcliff, easthaven, klondike, russian,
+        thoughtful, thumb_and_pouch, whitehead, yukon, ALASKA, AUNT_MARY, BIG_HARP, BLIND_ALLEYS,
+        EASTCLIFF, EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, THUMB_AND_POUCH,
+        WHITEHEAD, YUKON,
     },
     links::{links, LINKS},
     monte_carlo::{monte_carlo, MONTE_CARLO},
@@ -127,6 +129,7 @@ pub enum Strip {
     NineNumbered,
     NineCompact,
     SevenSuited,
+    SixSuited,
     SevenRuns,
 }
 
@@ -1979,7 +1982,7 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "Clear a column to make space for a single card of any rank.",
                 objective: "Complete all eight foundations, from Ace to King in suit.",
                 moves: &[
-                    "Play the top card of a tableau column or the waste. Groups cannot move.",
+                    "Play the top card of a tableau column or the waste. An exposed alternating run can be transferred as a shortcut if each extra card has a spare empty column.",
                     "Build tableau columns down by one rank, alternating red and black; turn up newly uncovered cards.",
                     "Start a foundation with an Ace and build it in suit. Either copy can start a separate foundation.",
                 ],
@@ -2951,6 +2954,146 @@ static DEFINITIONS: &[Definition] = &[
         },
     },
     Definition {
+        id: THUMB_AND_POUCH,
+        factory: thumb_and_pouch,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SevenSuited),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Thumb and Pouch",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build descending runs across different suits, even when their colours match.",
+                layout: "Seven columns start with one through seven cards, only the uppermost card showing. The other 24 are in the stock.",
+                stock: "Draw one card at a time onto the waste. Play the top waste card. There is no recycle.",
+                tip: "A gap makes room for a useful sequence even when you have no King.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Build downward one rank at a time: neighbouring cards must have different suits.",
+                    "An empty column accepts any legal exposed run or single card.",
+                    "Move an ordered, exposed run between columns. Turn up any hidden card you uncover.",
+                    "You can bring the top card of a foundation back if it fits a column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "different suits", "single pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: BLIND_ALLEYS,
+        factory: blind_alleys,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SixSuited),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Blind Alleys",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Work through short columns with one chance to recycle the stock.",
+                layout: "Six columns start with two hidden cards and one open card each. The stock holds the other 34.",
+                stock: "Draw one card at a time onto the waste. Play its top card. You can recycle the waste once.",
+                tip: "A gap can take a run of any starting rank. Try to clear a column before using up your recycle.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    ALTERNATE,
+                    "An empty column accepts any legal exposed run or single card.",
+                    "Move an ordered, exposed run between columns. Turn up any hidden card you uncover.",
+                    "You can bring the top card of a foundation back if it fits a column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "six columns", "one redeal"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: EASTCLIFF,
+        factory: eastcliff,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SevenSuited),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Eastcliff",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Uncover seven short columns with no second pass through the stock.",
+                layout: "Each of the seven columns starts with two hidden cards and one open card. There are 31 cards in the stock.",
+                stock: "Draw one to the waste at a time and play only the top waste card. There is no recycle.",
+                tip: "Use a gap to uncover another card while you still have stock to work with.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    ALTERNATE,
+                    "An empty column accepts any legal exposed run or single card.",
+                    "Move an ordered, exposed run between columns. Turn up any hidden card you uncover.",
+                    "You can bring the top card of a foundation back if it fits a column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "short columns", "single pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: BIG_HARP,
+        factory: big_harp,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::WideStock(10)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Big Harp",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Work through a ten-column staircase with two decks and flexible gaps.",
+                layout: "Ten columns begin with one through ten cards, only the uppermost card showing. There are 49 cards in the stock.",
+                stock: "Draw one to the waste at a time and play its top card. There is no recycle.",
+                tip: "Clear the shallow columns to open gaps before trying to move the longest stacks.",
+                objective: "Build eight suited foundations from Ace through King.",
+                moves: &[
+                    ALTERNATE,
+                    "An empty column accepts any legal exposed run or single card.",
+                    "Move an ordered, exposed run between columns. Turn up any hidden card you uncover.",
+                    "You can bring the top card of a foundation back if it fits a column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "two decks", "single pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: AUNT_MARY,
+        factory: aunt_mary,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SixSuited),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Aunt Mary",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Read an uneven pattern of exposed cards across six equally deep columns.",
+                layout: "Each of six columns holds six cards. From left to right, the exposed counts are six, five, four, three, two and one. The stock holds 16 cards.",
+                stock: "Draw one card to the waste at a time. Only the top waste card is playable, and there is no recycle.",
+                tip: "Play from the open columns when it helps uncover the deeper hidden cards on the right.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    ALTERNATE,
+                    KINGS,
+                    "Move an ordered, exposed run between columns. Turn up any hidden card you uncover.",
+                    "You can bring the top card of a foundation back if it fits a column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "six columns", "single pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
         id: BLACK_WIDOW,
         factory: black_widow,
         metadata: Metadata {
@@ -3413,6 +3556,11 @@ mod tests {
             maria(),
             napoleons_shoulder(),
             diplomat(),
+            thumb_and_pouch(),
+            blind_alleys(),
+            eastcliff(),
+            big_harp(),
+            aunt_mary(),
             black_widow(),
             tarantula(),
             relaxed_spider(),

@@ -229,6 +229,23 @@ impl Variant {
 mod tests {
     use super::*;
     #[test]
+    fn new_klondike_games_are_selectable_by_stable_keys() {
+        for key in [
+            "thumb-and-pouch",
+            "blind-alleys",
+            "eastcliff",
+            "big-harp",
+            "aunt-mary",
+        ] {
+            let Some(Variant::Spec(game)) = Variant::from_favorite_key(key) else {
+                panic!("{key} must resolve to a shared-engine game");
+            };
+            assert_eq!(game.id(), key);
+            assert!(VARIANTS.contains(&Variant::Spec(game)), "{key}");
+        }
+    }
+
+    #[test]
     fn ten_column_games_have_distinct_play_rules() {
         use solgame_core::engine::ZoneRole;
         let mut seen = Vec::new();

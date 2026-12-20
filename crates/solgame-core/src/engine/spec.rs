@@ -140,6 +140,7 @@ pub enum ColourRule {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SuitRule {
     Same,
+    Different,
     Any,
 }
 
@@ -174,6 +175,7 @@ impl Link {
         };
         let suit_ok = match self.suit {
             SuitRule::Same => upper.suit == lower.suit,
+            SuitRule::Different => upper.suit != lower.suit,
             SuitRule::Any => true,
         };
         rank_ok && colour_ok && suit_ok
@@ -192,6 +194,8 @@ pub enum EmptyAccepts {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MaxRun {
     One,
+    /// Ordinary moves are singles; an explicit compound move may certify a run using empty tableau buffers.
+    OneWithEmptyBuffers,
     Unlimited,
     /// Unlimited ordinary runs, with an explicit shortcut using empty tableau buffers.
     UnlimitedWithEmptyBuffers,
@@ -256,6 +260,11 @@ pub enum DealStep {
         role: ZoneRole,
         heights: Vec<u8>,
         face_up_tail: u8,
+    },
+    /// Row-wise opening with independently configured height and open tail per zone.
+    OpenTails {
+        role: ZoneRole,
+        columns: Vec<(u8, u8)>,
     },
     /// Deck order, one card at a time to each zone of the role in turn, until the deck is empty.
     RoundRobin { role: ZoneRole, face_up: bool },
@@ -670,6 +679,13 @@ impl GameSpec {
                     return err("rank opening needs suited target piles");
                 }
             }
+            if let DealStep::OpenTails { role, columns } = step {
+                if columns.len() != self.zones_of(*role).len()
+                    || columns.iter().any(|&(height, open)| open > height)
+                {
+                    return err("opening heights and tails must fit their target zones");
+                }
+            }
             let role = match step {
                 DealStep::ShuffledFans { .. } | DealStep::OrderedFans { .. } => ZoneRole::Tableau,
                 DealStep::Staircase(r)
@@ -678,6 +694,7 @@ impl GameSpec {
                 | DealStep::RankDistinctEightBySix { role: r }
                 | DealStep::BatchEach { role: r, .. }
                 | DealStep::Heights { role: r, .. }
+                | DealStep::OpenTails { role: r, .. }
                 | DealStep::RoundRobin { role: r, .. }
                 | DealStep::SpecificCard { role: r, .. }
                 | DealStep::RankToSuitPiles { role: r, .. }

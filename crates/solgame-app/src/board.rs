@@ -417,6 +417,13 @@ impl BoardLayout {
         compact_hidden_first: true,
     };
 
+    /// Six-column tableau under the standard four suited foundations.
+    pub const SIX_SUITED: Self = Self {
+        left: 99.,
+        columns: 6,
+        ..Self::KLONDIKE
+    };
+
     pub const FREECELL: Self = Self {
         card_width: 106.,
         card_height: 132.,

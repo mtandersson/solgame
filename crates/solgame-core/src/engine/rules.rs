@@ -6,8 +6,9 @@ use super::model::{
     Action, CardInstanceId, CardState, Event, Events, Game, IllegalMove, Outcome, View, ZoneView,
 };
 use super::spec::{
-    ClockRule, DealId, DealRowWidth, DealStep, EmptyAccepts, GameSpec, MaxRun, MoveRule, PairMatch,
-    PairReach, RankStep, Redeals, SingleRemoval, SpecError, SuitRule, WinRule, ZoneId, ZoneRole,
+    ClockRule, ColourRule, DealId, DealRowWidth, DealStep, EmptyAccepts, GameSpec, MaxRun,
+    MoveRule, PairMatch, PairReach, RankStep, Redeals, SingleRemoval, SpecError, SuitRule, WinRule,
+    ZoneId, ZoneRole,
 };
 use crate::{Card, DealRng, Rank, Suit};
 
@@ -271,7 +272,7 @@ impl RuleGame {
                 .filter(|r| r.from == role)
                 .any(|rule| {
                     let size_ok = match rule.max_run {
-                        MaxRun::One => count == 1,
+                        MaxRun::One | MaxRun::OneWithEmptyBuffers => count == 1,
                         MaxRun::WholePile => count == pile.len(),
                         MaxRun::FreeCellsOnly => count <= self.empty_cell_count() + 1,
                         MaxRun::Unlimited
@@ -284,13 +285,25 @@ impl RuleGame {
                 })
     }
 
-    /// Match the visible rank run, then split it into maximal ordinary suited chunks.
+    /// Match a visible descending run and split it into ordinary legal units.
     fn buffered_chunks(&self, from: ZoneId, count: usize) -> Option<Vec<u8>> {
         let rule = self.rule_for(ZoneRole::Tableau, ZoneRole::Tableau)?;
+        let singles = match rule.max_run {
+            MaxRun::OneWithEmptyBuffers
+                if rule.onto.rank == RankStep::Descending
+                    && rule.onto.colour == ColourRule::Alternating
+                    && rule.onto.suit == SuitRule::Any =>
+            {
+                true
+            }
+            MaxRun::UnlimitedWithEmptyBuffers
+                if rule.run.rank == RankStep::Descending && rule.run.suit == SuitRule::Same =>
+            {
+                false
+            }
+            _ => return None,
+        };
         if self.role(from) != Some(ZoneRole::Tableau)
-            || rule.max_run != MaxRun::UnlimitedWithEmptyBuffers
-            || rule.run.rank != RankStep::Descending
-            || rule.run.suit != SuitRule::Same
             || rule.empty != EmptyAccepts::Any
             || !(2..=13).contains(&count)
             || self.spec.zones[from.index()]
@@ -303,11 +316,22 @@ impl RuleGame {
         let pile = self.zone(from);
         let start = pile.len().checked_sub(count)?;
         let run = pile.get(start..)?;
-        // Do not simulate a deal that would reveal an unknown card beneath
-        // the dragged run. This opt-in currently has only open tableau.
+        // Single-card buffers can turn the original source's next card only
+        // after sending the selected bottom card away. Its rank is immaterial.
         let hides_below = start > 0 && !pile[start - 1].face_up;
-        if (self.spec.flip_exposed && hides_below) || !run.iter().all(|card| card.face_up) {
+        if (!singles && self.spec.flip_exposed && hides_below)
+            || !run.iter().all(|card| card.face_up)
+        {
             return None;
+        }
+        if singles {
+            if !run
+                .windows(2)
+                .all(|pair| rule.onto.holds(pair[1].card, pair[0].card))
+            {
+                return None;
+            }
+            return Some(vec![1; count]);
         }
         let mut chunks = vec![1];
         for pair in run.windows(2) {
@@ -379,8 +403,12 @@ impl RuleGame {
 
         // Stable, bounded choreography: park one top chunk per initial empty
         // column, place the bottom chunk, then restore in reverse parking order.
-        // Refuse rather than search occupied/alternate columns. Intermediate
-        // exposure, collection, or other side effects are not hidden by it.
+        // Refuse rather than search occupied/alternate columns. Only the
+        // original source may turn a card before the last step, exactly when
+        // its selected bottom card leaves. Neither staging nor replay uses it.
+        let exposed_index = (self.zone(from).len() - usize::from(count))
+            .checked_sub(1)
+            .filter(|&index| self.spec.flip_exposed && !self.zone(from)[index].face_up);
         let mut proof = self.proof_position();
         let parked: Vec<_> = parking
             .into_iter()
@@ -399,8 +427,25 @@ impl RuleGame {
         let last = 2 * rest.len();
         for (i, (from, count, to)) in steps.enumerate() {
             let events = proof.apply(Action::Move { from, count, to })?;
-            if i != last && events.as_slice() != [Event::CardsMoved { from, to, count }] {
-                return Err(IllegalMove::NotPlayable);
+            if i != last {
+                let moved = Event::CardsMoved { from, to, count };
+                let expected_flip = exposed_index.filter(|_| i == rest.len());
+                let matches_proof = if let Some(index) = expected_flip {
+                    events.as_slice()
+                        == [
+                            moved,
+                            Event::CardFlipped {
+                                zone: from,
+                                index: index as u16,
+                                face_up: true,
+                            },
+                        ]
+                } else {
+                    events.as_slice() == [moved]
+                };
+                if !matches_proof {
+                    return Err(IllegalMove::NotPlayable);
+                }
             }
         }
 
@@ -729,7 +774,7 @@ impl RuleGame {
             }
         }
         let cap = match rule.max_run {
-            MaxRun::One => 1,
+            MaxRun::One | MaxRun::OneWithEmptyBuffers => 1,
             MaxRun::Unlimited | MaxRun::UnlimitedWithEmptyBuffers => usize::MAX,
             MaxRun::FreeCells => self.free_cell_capacity(to),
             MaxRun::FreeCellsOnly => self.empty_cell_count() + 1,
@@ -1390,6 +1435,35 @@ fn extract_opening_card(
     Ok(state)
 }
 
+fn deal_open_tails(
+    spec: &GameSpec,
+    role: ZoneRole,
+    columns: &[(u8, u8)],
+    deck: &mut Vec<CardState>,
+    zones: &mut [Vec<CardState>],
+) -> Result<(), SpecError> {
+    let ids = spec.zones_of(role);
+    if columns.len() != ids.len()
+        || columns.iter().map(|&(h, _)| usize::from(h)).sum::<usize>() > deck.len()
+    {
+        return Err(SpecError(format!(
+            "{}: deal heights do not fit remaining deck or target zones",
+            spec.id
+        )));
+    }
+    for row in 0..columns.iter().map(|&(h, _)| h).max().unwrap_or(0) {
+        for (id, &(height, open)) in ids.iter().zip(columns) {
+            if row < height {
+                zones[id.index()].push(CardState {
+                    face_up: height - row <= open,
+                    ..deck.pop().expect("deck covers the deal")
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
 fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
     let run_suits: Vec<Suit> = spec
         .run_suits
@@ -1484,29 +1558,11 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                 heights,
                 face_up_tail,
             } => {
-                let ids = spec.zones_of(*role);
-                if heights.len() != ids.len()
-                    || heights
-                        .iter()
-                        .map(|&height| usize::from(height))
-                        .sum::<usize>()
-                        > deck.len()
-                {
-                    return Err(SpecError(format!(
-                        "{}: deal heights do not fit remaining deck or target zones",
-                        spec.id
-                    )));
-                }
-                for row in 0..heights.iter().copied().max().unwrap_or(0) {
-                    for (id, &h) in ids.iter().zip(heights) {
-                        if row < h {
-                            zones[id.index()].push(CardState {
-                                face_up: h - row <= *face_up_tail,
-                                ..deck.pop().expect("deck covers the deal")
-                            });
-                        }
-                    }
-                }
+                let columns: Vec<_> = heights.iter().map(|&h| (h, *face_up_tail)).collect();
+                deal_open_tails(spec, *role, &columns, &mut deck, &mut zones)?;
+            }
+            DealStep::OpenTails { role, columns } => {
+                deal_open_tails(spec, *role, columns, &mut deck, &mut zones)?;
             }
             DealStep::RoundRobin { role, face_up } => {
                 let ids = spec.zones_of(*role);

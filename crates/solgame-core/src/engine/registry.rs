@@ -422,7 +422,8 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "Try to put a card on its own suit if both placements reveal the same number of cards.",
                 objective: "Clear all eight complete king-to-ace runs.",
                 moves: &[
-                    "Build down by rank, regardless of suit. Only face-up descending groups of one suit move together.",
+                    "Build downward by one rank regardless of suit. Ordinary group moves must be face up and in one suit.",
+                    "A face-up mixed run can use the shortcut if each extra suited group has a spare empty column and no hidden card would be exposed.",
                     "Any movable card or run may fill a gap. Reveal a card when it is uncovered.",
                     "A single-suit King-to-Ace run clears automatically.",
                 ],
@@ -446,7 +447,8 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "Do not bury a long suited run under an off-suit card unless it buys you something useful.",
                 objective: "Clear all eight complete king-to-ace runs.",
                 moves: &[
-                    "Build downward by one rank. To move several at once, they must form a descending run in one suit.",
+                    "Build downward by one rank regardless of suit. Ordinary group moves must be face up and in one suit.",
+                    "A face-up mixed run can use the shortcut if each extra suited group has a spare empty column and no hidden card would be exposed.",
                     "Any movable card or run can fill a gap; uncovered cards turn face up.",
                     "Complete suited King-to-Ace runs clear automatically.",
                 ],
@@ -666,7 +668,8 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "Build suited groups and uncover the bottom of the longer columns before the last short row.",
                 objective: "Clear four suited King-to-Ace runs.",
                 moves: &[
-                    "Build downward by one rank. Lift a group only if it is face up, descending, and one suit.",
+                    "Build downward by one rank regardless of suit. Ordinary group moves must be face up and in one suit.",
+                    "A face-up mixed run can use the shortcut if each extra suited group has a spare empty column and no hidden card would be exposed.",
                     "Any movable card or group may go into a gap. Cards you uncover turn face up.",
                     "Complete suited runs from King through Ace clear automatically.",
                 ],

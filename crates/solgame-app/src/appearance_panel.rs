@@ -10,7 +10,8 @@ pub const BUTTON: Rect = crate::chrome::Tool::Look.rect();
 pub const CLOSE: Rect = Rect::new(712., 608., 104., 33.);
 pub const CANCEL: Rect = Rect::new(592., 608., 104., 33.);
 pub const RESTORE: Rect = Rect::new(183., 608., 172., 33.);
-pub const COUNT: usize = 20;
+pub const COUNT: usize = 21;
+pub const FORCED_REVEALS: usize = 20;
 pub const SCORING: usize = 15;
 pub const SCORE_MODES: [ScoringMode; 3] =
     [ScoringMode::None, ScoringMode::Standard, ScoringMode::Vegas];
@@ -52,25 +53,30 @@ pub fn segment_at(mouse: Vec2) -> Option<(usize, usize)> {
     None
 }
 
-const ROWS: usize = 10;
+const ROWS: usize = 11;
 const fn row_focus(i: usize) -> usize {
     if i < 6 {
         i + 3
+    } else if i == 10 {
+        FORCED_REVEALS
     } else {
         i + 10
     }
 }
 
 pub const fn row_rect(index: usize) -> Rect {
+    if index == 10 {
+        return Rect::new(183., 587., 377., 19.);
+    }
     if index >= 6 {
         return Rect::new(
             183. + 192. * (index % 2) as f32,
-            558. + 24. * ((index - 6) / 2) as f32,
+            544. + 22. * ((index - 6) / 2) as f32,
             185.,
-            20.,
+            19.,
         );
     }
-    Rect::new(183., 414. + 24. * index as f32, 377., 20.)
+    Rect::new(183., 412. + 22. * index as f32, 377., 19.)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -216,6 +222,11 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2) {
             "",
         ),
         ("Double-click tableau", look.double_tableau, ""),
+        (
+            "Auto: forced moves may reveal cards",
+            look.forced_reveals,
+            "",
+        ),
     ];
     for (i, (label, on, key)) in rows.into_iter().enumerate() {
         let r = row_rect(i);
@@ -282,7 +293,7 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2) {
             label,
             r.x + 30.,
             r.y + 16.,
-            if i >= 6 { 14. } else { 16. },
+            if (6..10).contains(&i) { 14. } else { 16. },
             rgb(palette().ink),
         );
         if !key.is_empty() {
@@ -420,6 +431,17 @@ mod tests {
                 );
             }
             previous_bottom = first.bottom();
+        }
+    }
+
+    #[test]
+    fn forced_reveals_is_a_distinct_keyboard_and_pointer_option() {
+        let rect = row_rect(10);
+        assert_eq!(row_focus(10), FORCED_REVEALS);
+        assert_eq!(COUNT - 1, FORCED_REVEALS);
+        assert_eq!(choice_at(rect.center()), Some(FORCED_REVEALS));
+        for other in (0..10).map(row_rect).chain([RESTORE, CANCEL, CLOSE]) {
+            assert!(!rect.overlaps(&other));
         }
     }
 

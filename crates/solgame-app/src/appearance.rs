@@ -45,6 +45,8 @@ pub struct Appearance {
     pub reduced_motion: bool,
     /// Play safe foundation moves automatically after each move.
     pub auto_move: bool,
+    /// Opt in to a mechanically forced Auto move that turns a hidden card.
+    pub forced_reveals: bool,
     /// Highlight where a dragged card can go.
     pub drop_hints: bool,
     pub right_foundation: Option<bool>,
@@ -71,6 +73,7 @@ impl Default for Appearance {
             back: BackTheme::default(),
             reduced_motion: false,
             auto_move: false,
+            forced_reveals: false,
             drop_hints: false,
             right_foundation: None,
             right_tableau: false,
@@ -111,6 +114,7 @@ impl Appearance {
                 "motion=reduced" => result.reduced_motion = true,
                 "suits=four-colour" => result.four_colour = true,
                 "auto-move=on" => result.auto_move = true,
+                "forced-reveals=on" => result.forced_reveals = true,
                 "right-foundation=on" => result.right_foundation = Some(true),
                 "right-foundation=off" => result.right_foundation = Some(false),
                 "double-foundation=on" => result.double_foundation = Some(true),
@@ -153,8 +157,8 @@ impl Appearance {
         };
         let on = |v: bool| if v { "on" } else { "off" };
         format!(
-            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\nright-foundation={}\ndouble-foundation={}\ndouble-tableau={}\nright-tableau={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nklondike-score={}\nstyle={}\ndraw={}\nsuits={}\n",
-            on(self.auto_move),
+            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\nforced-reveals={}\nright-foundation={}\ndouble-foundation={}\ndouble-tableau={}\nright-tableau={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nklondike-score={}\nstyle={}\ndraw={}\nsuits={}\n",
+            on(self.auto_move),on(self.forced_reveals),
             self.right_foundation.map(on).unwrap_or("native"),self.double_foundation.map(on).unwrap_or("native"),on(self.double_tableau),on(self.right_tableau),on(self.drop_hints),
             on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),match self.scoring { ScoringMode::None => "none", ScoringMode::Standard => "standard", ScoringMode::Vegas => "vegas" },self.style.name(),if self.draw==DrawProfile::Three{3}else{1},if self.four_colour{"four-colour"}else{"two-colour"}
         )
@@ -291,6 +295,15 @@ mod tests {
     }
 
     #[test]
+    fn legacy_auto_preferences_do_not_authorize_forced_reveals() {
+        let old = Appearance::parse("auto-move=on\ndraw=3");
+        assert!(old.auto_move && !old.forced_reveals);
+        let explicit = Appearance::parse("forced-reveals=on");
+        assert!(explicit.forced_reveals && !explicit.auto_move);
+        assert_eq!(Appearance::parse(&explicit.encode()), explicit);
+    }
+
+    #[test]
     fn preferences_round_trip() {
         let appearance = Appearance {
             style: Style::Dark,
@@ -300,6 +313,7 @@ mod tests {
             back: BackTheme::Beacon,
             reduced_motion: true,
             auto_move: true,
+            forced_reveals: true,
             scoring: ScoringMode::Standard,
             drop_hints: true,
             right_foundation: Some(false),

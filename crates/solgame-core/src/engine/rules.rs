@@ -460,6 +460,28 @@ impl RuleGame {
         }
     }
 
+    /// Clock still has a face-down active card, without resolving its rank.
+    pub fn clock_can_turn(&self) -> bool {
+        self.spec.clock.is_some()
+            && self
+                .state
+                .active
+                .is_some_and(|active| self.zone(active).last().is_some_and(|card| !card.face_up))
+    }
+
+    /// Resolve just the card being turned, shared by manual and automatic play.
+    pub(super) fn clock_turn(&self) -> Option<Action> {
+        let clock = self.spec.clock?;
+        let from = self.state.active?;
+        let card = self.zone(from).last().filter(|card| !card.face_up)?;
+        let to = *self
+            .spec
+            .zones_of(clock.role)
+            .get(usize::from(card.card.rank.value()) - 1)?;
+        let action = Action::Move { from, count: 1, to };
+        self.can_apply(action).then_some(action)
+    }
+
     /// Clock play: the active zone's face-down top card goes under its rank's zone.
     fn check_clock(
         &self,
@@ -877,13 +899,7 @@ impl RuleGame {
         }
         let n = self.spec.zones.len() as u16;
         if self.spec.clock.is_some() {
-            if let Some(from) = self.state.active {
-                for to in (0..n).map(ZoneId) {
-                    if self.check_move(from, 1, to).is_ok() {
-                        out.push(Action::Move { from, count: 1, to });
-                    }
-                }
-            }
+            out.extend(self.clock_turn());
             return out;
         }
         for from in (0..n).map(ZoneId) {

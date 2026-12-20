@@ -130,8 +130,8 @@ impl GenericBoard {
         use solgame_core::engine::{
             australian_patience::AUSTRALIAN_PATIENCE, batsford::BATSFORD,
             corner_suite::CORNER_SUITE, double_klondike::DOUBLE_KLONDIKE,
-            fourteen_out::FOURTEEN_OUT, golf::GOLF_RUSH, klondike::ALASKA, links::LINKS,
-            scorpion::SCORPION, thirteens::THIRTEENS,
+            forty_thieves::FORTY_AND_EIGHT, fourteen_out::FOURTEEN_OUT, golf::GOLF_RUSH,
+            klondike::ALASKA, links::LINKS, scorpion::SCORPION, thirteens::THIRTEENS,
         };
         if game.spec().id.as_str() == THIRTEENS {
             BoardLayout::THIRTEENS
@@ -143,6 +143,8 @@ impl GenericBoard {
             BoardLayout::GOLF_RUSH
         } else if game.spec().id.as_str() == SCORPION {
             BoardLayout::SCORPION
+        } else if game.spec().id.as_str() == FORTY_AND_EIGHT {
+            BoardLayout::FORTY_AND_EIGHT
         } else if game.spec().id.as_str() == BATSFORD {
             BoardLayout::BATSFORD
         } else if game.spec().id.as_str() == CORNER_SUITE {

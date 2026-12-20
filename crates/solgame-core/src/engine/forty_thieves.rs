@@ -7,6 +7,28 @@ use crate::Rank;
 
 pub const FORTY_THIEVES: &str = "forty-thieves";
 
+pub const FORTY_AND_EIGHT: &str = "forty-and-eight";
+
+pub fn forty_and_eight() -> Arc<GameSpec> {
+    let mut spec = base();
+    spec.id = GameId::new(FORTY_AND_EIGHT);
+    spec.title = "Forty and Eight".into();
+    spec.zones
+        .retain(|zone| zone.role != ZoneRole::Tableau || zone.grid.0 < 8);
+    spec.deal[0] = DealStep::Heights {
+        role: ZoneRole::Tableau,
+        heights: vec![5; 8],
+        face_up_tail: 5,
+    };
+    spec.stock = Some(StockPolicy {
+        draw: 1,
+        redeals: Redeals::Limited(1),
+    });
+    spec.validate()
+        .expect("built-in Forty and Eight rules are valid");
+    Arc::new(spec)
+}
+
 pub const COPPER_GATE: &str = "copper-gate";
 
 pub fn copper_gate() -> Arc<GameSpec> {

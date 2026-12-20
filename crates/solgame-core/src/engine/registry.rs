@@ -14,16 +14,16 @@ use super::{
     double_klondike::{double_klondike, DOUBLE_KLONDIKE},
     forty_thieves::{
         amber_lock, archipelago, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
-        echo_chamber, emperor, evening_star, forty_thieves, garden_maze, glass_arcade,
-        harbor_lights, hidden_brook, high_meadow, kingfisher, kings_ferry, lantern_walk,
-        mirror_hall, moon_ladder, north_wind, painted_steps, pocket_parade, rainfall,
+        echo_chamber, emperor, evening_star, forty_and_eight, forty_thieves, garden_maze,
+        glass_arcade, harbor_lights, hidden_brook, high_meadow, kingfisher, kings_ferry,
+        lantern_walk, mirror_hall, moon_ladder, north_wind, painted_steps, pocket_parade, rainfall,
         rank_and_file, redwood_trail, river_junction, royal_fountain, silk_road, silver_spire,
         slate_quarry, snow_bridge, spiral_court, spring_well, stone_orchard, sun_vault,
         sunrise_ridge, switchback, three_keys, tidal_ring, turning_mill, twin_falls, AMBER_LOCK,
         ARCHIPELAGO, AUTUMN_LOOP, COPPER_GATE, CROSSCURRENT, CROWN_RELAY, DAWN_CHORUS,
-        ECHO_CHAMBER, EMPEROR, EVENING_STAR, FORTY_THIEVES, GARDEN_MAZE, GLASS_ARCADE,
-        HARBOR_LIGHTS, HIDDEN_BROOK, HIGH_MEADOW, KINGFISHER, KINGS_FERRY, LANTERN_WALK,
-        MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS, POCKET_PARADE, RAINFALL,
+        ECHO_CHAMBER, EMPEROR, EVENING_STAR, FORTY_AND_EIGHT, FORTY_THIEVES, GARDEN_MAZE,
+        GLASS_ARCADE, HARBOR_LIGHTS, HIDDEN_BROOK, HIGH_MEADOW, KINGFISHER, KINGS_FERRY,
+        LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS, POCKET_PARADE, RAINFALL,
         RANK_AND_FILE, REDWOOD_TRAIL, RIVER_JUNCTION, ROYAL_FOUNTAIN, SILK_ROAD, SILVER_SPIRE,
         SLATE_QUARRY, SNOW_BRIDGE, SPIRAL_COURT, SPRING_WELL, STONE_ORCHARD, SUNRISE_RIDGE,
         SUN_VAULT, SWITCHBACK, THREE_KEYS, TIDAL_RING, TURNING_MILL, TWIN_FALLS,
@@ -133,7 +133,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 77] = [
+const DEFINITIONS: [Definition; 78] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2037,6 +2037,30 @@ const DEFINITIONS: [Definition; 77] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: FORTY_AND_EIGHT,
+        factory: forty_and_eight,
+        metadata: Metadata {
+            name: "Forty and Eight",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build suited foundations with eight open columns and one stock recycle.",
+                layout: "Two decks supply eight columns of five open cards each. The 64 undealt cards become the stock.",
+                stock: "Draw one to the waste each time. You can turn the waste back into the stock once.",
+                tip: "Keep available low cards accessible so you can bring both foundations of the same suit into play.",
+                objective: "Complete eight suited foundations from Ace through King.",
+                moves: &[
+                    "Move one top card at a time from the tableau or waste.",
+                    "Build a column downward in its current suit. An empty column can start with any single card.",
+                    "Aces start separate foundations. Each pile continues upward in the suit of its own Ace.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "same suit", "single cards", "one redeal"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2197,6 +2221,7 @@ mod tests {
                 "fourteen-out",
                 "batsford",
                 "black-hole",
+                "forty-and-eight",
             ]
         );
         for entry in entries() {
@@ -2303,6 +2328,7 @@ mod tests {
             fourteen_out(),
             batsford(),
             black_hole(),
+            forty_and_eight(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

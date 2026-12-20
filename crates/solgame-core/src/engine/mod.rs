@@ -6,6 +6,7 @@
 
 pub mod accordion;
 pub mod assist;
+pub mod australian_patience;
 pub mod canfield;
 pub mod clock;
 pub mod forty_thieves;

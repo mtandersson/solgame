@@ -5,6 +5,7 @@ use std::sync::{Arc, LazyLock};
 
 use super::{
     accordion::{accordion, ACCORDION},
+    australian_patience::{australian_patience, AUSTRALIAN_PATIENCE},
     canfield::{canfield, CANFIELD},
     clock::{clock, CLOCK},
     forty_thieves::{
@@ -123,7 +124,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 64] = [
+const DEFINITIONS: [Definition; 65] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -1711,6 +1712,31 @@ const DEFINITIONS: [Definition; 64] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: AUSTRALIAN_PATIENCE,
+        factory: australian_patience,
+        metadata: Metadata {
+            name: "Australian Patience",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Move open packets even when the cards inside them are out of sequence.",
+                layout: "Seven columns start with four open cards each. The 24 remaining cards form the stock; the waste and foundations start empty.",
+                stock: "Draw one card onto the waste at a time. Only its top card is playable, and the stock is not recycled.",
+                tip: "Keep an empty column for a King, and think twice before burying a useful waste card.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move a face-up tableau card together with every card covering it. The packet does not need to be ordered or in one suit.",
+                    "The first card in the packet must be one rank below the destination card and match its suit.",
+                    "Only a King or a packet led by a King can fill an empty column.",
+                    "Move a single top card from the tableau or waste to a matching foundation. Cards do not return from foundations.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["foundations", "unordered groups", "same suit", "one pass"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -1858,6 +1884,7 @@ mod tests {
                 "clock",
                 "streets-and-alleys",
                 "simple-simon",
+                "australian-patience",
             ]
         );
         for entry in entries() {
@@ -1951,6 +1978,7 @@ mod tests {
             clock(),
             streets_and_alleys(),
             simple_simon(),
+            australian_patience(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

@@ -108,7 +108,19 @@ impl GenericBoard {
     /// Games that place their own zones (Canfield, Accordion, Clock, TriPeaks) ignore `layout`.
     /// The board of any registered game: spec-only games place their own zones.
     pub fn for_game(game: &RuleGame) -> Self {
-        Self::new(game, BoardLayout::FORTY_THIEVES)
+        Self::new(game, Self::layout_for_game(game))
+    }
+
+    /// Resolve the shared layout for the desktop and headless geometry alike.
+    pub fn layout_for_game(game: &RuleGame) -> BoardLayout {
+        use solgame_core::engine::australian_patience::AUSTRALIAN_PATIENCE;
+        if game.spec().id.as_str() == AUSTRALIAN_PATIENCE {
+            BoardLayout::KLONDIKE
+        } else if game.spec().first_of(ZoneRole::Cell).is_some() {
+            BoardLayout::STOCK_WITH_CELLS
+        } else {
+            BoardLayout::FORTY_THIEVES
+        }
     }
 
     /// Zones in the order they are drawn, so later ones overlap earlier ones.

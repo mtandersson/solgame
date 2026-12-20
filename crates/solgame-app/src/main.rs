@@ -1391,10 +1391,7 @@ fn golf_deal_piles(layout: solgame_app::board::BoardLayout) -> (Rect, Rect) {
 }
 
 fn generic_layout(active: &GenericTable) -> solgame_app::board::BoardLayout {
-    if active.game.spec().first_of(ZoneRole::Cell).is_some() {
-        return solgame_app::board::BoardLayout::STOCK_WITH_CELLS;
-    }
-    solgame_app::board::BoardLayout::FORTY_THIEVES
+    GenericBoard::layout_for_game(&active.game)
 }
 
 #[derive(Default)]

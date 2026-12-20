@@ -210,7 +210,10 @@ impl Timeline {
             HistoryProfile::SpiderTwo => Variant::SpiderTwo,
             HistoryProfile::SpiderFour => Variant::SpiderFour,
             HistoryProfile::PyramidSinglePass => Variant::PyramidSinglePass,
-            HistoryProfile::GolfNonWrapping => Variant::GolfNonWrapping,
+            HistoryProfile::GolfNonWrapping => {
+                Variant::from_game_id(solgame_core::engine::golf::GOLF_NON_WRAPPING)
+                    .expect("Golf is a registered spec game")
+            }
         };
         Deal {
             variant,

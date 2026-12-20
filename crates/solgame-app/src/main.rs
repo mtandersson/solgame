@@ -27,7 +27,6 @@ mod pause;
 mod spacing_setting;
 use crate::palette::palette;
 use solgame_app::freecell_table;
-use solgame_app::golf_table;
 mod held;
 mod help_map;
 mod hint_cue;
@@ -61,7 +60,6 @@ use catalog::{Catalog, CatalogAction};
 use deal_motion::{DealMotion, DealPointer, Dealt};
 use foundation_motion::FoundationMotion;
 use freecell_table::{FreeTable, Spot as FreeSpot};
-use golf_table::{GolfTable, Spot as GolfSpot};
 use macroquad::prelude::*;
 #[cfg(test)]
 use solgame_app::history::Variant;
@@ -1517,17 +1515,6 @@ fn native_redeal<T>(
     motion.begin(reduced_motion);
 }
 
-fn golf_deal_rank(lens: &[usize], column: usize, depth: usize) -> usize {
-    lens[..column].iter().sum::<usize>() + depth
-}
-
-fn golf_deal_piles(layout: solgame_app::board::BoardLayout) -> (Rect, Rect) {
-    (
-        layout.slot(Zone::Stock).expect("Golf has a stock"),
-        layout.slot(Zone::Waste).expect("Golf has a waste"),
-    )
-}
-
 fn generic_layout(active: &GenericTable) -> solgame_app::board::BoardLayout {
     GenericBoard::layout_for_game(&active.game)
 }
@@ -1817,134 +1804,6 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
             game,
             generic_hit(active, pointer()).map(|spot| spot.zone),
             keys.then_some(active.focus.zone),
-        );
-    }
-}
-
-fn render_golf(
-    active: &GolfTable,
-    keys: bool,
-    confirm: Option<Action>,
-    look: Appearance,
-    motion: DealMotion,
-) {
-    shell(look, "Golf");
-    toolbar(
-        active.can_redo(),
-        &[
-            chrome::Tool::Games,
-            chrome::Tool::History,
-            chrome::Tool::Save,
-            chrome::Tool::Resume,
-            chrome::Tool::Help,
-            chrome::Tool::Look,
-            chrome::Tool::New,
-            chrome::Tool::Replay,
-            chrome::Tool::Undo,
-            chrome::Tool::Redo,
-            chrome::Tool::Hint,
-            chrome::Tool::Auto,
-        ],
-        confirm,
-        AutoIndicator::new(active.autoplay_enabled(), active.autoplay_running()),
-        false,
-        None,
-    );
-    let layout = golf_table::LAYOUT;
-    let view = active.game().view();
-    let (stock, waste) = golf_deal_piles(layout);
-    let lens = view.columns.each_ref().map(Vec::len);
-    let waste_rank = lens.iter().sum::<usize>();
-    let rules = active.game().rules();
-    let amounts = StockAmounts::for_game(rules);
-    let board = solgame_app::generic_board::GenericBoard::new(rules, layout);
-    let spec = rules.spec();
-    let tableau = spec.zones_of(solgame_core::engine::ZoneRole::Tableau);
-    let stock_zone = spec.first_of(solgame_core::engine::ZoneRole::Stock);
-    let focus = match active.focus() {
-        GolfSpot::Stock => stock_zone.map(|zone| (zone, 0)),
-        GolfSpot::Column(column) => tableau
-            .get(column)
-            .map(|&zone| (zone, rules.zone(zone).len().saturating_sub(1))),
-    };
-    board_render::draw_cards(
-        rules,
-        &board,
-        &board_render::Paint {
-            locate: card_overview::locating(),
-            dimmed: &|_, _| false,
-            look,
-            motion,
-            keys,
-            focus,
-            selected: None,
-            deal_from: stock,
-            deal_order: &|zone, index| {
-                if Some(zone) == stock_zone {
-                    return None;
-                }
-                Some(
-                    tableau
-                        .iter()
-                        .position(|&z| z == zone)
-                        .map_or(waste_rank, |column| golf_deal_rank(&lens, column, index)),
-                )
-            },
-            deal_total: waste_rank + 1,
-            stock_amounts: StockAmounts::default(),
-            track: true,
-            waste_from_stock: false,
-            shown: &held::zone_shown,
-            spread: &|_, _| None,
-            empty: &|zone| (Some(zone) == stock_zone || tableau.contains(&zone)).then_some(None),
-        },
-    );
-    if let Some(amount) = amounts.current {
-        if amount.count() > 0 {
-            board_render::stock_caption(
-                stock,
-                &amount.caption(),
-                stock.bottom() + 21.,
-                17.,
-                rgb(0xc3d4c2),
-            );
-        }
-    }
-    centered(
-        "WASTE",
-        waste.center().x,
-        waste.bottom() + 21.,
-        17.,
-        rgb(0xc3d4c2),
-    );
-    let spoken = said(active.status(), active.announcement());
-    chrome::message(if confirm.is_some() {
-        "Repeat the command to confirm or Esc to cancel."
-    } else if active.is_stuck() {
-        if look.show_stuck {
-            chrome::STUCK
-        } else {
-            ""
-        }
-    } else {
-        &spoken
-    });
-    draw_dealing(look);
-    chrome::status(
-        "Golf",
-        active.progress(),
-        None, // The draw count is already shown at the stock.
-        look.show_timer,
-    );
-    chrome::note_shown(chrome::Tool::PileHelp);
-    if confirm.is_none()
-        && !motion.active()
-        && rules.outcome() != solgame_core::engine::Outcome::Won
-    {
-        pile_help::show_generic(
-            rules,
-            board.hit(rules, pointer()).map(|hit| hit.zone),
-            keys.then_some(focus).flatten().map(|(zone, _)| zone),
         );
     }
 }
@@ -2543,7 +2402,6 @@ enum PreparedCheckpoint {
     FreeCell(FreeTable),
     Spider(SpiderTable),
     Pyramid(PyramidTable),
-    Golf(GolfTable),
     FortyThieves(GenericTable),
 }
 
@@ -2569,13 +2427,6 @@ impl PreparedCheckpoint {
         }
         let history = history.as_ref().map_err(ToString::to_string)?;
         let (checkpoint, restored) = match saved {
-            solgame_app::resume::Saved::Generic(save)
-                if save.deal.game.as_str() == solgame_core::engine::golf::GOLF_NON_WRAPPING =>
-            {
-                return GolfTable::from_save(save, history)
-                    .map(Self::Golf)
-                    .map_err(|e| e.to_string());
-            }
             solgame_app::resume::Saved::Generic(save)
                 if solgame_app::spec_game::SpecGame::from_id(save.deal.game.as_str()).is_some() =>
             {
@@ -2628,7 +2479,6 @@ impl PreparedCheckpoint {
         free: &mut Option<FreeTable>,
         spider: &mut Option<SpiderTable>,
         pyramid: &mut Option<PyramidTable>,
-        golf: &mut Option<GolfTable>,
     ) {
         // A replayed deal must not announce its last replayed move as new.
         solgame_app::announcer::forget_moves();
@@ -2636,7 +2486,6 @@ impl PreparedCheckpoint {
         *free = None;
         *spider = None;
         *pyramid = None;
-        *golf = None;
         table.forty = None;
         match self {
             Self::FortyThieves(active) => table.forty = Some(Box::new(active)),
@@ -2644,7 +2493,6 @@ impl PreparedCheckpoint {
             Self::FreeCell(active) => *free = Some(active),
             Self::Spider(active) => *spider = Some(active),
             Self::Pyramid(active) => *pyramid = Some(active),
-            Self::Golf(active) => *golf = Some(active),
         }
         table.set_next_scoring(scoring);
     }
@@ -2887,21 +2735,6 @@ fn shared_keys(
     PlayKeyEffect::ShowFocus
 }
 
-fn golf_keys(
-    active: &mut GolfTable,
-    pressed: impl Fn(KeyCode) -> bool,
-    shift: bool,
-) -> PlayKeyEffect {
-    // Golf gives D priority over simultaneous navigation.
-    if !active.keys(&pressed, shift) {
-        PlayKeyEffect::Unhandled
-    } else if pressed(KeyCode::D) {
-        PlayKeyEffect::KeepFocusVisibility
-    } else {
-        PlayKeyEffect::ShowFocus
-    }
-}
-
 /// At most one game action per keyboard frame, including simultaneous presses.
 fn play_keys(table: &mut Table, pressed: impl Fn(KeyCode) -> bool, shift: bool) -> PlayKeyEffect {
     use KeyCode::*;
@@ -2960,36 +2793,6 @@ mod input_tests {
             for key in [KeyCode::Tab, KeyCode::Left, KeyCode::Enter] {
                 keys = false;
                 assert!(shared_keys(&mut t, |k| k == key, false).apply_focus_visibility(&mut keys));
-                assert!(keys);
-            }
-        }
-    }
-
-    #[test]
-    fn golf_stock_shortcut_preserves_mouse_or_keyboard_visibility_even_when_empty() {
-        for initial in [false, true] {
-            let mut t = GolfTable::new(0);
-            let point = golf_table::LAYOUT
-                .column(t.game(), 0)
-                .last()
-                .unwrap()
-                .center();
-            assert!(t.click(point));
-            assert_eq!(t.focus(), GolfSpot::Column(0));
-            let before = t.game().move_count();
-            let n = t.game().view().stock_count;
-            let mut keys = initial;
-            for step in 1..=n + 1 {
-                assert!(
-                    golf_keys(&mut t, |k| k == KeyCode::D, false).apply_focus_visibility(&mut keys)
-                );
-                assert_eq!(keys, initial);
-                assert_eq!(t.game().view().stock_count, n.saturating_sub(step));
-                assert_eq!(t.game().move_count(), before + step.min(n));
-            }
-            for key in [KeyCode::Tab, KeyCode::Right, KeyCode::Space] {
-                keys = false;
-                assert!(golf_keys(&mut t, |k| k == key, false).apply_focus_visibility(&mut keys));
                 assert!(keys);
             }
         }
@@ -3119,14 +2922,11 @@ fn start_seed() -> u64 {
 fn patience_of(
     table: &Table,
     free: Option<&FreeTable>,
-    golf: Option<&GolfTable>,
     pyramid: Option<&PyramidTable>,
     spider: Option<&SpiderTable>,
 ) -> CatalogVariant {
     if let Some(active) = &table.forty {
         catalog_for_table(active)
-    } else if golf.is_some() {
-        CatalogVariant::Golf
     } else if pyramid.is_some() {
         CatalogVariant::Pyramid
     } else if let Some(active) = spider {
@@ -3142,13 +2942,10 @@ fn patience_of(
 fn active_autoplay(
     table: &Table,
     free: Option<&FreeTable>,
-    golf: Option<&GolfTable>,
     pyramid: Option<&PyramidTable>,
     spider: Option<&SpiderTable>,
 ) -> bool {
     if let Some(active) = &table.forty {
-        active.autoplay_enabled()
-    } else if let Some(active) = golf {
         active.autoplay_enabled()
     } else if let Some(active) = pyramid {
         active.autoplay_enabled()
@@ -3167,29 +2964,15 @@ fn apply_auto_policy(
     free: &mut Option<FreeTable>,
     spider: &mut Option<SpiderTable>,
     pyramid: &mut Option<PyramidTable>,
-    golf: &mut Option<GolfTable>,
     session_auto: &mut bool,
 ) {
-    let patience = patience_of(
-        table,
-        free.as_ref(),
-        golf.as_ref(),
-        pyramid.as_ref(),
-        spider.as_ref(),
-    );
-    let current = active_autoplay(
-        table,
-        free.as_ref(),
-        golf.as_ref(),
-        pyramid.as_ref(),
-        spider.as_ref(),
-    );
+    let patience = patience_of(table, free.as_ref(), pyramid.as_ref(), spider.as_ref());
+    let current = active_autoplay(table, free.as_ref(), pyramid.as_ref(), spider.as_ref());
     if let Some(wanted) = auto_policy::change_for_new_deal(patience.favorite_key(), current) {
         *session_auto = wanted;
         inherit_active_autoplay(
             table,
             free.as_mut(),
-            golf.as_mut(),
             pyramid.as_mut(),
             spider.as_mut(),
             wanted,
@@ -3202,7 +2985,6 @@ fn apply_auto_policy(
 fn inherit_active_autoplay(
     klondike: &mut Table,
     free: Option<&mut FreeTable>,
-    golf: Option<&mut GolfTable>,
     pyramid: Option<&mut PyramidTable>,
     spider: Option<&mut SpiderTable>,
     choice: bool,
@@ -3215,16 +2997,12 @@ fn inherit_active_autoplay(
         choice,
         new_deal
             && free.is_none()
-            && golf.is_none()
             && pyramid.is_none()
             && spider.is_none()
             && klondike.forty.is_none(),
     );
     if let Some(free) = free {
         free.inherit_autoplay(choice, new_deal);
-    }
-    if let Some(golf) = golf {
-        golf.inherit_autoplay(choice, new_deal);
     }
     if let Some(pyramid) = pyramid {
         pyramid.inherit_autoplay(choice, new_deal);
@@ -3242,16 +3020,14 @@ fn replace_catalog_deal(
     free: &mut Option<FreeTable>,
     spider: &mut Option<SpiderTable>,
     pyramid: &mut Option<PyramidTable>,
-    golf: &mut Option<GolfTable>,
     variant: CatalogVariant,
 ) {
     let Some(profile) = variant.checkpoint_profile() else {
         return;
     };
-    let seed = golf
+    let seed = pyramid
         .as_ref()
         .map(|active| active.game().seed())
-        .or_else(|| pyramid.as_ref().map(|active| active.game().seed()))
         .or_else(|| spider.as_ref().map(|active| active.game.seed()))
         .or_else(|| free.as_ref().map(|active| active.game.seed()))
         .unwrap_or_else(|| {
@@ -3261,7 +3037,7 @@ fn replace_catalog_deal(
                 .map_or_else(|| table.game.seed(), |active| active.game.seed())
         })
         .wrapping_add(1);
-    launch_deal(table, free, spider, pyramid, golf, profile, seed);
+    launch_deal(table, free, spider, pyramid, profile, seed);
 }
 
 #[cfg(test)]
@@ -3273,7 +3049,7 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
     let checkpoint = Store::new(dir.join("checkpoint"));
     let slot = |id: &str| Store::in_dir(&dir.join("slots"), id);
     let mut table = Table::classic(5, DrawProfile::Three, ScoringMode::Vegas);
-    let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+    let (mut free, mut spider, mut pyramid) = (None, None, None);
     assert_eq!(
         CatalogVariant::from_klondike_game(&table.game),
         CatalogVariant::DrawThree
@@ -3307,7 +3083,6 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         CatalogVariant::FreeCell,
         &history,
         false,
@@ -3330,7 +3105,6 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         CatalogVariant::DrawThree,
         &history,
         false,
@@ -3350,7 +3124,7 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
 
     PreparedCheckpoint::load(&checkpoint, &history, false)
         .map_err(std::io::Error::other)?
-        .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+        .install(&mut table, &mut free, &mut spider, &mut pyramid);
     assert_eq!(table.scoring_mode(), ScoringMode::Vegas);
     assert_eq!(table.next_scoring(), ScoringMode::Standard);
     assert_eq!(table.save()?.attempt, vegas.attempt);
@@ -3365,7 +3139,6 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         CheckpointProfile::Klondike(DrawProfile::Three),
         77,
     );
@@ -3376,7 +3149,6 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         CatalogVariant::FreeCell,
         &history,
         false,
@@ -3389,7 +3161,6 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         CatalogVariant::DrawThree,
         &history,
         false,
@@ -3411,8 +3182,8 @@ fn returning_to_a_mark_restores_that_position_keeps_the_attempt_and_swaps_back(
     let _ = std::fs::remove_dir_all(&dir);
     let history = Ok(History::new(dir.join("history")));
     let mut table = Table::new(5);
-    let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
-    let save = |table: &Table| current_save(table, &None, &None, &None, &None).unwrap();
+    let (mut free, mut spider, mut pyramid) = (None, None, None);
+    let save = |table: &Table| current_save(table, &None, &None, &None).unwrap();
     table.draw();
     let attempt = table.attempt_state().0;
     let marked = save(&table);
@@ -3426,7 +3197,7 @@ fn returning_to_a_mark_restores_that_position_keeps_the_attempt_and_swaps_back(
     let mut restore = |table: &mut Table, saved: solgame_core::engine::save::SaveGame| {
         PreparedCheckpoint::prepare(solgame_app::resume::Saved::Generic(saved), &history, false)
             .unwrap()
-            .install(table, &mut free, &mut spider, &mut pyramid, &mut golf);
+            .install(table, &mut free, &mut spider, &mut pyramid);
     };
     restore(&mut table, marked.clone());
     assert_eq!(save(&table), marked);
@@ -3453,7 +3224,7 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
     let history = Ok(History::new(dir.join("history")));
     let slot = |id: &str| Store::in_dir(&dir.join("saves"), id);
     let mut table = Table::new(5);
-    let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+    let (mut free, mut spider, mut pyramid) = (None, None, None);
     macro_rules! go {
         ($variant:expr) => {
             switch_game_with_autosave(
@@ -3461,7 +3232,6 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 $variant,
                 &history,
                 false,
@@ -3473,7 +3243,7 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
     }
     // Klondike with one real move (a stock draw), then on to FreeCell.
     table.draw();
-    let klondike = current_save(&table, &free, &spider, &pyramid, &golf).unwrap();
+    let klondike = current_save(&table, &free, &spider, &pyramid).unwrap();
     assert_eq!(klondike.actions.len(), 1);
     let first = go!(CatalogVariant::FreeCell);
     assert_eq!(
@@ -3494,7 +3264,7 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
             resumed: true
         }
     );
-    let back = current_save(&table, &free, &spider, &pyramid, &golf).unwrap();
+    let back = current_save(&table, &free, &spider, &pyramid).unwrap();
     assert_eq!(back, klondike, "same deal, actions and attempt come back");
     assert!(free.is_none());
     assert!(
@@ -3505,7 +3275,7 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
     let same = go!(CatalogVariant::DrawOne);
     assert_eq!(same, SwitchOutcome::default());
     assert_ne!(
-        current_save(&table, &free, &spider, &pyramid, &golf).unwrap(),
+        current_save(&table, &free, &spider, &pyramid).unwrap(),
         klondike
     );
     assert!(Store::in_dir(&dir, "../escape").is_err());
@@ -3524,13 +3294,12 @@ fn unsupported_generic_checkpoint_does_not_replace_the_current_deal() -> std::io
     std::fs::create_dir_all(&path)?;
     std::fs::write(path.join("checkpoint"), &bytes)?;
     let mut table = Table::new(33);
-    let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+    let (mut free, mut spider, mut pyramid) = (None, None, None);
     launch_deal(
         &mut table,
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         CheckpointProfile::Spec(forty_thieves()),
         33,
     );
@@ -3538,7 +3307,7 @@ fn unsupported_generic_checkpoint_does_not_replace_the_current_deal() -> std::io
     let result = PreparedCheckpoint::load(&store, &history, false);
     assert!(result.is_err());
     if let Ok(saved) = result {
-        saved.install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+        saved.install(&mut table, &mut free, &mut spider, &mut pyramid);
     }
     assert_eq!(table.forty.as_ref().unwrap().save()?, before);
     assert_eq!(std::fs::read(path.join("checkpoint"))?, bytes);
@@ -3554,13 +3323,12 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
     let history = Ok(History::new(root.join("history")));
     let store = Store::new(root.join("checkpoint"));
     let mut legacy = Table::new(0);
-    let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+    let (mut free, mut spider, mut pyramid) = (None, None, None);
     replace_catalog_deal(
         &mut legacy,
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         CatalogVariant::Spec(forty_thieves()),
     );
     assert_eq!(legacy.forty.as_ref().unwrap().game.seed(), 1);
@@ -3569,7 +3337,6 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         CheckpointProfile::Spec(forty_thieves()),
         33,
     );
@@ -3583,13 +3350,12 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         CheckpointProfile::FreeCell,
         8,
     );
     assert!(free.is_some());
     assert!(legacy.forty.is_none());
-    saved.install(&mut legacy, &mut free, &mut spider, &mut pyramid, &mut golf);
+    saved.install(&mut legacy, &mut free, &mut spider, &mut pyramid);
     assert!(free.is_none());
     let active = legacy.forty.as_ref().unwrap();
     assert_eq!(active.game.seed(), 33);
@@ -3613,21 +3379,21 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
     let history = Ok(history);
     PreparedCheckpoint::load(&store, &history, false)
         .map_err(std::io::Error::other)?
-        .install(&mut legacy, &mut free, &mut spider, &mut pyramid, &mut golf);
+        .install(&mut legacy, &mut free, &mut spider, &mut pyramid);
     assert!(legacy.forty.is_none());
     assert_eq!(legacy.save()?, klondike);
     let freecell = FreeTable::new(72).checkpoint()?;
     store.save(&freecell)?;
     PreparedCheckpoint::load(&store, &history, false)
         .map_err(std::io::Error::other)?
-        .install(&mut legacy, &mut free, &mut spider, &mut pyramid, &mut golf);
+        .install(&mut legacy, &mut free, &mut spider, &mut pyramid);
     assert!(legacy.forty.is_none());
     assert_eq!(free.as_ref().unwrap().game.seed(), 72);
     let encoded = solgame_app::save_bridge::checkpoint_to_save(&freecell)?;
     store.save_generic(&encoded)?;
     PreparedCheckpoint::load(&store, &history, false)
         .map_err(std::io::Error::other)?
-        .install(&mut legacy, &mut free, &mut spider, &mut pyramid, &mut golf);
+        .install(&mut legacy, &mut free, &mut spider, &mut pyramid);
     assert!(legacy.forty.is_none());
     assert_eq!(free.as_ref().unwrap().game.seed(), 72);
 
@@ -3640,12 +3406,8 @@ fn current_save(
     free: &Option<FreeTable>,
     spider: &Option<SpiderTable>,
     pyramid: &Option<PyramidTable>,
-    golf: &Option<GolfTable>,
 ) -> Result<solgame_core::engine::save::SaveGame, String> {
     if let Some(active) = &table.forty {
-        return active.save().map_err(|e| e.to_string());
-    }
-    if let Some(active) = golf {
         return active.save().map_err(|e| e.to_string());
     }
     let checkpoint = if let Some(active) = pyramid {
@@ -3667,11 +3429,8 @@ fn active_attempt_state(
     free: &Option<FreeTable>,
     spider: &Option<SpiderTable>,
     pyramid: &Option<PyramidTable>,
-    golf: &Option<GolfTable>,
 ) -> (solgame_app::history::AttemptId, Option<Win>) {
     if let Some(active) = &table.forty {
-        active.attempt_state()
-    } else if let Some(active) = golf {
         active.attempt_state()
     } else if let Some(active) = pyramid {
         active.attempt_state()
@@ -3702,7 +3461,6 @@ fn switch_game_with_autosave(
     free: &mut Option<FreeTable>,
     spider: &mut Option<SpiderTable>,
     pyramid: &mut Option<PyramidTable>,
-    golf: &mut Option<GolfTable>,
     variant: CatalogVariant,
     history: &std::io::Result<History>,
     unrecorded_win: bool,
@@ -3711,15 +3469,15 @@ fn switch_game_with_autosave(
 ) -> Result<SwitchOutcome, String> {
     let mut outcome = SwitchOutcome::default();
     let target = autosave::id(variant, table.next_scoring());
-    let active = live_rules(table, free, spider, pyramid, golf);
+    let active = live_rules(table, free, spider, pyramid);
     let same = target == active.spec().id.as_str();
     if !same
         && active.outcome() == GenericOutcome::Playing
-        && active_attempt_state(table, free, spider, pyramid, golf)
+        && active_attempt_state(table, free, spider, pyramid)
             .1
             .is_some()
     {
-        let save = current_save(table, free, spider, pyramid, golf)?;
+        let save = current_save(table, free, spider, pyramid)?;
         let store = slot(save.deal.game.as_str()).map_err(|e| e.to_string())?;
         autosave::keep(&store, &save)?;
         outcome.saved = true;
@@ -3727,14 +3485,14 @@ fn switch_game_with_autosave(
     let store = slot(target).map_err(|e| e.to_string())?;
     if resume && !same {
         if let Some(saved) = autosave::take(&store, target, history, unrecorded_win)? {
-            saved.install(table, free, spider, pyramid, golf);
+            saved.install(table, free, spider, pyramid);
             outcome.resumed = true;
             return Ok(outcome);
         }
     } else if let Err(e) = autosave::discard(&store, target) {
         eprintln!("Unreadable save preserved: {e}");
     }
-    replace_catalog_deal(table, free, spider, pyramid, golf, variant);
+    replace_catalog_deal(table, free, spider, pyramid, variant);
     Ok(outcome)
 }
 
@@ -3743,12 +3501,9 @@ fn live_rules<'a>(
     free: &'a Option<FreeTable>,
     spider: &'a Option<SpiderTable>,
     pyramid: &'a Option<PyramidTable>,
-    golf: &'a Option<GolfTable>,
 ) -> &'a RuleGame {
     if let Some(t) = &table.forty {
         &t.game
-    } else if let Some(t) = golf {
-        t.game().rules()
     } else if let Some(t) = pyramid {
         t.game().rules()
     } else if let Some(t) = spider {
@@ -3773,7 +3528,6 @@ fn launch_deal(
     free: &mut Option<FreeTable>,
     spider: &mut Option<SpiderTable>,
     pyramid: &mut Option<PyramidTable>,
-    golf: &mut Option<GolfTable>,
     profile: CheckpointProfile,
     seed: u64,
 ) {
@@ -3781,7 +3535,6 @@ fn launch_deal(
     *free = None;
     *spider = None;
     *pyramid = None;
-    *golf = None;
     table.forty = None;
     match profile {
         CheckpointProfile::Spec(game) => {
@@ -3807,7 +3560,12 @@ fn launch_deal(
                 solgame_app::spider_game::SpiderProfile::FourSuit,
             ));
         }
-        CheckpointProfile::GolfNonWrapping => *golf = Some(GolfTable::new(seed)),
+        CheckpointProfile::GolfNonWrapping => {
+            table.forty = Some(Box::new(
+                GenericTable::new(solgame_core::engine::golf::GOLF_NON_WRAPPING, seed)
+                    .expect("Golf is a registered game"),
+            ));
+        }
         CheckpointProfile::PyramidSinglePass => *pyramid = Some(PyramidTable::new(seed)),
         CheckpointProfile::FreeCell => *free = Some(FreeTable::new(seed)),
         CheckpointProfile::Seahaven => {
@@ -4211,13 +3969,11 @@ fn two_suit_catalog_and_new_replay_keep_profile_and_seed() {
     let mut free = None;
     let mut spider = None;
     let mut pyramid = None;
-    let mut golf = None;
     replace_catalog_deal(
         &mut table,
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         CatalogVariant::SpiderTwoSuit,
     );
     let active = spider.as_mut().unwrap();
@@ -4247,7 +4003,6 @@ fn two_suit_catalog_and_new_replay_keep_profile_and_seed() {
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         CatalogVariant::SpiderOneSuit,
     );
     let active = spider.as_ref().unwrap();
@@ -4264,8 +4019,10 @@ fn history_replay_launches_exact_historical_profile_seed_and_fresh_attempt() {
     let mut table = Table::with_draw_profile(42, DrawProfile::Three);
     table.draw();
     let previous = table.save().unwrap();
+    let golf = Variant::from_game_id(solgame_core::engine::golf::GOLF_NON_WRAPPING)
+        .expect("Golf is a registered game");
     let original = Attempt::start(Deal {
-        variant: Variant::GolfNonWrapping,
+        variant: golf,
         shuffle_version: CheckpointProfile::GolfNonWrapping.shuffle_version(),
         seed: 0,
     })
@@ -4273,7 +4030,6 @@ fn history_replay_launches_exact_historical_profile_seed_and_fresh_attempt() {
     let mut free = None;
     let mut spider = None;
     let mut pyramid = None;
-    let mut golf = None;
     let mut replay = history_replay::Selection::default();
     assert!(replay.request(&[original]).is_none());
     let (profile, seed) = replay.request(&[original]).unwrap();
@@ -4282,21 +4038,20 @@ fn history_replay_launches_exact_historical_profile_seed_and_fresh_attempt() {
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         profile,
         seed,
     );
-    let active = golf.unwrap();
-    assert_eq!(active.game(), GolfTable::new(0).game());
-    let checkpoint = active.checkpoint().unwrap();
-    assert_eq!(checkpoint.profile, CheckpointProfile::GolfNonWrapping);
-    assert_eq!(checkpoint.seed, original.deal.seed);
-    assert_ne!(checkpoint.attempt, original.attempt);
+    let active = table.forty.as_ref().expect("Golf runs on the shared table");
+    assert_eq!(active.game.spec().id.as_str(), "golf-non-wrapping");
+    assert_eq!(active.game.seed(), original.deal.seed);
+    let save = active.save().unwrap();
+    assert!(save.actions.is_empty());
+    let attempt = active.attempt_state().0;
+    assert_ne!(attempt, original.attempt);
     assert_ne!(
-        checkpoint.attempt,
+        attempt,
         solgame_app::history::AttemptId::from_bytes(&previous.attempt).unwrap()
     );
-    assert!(checkpoint.actions.is_empty());
     assert_eq!(original.moves, 51);
 }
 
@@ -4310,7 +4065,6 @@ fn two_suit_history_replay_starts_fresh_attempt_and_abandons_only_the_old_one() 
     let mut free = None;
     let mut spider = Some(SpiderTable::with_profile(73, Profile::TwoSuit));
     let mut pyramid = None;
-    let mut golf = None;
     let active = spider.as_mut().unwrap();
     let untouched = active.attempt_state();
     assert!(untouched.1.is_none());
@@ -4334,7 +4088,6 @@ fn two_suit_history_replay_starts_fresh_attempt_and_abandons_only_the_old_one() 
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         profile,
         seed,
     );
@@ -4363,13 +4116,11 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
     let mut free = None;
     let mut spider = None;
     let mut pyramid = None;
-    let mut golf = None;
     replace_catalog_deal(
         &mut table,
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         CatalogVariant::SpiderOneSuit,
     );
     assert_eq!(spider.as_ref().map(|active| active.game.seed()), Some(0));
@@ -4379,7 +4130,6 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         CatalogVariant::FreeCell,
     );
     assert_eq!(free.as_ref().map(|active| active.game.seed()), Some(1));
@@ -4389,7 +4139,6 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         CatalogVariant::DrawOne,
     );
     assert_eq!(table.game.seed(), 2);
@@ -4400,7 +4149,6 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         CatalogVariant::DrawThree,
     );
     assert_eq!(table.game.seed(), 3);
@@ -4414,7 +4162,6 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         CatalogVariant::Pyramid,
     );
     assert_eq!(pyramid.as_ref().map(|active| active.game().seed()), Some(4));
@@ -4424,7 +4171,6 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         CatalogVariant::SpiderOneSuit,
     );
     assert_eq!(spider.as_ref().map(|active| active.game.seed()), Some(5));
@@ -4434,20 +4180,21 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
-        CatalogVariant::Golf,
+        CatalogVariant::from_favorite_key("golf").expect("the old Golf key still resolves"),
     );
-    assert_eq!(golf.as_ref().map(|table| table.game().seed()), Some(6));
+    assert_eq!(
+        table.forty.as_ref().map(|active| active.game.seed()),
+        Some(6)
+    );
     assert!(spider.is_none());
     replace_catalog_deal(
         &mut table,
         &mut free,
         &mut spider,
         &mut pyramid,
-        &mut golf,
         CatalogVariant::DrawOne,
     );
-    assert!(golf.is_none());
+    assert!(table.forty.is_none());
     assert_eq!(table.game.seed(), 7);
 }
 
@@ -4587,7 +4334,6 @@ async fn main() {
     let mut free = None::<FreeTable>;
     let mut spider = None::<SpiderTable>;
     let mut pyramid = None::<PyramidTable>;
-    let mut golf = None::<GolfTable>;
     let mut spider_down = None::<(SpiderSpot, Vec2)>;
     let mut generic_down = None::<(GenericSpot, Vec2)>;
     let mut switching = false;
@@ -4605,7 +4351,7 @@ async fn main() {
 
     let mut quiet_resume = checkpoint.is_some();
     if let Some(saved) = checkpoint {
-        saved.install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+        saved.install(&mut table, &mut free, &mut spider, &mut pyramid);
     } else {
         if let Some(profile) = selection.and_then(CatalogVariant::checkpoint_profile) {
             let seed = table.game.seed();
@@ -4614,7 +4360,6 @@ async fn main() {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 profile,
                 seed,
             );
@@ -4646,7 +4391,6 @@ async fn main() {
     inherit_active_autoplay(
         &mut table,
         free.as_mut(),
-        golf.as_mut(),
         pyramid.as_mut(),
         spider.as_mut(),
         session_auto,
@@ -4658,7 +4402,6 @@ async fn main() {
             &mut free,
             &mut spider,
             &mut pyramid,
-            &mut golf,
             &mut session_auto,
         );
     }
@@ -4712,8 +4455,6 @@ async fn main() {
         );
         let stuck = if let Some(active) = &table.forty {
             (active.game.outcome() == GenericOutcome::Stuck).then(|| active.progress())
-        } else if let Some(active) = &golf {
-            active.is_stuck().then(|| active.progress())
         } else if let Some(active) = &pyramid {
             active.is_stuck().then(|| active.progress())
         } else if let Some(active) = &spider {
@@ -4724,11 +4465,6 @@ async fn main() {
             table.game.is_stuck().then(|| table.progress())
         };
         if let Some(active) = &mut table.forty {
-            active.set_clock_paused(pause || stuck.is_some());
-            if pause || stuck.is_some() {
-                active.advance_autoplay(get_time(), true);
-            }
-        } else if let Some(active) = &mut golf {
             active.set_clock_paused(pause || stuck.is_some());
             if pause || stuck.is_some() {
                 active.advance_autoplay(get_time(), true);
@@ -4756,22 +4492,10 @@ async fn main() {
                 }
             }
         }
-        let active_variant = patience_of(
-            &table,
-            free.as_ref(),
-            golf.as_ref(),
-            pyramid.as_ref(),
-            spider.as_ref(),
-        );
+        let active_variant = patience_of(&table, free.as_ref(), pyramid.as_ref(), spider.as_ref());
         // Per-patience Auto memory (#506): note only a change the player made on
         // the same patience, never what a table merely started with.
-        let auto_now = active_autoplay(
-            &table,
-            free.as_ref(),
-            golf.as_ref(),
-            pyramid.as_ref(),
-            spider.as_ref(),
-        );
+        let auto_now = active_autoplay(&table, free.as_ref(), pyramid.as_ref(), spider.as_ref());
         if let Some((patience, before)) = last_auto {
             if patience == active_variant && before != auto_now {
                 auto_policy::remember(active_variant.favorite_key(), auto_now);
@@ -4780,9 +4504,7 @@ async fn main() {
         last_auto = Some((active_variant, auto_now));
         recent_games::observe_launch(&mut last_played, active_variant);
         // A deal replaced after at least one move, unwon, is recorded as abandoned.
-        let state = Some(active_attempt_state(
-            &table, &free, &spider, &pyramid, &golf,
-        ));
+        let state = Some(active_attempt_state(&table, &free, &spider, &pyramid));
         if let Some(record) = abandoned_on_replacement(open_attempt, state) {
             if let Ok(history) = &history {
                 if let Err(error) = history.record_abandoned(record) {
@@ -4791,7 +4513,7 @@ async fn main() {
             }
         }
         if let Some((id, _)) = state {
-            let rules = live_rules(&table, &free, &spider, &pyramid, &golf);
+            let rules = live_rules(&table, &free, &spider, &pyramid);
             if view_options::current().autosave {
                 let game = rules.spec().id.as_str();
                 if let Some((previous, was_won)) = last_slot.as_ref() {
@@ -4817,13 +4539,12 @@ async fn main() {
         // A fresh deal under a non-default Auto policy (#506). Deals that were
         // resumed with moves keep what they saved.
         if let (Some((id, _)), Some((old, _))) = (state, open_attempt) {
-            if id != old && live_rules(&table, &free, &spider, &pyramid, &golf).move_count() == 0 {
+            if id != old && live_rules(&table, &free, &spider, &pyramid).move_count() == 0 {
                 apply_auto_policy(
                     &mut table,
                     &mut free,
                     &mut spider,
                     &mut pyramid,
-                    &mut golf,
                     &mut session_auto,
                 );
             }
@@ -4861,8 +4582,6 @@ async fn main() {
             () => {{
                 if let Some(active) = &table.forty {
                     render_generic(active, keys, confirm, look);
-                } else if let Some(active) = &golf {
-                    render_golf(active, keys, confirm, look, deal_motion);
                 } else if let Some(active) = &pyramid {
                     render_pyramid(active, keys, confirm, look, deal_motion);
                 } else if let Some(active) = &spider {
@@ -4948,7 +4667,7 @@ async fn main() {
             held::take();
             draw_board!();
             if overview.open() {
-                overview.draw(live_rules(&table, &free, &spider, &pyramid, &golf));
+                overview.draw(live_rules(&table, &free, &spider, &pyramid));
             }
             present().await;
             continue;
@@ -5130,7 +4849,7 @@ async fn main() {
             if may_interrupt {
                 piles_panel = Some(piles::Piles::open(
                     active_variant.title(),
-                    live_rules(&table, &free, &spider, &pyramid, &golf),
+                    live_rules(&table, &free, &spider, &pyramid),
                 ));
                 down = None;
                 free_down = None;
@@ -5146,7 +4865,7 @@ async fn main() {
             continue;
         }
         {
-            let attempt = active_attempt_state(&table, &free, &spider, &pyramid, &golf).0;
+            let attempt = active_attempt_state(&table, &free, &spider, &pyramid).0;
             let marked = bookmark.as_ref().is_some_and(|(id, _)| *id == attempt);
             if !marked {
                 bookmark = None;
@@ -5155,16 +4874,14 @@ async fn main() {
         }
         if menu.tool == Some(chrome::Tool::Mark) {
             if may_interrupt && active_variant.checkpoint_profile().is_some() {
-                let attempt = active_attempt_state(&table, &free, &spider, &pyramid, &golf).0;
-                chrome::message(
-                    match current_save(&table, &free, &spider, &pyramid, &golf) {
-                        Ok(save) => {
-                            bookmark = Some((attempt, save));
-                            "Position marked. Return to mark brings you back."
-                        }
-                        Err(_) => "Can't mark this position.",
-                    },
-                );
+                let attempt = active_attempt_state(&table, &free, &spider, &pyramid).0;
+                chrome::message(match current_save(&table, &free, &spider, &pyramid) {
+                    Ok(save) => {
+                        bookmark = Some((attempt, save));
+                        "Position marked. Return to mark brings you back."
+                    }
+                    Err(_) => "Can't mark this position.",
+                });
             } else {
                 chrome::message("Can't mark right now.");
             }
@@ -5176,26 +4893,19 @@ async fn main() {
             let result: Result<(), String> = if may_interrupt {
                 (|| {
                     let (attempt, saved) = bookmark.clone().ok_or("No mark on this deal")?;
-                    if active_attempt_state(&table, &free, &spider, &pyramid, &golf).0 != attempt {
+                    if active_attempt_state(&table, &free, &spider, &pyramid).0 != attempt {
                         return Err("The mark belongs to another deal".to_owned());
                     }
-                    let here = current_save(&table, &free, &spider, &pyramid, &golf)?;
+                    let here = current_save(&table, &free, &spider, &pyramid)?;
                     PreparedCheckpoint::prepare(
                         solgame_app::resume::Saved::Generic(saved),
                         &history,
                         unrecorded_win,
                     )?
-                    .install(
-                        &mut table,
-                        &mut free,
-                        &mut spider,
-                        &mut pyramid,
-                        &mut golf,
-                    );
+                    .install(&mut table, &mut free, &mut spider, &mut pyramid);
                     inherit_active_autoplay(
                         &mut table,
                         free.as_mut(),
-                        golf.as_mut(),
                         pyramid.as_mut(),
                         spider.as_mut(),
                         session_auto,
@@ -5234,7 +4944,7 @@ async fn main() {
                 notes_panel = Some(notes::Notes::open(
                     active_variant.favorite_key(),
                     active_variant.title(),
-                    live_rules(&table, &free, &spider, &pyramid, &golf).seed(),
+                    live_rules(&table, &free, &spider, &pyramid).seed(),
                 ));
                 while get_char_pressed().is_some() {}
                 down = None;
@@ -5344,17 +5054,6 @@ async fn main() {
             // Menus consume the entire frame, including dismissal; their Auto
             // command is explicit, but may not move a card on that frame.
             if let Some(active) = &mut table.forty {
-                if menu.tool == Some(chrome::Tool::Auto)
-                    && !pause
-                    && !deal_motion.active()
-                    && !victory_busy
-                    && face_picker.is_none()
-                {
-                    active.toggle_autoplay();
-                    session_auto = active.autoplay_enabled();
-                }
-                active.advance_autoplay(get_time(), true);
-            } else if let Some(active) = &mut golf {
                 if menu.tool == Some(chrome::Tool::Auto)
                     && !pause
                     && !deal_motion.active()
@@ -5549,8 +5248,6 @@ async fn main() {
         if generic_auto_motion || interrupted || raw_hold || raw_release {
             if let Some(active) = &mut table.forty {
                 active.advance_autoplay(get_time(), true);
-            } else if let Some(active) = &mut golf {
-                active.advance_autoplay(get_time(), true);
             } else if let Some(active) = &mut pyramid {
                 active.advance_autoplay(get_time(), true);
             } else if let Some(active) = &mut spider {
@@ -5723,7 +5420,6 @@ async fn main() {
                         inherit_active_autoplay(
                             &mut table,
                             free.as_mut(),
-                            golf.as_mut(),
                             pyramid.as_mut(),
                             spider.as_mut(),
                             session_auto,
@@ -5745,9 +5441,6 @@ async fn main() {
             let variant = if let Some(active) = &table.forty {
                 render_generic(active, keys, confirm, look);
                 catalog_for_table(active)
-            } else if let Some(active) = &golf {
-                render_golf(active, keys, confirm, look, DealMotion::default());
-                CatalogVariant::Golf
             } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look, DealMotion::default());
                 CatalogVariant::Pyramid
@@ -5819,38 +5512,33 @@ async fn main() {
                 if !accept_checkpoint(&mut pending_checkpoint, request) {
                     checkpoint_status = None;
                 } else {
-                    let result: Result<(), String> = (|| {
-                        let store = checkpoint_store.as_ref().map_err(ToString::to_string)?;
-                        match request {
-                            CheckpointCommand::Save => {
-                                let save = current_save(&table, &free, &spider, &pyramid, &golf)?;
-                                store.save_generic(&save).map_err(|e| e.to_string())?;
+                    let result: Result<(), String> =
+                        (|| {
+                            let store = checkpoint_store.as_ref().map_err(ToString::to_string)?;
+                            match request {
+                                CheckpointCommand::Save => {
+                                    let save = current_save(&table, &free, &spider, &pyramid)?;
+                                    store.save_generic(&save).map_err(|e| e.to_string())?;
+                                }
+                                CheckpointCommand::Resume => {
+                                    PreparedCheckpoint::load(store, &history, unrecorded_win)?
+                                        .install(&mut table, &mut free, &mut spider, &mut pyramid);
+                                    inherit_active_autoplay(
+                                        &mut table,
+                                        free.as_mut(),
+                                        pyramid.as_mut(),
+                                        spider.as_mut(),
+                                        session_auto,
+                                        false,
+                                    );
+                                    victory = Victory::default();
+                                    deal_motion = DealMotion::default();
+                                    foundation_motion.clear();
+                                    history_save_failed = false;
+                                }
                             }
-                            CheckpointCommand::Resume => {
-                                PreparedCheckpoint::load(store, &history, unrecorded_win)?.install(
-                                    &mut table,
-                                    &mut free,
-                                    &mut spider,
-                                    &mut pyramid,
-                                    &mut golf,
-                                );
-                                inherit_active_autoplay(
-                                    &mut table,
-                                    free.as_mut(),
-                                    golf.as_mut(),
-                                    pyramid.as_mut(),
-                                    spider.as_mut(),
-                                    session_auto,
-                                    false,
-                                );
-                                victory = Victory::default();
-                                deal_motion = DealMotion::default();
-                                foundation_motion.clear();
-                                history_save_failed = false;
-                            }
-                        }
-                        Ok(())
-                    })();
+                            Ok(())
+                        })();
                     checkpoint_status = Some(match result {
                         Ok(()) if request == CheckpointCommand::Save => "Deal saved locally.",
                         Ok(()) => "Saved deal resumed.",
@@ -5866,8 +5554,6 @@ async fn main() {
             }
             if let Some(active) = &table.forty {
                 render_generic(active, keys, confirm, look);
-            } else if let Some(active) = &golf {
-                render_golf(active, keys, confirm, look, DealMotion::default());
             } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look, DealMotion::default());
             } else if let Some(active) = &spider {
@@ -5899,7 +5585,7 @@ async fn main() {
         }
         let catalog_key = shortcut(
             is_key_pressed(chrome::Tool::Games.code())
-                || ((pyramid.is_some() || golf.is_some() || table.forty.is_some())
+                || ((pyramid.is_some() || table.forty.is_some())
                     && is_key_pressed(chrome::Tool::Change.code())),
             left_pressed,
             mouse,
@@ -5921,7 +5607,6 @@ async fn main() {
                             &mut free,
                             &mut spider,
                             &mut pyramid,
-                            &mut golf,
                             variant,
                             &history,
                             unrecorded_win,
@@ -5934,7 +5619,6 @@ async fn main() {
                             &mut free,
                             &mut spider,
                             &mut pyramid,
-                            &mut golf,
                             variant,
                         );
                         Ok(SwitchOutcome::default())
@@ -5955,15 +5639,11 @@ async fn main() {
                     }
                     // Shared resume preserves the setting without arming Auto.
                     // Keep the existing behavior of the specialized controllers.
-                    let arm_auto = (table.forty.is_none()
-                        && golf.is_none()
-                        && pyramid.is_none()
-                        && spider.is_none())
+                    let arm_auto = (table.forty.is_none() && pyramid.is_none() && spider.is_none())
                         || !switched.resumed;
                     inherit_active_autoplay(
                         &mut table,
                         free.as_mut(),
-                        golf.as_mut(),
                         pyramid.as_mut(),
                         spider.as_mut(),
                         session_auto,
@@ -5981,8 +5661,6 @@ async fn main() {
             }
             if let Some(active) = &table.forty {
                 render_generic(active, keys, confirm, look);
-            } else if let Some(active) = &golf {
-                render_golf(active, keys, confirm, look, deal_motion);
             } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look, deal_motion);
             } else if let Some(spider) = &spider {
@@ -6022,8 +5700,6 @@ async fn main() {
             generic_down = None;
             if let Some(active) = &table.forty {
                 render_generic(active, keys, confirm, look);
-            } else if let Some(active) = &golf {
-                render_golf(active, keys, confirm, look, DealMotion::default());
             } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look, DealMotion::default());
             } else if let Some(spider) = &spider {
@@ -6092,10 +5768,9 @@ async fn main() {
                 // A daily deal chosen in the calendar starts below.
             } else if deal_input {
                 table.stop_finish();
-                let seed = golf
+                let seed = pyramid
                     .as_ref()
                     .map(|t| t.game().seed())
-                    .or_else(|| pyramid.as_ref().map(|t| t.game().seed()))
                     .or_else(|| spider.as_ref().map(|t| t.game.seed()))
                     .or_else(|| free.as_ref().map(|t| t.game.seed()))
                     .unwrap_or_else(|| {
@@ -6249,7 +5924,6 @@ async fn main() {
                     &mut free,
                     &mut spider,
                     &mut pyramid,
-                    &mut golf,
                     profile,
                     seed,
                 );
@@ -6257,7 +5931,6 @@ async fn main() {
                 inherit_active_autoplay(
                     &mut table,
                     free.as_mut(),
-                    golf.as_mut(),
                     pyramid.as_mut(),
                     spider.as_mut(),
                     session_auto,
@@ -6276,8 +5949,6 @@ async fn main() {
             }
             if let Some(active) = &table.forty {
                 render_generic(active, keys, confirm, look);
-            } else if let Some(active) = &golf {
-                render_golf(active, keys, confirm, look, deal_motion);
             } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look, deal_motion);
             } else if let Some(active) = &spider {
@@ -6506,139 +6177,6 @@ async fn main() {
             present().await;
             continue;
         }
-        if let Some(active) = &mut golf {
-            use KeyCode::*;
-            for (index, key) in [F2, F3, F4].into_iter().enumerate() {
-                if is_key_pressed(key) {
-                    cycle_appearance(&mut look, index);
-                }
-            }
-            let pressed = is_key_pressed;
-            let undo = pressed(U)
-                || ((is_key_down(LeftControl) || is_key_down(RightControl))
-                    && pressed(chrome::Tool::Undo.code()));
-            let clicked_action = || {
-                BTNS.iter()
-                    .find(|(action, _, x, w)| {
-                        left_pressed
-                            && (*action != Action::Redo || active.can_redo())
-                            && matches!(
-                                action,
-                                Action::Undo | Action::Redo | Action::Restart | Action::New
-                            )
-                            && button_rect(*x, *w).contains(mouse)
-                    })
-                    .map(|button| button.0)
-            };
-            let auto_toggle = !pause
-                && !generic_auto_motion
-                && !other_pointer_input
-                && !raw_release
-                && prev_held.is_none()
-                && ((keys_pressed.len() == 1
-                    && pressed(chrome::Tool::Auto.code())
-                    && !raw_press
-                    && !raw_hold)
-                    || (keys_pressed.is_empty()
-                        && left_pressed
-                        && chrome::Tool::Auto.rect().contains(mouse)));
-            let action = if auto_toggle {
-                Some(Action::Auto)
-            } else if redo_pressed() {
-                Some(Action::Redo)
-            } else if undo {
-                Some(Action::Undo)
-            } else if pressed(chrome::Tool::Replay.code()) {
-                Some(Action::Restart)
-            } else if pressed(chrome::Tool::New.code()) {
-                Some(Action::New)
-            } else {
-                clicked_action()
-            };
-            if pressed(Escape) {
-                confirm = None;
-            } else if let Some(action) = action {
-                if action == Action::Auto {
-                    active.toggle_autoplay();
-                } else if action == Action::Redo {
-                    active.redo();
-                    confirm = None;
-                } else if action == Action::Undo {
-                    active.undo();
-                    confirm = None;
-                } else if replacement_allowed(active.game().rules(), action, confirm) {
-                    native_redeal(
-                        active,
-                        action,
-                        GolfTable::replay,
-                        GolfTable::new_deal,
-                        &mut deal_motion,
-                        reduced_motion,
-                    );
-                    confirm = None;
-                    history_save_failed = false;
-                } else {
-                    confirm = Some(action);
-                }
-            } else if confirm.is_none() {
-                let effect = golf_keys(
-                    active,
-                    pressed,
-                    is_key_down(LeftShift) || is_key_down(RightShift),
-                );
-                if !effect.apply_focus_visibility(&mut keys) && left_pressed && active.click(mouse)
-                {
-                    keys = false;
-                }
-            }
-            active.advance_autoplay(
-                get_time(),
-                pause
-                    || generic_auto_motion
-                    || interrupted
-                    || raw_hold
-                    || raw_release
-                    || left_pressed
-                    || prev_held.is_some()
-                    || request_hint
-                    || confirm.is_some(),
-            );
-            session_auto = active.autoplay_enabled();
-            if let Some(win) = active.observe_win() {
-                cascade = victory::PileCascade::new(
-                    active.game().rules(),
-                    Some(golf_table::LAYOUT),
-                    reduced_motion,
-                );
-                history_save_failed = !save_win(&history, win, reduced_motion);
-                unrecorded_win |= history_save_failed;
-            }
-            card_flight::with(|f| {
-                f.set_back(look.back);
-                f.begin(
-                    get_time(),
-                    !(reduced_motion || cascade.active() || deal_motion.active()),
-                );
-            });
-            render_golf(active, keys, confirm, look, deal_motion);
-            draw_flights(look.face);
-            if history_save_failed && active.game().outcome() == solgame_core::golf::Outcome::Won {
-                checkpoint_message(
-                    "You won! Could not save local history. Your deal is unchanged.",
-                );
-            }
-            if let Some(status) = checkpoint_status {
-                checkpoint_message(status);
-            }
-            hints.render(
-                request_hint,
-                active.game().rules(),
-                Some(golf_table::LAYOUT),
-                None,
-            );
-            present().await;
-            continue;
-        }
         if let Some(active) = &mut pyramid {
             use KeyCode::*;
             for (index, key) in [F2, F3, F4].into_iter().enumerate() {
@@ -6799,7 +6337,6 @@ async fn main() {
                 inherit_active_autoplay(
                     &mut table,
                     free.as_mut(),
-                    golf.as_mut(),
                     pyramid.as_mut(),
                     spider.as_mut(),
                     session_auto,
@@ -7389,13 +6926,13 @@ async fn main() {
         present().await;
     }
     if view_options::current().autosave {
-        let rules = live_rules(&table, &free, &spider, &pyramid, &golf);
+        let rules = live_rules(&table, &free, &spider, &pyramid);
         if rules.outcome() == GenericOutcome::Playing
-            && active_attempt_state(&table, &free, &spider, &pyramid, &golf)
+            && active_attempt_state(&table, &free, &spider, &pyramid)
                 .1
                 .is_some()
         {
-            let result = current_save(&table, &free, &spider, &pyramid, &golf).and_then(|save| {
+            let result = current_save(&table, &free, &spider, &pyramid).and_then(|save| {
                 let store = Store::for_game(save.deal.game.as_str()).map_err(|e| e.to_string())?;
                 autosave::keep(&store, &save)?;
                 autosave::remember(&save).map_err(|e| e.to_string())
@@ -7608,33 +7145,6 @@ mod tests {
     }
 
     #[test]
-    fn golf_opening_matches_column_major_deal_and_waste_lands_last() {
-        let golf = GolfTable::new(42);
-        let view = golf.game().view();
-        let lens = view.columns.each_ref().map(Vec::len);
-        let (stock, waste) = golf_deal_piles(golf_table::LAYOUT);
-        assert!(stock.right() < waste.x);
-        assert_eq!(golf_deal_rank(&lens, 0, 0), 0);
-        assert_eq!(golf_deal_rank(&lens, 1, 0), 5);
-        assert_eq!(golf_deal_rank(&lens, 6, 4), 34);
-        let last = lens.iter().sum::<usize>();
-        assert_eq!(last, 35);
-        let mut motion = DealMotion::default();
-        motion.begin(false);
-        for _ in 0..18 {
-            motion.advance(0.05, false);
-        }
-        let Dealt::Flying(rect) = motion.place(stock, last, last + 1, waste) else {
-            panic!("the initial waste card should be the last flight");
-        };
-        assert!(rect.x > stock.x && rect.x < waste.x);
-        for _ in 0..20 {
-            motion.advance(0.05, false);
-        }
-        assert_eq!(motion.place(stock, last, last + 1, waste), Dealt::Landed);
-    }
-
-    #[test]
     fn pyramid_opening_uses_every_triangular_index_with_the_real_stock_origin() {
         let tiles: Vec<_> = pyramid_board::pyramid_rects().collect();
         assert_eq!(tiles.len(), solgame_core::pyramid::CELLS);
@@ -7659,29 +7169,6 @@ mod tests {
     #[test]
     fn native_new_replay_and_reduced_motion_preserve_seeded_boards() {
         let mut motion = DealMotion::default();
-        let mut golf = GolfTable::new(42);
-        let golf_opening = GolfTable::new(42);
-        native_redeal(
-            &mut golf,
-            Action::Restart,
-            GolfTable::replay,
-            GolfTable::new_deal,
-            &mut motion,
-            false,
-        );
-        assert!(motion.active());
-        assert_eq!(golf.game().view(), golf_opening.game().view());
-        native_redeal(
-            &mut golf,
-            Action::New,
-            GolfTable::replay,
-            GolfTable::new_deal,
-            &mut motion,
-            true,
-        );
-        assert_eq!(golf.game().seed(), 43);
-        assert!(!motion.active());
-
         let mut pyramid = PyramidTable::new(42);
         let pyramid_opening = PyramidTable::new(42);
         native_redeal(
@@ -8009,7 +7496,6 @@ mod shortcut_tests {
         let mut free = None;
         let mut spider = None;
         let mut pyramid = None;
-        let mut golf = None;
 
         let mut original = SpiderTable::with_profile(42, Profile::TwoSuit);
         let action =
@@ -8051,7 +7537,7 @@ mod shortcut_tests {
         assert!(accept_checkpoint(&mut pending, CheckpointCommand::Resume));
         PreparedCheckpoint::load(&store, &history, false)
             .unwrap()
-            .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+            .install(&mut table, &mut free, &mut spider, &mut pyramid);
         let active = spider.as_mut().unwrap();
         assert_eq!(active.game.profile(), Profile::TwoSuit);
         assert_eq!(active.game.seed(), 42);
@@ -8084,237 +7570,6 @@ mod shortcut_tests {
         assert_eq!(active.checkpoint()?.attempt, checkpoint.attempt);
         std::fs::remove_file(path)?;
         std::fs::remove_dir(root)
-    }
-
-    #[test]
-    fn golf_checkpoint_routes_both_ways_only_after_confirmation_and_failure_keeps_board(
-    ) -> std::io::Result<()> {
-        let mut table = Table::with_draw_profile(42, DrawProfile::Three);
-        table.draw();
-        let klondike = table.save()?;
-        let root = std::env::temp_dir().join(format!(
-            "solgame-golf-router-{}-{:?}",
-            std::process::id(),
-            klondike.attempt
-        ));
-        let path = root.join("checkpoint");
-        let store = Store::new(path.clone());
-        let history = Ok(History::new(root.join("history")));
-        let mut free = None;
-        let mut spider = None;
-        let mut pyramid = None;
-        let mut golf = None;
-
-        let mut original = GolfTable::new(0);
-        original.keys(|k| k == KeyCode::Left, false);
-        original.keys(|k| k == KeyCode::Enter, false); // Initially illegal, nothing recorded.
-        assert!(original.checkpoint()?.actions.is_empty());
-        original.keys(|k| k == KeyCode::D, false);
-        original.keys(|k| k == KeyCode::D, false);
-        original.undo();
-        let checkpoint = original.checkpoint()?;
-        assert_eq!(checkpoint.actions.len(), 1);
-        store.save_generic(&klondike)?;
-        store.save(&checkpoint)?;
-
-        let mut pending = None;
-        assert!(!accept_checkpoint(&mut pending, CheckpointCommand::Resume));
-        assert!(golf.is_none());
-        assert_eq!(table.save()?.attempt, klondike.attempt);
-        assert!(accept_checkpoint(&mut pending, CheckpointCommand::Resume));
-        PreparedCheckpoint::load(&store, &history, false)
-            .unwrap()
-            .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
-        let active = golf.as_mut().unwrap();
-        assert_eq!(active.game(), original.game());
-        assert_eq!(active.checkpoint()?.attempt, checkpoint.attempt);
-        assert!(active.checkpoint()?.elapsed_ms >= checkpoint.elapsed_ms);
-        active.undo();
-        assert_eq!(active.game().move_count(), 0);
-        assert!(active.checkpoint()?.actions.is_empty());
-
-        let mut corrupt = std::fs::read(&path)?;
-        corrupt.pop();
-        std::fs::write(&path, &corrupt)?;
-        assert!(PreparedCheckpoint::load(&store, &history, false).is_err());
-        assert!(store.save_generic(&klondike).is_err());
-        assert_eq!(std::fs::read(&path)?, corrupt);
-        assert_eq!(
-            golf.as_ref().unwrap().checkpoint()?.attempt,
-            checkpoint.attempt
-        );
-        std::fs::remove_file(&path)?; // Only the test's own corrupted fixture.
-        store.save_generic(&klondike)?;
-        assert!(!accept_checkpoint(&mut pending, CheckpointCommand::Resume));
-        assert!(golf.is_some());
-        assert!(accept_checkpoint(&mut pending, CheckpointCommand::Resume));
-        PreparedCheckpoint::load(&store, &history, false)
-            .unwrap()
-            .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
-        assert!(golf.is_none() && free.is_none() && spider.is_none() && pyramid.is_none());
-        assert_eq!(table.game.seed(), 42);
-        assert_eq!(table.game.draw_profile(), DrawProfile::Three);
-        assert_eq!(table.game.waste().len(), 3);
-        assert_eq!(table.save()?.attempt, klondike.attempt);
-        std::fs::remove_file(path)?;
-        std::fs::remove_dir(root)
-    }
-    #[test]
-    fn golf_native_outcomes_follow_wins_stuck_replacement_and_resume_identity(
-    ) -> std::io::Result<()> {
-        use solgame_core::golf::{Action as GolfAction, Outcome};
-
-        fn play(table: &mut GolfTable, action: GolfAction) {
-            let count = table.game().move_count();
-            match action {
-                GolfAction::Draw => {
-                    assert!(table.keys(|key| key == KeyCode::D, false));
-                }
-                GolfAction::Play { column } => {
-                    let target = GolfSpot::Column(column);
-                    for _ in 0..=solgame_core::golf::COLUMNS {
-                        if table.focus() == target {
-                            break;
-                        }
-                        assert!(table.keys(|key| key == KeyCode::Tab, false));
-                    }
-                    assert_eq!(table.focus(), target);
-                    assert!(table.keys(|key| key == KeyCode::Enter, false));
-                }
-            }
-            assert_eq!(table.game().move_count(), count + 1);
-        }
-        let mut golf = GolfTable::new(0);
-        let moves: Vec<_> = include_str!("../../solgame-core/tests/fixtures/golf-seed-0.replay")
-            .split_whitespace()
-            .map(|token| {
-                if token == "D" {
-                    GolfAction::Draw
-                } else {
-                    GolfAction::Play {
-                        column: token.parse().unwrap(),
-                    }
-                }
-            })
-            .collect();
-        let (&last, prefix) = moves.split_last().unwrap();
-        for &action in prefix {
-            play(&mut golf, action);
-            assert_eq!(golf.observe_win(), None);
-        }
-        let snapshot = golf.checkpoint()?;
-        let root = std::env::temp_dir().join(format!(
-            "solgame-golf-history-{}-{:?}",
-            std::process::id(),
-            snapshot.attempt
-        ));
-        let store = Store::new(root.join("checkpoint"));
-        let history_dir = root.join("history");
-        let store_history = Ok(History::new(history_dir.clone()));
-        let history = store_history.as_ref().unwrap();
-        store.save(&snapshot)?;
-        let PreparedCheckpoint::Golf(resumed) =
-            PreparedCheckpoint::load(&store, &store_history, false).unwrap()
-        else {
-            panic!("wrong engine")
-        };
-        assert_eq!(golf.game(), resumed.game());
-        assert_eq!(
-            abandoned_on_replacement(Some(golf.attempt_state()), Some(resumed.attempt_state())),
-            None
-        );
-        golf.replay();
-        let abandoned =
-            abandoned_on_replacement(Some(resumed.attempt_state()), Some(golf.attempt_state()))
-                .unwrap();
-        assert_eq!(abandoned.attempt, snapshot.attempt);
-        assert!(history.record_abandoned(abandoned)?);
-        assert_eq!(
-            history
-                .summary()?
-                .for_variant(Variant::GolfNonWrapping)
-                .abandoned,
-            1
-        );
-        let PreparedCheckpoint::Golf(mut resumed) =
-            PreparedCheckpoint::load(&store, &store_history, false).unwrap()
-        else {
-            panic!("wrong engine")
-        };
-        play(&mut resumed, last);
-        assert_eq!(resumed.game().outcome(), Outcome::Won);
-        assert!(replacement_allowed(
-            resumed.game().rules(),
-            Action::New,
-            None
-        ));
-        let win = resumed.observe_win().unwrap();
-        assert_eq!(win.deal.variant, Variant::GolfNonWrapping);
-        assert_eq!(win.deal.seed, 0);
-        assert_eq!(win.moves, 51);
-        assert_eq!(win.attempt, snapshot.attempt);
-        assert!(win.elapsed_ms >= snapshot.elapsed_ms);
-        assert!(history.record(win)?);
-        assert_eq!(resumed.observe_win(), None);
-        resumed.undo();
-        assert_eq!(resumed.observe_win(), None);
-        assert_eq!(resumed.attempt_state().1, None);
-        assert!(resumed.checkpoint().is_err());
-        play(&mut resumed, last);
-        assert_eq!(resumed.observe_win(), Some(win));
-        assert!(!history.record(win)?);
-        assert!(PreparedCheckpoint::load(&store, &store_history, false).is_err());
-        assert_eq!(history.recent()?, vec![win]);
-
-        let mut stuck = GolfTable::new(1);
-        while let Some(action) = stuck.game().legal_actions().last().copied() {
-            play(&mut stuck, action);
-        }
-        assert_eq!(stuck.game().outcome(), Outcome::Stuck);
-        assert!(replacement_allowed(stuck.game().rules(), Action::New, None));
-        assert!(!replacement_allowed(
-            stuck.game().rules(),
-            Action::Restart,
-            None
-        ));
-        assert_eq!(stuck.observe_win(), None);
-        let stuck_state = stuck.attempt_state();
-        assert_eq!(
-            abandoned_on_replacement(Some(stuck_state), Some(stuck_state)),
-            None
-        );
-        let totals = history.summary()?.for_variant(Variant::GolfNonWrapping);
-        assert_eq!((totals.wins, totals.abandoned, totals.played()), (1, 0, 1));
-        stuck.undo();
-        assert_eq!(stuck.game().outcome(), Outcome::InProgress);
-        assert!(!replacement_allowed(
-            stuck.game().rules(),
-            Action::New,
-            None
-        ));
-        let before_replay = stuck.attempt_state();
-        stuck.replay();
-        let abandon =
-            abandoned_on_replacement(Some(before_replay), Some(stuck.attempt_state())).unwrap();
-        assert_eq!(abandon.attempt, stuck_state.0);
-        assert_eq!(stuck.game().seed(), 1);
-        assert_ne!(stuck.attempt_state().0, abandon.attempt);
-        assert!(history.record_abandoned(abandon)?);
-        assert!(!history.record_abandoned(abandon)?);
-        let summary = history.summary()?;
-        let totals = summary.for_variant(Variant::GolfNonWrapping);
-        assert_eq!((totals.wins, totals.abandoned, totals.played()), (1, 1, 2));
-        assert_eq!(summary.for_variant(Variant::KlondikeDrawOne).played(), 0);
-        let file = std::fs::read_dir(&history_dir)?
-            .filter_map(Result::ok)
-            .find(|entry| entry.file_type().is_ok_and(|f| f.is_file()))
-            .unwrap()
-            .path();
-        assert!(std::fs::read_to_string(&file)?.contains("\ngolf-1\n"));
-        std::fs::write(&file, b"bad Golf win")?;
-        assert!(history.record(win).is_err());
-        assert_eq!(std::fs::read(&file)?, b"bad Golf win");
-        std::fs::remove_dir_all(root)
     }
 }
 
@@ -8425,24 +7680,17 @@ mod session_autoplay_tests {
     #[test]
     fn shared_catalog_launch_inherits_auto_but_shared_resume_does_not_arm_it() {
         let mut table = Table::new(0);
-        let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+        let (mut free, mut spider, mut pyramid) = (None, None, None);
         let variant =
             CatalogVariant::Spec(solgame_app::spec_game::SpecGame::from_id("alaska").unwrap());
-        replace_catalog_deal(
-            &mut table,
-            &mut free,
-            &mut spider,
-            &mut pyramid,
-            &mut golf,
-            variant,
-        );
-        inherit_active_autoplay(&mut table, None, None, None, None, true, true);
+        replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, variant);
+        inherit_active_autoplay(&mut table, None, None, None, true, true);
         let active = table.forty.as_ref().unwrap();
         assert!(active.autoplay_enabled() && active.autoplay);
         assert!(
             AutoIndicator::new(active.autoplay_enabled(), active.autoplay) == AutoIndicator::On
         );
-        inherit_active_autoplay(&mut table, None, None, None, None, true, false);
+        inherit_active_autoplay(&mut table, None, None, None, true, false);
         let active = table.forty.as_mut().unwrap();
         active.advance_autoplay(100., false);
         assert!(active.autoplay_enabled() && !active.autoplay);
@@ -8453,34 +7701,13 @@ mod session_autoplay_tests {
     }
 
     #[test]
-    fn native_golf_inherits_auto_but_loaded_attempts_stay_paused() {
-        let mut table = Table::new(0);
-        let mut golf = GolfTable::new(0);
-        inherit_active_autoplay(&mut table, None, Some(&mut golf), None, None, true, true);
-        assert!(golf.autoplay_enabled() && golf.autoplay_running());
-        assert!(!table.autoplay, "dormant Klondike does not run");
-        inherit_active_autoplay(&mut table, None, Some(&mut golf), None, None, true, false);
-        golf.advance_autoplay(100., false);
-        assert!(golf.autoplay_enabled() && !golf.autoplay_running());
-        assert_eq!(golf.game().move_count(), 0);
-    }
-
-    #[test]
     fn native_pyramid_inherits_auto_but_loaded_attempts_stay_paused() {
         let mut table = Table::new(0);
         let mut pyramid = PyramidTable::new(0);
-        inherit_active_autoplay(&mut table, None, None, Some(&mut pyramid), None, true, true);
+        inherit_active_autoplay(&mut table, None, Some(&mut pyramid), None, true, true);
         assert!(pyramid.autoplay_enabled() && pyramid.autoplay_running());
         assert!(!table.autoplay, "dormant Klondike does not run");
-        inherit_active_autoplay(
-            &mut table,
-            None,
-            None,
-            Some(&mut pyramid),
-            None,
-            true,
-            false,
-        );
+        inherit_active_autoplay(&mut table, None, Some(&mut pyramid), None, true, false);
         pyramid.advance_autoplay(100., false);
         assert!(pyramid.autoplay_enabled() && !pyramid.autoplay_running());
         assert_eq!(pyramid.game().move_count(), 0);
@@ -8490,10 +7717,10 @@ mod session_autoplay_tests {
     fn native_spider_inherits_auto_but_loaded_attempts_stay_paused() {
         let mut table = Table::new(0);
         let mut spider = SpiderTable::new(0);
-        inherit_active_autoplay(&mut table, None, None, None, Some(&mut spider), true, true);
+        inherit_active_autoplay(&mut table, None, None, Some(&mut spider), true, true);
         assert!(spider.autoplay_enabled() && spider.autoplay_running());
         assert!(!table.autoplay, "dormant Klondike does not run");
-        inherit_active_autoplay(&mut table, None, None, None, Some(&mut spider), true, false);
+        inherit_active_autoplay(&mut table, None, None, Some(&mut spider), true, false);
         spider.advance_autoplay(100., false);
         assert!(spider.autoplay_enabled() && !spider.autoplay_running());
         assert_eq!(spider.game.rules().move_count(), 0);
@@ -8502,24 +7729,16 @@ mod session_autoplay_tests {
     #[test]
     fn catalog_switch_keeps_auto_across_native_families() {
         let mut table = Table::new(0);
-        let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+        let (mut free, mut spider, mut pyramid) = (None, None, None);
         let mut confirm = None;
         command(&mut table, Action::Auto, &mut confirm);
         let mut choice = table.autoplay_enabled();
         // These are the catalog replacement and inheritance calls made by the real input path.
         let mut select = |variant, choice| {
-            replace_catalog_deal(
-                &mut table,
-                &mut free,
-                &mut spider,
-                &mut pyramid,
-                &mut golf,
-                variant,
-            );
+            replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, variant);
             inherit_active_autoplay(
                 &mut table,
                 free.as_mut(),
-                golf.as_mut(),
                 pyramid.as_mut(),
                 spider.as_mut(),
                 choice,
@@ -8549,10 +7768,9 @@ mod session_autoplay_tests {
             &mut free,
             &mut spider,
             &mut pyramid,
-            &mut golf,
             CatalogVariant::Bakers,
         );
-        inherit_active_autoplay(&mut table, free.as_mut(), None, None, None, choice, true);
+        inherit_active_autoplay(&mut table, free.as_mut(), None, None, choice, true);
         let free = free.as_mut().unwrap();
         free.tick_autoplay(1000.);
         assert!(!free.autoplay_enabled() && !free.autoplay());

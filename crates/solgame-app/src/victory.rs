@@ -212,7 +212,7 @@ impl PileCascade {
 #[test]
 fn pile_cascade_uses_real_cards_and_respects_skip_and_reduced_motion() {
     use solgame_core::engine::{golf::golf, pyramid::pyramid, Action, Game as _};
-    let layout = crate::golf_table::LAYOUT;
+    let layout = BoardLayout::KLONDIKE;
     let mut game = RuleGame::new(golf(), 5).unwrap();
     game.apply(Action::Draw).unwrap();
     let before = game.clone();

@@ -21,7 +21,8 @@ const FOUNDATION_SHORTCUT: (&str, &str) = (
 
 impl Variant {
     pub fn common_shortcuts(self) -> &'static [(&'static str, &'static str)] {
-        if matches!(self, Self::Golf) {
+        if matches!(self, Self::Spec(game) if game.id() == solgame_core::engine::golf::GOLF_NON_WRAPPING)
+        {
             return GOLF_COMMON;
         }
         match self.navigation() {

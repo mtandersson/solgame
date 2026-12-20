@@ -273,7 +273,7 @@ impl GenericTable {
             self.message = "Card moved.";
         } else {
             crate::feedback::rejected();
-            self.message = "That card cannot be played now.";
+            self.message = "Choose a card one rank above or below the waste.";
         }
     }
 
@@ -951,6 +951,42 @@ mod tests {
         t.game
             .zone(t.game.spec().zones_of(ZoneRole::Foundation)[n])
             .len()
+    }
+
+    #[test]
+    fn golf_golden_saves_resume_and_undo_without_rewriting() -> io::Result<()> {
+        use crate::resume::{Saved, Store};
+        // Both files were written by 335ee76 with the same fixed attempt ID.
+        let root = std::env::temp_dir().join(format!("golf-golden-{}", std::process::id()));
+        std::fs::create_dir_all(&root)?;
+        let history = History::new(root.join("history"));
+        let path = root.join("save");
+        let store = Store::new(path.clone());
+        let current = include_bytes!("../tests/fixtures/golf.v3");
+        for bytes in [
+            include_bytes!("../tests/fixtures/golf.v2").as_slice(),
+            current.as_slice(),
+        ] {
+            std::fs::write(&path, bytes)?;
+            let Some(Saved::Generic(save)) = store.load_any()? else {
+                panic!("missing save")
+            };
+            assert_eq!(save.encode().unwrap(), current);
+            let mut table = GenericTable::from_save(save, &history)?;
+            assert_eq!(table.progress().moves, 2);
+            assert_eq!(table.progress().attempt.to_bytes(), [1; 28]);
+            assert!(table.progress().elapsed_ms >= 1234);
+            table.undo();
+            assert_eq!(table.game.move_count(), 1);
+            table.redo();
+            assert_eq!(table.save()?.actions.len(), 2);
+            assert_eq!(std::fs::read(&path)?, bytes);
+            let truncated = &bytes[..bytes.len() - 1];
+            std::fs::write(&path, truncated)?;
+            assert!(store.load_any().is_err());
+            assert_eq!(std::fs::read(&path)?, truncated);
+        }
+        std::fs::remove_dir_all(root)
     }
 
     #[test]

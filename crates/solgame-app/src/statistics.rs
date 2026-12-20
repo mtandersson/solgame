@@ -304,7 +304,7 @@ mod tests {
         };
         history.record(Attempt::start(deal(Variant::SpiderOne)).won(5))?;
         history.record_lost(Attempt::start(deal(Variant::SpiderOne)).progress(2))?;
-        history.record_abandoned(Attempt::start(deal(Variant::GolfNonWrapping)).progress(1))?;
+        history.record_abandoned(Attempt::start(deal(Variant::Easthaven)).progress(1))?;
         let mut stats = Statistics::default();
         stats.open(Variant::SpiderOne);
         assert_eq!(stats.load(&history).unwrap().len(), 3);

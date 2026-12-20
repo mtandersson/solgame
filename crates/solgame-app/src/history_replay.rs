@@ -93,10 +93,7 @@ mod tests {
 
     #[test]
     fn row_select_cancel_and_confirm_do_not_mutate_results() {
-        let wins = [
-            win(Variant::GolfNonWrapping, 0),
-            win(Variant::SpiderOne, 28),
-        ];
+        let wins = [win(Variant::Easthaven, 0), win(Variant::SpiderOne, 28)];
         let snapshot = wins;
         let mut selected = Selection::default();
         selected.select(row_at(&wins, row(1).center()).unwrap());
@@ -134,7 +131,7 @@ mod tests {
 
     #[test]
     fn unknown_shuffle_version_cannot_start_a_different_deal() {
-        let mut win = win(Variant::GolfNonWrapping, 0);
+        let mut win = win(Variant::Easthaven, 0);
         win.deal.shuffle_version += 1;
         let mut selected = Selection::default();
         assert_eq!(selected.request(&[win]), None);
@@ -183,33 +180,25 @@ fn every_catalog_game_resumes_exactly_and_replays_with_a_fresh_attempt() -> std:
     let history = Ok(History::new(dir.join("history")));
     let store = Store::new(dir.join("manual"));
     let mut table = Table::new(0);
-    let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+    let (mut free, mut spider, mut pyramid) = (None, None, None);
     for &game in crate::variant::VARIANTS.iter() {
         let profile = game.checkpoint_profile().unwrap();
-        launch_deal(
-            &mut table,
-            &mut free,
-            &mut spider,
-            &mut pyramid,
-            &mut golf,
-            profile,
-            5,
-        );
-        let opening = live_rules(&table, &free, &spider, &pyramid, &golf).clone();
+        launch_deal(&mut table, &mut free, &mut spider, &mut pyramid, profile, 5);
+        let opening = live_rules(&table, &free, &spider, &pyramid).clone();
         assert_eq!(opening.spec().id, game.spec().id);
-        let mut snapshot = current_save(&table, &free, &spider, &pyramid, &golf).unwrap();
+        let mut snapshot = current_save(&table, &free, &spider, &pyramid).unwrap();
         snapshot.actions.push(opening.legal_actions()[0]);
         snapshot.elapsed_ms = 42_000;
         store.save_generic(&snapshot)?;
         let saved = PreparedCheckpoint::load(&store, &history, false).unwrap();
-        saved.install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
-        let restored = live_rules(&table, &free, &spider, &pyramid, &golf);
+        saved.install(&mut table, &mut free, &mut spider, &mut pyramid);
+        let restored = live_rules(&table, &free, &spider, &pyramid);
         assert_eq!(restored, &snapshot.replay().unwrap(), "{game:?}");
-        let resumed = current_save(&table, &free, &spider, &pyramid, &golf).unwrap();
+        let resumed = current_save(&table, &free, &spider, &pyramid).unwrap();
         assert_eq!(resumed.attempt, snapshot.attempt);
         assert_eq!(resumed.actions, snapshot.actions);
         assert!(resumed.elapsed_ms >= snapshot.elapsed_ms);
-        let (old_id, progress) = active_attempt_state(&table, &free, &spider, &pyramid, &golf);
+        let (old_id, progress) = active_attempt_state(&table, &free, &spider, &pyramid);
         let deal = progress.unwrap().deal;
         assert_eq!(deal.variant, game.history_variant());
         let win = Attempt::start(deal).won(70);
@@ -221,15 +210,11 @@ fn every_catalog_game_resumes_exactly_and_replays_with_a_fresh_attempt() -> std:
             &mut free,
             &mut spider,
             &mut pyramid,
-            &mut golf,
             replay,
             win.deal.seed,
         );
-        assert_eq!(
-            live_rules(&table, &free, &spider, &pyramid, &golf),
-            &opening
-        );
-        let (fresh, _) = active_attempt_state(&table, &free, &spider, &pyramid, &golf);
+        assert_eq!(live_rules(&table, &free, &spider, &pyramid), &opening);
+        let (fresh, _) = active_attempt_state(&table, &free, &spider, &pyramid);
         assert_ne!(fresh, old_id);
         assert_ne!(fresh, win.attempt);
         assert_eq!(records.get(win.attempt)?, Some(win));
@@ -247,17 +232,9 @@ fn every_native_opening_has_pointer_targets_at_two_widths() {
             continue;
         }
         let mut table = crate::Table::new(0);
-        let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
-        crate::launch_deal(
-            &mut table,
-            &mut free,
-            &mut spider,
-            &mut pyramid,
-            &mut golf,
-            profile,
-            5,
-        );
-        let opening = crate::live_rules(&table, &free, &spider, &pyramid, &golf);
+        let (mut free, mut spider, mut pyramid) = (None, None, None);
+        crate::launch_deal(&mut table, &mut free, &mut spider, &mut pyramid, profile, 5);
+        let opening = crate::live_rules(&table, &free, &spider, &pyramid);
         for width in [1000., 1400.] {
             set_visible_span((1000. - width) / 2., width);
             if let Some(pyramid) = &pyramid {

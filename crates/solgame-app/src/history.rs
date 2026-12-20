@@ -85,7 +85,6 @@ pub enum Variant {
     FreeCell,
     SpiderOne,
     PyramidSinglePass,
-    GolfNonWrapping,
     SpiderTwo,
     SpiderFour,
     Thoughtful,
@@ -127,7 +126,6 @@ impl Variant {
             EASTHAVEN => Self::Easthaven,
             YUKON => Self::Yukon,
             RUSSIAN => Self::Russian,
-            solgame_core::engine::golf::GOLF_NON_WRAPPING => Self::GolfNonWrapping,
             FREECELL => Self::FreeCell,
             BAKERS => Self::Bakers,
             EIGHT_OFF => Self::EightOff,
@@ -142,13 +140,12 @@ impl Variant {
         &ALL
     }
 
-    pub const NATIVE: [Self; 17] = [
+    pub const NATIVE: [Self; 16] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
         Self::SpiderOne,
         Self::PyramidSinglePass,
-        Self::GolfNonWrapping,
         Self::SpiderTwo,
         Self::SpiderFour,
         Self::Thoughtful,
@@ -180,7 +177,6 @@ impl Variant {
             Self::Seahaven => "Seahaven Towers",
             Self::Spiderette => "Spiderette",
             Self::PyramidSinglePass => "Pyramid",
-            Self::GolfNonWrapping => "Golf",
             Self::Spec(game) => game.title(),
         }
     }
@@ -759,7 +755,6 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::Seahaven => "seahaven-towers",
         Variant::Spiderette => "spiderette",
         Variant::PyramidSinglePass => "pyramid-1",
-        Variant::GolfNonWrapping => "golf-1",
         Variant::Spec(game) => game.id(),
     };
     encode_with_key(win, magic, variant)
@@ -828,7 +823,6 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("seahaven-towers") => Variant::Seahaven,
         Some("spiderette") => Variant::Spiderette,
         Some("pyramid-1") => Variant::PyramidSinglePass,
-        Some("golf-1") => Variant::GolfNonWrapping,
         other => other
             .and_then(SpecGame::from_key)
             .map(Variant::Spec)
@@ -1023,7 +1017,7 @@ mod tests {
         let history = History::new(dir.clone());
         let first = Attempt::start(deal()).won(11);
         let other = Attempt::start(Deal {
-            variant: Variant::GolfNonWrapping,
+            variant: Variant::Easthaven,
             ..deal()
         })
         .won(7);

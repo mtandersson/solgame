@@ -23,6 +23,7 @@ use crate::palette::palette;
 use solgame_app::freecell_table;
 use solgame_app::golf_table;
 mod held;
+mod help_map;
 mod hint_cue;
 mod history_replay;
 mod pile_help;
@@ -639,10 +640,10 @@ fn draw_dealing(look: Appearance) {
 const MODE_RECT: Rect = chrome::Tool::Change.rect();
 const HISTORY_RECT: Rect = chrome::Tool::History.rect();
 const HELP_RECT: Rect = chrome::Tool::Help.rect();
-const HELP_CLOSE: Rect = Rect::new(722., 552., 100., 35.);
-const HELP_RULES: Rect = Rect::new(184., 171., 102., 37.);
-const HELP_SHORTCUTS: Rect = Rect::new(294., 171., 124., 37.);
-const HELP_BODY: Rect = Rect::new(184., 220., 622., 323.);
+const HELP_CLOSE: Rect = Rect::new(798., 596., 100., 35.);
+const HELP_RULES: Rect = Rect::new(660., 58., 102., 37.);
+const HELP_SHORTCUTS: Rect = Rect::new(774., 58., 124., 37.);
+const HELP_BODY: Rect = Rect::new(102., 114., 796., 468.);
 const HISTORY_CLOSE: Rect = Rect::new(707., 528., 102., 35.);
 const HISTORY_VIEW: Rect = Rect::new(632., 124., 177., 36.);
 
@@ -1990,13 +1991,11 @@ fn render_help(
 ) {
     use rules_help::Tab;
     crate::viewport::scrim(Color::new(0.03, 0.06, 0.04, 0.83));
-    plate(
-        Rect::new(152., 85., 696., 525.),
-        12.,
-        rgb(palette().surface),
-    );
-    words("Help", 183., 132., 36., rgb(palette().accent));
-    words(variant.title(), 184., 161., 21., rgb(palette().muted));
+    plate(Rect::new(70., 36., 860., 613.), 12., rgb(palette().surface));
+    words("Help", 102., 86., 27., rgb(palette().muted));
+    let title = variant.title();
+    let size = (28. * 452. / art::text_width(title, 28.)).min(28.).floor();
+    words(title, 184., 86., size, rgb(palette().accent));
     for (candidate, label, rect) in [
         (Tab::Rules, "Rules", HELP_RULES),
         (Tab::Shortcuts, "Shortcuts", HELP_SHORTCUTS),
@@ -2015,11 +2014,14 @@ fn render_help(
                 .chain(variant.specific())
                 .enumerate()
             {
-                let y = 233. + index as f32 * 19.;
-                words(key, 184., y, 18., rgb(palette().accent));
+                let y = 141. + index as f32 * 22.;
+                let key_size = (18. * 210. / art::text_width(key, 18.).max(1.))
+                    .min(18.)
+                    .floor();
+                words(key, 102., y, key_size, rgb(palette().accent));
                 let width = art::text_width(action, 18.).max(1.);
-                let size = (18. * (428. / width).min(1.)).floor();
-                words(action, 374., y, size, rgb(palette().ink));
+                let size = (18. * (556. / width).min(1.)).floor();
+                words(action, 334., y, size, rgb(palette().ink));
             }
         }
     }
@@ -2028,7 +2030,7 @@ fn render_help(
     } else {
         "Tab: Rules · F1 or Esc: close"
     };
-    words(hint, 184., 576., 16., rgb(palette().muted));
+    words(hint, 102., 621., 17., rgb(palette().muted));
     shortcut_button(HELP_CLOSE, "Close", 20., mouse);
 }
 
@@ -4412,7 +4414,7 @@ async fn main() {
             let show_help = next_panel == Some(Panel::Help);
             if help_clock_transition(panel, next_panel) == Some(true) {
                 help_tab = rules_help::Tab::default();
-                rules_scroll = rules_help::RulesScroll::default();
+                rules_scroll = rules_help::RulesScroll::for_help(active_variant);
             }
             if was_help && show_help {
                 let clicked_tab = if left_pressed && HELP_RULES.contains(mouse) {

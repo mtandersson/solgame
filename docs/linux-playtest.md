@@ -157,3 +157,19 @@ The fixtures cover short sequences, not entire wins.
 
 A failure prints the game, seed and temporary profile path. Compare the saved
 actions with the expected replay and file a separate issue for any divergence.
+
+## Rules and shortcuts in Help
+
+The `whitehead_help_preserves_deal` window test draws a card, opens Help,
+clicks over the stock, scrolls and switches tabs. It closes the dialog with
+Escape and F1 in separate visits. The final draw and save must match exactly
+two draws in the headless game.
+
+| Whitehead | Before | After |
+| --- | --- | --- |
+| 800 × 570 | [Original](help/whitehead-800-before.png) | [Diagram above Layout](help/whitehead-800-after.png) |
+| 1280 × 850 | [Original](help/whitehead-1280-before.png) | [Diagram beside Layout](help/whitehead-1280-after.png) |
+
+Compare [FreeCell with cells](help/freecell-800-after.png) and
+[Pyramid at 2000 × 1370](help/pyramid-2000-after.png). Press End on the Rules
+tab to read the board guide in text. Home returns to the objective.

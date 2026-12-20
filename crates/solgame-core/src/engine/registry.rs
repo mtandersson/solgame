@@ -31,6 +31,7 @@ use super::{
         alaska, easthaven, klondike, russian, thoughtful, whitehead, yukon, ALASKA, EASTHAVEN,
         KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
     },
+    links::{links, LINKS},
     pyramid::{pyramid, PYRAMID},
     simple_simon::{simple_simon, SIMPLE_SIMON},
     spider::{
@@ -127,7 +128,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 69] = [
+const DEFINITIONS: [Definition; 70] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -1839,6 +1840,30 @@ const DEFINITIONS: [Definition; 69] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: LINKS,
+        factory: links,
+        metadata: Metadata {
+            name: "Links",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Pair the top cards of piles to make 13. Kings go alone.",
+                layout: "Seven open columns hold 33 cards, with one fewer card in each outside column. The other 19 cards become the stock.",
+                stock: "Draw one to the waste. When the stock is empty, it cannot be recycled.",
+                tip: "Pair the top of the waste with a column when you can; uncovering the previous waste card can give you another match.",
+                objective: "Clear all 52 cards into the discard pile.",
+                moves: &[
+                    "Match top cards from two different columns or match a top column card with the top of the waste.",
+                    "Suits do not matter. Count Ace as 1, Jack as 11, and Queen as 12.",
+                    "Select a top King to discard it on its own. Empty columns are not refilled.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["pairs", "sum 13", "draw one", "no redeal"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -1991,6 +2016,7 @@ mod tests {
                 "double-klondike",
                 "thirteens",
                 "emperor",
+                "links",
             ]
         );
         for entry in entries() {
@@ -2089,6 +2115,7 @@ mod tests {
             double_klondike(),
             thirteens(),
             emperor(),
+            links(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

@@ -56,6 +56,7 @@ impl GenericTable {
             .filter(|(_, z)| {
                 if let Some(rule) = &spec.pair {
                     rule.from.contains(&z.role)
+                        || (z.role == ZoneRole::Stock && spec.has_manual_stock())
                 } else {
                     matches!(
                         z.role,
@@ -113,10 +114,10 @@ impl GenericTable {
         self.piles.iter().position(|&z| z == spot.zone).unwrap_or(0)
     }
 
-    /// The spot for pile `n`; tableau piles focus their top card.
+    /// The spot for pile `n`; tableau and waste piles focus their top card.
     pub fn at(&self, n: usize) -> Spot {
         let zone = self.piles[n % self.piles.len()];
-        let index = if self.role(zone) == ZoneRole::Tableau {
+        let index = if matches!(self.role(zone), ZoneRole::Tableau | ZoneRole::Waste) {
             self.game.zone(zone).len().saturating_sub(1)
         } else {
             0
@@ -454,8 +455,7 @@ impl GenericTable {
 
     pub fn draw(&mut self) {
         let spec = self.game.spec();
-        let automatic_reserve =
-            spec.pair.is_some() && spec.stock.is_none() && spec.deal_row.is_none();
+        let automatic_reserve = spec.pair.is_some() && !spec.has_manual_stock();
         if !self.has_stock() || automatic_reserve {
             return;
         }
@@ -463,6 +463,9 @@ impl GenericTable {
         self.stop_finish();
         self.selected = None;
         self.message = if self.apply(action) {
+            if self.game.spec().pair.is_some() && self.role(self.focus.zone) == ZoneRole::Waste {
+                self.focus = self.at(self.ordinal(self.focus));
+            }
             if action == Action::DealRow {
                 "Stock row dealt."
             } else {
@@ -502,7 +505,12 @@ impl GenericTable {
 
     pub fn activate(&mut self, spot: Spot) {
         if self.game.spec().pair.is_some() {
-            self.activate_pair(spot);
+            if self.role(spot.zone) == ZoneRole::Stock && self.game.spec().has_manual_stock() {
+                self.focus = self.at(self.ordinal(spot));
+                self.draw();
+            } else {
+                self.activate_pair(spot);
+            }
             return;
         }
         if !self.is_available(spot) {

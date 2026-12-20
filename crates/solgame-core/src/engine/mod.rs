@@ -14,6 +14,7 @@ pub mod forty_thieves;
 pub mod freecell;
 pub mod golf;
 pub mod klondike;
+pub mod links;
 mod model;
 pub mod pyramid;
 pub mod registry;

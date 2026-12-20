@@ -72,6 +72,22 @@ pub fn pyramid_rects() -> impl Iterator<Item = (Position, Rect)> {
     })
 }
 
+/// The shared drawer's view of this table: every zone at the place the table
+/// gives it, drawn stock first and the pyramid cards in row order.
+pub fn board(game: &Game) -> crate::generic_board::GenericBoard {
+    let rules = game.rules();
+    let places = game.zone_slots(stock_rect(), waste_rect(), removed_rect(), pyramid_rects());
+    let mut slots = vec![Rect::new(0., 0., 0., 0.); rules.spec().zones.len()];
+    let order = places
+        .iter()
+        .map(|&(zone, rect)| {
+            slots[zone.index()] = rect;
+            zone
+        })
+        .collect();
+    crate::generic_board::GenericBoard::with_slots(rules, slots, order)
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct CardTile {
     pub spot: Spot,
@@ -471,6 +487,28 @@ impl PyramidTable {
 mod tests {
     use super::*;
     use macroquad::prelude::vec2;
+
+    #[test]
+    fn the_shared_board_places_every_zone_where_the_table_does() {
+        let table = PyramidTable::new(7);
+        let game = table.game();
+        let board = board(game);
+        let rules = game.rules();
+        assert_eq!(board.draw_order(rules).len(), rules.spec().zones.len());
+        let rect_of = |source| board.slot(game.zone_of(source).unwrap()).unwrap();
+        for (position, rect) in pyramid_rects() {
+            let got = rect_of(Source::Pyramid(position));
+            assert_eq!(
+                (got.x, got.y, got.w, got.h),
+                (rect.x, rect.y, rect.w, rect.h)
+            );
+        }
+        let (got, want) = (rect_of(Source::Waste), waste_rect());
+        assert_eq!((got.x, got.y), (want.x, want.y));
+        let stock = rules.spec().first_of(solgame_core::engine::ZoneRole::Stock);
+        let got = board.slot(stock.unwrap()).unwrap();
+        assert_eq!((got.x, got.y), (stock_rect().x, stock_rect().y));
+    }
 
     #[test]
     fn vertical_navigation_reaches_a_newly_revealed_card_without_moving() {

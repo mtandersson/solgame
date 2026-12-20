@@ -357,6 +357,21 @@ impl GenericBoard {
         }
     }
 
+    /// A board whose zones sit at the given rectangles (one per engine zone) and
+    /// draw in the given order, for tables with their own geometry (Pyramid).
+    /// Piles stack; nothing fans.
+    pub fn with_slots(game: &RuleGame, slots: Vec<Rect>, order: Vec<ZoneId>) -> Self {
+        let mut board = Self::for_game(game);
+        board.free = Some(Free {
+            slots,
+            order,
+            step: (0., 0.),
+            fan_all: false,
+            fan_height: None,
+        });
+        board
+    }
+
     pub const fn layout(&self) -> BoardLayout {
         self.layout
     }

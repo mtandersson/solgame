@@ -863,6 +863,7 @@ fn render_free(
         &board,
         &board_render::Paint {
             locate: card_overview::locating(),
+            dimmed: &|_, _| false,
             look,
             motion,
             keys,
@@ -1149,6 +1150,7 @@ fn render_spider(
         &GenericBoard::new(game, layout),
         &board_render::Paint {
             locate: card_overview::locating(),
+            dimmed: &|_, _| false,
             look,
             motion,
             keys,
@@ -1339,6 +1341,7 @@ fn render(
         &rules_board,
         &board_render::Paint {
             locate: card_overview::locating(),
+            dimmed: &|_, _| false,
             look,
             motion,
             keys,
@@ -1708,6 +1711,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         &b,
         &board_render::Paint {
             locate: card_overview::locating(),
+            dimmed: &|_, _| false,
             look,
             motion: DealMotion::default(),
             keys,
@@ -1868,6 +1872,7 @@ fn render_golf(
         &board,
         &board_render::Paint {
             locate: card_overview::locating(),
+            dimmed: &|_, _| false,
             look,
             motion,
             keys,
@@ -1995,55 +2000,63 @@ fn render_pyramid(
         None,
     );
     let view = active.game().view();
-    let stock_display = StockDisplay::for_game(active.rules());
     let amounts = StockAmounts::for_game(active.rules());
-    for tile in pyramid_board::tiles(&view) {
-        if let Some(card) = tile.card {
-            if let PyramidSpot::Card(solgame_core::pyramid::Source::Pyramid(position)) = tile.spot {
-                if !paint_dealt(
-                    motion,
-                    pyramid_board::stock_rect(),
-                    (position.index(), solgame_core::pyramid::CELLS),
-                    tile.rect,
-                    card,
-                    true,
-                ) {
-                    continue;
+    let rules = active.rules();
+    let game = active.game();
+    let board = pyramid_board::board(game);
+    let spec = rules.spec();
+    let stock_zone = spec.first_of(ZoneRole::Stock);
+    let waste_zone = spec.first_of(ZoneRole::Waste);
+    let removed_zone = spec.first_of(ZoneRole::Discard);
+    let frame = |source: Option<solgame_core::pyramid::Source>| {
+        let zone = game.zone_of(source?)?;
+        // A pyramid card is its own pile; the waste frames its top card.
+        Some((zone, rules.zone(zone).len().saturating_sub(1)))
+    };
+    let focus = active.focus().and_then(|spot| match spot {
+        PyramidSpot::Stock => stock_zone.map(|zone| (zone, 0)),
+        PyramidSpot::Card(source) => frame(Some(source)),
+    });
+    board_render::draw_cards(
+        rules,
+        &board,
+        &board_render::Paint {
+            locate: card_overview::locating(),
+            dimmed: &|zone, _| {
+                matches!(
+                    game.source(zone),
+                    Some(solgame_core::pyramid::Source::Pyramid(position))
+                        if !view.is_exposed(position)
+                )
+            },
+            look,
+            motion,
+            keys,
+            focus,
+            selected: frame(active.selection()),
+            deal_from: pyramid_board::stock_rect(),
+            deal_order: &|zone, index| match game.source(zone) {
+                Some(solgame_core::pyramid::Source::Pyramid(position)) if index == 0 => {
+                    Some(position.index())
                 }
-            }
-            face_themed(tile.rect, card, look.face);
-            if !tile.interactive {
-                draw_rectangle(
-                    tile.rect.x,
-                    tile.rect.y,
-                    tile.rect.w,
-                    tile.rect.h,
-                    Color::new(0.09, 0.21, 0.17, 0.21),
-                );
-            }
-        } else if tile.spot == PyramidSpot::Stock {
-            if tile.interactive {
-                card_back_themed(tile.rect, look.back);
-            } else if let Some(display) = stock_display {
-                board_render::empty_stock(tile.rect, display, StockAmounts::default());
-            }
-        } else {
-            empty(tile.rect, None);
-        }
-        if tile.interactive {
-            let selected = active
-                .selection()
-                .is_some_and(|source| tile.spot == PyramidSpot::Card(source));
-            if selected || (keys && active.focus() == Some(tile.spot)) {
-                if selected {
-                    art::selection_frame(tile.rect);
+                _ => None,
+            },
+            deal_total: solgame_core::pyramid::CELLS,
+            stock_amounts: StockAmounts::default(),
+            track: false,
+            waste_from_stock: false,
+            // The removed pile shows as one counted card back, below.
+            shown: &|zone, len| {
+                if Some(zone) == removed_zone {
+                    0
+                } else {
+                    held::zone_shown(zone, len)
                 }
-                if keys && active.focus() == Some(tile.spot) {
-                    focus_frame(tile.rect, rgb(0xa6e7dc));
-                }
-            }
-        }
-    }
+            },
+            spread: &|_, _| None,
+            empty: &|zone| (Some(zone) == stock_zone || Some(zone) == waste_zone).then_some(None),
+        },
+    );
     if let Some(amount) = amounts.current {
         if amount.count() > 0 {
             render_pyramid_pile_label(pyramid_board::stock_rect(), "Cards left", amount.count());

@@ -176,6 +176,7 @@ impl RuleGame {
                     let size_ok = match rule.max_run {
                         MaxRun::One => count == 1,
                         MaxRun::WholePile => count == pile.len(),
+                        MaxRun::FreeCellsOnly => count <= self.empty_cell_count() + 1,
                         MaxRun::Unlimited | MaxRun::FreeCells => true,
                     };
                     size_ok
@@ -391,6 +392,7 @@ impl RuleGame {
             MaxRun::One => 1,
             MaxRun::Unlimited => usize::MAX,
             MaxRun::FreeCells => self.free_cell_capacity(to),
+            MaxRun::FreeCellsOnly => self.empty_cell_count() + 1,
             MaxRun::WholePile if count != pile.len() => return Err(IllegalMove::CountOutOfRange),
             MaxRun::WholePile => usize::MAX,
         };
@@ -468,15 +470,20 @@ impl RuleGame {
         }
     }
 
+    fn empty_cell_count(&self) -> usize {
+        self.spec
+            .zones
+            .iter()
+            .enumerate()
+            .filter(|(index, zone)| {
+                zone.role == ZoneRole::Cell && self.state.zones[*index].is_empty()
+            })
+            .count()
+    }
+
     /// Longest run movable to `target` with the empty cells and spare empty zones of its role.
     fn free_cell_capacity(&self, target: ZoneId) -> usize {
         let empty = |id: ZoneId| self.zone(id).is_empty();
-        let cells = self
-            .spec
-            .zones_of(ZoneRole::Cell)
-            .into_iter()
-            .filter(|&c| empty(c))
-            .count();
         let role = self.spec.zones[target.index()].role;
         let spare = self
             .spec
@@ -484,7 +491,7 @@ impl RuleGame {
             .into_iter()
             .filter(|&z| z != target && empty(z))
             .count();
-        (cells + 1) << spare.min(32)
+        (self.empty_cell_count() + 1) << spare.min(32)
     }
 
     pub fn is_stuck(&self) -> bool {

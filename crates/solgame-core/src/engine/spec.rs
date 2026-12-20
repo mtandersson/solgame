@@ -195,6 +195,8 @@ pub enum MaxRun {
     Unlimited,
     /// (empty cells + 1) << (other empty zones of the destination's role).
     FreeCells,
+    /// Number of empty cells plus one; vacant columns provide no capacity.
+    FreeCellsOnly,
     /// The whole pile moves at once, matched by its top card (Accordion).
     WholePile,
 }

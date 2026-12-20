@@ -103,6 +103,13 @@ impl GenericTable {
         Ok(table)
     }
 
+    /// Restrict keyboard traversal to the interactive piles, in presentation order.
+    pub(crate) fn set_focus_order(&mut self, piles: Vec<ZoneId>) {
+        assert!(!piles.is_empty() && piles.iter().all(|z| self.piles.contains(z)));
+        self.piles = piles;
+        self.focus = self.at(0);
+    }
+
     pub fn variant(&self) -> Variant {
         self.variant
     }

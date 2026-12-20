@@ -2204,6 +2204,13 @@ impl PreparedCheckpoint {
         let history = history.as_ref().map_err(ToString::to_string)?;
         let (checkpoint, restored) = match saved {
             solgame_app::resume::Saved::Generic(save)
+                if save.deal.game.as_str() == solgame_core::engine::golf::GOLF_NON_WRAPPING =>
+            {
+                return GolfTable::from_save(save, history)
+                    .map(Self::Golf)
+                    .map_err(|e| e.to_string());
+            }
+            solgame_app::resume::Saved::Generic(save)
                 if solgame_app::spec_game::SpecGame::from_id(save.deal.game.as_str()).is_some() =>
             {
                 return GenericTable::from_save(save, history)
@@ -2244,7 +2251,7 @@ impl PreparedCheckpoint {
             Resumed::Pyramid(game) => {
                 PyramidTable::from_checkpoint(checkpoint, game, history).map(Self::Pyramid)
             }
-            Resumed::Golf(game) => GolfTable::from_checkpoint(checkpoint, game).map(Self::Golf),
+            Resumed::Golf(_) => return Err("Golf saves resume through the shared engine".into()),
         }
         .map_err(|e| e.to_string())
     }
@@ -2906,9 +2913,10 @@ fn current_save(
     if let Some(active) = &table.forty {
         return active.save().map_err(|e| e.to_string());
     }
-    let checkpoint = if let Some(active) = golf {
-        active.checkpoint()
-    } else if let Some(active) = pyramid {
+    if let Some(active) = golf {
+        return active.save().map_err(|e| e.to_string());
+    }
+    let checkpoint = if let Some(active) = pyramid {
         active.checkpoint()
     } else if let Some(active) = spider {
         active.checkpoint()

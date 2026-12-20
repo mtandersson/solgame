@@ -1,11 +1,10 @@
 use crate::board::{BoardLayout, Zone};
 pub use crate::golf_game::GolfGame as Game;
 use crate::history::{AttemptId, Win};
-use crate::resume::{
-    Action as SavedAction, Checkpoint, HistoryProfile, Profile as SavedProfile, Timeline,
-};
+use crate::{generic_table::GenericTable, history::History, resume::Checkpoint};
 use macroquad::prelude::{KeyCode, Vec2};
-use solgame_core::golf::{Action, MoveError, Outcome, Profile, COLUMNS};
+use solgame_core::engine::{golf::GOLF_NON_WRAPPING, save::SaveGame};
+use solgame_core::golf::{Action, MoveError, Outcome, Profile};
 use std::io;
 
 pub const LAYOUT: BoardLayout = BoardLayout::KLONDIKE;
@@ -18,84 +17,62 @@ pub enum Spot {
 
 pub struct GolfTable {
     game: Game,
-    timeline: Timeline,
-    focus: Spot,
-    message: &'static str,
 }
 
 impl GolfTable {
     pub fn new(seed: u64) -> Self {
-        Self {
-            game: Game::new(seed, Profile::NonWrapping),
-            timeline: Timeline::new(HistoryProfile::GolfNonWrapping, seed),
-            focus: Spot::Stock,
-            message: "Move an exposed card one rank above or below the waste.",
-        }
+        let mut game = Game::new(seed, Profile::NonWrapping);
+        game.table.message = "Move an exposed card one rank above or below the waste.";
+        Self { game }
     }
 
-    pub fn checkpoint(&self) -> io::Result<Checkpoint> {
+    pub fn save(&self) -> io::Result<SaveGame> {
         if self.game.outcome() != Outcome::InProgress {
             return Err(io::Error::other("Only in-progress Golf deals can be saved"));
         }
-        self.timeline.checkpoint(false)
+        self.game.table.save()
     }
 
-    /// Stuck is still an unwon attempt; the shared replacement observer,
-    /// not the rule transition, decides whether the player abandoned it.
-    pub fn progress(&self) -> crate::history::Win {
-        self.timeline.progress()
+    pub fn checkpoint(&self) -> io::Result<Checkpoint> {
+        crate::save_bridge::save_to_checkpoint(&self.save()?)
+    }
+
+    pub fn progress(&self) -> Win {
+        self.game.table.progress()
     }
     pub fn set_clock_paused(&mut self, paused: bool) {
-        self.timeline
+        self.game
+            .table
             .set_clock_paused(paused || self.game.outcome() != Outcome::InProgress);
     }
-
     pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {
-        self.timeline
-            .attempt_state(self.game.outcome() == Outcome::Won)
+        self.game.table.attempt_state()
     }
-
     pub fn observe_win(&mut self) -> Option<Win> {
-        self.timeline
-            .observe_win(self.game.outcome() == Outcome::Won)
+        self.game.table.observe_win()
     }
-
-    pub fn from_checkpoint(
-        timeline: Checkpoint,
-        legacy: solgame_core::golf::Game,
-    ) -> io::Result<Self> {
-        let mut game = Game::new(legacy.seed(), legacy.profile());
-        for action in &timeline.actions {
-            let SavedAction::Golf(action) = *action else {
-                return Err(io::Error::other("Illegal resume action"));
-            };
-            game.apply(action)
-                .map_err(|_| io::Error::other("Illegal resume action"))?;
+    pub fn from_save(save: SaveGame, history: &History) -> io::Result<Self> {
+        if save.deal.game.as_str() != GOLF_NON_WRAPPING || save.standard_score {
+            return Err(io::Error::other("Expected an unscored Golf save"));
         }
-        if timeline.profile != SavedProfile::GolfNonWrapping
-            || timeline.seed != game.seed()
-            || timeline.shuffle_version != Game::SHUFFLE_VERSION
-            || timeline.actions.len() != game.move_count()
-            || game.outcome() != Outcome::InProgress
-        {
-            return Err(io::Error::other(
-                "Checkpoint does not match an in-progress Golf deal",
-            ));
+        let game = Game::from_table(
+            GenericTable::from_save(save, history)?,
+            Profile::NonWrapping,
+        );
+        if game.outcome() != Outcome::InProgress {
+            return Err(io::Error::other("Expected an unfinished Golf deal"));
         }
-        Ok(Self {
-            game,
-            timeline: Timeline::from_checkpoint(HistoryProfile::GolfNonWrapping, timeline)?,
-            focus: Spot::Stock,
-            message: "Saved deal resumed.",
-        })
+        Ok(Self { game })
     }
 
     pub const fn game(&self) -> &Game {
         &self.game
     }
-
-    pub const fn focus(&self) -> Spot {
-        self.focus
+    pub fn focus(&self) -> Spot {
+        match self.game.table.ordinal(self.game.table.focus) {
+            0 => Spot::Stock,
+            n => Spot::Column(n - 1),
+        }
     }
 
     pub fn is_stuck(&self) -> bool {
@@ -105,7 +82,7 @@ impl GolfTable {
         match self.game.outcome() {
             Outcome::Won => "You won! Every column is clear.",
             Outcome::Stuck => "No legal moves left. Undo, replay, or start a new deal.",
-            Outcome::InProgress => self.message,
+            Outcome::InProgress => self.game.table.message,
         }
     }
 
@@ -119,7 +96,10 @@ impl GolfTable {
     }
 
     fn activate(&mut self, spot: Spot) {
-        self.focus = spot;
+        self.game.table.focus = self.game.table.at(match spot {
+            Spot::Stock => 0,
+            Spot::Column(c) => c + 1,
+        });
         let action = match spot {
             Spot::Stock => Action::Draw,
             Spot::Column(column) => Action::Play { column },
@@ -133,9 +113,8 @@ impl GolfTable {
         if result.is_err() {
             crate::feedback::rejected();
         }
-        self.message = match &result {
+        self.game.table.message = match &result {
             Ok(()) => {
-                self.timeline.applied(SavedAction::Golf(action));
                 if action == Action::Draw {
                     "Drew one card from the stock."
                 } else {
@@ -155,22 +134,15 @@ impl GolfTable {
         if pressed(D) {
             self.activate(Spot::Stock);
         } else if pressed(Enter) || pressed(Space) {
-            self.activate(self.focus);
+            self.activate(self.focus());
         } else if pressed(Tab) || pressed(Left) || pressed(Right) {
-            let at = match self.focus {
-                Spot::Stock => 0,
-                Spot::Column(column) => column + 1,
-            };
-            let next = if pressed(Left) || (pressed(Tab) && shift) {
-                (at + COLUMNS) % (COLUMNS + 1)
-            } else {
-                (at + 1) % (COLUMNS + 1)
-            };
-            self.focus = if next == 0 {
-                Spot::Stock
-            } else {
-                Spot::Column(next - 1)
-            };
+            self.game
+                .table
+                .change_pile(if pressed(Left) || (pressed(Tab) && shift) {
+                    -1
+                } else {
+                    1
+                });
         } else {
             return false;
         }
@@ -178,20 +150,10 @@ impl GolfTable {
     }
 
     pub fn undo(&mut self) {
-        self.message = if self.game.undo() {
-            self.timeline.undone();
-            "Move undone."
-        } else {
-            "Nothing to undo."
-        };
+        self.game.undo();
     }
     pub fn redo(&mut self) {
-        self.message = if self.game.redo() {
-            self.timeline.redone();
-            "Move redone."
-        } else {
-            "Nothing to redo."
-        };
+        self.game.redo();
     }
     pub fn can_redo(&self) -> bool {
         self.game.can_redo()
@@ -218,11 +180,74 @@ fn hit(game: &Game, mouse: Vec2) -> Option<Spot> {
 mod tests {
     use super::*;
     use macroquad::prelude::vec2;
+    use solgame_core::golf::COLUMNS;
+
+    #[test]
+    fn golf_golden_saves_resume_and_undo_without_rewriting() -> io::Result<()> {
+        use crate::resume::{Saved, Store};
+        // Both files were written by 335ee76 with the same fixed attempt ID.
+        let root = std::env::temp_dir().join(format!("golf-golden-{}", std::process::id()));
+        std::fs::create_dir_all(&root)?;
+        let history = History::new(root.join("history"));
+        let path = root.join("save");
+        let store = Store::new(path.clone());
+        let mut expected = GolfTable::new(0);
+        expected.execute(Action::Play { column: 5 }).unwrap();
+        let current = include_bytes!("../tests/fixtures/golf.v3");
+        for bytes in [
+            include_bytes!("../tests/fixtures/golf.v2").as_slice(),
+            current.as_slice(),
+        ] {
+            std::fs::write(&path, bytes)?;
+            let Some(Saved::Generic(save)) = store.load_any()? else {
+                panic!("missing save")
+            };
+            assert_eq!(save.encode().unwrap(), current);
+            let mut table = GolfTable::from_save(save, &history)?;
+            assert_eq!(table.focus(), Spot::Stock);
+            assert_eq!(table.progress().moves, 2);
+            assert_eq!(table.progress().attempt.to_bytes(), [1; 28]);
+            assert!(table.progress().elapsed_ms >= 1234);
+            table.undo();
+            assert_eq!(table.game(), expected.game());
+            table.redo();
+            assert_eq!(table.save()?.actions.len(), 2);
+            assert_eq!(std::fs::read(&path)?, bytes);
+            let truncated = &bytes[..bytes.len() - 1];
+            std::fs::write(&path, truncated)?;
+            assert!(store.load_any().is_err());
+            assert_eq!(std::fs::read(&path)?, truncated);
+        }
+        std::fs::remove_dir_all(root)
+    }
+
+    #[test]
+    fn golf_focus_space_and_exhausted_stock() {
+        let mut table = GolfTable::new(0);
+        for col in 0..COLUMNS {
+            table.keys(|k| k == KeyCode::Right, false);
+            assert_eq!(table.focus(), Spot::Column(col));
+        }
+        table.keys(|k| k == KeyCode::Left, false);
+        assert_eq!(table.focus(), Spot::Column(5));
+        table.keys(|k| k == KeyCode::Space, false);
+        assert_eq!(table.game().move_count(), 1);
+        for _ in 0..16 {
+            table.keys(|k| k == KeyCode::D, false);
+        }
+        assert_eq!(table.focus(), Spot::Stock);
+        assert_eq!(table.game().view().stock_count, 0);
+        let before = table.game().rules().clone();
+        assert!(table.keys(|k| k == KeyCode::D, false));
+        assert_eq!(table.game().rules(), &before);
+        table.undo();
+        assert_eq!(table.game().view().stock_count, 1);
+    }
 
     #[test]
     fn seeded_winning_fixture_runs_through_mouse_and_keyboard_and_rewinds() {
         let mut table = GolfTable::new(0);
-        let initial = table.game.clone();
+        let initial = Game::new(0, Profile::NonWrapping);
         let fixture = include_str!("../../solgame-core/tests/fixtures/golf-seed-0.replay");
         for (index, token) in fixture.split_whitespace().enumerate() {
             let mouse = index % 2 == 0;

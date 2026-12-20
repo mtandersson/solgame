@@ -22,6 +22,10 @@ fn frame() -> crate::viewport::ModalFrame {
     crate::viewport::ModalFrame::for_window(OPTIONS.size(), OPTIONS.h, OPTIONS.point())
 }
 
+fn inset(r: Rect) -> Rect {
+    Rect::new(r.x + 1., r.y + 1., r.w - 2., r.h - 2.)
+}
+
 fn picker_frame() -> crate::viewport::ModalFrame {
     crate::viewport::ModalFrame::for_window(PICKER.size(), PICKER.h, PICKER.point())
 }
@@ -61,7 +65,12 @@ fn segment(group: usize, i: usize) -> Rect {
         22.,
     )
 }
-pub fn segment_at(mouse: Vec2) -> Option<(usize, usize)> {
+/// The segment under the pointer, read in this panel's own coordinates.
+pub fn segment_at() -> Option<(usize, usize)> {
+    segment_at_point(cursor())
+}
+
+fn segment_at_point(mouse: Vec2) -> Option<(usize, usize)> {
     for (group, n) in [(9, 4), (10, 2), (14, 2), (SCORING, SCORE_MODES.len())] {
         for i in 0..n {
             if segment(group, i).contains(mouse) {
@@ -127,7 +136,12 @@ fn choice_rect(index: usize) -> Rect {
     Rect::new(183. + 217. * index as f32, 146., 198., 261.)
 }
 
-pub fn choice_at(mouse: Vec2) -> Option<usize> {
+/// The control under the pointer, read in this panel's own coordinates.
+pub fn choice_at() -> Option<usize> {
+    choice_at_point(cursor())
+}
+
+fn choice_at_point(mouse: Vec2) -> Option<usize> {
     for (i, r) in [RESTORE, CANCEL, CLOSE].into_iter().enumerate() {
         if r.contains(mouse) {
             return Some(11 + i);
@@ -152,9 +166,13 @@ pub fn draw(look: Appearance, focus: usize) {
 }
 
 fn paint(look: Appearance, focus: usize, mouse: Vec2) {
-    plate(Rect::new(152., 93., 696., 557.), 6., rgb(palette().border));
-    plate(Rect::new(153., 94., 694., 555.), 5., rgb(palette().surface));
-    plate(Rect::new(153., 94., 694., 34.), 5., rgb(palette().bar));
+    plate(OPTIONS, 6., rgb(palette().border));
+    plate(inset(OPTIONS), 5., rgb(palette().surface));
+    plate(
+        Rect::new(OPTIONS.x + 1., OPTIONS.y + 1., OPTIONS.w - 2., 34.),
+        5.,
+        rgb(palette().bar),
+    );
     words("Options", 169., 117., 16., rgb(palette().ink));
     words(
         "Preview changes · OK saves · Esc cancels",
@@ -453,7 +471,7 @@ mod tests {
             assert!(first.bottom() + 2. <= CLOSE.y);
             for index in 0..if matches!(group, 9 | SCORING) { 3 } else { 2 } {
                 assert_eq!(
-                    segment_at(segment(group, index).center()),
+                    segment_at_point(segment(group, index).center()),
                     Some((group, index))
                 );
             }
@@ -466,7 +484,7 @@ mod tests {
         let rect = row_rect(10);
         assert_eq!(row_focus(10), FORCED_REVEALS);
         assert_eq!(COUNT - 1, FORCED_REVEALS);
-        assert_eq!(choice_at(rect.center()), Some(FORCED_REVEALS));
+        assert_eq!(choice_at_point(rect.center()), Some(FORCED_REVEALS));
         for other in (0..10).map(row_rect).chain([RESTORE, CANCEL, CLOSE]) {
             assert!(!rect.overlaps(&other));
         }
@@ -492,20 +510,23 @@ mod tests {
     fn named_preview_targets_are_distinct_from_close() {
         for index in 0..3 {
             let rect = choice_rect(index);
-            assert_eq!(choice_at(vec2(rect.x + 2., rect.y + 2.)), Some(index));
+            assert_eq!(choice_at_point(vec2(rect.x + 2., rect.y + 2.)), Some(index));
             assert!(!rect.overlaps(&CLOSE));
             assert!(!rect.overlaps(&row_rect(0)));
         }
         for i in 0..2 {
             let r = segment(14, i);
-            assert_eq!(segment_at(r.center()), Some((14, i)));
+            assert_eq!(segment_at_point(r.center()), Some((14, i)));
             assert!(!r.overlaps(&segment(9, 0)) && !r.overlaps(&choice_rect(1)));
             assert!(!r.overlaps(&CLOSE) && !r.overlaps(&row_rect(0)));
         }
         for i in 0..ROWS {
             let row = row_rect(i);
             assert!(!row.overlaps(&CLOSE));
-            assert_eq!(choice_at(vec2(row.x + 2., row.y + 2.)), Some(row_focus(i)));
+            assert_eq!(
+                choice_at_point(vec2(row.x + 2., row.y + 2.)),
+                Some(row_focus(i))
+            );
             for j in 0..i {
                 assert!(!row.overlaps(&row_rect(j)));
             }
@@ -648,7 +669,7 @@ impl FacePicker {
     }
 
     fn paint(self, look: Appearance, mouse: Vec2) {
-        plate(Rect::new(152., 75., 696., 570.), 7., rgb(palette().surface));
+        plate(PICKER, 7., rgb(palette().surface));
         words("Choose card faces", 170., 121., 31., rgb(palette().ink));
         words(
             "Arrow keys or click to preview · Enter to apply · Esc to go back",

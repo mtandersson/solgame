@@ -44,6 +44,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
         monte_carlo::MONTE_CARLO,
         nestor::NESTOR,
         pyramid::GIZA,
+        thirteens::SIMPLE_PAIRS,
         tripeaks::TRIPEAKS_NON_WRAPPING,
     };
     let spec = game.spec();
@@ -130,6 +131,17 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
                     )
                 })
                 .collect(),
+            (0., 0.),
+        ),
+        SIMPLE_PAIRS => (
+            place(&|_, role, (column, row)| {
+                let (column, row) = (f32::from(column), f32::from(row));
+                match role {
+                    ZoneRole::Tableau => (378. + column * 106., 130. + row * 128.),
+                    ZoneRole::Stock => (233., 130.),
+                    _ => (233., 258.),
+                }
+            }),
             (0., 0.),
         ),
         MONTE_CARLO => (

@@ -1,4 +1,4 @@
-//! Thirteens: pair exposed cards, then replenish the vacated slots.
+//! Pair-card games that immediately replenish vacated slots.
 
 use std::sync::Arc;
 
@@ -7,14 +7,45 @@ use crate::Rank;
 
 pub const THIRTEENS: &str = "thirteens";
 
+pub const SIMPLE_PAIRS: &str = "simple-pairs";
+
 pub fn thirteens() -> Arc<GameSpec> {
-    let mut zones = (0..10)
+    refill_pairs(
+        THIRTEENS,
+        "Thirteens",
+        10,
+        |index| (index, 1),
+        PairMatch::Sum(13),
+        SingleRemoval::Rank(Rank::King),
+    )
+}
+
+pub fn simple_pairs() -> Arc<GameSpec> {
+    refill_pairs(
+        SIMPLE_PAIRS,
+        "Simple Pairs",
+        9,
+        |index| (index % 3, index / 3),
+        PairMatch::EqualRank,
+        SingleRemoval::Never,
+    )
+}
+
+fn refill_pairs(
+    id: &str,
+    title: &str,
+    slots: u8,
+    grid: impl Fn(u8) -> (u8, u8),
+    matching: PairMatch,
+    single: SingleRemoval,
+) -> Arc<GameSpec> {
+    let mut zones = (0..slots)
         .map(|column| {
             ZoneSpec::new(
                 format!("tableau{}", column + 1),
                 ZoneRole::Tableau,
                 Layout::Pile,
-                (column, 1),
+                grid(column),
             )
             .capacity(1)
         })
@@ -32,8 +63,8 @@ pub fn thirteens() -> Arc<GameSpec> {
         (1, 0),
     ));
     let spec = GameSpec {
-        id: GameId::new(THIRTEENS),
-        title: "Thirteens".into(),
+        id: GameId::new(id),
+        title: title.into(),
         rules_revision: 1,
         shuffle_revision: 1,
         decks: 1,
@@ -54,9 +85,9 @@ pub fn thirteens() -> Arc<GameSpec> {
         deal_row: None,
         collect: None,
         pair: Some(PairRule {
-            matching: PairMatch::Sum(13),
+            matching,
             reach: PairReach::Any,
-            single: SingleRemoval::Rank(Rank::King),
+            single,
             from: vec![ZoneRole::Tableau],
             to: ZoneRole::Discard,
         }),

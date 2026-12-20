@@ -32,10 +32,10 @@ impl DealMotion {
 
     /// The spread and per-card flight times follow the animation speed (#498).
     fn span() -> f32 {
-        Self::SPAN * crate::motion_speed::scale()
+        Self::SPAN * crate::motion_speed::stretch()
     }
     fn flight() -> f32 {
-        (Self::FLIGHT * crate::motion_speed::scale()).max(1e-3)
+        Self::FLIGHT * crate::motion_speed::stretch()
     }
     fn duration() -> f32 {
         Self::span() + Self::flight()

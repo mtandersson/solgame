@@ -1,5 +1,5 @@
 //! Player-chosen animation speed (#498): how long card glides, turns, deals
-//! and foundation pulses take. Purely visual - rules, the clock and Auto
+//! and foundation pulses take (the win celebration is not included). Purely visual - rules, the clock and Auto
 //! scheduling never read it - and reduced motion still wins over any speed.
 use crate::appearance::{atomic_save, user_config};
 use std::{
@@ -10,7 +10,8 @@ use std::{
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Speed {
-    /// No glides, turns or dealing animation at all.
+    /// No card glides, turns, deal animation or foundation pulse. (The win
+    /// celebration is not covered; reduced motion controls that.)
     Instant,
     Fast,
     #[default]
@@ -74,6 +75,12 @@ pub fn set_for_test(speed: Speed) {
 /// `1.0` at Normal; `0.0` when animations are off.
 pub fn scale() -> f32 {
     current().scale()
+}
+
+/// Duration multiplier that is never zero, for dividing by. Instant disables
+/// the animations before this is read.
+pub fn stretch() -> f32 {
+    scale().max(1e-3)
 }
 
 pub fn animated() -> bool {

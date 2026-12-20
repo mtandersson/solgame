@@ -38,7 +38,7 @@ impl FoundationMotion {
             .zip(self.started)
             .filter_map(move |(suit, start)| {
                 let progress =
-                    (now - start?) / (DURATION * f64::from(crate::motion_speed::scale()).max(1e-3));
+                    (now - start?) / (DURATION * f64::from(crate::motion_speed::stretch()));
                 (0.0..1.0)
                     .contains(&progress)
                     .then_some((suit, progress as f32))

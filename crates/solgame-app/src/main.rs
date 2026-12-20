@@ -214,12 +214,15 @@ fn spider_held(table: &SpiderTable, spot: SpiderSpot, press: Vec2) -> Option<hel
 /// A card released by a drag glides from the pointer to where the board
 /// puts it, which is back home when the drop was refused.
 fn generic_hit(table: &GenericTable, p: Vec2) -> Option<GenericSpot> {
-    GenericBoard::new(&table.game, generic_layout(table))
-        .hit(&table.game, p)
-        .map(|hit| GenericSpot {
-            zone: hit.zone,
-            index: hit.index,
-        })
+    host::BoardView {
+        game: &table.game,
+        board: &GenericBoard::new(&table.game, generic_layout(table)),
+    }
+    .hit(p)
+    .map(|hit| GenericSpot {
+        zone: hit.zone,
+        index: hit.index,
+    })
 }
 
 fn pyramid_click(
@@ -2657,31 +2660,8 @@ fn history_body(
     words(status, 184., 552., 16., rgb(palette().muted));
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum CheckpointCommand {
-    Save,
-    Resume,
-}
-
-impl CheckpointCommand {
-    fn prompt(self) -> &'static str {
-        match self {
-            Self::Save => "Save this deal and replace any previous save?",
-            Self::Resume => "Replace this deal with the saved one?",
-        }
-    }
-}
-
-fn accept_checkpoint(pending: &mut Option<CheckpointCommand>, request: CheckpointCommand) -> bool {
-    if *pending == Some(request)
-        || (request == CheckpointCommand::Resume && !appearance::confirm_abandon())
-    {
-        *pending = None;
-        true
-    } else {
-        *pending = Some(request);
-        false
-    }
+fn accept_checkpoint(dialogs: &mut Dialogs, request: CheckpointCommand) -> bool {
+    dialogs.confirm(request, appearance::confirm_abandon())
 }
 
 enum PreparedCheckpoint {
@@ -2803,26 +2783,36 @@ fn checkpoint_input(
     {
         return (None, true);
     }
-    if save_key {
-        (Some(CheckpointCommand::Save), false)
+    let shortcut = if save_key {
+        Some((chrome::Tool::Save.code(), false))
     } else if resume_key {
-        (Some(CheckpointCommand::Resume), false)
-    } else if filtered_click {
-        if let Some(command) = pending {
-            (
-                CHECKPOINT_CONFIRM.contains(dialog_mouse).then_some(command),
-                false,
-            )
-        } else if SAVE_RECT.contains(mouse) {
-            (Some(CheckpointCommand::Save), false)
-        } else if RESUME_RECT.contains(mouse) {
-            (Some(CheckpointCommand::Resume), false)
-        } else {
-            (None, false)
-        }
+        Some((chrome::Tool::Resume.code(), false))
     } else {
-        (None, false)
-    }
+        None
+    };
+    let clicked = if !filtered_click {
+        None
+    } else if let Some(command) = pending {
+        CHECKPOINT_CONFIRM
+            .contains(dialog_mouse)
+            .then_some(command.tool())
+    } else if SAVE_RECT.contains(mouse) {
+        Some(chrome::Tool::Save)
+    } else if RESUME_RECT.contains(mouse) {
+        Some(chrome::Tool::Resume)
+    } else {
+        None
+    };
+    let commands = host::Commands {
+        enabled: &[chrome::Tool::Save, chrome::Tool::Resume],
+        toggles: &[],
+    };
+    (
+        commands
+            .resolve(clicked, shortcut)
+            .and_then(CheckpointCommand::from_tool),
+        false,
+    )
 }
 
 fn checkpoint_dialog(request: CheckpointCommand) {
@@ -2943,27 +2933,7 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> b
     *confirm = None;
     true
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PlayKeyEffect {
-    Unhandled,
-    KeepFocusVisibility,
-    ShowFocus,
-}
-
-impl PlayKeyEffect {
-    fn handled(self) -> bool {
-        self != Self::Unhandled
-    }
-
-    /// Return whether keyboard input consumed this frame, independently of
-    /// whether a keyboard focus border should appear.
-    fn apply_focus_visibility(self, keys: &mut bool) -> bool {
-        if self == Self::ShowFocus {
-            *keys = true;
-        }
-        self.handled()
-    }
-}
+use solgame_app::host::{self, shared_keys, CheckpointCommand, Dialogs, PlayKeyEffect};
 
 fn shared_auto_key(
     pressed: impl Fn(KeyCode) -> bool,
@@ -2998,30 +2968,6 @@ fn trefoil_f7_arms_the_shared_auto_controller_without_guessing() {
         table.message,
         "Waiting for a complete finish. Redeals are manual."
     );
-}
-
-fn shared_keys(
-    active: &mut GenericTable,
-    pressed: impl Fn(KeyCode) -> bool,
-    shift: bool,
-) -> PlayKeyEffect {
-    if active.uses_group_selection() && pressed(KeyCode::Enter) {
-        active.confirm_group();
-    } else if let Some(nav) = navigation(&pressed, shift) {
-        match nav {
-            Navigation::Pile(d) => active.change_pile(d),
-            Navigation::Depth(d) => active.change_depth(d),
-            Navigation::Activate => active.activate(active.focus),
-        }
-    } else if pressed(KeyCode::D) {
-        active.draw();
-        return PlayKeyEffect::KeepFocusVisibility;
-    } else if pressed(KeyCode::Q) {
-        active.quick_move();
-    } else {
-        return PlayKeyEffect::Unhandled;
-    }
-    PlayKeyEffect::ShowFocus
 }
 
 /// At most one game action per keyboard frame, including simultaneous presses.
@@ -5087,7 +5033,7 @@ async fn main() {
     card_flight::with(|f| f.reset());
     let mut keys = false;
     let checkpoint_store = Store::for_user();
-    let mut pending_checkpoint = None;
+    let mut dialogs = Dialogs::new(host::WindowId(1));
     let mut picker = None::<deal_picker::Picker>;
     let mut panel = None;
     let mut appearance_focus = 0usize;
@@ -5158,6 +5104,8 @@ async fn main() {
         // Consume once each frame, including frames dispatched to another
         // modal. Typing in a field cannot open Help later after that field closes.
         let question = std::mem::take(&mut window.question);
+        let timing = dialogs.begin_frame(window.focused, get_time(), get_frame_time());
+        let pending_checkpoint = dialogs.pending().map(|d| d.command);
         let pause = manual_pause.frozen(
             practice.is_some()
                 || overview.open()
@@ -5167,12 +5115,11 @@ async fn main() {
                 || context.is_some()
                 || peek.is_some()
                 || picker.is_some()
-                || !window.focused
+                || !dialogs.board_enabled(window.focused)
                 || panel.is_some()
                 || catalog.is_some()
                 || recent.is_some()
                 || confirm.is_some()
-                || pending_checkpoint.is_some()
                 || switching,
         );
         let stuck = if let Some(active) = &table.forty {
@@ -5189,17 +5136,17 @@ async fn main() {
         if let Some(active) = &mut table.forty {
             active.set_clock_paused(pause || stuck.is_some());
             if pause || stuck.is_some() {
-                active.advance_autoplay(get_time(), true);
+                active.advance_autoplay(timing.now, true);
             }
         } else if let Some(active) = &mut pyramid {
             active.set_clock_paused(pause || stuck.is_some());
             if pause || stuck.is_some() {
-                active.advance_autoplay(get_time(), true);
+                active.advance_autoplay(timing.now, true);
             }
         } else if let Some(active) = &mut spider {
             active.set_clock_paused(pause || stuck.is_some());
             if pause || stuck.is_some() {
-                active.advance_autoplay(get_time(), true);
+                active.advance_autoplay(timing.now, true);
             }
         } else if let Some(active) = &mut free {
             active.set_clock_paused(pause || stuck.is_some());
@@ -5218,6 +5165,7 @@ async fn main() {
         // Per-patience Auto memory (#506): note only a change the player made on
         // the same patience, never what a table merely started with.
         let auto_now = active_autoplay(&table, free.as_ref(), pyramid.as_ref(), spider.as_ref());
+        chrome::set_auto(auto_now);
         if let Some((patience, before)) = last_auto {
             if patience == active_variant && before != auto_now {
                 auto_policy::remember(active_variant.favorite_key(), auto_now);
@@ -5849,7 +5797,7 @@ async fn main() {
                     active.toggle_autoplay();
                     session_auto = active.autoplay_enabled();
                 }
-                active.advance_autoplay(get_time(), true);
+                active.advance_autoplay(timing.now, true);
             } else if let Some(active) = &mut pyramid {
                 if menu.tool == Some(chrome::Tool::Auto)
                     && !pause
@@ -5860,7 +5808,7 @@ async fn main() {
                     active.toggle_autoplay();
                     session_auto = active.autoplay_enabled();
                 }
-                active.advance_autoplay(get_time(), true);
+                active.advance_autoplay(timing.now, true);
             } else if let Some(active) = &mut spider {
                 if menu.tool == Some(chrome::Tool::Auto)
                     && !pause
@@ -5871,7 +5819,7 @@ async fn main() {
                     active.toggle_autoplay();
                     session_auto = active.autoplay_enabled();
                 }
-                active.advance_autoplay(get_time(), true);
+                active.advance_autoplay(timing.now, true);
             }
             down = None;
             free_down = None;
@@ -6036,14 +5984,14 @@ async fn main() {
         let generic_auto_motion = deal_motion.active() || victory_busy || face_picker.is_some();
         if generic_auto_motion || interrupted || raw_hold || raw_release {
             if let Some(active) = &mut table.forty {
-                active.advance_autoplay(get_time(), true);
+                active.advance_autoplay(timing.now, true);
             } else if let Some(active) = &mut pyramid {
-                active.advance_autoplay(get_time(), true);
+                active.advance_autoplay(timing.now, true);
             } else if let Some(active) = &mut spider {
-                active.advance_autoplay(get_time(), true);
+                active.advance_autoplay(timing.now, true);
             }
         }
-        deal_motion.advance(get_frame_time(), interrupted);
+        deal_motion.advance(timing.delta, interrupted);
         let control = is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl);
         let open_picker = menu.tool == Some(chrome::Tool::SelectDeal)
             || control && is_key_pressed(chrome::Tool::SelectDeal.code());
@@ -6300,10 +6248,12 @@ async fn main() {
             spider_down = None;
             generic_down = None;
             if checkpoint_cancelled {
-                pending_checkpoint = None;
+                if let Some(request) = dialogs.pending() {
+                    dialogs.respond(request, host::DialogResult::Cancel);
+                }
                 checkpoint_status = None;
             } else if let Some(request) = checkpoint_key {
-                if !accept_checkpoint(&mut pending_checkpoint, request) {
+                if !accept_checkpoint(&mut dialogs, request) {
                     checkpoint_status = None;
                 } else {
                     let result: Result<(), String> =
@@ -6365,8 +6315,8 @@ async fn main() {
             } else {
                 render(&table, keys, confirm, look, &victory, DealMotion::default());
             }
-            if let Some(request) = pending_checkpoint {
-                checkpoint_dialog(request);
+            if let Some(request) = dialogs.pending() {
+                checkpoint_dialog(request.command);
             } else if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
@@ -6842,13 +6792,13 @@ async fn main() {
                 }
             } else if let Some(action) = action {
                 match action {
-                    Action::Auto => active.toggle_autoplay(),
+                    Action::Auto => host::TableCommand::Auto.apply(active),
                     Action::Undo => {
-                        active.undo();
+                        host::TableCommand::Undo.apply(active);
                         confirm = None;
                     }
                     Action::Redo => {
-                        active.redo();
+                        host::TableCommand::Redo.apply(active);
                         confirm = None;
                     }
                     _ if replacement_allowed(&active.game, action, confirm) => {
@@ -8316,7 +8266,7 @@ mod shortcut_tests {
         store.save_generic(&klondike)?;
         store.save(&checkpoint)?;
 
-        let mut pending = None;
+        let mut pending = Dialogs::new(host::WindowId(1));
         assert!(!accept_checkpoint(&mut pending, CheckpointCommand::Resume));
         assert!(spider.is_none());
         assert_eq!(table.save()?.attempt, klondike.attempt);

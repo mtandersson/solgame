@@ -435,3 +435,19 @@ fn input_styles() {
         )
     }
 }
+
+#[test]
+#[ignore = "requires Xvfb and xdotool"]
+fn checkpoint_cancel_returns_keyboard_focus_without_drawing_from_stock() {
+    run("klondike-draw1", 5, |w, g| {
+        w.input("key F11");
+        let stock = g.spec().first_of(ZoneRole::Stock).unwrap();
+        let point = GenericBoard::new(g, BoardLayout::KLONDIKE)
+            .slot(stock)
+            .unwrap()
+            .center();
+        w.point(point, "mousedown 1 sleep 0.1 mouseup 1");
+        w.input("key d");
+        g.apply(Action::Draw).unwrap();
+    })
+}

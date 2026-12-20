@@ -55,6 +55,9 @@ impl Settings {
     }
 }
 thread_local! {static OPTIONS:std::cell::Cell<Settings>=std::cell::Cell::new(Settings::default());}
+pub fn enabled() -> bool {
+    OPTIONS.get().enabled
+}
 pub fn label(volume: bool) -> &'static str {
     let s = OPTIONS.get();
     if volume {

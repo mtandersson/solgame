@@ -1206,7 +1206,13 @@ mod tests {
         let baker = VARIANTS.iter().position(|v| *v == Variant::Bakers).unwrap();
         catalog.query = "Baker's Game".into();
         catalog.rebuild();
-        assert_eq!(catalog.matches, [baker]);
+        let king_only = VARIANTS
+            .iter()
+            .position(|v| {
+                v.spec().id.as_str() == solgame_core::engine::cell_games::KING_ONLY_BAKERS
+            })
+            .unwrap();
+        assert_eq!(catalog.matches, [baker, king_only]);
         assert_eq!(catalog.first_visible, 0);
         assert!(catalog.row_under_pointer(hit).is_none());
         assert!(!catalog.scroll(hit, 1.));
@@ -2320,7 +2326,18 @@ mod tests {
         picker.favorites_only = false;
         picker.query = "Bakers Game".into();
         picker.rebuild();
-        assert_eq!(picker.matches.len(), 1);
+        assert!(picker
+            .matches
+            .iter()
+            .any(|&i| VARIANTS[i].spec().id.as_str()
+                == solgame_core::engine::cell_games::KING_ONLY_BAKERS));
+        let original = picker
+            .matches
+            .iter()
+            .copied()
+            .find(|&i| VARIANTS[i] == Variant::Bakers)
+            .unwrap();
+        picker.select(original);
         assert!(picker.preview_input(true, false));
         assert_eq!(picker.preview, Some(Variant::Bakers));
         picker.preview_input(false, true);

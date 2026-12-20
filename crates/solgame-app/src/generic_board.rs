@@ -322,6 +322,11 @@ impl GenericBoard {
                 spec.role,
                 ZoneRole::Stock | ZoneRole::Waste | ZoneRole::Foundation | ZoneRole::Reserve
             )
+            || (spec.role == ZoneRole::Cell
+                && matches!(
+                    self.profile.board,
+                    BoardProfile::Grid(Grid::StockLattice { .. })
+                ))
             || spec.layout == solgame_core::engine::Layout::FanDown
             || game
                 .spec()
@@ -398,6 +403,7 @@ impl GenericBoard {
             step: (0., 0.),
             fan_all: false,
             fan_height: None,
+            cell_fan_height: None,
         });
         board
     }

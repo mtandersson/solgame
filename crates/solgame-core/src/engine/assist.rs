@@ -3,8 +3,8 @@
 //! position and propose [`Action`]s; the caller applies them.
 
 use super::{
-    Action, EmptyAccepts, Game as _, MaxRun, RankStep, RuleGame, SuitRule, WinRule, ZoneId,
-    ZoneRole,
+    Action, ColourRule, EmptyAccepts, Event, Game as _, MaxRun, RankStep, RuleGame, SuitRule,
+    WinRule, ZoneId, ZoneRole,
 };
 use crate::{Rank, Suit};
 
@@ -212,6 +212,96 @@ pub fn target_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
             return None;
         }
         plan.push(action);
+        if sim.is_won() {
+            return Some(plan);
+        }
+    }
+    None
+}
+
+/// A complete collection-only finish for visible, stockless suited-run games.
+/// At each step take the first legal shift that immediately completes a run.
+/// Non-progressing candidates are undone on the probe; never follow them or
+/// backtrack from a chosen action. Return nothing unless the entire line wins.
+pub fn collection_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
+    let spec = game.spec();
+    let collect = spec.collect.as_ref()?;
+    if game.is_won()
+        || collect.from != ZoneRole::Tableau
+        || collect.to != ZoneRole::Foundation
+        || collect.len != 13
+        || collect.link.rank != RankStep::Descending
+        || collect.link.suit != SuitRule::Same
+        || collect.link.colour == ColourRule::Alternating
+        || spec.win != WinRule::AllCardsIn(ZoneRole::Foundation)
+        || spec.rules.is_empty()
+        || !spec
+            .rules
+            .iter()
+            .all(|rule| rule.from == ZoneRole::Tableau && rule.to == ZoneRole::Tableau)
+        || spec.pair.is_some()
+        || spec.refill.is_some()
+        || spec.compaction.is_some()
+        || spec.clock.is_some()
+    {
+        return None;
+    }
+
+    if game.view().zones.iter().any(|zone| {
+        (zone.role == ZoneRole::Stock && !zone.cards.is_empty())
+            || zone.cards.iter().any(|card| !card.face_up)
+    }) {
+        return None;
+    }
+    let tableau = spec.zones_of(ZoneRole::Tableau);
+    let completed = spec.zones_of(ZoneRole::Foundation);
+    let count = |state: &RuleGame, zones: &[ZoneId]| {
+        zones
+            .iter()
+            .map(|&zone| state.zone(zone).len())
+            .sum::<usize>()
+    };
+
+    let mut sim = game.clone();
+    let mut plan = Vec::new();
+    for _ in 0..count(&sim, &tableau) / usize::from(collect.len) {
+        let before_tableau = count(&sim, &tableau);
+        let before_completed = count(&sim, &completed);
+        let mut next = None;
+        for action in sim.legal_actions() {
+            if !matches!(
+                action,
+                Action::Move { from, to, .. }
+                    if tableau.contains(&from) && tableau.contains(&to)
+            ) {
+                continue;
+            }
+            let events = sim.apply(action).ok()?;
+            let swept: usize = events
+                .iter()
+                .filter_map(|event| match *event {
+                    Event::RunCompleted { from, to, count }
+                        if count == collect.len
+                            && tableau.contains(&from)
+                            && completed.contains(&to) =>
+                    {
+                        Some(usize::from(count))
+                    }
+                    _ => None,
+                })
+                .sum();
+            if swept > 0
+                && count(&sim, &tableau).checked_add(swept) == Some(before_tableau)
+                && before_completed.checked_add(swept) == Some(count(&sim, &completed))
+            {
+                next = Some(action);
+                break;
+            }
+            if !sim.undo() {
+                return None;
+            }
+        }
+        plan.push(next?);
         if sim.is_won() {
             return Some(plan);
         }

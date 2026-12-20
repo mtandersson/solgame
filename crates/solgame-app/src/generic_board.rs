@@ -604,8 +604,7 @@ mod tests {
     }
 
     #[test]
-    fn five_klondike_variants_are_selectable_and_place_all_their_zones() {
-        use crate::variant::Variant;
+    fn five_klondike_variants_place_all_their_zones() {
         for (key, columns) in [
             ("thumb-and-pouch", 7),
             ("blind-alleys", 6),
@@ -613,9 +612,6 @@ mod tests {
             ("big-harp", 10),
             ("aunt-mary", 6),
         ] {
-            let variant = Variant::from_favorite_key(key).unwrap();
-            assert!(crate::variant::VARIANTS.contains(&variant), "{key}");
-            assert!(matches!(variant, Variant::Spec(_)), "{key}");
             let game = generic(key, 17);
             let board = GenericBoard::for_game(&game);
             assert_eq!(

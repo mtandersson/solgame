@@ -84,7 +84,6 @@ impl Appearance {
             match line {
                 "style=Classic" => result.style = Style::Classic,
                 "style=Dark" => result.style = Style::Dark,
-                "style=Contrast" => result.style = Style::HighContrast,
                 "draw=3" => result.draw = DrawProfile::Three,
                 "table=felt" => result.table = TableTheme::Felt,
                 "table=midnight" => result.table = TableTheme::Midnight,
@@ -154,6 +153,13 @@ impl Appearance {
             .and_then(|path| std::fs::File::open(path).ok())
             .is_some_and(|file| file.take(1024).read_to_string(&mut input).is_ok())
         {
+            // The old 'Contrast' window style is now the High contrast setting.
+            if input.lines().any(|line| line == "style=Contrast") {
+                crate::view_options::enable_contrast();
+                let migrated = Self::parse(&input);
+                let _ = migrated.save();
+                return migrated;
+            }
             Self::parse(&input)
         } else {
             Self::default()
@@ -251,6 +257,15 @@ mod tests {
             ..Appearance::default()
         };
         assert_eq!(Appearance::parse(&vegas.encode()), vegas);
+    }
+
+    #[test]
+    fn legacy_contrast_style_falls_back_to_the_default_window_style() {
+        assert_eq!(
+            Appearance::parse("style=Contrast\ntable=walnut").style,
+            Style::Light
+        );
+        assert!(Style::ALL.iter().all(|s| s.name() != "Contrast"));
     }
 
     #[test]

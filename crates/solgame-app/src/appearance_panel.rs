@@ -249,7 +249,7 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2) {
         (
             9,
             "Window style",
-            &["Light", "Classic", "Dark", "Contrast"][..],
+            &["Light", "Classic", "Dark"][..],
             look.style as usize,
         ),
         (

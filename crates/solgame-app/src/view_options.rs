@@ -70,6 +70,15 @@ pub fn load() {
     }
     CURRENT.with(|c| c.set(view));
 }
+/// Turn high contrast on, for preferences saved with the old 'Contrast' window style.
+pub fn enable_contrast() {
+    let mut view = current();
+    view.contrast = true;
+    CURRENT.with(|c| c.set(view));
+    if let Err(e) = view.save() {
+        eprintln!("Could not save window settings: {e}");
+    }
+}
 pub fn toggle(tool: Tool) {
     let mut view = current();
     match tool {

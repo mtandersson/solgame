@@ -32,7 +32,7 @@ const CARD: (f32, f32) = (86., 108.);
 fn free_layout(game: &RuleGame) -> Option<Free> {
     use solgame_core::engine::{
         accordion::ACCORDION, black_hole::BLACK_HOLE, canfield::CANFIELD, clock::CLOCK,
-        tripeaks::TRIPEAKS_NON_WRAPPING,
+        flower_garden::FLOWER_GARDEN, tripeaks::TRIPEAKS_NON_WRAPPING,
     };
     let spec = game.spec();
     let place = |f: &dyn Fn(usize, ZoneRole, (u8, u8)) -> (f32, f32)| -> Vec<Rect> {
@@ -60,6 +60,17 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
                 }
             }),
             (0., 24.),
+        ),
+        FLOWER_GARDEN => (
+            place(&|_, role, (column, row)| {
+                let x = f32::from(column);
+                match role {
+                    ZoneRole::Reserve => (107. + x * 100., 104. + f32::from(row) * 114.),
+                    ZoneRole::Foundation => (606. + x * 97., 347.),
+                    _ => (24. + x * 97., 347.),
+                }
+            }),
+            (0., 22.),
         ),
         CANFIELD => (
             place(&|_, _, (c, r)| (130. + f32::from(c) * 105., 108. + f32::from(r) * 190.)),

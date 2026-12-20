@@ -12,6 +12,7 @@ use super::{
     clock::{clock, CLOCK},
     corner_suite::{corner_suite, CORNER_SUITE},
     double_klondike::{double_klondike, DOUBLE_KLONDIKE},
+    flower_garden::{flower_garden, FLOWER_GARDEN},
     forty_thieves::{
         amber_lock, archipelago, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
         echo_chamber, emperor, evening_star, forty_and_eight, forty_thieves, garden_maze,
@@ -134,7 +135,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 79] = [
+const DEFINITIONS: [Definition; 80] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2086,6 +2087,30 @@ const DEFINITIONS: [Definition; 79] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: FLOWER_GARDEN,
+        factory: flower_garden,
+        metadata: Metadata {
+            name: "Flower Garden",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build four foundations with help from a bouquet of sixteen open cards.",
+                layout: "Six open columns hold six cards each. The rest are available individually in the bouquet.",
+                stock: "There is no stock or waste; every card starts visible.",
+                tip: "The bouquet never refills. Keep a useful card there until you know where you want it.",
+                objective: "Build an Ace-to-King foundation for each suit.",
+                moves: &[
+                    "Play only the top card of a tableau column, or select any remaining bouquet card.",
+                    "Build a column downward by one rank in any suit. Any single card can start a vacant column.",
+                    "Build the foundations up in suit. No card may be returned to the bouquet.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["bouquet", "open tableau", "single cards", "no stock"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2248,6 +2273,7 @@ mod tests {
                 "black-hole",
                 "forty-and-eight",
                 "robert",
+                "flower-garden",
             ]
         );
         for entry in entries() {
@@ -2356,6 +2382,7 @@ mod tests {
             black_hole(),
             forty_and_eight(),
             robert(),
+            flower_garden(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

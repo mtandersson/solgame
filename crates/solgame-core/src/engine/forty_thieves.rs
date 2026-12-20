@@ -33,6 +33,32 @@ pub fn copper_gate() -> Arc<GameSpec> {
     )
 }
 
+pub const EMPEROR: &str = "emperor";
+
+pub fn emperor() -> Arc<GameSpec> {
+    build_table(
+        EMPEROR,
+        "Emperor",
+        TableRules {
+            cells: 0,
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [4; 10],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
+            reverse: false,
+        },
+    )
+}
+
 enum Supply {
     Waste { draw: u8, redeals: u8 },
     Rows { fill_gaps_first: bool },

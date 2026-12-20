@@ -11,18 +11,19 @@ use super::{
     double_klondike::{double_klondike, DOUBLE_KLONDIKE},
     forty_thieves::{
         amber_lock, archipelago, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
-        echo_chamber, evening_star, forty_thieves, garden_maze, glass_arcade, harbor_lights,
-        hidden_brook, high_meadow, kingfisher, kings_ferry, lantern_walk, mirror_hall, moon_ladder,
-        north_wind, painted_steps, pocket_parade, rainfall, redwood_trail, river_junction,
-        royal_fountain, silk_road, silver_spire, slate_quarry, snow_bridge, spiral_court,
-        spring_well, stone_orchard, sun_vault, sunrise_ridge, switchback, three_keys, tidal_ring,
-        turning_mill, twin_falls, AMBER_LOCK, ARCHIPELAGO, AUTUMN_LOOP, COPPER_GATE, CROSSCURRENT,
-        CROWN_RELAY, DAWN_CHORUS, ECHO_CHAMBER, EVENING_STAR, FORTY_THIEVES, GARDEN_MAZE,
-        GLASS_ARCADE, HARBOR_LIGHTS, HIDDEN_BROOK, HIGH_MEADOW, KINGFISHER, KINGS_FERRY,
-        LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS, POCKET_PARADE, RAINFALL,
-        REDWOOD_TRAIL, RIVER_JUNCTION, ROYAL_FOUNTAIN, SILK_ROAD, SILVER_SPIRE, SLATE_QUARRY,
-        SNOW_BRIDGE, SPIRAL_COURT, SPRING_WELL, STONE_ORCHARD, SUNRISE_RIDGE, SUN_VAULT,
-        SWITCHBACK, THREE_KEYS, TIDAL_RING, TURNING_MILL, TWIN_FALLS,
+        echo_chamber, emperor, evening_star, forty_thieves, garden_maze, glass_arcade,
+        harbor_lights, hidden_brook, high_meadow, kingfisher, kings_ferry, lantern_walk,
+        mirror_hall, moon_ladder, north_wind, painted_steps, pocket_parade, rainfall,
+        redwood_trail, river_junction, royal_fountain, silk_road, silver_spire, slate_quarry,
+        snow_bridge, spiral_court, spring_well, stone_orchard, sun_vault, sunrise_ridge,
+        switchback, three_keys, tidal_ring, turning_mill, twin_falls, AMBER_LOCK, ARCHIPELAGO,
+        AUTUMN_LOOP, COPPER_GATE, CROSSCURRENT, CROWN_RELAY, DAWN_CHORUS, ECHO_CHAMBER, EMPEROR,
+        EVENING_STAR, FORTY_THIEVES, GARDEN_MAZE, GLASS_ARCADE, HARBOR_LIGHTS, HIDDEN_BROOK,
+        HIGH_MEADOW, KINGFISHER, KINGS_FERRY, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND,
+        PAINTED_STEPS, POCKET_PARADE, RAINFALL, REDWOOD_TRAIL, RIVER_JUNCTION, ROYAL_FOUNTAIN,
+        SILK_ROAD, SILVER_SPIRE, SLATE_QUARRY, SNOW_BRIDGE, SPIRAL_COURT, SPRING_WELL,
+        STONE_ORCHARD, SUNRISE_RIDGE, SUN_VAULT, SWITCHBACK, THREE_KEYS, TIDAL_RING, TURNING_MILL,
+        TWIN_FALLS,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -126,7 +127,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 68] = [
+const DEFINITIONS: [Definition; 69] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -1814,6 +1815,30 @@ const DEFINITIONS: [Definition; 68] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: EMPEROR,
+        factory: emperor,
+        metadata: Metadata {
+            name: "Emperor",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build down in alternating colours, moving one card at a time.",
+                layout: "Each of ten columns starts with three hidden cards below one exposed card. The 64 undealt cards become the stock.",
+                stock: "Draw one card to the waste. There is no redeal.",
+                tip: "Clear a column to make space for a single card of any rank.",
+                objective: "Complete all eight foundations, from Ace to King in suit.",
+                moves: &[
+                    "Play the top card of a tableau column or the waste. Groups cannot move.",
+                    "Build tableau columns down by one rank, alternating red and black; turn up newly uncovered cards.",
+                    "Start a foundation with an Ace and build it in suit. Either copy can start a separate foundation.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["two decks", "alternating colors", "single cards", "no redeal"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -1965,6 +1990,7 @@ mod tests {
                 "alaska",
                 "double-klondike",
                 "thirteens",
+                "emperor",
             ]
         );
         for entry in entries() {
@@ -2062,6 +2088,7 @@ mod tests {
             alaska(),
             double_klondike(),
             thirteens(),
+            emperor(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

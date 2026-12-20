@@ -1,4 +1,5 @@
 use macroquad::math::vec2;
+use solgame_app::stock_display::StockDisplay;
 use solgame_app::{
     board,
     generic_board::GenericBoard,
@@ -37,6 +38,7 @@ fn monte_carlo_pairs_real_neighbors_and_allows_early_stable_fill() -> std::io::R
     let geometry = GenericBoard::for_game(&table.game);
     assert_eq!(table.game.deal_id().game.as_str(), MONTE_CARLO);
     assert_eq!((grid.len(), table.game.zone(stock).len()), (25, 27));
+    assert!(StockDisplay::shows_fill_shortcut(&table.game));
     assert!(!table.game.can_apply(Action::Draw));
     assert_eq!(
         table.game.check(Action::Fill),
@@ -230,6 +232,11 @@ fn monte_carlo_seed_0_wins_using_stockless_compaction() -> std::io::Result<()> {
         } else if table.game.zone(stock).is_empty() {
             empty_fills += 1;
             assert!(table.game.can_apply(Action::Fill));
+            assert!(StockDisplay::shows_fill_shortcut(&table.game));
+            assert_eq!(
+                StockDisplay::for_game(&table.game),
+                Some(StockDisplay::Ready("Fill (D)"))
+            );
             if empty_fills % 2 == 0 {
                 table.draw();
             } else {
@@ -239,6 +246,11 @@ fn monte_carlo_seed_0_wins_using_stockless_compaction() -> std::io::Result<()> {
                 table.game.check(Action::Fill),
                 Err(IllegalMove::NothingToFill)
             );
+            assert_eq!(
+                StockDisplay::for_game(&table.game),
+                Some(StockDisplay::Waiting("No fill"))
+            );
+            assert!(!StockDisplay::shows_fill_shortcut(&table.game));
         } else {
             table.activate(top(&table, &geometry, stock));
         }

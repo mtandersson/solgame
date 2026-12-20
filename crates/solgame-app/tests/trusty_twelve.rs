@@ -1,4 +1,5 @@
 use macroquad::math::vec2;
+use solgame_app::stock_display::StockDisplay;
 use solgame_app::{
     board,
     generic_board::GenericBoard,
@@ -241,6 +242,10 @@ fn trusty_twelve_seed_0_wins_on_last_replacement_and_undo_restores_it() -> std::
     }
     assert_eq!(table.game.outcome(), Outcome::Won);
     assert!(table.game.zone(stock).is_empty());
+    assert_eq!(
+        StockDisplay::for_game(&table.game),
+        Some(StockDisplay::PassiveEmpty)
+    );
     let cards: Vec<_> = cols
         .iter()
         .flat_map(|&zone| table.game.zone(zone))

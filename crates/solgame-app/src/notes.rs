@@ -1,7 +1,7 @@
 //! Private plain-text notes on a patience or on one numbered deal (#503).
 //!
 //! Notes live only in the player's own config folder (`notes/<game>.txt` for
-//! every deal of a patience, `notes/<game>-<deal>.txt` for one deal). Nothing
+//! every deal of a patience, `notes/<game>@<deal>.txt` for one deal). Nothing
 //! else reads them: they never change a deal, and no export, save file or
 //! history record includes them.
 use crate::{
@@ -32,7 +32,7 @@ fn path(key: &str, scope: Scope, seed: u64) -> Option<PathBuf> {
     }
     user_config(&match scope {
         Scope::Patience => format!("notes/{key}.txt"),
-        Scope::Deal => format!("notes/{key}-{seed}.txt"),
+        Scope::Deal => format!("notes/{key}@{seed}.txt"),
     })
 }
 
@@ -92,6 +92,8 @@ pub struct Notes {
     scope: Scope,
     text: String,
     failed: bool,
+    /// Edited since the last successful save, so merely looking never rewrites a file.
+    dirty: bool,
 }
 
 pub enum Outcome {
@@ -108,6 +110,7 @@ impl Notes {
             scope: Scope::Patience,
             text: String::new(),
             failed: false,
+            dirty: false,
         };
         notes.text = load(&notes.path());
         notes
@@ -117,19 +120,37 @@ impl Notes {
         path(&self.key, self.scope, self.seed)
     }
 
-    fn save(&mut self) {
+    fn save(&mut self) -> bool {
+        if !self.dirty {
+            return true;
+        }
         match store(&self.path(), &self.text) {
-            Ok(()) => self.failed = false,
+            Ok(()) => {
+                self.failed = false;
+                self.dirty = false;
+                true
+            }
             Err(error) => {
                 self.failed = true;
                 eprintln!("Could not save the note: {error}");
+                false
             }
         }
     }
 
+    /// Saves and closes. A failed save keeps the panel open with its warning;
+    /// asking again after that gives up on the text.
+    fn finish(&mut self) -> Outcome {
+        let retry = self.failed;
+        if self.save() || retry {
+            Outcome::Close
+        } else {
+            Outcome::Open
+        }
+    }
+
     fn switch(&mut self, scope: Scope) {
-        if scope != self.scope {
-            self.save();
+        if scope != self.scope && self.save() {
             self.scope = scope;
             self.text = load(&self.path());
         }
@@ -151,6 +172,7 @@ impl Notes {
         for c in s.chars() {
             if self.text.chars().count() < MAX_CHARS {
                 self.text.push(c);
+                self.dirty = true;
             }
         }
     }
@@ -160,12 +182,12 @@ impl Notes {
         use KeyCode::*;
         let mouse = frame().cursor();
         while let Some(c) = get_char_pressed() {
-            if !c.is_control() {
+            if !c.is_control() && !('\u{e000}'..='\u{f8ff}').contains(&c) {
                 self.push(&c.to_string());
             }
         }
         if is_key_pressed(Backspace) {
-            self.text.pop();
+            self.dirty |= self.text.pop().is_some();
         }
         if is_key_pressed(Enter) || is_key_pressed(KpEnter) {
             self.push("\n");
@@ -177,8 +199,7 @@ impl Notes {
             });
         }
         if is_key_pressed(Escape) || (clicked && !PANEL.contains(mouse)) {
-            self.save();
-            return Outcome::Close;
+            return self.finish();
         }
         if clicked {
             if TAB_PATIENCE.contains(mouse) {
@@ -188,11 +209,11 @@ impl Notes {
             } else if INSERT.contains(mouse) {
                 self.insert_stamp();
             } else if DELETE.contains(mouse) {
+                self.dirty |= !self.text.is_empty() || self.path().is_some_and(|p| p.exists());
                 self.text.clear();
                 self.save();
             } else if DONE.contains(mouse) {
-                self.save();
-                return Outcome::Close;
+                return self.finish();
             }
         }
         Outcome::Open
@@ -354,7 +375,7 @@ mod tests {
         assert_eq!(patience.is_some(), deal.is_some());
         if let (Some(a), Some(b)) = (&patience, &deal) {
             assert_ne!(a, b);
-            assert!(b.ends_with("notes/double-klondike-7.txt"));
+            assert!(b.ends_with("notes/double-klondike@7.txt"));
         }
         for bad in ["", "../x", "a/b", "a.b", "a b"] {
             assert_eq!(path(bad, Scope::Patience, 1), None, "{bad:?}");
@@ -370,6 +391,7 @@ mod tests {
             scope: Scope::Patience,
             text: String::new(),
             failed: false,
+            dirty: false,
         };
         notes.insert_stamp();
         assert!(notes.text.starts_with("Golf · deal #42 · "));

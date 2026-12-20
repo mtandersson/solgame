@@ -1,6 +1,6 @@
 //! The generic engine: interprets a [`GameSpec`] over zones of cards.
 
-use std::{collections::VecDeque, sync::Arc};
+use std::{cmp::Ordering, collections::VecDeque, sync::Arc};
 
 use super::model::{
     Action, CardInstanceId, CardState, Event, Events, Game, IllegalMove, Outcome, View, ZoneView,
@@ -95,27 +95,31 @@ impl RuleGame {
             self.state.zones[waste.index()].len(),
         );
         let batches = &mut self.state.waste_batches;
-        if now > was {
-            // A draw, or anything else that put cards on the waste, is one batch.
-            batches.push((now - was) as u8);
-        } else if now < was {
-            let mut left = was - now;
-            while left > 0 {
-                match batches.last_mut() {
-                    Some(top) if usize::from(*top) > left => {
-                        *top -= left as u8;
-                        left = 0;
+        match now.cmp(&was) {
+            Ordering::Greater => {
+                // A draw, or anything else that put cards on the waste, is one batch.
+                batches.push((now - was) as u8);
+            }
+            Ordering::Less => {
+                let mut left = was - now;
+                while left > 0 {
+                    match batches.last_mut() {
+                        Some(top) if usize::from(*top) > left => {
+                            *top -= left as u8;
+                            left = 0;
+                        }
+                        Some(top) => {
+                            left -= usize::from(*top);
+                            batches.pop();
+                        }
+                        None => break,
                     }
-                    Some(top) => {
-                        left -= usize::from(*top);
-                        batches.pop();
-                    }
-                    None => break,
+                }
+                if now == 0 {
+                    batches.clear();
                 }
             }
-            if now == 0 {
-                batches.clear();
-            }
+            Ordering::Equal => {}
         }
     }
 

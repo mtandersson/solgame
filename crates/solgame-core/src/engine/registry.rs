@@ -13,7 +13,7 @@ use super::{
     clock::{clock, CLOCK},
     corner_suite::{corner_suite, CORNER_SUITE},
     double_klondike::{double_klondike, DOUBLE_KLONDIKE},
-    fan::{fan, FAN},
+    fan::{fan, shamrocks, FAN, SHAMROCKS},
     flower_garden::{flower_garden, FLOWER_GARDEN},
     forty_thieves::{
         amber_lock, archipelago, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
@@ -137,7 +137,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 82] = [
+const DEFINITIONS: [Definition; 83] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2161,6 +2161,30 @@ const DEFINITIONS: [Definition; 82] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: SHAMROCKS,
+        factory: shamrocks,
+        metadata: Metadata {
+            name: "Shamrocks",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build four foundations while working within a three-card limit on each fan.",
+                layout: "Seventeen fans start with three open cards, and one with a single card. Kings start at the bottom of their fan.",
+                stock: "There is no stock and no redeal.",
+                tip: "Keep enough nonempty fans to rearrange cards, since an emptied fan is gone for good.",
+                objective: "Move all 52 cards onto four suited Ace-to-King foundations.",
+                moves: &[
+                    "Only the top card of a fan can move.",
+                    "Add a card one rank higher or lower to a nonempty fan of fewer than three cards. Suit does not matter, and Ace and King do not connect.",
+                    "Build each foundation up in suit from Ace.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["fans", "three card cap", "open tableau", "no redeal"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2326,6 +2350,7 @@ mod tests {
                 "flower-garden",
                 "aces-up",
                 "fan",
+                "shamrocks",
             ]
         );
         for entry in entries() {
@@ -2437,6 +2462,7 @@ mod tests {
             flower_garden(),
             aces_up(),
             fan(),
+            shamrocks(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

@@ -253,6 +253,9 @@ pub enum DealStep {
         card: Card,
         face_up: bool,
     },
+    /// Move matching cards to the bottom of every already-dealt pile of the role,
+    /// preserving order among matches and among all other cards.
+    StableRankFirst { role: ZoneRole, rank: Rank },
     /// All remaining cards, in deck order, to the first zone of the role.
     Rest { role: ZoneRole, face_up: bool },
 }
@@ -482,6 +485,7 @@ impl GameSpec {
                 | DealStep::Heights { role: r, .. }
                 | DealStep::RoundRobin { role: r, .. }
                 | DealStep::SpecificCard { role: r, .. }
+                | DealStep::StableRankFirst { role: r, .. }
                 | DealStep::Rest { role: r, .. } => *r,
             };
             if self.first_of(role).is_none() {

@@ -200,7 +200,7 @@ pub fn aces_and_kings() -> Arc<GameSpec> {
         ZoneSpec::new(
             format!("tableau{}", i + 1),
             ZoneRole::Tableau,
-            Layout::Pile,
+            Layout::FanDown,
             (i + 2, 1),
         )
         .capacity(1)

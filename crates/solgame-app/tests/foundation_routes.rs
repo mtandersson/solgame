@@ -214,3 +214,42 @@ fn foundation_route_games_place_every_zone_within_the_logical_board() {
         }
     }
 }
+
+#[test]
+fn ace_and_king_open_slot_is_hittable_and_accepts_a_card_after_stock() -> std::io::Result<()> {
+    let mut table = GenericTable::new(ACES_AND_KINGS, 221)?;
+    let spec = table.game.spec();
+    let stock = spec.first_of(ZoneRole::Stock).unwrap();
+    let waste = spec.first_of(ZoneRole::Waste).unwrap();
+    let gap = spec.zones_of(ZoneRole::Tableau)[1];
+    let home = spec.first_of(ZoneRole::Foundation).unwrap();
+    while !table.game.zone(stock).is_empty() {
+        table.execute(Action::Draw).unwrap();
+    }
+    transfer(&mut table, gap, home);
+    assert!(table.game.zone(gap).is_empty());
+    assert!(table.game.can_apply(single(waste, gap)));
+    let before = table.game.clone();
+    let board = GenericBoard::new(&table.game, BoardLayout::KLONDIKE);
+    assert!(board.shows_empty(&table.game, gap));
+    let hit = board
+        .hit(&table.game, board.slot(gap).unwrap().center())
+        .unwrap();
+    assert_eq!((hit.zone, hit.index), (gap, 0));
+    let next = table.game.zone(waste).last().unwrap().instance;
+    table.transfer(
+        Spot {
+            zone: waste,
+            index: table.game.zone(waste).len() - 1,
+        },
+        Spot {
+            zone: hit.zone,
+            index: hit.index,
+        },
+    );
+    assert_eq!(table.game.zone(gap)[0].instance, next);
+    assert_eq!(replay(&table)?, table.game);
+    table.undo();
+    assert_eq!(table.game.view(), before.view());
+    Ok(())
+}

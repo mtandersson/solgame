@@ -255,6 +255,7 @@ impl GenericBoard {
             BoardProfile::Columns(Strip::NineNumbered) => BoardLayout::CORNER_SUITE,
             BoardProfile::Columns(Strip::NineCompact) => BoardLayout::DOUBLE_KLONDIKE,
             BoardProfile::Columns(Strip::SevenSuited) => BoardLayout::KLONDIKE,
+            BoardProfile::Columns(Strip::SixSuited) => BoardLayout::SIX_SUITED,
             _ if game.spec().first_of(ZoneRole::Cell).is_some() => BoardLayout::STOCK_WITH_CELLS,
             _ => BoardLayout::FORTY_THIEVES,
         }
@@ -598,6 +599,37 @@ mod tests {
                         zone.name
                     );
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn five_klondike_variants_place_all_their_zones() {
+        for (key, columns) in [
+            ("thumb-and-pouch", 7),
+            ("blind-alleys", 6),
+            ("eastcliff", 7),
+            ("big-harp", 10),
+            ("aunt-mary", 6),
+        ] {
+            let game = generic(key, 17);
+            let board = GenericBoard::for_game(&game);
+            assert_eq!(
+                game.spec().zones_of(ZoneRole::Tableau).len(),
+                columns,
+                "{key}"
+            );
+            for i in 0..game.spec().zones.len() {
+                let zone = ZoneId(i as u16);
+                let slot = board.slot(zone).expect("every pile has a slot");
+                assert!(slot.x >= 0. && slot.right() <= 1000., "{key} slot {i}");
+                let rects = board.card_rects(&game, zone);
+                let point = rects.last().copied().unwrap_or(slot).center();
+                assert_eq!(
+                    board.hit(&game, point).unwrap().zone,
+                    zone,
+                    "{key} slot {i}"
+                );
             }
         }
     }

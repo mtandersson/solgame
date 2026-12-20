@@ -18,6 +18,11 @@ pub const RUSSIAN: &str = "russian";
 pub const ALASKA: &str = "alaska";
 pub const WHITEHEAD: &str = "whitehead";
 pub const THOUGHTFUL: &str = "thoughtful";
+pub const THUMB_AND_POUCH: &str = "thumb-and-pouch";
+pub const BLIND_ALLEYS: &str = "blind-alleys";
+pub const EASTCLIFF: &str = "eastcliff";
+pub const BIG_HARP: &str = "big-harp";
+pub const AUNT_MARY: &str = "aunt-mary";
 
 const ANY_COLOUR_SUIT: Link = Link {
     rank: RankStep::Any,
@@ -125,6 +130,113 @@ pub fn alaska() -> Arc<GameSpec> {
             rule.onto.rank = RankStep::Adjacent;
         }
     }
+    spec.validate().expect("built-in spec is valid");
+    Arc::new(spec)
+}
+
+pub fn thumb_and_pouch() -> Arc<GameSpec> {
+    let mut spec = single_pass(THUMB_AND_POUCH, "Thumb and Pouch");
+    for rule in tableau_rules(&mut spec) {
+        rule.run.colour = ColourRule::Any;
+        rule.run.suit = SuitRule::Different;
+        rule.onto = rule.run;
+        rule.empty = EmptyAccepts::Any;
+    }
+    validated(spec)
+}
+
+pub fn blind_alleys() -> Arc<GameSpec> {
+    short_columns(BLIND_ALLEYS, "Blind Alleys", 6, 1)
+}
+
+pub fn eastcliff() -> Arc<GameSpec> {
+    short_columns(EASTCLIFF, "Eastcliff", 7, 0)
+}
+
+pub fn big_harp() -> Arc<GameSpec> {
+    let mut spec = Arc::unwrap_or_clone(super::double_klondike::double_klondike());
+    spec.id = GameId::new(BIG_HARP);
+    spec.title = "Big Harp".into();
+    spec.stock = Some(StockPolicy {
+        draw: 1,
+        redeals: Redeals::Limited(0),
+    });
+    spec.zones.push(ZoneSpec::new(
+        "tableau10",
+        ZoneRole::Tableau,
+        Layout::FanDown,
+        (9, 1),
+    ));
+    for rule in tableau_rules(&mut spec) {
+        rule.empty = EmptyAccepts::Any;
+    }
+    let takeback = tableau_rules(&mut spec)
+        .find(|rule| rule.from == ZoneRole::Tableau)
+        .expect("tableau rule");
+    let takeback = MoveRule {
+        from: ZoneRole::Foundation,
+        max_run: MaxRun::One,
+        ..*takeback
+    };
+    spec.rules.push(takeback);
+    validated(spec)
+}
+
+pub fn aunt_mary() -> Arc<GameSpec> {
+    let mut spec = single_pass(AUNT_MARY, "Aunt Mary");
+    keep_six_columns(&mut spec);
+    spec.deal[0] = DealStep::OpenTails {
+        role: ZoneRole::Tableau,
+        columns: (1..=6).rev().map(|open| (6, open)).collect(),
+    };
+    validated(spec)
+}
+
+fn single_pass(id: &str, title: &str) -> GameSpec {
+    Arc::unwrap_or_clone(build(
+        GameId::new(id),
+        title,
+        1,
+        Redeals::Limited(0),
+        KlondikeLayout::Classic,
+    ))
+}
+
+fn short_columns(id: &str, title: &str, columns: usize, recycles: u8) -> Arc<GameSpec> {
+    let mut spec = single_pass(id, title);
+    if columns == 6 {
+        keep_six_columns(&mut spec);
+    }
+    spec.stock = Some(StockPolicy {
+        draw: 1,
+        redeals: Redeals::Limited(recycles),
+    });
+    spec.deal[0] = DealStep::Heights {
+        role: ZoneRole::Tableau,
+        heights: vec![3; columns],
+        face_up_tail: 1,
+    };
+    for rule in tableau_rules(&mut spec) {
+        rule.empty = EmptyAccepts::Any;
+    }
+    validated(spec)
+}
+
+fn tableau_rules(spec: &mut GameSpec) -> impl Iterator<Item = &mut MoveRule> {
+    spec.rules
+        .iter_mut()
+        .filter(|rule| rule.to == ZoneRole::Tableau)
+}
+
+fn keep_six_columns(spec: &mut GameSpec) {
+    let removed = spec
+        .zones
+        .pop()
+        .expect("classic layout has seven tableau zones");
+    debug_assert_eq!(removed.role, ZoneRole::Tableau);
+}
+
+fn validated(spec: GameSpec) -> Arc<GameSpec> {
     spec.validate().expect("built-in spec is valid");
     Arc::new(spec)
 }
@@ -317,4 +429,133 @@ fn build(
     };
     spec.validate().expect("built-in spec is valid");
     Arc::new(spec)
+}
+
+#[cfg(test)]
+mod catalog_opening_tests {
+    use super::*;
+    use crate::engine::{registry, save::SaveGame, Action, Game as _, IllegalMove};
+    use crate::Card;
+
+    #[test]
+    fn new_openings_have_their_own_hidden_patterns_and_replayable_stock_limits() {
+        type Opening = (&'static str, &'static [u8], &'static [u8], usize, usize, u8);
+        let cases: [Opening; 5] = [
+            (THUMB_AND_POUCH, &[1, 2, 3, 4, 5, 6, 7], &[1; 7], 24, 4, 0),
+            (BLIND_ALLEYS, &[3; 6], &[1; 6], 34, 4, 1),
+            (EASTCLIFF, &[3; 7], &[1; 7], 31, 4, 0),
+            (
+                BIG_HARP,
+                &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+                &[1; 10],
+                49,
+                8,
+                0,
+            ),
+            (AUNT_MARY, &[6; 6], &[6, 5, 4, 3, 2, 1], 16, 4, 0),
+        ];
+        for (id, heights, tails, stock_count, homes, recycles) in cases {
+            let entry = registry::lookup_str(id).unwrap();
+            let mut game = entry.start(17).unwrap();
+            let spec = game.spec();
+            let columns = spec.zones_of(ZoneRole::Tableau);
+            let stock = spec.first_of(ZoneRole::Stock).unwrap();
+            let waste = spec.first_of(ZoneRole::Waste).unwrap();
+            assert_eq!(spec.zones_of(ZoneRole::Foundation).len(), homes, "{id}");
+            assert_eq!(game.zone(stock).len(), stock_count, "{id}");
+            assert!(game.zone(stock).iter().all(|card| !card.face_up), "{id}");
+            assert!(game.zone(waste).is_empty(), "{id}");
+            assert_eq!(columns.len(), heights.len(), "{id}");
+            for ((column, &height), &tail) in columns.into_iter().zip(heights).zip(tails) {
+                let cards = game.zone(column);
+                assert_eq!(cards.len(), usize::from(height), "{id}");
+                for (i, card) in cards.iter().enumerate() {
+                    assert_eq!(card.face_up, i >= usize::from(height - tail), "{id}");
+                }
+            }
+
+            let opening = game.zone(stock).to_vec();
+            let mut save = SaveGame::new(game.deal_id());
+            for pass in 0..=recycles {
+                for n in 0..stock_count {
+                    game.apply(Action::Draw).unwrap();
+                    save.actions.push(Action::Draw);
+                    assert_eq!(game.zone(waste).len(), n + 1, "{id}");
+                }
+                if pass < recycles {
+                    game.apply(Action::Draw).unwrap();
+                    save.actions.push(Action::Draw);
+                    assert_eq!(game.zone(stock), opening.as_slice(), "{id}");
+                    assert!(game.zone(waste).is_empty(), "{id}");
+                }
+            }
+            assert_eq!(
+                game.check(Action::Draw),
+                Err(IllegalMove::NoRedeals),
+                "{id}"
+            );
+            assert_eq!(game.redeals_used(), recycles, "{id}");
+            assert!(game.undo());
+            assert!(game.can_apply(Action::Draw));
+            assert!(game.redo());
+            assert_eq!(
+                game.check(Action::Draw),
+                Err(IllegalMove::NoRedeals),
+                "{id}"
+            );
+            let replay = SaveGame::decode(&save.encode().unwrap())
+                .unwrap()
+                .replay()
+                .unwrap();
+            assert_eq!(replay.deal_id(), game.deal_id(), "{id}");
+            assert_eq!(replay.view(), game.view(), "{id}");
+        }
+    }
+
+    #[test]
+    fn thumb_and_pouch_moves_descend_in_different_suits_not_different_colours() {
+        let spec = thumb_and_pouch();
+        let card = |rank, suit| Card { rank, suit };
+        let hearts_eight = card(Rank::Eight, Suit::Hearts);
+        let diamonds_seven = card(Rank::Seven, Suit::Diamonds);
+        let clubs_seven = card(Rank::Seven, Suit::Clubs);
+        let hearts_seven = card(Rank::Seven, Suit::Hearts);
+        let diamonds_six = card(Rank::Six, Suit::Diamonds);
+        for from in [ZoneRole::Tableau, ZoneRole::Waste, ZoneRole::Foundation] {
+            let rule = spec
+                .rules
+                .iter()
+                .find(|rule| rule.from == from && rule.to == ZoneRole::Tableau)
+                .unwrap();
+            for link in [rule.run, rule.onto] {
+                assert!(link.holds(diamonds_seven, hearts_eight));
+                assert!(link.holds(clubs_seven, hearts_eight));
+                assert!(!link.holds(hearts_seven, hearts_eight));
+                assert!(!link.holds(diamonds_six, hearts_eight));
+            }
+        }
+    }
+
+    #[test]
+    fn only_aunt_mary_requires_kings_to_fill_gaps() {
+        for (spec, expected) in [
+            (thumb_and_pouch(), EmptyAccepts::Any),
+            (blind_alleys(), EmptyAccepts::Any),
+            (eastcliff(), EmptyAccepts::Any),
+            (big_harp(), EmptyAccepts::Any),
+            (aunt_mary(), EmptyAccepts::Rank(Rank::King)),
+        ] {
+            for from in [ZoneRole::Tableau, ZoneRole::Waste, ZoneRole::Foundation] {
+                let rule = spec
+                    .rules
+                    .iter()
+                    .find(|rule| rule.from == from && rule.to == ZoneRole::Tableau)
+                    .unwrap();
+                assert_eq!(rule.empty, expected, "{}", spec.id);
+                if from != ZoneRole::Tableau {
+                    assert_eq!(rule.max_run, MaxRun::One, "{}", spec.id);
+                }
+            }
+        }
+    }
 }

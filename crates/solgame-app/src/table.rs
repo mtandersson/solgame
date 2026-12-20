@@ -479,7 +479,10 @@ impl Table {
     }
 
     /// The pointer supplies an exact source; never fall back to focus or selection.
-    pub fn quick_tableau_at(&mut self, spot: Spot) -> bool {
+    pub fn quick_at(&mut self, spot: Spot, foundation: bool, tableau: bool) -> bool {
+        (foundation && self.quick_move_at(spot)) || (tableau && self.quick_tableau_at(spot))
+    }
+    fn quick_tableau_at(&mut self, spot: Spot) -> bool {
         let Some(from) = spot.source(&self.game) else {
             return false;
         };

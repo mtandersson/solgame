@@ -10,7 +10,7 @@ pub const BUTTON: Rect = crate::chrome::Tool::Look.rect();
 pub const CLOSE: Rect = Rect::new(712., 608., 104., 33.);
 pub const CANCEL: Rect = Rect::new(592., 608., 104., 33.);
 pub const RESTORE: Rect = Rect::new(183., 608., 172., 33.);
-pub const COUNT: usize = 18;
+pub const COUNT: usize = 20;
 pub const SCORING: usize = 15;
 pub const SCORE_MODES: [ScoringMode; 3] =
     [ScoringMode::None, ScoringMode::Standard, ScoringMode::Vegas];
@@ -52,7 +52,7 @@ pub fn segment_at(mouse: Vec2) -> Option<(usize, usize)> {
     None
 }
 
-const ROWS: usize = 8;
+const ROWS: usize = 10;
 const fn row_focus(i: usize) -> usize {
     if i < 6 {
         i + 3
@@ -62,6 +62,14 @@ const fn row_focus(i: usize) -> usize {
 }
 
 pub const fn row_rect(index: usize) -> Rect {
+    if index >= 6 {
+        return Rect::new(
+            183. + 192. * (index % 2) as f32,
+            558. + 24. * ((index - 6) / 2) as f32,
+            185.,
+            20.,
+        );
+    }
     Rect::new(183., 414. + 24. * index as f32, 377., 20.)
 }
 
@@ -197,15 +205,17 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2) {
         ("Move safe cards to foundations", look.auto_move, ""),
         ("Highlight legal drop targets", look.drop_hints, ""),
         (
-            if look.right_foundation.is_none() {
-                "Right-click home · Klondike, FreeCell"
-            } else {
-                "Right-click to foundation"
-            },
+            "Right-click home",
             look.right_foundation.unwrap_or(false),
             "",
         ),
-        ("Right-click to tableau", look.right_tableau, ""),
+        ("Right-click tableau", look.right_tableau, ""),
+        (
+            "Double-click home",
+            look.double_foundation.unwrap_or(false),
+            "",
+        ),
+        ("Double-click tableau", look.double_tableau, ""),
     ];
     for (i, (label, on, key)) in rows.into_iter().enumerate() {
         let r = row_rect(i);
@@ -232,7 +242,9 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2) {
         );
         let boxr = Rect::new(r.x + 8., r.y + 2., 16., 16.);
         plate(boxr, 2., rgb(if on { palette().button } else { 0x8a96a5 }));
-        if i == 6 && look.right_foundation.is_none() {
+        if (i == 6 && look.right_foundation.is_none())
+            || (i == 8 && look.double_foundation.is_none())
+        {
             plate(boxr, 2., rgb(palette().button));
             draw_line(
                 boxr.x + 3.,
@@ -266,7 +278,13 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2) {
                 WHITE,
             );
         }
-        words(label, r.x + 34., r.y + 16., 16., rgb(palette().ink));
+        words(
+            label,
+            r.x + 30.,
+            r.y + 16.,
+            if i >= 6 { 14. } else { 16. },
+            rgb(palette().ink),
+        );
         if !key.is_empty() {
             words(key, r.x + r.w - 22., r.y + 16., 15., rgb(palette().muted));
         }
@@ -332,6 +350,13 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2) {
             );
         }
     }
+    centered(
+        "Dash = Klondike and FreeCell",
+        474.,
+        629.,
+        14.,
+        rgb(palette().muted),
+    );
     for (i, (r, label)) in [
         (RESTORE, "Restore defaults"),
         (CANCEL, "Cancel"),

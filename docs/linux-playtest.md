@@ -121,3 +121,12 @@ Undo, enable only the tableau option, and repeat. The ace goes to column two
 on the spade two. This priority preserves the existing foundation shortcut.
 For a run, click its first exposed band. The first legal tableau column wins.
 With both options off, the board and undo history should stay unchanged.
+
+## Double-click destinations
+
+Repeat the seed 36 test with two left clicks and the separate Double-click
+settings. The dash again means foundation moves in Klondike and FreeCell only.
+Tableau moves start off. With both enabled the foundation wins, then the first
+legal column if the card cannot go home. Click the same exposed card twice
+within 350 ms. Moving to a neighboring card or starting a drag must never
+launch a shortcut. Ordinary single clicks still select cards and operate stock.

@@ -1604,7 +1604,9 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                         ZoneRole::Foundation => foundation_label(active),
                         ZoneRole::Cell => "Cell",
                         ZoneRole::Stock if game.spec().compaction.is_some() => "Fill (D)",
-                        ZoneRole::Stock if game.spec().gap_redeals().is_some() => "Redeal (D)",
+                        ZoneRole::Stock if game.spec().manual_redeal_limit().is_some() => {
+                            "Redeal (D)"
+                        }
                         ZoneRole::Stock => "Stock",
                         ZoneRole::Waste => "Waste",
                         ZoneRole::Discard => "Discard",
@@ -1634,7 +1636,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         .map_or(0, |zone| game.zone(zone).len());
     let redeals = game
         .spec()
-        .gap_redeals()
+        .manual_redeal_limit()
         .map(|limit| limit.saturating_sub(game.redeals_used()));
     chrome::message(if confirm.is_some() {
         "Repeat the command to confirm or Esc to cancel."

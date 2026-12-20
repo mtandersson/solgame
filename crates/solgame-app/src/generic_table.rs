@@ -485,7 +485,7 @@ impl GenericTable {
         if !spec.has_manual_stock() {
             return;
         }
-        let fallback = if spec.gap_redeals().is_some() {
+        let fallback = if spec.manual_redeal_limit().is_some() {
             Action::Redeal
         } else if spec.compaction.is_some() {
             Action::Fill
@@ -512,7 +512,7 @@ impl GenericTable {
             match action {
                 Action::Fill => "Nothing to fill.",
                 Action::Redeal
-                    if self.game.spec().gap_redeals() == Some(self.game.redeals_used()) =>
+                    if self.game.spec().manual_redeal_limit() == Some(self.game.redeals_used()) =>
                 {
                     "No redeals left."
                 }

@@ -241,6 +241,9 @@ pub enum DealStep {
         count: u8,
         face_up: bool,
     },
+    /// Fill the tableau in contiguous open fans. When blocked, return only the
+    /// tableau cards to a seeded shuffle and deal the same batch size again.
+    ShuffledFans { batch: u8, redeals: u8 },
     /// One standard deck, eight open columns of six with distinct ranks in
     /// each column. Conflicting cards rotate; a full rotation has a bounded repair.
     RankDistinctEightBySix { role: ZoneRole },
@@ -258,6 +261,8 @@ pub enum DealStep {
         card: Card,
         face_up: bool,
     },
+    /// Deal one card of this rank to each fixed-suit zone of the role.
+    RankToSuitPiles { role: ZoneRole, rank: Rank },
     /// Move matching cards to the bottom of every already-dealt pile of the role,
     /// preserving order among matches and among all other cards.
     StableRankFirst { role: ZoneRole, rank: Rank },
@@ -455,7 +460,7 @@ impl GameSpec {
         self.stock.is_some()
             || self.deal_row.is_some()
             || self.compaction.is_some()
-            || self.gap_redeals().is_some()
+            || self.manual_redeal_limit().is_some()
     }
 
     pub fn gap_redeals(&self) -> Option<u8> {
@@ -463,6 +468,19 @@ impl GameSpec {
             WinRule::SuitedGapRows { redeals } => Some(redeals),
             _ => None,
         }
+    }
+
+    pub(crate) fn shuffled_fans(&self) -> Option<(u8, u8)> {
+        self.deal.iter().find_map(|step| match *step {
+            DealStep::ShuffledFans { batch, redeals } => Some((batch, redeals)),
+            _ => None,
+        })
+    }
+
+    /// Maximum explicit redeals in a no-draw game.
+    pub fn manual_redeal_limit(&self) -> Option<u8> {
+        self.gap_redeals()
+            .or_else(|| self.shuffled_fans().map(|(_, limit)| limit))
     }
 
     /// Zones of a role, in spec order.
@@ -571,6 +589,31 @@ impl GameSpec {
                 return err("a pair rule needs a destination zone");
             }
         }
+        if let Some((batch, limit)) = self.shuffled_fans() {
+            if batch == 0
+                || limit == 0
+                || self
+                    .deal
+                    .iter()
+                    .filter(|step| matches!(step, DealStep::ShuffledFans { .. }))
+                    .count()
+                    != 1
+                || !matches!(self.deal.last(), Some(DealStep::ShuffledFans { .. }))
+                || !self.zones.iter().any(|z| z.role == ZoneRole::Tableau)
+                || self.zones_of(ZoneRole::Stock).len() != 1
+                || self.first_of(ZoneRole::Waste).is_some()
+                || self.stock.is_some()
+                || self.deal_row.is_some()
+                || self.compaction.is_some()
+                || self.gap_redeals().is_some()
+                || self.zones.iter().any(|z| {
+                    z.role == ZoneRole::Tableau
+                        && (z.capacity.is_some() || !z.blocked_by.is_empty())
+                })
+            {
+                return err("shuffled fans need a final positive batch, uncapped tableau and a separate redeal control");
+            }
+        }
         for step in &self.deal {
             if matches!(step, DealStep::BatchEach { count: 0, .. }) {
                 return err("deal batch count must be positive");
@@ -582,7 +625,17 @@ impl GameSpec {
                     );
                 }
             }
+            if let DealStep::RankToSuitPiles { role, .. } = step {
+                if self
+                    .zones_of(*role)
+                    .iter()
+                    .any(|zone| self.zones[zone.index()].fixed_suit.is_none())
+                {
+                    return err("rank opening needs suited target piles");
+                }
+            }
             let role = match step {
+                DealStep::ShuffledFans { .. } => ZoneRole::Tableau,
                 DealStep::Staircase(r)
                 | DealStep::OpenStaircase(r)
                 | DealStep::OneEach { role: r, .. }
@@ -591,6 +644,7 @@ impl GameSpec {
                 | DealStep::Heights { role: r, .. }
                 | DealStep::RoundRobin { role: r, .. }
                 | DealStep::SpecificCard { role: r, .. }
+                | DealStep::RankToSuitPiles { role: r, .. }
                 | DealStep::StableRankFirst { role: r, .. }
                 | DealStep::Rest { role: r, .. } => *r,
             };

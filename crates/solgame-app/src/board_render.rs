@@ -133,13 +133,22 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
         }
         if let Some(wanted) = paint.locate {
             for (index, (state, &rect)) in cards.iter().zip(&rects).enumerate() {
-                if state.face_up && state.card == wanted && landed[index] {
-                    // On a fanned pile only the band above the next card shows.
+                // A stacked pile shows only its top card (or a spread-out one).
+                let drawn =
+                    fanned || index + 1 == cards.len() || (paint.spread)(zone, index).is_some();
+                if drawn && state.face_up && state.card == wanted && landed[index] {
+                    // On a fanned pile only the part not covered by the next card shows.
                     let shown = rects
                         .get(index + 1)
                         .filter(|_| fanned)
                         .map_or(rect, |next| {
-                            Rect::new(rect.x, rect.y, rect.w, next.y - rect.y)
+                            if next.y - rect.y > 1. {
+                                Rect::new(rect.x, rect.y, rect.w, next.y - rect.y)
+                            } else if next.x - rect.x > 1. {
+                                Rect::new(rect.x, rect.y, next.x - rect.x, rect.h)
+                            } else {
+                                rect
+                            }
                         });
                     focus_frame(shown, rgb(LOCATE));
                 }

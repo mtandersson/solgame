@@ -3852,7 +3852,7 @@ async fn main() {
         // The card overview (#497) shows the board with the chosen card outlined;
         // like Pause it is modal, so no gesture can fire while it is open.
         if overview.open() {
-            if overview.input(mouse) {
+            if overview.input(mouse, raw_press) {
                 overview.close();
             } else {
                 overview.locate();

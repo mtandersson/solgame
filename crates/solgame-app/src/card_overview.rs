@@ -17,12 +17,11 @@ use std::cell::Cell;
 const CELL_W: f32 = 30.;
 const CELL_H: f32 = 19.;
 const LABEL_W: f32 = 84.;
-const PANEL: Rect = Rect::new(
-    500. - (LABEL_W + 13. * CELL_W + 16.) / 2.,
-    500.,
-    LABEL_W + 13. * CELL_W + 16.,
-    140.,
-);
+const PANEL_W: f32 = LABEL_W + 13. * CELL_W + 16.;
+const PANEL_H: f32 = 140.;
+const PANEL_X: f32 = 500. - PANEL_W / 2.;
+const BOTTOM: Rect = Rect::new(PANEL_X, 500., PANEL_W, PANEL_H);
+const TOP: Rect = Rect::new(PANEL_X, 90., PANEL_W, PANEL_H);
 
 /// Rows top to bottom, in the order the engine lists suits.
 const SUITS: [Suit; 4] = [Suit::Spades, Suit::Hearts, Suit::Diamonds, Suit::Clubs];
@@ -41,6 +40,10 @@ pub struct Overview {
     open: bool,
     rank: usize,
     suit: usize,
+    /// The panel sits at the bottom, or at the top when Tab moves it away
+    /// from cards it would cover.
+    top: bool,
+    last_mouse: Option<Vec2>,
 }
 
 /// Face-up cards by rank and suit, with where each copy lies.
@@ -59,7 +62,8 @@ pub fn census(game: &RuleGame) -> Census {
         let zone = ZoneId(index as u16);
         for state in game.zone(zone) {
             if state.face_up {
-                let (rank, suit) = (state.card.rank as usize - 1, row(state.card.suit));
+                let rank = (state.card.rank as usize).saturating_sub(1).min(12);
+                let suit = row(state.card.suit);
                 census.spots[rank][suit].push(zone);
             } else {
                 census.hidden += 1;
@@ -80,10 +84,18 @@ fn card_at(rank: usize, suit: usize) -> Card {
     }
 }
 
-fn cell(rank: usize, suit: usize) -> Rect {
+fn panel(top: bool) -> Rect {
+    if top {
+        TOP
+    } else {
+        BOTTOM
+    }
+}
+
+fn cell(panel: Rect, rank: usize, suit: usize) -> Rect {
     Rect::new(
-        PANEL.x + 8. + LABEL_W + rank as f32 * CELL_W,
-        PANEL.y + 38. + suit as f32 * CELL_H,
+        panel.x + 8. + LABEL_W + rank as f32 * CELL_W,
+        panel.y + 38. + suit as f32 * CELL_H,
         CELL_W,
         CELL_H,
     )
@@ -140,11 +152,16 @@ impl Overview {
             && !down(KeyCode::LeftAlt, KeyCode::RightAlt)
     }
 
-    /// One frame of input while open; true when it should close.
-    pub fn input(&mut self, mouse: Vec2) -> bool {
+    /// One frame of input while open; true when it should close. A click
+    /// outside the panel closes it, so it can never trap the pointer.
+    pub fn input(&mut self, mouse: Vec2, clicked: bool) -> bool {
         use KeyCode::*;
-        if is_key_pressed(Escape) || Self::key_pressed() {
+        let panel = panel(self.top);
+        if is_key_pressed(Escape) || Self::key_pressed() || (clicked && !panel.contains(mouse)) {
             return true;
+        }
+        if is_key_pressed(Tab) {
+            self.top = !self.top;
         }
         let step = |key| is_key_pressed(key) as isize;
         self.rank = self
@@ -155,10 +172,14 @@ impl Overview {
             .suit
             .saturating_add_signed(step(Down) - step(Up))
             .min(3);
-        for rank in 0..13 {
-            for suit in 0..4 {
-                if cell(rank, suit).contains(mouse) {
-                    (self.rank, self.suit) = (rank, suit);
+        // The pointer picks a cell only while it moves, so the arrows still work
+        // when it rests over the panel.
+        if self.last_mouse.replace(mouse) != Some(mouse) {
+            for rank in 0..13 {
+                for suit in 0..4 {
+                    if cell(panel, rank, suit).contains(mouse) {
+                        (self.rank, self.suit) = (rank, suit);
+                    }
                 }
             }
         }
@@ -172,32 +193,33 @@ impl Overview {
 
     pub fn draw(&self, game: &RuleGame) {
         let census = census(game);
-        plate(PANEL, 8., Color::new(0.97, 0.98, 0.99, 0.96));
+        let panel = panel(self.top);
+        plate(panel, 8., Color::new(0.97, 0.98, 0.99, 0.96));
         words(
             "Card overview",
-            PANEL.x + 8.,
-            PANEL.y + 16.,
+            panel.x + 8.,
+            panel.y + 16.,
             15.,
             rgb(palette().ink),
         );
         words(
-            "Arrows or pointer: pick a card · O or Esc: close",
-            PANEL.x + 150.,
-            PANEL.y + 16.,
+            "Arrows: pick · Tab: move panel · Esc: close",
+            panel.x + 150.,
+            panel.y + 16.,
             13.,
             rgb(palette().muted),
         );
         for (index, &suit) in SUITS.iter().enumerate() {
-            let y = PANEL.y + 38. + index as f32 * CELL_H;
+            let y = panel.y + 38. + index as f32 * CELL_H;
             let ink = if matches!(suit, Suit::Hearts | Suit::Diamonds) {
                 rgb(0xb3261e)
             } else {
                 rgb(palette().ink)
             };
-            pip(suit, PANEL.x + 18., y + CELL_H / 2., 6., ink);
+            pip(suit, panel.x + 18., y + CELL_H / 2., 6., ink);
             words(
                 suit_label(suit),
-                PANEL.x + 26.,
+                panel.x + 26.,
                 y + 14.,
                 13.,
                 rgb(palette().ink),
@@ -206,15 +228,15 @@ impl Overview {
         for (rank, name) in Rank::ALL.iter().enumerate() {
             centered(
                 rank_label(*name),
-                cell(rank, 0).center().x,
-                PANEL.y + 34.,
+                cell(panel, rank, 0).center().x,
+                panel.y + 34.,
                 12.,
                 rgb(palette().muted),
             );
         }
         for rank in 0..13 {
             for suit in 0..4 {
-                let r = cell(rank, suit);
+                let r = cell(panel, rank, suit);
                 let here = census.spots[rank][suit].len();
                 let focused = (rank, suit) == (self.rank, self.suit);
                 let fill = if focused {
@@ -238,8 +260,8 @@ impl Overview {
         }
         words(
             &describe(game, &census, self.rank, self.suit),
-            PANEL.x + 8.,
-            PANEL.y + PANEL.h - 10.,
+            panel.x + 8.,
+            panel.y + panel.h - 10.,
             14.,
             rgb(palette().ink),
         );
@@ -330,13 +352,16 @@ mod tests {
 
     #[test]
     fn cells_fit_the_panel_and_stay_in_the_virtual_canvas() {
-        for rank in 0..13 {
-            for suit in 0..4 {
-                let r = cell(rank, suit);
-                assert!(r.x >= PANEL.x && r.right() <= PANEL.right());
-                assert!(r.y >= PANEL.y && r.bottom() <= PANEL.bottom());
+        for top in [false, true] {
+            let panel = panel(top);
+            for rank in 0..13 {
+                for suit in 0..4 {
+                    let r = cell(panel, rank, suit);
+                    assert!(r.x >= panel.x && r.right() <= panel.right());
+                    assert!(r.y >= panel.y && r.bottom() <= panel.bottom());
+                }
             }
+            assert!(panel.x >= 0. && panel.right() <= 1000. && panel.bottom() <= 660.);
         }
-        assert!(PANEL.x >= 0. && PANEL.right() <= 1000. && PANEL.bottom() <= 660.);
     }
 }

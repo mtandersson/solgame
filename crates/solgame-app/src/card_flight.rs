@@ -19,10 +19,10 @@ pub const FLIP: f64 = 0.2;
 /// Both durations follow the player's animation speed (#498). They are only
 /// read while animations are enabled, which `begin` ties to a non-zero scale.
 fn duration() -> f64 {
-    DURATION * f64::from(crate::motion_speed::scale()).max(1e-3)
+    DURATION * f64::from(crate::motion_speed::stretch())
 }
 fn flip() -> f64 {
-    FLIP * f64::from(crate::motion_speed::scale()).max(1e-3)
+    FLIP * f64::from(crate::motion_speed::stretch())
 }
 type Key = (i32, i32);
 

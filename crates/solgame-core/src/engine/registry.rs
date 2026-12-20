@@ -27,7 +27,7 @@ use super::{
         SUN_VAULT, SWITCHBACK, THREE_KEYS, TIDAL_RING, TURNING_MILL, TWIN_FALLS,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
-    golf::{golf, GOLF_NON_WRAPPING},
+    golf::{golf, golf_rush, GOLF_NON_WRAPPING, GOLF_RUSH},
     klondike::{
         alaska, easthaven, klondike, russian, thoughtful, whitehead, yukon, ALASKA, EASTHAVEN,
         KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
@@ -130,7 +130,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 73] = [
+const DEFINITIONS: [Definition; 74] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -1938,6 +1938,30 @@ const DEFINITIONS: [Definition; 73] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: GOLF_RUSH,
+        factory: golf_rush,
+        metadata: Metadata {
+            name: "Golf Rush",
+            family: Family::Golf,
+            rules: RuleText {
+                summary: "Clear an open staircase by following consecutive ranks in either direction.",
+                layout: "Seven open columns grow from one card on the left to seven on the right. One card starts the target pile, and 23 remain in the stock.",
+                stock: "Draw one to the target whenever you want. There is no second pass.",
+                tip: "Look for a chain of neighbouring ranks before using up a stock card.",
+                objective: "Clear the seven columns. Any stock cards left over do not count against a win.",
+                moves: &[
+                    "Play one column's top card to the target if it is one rank higher or lower. Suits do not matter.",
+                    "Queen can follow King and King can follow Queen. Ace and King do not connect.",
+                    "No cards can be moved into a tableau column, even when it is empty.",
+                ],
+            },
+            difficulty: Difficulty::Easy,
+            tags: &["adjacent ranks", "open staircase", "no wrapping", "no redeal"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2094,6 +2118,7 @@ mod tests {
                 "rank-and-file",
                 "corner-suite",
                 "scorpion",
+                "golf-rush",
             ]
         );
         for entry in entries() {
@@ -2196,6 +2221,7 @@ mod tests {
             rank_and_file(),
             corner_suite(),
             scorpion(),
+            golf_rush(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

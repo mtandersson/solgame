@@ -8,6 +8,7 @@ use super::{
     australian_patience::{australian_patience, AUSTRALIAN_PATIENCE},
     canfield::{canfield, CANFIELD},
     clock::{clock, CLOCK},
+    corner_suite::{corner_suite, CORNER_SUITE},
     double_klondike::{double_klondike, DOUBLE_KLONDIKE},
     forty_thieves::{
         amber_lock, archipelago, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
@@ -128,7 +129,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 71] = [
+const DEFINITIONS: [Definition; 72] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -1888,6 +1889,30 @@ const DEFINITIONS: [Definition; 71] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: CORNER_SUITE,
+        factory: corner_suite,
+        metadata: Metadata {
+            name: "Corner Suite",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build nine columns from an entirely undealt deck.",
+                layout: "Nine columns and four foundations start empty. All 52 cards begin face down in the stock.",
+                stock: "Draw one to the waste each turn. The waste cannot be recycled.",
+                tip: "A gap gives the waste a new home, but you cannot move a tableau card into it.",
+                objective: "Build four foundations in suit from Ace through King.",
+                moves: &[
+                    "Play one top card at a time. On a column, play exactly one rank lower, in any suit or colour.",
+                    "Only the top waste card can occupy a vacant column.",
+                    "Start a foundation with an Ace and follow it with the next rank in the same suit.",
+                ],
+            },
+            difficulty: Difficulty::Easy,
+            tags: &["empty tableau", "single cards", "draw one", "no redeal"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2042,6 +2067,7 @@ mod tests {
                 "emperor",
                 "links",
                 "rank-and-file",
+                "corner-suite",
             ]
         );
         for entry in entries() {
@@ -2142,6 +2168,7 @@ mod tests {
             emperor(),
             links(),
             rank_and_file(),
+            corner_suite(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

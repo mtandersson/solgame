@@ -164,6 +164,11 @@ impl BoardLayout {
         ..Self::SPIDER
     };
 
+    pub const LINKS: Self = Self {
+        top_zones: &[Zone::Stock, Zone::Waste, Zone::Discard],
+        ..Self::KLONDIKE
+    };
+
     pub const STOCK_WITH_CELLS: Self = Self {
         top_zones: &[
             Zone::Stock,

@@ -378,6 +378,11 @@ impl GameSpec {
         }
     }
 
+    /// Whether this profile permits a manual stock action, even with no stock left.
+    pub fn has_manual_stock(&self) -> bool {
+        self.stock.is_some() || self.deal_row.is_some()
+    }
+
     /// Zones of a role, in spec order.
     pub fn zones_of(&self, role: ZoneRole) -> Vec<ZoneId> {
         self.zones

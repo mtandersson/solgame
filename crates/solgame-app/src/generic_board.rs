@@ -115,10 +115,12 @@ impl GenericBoard {
     pub fn layout_for_game(game: &RuleGame) -> BoardLayout {
         use solgame_core::engine::{
             australian_patience::AUSTRALIAN_PATIENCE, double_klondike::DOUBLE_KLONDIKE,
-            klondike::ALASKA, thirteens::THIRTEENS,
+            klondike::ALASKA, links::LINKS, thirteens::THIRTEENS,
         };
         if game.spec().id.as_str() == THIRTEENS {
             BoardLayout::THIRTEENS
+        } else if game.spec().id.as_str() == LINKS {
+            BoardLayout::LINKS
         } else if game.spec().id.as_str() == DOUBLE_KLONDIKE {
             BoardLayout::DOUBLE_KLONDIKE
         } else if matches!(game.spec().id.as_str(), ALASKA | AUSTRALIAN_PATIENCE) {
@@ -271,10 +273,11 @@ impl GenericBoard {
     /// Topmost card (or empty slot) under `point`, tableau columns first.
     pub fn hit(&self, game: &RuleGame, point: Vec2) -> Option<Hit> {
         let allows_input = |zone: ZoneId| {
-            game.spec()
-                .pair
-                .as_ref()
-                .is_none_or(|rule| rule.from.contains(&game.spec().zones[zone.index()].role))
+            let spec = game.spec();
+            let role = spec.zones[zone.index()].role;
+            spec.pair.as_ref().is_none_or(|rule| {
+                rule.from.contains(&role) || (role == ZoneRole::Stock && spec.has_manual_stock())
+            })
         };
         if let Some(free) = &self.free {
             // Cards first, then the outlines of visible empty piles; hidden

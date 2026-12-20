@@ -2013,10 +2013,14 @@ fn render_pyramid(
         // A pyramid card is its own pile; the waste frames its top card.
         Some((zone, rules.zone(zone).len().saturating_sub(1)))
     };
-    let focus = active.focus().and_then(|spot| match spot {
-        PyramidSpot::Stock => stock_zone.map(|zone| (zone, 0)),
-        PyramidSpot::Card(source) => frame(Some(source)),
-    });
+    // Only a pile that holds cards takes a frame; empty slots are not targets.
+    let focus = active
+        .focus()
+        .and_then(|spot| match spot {
+            PyramidSpot::Stock => stock_zone.map(|zone| (zone, 0)),
+            PyramidSpot::Card(source) => frame(Some(source)),
+        })
+        .filter(|&(zone, _)| !rules.zone(zone).is_empty());
     board_render::draw_cards(
         rules,
         &board,

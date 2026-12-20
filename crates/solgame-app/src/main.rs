@@ -1386,6 +1386,7 @@ fn native_redeal<T>(
         Action::New => new_deal(active),
         _ => return,
     }
+    card_flight::with(|f| f.reset());
     motion.begin(reduced_motion);
 }
 
@@ -1576,6 +1577,8 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
             deal_from: Rect::default(),
             deal_order: &|_, _| None,
             deal_total: 0,
+            // Glides follow a card by its face, so two-deck games cannot use them yet.
+            track: game.spec().decks == 1,
             empty: &|zone| {
                 b.shows_empty(game, zone).then(|| {
                     Some(match game.spec().zones[zone.index()].role {
@@ -1681,6 +1684,7 @@ fn render_golf(
                 )
             },
             deal_total: waste_rank + 1,
+            track: true,
             empty: &|zone| {
                 if Some(zone) == stock_zone {
                     Some(Some("Empty"))
@@ -4641,6 +4645,8 @@ async fn main() {
                             .wrapping_add(u64::from(action == Action::New));
                         **active = GenericTable::new(active.game.spec().id.as_str(), seed)
                             .expect("registered ten-column game");
+                        // A new deal is not a move: nothing glides from the old layout.
+                        card_flight::with(|f| f.reset());
                         confirm = None;
                         history_save_failed = false;
                     }
@@ -4683,7 +4689,12 @@ async fn main() {
                 history_save_failed = !save_win(&history, win, reduced_motion);
                 unrecorded_win |= history_save_failed;
             }
+            card_flight::with(|f| {
+                f.set_back(look.back);
+                f.begin(get_time(), !(reduced_motion || cascade.active()));
+            });
             render_generic(active, keys, confirm, look);
+            draw_flights(look.face);
             if history_save_failed {
                 checkpoint_message(
                     "You won! Could not save local history. Your deal is unchanged.",
@@ -4775,7 +4786,15 @@ async fn main() {
                 history_save_failed = !save_win(&history, win, reduced_motion);
                 unrecorded_win |= history_save_failed;
             }
+            card_flight::with(|f| {
+                f.set_back(look.back);
+                f.begin(
+                    get_time(),
+                    !(reduced_motion || cascade.active() || deal_motion.active()),
+                );
+            });
             render_golf(active, keys, confirm, look, deal_motion);
+            draw_flights(look.face);
             if history_save_failed && active.game().outcome() == solgame_core::golf::Outcome::Won {
                 checkpoint_message(
                     "You won! Could not save local history. Your deal is unchanged.",

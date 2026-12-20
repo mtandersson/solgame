@@ -4,8 +4,8 @@
 //! Chrome and labels outside the piles stay with the caller.
 
 use crate::{
-    art, card_back_themed, empty, face_band, face_themed, focus_frame, paint_dealt, rgb,
-    Appearance, DealMotion,
+    art, board_band, board_face, card_back_themed, card_flight, empty, face_band, face_themed,
+    focus_frame, paint_dealt, rgb, Appearance, DealMotion,
 };
 use macroquad::prelude::Rect;
 use solgame_app::generic_board::GenericBoard;
@@ -26,6 +26,9 @@ pub struct Paint<'a> {
     /// Position of a card in the opening deal; `None` for cards that never fly.
     pub deal_order: &'a dyn Fn(ZoneId, usize) -> Option<usize>,
     pub deal_total: usize,
+    /// Report cards to the shared glide queue, so moves glide and turns flip.
+    /// The caller brackets the frame with `card_flight` begin and `draw_flights`.
+    pub track: bool,
     /// The outline of an empty pile: `None` draws nothing, `Some(label)` an outline.
     pub empty: &'a dyn Fn(ZoneId) -> Option<Option<&'static str>>,
 }
@@ -69,16 +72,21 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                 }
             }
             let next_landed = ordinal.is_none_or(|o| paint.motion.landed(o + 1, total));
-            if !state.face_up {
-                card_back_themed(rect, paint.look.back);
-            } else if let Some(next) = rects.get(index + 1).filter(|_| fanned && next_landed) {
-                face_band(
-                    Rect::new(rect.x, rect.y, rect.w, next.y - rect.y),
-                    state.card,
-                    paint.look.face,
-                );
-            } else {
-                face_themed(rect, state.card, paint.look.face);
+            let band = rects
+                .get(index + 1)
+                .filter(|_| fanned && next_landed)
+                .map(|next| Rect::new(rect.x, rect.y, rect.w, next.y - rect.y));
+            match (state.face_up, band, paint.track) {
+                (false, _, track) => {
+                    if track {
+                        card_flight::with(|f| f.note_down(rect));
+                    }
+                    card_back_themed(rect, paint.look.back);
+                }
+                (true, Some(band), true) => board_band(band, state.card, paint.look.face),
+                (true, Some(band), false) => face_band(band, state.card, paint.look.face),
+                (true, None, true) => board_face(rect, state.card, paint.look.face),
+                (true, None, false) => face_themed(rect, state.card, paint.look.face),
             }
         }
         let frames = [

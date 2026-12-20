@@ -78,7 +78,9 @@ pub enum Tool {
     AutoStart,
     /// Menu only: private notes on the patience or the deal.
     Notes,
+    /// Keep the position of the deal on the board (#492).
     Mark,
+    /// Go back to the marked position and keep where the player was as the new mark.
     ReturnToMark,
 }
 

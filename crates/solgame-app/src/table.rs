@@ -479,6 +479,12 @@ impl Table {
     }
 
     /// The pointer supplies an exact source; never fall back to focus or selection.
+    pub fn quick_tableau_at(&mut self, spot: Spot) -> bool {
+        let Some(from) = spot.source(&self.game) else {
+            return false;
+        };
+        (0..Game::COLUMN_COUNT).any(|i| self.try_transfer(from, Destination::Tableau(i)))
+    }
     pub fn quick_move_at(&mut self, spot: Spot) -> bool {
         let Some(mv) = spot
             .source(&self.game)

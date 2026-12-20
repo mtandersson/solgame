@@ -304,6 +304,18 @@ impl FreeTable {
     }
 
     /// Use the explicit exposed card even when a different card is selected.
+    pub fn quick_tableau_at(&mut self, spot: Spot) -> bool {
+        let Some((count, from)) = self.count(spot).zip(pile(spot.0)) else {
+            return false;
+        };
+        (0..self.game.columns().len()).any(|i| {
+            self.try_move(Move {
+                from,
+                to: Pile::Column(i),
+                count,
+            })
+        })
+    }
     pub fn quick_move_at(&mut self, spot: Spot) -> bool {
         let mv = (self.count(spot) == Some(1))
             .then(|| pile(spot.0))

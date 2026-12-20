@@ -42,6 +42,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
         flower_garden::{FLOWER_GARDEN, WILDFLOWER},
         monte_carlo::MONTE_CARLO,
         nestor::NESTOR,
+        pyramid::GIZA,
         tripeaks::TRIPEAKS_NON_WRAPPING,
     };
     let spec = game.spec();
@@ -89,6 +90,17 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
                     ZoneRole::Reserve => (107. + x * 100., 104. + f32::from(row) * 114.),
                     ZoneRole::Foundation => (606. + x * 97., 347.),
                     _ => (24. + x * 97., 347.),
+                }
+            }),
+            (0., 22.),
+        ),
+        GIZA => (
+            place(&|_, role, (column, row)| {
+                let (x, y) = (f32::from(column), f32::from(row));
+                match role {
+                    ZoneRole::Pyramid => (33. + x * 38., 98. + (y - 1.) * 50.),
+                    ZoneRole::Tableau => (599. + x * 101., 116. + y * 225.),
+                    _ => (261., 522.),
                 }
             }),
             (0., 22.),

@@ -5666,8 +5666,7 @@ async fn main() {
                     let back = pressed(Left)
                         || pressed(Up)
                         || (pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift)));
-                    let n = appearance_panel::COUNT;
-                    appearance_focus = (appearance_focus + if back { n - 1 } else { 1 }) % n;
+                    appearance_focus = appearance_panel::tab_step(appearance_focus, back);
                 } else if let Some((group, i)) =
                     modal_pressed.then(appearance_panel::segment_at).flatten()
                 {

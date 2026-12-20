@@ -117,7 +117,6 @@ pub fn tarantula() -> Arc<GameSpec> {
 
 pub fn relaxed_spider() -> Arc<GameSpec> {
     let mut spec = variant(SpiderProfile::FourSuit, RELAXED_SPIDER, "Relaxed Spider");
-    spec.rules[0].max_run = MaxRun::Unlimited;
     spec.deal_row
         .as_mut()
         .expect("Spider stock rows")
@@ -136,7 +135,6 @@ pub fn will_o_the_wisp() -> Arc<GameSpec> {
         heights: vec![3; 7],
         face_up_tail: 1,
     };
-    spec.rules[0].max_run = MaxRun::Unlimited;
     finish_variant(spec)
 }
 

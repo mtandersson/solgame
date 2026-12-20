@@ -194,3 +194,117 @@ fn bear_river_checks_shared_rank_and_destination_capacity_then_replays() -> std:
     }
     panic!("expected a seeded Bear River opening move");
 }
+
+fn transfer_by_slot(table: &mut GenericTable, from: u16, to: u16) {
+    let board = GenericBoard::for_game(&table.game);
+    let at = |zone| {
+        let area = board
+            .card_rects(&table.game, zone)
+            .last()
+            .copied()
+            .unwrap_or_else(|| board.slot(zone).unwrap());
+        let hit = board.hit(&table.game, area.center()).unwrap();
+        assert_eq!(hit.zone, zone);
+        solgame_app::generic_table::Spot {
+            zone,
+            index: hit.index,
+        }
+    };
+    let (from, to) = (at(ZoneId(from)), at(ZoneId(to)));
+    let count = table.game.move_count();
+    table.transfer(from, to);
+    assert_eq!(table.game.move_count(), count + 1);
+}
+
+#[test]
+fn bear_river_only_refills_a_fan_that_started_short() -> std::io::Result<()> {
+    let mut table = GenericTable::new(BEAR_RIVER, 1)?;
+    // Empty fan 0 (three cards at opening) and fan 17 (two cards at opening).
+    for (from, to) in [
+        (0, 16),
+        (3, 15),
+        (0, 3),
+        (0, 21),
+        (11, 19),
+        (17, 20),
+        (17, 11),
+    ] {
+        transfer_by_slot(&mut table, from, to);
+    }
+    assert!(table.game.zone(ZoneId(0)).is_empty());
+    assert!(table.game.zone(ZoneId(17)).is_empty());
+    let card = *table.game.zone(ZoneId(1)).last().unwrap();
+    assert!(!table.game.can_apply(move_one(ZoneId(1), ZoneId(0))));
+    assert!(table.game.can_apply(move_one(ZoneId(1), ZoneId(17))));
+    transfer_by_slot(&mut table, 1, 17);
+    assert_eq!(table.game.zone(ZoneId(17)), &[card]);
+    assert!(table.game.undo());
+    assert!(table.game.zone(ZoneId(17)).is_empty());
+    assert!(table.game.redo());
+    assert_eq!(table.game.zone(ZoneId(17)), &[card]);
+    Ok(())
+}
+
+#[test]
+fn la_belle_lucie_redeal_retains_homes_and_replays_identically() -> std::io::Result<()> {
+    let mut table = GenericTable::new(LA_BELLE_LUCIE, 1)?;
+    assert!(!table.game.can_apply(Action::Redeal));
+    for (from, to) in [
+        (2, 18),
+        (5, 20),
+        (10, 19),
+        (12, 19),
+        (1, 16),
+        (4, 5),
+        (4, 9),
+        (6, 16),
+        (6, 21),
+        (0, 21),
+        (2, 6),
+        (2, 20),
+        (8, 5),
+        (3, 8),
+        (3, 19),
+        (3, 21),
+        (12, 9),
+        (13, 14),
+        (4, 13),
+        (15, 8),
+        (15, 10),
+        (15, 13),
+        (17, 8),
+    ] {
+        transfer_by_slot(&mut table, from, to);
+    }
+    assert_eq!(table.game.legal_actions(), vec![Action::Redeal]);
+    let homes = table.game.spec().zones_of(ZoneRole::Foundation);
+    let snapshot = |table: &GenericTable| {
+        table
+            .game
+            .view()
+            .zones
+            .iter()
+            .map(|z| z.cards.to_vec())
+            .collect::<Vec<_>>()
+    };
+    let before = snapshot(&table);
+    table.draw();
+    assert_eq!(table.game.redeals_used(), 1);
+    let after = snapshot(&table);
+    for home in homes {
+        assert_eq!(before[home.index()], after[home.index()]);
+    }
+    assert_ne!(before, after);
+    assert!(table.game.undo());
+    assert_eq!(table.game.redeals_used(), 0);
+    assert_eq!(snapshot(&table), before);
+    assert!(table.game.redo());
+    assert_eq!(table.game.redeals_used(), 1);
+    assert_eq!(snapshot(&table), after);
+    let history = History::new(std::env::temp_dir().join("solgame-belle-lucie-redeal-test"));
+    let save = table.save().unwrap().encode().unwrap();
+    let restored = GenericTable::from_save(SaveGame::decode(&save).unwrap(), &history)?;
+    assert_eq!(restored.game.redeals_used(), 1);
+    assert_eq!(snapshot(&restored), after);
+    Ok(())
+}

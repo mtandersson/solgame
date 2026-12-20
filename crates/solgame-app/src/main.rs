@@ -124,7 +124,7 @@ fn klondike_held(table: &Table, spot: Spot, press: Vec2) -> Option<held::Held> {
     match spot {
         Spot::Column(c, i)
             if if table.game.is_whitehead() {
-                table.game.is_movable_run(c, i)
+                table.game.can_pick_up_whitehead(c, i)
             } else {
                 table.game.column(c).get(i).is_some_and(|t| t.face_up)
             } =>
@@ -3874,6 +3874,106 @@ fn maria_buffered_stack_uses_native_input_and_replays() -> std::io::Result<()> {
 
 #[cfg(test)]
 #[test]
+fn whitehead_uses_native_drag_and_enter_for_one_verified_buffered_move() -> std::io::Result<()> {
+    use solgame_core::engine::save::SaveGame;
+    use solgame_core::{Destination, Move, Rank, Source};
+
+    let history = History::new(std::env::temp_dir().join("solgame-whitehead-buffered-history"));
+    let step = |from, to| EngineAction::Move { from, to, count: 1 };
+
+    for keyboard in [false, true] {
+        let mut table = Table::whitehead(38);
+        // From a genuine seeded deal, open the sole spare column by placing
+        // the 10 of spades on the jack of clubs.
+        table.drag_transfer(Spot::Column(0, 0), Spot::Column(3, 3));
+        assert_eq!(table.game.move_count(), 1);
+        assert!(table.game.column(0).is_empty());
+        let before = table.game.clone();
+        let columns = before.rules().spec().zones_of(ZoneRole::Tableau);
+        let source_column = before.column(3);
+        let index = source_column.len() - 2;
+        assert_eq!(source_column[index].card.rank, Rank::Jack);
+        assert_eq!(source_column[index].card.suit, Suit::Clubs);
+        assert_eq!(source_column[index + 1].card.rank, Rank::Ten);
+        assert_eq!(source_column[index + 1].card.suit, Suit::Spades);
+        assert_eq!(before.column(4).last().unwrap().card.rank, Rank::Queen);
+        assert_eq!(before.column(4).last().unwrap().card.suit, Suit::Clubs);
+        assert_eq!(
+            columns
+                .iter()
+                .filter(|&&id| before.rules().zone(id).is_empty())
+                .count(),
+            1
+        );
+
+        let from = Source::Tableau { column: 3, index };
+        let to = Destination::Tableau(4);
+        assert!(!before.can_apply(Move::Transfer { from, to }));
+        assert!(before.can_pick_up_whitehead(3, index));
+        let compound = EngineAction::CompoundMove {
+            from: columns[3],
+            to: columns[4],
+            count: 2,
+        };
+        assert!(!before.rules().legal_actions().contains(&compound));
+        assert!(!before.rules().can_apply(EngineAction::CompoundMove {
+            from: columns[3],
+            to: columns[0],
+            count: 2,
+        }));
+        let spot = Spot::Column(3, index);
+        assert!(!table.quick_at(spot, false, true));
+        assert_eq!(table.game, before);
+
+        let mut proof = before.rules().clone();
+        for action in [
+            step(columns[3], columns[0]),
+            step(columns[3], columns[4]),
+            step(columns[0], columns[4]),
+        ] {
+            proof.apply(action).unwrap();
+        }
+        let start = column_layout(&table.game, 3)[index].point() + vec2(5., 5.);
+        let end = column_layout(&table.game, 4).last().unwrap().center();
+        let source = hit(&table, start).unwrap();
+        let target = hit(&table, end).unwrap();
+        assert_eq!(source, spot);
+        if keyboard {
+            for at in [source, target] {
+                table.focus = at;
+                assert_eq!(
+                    play_keys(&mut table, |key| key == KeyCode::Enter, false),
+                    PlayKeyEffect::ShowFocus
+                );
+            }
+        } else {
+            let lifted = klondike_held(&table, source, start).unwrap();
+            assert_eq!(lifted.rects().len(), 2);
+            match release(Some((source, start)), end, Some(&lifted), |p| {
+                hit(&table, p)
+            }) {
+                Some(Gesture::Transfer(source, target)) => table.drag_transfer(source, target),
+                _ => panic!("a Whitehead stack should reach the native drag release"),
+            }
+        }
+        assert_eq!(table.game.rules().view(), proof.view());
+        assert_eq!(table.game.move_count(), 2);
+        let after = table.game.clone();
+        let save = SaveGame::decode(&table.save()?.encode().unwrap()).unwrap();
+        assert_eq!(save.deal, before.rules().deal_id());
+        assert_eq!(save.actions.last(), Some(&compound));
+        let mut resumed = Table::from_save(save, &history)?;
+        assert_eq!(resumed.game, after);
+        resumed.undo();
+        assert_eq!(resumed.game, before);
+        resumed.redo();
+        assert_eq!(resumed.game, after);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
 fn wildflower_compound_drag_and_enter_keep_the_shared_replay_exact() -> std::io::Result<()> {
     use solgame_core::engine::{flower_garden::WILDFLOWER, save::SaveGame};
     // First 30 ordinary actions of the independently tested seed-7 win.
@@ -7079,11 +7179,7 @@ async fn main() {
                 Some(Gesture::Transfer(source, target))
                     if source != Spot::Stock && target != Spot::Stock =>
                 {
-                    table.selected = None;
-                    table.activate(source);
-                    if table.selected == Some(source) {
-                        table.activate(target);
-                    }
+                    table.drag_transfer(source, target);
                 }
                 _ => {}
             }

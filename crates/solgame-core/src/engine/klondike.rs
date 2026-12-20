@@ -353,7 +353,9 @@ fn build(
     let to_tableau = |from| MoveRule {
         from,
         to: ZoneRole::Tableau,
-        max_run: if from == ZoneRole::Tableau {
+        max_run: if from == ZoneRole::Tableau && layout.is_whitehead() {
+            MaxRun::UnlimitedWithEmptyBuffers
+        } else if from == ZoneRole::Tableau {
             MaxRun::Unlimited
         } else {
             MaxRun::One

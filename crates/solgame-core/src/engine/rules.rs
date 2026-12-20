@@ -2166,7 +2166,7 @@ mod tests {
     }
 
     #[test]
-    fn relaxed_spider_does_not_transfer_mixed_runs_through_a_spare_column() {
+    fn relaxed_spider_requires_verified_buffering_for_mixed_runs() {
         use crate::engine::spider::relaxed_spider;
         use Rank::{Eight, Nine, Queen, Seven, Six};
         use Suit::{Clubs, Diamonds, Hearts, Spades};
@@ -2197,9 +2197,28 @@ mod tests {
             to: cols[2],
         };
         assert!(classic.can_apply(compound), "the control may use the spare");
+        let from = cols[0];
+        let to = cols[2];
+        let spare = cols[3];
         let before = relaxed.clone();
-        assert!(relaxed.apply(compound).is_err());
-        assert_eq!(relaxed, before);
+        assert!(!relaxed.can_apply(Action::Move { from, to, count: 2 }));
+        assert!(!relaxed.legal_actions().contains(&compound));
+        assert!(relaxed.can_apply(compound));
+        assert!(!relaxed.can_apply(Action::CompoundMove {
+            from,
+            count: 2,
+            to: spare,
+        }));
+
+        let mut primitive = before.clone();
+        for (from, to) in [(from, spare), (from, to), (spare, to)] {
+            primitive.apply(Action::Move { from, to, count: 1 }).unwrap();
+        }
+        relaxed.apply(compound).unwrap();
+        assert_eq!(relaxed.view(), primitive.view());
+        assert_eq!(relaxed.move_count(), 1);
+        assert!(relaxed.undo());
+        assert_eq!(relaxed.view(), before.view());
     }
 
     #[test]

@@ -12,6 +12,7 @@ enum ProofRoute {
     Removal,
     Target,
     Collection,
+    PileMerge,
     NoRoute,
 }
 
@@ -54,6 +55,8 @@ fn classify(spec: &GameSpec) -> ProofRoute {
         && spec.clock.is_none()
     {
         ProofRoute::Target
+    } else if assist::supports_pile_merge_finish(spec) {
+        ProofRoute::PileMerge
     } else {
         ProofRoute::NoRoute
     }
@@ -85,6 +88,7 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
                 ProofRoute::Removal => assist::removal_finish_plan(&table.game),
                 ProofRoute::Target => assist::target_finish_plan(&table.game),
                 ProofRoute::Collection => assist::collection_finish_plan(&table.game),
+                ProofRoute::PileMerge => assist::pile_merge_finish_plan(&table.game),
                 ProofRoute::NoRoute => None,
             }
             .and_then(|line| line.first().copied())
@@ -107,9 +111,10 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
         groups[&ProofRoute::Collection],
         ["simple-simon", "scorpion"]
     );
+    assert_eq!(groups[&ProofRoute::PileMerge], ["accordion"]);
     assert_eq!(
         groups[&ProofRoute::NoRoute],
-        ["accordion", "clock", "trusty-twelve", "gaps"]
+        ["clock", "trusty-twelve", "gaps"]
     );
     for (route, ids) in &groups {
         println!("{route:?} ({}): {}", ids.len(), ids.join(", "));

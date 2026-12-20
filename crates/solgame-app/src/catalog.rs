@@ -904,6 +904,26 @@ mod tests {
     }
 
     #[test]
+    fn golf_search_keeps_rush_and_classic_identities_separate() {
+        let mut picker = Catalog::new(Variant::Golf);
+        picker.query = "golf".into();
+        picker.rebuild();
+        let games: Vec<_> = picker.matches.iter().map(|&i| VARIANTS[i]).collect();
+        assert!(games.contains(&Variant::Golf));
+        let rush = games
+            .into_iter()
+            .find(|game| game.spec().id.as_str() == "golf-rush")
+            .unwrap();
+        assert_eq!(Variant::Golf.favorite_key(), "golf");
+        assert_eq!(Variant::Golf.spec().id.as_str(), "golf-non-wrapping");
+        assert_ne!(
+            rush.checkpoint_profile(),
+            Variant::Golf.checkpoint_profile()
+        );
+        assert_ne!(rush.history_variant(), Variant::Golf.history_variant());
+    }
+
+    #[test]
     fn catalog_scroll_hit_window_follows_selection_and_clamps_after_filtering() {
         let mut catalog = Catalog::new(Variant::DrawOne);
         let last = VARIANTS.len() - 1;
@@ -927,7 +947,7 @@ mod tests {
         catalog.step(false);
         assert_eq!(catalog.row_under_pointer(hit), Some((capacity() - 1, last)));
         let baker = VARIANTS.iter().position(|v| *v == Variant::Bakers).unwrap();
-        catalog.query = "Baker's".into();
+        catalog.query = "Baker's Game".into();
         catalog.rebuild();
         assert_eq!(catalog.matches, [baker]);
         assert_eq!(catalog.first_visible, 0);
@@ -1986,7 +2006,7 @@ mod tests {
         let mut picker = Catalog::new(Variant::FreeCell);
         picker.recent_only = false;
         picker.favorites_only = false;
-        picker.query = "Bakers".into();
+        picker.query = "Bakers Game".into();
         picker.rebuild();
         assert_eq!(picker.matches.len(), 1);
         assert!(picker.preview_input(true, false));

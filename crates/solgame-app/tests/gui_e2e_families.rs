@@ -221,13 +221,12 @@ fn spider() {
             .take(6)
         {
             if token == "D" {
-                // #536 tracks same-frame releases. Use a held press for this replay.
                 w.point(
                     BoardLayout::SPIDER
                         .slot(solgame_app::board::Zone::Stock)
                         .unwrap()
                         .center(),
-                    "mousedown 1 sleep 0.1 mouseup 1",
+                    "click 1",
                 );
                 g.apply(Action::DealRow).unwrap();
                 continue;

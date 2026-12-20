@@ -5903,6 +5903,7 @@ async fn main() {
                 spider_down = None;
             } else if left_pressed {
                 keys = false;
+                spider_down = None;
                 if let Some((action, _, _, _)) = BTNS.iter().find(|(a, _, x, w)| {
                     !matches!(a, Action::Auto | Action::Finish)
                         && button_rect(*x, *w).contains(mouse)
@@ -5930,16 +5931,19 @@ async fn main() {
                             spider_activate(spider, spider.focus, &mut deal_motion, reduced_motion)
                         }
                     }
-                } else if left_released {
-                    match release(spider_down.take(), mouse, prev_held.as_ref(), |p| {
-                        spider_hit(spider, p)
-                    }) {
-                        Some(Gesture::Activate(source)) => {
-                            spider_activate(spider, source, &mut deal_motion, reduced_motion)
-                        }
-                        Some(Gesture::Transfer(source, target)) => spider.transfer(source, target),
-                        None => {}
+                }
+            }
+            // A fast click can deliver both edges in one frame. Commands
+            // above discard the press, so only a board gesture can finish.
+            if left_released && confirm.is_none() {
+                match release(spider_down.take(), mouse, prev_held.as_ref(), |p| {
+                    spider_hit(spider, p)
+                }) {
+                    Some(Gesture::Activate(source)) => {
+                        spider_activate(spider, source, &mut deal_motion, reduced_motion)
                     }
+                    Some(Gesture::Transfer(source, target)) => spider.transfer(source, target),
+                    None => {}
                 }
             }
             if left_down && confirm.is_none() {

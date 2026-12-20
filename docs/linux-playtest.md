@@ -149,7 +149,7 @@ The fixtures cover short sequences, not entire wins.
 | Test | Window input |
 | --- | --- |
 | freecell | Seed 5, drag column four to one, click into a free cell and right-click to the foundation |
-| spider | Seed 1, first five transfers from the one-suit fixture and a stock click held for 100 ms while #536 remains open |
+| spider | Seed 1, first five transfers from the one-suit fixture and an immediate stock click |
 | pyramid | Seed 5, click stock and press D |
 | golf | Seed 0, click column six and press D |
 | forty_thieves | Seed 33, drag a legal tableau card and press D on the shared board |

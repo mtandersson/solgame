@@ -2,16 +2,15 @@
 //! over the shared rules engine. Rules, dealing and undo/redo come from the
 //! engine; this translates names and keeps read-only slices of the position.
 
+use crate::generic_table::GenericTable;
 use solgame_core::engine::{
-    golf::GOLF_NON_WRAPPING, registry, Action as Generic, Game as _, IllegalMove, RuleGame, ZoneId,
-    ZoneRole,
+    golf::GOLF_NON_WRAPPING, Action as Generic, Game as _, IllegalMove, RuleGame, ZoneId, ZoneRole,
 };
 use solgame_core::golf::{Action, MoveError, Outcome, Profile, View, COLUMNS};
 use solgame_core::Card;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GolfGame {
-    rules: RuleGame,
+    pub(crate) table: GenericTable,
     profile: Profile,
     stock: ZoneId,
     waste: ZoneId,
@@ -20,26 +19,47 @@ pub struct GolfGame {
     waste_top: Card,
 }
 
+impl std::fmt::Debug for GolfGame {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.rules().fmt(f)
+    }
+}
+impl PartialEq for GolfGame {
+    fn eq(&self, other: &Self) -> bool {
+        self.profile == other.profile && self.rules() == other.rules()
+    }
+}
+impl Eq for GolfGame {}
+
 impl GolfGame {
     pub const SHUFFLE_VERSION: u8 = 1;
 
     pub fn new(seed: u64, profile: Profile) -> Self {
-        let rules = registry::lookup_str(GOLF_NON_WRAPPING)
-            .expect("Golf is registered")
-            .start(seed)
-            .expect("Golf spec is valid");
-        let spec = rules.spec();
+        let table = GenericTable::new(GOLF_NON_WRAPPING, seed).expect("registered Golf");
+        Self::from_table(table, profile)
+    }
+
+    pub(crate) fn from_table(mut table: GenericTable, profile: Profile) -> Self {
+        let spec = table.game.spec();
+        let stock = spec.first_of(ZoneRole::Stock).expect("Golf stock");
+        let waste = spec.first_of(ZoneRole::Waste).expect("Golf waste");
+        let tableau = spec.zones_of(ZoneRole::Tableau);
+        table.set_focus_order(
+            std::iter::once(stock)
+                .chain(tableau.iter().copied())
+                .collect(),
+        );
         let mut game = Self {
-            stock: spec.first_of(ZoneRole::Stock).expect("Golf stock"),
-            waste: spec.first_of(ZoneRole::Waste).expect("Golf waste"),
-            tableau: spec.zones_of(ZoneRole::Tableau),
+            stock,
+            waste,
+            tableau,
             columns: Default::default(),
             waste_top: Card {
                 suit: solgame_core::Suit::Clubs,
                 rank: solgame_core::Rank::Ace,
             },
             profile,
-            rules,
+            table,
         };
         game.refresh();
         game
@@ -48,10 +68,11 @@ impl GolfGame {
     fn refresh(&mut self) {
         for (column, &zone) in self.columns.iter_mut().zip(&self.tableau) {
             column.clear();
-            column.extend(self.rules.zone(zone).iter().map(|c| c.card));
+            column.extend(self.table.game.zone(zone).iter().map(|c| c.card));
         }
         self.waste_top = self
-            .rules
+            .table
+            .game
             .zone(self.waste)
             .last()
             .expect("waste never empties")
@@ -59,32 +80,32 @@ impl GolfGame {
     }
 
     pub fn rules(&self) -> &RuleGame {
-        &self.rules
+        &self.table.game
     }
 
     pub fn seed(&self) -> u64 {
-        self.rules.seed()
+        self.table.game.seed()
     }
     pub const fn profile(&self) -> Profile {
         self.profile
     }
     pub fn move_count(&self) -> usize {
-        self.rules.move_count()
+        self.table.game.move_count()
     }
 
     pub fn view(&self) -> View<'_> {
         View {
             columns: &self.columns,
-            stock_count: self.rules.zone(self.stock).len(),
+            stock_count: self.table.game.zone(self.stock).len(),
             waste_top: self.waste_top,
-            waste_count: self.rules.zone(self.waste).len(),
+            waste_count: self.table.game.zone(self.waste).len(),
         }
     }
 
     pub fn outcome(&self) -> Outcome {
-        if self.rules.is_won() {
+        if self.table.game.is_won() {
             Outcome::Won
-        } else if self.rules.is_stuck() {
+        } else if self.table.game.is_stuck() {
             Outcome::Stuck
         } else {
             Outcome::InProgress
@@ -122,13 +143,13 @@ impl GolfGame {
         (0..COLUMNS)
             .map(|column| Action::Play { column })
             .chain(std::iter::once(Action::Draw))
-            .filter(|&a| self.generic(a).is_ok_and(|g| self.rules.can_apply(g)))
+            .filter(|&a| self.generic(a).is_ok_and(|g| self.table.game.can_apply(g)))
             .collect()
     }
 
     pub fn apply(&mut self, action: Action) -> Result<(), MoveError> {
         let generic = self.generic(action)?;
-        let events = self.rules.apply(generic).map_err(|e| match e {
+        self.table.execute(generic).map_err(|e| match e {
             IllegalMove::GameOver => MoveError::Won,
             IllegalMove::Empty if action == Action::Draw => MoveError::EmptyStock,
             IllegalMove::NoStock | IllegalMove::NoRedeals => MoveError::EmptyStock,
@@ -136,21 +157,26 @@ impl GolfGame {
             IllegalMove::UnknownZone => MoveError::InvalidColumn,
             _ => MoveError::NotAdjacent,
         })?;
-        crate::feedback::applied(&self.rules, &events);
+
+        self.table.change_pile(0);
         self.refresh();
         Ok(())
     }
 
     pub fn undo(&mut self) -> bool {
-        let done = self.rules.undo();
+        let before = self.move_count();
+        self.table.undo();
+        let done = self.move_count() != before;
         self.refresh();
         done
     }
     pub fn can_redo(&self) -> bool {
-        self.rules.can_redo()
+        self.table.game.can_redo()
     }
     pub fn redo(&mut self) -> bool {
-        let done = self.rules.redo();
+        let before = self.move_count();
+        self.table.redo();
+        let done = self.move_count() != before;
         self.refresh();
         done
     }

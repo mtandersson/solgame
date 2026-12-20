@@ -120,6 +120,7 @@ impl Variant {
             EASTHAVEN => Self::Easthaven,
             YUKON => Self::Yukon,
             RUSSIAN => Self::Russian,
+            solgame_core::engine::golf::GOLF_NON_WRAPPING => Self::GolfNonWrapping,
             FREECELL => Self::FreeCell,
             BAKERS => Self::Bakers,
             EIGHT_OFF => Self::EightOff,

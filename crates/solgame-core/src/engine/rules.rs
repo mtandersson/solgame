@@ -17,6 +17,9 @@ struct Snapshot {
     redeals_used: u8,
     /// The zone whose top card a clock-style game plays next.
     active: Option<ZoneId>,
+    /// Sizes of the stock draws still lying in the waste, bottom to top, for games
+    /// that draw more than one card. The top batch is the fan a player sees.
+    waste_batches: Vec<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,9 +54,69 @@ impl RuleGame {
                 zones,
                 redeals_used: 0,
                 active,
+                waste_batches: Vec::new(),
             },
             history: crate::History::new(),
         })
+    }
+
+    /// How many waste cards are shown fanned: the cards of the newest stock draw
+    /// that are still there (draw-three games), never an older draw's cards. One
+    /// for draw-one games, and at most the whole waste.
+    pub fn waste_fan(&self) -> usize {
+        let Some(waste) = self.spec.first_of(ZoneRole::Waste) else {
+            return 0;
+        };
+        let len = self.state.zones[waste.index()].len();
+        let draw = self.spec.stock.map_or(1, |p| usize::from(p.draw));
+        if draw <= 1 {
+            return len.min(1);
+        }
+        let batches = &self.state.waste_batches;
+        match batches.last() {
+            Some(&top) if batches.iter().map(|&b| usize::from(b)).sum::<usize>() == len => {
+                usize::from(top)
+            }
+            _ => len.min(draw),
+        }
+    }
+
+    /// Keep `waste_batches` equal to what the waste's history says: a draw adds a
+    /// batch, a played card shrinks the top one, a recycle empties them.
+    fn track_waste_batches(&mut self, before: &Snapshot) {
+        if self.spec.stock.is_none_or(|p| p.draw <= 1) {
+            return;
+        }
+        let Some(waste) = self.spec.first_of(ZoneRole::Waste) else {
+            return;
+        };
+        let (was, now) = (
+            before.zones[waste.index()].len(),
+            self.state.zones[waste.index()].len(),
+        );
+        let batches = &mut self.state.waste_batches;
+        if now > was {
+            // A draw, or anything else that put cards on the waste, is one batch.
+            batches.push((now - was) as u8);
+        } else if now < was {
+            let mut left = was - now;
+            while left > 0 {
+                match batches.last_mut() {
+                    Some(top) if usize::from(*top) > left => {
+                        *top -= left as u8;
+                        left = 0;
+                    }
+                    Some(top) => {
+                        left -= usize::from(*top);
+                        batches.pop();
+                    }
+                    None => break,
+                }
+            }
+            if now == 0 {
+                batches.clear();
+            }
+        }
     }
 
     pub fn spec(&self) -> &GameSpec {
@@ -1033,6 +1096,7 @@ impl Game for RuleGame {
         }
         self.settle(&mut events);
         self.refill(&mut events);
+        self.track_waste_batches(&before);
 
         self.history.push(before);
         if self.is_won() {
@@ -1601,5 +1665,103 @@ mod tests {
         }
         assert!(game.undo());
         assert_eq!(game, before);
+    }
+
+    /// Independent model of the waste: the sizes of stock draws still in it.
+    fn fan_model(batches: &mut Vec<usize>, action: Action, game_before: usize, game_after: usize) {
+        match action {
+            Action::Draw if game_after > game_before => batches.push(game_after - game_before),
+            Action::Draw => batches.clear(),
+            _ if game_after < game_before => {
+                let mut left = game_before - game_after;
+                while left > 0 {
+                    let top = batches.last_mut().expect("a played card has a batch");
+                    let taken = left.min(*top);
+                    *top -= taken;
+                    left -= taken;
+                    if *top == 0 {
+                        batches.pop();
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn draw_three_fan_is_the_newest_batch_across_play_undo_redo_and_recycle() {
+        use super::super::klondike::KLONDIKE_DRAW3;
+        let waste_len = |g: &RuleGame| g.zone(g.spec().first_of(ZoneRole::Waste).unwrap()).len();
+        let mut played_from_waste = 0;
+        let mut reached_older_batch = false;
+        for seed in 0..60 {
+            let mut game = crate::engine::registry::lookup_str(KLONDIKE_DRAW3)
+                .unwrap()
+                .start(seed)
+                .unwrap();
+            let mut model: Vec<usize> = Vec::new();
+            let mut applied = Vec::new();
+            let mut past: Vec<Vec<usize>> = Vec::new();
+            for step in 0..120 {
+                assert_eq!(
+                    game.waste_fan(),
+                    model.last().copied().unwrap_or(0),
+                    "seed {seed} step {step}"
+                );
+                let legal = game.legal_actions();
+                if legal.is_empty() {
+                    break;
+                }
+                // Prefer playing the waste top, so batches shrink and reveal older ones.
+                let from_waste = legal.iter().copied().find(|a| {
+                    matches!(a, Action::Move { from, .. }
+                        if game.spec().zones[from.index()].role == ZoneRole::Waste)
+                });
+                let action = if step % 11 == 7 && !past.is_empty() {
+                    // Undo restores the previous batches; redo brings the newer ones back.
+                    let current = model.clone();
+                    assert!(game.undo());
+                    let previous = past.pop().unwrap();
+                    assert_eq!(game.waste_fan(), previous.last().copied().unwrap_or(0));
+                    assert!(game.redo());
+                    model = current;
+                    past.push(previous);
+                    assert_eq!(game.waste_fan(), model.last().copied().unwrap_or(0));
+                    continue;
+                } else if step % 5 == 4 || from_waste.is_none() {
+                    legal
+                        .iter()
+                        .copied()
+                        .find(|a| *a == Action::Draw)
+                        .unwrap_or(legal[0])
+                } else {
+                    from_waste.unwrap()
+                };
+                let before = waste_len(&game);
+                past.push(model.clone());
+                game.apply(action).unwrap();
+                applied.push(action);
+                fan_model(&mut model, action, before, waste_len(&game));
+                if matches!(action, Action::Move { from, .. } if game.spec().zones[from.index()].role == ZoneRole::Waste)
+                {
+                    played_from_waste += 1;
+                    if model.len() >= 2 && game.waste_fan() == *model.last().unwrap() {
+                        reached_older_batch = true;
+                    }
+                }
+            }
+            // A saved game replays to the same fan.
+            let mut replayed = crate::engine::registry::lookup_str(KLONDIKE_DRAW3)
+                .unwrap()
+                .start(seed)
+                .unwrap();
+            for &a in &applied {
+                replayed.apply(a).unwrap();
+            }
+            assert_eq!(replayed.waste_fan(), game.waste_fan());
+            assert_eq!(replayed, game);
+        }
+        assert!(played_from_waste > 20, "the scenario must play waste cards");
+        assert!(reached_older_batch);
     }
 }

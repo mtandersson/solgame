@@ -773,6 +773,7 @@ static DEFINITIONS: &[Definition] = &[
                 moves: &[
                     "Build up in suit.",
                     "Move single cards. Any card can lead into a space.",
+                    "With no cards in the stock, an ordered suited group may move through enough spare spaces.",
                     "Stock fills gaps first. Park a column or waste card in a cell.",
                     "Build foundations by suit from King down to Ace.",
                 ],
@@ -948,6 +949,7 @@ static DEFINITIONS: &[Definition] = &[
                 moves: &[
                     "Build up or down in suit.",
                     "Move single cards. Any card can lead into a space.",
+                    "With no cards in the waste, an ordered suited group may move through enough spare spaces.",
                     "Waste fills gaps first. Park a column or waste card in a cell.",
                     "Build foundations by suit from Ace up to King.",
                 ],

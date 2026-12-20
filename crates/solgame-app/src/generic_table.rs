@@ -3,7 +3,9 @@
 //! engine; this holds focus, selection, pacing and the attempt/save timeline.
 //! Pile order for keyboard focus is the spec's zone order.
 
+use crate::desktop;
 use crate::history::{Attempt, AttemptId, Deal, History, Variant, Win};
+use solgame_core::engine::registry::Activation;
 use solgame_core::engine::{
     assist, registry,
     save::{SaveGame, MAX_ACTIONS},
@@ -32,6 +34,7 @@ pub struct GenericTable {
     variant: Variant,
     /// Zones that keyboard focus visits, in order.
     piles: Vec<ZoneId>,
+    activation: Activation,
 }
 
 fn other(io: &str) -> io::Error {
@@ -49,27 +52,14 @@ impl GenericTable {
         let variant = Variant::from_game_id(game.spec().id.as_str())
             .ok_or_else(|| other("Game has no history identity"))?;
         let spec = game.spec();
+        let profile = desktop::profile(spec);
         let piles: Vec<ZoneId> = spec
             .zones
             .iter()
             .enumerate()
             .filter(|(_, z)| {
-                if z.role == ZoneRole::Stock {
-                    spec.has_manual_stock()
-                } else if let Some(rule) = &spec.pair {
-                    rule.from.contains(&z.role)
-                        || (z.role == rule.to && rule.requires_discard_target())
-                } else {
-                    matches!(
-                        z.role,
-                        ZoneRole::Waste
-                            | ZoneRole::Foundation
-                            | ZoneRole::Cell
-                            | ZoneRole::Reserve
-                            | ZoneRole::Pyramid
-                            | ZoneRole::Tableau
-                    )
-                }
+                desktop::accepts(profile.focus, spec, z.role)
+                    && (z.role != ZoneRole::Discard || spec.pair.is_some())
             })
             .map(|(i, _)| ZoneId(i as u16))
             .collect();
@@ -92,6 +82,7 @@ impl GenericTable {
             message: "Ready to play.",
             variant,
             piles,
+            activation: desktop::activation(profile.activation, spec),
             game,
         };
         if !table.is_available(table.focus) {
@@ -245,11 +236,7 @@ impl GenericTable {
     }
 
     fn uses_pair_gestures(&self) -> bool {
-        self.game
-            .spec()
-            .pair
-            .as_ref()
-            .is_some_and(|rule| !rule.requires_discard_target())
+        self.activation == Activation::Pair
     }
 
     fn is_discard_target(&self, spot: Spot) -> bool {
@@ -265,7 +252,7 @@ impl GenericTable {
         if self.uses_pair_gestures() {
             return self.pair_card(spot).then_some((spot.zone, spot.index));
         }
-        if self.game.spec().clock.is_some() {
+        if self.activation == Activation::Forced {
             return None;
         }
         let (zone, count) = self.source(spot)?;
@@ -578,7 +565,7 @@ impl GenericTable {
         self.stop_finish();
         self.focus = spot;
         // A clock-style game has one forced move: any press plays it.
-        if self.game.spec().clock.is_some() {
+        if self.activation == Activation::Forced {
             self.selected = None;
             if let [action] = self.game.legal_actions()[..] {
                 if self.apply(action) {

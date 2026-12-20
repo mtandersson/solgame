@@ -1,5 +1,6 @@
 //! Local Solgame application services.
 pub mod board;
+mod desktop;
 pub mod feedback;
 pub mod freecell_game;
 pub mod freecell_session;

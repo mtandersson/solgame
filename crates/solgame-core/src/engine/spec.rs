@@ -119,6 +119,8 @@ pub enum RankStep {
     DescendingWrap,
     /// As `Ascending`, and an ace lies on a king.
     AscendingWrap,
+    /// The ranks are equal, regardless of suit.
+    Equal,
     /// The ranks are equal, or the suits are (Accordion's match).
     SameRankOrSuit,
     Any,
@@ -155,6 +157,7 @@ impl Link {
             RankStep::Adjacent => u.abs_diff(l) == 1,
             RankStep::DescendingWrap => u + 1 == l || (u == 13 && l == 1),
             RankStep::AscendingWrap => u == l + 1 || (u == 1 && l == 13),
+            RankStep::Equal => u == l,
             RankStep::SameRankOrSuit => u == l || upper.suit == lower.suit,
             RankStep::Any => true,
         };

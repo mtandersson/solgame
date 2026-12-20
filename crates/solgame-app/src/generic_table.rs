@@ -114,10 +114,13 @@ impl GenericTable {
         self.piles.iter().position(|&z| z == spot.zone).unwrap_or(0)
     }
 
-    /// The spot for pile `n`; tableau and waste piles focus their top card.
+    /// The spot for pile `n`; stacked sources focus their playable top card.
     pub fn at(&self, n: usize) -> Spot {
         let zone = self.piles[n % self.piles.len()];
-        let index = if matches!(self.role(zone), ZoneRole::Tableau | ZoneRole::Waste) {
+        let index = if matches!(
+            self.role(zone),
+            ZoneRole::Tableau | ZoneRole::Waste | ZoneRole::Reserve
+        ) {
             self.game.zone(zone).len().saturating_sub(1)
         } else {
             0
@@ -158,6 +161,7 @@ impl GenericTable {
             }
             ZoneRole::Tableau => len.checked_sub(spot.index).filter(|&c| c > 0)?,
             ZoneRole::Stock => return None,
+            ZoneRole::Reserve if len.checked_sub(1) != Some(spot.index) => return None,
             _ => 1,
         };
         self.game

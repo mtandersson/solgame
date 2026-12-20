@@ -6,6 +6,7 @@ use std::sync::{Arc, LazyLock};
 use super::{
     accordion::{accordion, ACCORDION},
     australian_patience::{australian_patience, AUSTRALIAN_PATIENCE},
+    batsford::{batsford, BATSFORD},
     canfield::{canfield, CANFIELD},
     clock::{clock, CLOCK},
     corner_suite::{corner_suite, CORNER_SUITE},
@@ -131,7 +132,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 75] = [
+const DEFINITIONS: [Definition; 76] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -1987,6 +1988,30 @@ const DEFINITIONS: [Definition; 75] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: BATSFORD,
+        factory: batsford,
+        metadata: Metadata {
+            name: "Batsford",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build with two decks and park extra Kings in a three-card reserve.",
+                layout: "Ten columns start with one to ten cards, only their tips exposed. There are eight empty foundations, a King's reserve, and 49 stock cards.",
+                stock: "Draw one to the waste each time. The stock cannot be recycled.",
+                tip: "The last King stored is the first one you can take out. Keep that in mind when choosing which King to park.",
+                objective: "Build eight foundations from Ace through King in suit.",
+                moves: &[
+                    "Build columns downward in alternating colours; a correctly packed exposed run can move together. Only a King can head an empty column.",
+                    "Store up to three single Kings from tableau or waste in the reserve. Only its top King is playable, to a column or foundation.",
+                    "Start a foundation with an Ace and follow it with the next rank in the same suit.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["two decks", "alternating colors", "king reserve", "no redeal"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2145,6 +2170,7 @@ mod tests {
                 "scorpion",
                 "golf-rush",
                 "fourteen-out",
+                "batsford",
             ]
         );
         for entry in entries() {
@@ -2249,6 +2275,7 @@ mod tests {
             scorpion(),
             golf_rush(),
             fourteen_out(),
+            batsford(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

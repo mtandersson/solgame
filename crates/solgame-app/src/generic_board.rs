@@ -114,9 +114,10 @@ impl GenericBoard {
     /// Resolve the shared layout for the desktop and headless geometry alike.
     pub fn layout_for_game(game: &RuleGame) -> BoardLayout {
         use solgame_core::engine::{
-            australian_patience::AUSTRALIAN_PATIENCE, corner_suite::CORNER_SUITE,
-            double_klondike::DOUBLE_KLONDIKE, fourteen_out::FOURTEEN_OUT, golf::GOLF_RUSH,
-            klondike::ALASKA, links::LINKS, scorpion::SCORPION, thirteens::THIRTEENS,
+            australian_patience::AUSTRALIAN_PATIENCE, batsford::BATSFORD,
+            corner_suite::CORNER_SUITE, double_klondike::DOUBLE_KLONDIKE,
+            fourteen_out::FOURTEEN_OUT, golf::GOLF_RUSH, klondike::ALASKA, links::LINKS,
+            scorpion::SCORPION, thirteens::THIRTEENS,
         };
         if game.spec().id.as_str() == THIRTEENS {
             BoardLayout::THIRTEENS
@@ -128,6 +129,8 @@ impl GenericBoard {
             BoardLayout::GOLF_RUSH
         } else if game.spec().id.as_str() == SCORPION {
             BoardLayout::SCORPION
+        } else if game.spec().id.as_str() == BATSFORD {
+            BoardLayout::BATSFORD
         } else if game.spec().id.as_str() == CORNER_SUITE {
             BoardLayout::CORNER_SUITE
         } else if game.spec().id.as_str() == DOUBLE_KLONDIKE {
@@ -192,6 +195,7 @@ impl GenericBoard {
                     ZoneRole::Stock => Some(Zone::Stock),
                     ZoneRole::Waste => Some(Zone::Waste),
                     ZoneRole::Discard => Some(Zone::Discard),
+                    ZoneRole::Reserve => Some(Zone::Reserve),
                     ZoneRole::Foundation => z.fixed_suit.map(Zone::Foundation).or_else(|| {
                         foundations
                             .iter()

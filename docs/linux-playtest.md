@@ -107,3 +107,69 @@ the game. Try one transfer or selection with the mouse and with Tab/Enter.
 Record the commit, distro, desktop session and scale, what passed, what was
 not exercised, and the variant, seed and steps for any issue. Leave the disposable
 directory in place if its contents are needed to reproduce a fault.
+
+## Right-click destinations
+
+Open Options with A. The dash on the foundation control preserves the original
+Klondike and FreeCell shortcut. Click once to enable it on shared tables too,
+again to disable it everywhere, and again to restore the original setting.
+Tableau moves are independently opt-in. Q still uses keyboard focus or selection.
+
+Run `solgame --seed 36` and right-click the exposed heart ace in column six.
+With default settings or both destinations enabled, it goes to the foundation.
+Undo, enable only the tableau option, and repeat. The ace goes to column two
+on the spade two. This priority preserves the existing foundation shortcut.
+For a run, click its first exposed band. The first legal tableau column wins.
+With both options off, the board and undo history should stay unchanged.
+
+## Double-click destinations
+
+Repeat the seed 36 test with two left clicks and the separate Double-click
+settings. The dash again means foundation moves in Klondike and FreeCell only.
+Tableau moves start off. With both enabled the foundation wins, then the first
+legal column if the card cannot go home. Click the same exposed card twice
+within 350 ms. Moving to a neighboring card or starting a drag must never
+launch a shortcut. Ordinary single clicks still select cards and operate stock.
+
+## Compare real windows with headless replays
+
+On Linux, run this from the checkout root. The development shell includes
+Xvfb and xdotool. No desktop session or existing save is needed.
+
+```sh
+nix develop -c cargo test --locked -p solgame-app --test gui_e2e_families -- --ignored --test-threads=1
+```
+
+To run one case, add its test name before the final `--`. Each test starts
+a private display and the built game, loads a seeded checkpoint with F12,
+sends keyboard or mouse input and saves with F11. The comparison checks the
+deal, move count, outcome and every zone including hidden cards and facing.
+The fixtures cover short sequences, not entire wins.
+
+| Test | Window input |
+| --- | --- |
+| freecell | Seed 5, drag column four to one, click into a free cell and right-click to the foundation |
+| spider | Seed 1, first five transfers from the one-suit fixture and an immediate stock click |
+| pyramid | Seed 5, click stock and press D |
+| golf | Seed 0, click column six and press D |
+| forty_thieves | Seed 33, drag a legal tableau card and press D on the shared board |
+| klondike_double_click | Seed 36, double-click the heart ace |
+
+A failure prints the game, seed and temporary profile path. Compare the saved
+actions with the expected replay and file a separate issue for any divergence.
+
+## Rules and shortcuts in Help
+
+The `whitehead_help_preserves_deal` window test draws a card, opens Help,
+clicks over the stock, scrolls and switches tabs. It closes the dialog with
+Escape and F1 in separate visits. The final draw and save must match exactly
+two draws in the headless game.
+
+| Whitehead | Before | After |
+| --- | --- | --- |
+| 800 × 570 | [Original](help/whitehead-800-before.png) | [Diagram above Layout](help/whitehead-800-after.png) |
+| 1280 × 850 | [Original](help/whitehead-1280-before.png) | [Diagram beside Layout](help/whitehead-1280-after.png) |
+
+Compare [FreeCell with cells](help/freecell-800-after.png) and
+[Pyramid at 2000 × 1370](help/pyramid-2000-after.png). Press End on the Rules
+tab to read the board guide in text. Home returns to the objective.

@@ -10,7 +10,7 @@ pub const BUTTON: Rect = crate::chrome::Tool::Look.rect();
 pub const CLOSE: Rect = Rect::new(712., 608., 104., 33.);
 pub const CANCEL: Rect = Rect::new(592., 608., 104., 33.);
 pub const RESTORE: Rect = Rect::new(183., 608., 172., 33.);
-pub const COUNT: usize = 16;
+pub const COUNT: usize = 20;
 pub const SCORING: usize = 15;
 pub const SCORE_MODES: [ScoringMode; 3] =
     [ScoringMode::None, ScoringMode::Standard, ScoringMode::Vegas];
@@ -52,11 +52,25 @@ pub fn segment_at(mouse: Vec2) -> Option<(usize, usize)> {
     None
 }
 
-/// Reduced motion, abandonment confirmation and elapsed time.
-const ROWS: usize = 6;
+const ROWS: usize = 10;
+const fn row_focus(i: usize) -> usize {
+    if i < 6 {
+        i + 3
+    } else {
+        i + 10
+    }
+}
 
 pub const fn row_rect(index: usize) -> Rect {
-    Rect::new(183., 421. + 30. * index as f32, 377., 26.)
+    if index >= 6 {
+        return Rect::new(
+            183. + 192. * (index % 2) as f32,
+            558. + 24. * ((index - 6) / 2) as f32,
+            185.,
+            20.,
+        );
+    }
+    Rect::new(183., 414. + 24. * index as f32, 377., 20.)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -99,7 +113,7 @@ pub fn choice_at(mouse: Vec2) -> Option<usize> {
         .or_else(|| {
             (0..ROWS)
                 .find(|&i| row_rect(i).contains(mouse))
-                .map(|i| i + 3)
+                .map(row_focus)
         })
 }
 
@@ -190,10 +204,22 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2) {
         ("Show the no-moves notice", look.show_stuck, ""),
         ("Move safe cards to foundations", look.auto_move, ""),
         ("Highlight legal drop targets", look.drop_hints, ""),
+        (
+            "Right-click home",
+            look.right_foundation.unwrap_or(false),
+            "",
+        ),
+        ("Right-click tableau", look.right_tableau, ""),
+        (
+            "Double-click home",
+            look.double_foundation.unwrap_or(false),
+            "",
+        ),
+        ("Double-click tableau", look.double_tableau, ""),
     ];
     for (i, (label, on, key)) in rows.into_iter().enumerate() {
         let r = row_rect(i);
-        if focus == i + 3 {
+        if focus == row_focus(i) {
             plate(
                 Rect::new(r.x - 2., r.y - 2., r.w + 4., r.h + 4.),
                 6.,
@@ -214,9 +240,21 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2) {
                 palette().surface
             }),
         );
-        let boxr = Rect::new(r.x + 8., r.y + 6., 16., 16.);
+        let boxr = Rect::new(r.x + 8., r.y + 2., 16., 16.);
         plate(boxr, 2., rgb(if on { palette().button } else { 0x8a96a5 }));
-        if !on {
+        if (i == 6 && look.right_foundation.is_none())
+            || (i == 8 && look.double_foundation.is_none())
+        {
+            plate(boxr, 2., rgb(palette().button));
+            draw_line(
+                boxr.x + 3.,
+                boxr.y + 8.,
+                boxr.x + 13.,
+                boxr.y + 8.,
+                2.,
+                WHITE,
+            );
+        } else if !on {
             plate(
                 Rect::new(boxr.x + 1., boxr.y + 1., 14., 14.),
                 1.,
@@ -240,9 +278,15 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2) {
                 WHITE,
             );
         }
-        words(label, r.x + 34., r.y + 20., 17., rgb(palette().ink));
+        words(
+            label,
+            r.x + 30.,
+            r.y + 16.,
+            if i >= 6 { 14. } else { 16. },
+            rgb(palette().ink),
+        );
         if !key.is_empty() {
-            words(key, r.x + r.w - 22., r.y + 20., 15., rgb(palette().muted));
+            words(key, r.x + r.w - 22., r.y + 16., 15., rgb(palette().muted));
         }
     }
     for (group, title, labels, selected) in [
@@ -306,6 +350,13 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2) {
             );
         }
     }
+    centered(
+        "Dash = Klondike and FreeCell",
+        474.,
+        629.,
+        14.,
+        rgb(palette().muted),
+    );
     for (i, (r, label)) in [
         (RESTORE, "Restore defaults"),
         (CANCEL, "Cancel"),
@@ -405,7 +456,7 @@ mod tests {
         for i in 0..ROWS {
             let row = row_rect(i);
             assert!(!row.overlaps(&CLOSE));
-            assert_eq!(choice_at(vec2(row.x + 2., row.y + 2.)), Some(i + 3));
+            assert_eq!(choice_at(vec2(row.x + 2., row.y + 2.)), Some(row_focus(i)));
             for j in 0..i {
                 assert!(!row.overlaps(&row_rect(j)));
             }

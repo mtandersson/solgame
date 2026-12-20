@@ -129,3 +129,77 @@ mod tests {
         );
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BoardCard {
+    Klondike(Spot),
+    FreeCell(FreeSpot),
+    Shared(crate::GenericSpot),
+}
+
+/// A second press is provisional until it ends as a click on the same
+/// exposed band. Never launch a transfer while the user may still drag.
+#[derive(Default)]
+pub struct Clicks {
+    previous: Option<(BoardCard, f64, Vec2)>,
+    press: Option<(f64, Vec2)>,
+}
+
+impl Clicks {
+    pub fn update(&mut self, now: f64, point: Vec2, pressed: bool, blocked: bool) {
+        if blocked
+            || self
+                .press
+                .is_some_and(|(_, origin)| origin.distance(point) > DRAG_DISTANCE)
+        {
+            *self = Self::default();
+        } else if pressed {
+            if self.press.is_some() {
+                self.previous = None;
+            }
+            self.press = Some((now, point));
+        }
+    }
+
+    pub fn finish(&mut self, card: BoardCard, exact_hit: bool, selected: bool) -> bool {
+        let previous = self.previous.take();
+        let Some((at, point)) = self.press.take().filter(|_| exact_hit) else {
+            return false;
+        };
+        if selected
+            && previous.is_some_and(|(first, time, pos)| {
+                first == card && at - time < 0.35 && pos.distance(point) < 8.
+            })
+        {
+            return true;
+        }
+        self.previous = Some((card, at, point));
+        false
+    }
+}
+
+#[test]
+fn double_click_requires_two_completed_clicks_on_the_same_card() {
+    use BoardCard::Klondike;
+    let card = Klondike(Spot::Column(0, 3));
+    let neighbor = Klondike(Spot::Column(0, 4));
+    let p = vec2(50., 50.);
+    for (target, delay, blocked, drag, selected, exact, expected) in [
+        (card, 0.2, false, false, true, true, true),
+        (neighbor, 0.2, false, false, true, true, false),
+        (card, 0.4, false, false, true, true, false),
+        (card, 0.2, true, false, true, true, false),
+        (card, 0.2, false, true, true, true, false),
+        (card, 0.2, false, false, false, true, false),
+        (card, 0.2, false, false, true, false, false),
+    ] {
+        let mut clicks = Clicks::default();
+        clicks.update(0., p, true, false);
+        assert!(!clicks.finish(card, true, false));
+        clicks.update(delay, p + Vec2::Y, true, blocked);
+        if drag {
+            clicks.update(delay, p + Vec2::X * 12., false, false);
+        }
+        assert_eq!(clicks.finish(target, exact, selected), expected);
+    }
+}

@@ -532,8 +532,8 @@ impl GameSpec {
                 return err("duplicate zone name");
             }
         }
-        if self.gap_redeals().is_some() {
-            if self.decks != 1
+        if self.gap_redeals().is_some()
+            && (self.decks != 1
                 || self.run_suits.is_some()
                 || self.zones.len() != 54
                 || self.zones[..52].iter().enumerate().any(|(i, zone)| {
@@ -557,10 +557,11 @@ impl GameSpec {
                 || self.collect.is_some()
                 || self.refill.is_some()
                 || self.clock.is_some()
-                || self.reach.is_some()
-            {
-                return err("suited gap rows need a standard open grid and separate redeal and discard slots");
-            }
+                || self.reach.is_some())
+        {
+            return err(
+                "suited gap rows need a standard open grid and separate redeal and discard slots",
+            );
         }
         if let Some(policy) = self.stock {
             if policy.draw == 0 {

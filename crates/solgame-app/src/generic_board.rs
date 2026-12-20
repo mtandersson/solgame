@@ -115,9 +115,11 @@ impl GenericBoard {
     pub fn layout_for_game(game: &RuleGame) -> BoardLayout {
         use solgame_core::engine::{
             australian_patience::AUSTRALIAN_PATIENCE, double_klondike::DOUBLE_KLONDIKE,
-            klondike::ALASKA,
+            klondike::ALASKA, thirteens::THIRTEENS,
         };
-        if game.spec().id.as_str() == DOUBLE_KLONDIKE {
+        if game.spec().id.as_str() == THIRTEENS {
+            BoardLayout::THIRTEENS
+        } else if game.spec().id.as_str() == DOUBLE_KLONDIKE {
             BoardLayout::DOUBLE_KLONDIKE
         } else if matches!(game.spec().id.as_str(), ALASKA | AUSTRALIAN_PATIENCE) {
             BoardLayout::KLONDIKE
@@ -178,6 +180,7 @@ impl GenericBoard {
                 match z.role {
                     ZoneRole::Stock => Some(Zone::Stock),
                     ZoneRole::Waste => Some(Zone::Waste),
+                    ZoneRole::Discard => Some(Zone::Discard),
                     ZoneRole::Foundation => z.fixed_suit.map(Zone::Foundation).or_else(|| {
                         foundations
                             .iter()
@@ -267,10 +270,16 @@ impl GenericBoard {
 
     /// Topmost card (or empty slot) under `point`, tableau columns first.
     pub fn hit(&self, game: &RuleGame, point: Vec2) -> Option<Hit> {
+        let allows_input = |zone: ZoneId| {
+            game.spec()
+                .pair
+                .as_ref()
+                .is_none_or(|rule| rule.from.contains(&game.spec().zones[zone.index()].role))
+        };
         if let Some(free) = &self.free {
             // Cards first, then the outlines of visible empty piles; hidden
             // empty piles must never cover a card that overlaps their slot.
-            for &zone in free.order.iter().rev() {
+            for &zone in free.order.iter().rev().filter(|&&zone| allows_input(zone)) {
                 let rects = self.card_rects(game, zone);
                 if let Some(index) = rects.iter().rposition(|r| r.contains(point)) {
                     return Some(Hit { zone, index });
@@ -282,7 +291,8 @@ impl GenericBoard {
                 .rev()
                 .copied()
                 .find(|&zone| {
-                    game.zone(zone).is_empty()
+                    allows_input(zone)
+                        && game.zone(zone).is_empty()
                         && self.shows_empty(game, zone)
                         && free.slots[zone.index()].contains(point)
                 })
@@ -293,14 +303,14 @@ impl GenericBoard {
             ids: &self.tableau,
         };
         if let Some((column, index)) = self.layout.hit_tableau(&columns, point) {
-            return Some(Hit {
-                zone: self.tableau[column],
-                index,
-            });
+            let zone = self.tableau[column];
+            if allows_input(zone) {
+                return Some(Hit { zone, index });
+            }
         }
         let zone = (0..self.zones.len())
             .map(|i| ZoneId(i as u16))
-            .find(|&z| self.slot(z).is_some_and(|r| r.contains(point)))?;
+            .find(|&z| allows_input(z) && self.slot(z).is_some_and(|r| r.contains(point)))?;
         Some(Hit {
             zone,
             index: game.zone(zone).len().saturating_sub(1),

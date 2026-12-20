@@ -7,6 +7,7 @@ use solgame_core::Suit;
 pub enum Zone {
     Stock,
     Waste,
+    Discard,
     Cell(usize),
     Foundation(Suit),
     FoundationPile(usize),
@@ -156,6 +157,11 @@ impl BoardLayout {
         top_zones: &[Zone::Stock],
         top_strip: None,
         compact_hidden_first: false,
+    };
+
+    pub const THIRTEENS: Self = Self {
+        top_zones: &[Zone::Stock, Zone::Discard],
+        ..Self::SPIDER
     };
 
     pub const STOCK_WITH_CELLS: Self = Self {

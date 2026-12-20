@@ -24,6 +24,7 @@ pub mod simple_simon;
 mod spec;
 pub mod spider;
 pub mod streets_and_alleys;
+pub mod thirteens;
 pub mod tripeaks;
 
 pub use model::*;

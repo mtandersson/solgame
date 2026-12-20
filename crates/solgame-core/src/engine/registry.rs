@@ -37,6 +37,7 @@ use super::{
         SPIDER_4SUIT,
     },
     streets_and_alleys::{streets_and_alleys, STREETS_AND_ALLEYS},
+    thirteens::{thirteens, THIRTEENS},
     tripeaks::{tripeaks, TRIPEAKS_NON_WRAPPING},
     GameId, GameSpec, Redeals, RuleGame, ScoreScheme, SpecError,
 };
@@ -125,7 +126,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 67] = [
+const DEFINITIONS: [Definition; 68] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -1789,6 +1790,30 @@ const DEFINITIONS: [Definition; 67] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: THIRTEENS,
+        factory: thirteens,
+        metadata: Metadata {
+            name: "Thirteens",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Make 13 with two cards, or remove a King by itself.",
+                layout: "Ten slots start with a single open card each. The other 42 cards wait face down in the reserve.",
+                stock: "The reserve replaces removed cards immediately; it is not drawn from by hand.",
+                tip: "Ace counts as 1, Jack as 11 and Queen as 12. Suits do not affect a match.",
+                objective: "Discard the entire deck.",
+                moves: &[
+                    "Select two cards that add up to 13, or drag one onto the other.",
+                    "Click or activate a King to discard it on its own.",
+                    "Once the reserve is empty, vacated slots stay empty.",
+                ],
+            },
+            difficulty: Difficulty::Easy,
+            tags: &["pairs", "sum 13", "automatic refill"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -1939,6 +1964,7 @@ mod tests {
                 "australian-patience",
                 "alaska",
                 "double-klondike",
+                "thirteens",
             ]
         );
         for entry in entries() {
@@ -2035,6 +2061,7 @@ mod tests {
             australian_patience(),
             alaska(),
             double_klondike(),
+            thirteens(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

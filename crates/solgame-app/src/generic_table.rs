@@ -54,16 +54,20 @@ impl GenericTable {
             .iter()
             .enumerate()
             .filter(|(_, z)| {
-                matches!(
-                    z.role,
-                    ZoneRole::Stock
-                        | ZoneRole::Waste
-                        | ZoneRole::Foundation
-                        | ZoneRole::Cell
-                        | ZoneRole::Reserve
-                        | ZoneRole::Pyramid
-                        | ZoneRole::Tableau
-                )
+                if let Some(rule) = &spec.pair {
+                    rule.from.contains(&z.role)
+                } else {
+                    matches!(
+                        z.role,
+                        ZoneRole::Stock
+                            | ZoneRole::Waste
+                            | ZoneRole::Foundation
+                            | ZoneRole::Cell
+                            | ZoneRole::Reserve
+                            | ZoneRole::Pyramid
+                            | ZoneRole::Tableau
+                    )
+                }
             })
             .map(|(i, _)| ZoneId(i as u16))
             .collect();
@@ -160,8 +164,72 @@ impl GenericTable {
             .then_some((spot.zone, count))
     }
 
+    /// Accept only the top exposed card of a zone participating in this pair rule.
+    fn pair_card(&self, spot: Spot) -> bool {
+        let Some(rule) = self.game.spec().pair.as_ref() else {
+            return false;
+        };
+        let Some(zone) = self.game.spec().zones.get(spot.zone.index()) else {
+            return false;
+        };
+        let cards = self.game.zone(spot.zone);
+        rule.from.contains(&zone.role)
+            && zone
+                .blocked_by
+                .iter()
+                .all(|&cover| self.game.zone(cover).is_empty())
+            && cards.len().checked_sub(1) == Some(spot.index)
+            && cards.last().is_some_and(|card| card.face_up)
+    }
+
+    fn play_pair(&mut self, from: Spot, to: Spot) -> bool {
+        if Self::same_pile(from, to) || !self.pair_card(from) || !self.pair_card(to) {
+            return false;
+        }
+        // Match engine enumeration: reversing the input gesture doesn't
+        // change discard order or the action written into the replay.
+        let (a, b) = if from.zone.index() < to.zone.index() {
+            (from.zone, to.zone)
+        } else {
+            (to.zone, from.zone)
+        };
+        if !self.apply(Action::Pair(a, b)) {
+            return false;
+        }
+        self.selected = None;
+        self.focus = self.at(self.ordinal(to));
+        self.message = "Pair removed.";
+        true
+    }
+
+    fn activate_pair(&mut self, spot: Spot) {
+        if !self.pair_card(spot) {
+            return;
+        }
+        self.stop_finish();
+        self.focus = spot;
+        if self.apply(Action::Remove(spot.zone)) {
+            self.selected = None;
+            self.focus = self.at(self.ordinal(spot));
+            self.message = "Single card removed.";
+        } else if let Some(first) = self.selected {
+            if Self::same_pile(first, spot) {
+                self.cancel();
+            } else if !self.play_pair(first, spot) {
+                crate::feedback::rejected();
+                self.message = "Those cards do not make a pair. Choose another card or press Esc.";
+            }
+        } else {
+            self.selected = Some(spot);
+            self.message = "Choose a matching card.";
+        }
+    }
+
     /// The zone and first card index a drag from `spot` would carry, if any.
     pub fn lift(&self, spot: Spot) -> Option<(ZoneId, usize)> {
+        if self.game.spec().pair.is_some() {
+            return self.pair_card(spot).then_some((spot.zone, spot.index));
+        }
         if self.game.spec().clock.is_some() {
             return None;
         }
@@ -172,6 +240,15 @@ impl GenericTable {
     /// A drag from one pile dropped on another: pick up `from` and play it on
     /// `to`, exactly as two clicks would.
     pub fn transfer(&mut self, from: Spot, to: Spot) {
+        if self.game.spec().pair.is_some() {
+            self.selected = None;
+            self.stop_finish();
+            if !self.play_pair(from, to) {
+                crate::feedback::rejected();
+                self.message = "Those cards do not make a pair.";
+            }
+            return;
+        }
         // Only cards that can be lifted travel; the stock is never a target.
         if self.lift(from).is_none() || self.role(to.zone) == ZoneRole::Stock {
             crate::feedback::rejected();
@@ -376,7 +453,10 @@ impl GenericTable {
     }
 
     pub fn draw(&mut self) {
-        if !self.has_stock() {
+        let spec = self.game.spec();
+        let automatic_reserve =
+            spec.pair.is_some() && spec.stock.is_none() && spec.deal_row.is_none();
+        if !self.has_stock() || automatic_reserve {
             return;
         }
         let action = self.stock_action().unwrap_or(Action::Draw);
@@ -421,6 +501,10 @@ impl GenericTable {
     }
 
     pub fn activate(&mut self, spot: Spot) {
+        if self.game.spec().pair.is_some() {
+            self.activate_pair(spot);
+            return;
+        }
         if !self.is_available(spot) {
             return;
         }

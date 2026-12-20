@@ -1,4 +1,4 @@
-//! Traditional Streets and Alleys on the shared rules engine.
+//! Open castle-family games on the shared rules engine.
 
 use std::sync::Arc;
 
@@ -7,8 +7,36 @@ use crate::Rank;
 
 pub const STREETS_AND_ALLEYS: &str = "streets-and-alleys";
 
+pub const FORTRESS: &str = "fortress";
+
 pub fn streets_and_alleys() -> Arc<GameSpec> {
-    let mut zones = (0..8)
+    open_castle(
+        STREETS_AND_ALLEYS,
+        "Streets and Alleys",
+        &[7, 7, 7, 7, 6, 6, 6, 6],
+        RankStep::Descending,
+        SuitRule::Any,
+    )
+}
+
+pub fn fortress() -> Arc<GameSpec> {
+    open_castle(
+        FORTRESS,
+        "Fortress",
+        &[6, 6, 5, 5, 5, 5, 5, 5, 5, 5],
+        RankStep::Adjacent,
+        SuitRule::Same,
+    )
+}
+
+fn open_castle(
+    id: &str,
+    title: &str,
+    heights: &[u8],
+    rank: RankStep,
+    suit: SuitRule,
+) -> Arc<GameSpec> {
+    let mut zones = (0..heights.len() as u8)
         .map(|column| {
             ZoneSpec::new(
                 format!("tableau{}", column + 1),
@@ -33,8 +61,8 @@ pub fn streets_and_alleys() -> Arc<GameSpec> {
         suit: SuitRule::Any,
     };
     let spec = GameSpec {
-        id: GameId::new(STREETS_AND_ALLEYS),
-        title: "Streets and Alleys".into(),
+        id: GameId::new(id),
+        title: title.into(),
         rules_revision: 1,
         shuffle_revision: 1,
         decks: 1,
@@ -42,8 +70,12 @@ pub fn streets_and_alleys() -> Arc<GameSpec> {
         zones,
         deal: vec![DealStep::Heights {
             role: ZoneRole::Tableau,
-            heights: vec![7, 7, 7, 7, 6, 6, 6, 6],
-            face_up_tail: 7,
+            heights: heights.to_vec(),
+            face_up_tail: heights
+                .iter()
+                .copied()
+                .max()
+                .expect("nonempty castle columns"),
         }],
         rules: vec![
             MoveRule {
@@ -51,10 +83,7 @@ pub fn streets_and_alleys() -> Arc<GameSpec> {
                 to: ZoneRole::Tableau,
                 max_run: MaxRun::One,
                 run,
-                onto: Link {
-                    rank: RankStep::Descending,
-                    ..run
-                },
+                onto: Link { rank, suit, ..run },
                 empty: EmptyAccepts::Any,
             },
             MoveRule {

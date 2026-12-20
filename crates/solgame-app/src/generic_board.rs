@@ -232,6 +232,7 @@ impl GenericBoard {
             links::LINKS,
             robert::ROBERT,
             scorpion::SCORPION,
+            streets_and_alleys::FORTRESS,
             thirteens::THIRTEENS,
             trusty_twelve::TRUSTY_TWELVE,
         };
@@ -257,6 +258,8 @@ impl GenericBoard {
             BoardLayout::SCORPION
         } else if game.spec().id.as_str() == BRISTOL {
             BoardLayout::BRISTOL
+        } else if game.spec().id.as_str() == FORTRESS {
+            BoardLayout::FORTRESS
         } else if game.spec().id.as_str() == WESTCLIFF {
             BoardLayout::WESTCLIFF
         } else if game.spec().id.as_str() == FORTY_AND_EIGHT {

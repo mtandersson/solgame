@@ -12,6 +12,7 @@
 //! action: u8 tag, then 1 Move{u16 from, u16 to, u8 count} | 2 Draw
 //!       | 3 DealRow | 4 Remove{u16} | 5 Pair{u16, u16} | 6 Fill | 7 Redeal
 //!       | 8 CompoundMove{u16 from, u16 to, u8 count}
+//!       | 9 ExtractBuried{u16 from, u16 to, u16 index}
 //! ```
 //!
 //! The schema version is independent of game rule revisions: a save names the
@@ -145,6 +146,12 @@ impl SaveGame {
                     body.extend(to.0.to_le_bytes());
                     body.push(count);
                 }
+                Action::ExtractBuried { from, index, to } => {
+                    body.push(9);
+                    body.extend(from.0.to_le_bytes());
+                    body.extend(to.0.to_le_bytes());
+                    body.extend(index.to_le_bytes());
+                }
                 Action::Draw => body.push(2),
                 Action::DealRow => body.push(3),
                 Action::Fill => body.push(6),
@@ -243,6 +250,15 @@ impl SaveGame {
                         from,
                         to,
                         count: r.u8()?,
+                    }
+                }
+                9 => {
+                    let from = ZoneId(r.u16()?);
+                    let to = ZoneId(r.u16()?);
+                    Action::ExtractBuried {
+                        from,
+                        index: r.u16()?,
+                        to,
                     }
                 }
                 _ => return Err(SaveError::Malformed("unknown action")),

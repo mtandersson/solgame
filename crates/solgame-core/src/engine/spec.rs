@@ -258,7 +258,11 @@ pub enum DealStep {
     },
     /// Fill the tableau in contiguous open fans. When blocked, return only the
     /// tableau cards to a seeded shuffle and deal the same batch size again.
-    ShuffledFans { batch: u8, redeals: u8 },
+    ShuffledFans {
+        batch: u8,
+        redeals: u8,
+        one_buried_draw: bool,
+    },
     /// Deal open fans; later repartition their top-first stream without a shuffle.
     OrderedFans { batch: u8 },
     /// One standard deck, eight open columns of six with distinct ranks in
@@ -500,8 +504,20 @@ impl GameSpec {
 
     pub(crate) fn shuffled_fans(&self) -> Option<(u8, u8)> {
         self.deal.iter().find_map(|step| match *step {
-            DealStep::ShuffledFans { batch, redeals } => Some((batch, redeals)),
+            DealStep::ShuffledFans { batch, redeals, .. } => Some((batch, redeals)),
             _ => None,
+        })
+    }
+
+    pub fn allows_buried_draw(&self) -> bool {
+        self.deal.iter().any(|step| {
+            matches!(
+                step,
+                DealStep::ShuffledFans {
+                    one_buried_draw: true,
+                    ..
+                }
+            )
         })
     }
 
@@ -671,6 +687,16 @@ impl GameSpec {
             {
                 return err("redealt fans need a final positive batch, uncapped tableau and a separate redeal control");
             }
+        }
+        if self.allows_buried_draw()
+            && (self.reach.is_some()
+                || self.clock.is_some()
+                || self.pair.is_some()
+                || self.collect.is_some()
+                || self.refill.is_some()
+                || self.flip_exposed)
+        {
+            return err("a buried draw requires ordinary face-up fan placement");
         }
         for step in &self.deal {
             if matches!(step, DealStep::BatchEach { count: 0, .. }) {

@@ -279,6 +279,44 @@ fn shared_double_click_uses_exact_hit_and_independent_preferences() {
     }
 }
 
+#[test]
+fn shared_click_spends_buried_draw_on_the_exact_card() {
+    use solgame_core::engine::fan::THREE_SHUFFLES_AND_A_DRAW;
+
+    let mut table = GenericTable::new(THREE_SHUFFLES_AND_A_DRAW, 9).unwrap();
+    let board = GenericBoard::new(&table.game, generic_layout(&table));
+    let from = ZoneId(1);
+    let to = ZoneId(18);
+    let ace = table.game.zone(from)[0];
+    let card = board.card_rects(&table.game, from)[0];
+    let buried_point = vec2(card.center().x, card.y + 3.);
+    let target_point = board.slot(to).unwrap().center();
+    let mut clicks = table_input::Clicks::default();
+    let spot = generic_hit(&table, buried_point).unwrap();
+    assert_eq!((spot.zone, spot.index), (from, 0));
+    clicks.update(0., buried_point, true, false);
+    shared_click(
+        &mut table,
+        spot,
+        buried_point,
+        &mut clicks,
+        Appearance::default(),
+    );
+    assert_eq!(table.selected, Some(spot));
+    let target = generic_hit(&table, target_point).unwrap();
+    assert_eq!(target.zone, to);
+    clicks.update(1., target_point, true, false);
+    shared_click(
+        &mut table,
+        target,
+        target_point,
+        &mut clicks,
+        Appearance::default(),
+    );
+    assert_eq!(table.game.zone(to), &[ace]);
+    assert!(!table.game.remaining_buried_draw());
+}
+
 /// A same-pile pairing drag must never turn into a single-card removal,
 /// including a quick drag whose held card has not been painted yet.
 fn generic_release_is_click(
@@ -1565,7 +1603,10 @@ impl Hints {
                 _ => Vec::new(),
             };
             hint_cue::draw(
-                matches!(hint, EngineAction::Move { .. }),
+                matches!(
+                    hint,
+                    EngineAction::Move { .. } | EngineAction::ExtractBuried { .. }
+                ),
                 matches!(hint, EngineAction::Pair(..)),
                 &rects,
                 &indices,
@@ -1574,6 +1615,8 @@ impl Hints {
                 "Hint: Fill the grid (D)."
             } else if hint == EngineAction::Redeal {
                 "Hint: Redeal the loose cards (D)."
+            } else if matches!(hint, EngineAction::ExtractBuried { .. }) {
+                "Hint: select the buried card, then its destination to use your draw."
             } else if matches!(hint, EngineAction::Draw | EngineAction::DealRow) {
                 "Hint: use the stock."
             } else {
@@ -1631,6 +1674,12 @@ fn hint_rects(
             } else {
                 spots[at..].to_vec()
             };
+            source.into_iter().chain(top(to)).collect()
+        }
+        EngineAction::ExtractBuried { from, index, to } => {
+            let source = board
+                .as_ref()
+                .and_then(|b| b.card_rects(game, from).get(usize::from(index)).copied());
             source.into_iter().chain(top(to)).collect()
         }
         EngineAction::Draw | EngineAction::DealRow | EngineAction::Fill | EngineAction::Redeal => {

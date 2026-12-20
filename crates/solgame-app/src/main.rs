@@ -675,6 +675,7 @@ const HISTORY_PANEL: Rect = Rect::new(38., 94., 924., 492.);
 
 const HISTORY_VIEW: Rect = Rect::new(632., 124., 177., 36.);
 const HISTORY_FILTER: Rect = Rect::new(432., 124., 190., 36.);
+const HISTORY_GAME: Rect = Rect::new(819., 124., 130., 36.);
 
 const SAVE_RECT: Rect = chrome::Tool::Save.rect();
 const RESUME_RECT: Rect = chrome::Tool::Resume.rect();
@@ -2350,6 +2351,7 @@ fn history_body(
         return;
     } else {
         shortcut_button(HISTORY_FILTER, &statistics.filter_label(), 18., mouse);
+        shortcut_button(HISTORY_GAME, statistics.game_label(), 16., mouse);
         match recent {
             Ok(wins) if wins.is_empty() => {
                 words(
@@ -5983,6 +5985,18 @@ async fn main() {
                         recent = Some(stats.load(store));
                     }
                 }
+                if shortcut(
+                    is_key_pressed(KeyCode::G),
+                    left_pressed,
+                    history_mouse,
+                    HISTORY_GAME,
+                ) {
+                    if let Ok(store) = &history {
+                        stats.only_current = !stats.only_current;
+                        history_selection = history_replay::Selection::default();
+                        recent = Some(stats.load(store));
+                    }
+                }
                 if let Some(Ok(wins)) = &recent {
                     let up = is_key_pressed(KeyCode::Up) || mouse_wheel().1 > 0.;
                     let down_key = is_key_pressed(KeyCode::Down) || mouse_wheel().1 < 0.;
@@ -7648,6 +7662,7 @@ mod shortcut_tests {
             HISTORY_CLOSE,
             HISTORY_VIEW,
             HISTORY_FILTER,
+            HISTORY_GAME,
             history_replay::BUTTON,
             statistics::RESET,
             statistics::ALL,

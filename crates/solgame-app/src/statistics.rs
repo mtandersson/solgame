@@ -22,6 +22,9 @@ pub struct Statistics {
     pub outcomes: Vec<Outcome>,
     /// Which outcomes the past-deals list shows (None = all).
     pub filter: Option<Outcome>,
+    /// The patience on the board when the panel opened, and whether the list is limited to it.
+    current: Option<Variant>,
+    pub only_current: bool,
 }
 
 fn date(time: Option<SystemTime>) -> String {
@@ -44,6 +47,7 @@ fn date(time: Option<SystemTime>) -> String {
 impl Statistics {
     pub fn open(&mut self, variant: Variant) {
         *self = Self {
+            current: Some(variant),
             selected: Variant::all()
                 .iter()
                 .position(|v| *v == variant)
@@ -53,7 +57,10 @@ impl Statistics {
     }
     /// The attempts to list under the current filter, newest start first.
     pub fn load(&mut self, history: &History) -> Result<Vec<Win>, String> {
-        let attempts = history.attempts(self.filter).map_err(|e| e.to_string())?;
+        let mut attempts = history.attempts(self.filter).map_err(|e| e.to_string())?;
+        if let Some(variant) = self.current.filter(|_| self.only_current) {
+            attempts.retain(|(win, _)| win.deal.variant == variant);
+        }
         self.dates = attempts
             .iter()
             .map(|(w, _)| date(Some(w.attempt.started())))
@@ -70,6 +77,14 @@ impl Statistics {
             Some(Outcome::Lost) => Some(Outcome::Abandoned),
             Some(Outcome::Abandoned) => None,
         };
+    }
+
+    pub fn game_label(&self) -> &'static str {
+        if self.only_current {
+            "Game: This (G)"
+        } else {
+            "Game: All (G)"
+        }
     }
 
     pub fn filter_label(&self) -> String {
@@ -271,4 +286,43 @@ fn utc_dates_and_layout() {
     );
     assert!(row(ROWS - 1).y + row(ROWS - 1).h < 490.);
     assert!(!RESET.overlaps(&ALL));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use solgame_app::history::{Attempt, Deal};
+
+    #[test]
+    fn past_deals_filter_by_result_and_by_the_game_on_the_board() -> std::io::Result<()> {
+        let dir = std::env::temp_dir().join(format!("solgame-past-{}", std::process::id()));
+        let history = History::new(dir.clone());
+        let deal = |variant| Deal {
+            variant,
+            shuffle_version: 1,
+            seed: 3,
+        };
+        history.record(Attempt::start(deal(Variant::SpiderOne)).won(5))?;
+        history.record_lost(Attempt::start(deal(Variant::SpiderOne)).progress(2))?;
+        history.record_abandoned(Attempt::start(deal(Variant::GolfNonWrapping)).progress(1))?;
+        let mut stats = Statistics::default();
+        stats.open(Variant::SpiderOne);
+        assert_eq!(stats.load(&history).unwrap().len(), 3);
+        stats.only_current = true;
+        let spider = stats.load(&history).unwrap();
+        assert_eq!(spider.len(), 2);
+        assert!(spider.iter().all(|w| w.deal.variant == Variant::SpiderOne));
+        stats.cycle_filter();
+        let won = stats.load(&history).unwrap();
+        assert_eq!(
+            (won.len(), stats.outcomes.as_slice()),
+            (1, &[Outcome::Won][..])
+        );
+        stats.only_current = false;
+        stats.cycle_filter();
+        stats.cycle_filter();
+        assert_eq!(stats.filter_label(), "Show: Abandoned (F)");
+        assert_eq!(stats.load(&history).unwrap().len(), 1);
+        std::fs::remove_dir_all(dir)
+    }
 }

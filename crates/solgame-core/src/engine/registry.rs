@@ -3248,8 +3248,9 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "An empty column gives you room to set aside a card that blocks a useful sequence.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "Build down by one rank, regardless of suit. Move one exposed top card at a time.",
+                    "Build down by one rank, regardless of suit. An ordinary move takes one exposed top card.",
                     "Any available single card can fill an empty column.",
+                    "Drag a linked stack if there is a separate empty column to park each top card.",
                     "Build each foundation up from Ace to King in its own suit.",
                     "Foundation cards cannot return to the columns.",
                 ],
@@ -3276,8 +3277,9 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "Check the foundations first: the opening can leave different ranks showing in each suit.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "Build down by one rank, regardless of suit. Move one exposed top card at a time.",
+                    "Build down by one rank, regardless of suit. An ordinary move takes one exposed top card.",
                     "Any available single card can fill an empty column.",
+                    "Drag a linked stack if there is a separate empty column to park each top card.",
                     "Build each foundation up from Ace to King in its own suit.",
                     "Foundation cards cannot return to the columns.",
                 ],
@@ -3306,6 +3308,7 @@ static DEFINITIONS: &[Definition] = &[
                 moves: &[
                     "Build up or down by one rank in the same suit. Ace and King are neighbours in either direction.",
                     "Any available single card can fill an empty column.",
+                    "Drag a linked stack if there is a separate empty column to park each top card.",
                     "The first card sent home sets the start for every suit. Build each home up in suit, wrapping from King to Ace.",
                     "Foundation cards cannot return to the columns.",
                 ],
@@ -3332,8 +3335,9 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "Use an empty column to expose another covered card, even when the card you can move is not a King.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "Move one exposed top card, building down by one rank in alternating colours. Turn up a card when uncovered.",
+                    "An ordinary move takes one exposed top card, building down by one rank in alternating colours. Turn up a card when uncovered.",
                     "Any available single card can fill an empty column.",
+                    "Drag a linked stack if there is a separate empty column to park each top card.",
                     "Build each foundation up from Ace to King in its own suit.",
                     "Foundation cards cannot return to the columns.",
                 ],
@@ -3360,8 +3364,9 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "Keep the cell free until a single held card can unlock a useful move.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "Build down by one rank, ignoring suit. The cell holds one card, which can later play to a column or foundation.",
+                    "Build down by one rank, ignoring suit. The cell holds one card, which can later play to a column or foundation. The cell does not count as a spare column.",
                     "Any available single card can fill an empty column.",
+                    "Drag a linked stack if there is a separate empty column to park each top card.",
                     "Build each foundation up from Ace to King in its own suit.",
                     "Foundation cards cannot return to the columns.",
                 ],

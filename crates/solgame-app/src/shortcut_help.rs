@@ -1,6 +1,18 @@
 use crate::variant::{Navigation, Variant};
 use solgame_app::resume::Profile;
 
+const DEAL_ROW: (&str, &str) = ("D", "Deal a row from the stock");
+const DRAW_THREE: (&str, &str) = (
+    "D",
+    "Turn three cards from the stock; recycle the waste if allowed",
+);
+const DRAW: (&str, &str) = ("D", "Draw from the stock; recycle the waste if allowed");
+/// Shared-engine tables move to a foundation with Q only (no right-click yet).
+const SPEC_FOUNDATION: (&str, &str) = (
+    "Q",
+    "Move the selected or focused card to a legal foundation",
+);
+const HINT_SHORTCUT: (&str, &str) = ("H", "Show a hint; press again for the next move");
 const FOUNDATION_SHORTCUT: (&str, &str) = (
     "Q / Right-click",
     "To foundation: selected or focused / under pointer",
@@ -17,67 +29,32 @@ impl Variant {
         }
     }
 
-    pub const fn specific(self) -> &'static [(&'static str, &'static str)] {
+    pub fn specific(self) -> &'static [(&'static str, &'static str)] {
         match self.checkpoint_profile() {
-            Some(
-                Profile::FortyThieves
-                | Profile::SilkRoad
-                | Profile::Switchback
-                | Profile::MoonLadder
-                | Profile::PaintedSteps
-                | Profile::TidalRing
-                | Profile::HighMeadow
-                | Profile::HarborLights
-                | Profile::SnowBridge
-                | Profile::MirrorHall
-                | Profile::PocketParade
-                | Profile::Kingfisher
-                | Profile::GlassArcade
-                | Profile::LanternWalk
-                | Profile::ThreeKeys
-                | Profile::SilverSpire
-                | Profile::CrownRelay
-                | Profile::RedwoodTrail
-                | Profile::NorthWind
-                | Profile::AmberLock
-                | Profile::Rainfall
-                | Profile::SunriseRidge
-                | Profile::Crosscurrent
-                | Profile::StoneOrchard
-                | Profile::KingsFerry
-                | Profile::SpiralCourt
-                | Profile::SlateQuarry
-                | Profile::RiverJunction
-                | Profile::DawnChorus
-                | Profile::AutumnLoop
-                | Profile::SpringWell
-                | Profile::RoyalFountain
-                | Profile::Archipelago
-                | Profile::EchoChamber
-                | Profile::GardenMaze
-                | Profile::HiddenBrook
-                | Profile::SunVault
-                | Profile::TwinFalls
-                | Profile::TurningMill
-                | Profile::EveningStar
-                | Profile::CopperGate,
-            ) => &[
-                ("D", "Draw or deal a row from the stock"),
-                (
-                    "Q",
-                    "Move the selected or focused card to a legal foundation",
-                ),
-                ("H", "Show a hint; press again for the next move"),
-            ],
-            Some(Profile::Canfield) => &[
-                (
-                    "D",
-                    "Turn three cards from the stock; redeals are unlimited",
-                ),
-                FOUNDATION_SHORTCUT,
-            ],
-            Some(Profile::TriPeaks) => &[("D", "Draw one card from the stock; no redeal")],
-            Some(Profile::Accordion | Profile::Clock) => &[],
+            // Spec games: the keys follow from the piles the game has.
+            Some(Profile::Spec(game)) => {
+                use solgame_core::engine::ZoneRole;
+                let spec = game.entry().spec();
+                let stock = spec.first_of(ZoneRole::Stock).is_some();
+                let foundation = spec.first_of(ZoneRole::Foundation).is_some();
+                let draw = if spec.deal_row.is_some() {
+                    DEAL_ROW
+                } else if spec.stock.is_some_and(|stock| stock.draw == 3) {
+                    DRAW_THREE
+                } else {
+                    DRAW
+                };
+                match (stock, foundation, draw) {
+                    (true, true, DEAL_ROW) => &[DEAL_ROW, SPEC_FOUNDATION, HINT_SHORTCUT],
+                    (true, true, DRAW_THREE) => &[DRAW_THREE, SPEC_FOUNDATION, HINT_SHORTCUT],
+                    (true, true, _) => &[DRAW, SPEC_FOUNDATION, HINT_SHORTCUT],
+                    (true, false, DEAL_ROW) => &[DEAL_ROW, HINT_SHORTCUT],
+                    (true, false, DRAW_THREE) => &[DRAW_THREE, HINT_SHORTCUT],
+                    (true, false, _) => &[DRAW, HINT_SHORTCUT],
+                    (false, true, _) => &[SPEC_FOUNDATION, HINT_SHORTCUT],
+                    (false, false, _) => &[HINT_SHORTCUT],
+                }
+            }
             Some(Profile::Klondike(_)) => &[
                 ("D", "Draw or recycle the stock"),
                 FOUNDATION_SHORTCUT,
@@ -209,7 +186,7 @@ mod tests {
             .iter()
             .any(|(key, _)| ["D", "Q", "F6", "F7 / F8"].contains(key)));
         assert_eq!(Variant::DrawOne.specific(), Variant::DrawThree.specific());
-        for variant in crate::variant::VARIANTS {
+        for &variant in crate::variant::VARIANTS.iter() {
             let common = variant.common_shortcuts();
             assert!(common.iter().any(|(key, _)| *key == "F11 / F12"));
             assert!(common.iter().any(|(key, _)| *key == "F5"));
@@ -217,21 +194,16 @@ mod tests {
             assert!(common.iter().any(|(key, _)| *key == "H"));
             assert_eq!(
                 variant.specific().contains(&FOUNDATION_SHORTCUT),
-                matches!(
-                    variant,
-                    Variant::Canfield
-                        | Variant::DrawOne
-                        | Variant::DrawThree
-                        | Variant::Thoughtful
-                        | Variant::Whitehead
-                        | Variant::Easthaven
-                        | Variant::Yukon
-                        | Variant::Russian
-                        | Variant::FreeCell
-                        | Variant::Bakers
-                        | Variant::EightOff
-                        | Variant::Seahaven
-                )
+                matches!(variant, |Variant::DrawOne| Variant::DrawThree
+                    | Variant::Thoughtful
+                    | Variant::Whitehead
+                    | Variant::Easthaven
+                    | Variant::Yukon
+                    | Variant::Russian
+                    | Variant::FreeCell
+                    | Variant::Bakers
+                    | Variant::EightOff
+                    | Variant::Seahaven)
             );
         }
         assert!(Variant::Pyramid

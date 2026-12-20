@@ -116,7 +116,7 @@ pub(super) fn family_name(f: Family) -> &'static str {
 }
 pub(super) fn families() -> Vec<Family> {
     let mut list = Vec::new();
-    for v in VARIANTS {
+    for &v in VARIANTS.iter() {
         let f = v.metadata().family;
         if !list.contains(&f) {
             list.push(f)
@@ -639,7 +639,7 @@ mod tests {
     use super::*;
     #[test]
     fn preview_zones_fit_within_each_thumbnail() {
-        for v in VARIANTS {
+        for &v in VARIANTS.iter() {
             let r = Rect::new(10., 10., 112., 62.);
             let zones: Vec<_> = zone_rects(v.spec(), r).collect();
             assert_eq!(zones.len(), v.spec().zones.len());

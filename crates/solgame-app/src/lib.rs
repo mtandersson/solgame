@@ -15,6 +15,7 @@ pub mod pyramid_game;
 pub mod resume;
 pub mod save_bridge;
 pub mod session;
+pub mod spec_game;
 pub mod spider_game;
 #[doc(hidden)]
 pub mod table;

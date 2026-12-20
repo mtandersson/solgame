@@ -217,6 +217,19 @@ impl BoardLayout {
         ..Self::FORTY_THIEVES
     };
 
+    /// Nine tableau columns with six centred stock, waste and foundation slots.
+    pub const CORNER_SUITE: Self = Self {
+        top_zones: &[
+            Zone::Stock,
+            Zone::Waste,
+            Zone::FoundationPile(0),
+            Zone::FoundationPile(1),
+            Zone::FoundationPile(2),
+            Zone::FoundationPile(3),
+        ],
+        ..Self::DOUBLE_KLONDIKE
+    };
+
     pub const SPIDERETTE: Self = Self {
         card_width: 117.,
         card_height: 145.,

@@ -1301,9 +1301,10 @@ fn render(
     let column_of = |zone: ZoneId| columns.iter().position(|&z| z == zone);
     let lens: Vec<usize> = (0..7).map(|c| table.game.column(c).len()).collect();
     let whitehead = table.game.is_whitehead();
+    let rules_board = GenericBoard::new(game, LAYOUT);
     board_render::draw_cards(
         game,
-        &GenericBoard::new(game, LAYOUT),
+        &rules_board,
         &board_render::Paint {
             locate: card_overview::locating(),
             look,
@@ -1351,27 +1352,16 @@ fn render(
             },
         },
     );
+    let supply = board_render::stock_count(game, &rules_board, amounts);
     let stock_slot = slot(Spot::Stock);
-    if table.game.has_stock() {
-        if let Some(amount) = amounts.current {
-            if amount.count() > 0 {
-                board_render::stock_caption(
-                    stock_slot,
-                    &amount.caption(),
-                    stock_slot.bottom() + 21.,
-                    17.,
-                    rgb(0xc3d4c2),
-                );
-            }
-        } else {
-            centered(
-                &format!("STOCK  {}", table.game.stock_len()),
-                stock_slot.x + CW / 2.,
-                stock_slot.y + CH + 21.,
-                17.,
-                rgb(0xc3d4c2),
-            );
-        }
+    if table.game.has_stock() && amounts.current.is_none() {
+        centered(
+            &format!("STOCK  {}", table.game.stock_len()),
+            stock_slot.x + CW / 2.,
+            stock_slot.y + CH + 21.,
+            17.,
+            rgb(0xc3d4c2),
+        );
     }
     let waste_slot = waste_top(&table.game);
     if table.game.has_waste() {
@@ -1437,7 +1427,7 @@ fn render(
     } else {
         &spoken
     };
-    chrome::message(msg);
+    chrome::message_with_supply(msg, supply.as_deref());
     chrome::status(
         title,
         table.progress(),
@@ -1731,6 +1721,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
             },
         },
     );
+    let supply = board_render::stock_count(game, &b, amounts);
     if let Some(feed) = feed {
         for (role, label) in [(feed.from, "Stock"), (feed.to, "Next card")] {
             if let Some(area) = game.spec().first_of(role).and_then(|zone| b.slot(zone)) {
@@ -1757,7 +1748,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         // The outcome of the last action, then where focus is now.
         said(active.message, active.announcement())
     };
-    chrome::message(&said);
+    chrome::message_with_supply(&said, supply.as_deref());
     chrome::status(
         active.variant().title(),
         active.progress(),
@@ -2004,7 +1995,7 @@ fn render_pyramid(
     }
     if let Some(amount) = amounts.current {
         if amount.count() > 0 {
-            render_pyramid_pile_label(pyramid_board::stock_rect(), "Draws left", amount.count());
+            render_pyramid_pile_label(pyramid_board::stock_rect(), "Cards left", amount.count());
         }
     }
     render_pyramid_pile_label(pyramid_board::waste_rect(), "Waste", view.waste_count);

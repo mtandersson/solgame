@@ -756,6 +756,10 @@ pub fn stuck_tool(mouse: Vec2) -> Option<Tool> {
 }
 /// Live game feedback shares a slim band, separate from the deal identity.
 pub fn message(text: &str) {
+    message_with_supply(text, None);
+}
+
+pub fn message_with_supply(text: &str, supply: Option<&str>) {
     let v = crate::viewport::visible();
     draw_rectangle(
         v.x,
@@ -771,13 +775,34 @@ pub fn message(text: &str) {
             centered(label, r.center().x, r.y + 16., 15., rgb(palette().ink));
         }
     }
-    words(
-        text,
-        v.x + 14.,
-        message_top() + 17.,
-        17.,
-        rgb(palette().accent),
-    );
+    let y = message_top() + 17.;
+    if let Some(supply) = supply {
+        // Keep the exhausted-game action buttons and use the feedback area
+        // even when the optional deal/status footer is turned off.
+        let end = if text == STUCK {
+            exit_rect(0).x
+        } else {
+            v.right()
+        };
+        let room = end - v.x - 28.;
+        let supply_w = crate::art::text_width(supply, 14.).min(room * 0.6);
+        let x = end - supply_w - 14.;
+        let fit = |label: &str, size: f32, width: f32| {
+            (size * (width / crate::art::text_width(label, size).max(1.)).min(1.))
+                .floor()
+                .max(1.)
+        };
+        words(supply, x, y, fit(supply, 14., supply_w), rgb(palette().ink));
+        words(
+            text,
+            v.x + 14.,
+            y,
+            fit(text, 17., (x - v.x - 26.).max(1.)),
+            rgb(palette().accent),
+        );
+    } else {
+        words(text, v.x + 14., y, 17., rgb(palette().accent));
+    }
 }
 
 fn clock(ms: u64) -> String {

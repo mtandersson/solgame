@@ -120,6 +120,42 @@ mod tests {
     }
 
     #[test]
+    fn hidden_board_toolbar_does_not_mask_an_enlarged_library_press() {
+        PAN.set(Vec2::ZERO);
+        let display = vec2(3440., 2160.);
+        let view = crate::view_options::View {
+            toolbar: false,
+            zoom: 200,
+            ..Default::default()
+        };
+        let board = Viewport::with_view(display, vec2(crate::W, crate::H), view);
+        let library = crate::catalog::Frame::new(display);
+        // This is the upper Game Library search line, irrespective of game zoom.
+        let click = vec2(425., 130.);
+        let own = library.pointer(click);
+        let origin = library.pointer(Vec2::ZERO);
+        assert!(Rect::new(origin.x + 209., origin.y + 109., 325., 35.).contains(own));
+        let board_y = board.pointer(click).y;
+        assert!(board_y < crate::chrome::HEADER);
+        assert_eq!(
+            crate::routed_left_presses(true, false, false, board_y),
+            (false, true)
+        );
+        assert_eq!(
+            crate::routed_left_presses(true, true, false, board_y),
+            (false, false)
+        );
+        assert_eq!(
+            crate::routed_left_presses(false, false, false, board_y),
+            (false, false)
+        );
+        assert_eq!(
+            crate::routed_left_presses(true, false, true, board_y),
+            (true, true)
+        );
+    }
+
+    #[test]
     fn client_edges_anchor_chrome_and_grow_real_card_geometry() {
         use solgame_app::board::{BoardLayout, TableauView};
 

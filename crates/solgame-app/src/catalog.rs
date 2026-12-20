@@ -9,7 +9,10 @@ use std::hash::{BuildHasher, Hasher};
 use std::io::{self, Read};
 
 mod gallery;
+mod layout;
 use gallery::*;
+pub use layout::Frame;
+use layout::Layout as GalleryLayout;
 use solgame_app::history::Summary;
 use solgame_core::{engine::registry::Family, scoring::Mode};
 const MAX_QUERY: usize = 32;
@@ -133,6 +136,7 @@ pub struct Catalog {
     preview_scroll: crate::rules_help::RulesScroll,
     matches: Vec<usize>,
     first_visible: usize,
+    layout: GalleryLayout,
     query: String,
     favorites: Vec<bool>,
     favorites_only: bool,
@@ -174,6 +178,7 @@ impl Catalog {
             preview_scroll: crate::rules_help::RulesScroll::default(),
             matches: (0..VARIANTS.len()).collect(),
             first_visible: 0,
+            layout: GalleryLayout::default(),
             query: String::new(),
             favorites: result.unwrap_or(vec![false; VARIANTS.len()]),
             favorites_only: false,
@@ -197,19 +202,23 @@ impl Catalog {
         self.matches
             .iter()
             .skip(self.first_visible)
-            .take(capacity())
+            .take(self.layout.capacity())
             .enumerate()
     }
 
     fn row_under_pointer(&self, mouse: Vec2) -> Option<(usize, usize)> {
-        self.visible()
-            .find_map(|(visible, &index)| row(visible).contains(mouse).then_some((visible, index)))
+        self.visible().find_map(|(visible, &index)| {
+            self.layout
+                .row(visible)
+                .contains(mouse)
+                .then_some((visible, index))
+        })
     }
 
     fn follow_selection(&mut self) {
         self.first_visible = self
             .first_visible
-            .min(self.matches.len().saturating_sub(capacity()));
+            .min(self.matches.len().saturating_sub(self.layout.capacity()));
         if let Some(selected) = self
             .matches
             .iter()
@@ -217,15 +226,15 @@ impl Catalog {
         {
             if selected < self.first_visible {
                 self.first_visible = selected;
-            } else if selected >= self.first_visible + capacity() {
-                self.first_visible = selected + 1 - capacity();
+            } else if selected >= self.first_visible + self.layout.capacity() {
+                self.first_visible = selected + 1 - self.layout.capacity();
             }
         }
     }
 
     fn scroll(&mut self, mouse: Vec2, wheel_y: f32) -> bool {
-        let board = control(GALLERY);
-        if self.matches.len() <= capacity()
+        let board = self.layout.control(GALLERY);
+        if self.matches.len() <= self.layout.capacity()
             || !board.contains(mouse)
             || !wheel_y.is_finite()
             || wheel_y == 0.
@@ -239,13 +248,16 @@ impl Catalog {
         else {
             return false;
         };
-        let last = self.matches.len() - capacity();
+        let last = self.matches.len() - self.layout.capacity();
         self.first_visible = if wheel_y < 0. {
             (self.first_visible + 1).min(last)
         } else {
             self.first_visible.saturating_sub(1)
         };
-        let selected = selected.clamp(self.first_visible, self.first_visible + capacity() - 1);
+        let selected = selected.clamp(
+            self.first_visible,
+            self.first_visible + self.layout.capacity() - 1,
+        );
         self.select(self.matches[selected]);
         true
     }
@@ -356,9 +368,10 @@ impl Catalog {
             .unwrap_or_default()
             .saturating_sub(self.first_visible);
         self.first_visible = if next {
-            (self.first_visible + capacity()).min(self.matches.len().saturating_sub(capacity()))
+            (self.first_visible + self.layout.capacity())
+                .min(self.matches.len().saturating_sub(self.layout.capacity()))
         } else {
-            self.first_visible.saturating_sub(capacity())
+            self.first_visible.saturating_sub(self.layout.capacity())
         };
         self.select(self.matches[(self.first_visible + relative).min(self.matches.len() - 1)]);
     }
@@ -479,16 +492,24 @@ impl Catalog {
         false
     }
 
+    fn resize(&mut self, frame: Frame) {
+        if self.layout != frame.layout {
+            self.layout = frame.layout;
+            self.last_tile = None;
+            self.follow_selection();
+        }
+    }
+
     pub fn input(
         &mut self,
-        mouse: Vec2,
+        frame: Frame,
+        cursor: Vec2,
         click: bool,
         history: &io::Result<History>,
     ) -> CatalogAction {
         use KeyCode::*;
-        if sync_size(screen_width(), screen_height()) {
-            self.follow_selection();
-        }
+        self.resize(frame);
+        let mouse = frame.pointer(cursor);
         if self.stats.is_none() {
             self.stats = Some(
                 history
@@ -523,7 +544,7 @@ impl Catalog {
         }
         let rules_key = is_key_pressed(F2);
         if self.preview_input(
-            rules_key || (click && control(RULES_BUTTON).contains(mouse)),
+            rules_key || (click && self.layout.control(RULES_BUTTON).contains(mouse)),
             rules_key
                 || is_key_pressed(Escape)
                 || is_key_pressed(F10)
@@ -541,10 +562,10 @@ impl Catalog {
         if is_key_pressed(Escape) || is_key_pressed(F10) {
             return CatalogAction::Close;
         }
-        if click && control(BACK).contains(mouse) {
+        if click && self.layout.control(BACK).contains(mouse) {
             return CatalogAction::Close;
         }
-        if is_key_pressed(F6) || (click && control(SURPRISE).contains(mouse)) {
+        if is_key_pressed(F6) || (click && self.layout.control(SURPRISE).contains(mouse)) {
             let wins = history
                 .as_ref()
                 .map_err(|error| io::Error::new(error.kind(), error.to_string()))
@@ -565,30 +586,35 @@ impl Catalog {
             self.toggle_scope(false);
             return CatalogAction::KeepOpen;
         }
-        if (is_key_pressed(F1) || (click && control(STAR).contains(mouse)))
+        if (is_key_pressed(F1) || (click && self.layout.control(STAR).contains(mouse)))
             && self.matches.contains(&self.selected)
         {
             self.toggle_favorite(self.selected);
             return CatalogAction::KeepOpen;
         }
-        if is_key_pressed(F7) || (click && control(SORT).contains(mouse)) {
+        if is_key_pressed(F7) || (click && self.layout.control(SORT).contains(mouse)) {
             self.sort = self.sort.next();
             self.rebuild();
             return CatalogAction::KeepOpen;
         }
-        if click && (control(PREV).contains(mouse) || control(NEXT).contains(mouse)) {
+        if click
+            && (self.layout.control(PREV).contains(mouse)
+                || self.layout.control(NEXT).contains(mouse))
+        {
             self.focus = Focus::Gallery;
-            self.page(control(NEXT).contains(mouse));
+            self.page(self.layout.control(NEXT).contains(mouse));
             return CatalogAction::KeepOpen;
         }
         if click {
-            if control(FILTER).contains(mouse) {
+            if self.layout.control(FILTER).contains(mouse) {
                 self.focus = Focus::Search;
                 self.armed = false;
                 self.surprise = None;
                 return CatalogAction::KeepOpen;
             }
-            if let Some(pos) = (0..3 + self.families.len()).find(|&i| rail(i).contains(mouse)) {
+            if let Some(pos) =
+                (0..3 + self.families.len()).find(|&i| self.layout.rail(i).contains(mouse))
+            {
                 self.focus = Focus::Rail;
                 self.choose_filter(pos);
                 return CatalogAction::KeepOpen;
@@ -628,8 +654,8 @@ impl Catalog {
             return CatalogAction::KeepOpen;
         }
         let arrows = [
-            (Down, columns() as isize),
-            (Up, -(columns() as isize)),
+            (Down, self.layout.columns() as isize),
+            (Up, -(self.layout.columns() as isize)),
             (Right, 1),
             (Left, -1),
         ];
@@ -653,8 +679,8 @@ impl Catalog {
             }
         }
         for (key, delta) in [
-            (PageDown, capacity() as isize),
-            (PageUp, -(capacity() as isize)),
+            (PageDown, self.layout.capacity() as isize),
+            (PageUp, -(self.layout.capacity() as isize)),
         ] {
             if is_key_pressed(key) {
                 self.focus = Focus::Gallery;
@@ -666,7 +692,7 @@ impl Catalog {
             self.focus = Focus::Gallery;
             return CatalogAction::KeepOpen;
         }
-        if is_key_pressed(Enter) || (click && control(START).contains(mouse)) {
+        if is_key_pressed(Enter) || (click && self.layout.control(START).contains(mouse)) {
             if let Some(action) = self.begin() {
                 return action;
             }
@@ -687,10 +713,28 @@ impl Catalog {
         Some(CatalogAction::Replace(variant))
     }
 
-    pub fn draw(&self, mouse: Vec2) {
+    pub fn draw(&mut self, frame: Frame, cursor: Vec2) {
+        self.resize(frame);
+        let mouse = frame.pointer(cursor);
+        let bounds = frame.bounds();
+        push_camera_state();
+        set_camera(&frame.camera());
+        draw_rectangle(
+            bounds.x,
+            bounds.y,
+            bounds.w,
+            bounds.h,
+            Color::new(0.03, 0.06, 0.05, 0.76),
+        );
         gallery::draw(self);
         if self.choosing {
-            draw_rectangle(0., 0., 1000., 685., Color::new(0., 0., 0., 0.7));
+            draw_rectangle(
+                bounds.x,
+                bounds.y,
+                bounds.w,
+                bounds.h,
+                Color::new(0., 0., 0., 0.7),
+            );
             plate(
                 Rect::new(230., 244., 540., 200.),
                 12.,
@@ -729,8 +773,16 @@ impl Catalog {
             );
         }
         if let Some(variant) = self.preview {
-            crate::render_rules_dialog(variant, self.rules_mode, None, &self.preview_scroll, mouse);
+            crate::render_rules_dialog(
+                variant,
+                self.rules_mode,
+                None,
+                &self.preview_scroll,
+                mouse,
+                bounds,
+            );
         }
+        pop_camera_state();
     }
 }
 
@@ -824,7 +876,14 @@ mod tests {
         assert!(!picker.armed);
         assert_ne!(Surprise::Empty.message(), Surprise::Unreadable.message());
 
-        for rect in [FILTER, rail(1), rail(2), START, BACK, RULES_BUTTON] {
+        for rect in [
+            FILTER,
+            GalleryLayout::default().rail(1),
+            GalleryLayout::default().rail(2),
+            START,
+            BACK,
+            RULES_BUTTON,
+        ] {
             assert!(!rect.overlaps(&SURPRISE));
         }
     }
@@ -877,13 +936,15 @@ mod tests {
     fn narrow_gallery_keeps_selection_reachable_and_hit_targets_disjoint() {
         let mut picker = Catalog::new(Variant::Spiderette);
         for width in [640., 1000.] {
-            sync_size(width, if width == 640. { 360. } else { 685. });
-            picker.follow_selection();
+            picker.resize(Frame::new(vec2(
+                width,
+                if width == 640. { 360. } else { 685. },
+            )));
             assert!(picker.visible().any(|(_, &index)| index == picker.selected));
-            assert_eq!(columns(), if width < 820. { 2 } else { 3 });
-            for i in 0..capacity() {
-                let r = row(i);
-                assert!(control(GALLERY).contains(r.center()));
+            assert_eq!(picker.layout.columns(), if width < 820. { 2 } else { 3 });
+            for i in 0..picker.layout.capacity() {
+                let r = picker.layout.row(i);
+                assert!(picker.layout.control(GALLERY).contains(r.center()));
                 assert!(picker.row_under_pointer(r.center()).is_some());
                 for hit in [
                     STAR,
@@ -896,9 +957,9 @@ mod tests {
                     PREV,
                     NEXT,
                 ] {
-                    assert!(!r.overlaps(&control(hit)));
-                    if compact() {
-                        assert!(control(hit).h * (360. / 685.) >= 23.);
+                    assert!(!r.overlaps(&picker.layout.control(hit)));
+                    if picker.layout.compact {
+                        assert!(picker.layout.control(hit).h * (360. / 685.) >= 23.);
                     }
                 }
             }
@@ -909,6 +970,63 @@ mod tests {
         }
         assert!(matches!(focus, Focus::Search));
         assert!(matches!(focus.next(true), Focus::Gallery));
+    }
+
+    #[test]
+    fn resizing_library_keeps_selection_pages_pointer_and_nested_rules_in_sync() {
+        let mut picker = Catalog::opening(Variant::DrawOne);
+        picker.rebuild();
+        let selected = picker.matches[52];
+        picker.select(selected);
+        for (width, height) in [
+            (640., 360.),
+            (1270., 805.),
+            (1600., 1040.),
+            (720., 1100.),
+            (1000., 685.),
+        ] {
+            let frame = Frame::new(vec2(width, height));
+            picker.last_tile = Some((selected, 1.));
+            picker.resize(frame);
+            assert!(picker.last_tile.is_none());
+            assert_eq!(picker.selected, selected);
+            let i = picker
+                .visible()
+                .find(|(_, &index)| index == selected)
+                .unwrap()
+                .0;
+            let rect = picker.layout.row(i);
+            assert_eq!(picker.row_under_pointer(rect.center()), Some((i, selected)));
+            for n in 0..picker.layout.capacity() {
+                let r = picker.layout.row(n);
+                let gallery = picker.layout.control(GALLERY);
+                assert!(gallery.contains(r.center()));
+                assert!(r.bottom() <= gallery.bottom() + 0.01);
+                for control in [NEXT, PREV, START, RULES_BUTTON] {
+                    assert!(!r.overlaps(&picker.layout.control(control)));
+                }
+            }
+            let at = picker.matches.iter().position(|&i| i == selected).unwrap();
+            picker.direction(picker.layout.columns() as isize);
+            assert_eq!(
+                picker.selected,
+                picker.matches[at + picker.layout.columns()]
+            );
+            picker.select(selected);
+            let before = picker.first_visible;
+            picker.page(true);
+            assert!(picker.first_visible >= before);
+            assert!(picker.visible().any(|(_, &i)| i == picker.selected));
+            picker.select(selected);
+
+            assert!(picker.preview_input(true, false));
+            assert_eq!(picker.preview, Some(VARIANTS[selected]));
+            assert!(picker.start().is_none());
+            picker.resize(Frame::new(vec2(width + 10., height + 5.)));
+            assert_eq!(picker.preview, Some(VARIANTS[selected]));
+            assert!(picker.preview_input(false, true));
+            assert_eq!(picker.selected, selected);
+        }
     }
 
     #[test]
@@ -929,12 +1047,13 @@ mod tests {
     }
     #[test]
     fn visible_variant_rows_fit_before_catalog_controls() {
-        for index in 0..capacity() {
-            let item = row(index);
+        let layout = GalleryLayout::default();
+        for index in 0..layout.capacity() {
+            let item = layout.row(index);
             assert!(item.bottom() < START.y);
             assert!(!item.overlaps(&RULES_BUTTON));
-            if index + 1 < capacity() {
-                assert!(!item.overlaps(&row(index + 1)));
+            if index + 1 < layout.capacity() {
+                assert!(!item.overlaps(&layout.row(index + 1)));
             }
         }
     }
@@ -963,25 +1082,34 @@ mod tests {
     fn catalog_scroll_hit_window_follows_selection_and_clamps_after_filtering() {
         let mut catalog = Catalog::new(Variant::DrawOne);
         let last = VARIANTS.len() - 1;
-        let bottom = row(capacity() - 1);
+        let bottom = catalog.layout.row(catalog.layout.capacity() - 1);
         let hit = vec2(bottom.x + 5., bottom.y + 5.);
         assert_eq!(
             catalog.row_under_pointer(hit),
-            Some((capacity() - 1, capacity() - 1))
+            Some((catalog.layout.capacity() - 1, catalog.layout.capacity() - 1))
         );
         assert!(!catalog.scroll(vec2(0., 0.), -1.));
         for _ in 0..VARIANTS.len() {
             assert!(catalog.scroll(hit, -1.));
         }
-        assert_eq!(catalog.first_visible, VARIANTS.len() - capacity());
-        assert_eq!(catalog.row_under_pointer(hit), Some((capacity() - 1, last)));
+        assert_eq!(
+            catalog.first_visible,
+            VARIANTS.len() - catalog.layout.capacity()
+        );
+        assert_eq!(
+            catalog.row_under_pointer(hit),
+            Some((catalog.layout.capacity() - 1, last))
+        );
         let (_, selected) = catalog.row_under_pointer(hit).unwrap();
         catalog.select(selected);
         catalog.step(true);
         assert_eq!(catalog.first_visible, 0);
         assert_eq!(catalog.selected, 0);
         catalog.step(false);
-        assert_eq!(catalog.row_under_pointer(hit), Some((capacity() - 1, last)));
+        assert_eq!(
+            catalog.row_under_pointer(hit),
+            Some((catalog.layout.capacity() - 1, last))
+        );
         let baker = VARIANTS.iter().position(|v| *v == Variant::Bakers).unwrap();
         catalog.query = "Baker's Game".into();
         catalog.rebuild();
@@ -989,7 +1117,7 @@ mod tests {
         assert_eq!(catalog.first_visible, 0);
         assert!(catalog.row_under_pointer(hit).is_none());
         assert!(!catalog.scroll(hit, 1.));
-        let top = row(0);
+        let top = catalog.layout.row(0);
         assert_eq!(
             catalog.row_under_pointer(vec2(top.x + 5., top.y + 5.)),
             Some((0, baker))
@@ -1150,8 +1278,8 @@ mod tests {
             catalog.recent,
             [Variant::Pyramid, Variant::DrawThree, Variant::DrawOne]
         );
-        for rect in [FILTER, rail(1)] {
-            assert!(!rect.overlaps(&rail(2)));
+        for rect in [FILTER, GalleryLayout::default().rail(1)] {
+            assert!(!rect.overlaps(&GalleryLayout::default().rail(2)));
         }
     }
 

@@ -99,6 +99,12 @@ mod tests {
     };
 
     fn started(id: &str) -> RuleGame {
+        if id == VEGAS_DRAW1 {
+            // Vegas is a native scoring mode, not a catalog registry entry.
+            return crate::klondike_game::KlondikeGame::vegas(5, solgame_core::DrawProfile::One)
+                .rules()
+                .clone();
+        }
         registry::lookup_str(id).unwrap().start(5).unwrap()
     }
 

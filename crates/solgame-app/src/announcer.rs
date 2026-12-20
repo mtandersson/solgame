@@ -4,7 +4,7 @@
 //! It feeds the status bar today and is the one place a screen reader bridge
 //! (a live region, or speech) would take its words from later. Concealed cards
 //! are never named, so announcing a pile cannot leak a face-down rank.
-use solgame_core::engine::{Event, RuleGame, ZoneId, ZoneRole};
+use solgame_core::engine::{Event, Game as _, RuleGame, ZoneId, ZoneRole};
 use solgame_core::{Card, Rank, Suit};
 
 pub fn rank_name(rank: Rank) -> &'static str {
@@ -191,6 +191,165 @@ pub fn move_phrase(game: &RuleGame, events: &[Event]) -> Option<String> {
     (!parts.is_empty()).then(|| parts.join(". "))
 }
 
+/// Whether `text` opens with a sentence about a move (see `move_phrase`), which
+/// already says what a table's own "Stock played." or "Moved." message would.
+pub fn tells_of_a_move(text: &str) -> bool {
+    [
+        "Drew ",
+        "Dealt ",
+        "Moved ",
+        "Turned up ",
+        "Stock recycled",
+        "Run completed",
+        "You won",
+    ]
+    .iter()
+    .any(|prefix| text.starts_with(prefix))
+}
+
+/// Where focus is, in words, with a held card named when it came from elsewhere.
+/// Shared by the shared board and by every native table.
+pub fn here_phrase(
+    game: &RuleGame,
+    focus: (ZoneId, usize),
+    held: Option<(ZoneId, usize)>,
+) -> String {
+    match held {
+        // Holding a card: say where focus is, and what is being carried.
+        Some((zone, index)) if zone != focus.0 => {
+            let card = game
+                .zone(zone)
+                .get(index)
+                .map_or(String::new(), |c| card_name(c.card));
+            let there = focus_phrase(game, focus.0, focus.1, false);
+            format!("{there}, holding {card}")
+        }
+        Some((zone, index)) => focus_phrase(game, zone, index, true),
+        None => focus_phrase(game, focus.0, focus.1, false),
+    }
+}
+
+/// The engine zone behind a legacy board position, for the native tables.
+pub fn zone_id(game: &RuleGame, zone: crate::board::Zone) -> Option<ZoneId> {
+    use crate::board::Zone as B;
+    let spec = game.spec();
+    let nth = |role: ZoneRole, n: usize| spec.zones_of(role).get(n).copied();
+    match zone {
+        B::Stock => nth(ZoneRole::Stock, 0),
+        B::Waste => nth(ZoneRole::Waste, 0),
+        B::WastePile(n) => nth(ZoneRole::Waste, n),
+        B::Discard => nth(ZoneRole::Discard, 0),
+        B::Reserve => nth(ZoneRole::Reserve, 0),
+        B::Cell(n) => nth(ZoneRole::Cell, n),
+        B::Foundation(suit) => spec
+            .zones_of(ZoneRole::Foundation)
+            .into_iter()
+            .find(|z| spec.zones[z.index()].fixed_suit == Some(suit))
+            .or_else(|| nth(ZoneRole::Foundation, suit as usize)),
+        B::FoundationPile(n) => nth(ZoneRole::Foundation, n),
+        B::Column(n) => nth(ZoneRole::Tableau, n),
+    }
+}
+
+/// A native table's focus as an engine position. `index` is the card in the
+/// pile (bottom is 0); `None` means the top card, which is what a stock,
+/// waste, cell or foundation focus stands for.
+pub fn at(
+    game: &RuleGame,
+    zone: crate::board::Zone,
+    index: Option<usize>,
+) -> Option<(ZoneId, usize)> {
+    let id = zone_id(game, zone)?;
+    Some((
+        id,
+        index.unwrap_or_else(|| game.zone(id).len().saturating_sub(1)),
+    ))
+}
+
+/// How many recent move sentences are kept. Hint probes and replays also run
+/// through the adapters; a short list keeps the real move findable.
+const RECENT: usize = 4;
+
+struct Recent {
+    deal: solgame_core::engine::DealId,
+    moves: usize,
+    text: String,
+}
+
+thread_local! {
+    static MOVED: std::cell::RefCell<Vec<Recent>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Called with every applied action's events (see `feedback::applied`).
+pub(crate) fn note_applied(game: &RuleGame, events: &[Event]) {
+    let Some(text) = move_phrase(game, events) else {
+        return;
+    };
+    MOVED.with(|moved| {
+        let mut moved = moved.borrow_mut();
+        moved.push(Recent {
+            deal: game.deal_id(),
+            moves: game.move_count(),
+            text,
+        });
+        if moved.len() > RECENT {
+            moved.remove(0);
+        }
+    });
+}
+
+/// Forget remembered sentences: a resumed or replayed deal must not announce
+/// the last move it replayed as if the player had just made it.
+pub fn forget_moves() {
+    MOVED.with(|moved| moved.borrow_mut().clear());
+}
+
+fn moved_now(game: &RuleGame) -> Option<String> {
+    let deal = game.deal_id();
+    MOVED.with(|moved| {
+        moved
+            .borrow()
+            .iter()
+            .rev()
+            .find(|m| m.moves == game.move_count() && m.deal == deal)
+            .map(|m| m.text.clone())
+    })
+}
+
+/// What a native table says: the move just made while focus is where it was
+/// when the move finished, then where focus is now. Holds only the pin.
+#[derive(Debug, Default)]
+pub struct Voice {
+    pin: std::cell::Cell<Option<(usize, (ZoneId, usize))>>,
+}
+
+impl Voice {
+    pub fn say(
+        &self,
+        game: &RuleGame,
+        focus: Option<(ZoneId, usize)>,
+        held: Option<(ZoneId, usize)>,
+    ) -> String {
+        let Some(focus) = focus else {
+            return String::new();
+        };
+        let here = here_phrase(game, focus, held);
+        let moves = game.move_count();
+        let moved = moved_now(game).filter(|_| {
+            let (at, pinned) = match self.pin.get() {
+                Some((at, pinned)) if at == moves => (at, pinned),
+                _ => (moves, focus),
+            };
+            self.pin.set(Some((at, pinned)));
+            pinned == focus
+        });
+        match moved {
+            Some(text) => format!("{text}. {here}"),
+            None => here,
+        }
+    }
+}
+
 /// Remembers the last sentence so a redraw, camera scroll or animation frame
 /// never repeats an announcement: the text is rebuilt only when its key changes.
 #[derive(Debug, Default, Clone)]
@@ -327,5 +486,19 @@ mod tests {
         }
         assert_eq!(built, 1);
         assert_eq!(a.text(8, || "y".into()), "y");
+    }
+
+    #[test]
+    fn move_sentences_replace_a_tables_own_outcome_message() {
+        for text in [
+            "Drew Eight of clubs. Stock, 23 cards",
+            "Moved Ace of hearts to hearts foundation. Column 3, empty",
+            "Dealt 10 cards. Stock, 40 cards",
+        ] {
+            assert!(tells_of_a_move(text), "{text}");
+        }
+        for text in ["Stock, 24 cards", "Face-down card, column 2", "Moves left"] {
+            assert!(!tells_of_a_move(text), "{text}");
+        }
     }
 }

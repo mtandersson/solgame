@@ -685,30 +685,11 @@ impl GenericTable {
         let mut announcer = self.announcer.borrow_mut();
         announcer
             .text(key, || {
-                let here = match self.selected {
-                    // Holding a card: say where focus is, and what is being carried.
-                    Some(held) if held.zone != self.focus.zone => {
-                        let card = self
-                            .game
-                            .zone(held.zone)
-                            .get(held.index)
-                            .map_or(String::new(), |c| announcer::card_name(c.card));
-                        let there = announcer::focus_phrase(
-                            &self.game,
-                            self.focus.zone,
-                            self.focus.index,
-                            false,
-                        );
-                        format!("{there}, holding {card}")
-                    }
-                    Some(held) => announcer::focus_phrase(&self.game, held.zone, held.index, true),
-                    None => announcer::focus_phrase(
-                        &self.game,
-                        self.focus.zone,
-                        self.focus.index,
-                        false,
-                    ),
-                };
+                let here = announcer::here_phrase(
+                    &self.game,
+                    (self.focus.zone, self.focus.index),
+                    self.selected.map(|held| (held.zone, held.index)),
+                );
                 match moved {
                     Some(text) => format!("{text}. {here}"),
                     None => here,

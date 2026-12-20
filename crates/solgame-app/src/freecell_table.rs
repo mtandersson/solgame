@@ -10,6 +10,20 @@ pub struct Spot(pub Zone, pub usize);
 
 const AUTO_INTERVAL: f64 = 0.22;
 
+impl FreeTable {
+    /// What a screen reader or the status bar says now: the last move while
+    /// it is fresh, then where focus is (and what is held).
+    pub fn announcement(&self) -> String {
+        let rules = self.game.rules();
+        let at = |spot: Spot| {
+            let index = matches!(spot.0, Zone::Column(_)).then_some(spot.1);
+            crate::announcer::at(rules, spot.0, index)
+        };
+        self.voice
+            .say(rules, at(self.focus), self.selected.and_then(at))
+    }
+}
+
 pub struct FreeTable {
     pub game: Game,
     timeline: Timeline,
@@ -19,6 +33,7 @@ pub struct FreeTable {
     pub focus: Spot,
     pub selected: Option<Spot>,
     pub message: &'static str,
+    voice: crate::announcer::Voice,
 }
 
 fn pile(zone: Zone) -> Option<Pile> {
@@ -57,6 +72,7 @@ impl FreeTable {
             focus,
             selected: None,
             message: "Ready to play.",
+            voice: Default::default(),
         }
     }
 
@@ -520,5 +536,15 @@ mod tests {
         assert!(matches!(table.focus.0, Zone::Foundation(_)));
         table.step(1);
         assert_eq!(table.focus, Spot(Zone::Column(0), 6));
+    }
+
+    #[test]
+    fn freecell_announces_focus_and_moves_with_the_shared_sentences() {
+        let mut table = FreeTable::new(5);
+        assert_eq!(table.announcement(), "Nine of hearts, column 1, face up");
+        table.focus = Spot(Zone::Cell(0), 0);
+        assert_eq!(table.announcement(), "Free cell 1, empty");
+        table.focus = Spot(Zone::Foundation(solgame_core::Suit::Spades), 0);
+        assert_eq!(table.announcement(), "Spades foundation, empty");
     }
 }

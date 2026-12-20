@@ -38,7 +38,15 @@ foundation", "Moved Ace of hearts to hearts foundation", face-down cards named b
 only) from the engine's `RuleGame` and `Event`s. `GenericTable::announcement()` returns
 the last move while it is fresh followed by where focus is, rebuilt only when focus,
 selection or the board changes, and the status bar shows it after the usual message.
-The native Klondike, FreeCell, Spider, Golf and Pyramid tables do not use it yet.
+The native Klondike, FreeCell, Spider and Pyramid tables use the same sentences:
+each maps its own focus (`Spot`) to an engine zone and card (`announcer::at`) and
+asks an `announcer::Voice`, which remembers the move sentences that
+`feedback::applied` collects from every applied action and keeps a sentence tied to
+the focus the player had when the move finished. Golf runs on `GenericTable`, so it
+shares that path directly. A move sentence replaces the table's own "Moved." or
+"Stock played." message in the status bar; rejections such as "Not a legal move."
+still show. Resuming a saved deal clears the remembered sentences so the last
+replayed move is not announced as new.
 
 ## Follow-up tickets
 1. Announcer + status-bar text for focus and moves.

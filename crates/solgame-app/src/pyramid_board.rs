@@ -157,9 +157,31 @@ pub struct PyramidTable {
     focus: Option<Spot>,
     selection: Option<Source>,
     message: &'static str,
+    voice: crate::announcer::Voice,
 }
 
 impl PyramidTable {
+    /// What a screen reader or the status bar says now: the last move while
+    /// it is fresh, then where focus is (and what is held).
+    pub fn announcement(&self) -> String {
+        let rules = self.game.rules();
+        let source = |source: Source| {
+            let zone = self.game.zone_of(source)?;
+            // A pyramid card is its own pile; the waste speaks for its top card.
+            let index = match source {
+                Source::Waste => rules.zone(zone).len().saturating_sub(1),
+                Source::Pyramid(_) => 0,
+            };
+            Some((zone, index))
+        };
+        let focus = self.focus.and_then(|spot| match spot {
+            Spot::Stock => crate::announcer::at(rules, crate::board::Zone::Stock, None),
+            Spot::Card(s) => source(s),
+        });
+        self.voice
+            .say(rules, focus, self.selection.and_then(source))
+    }
+
     pub fn new(seed: u64) -> Self {
         Self {
             game: Game::new(seed, Profile::SinglePass),
@@ -169,6 +191,7 @@ impl PyramidTable {
             focus: Some(Spot::Stock),
             selection: None,
             message: "Match two cards that sum to 13. Remove kings alone.",
+            voice: Default::default(),
         }
     }
 
@@ -235,6 +258,7 @@ impl PyramidTable {
             focus: Some(Spot::Stock),
             selection: None,
             message: "Saved deal resumed.",
+            voice: Default::default(),
         };
         active.keep_focus();
         Ok(active)
@@ -813,5 +837,15 @@ mod tests {
             table.replay();
             assert_eq!(table.game().view(), initial);
         }
+    }
+
+    #[test]
+    fn pyramid_announces_the_stock_a_draw_and_the_waste() {
+        let mut table = PyramidTable::new(5);
+        assert_eq!(table.announcement(), "Stock, 24 cards");
+        table.activate(Spot::Stock);
+        let said = table.announcement();
+        assert!(said.starts_with("Drew "), "{said}");
+        assert!(said.ends_with("Stock, 23 cards"), "{said}");
     }
 }

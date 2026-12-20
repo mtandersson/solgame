@@ -76,6 +76,11 @@ impl PyramidGame {
         }
     }
 
+    /// The engine zone a board source stands for (for announcements).
+    pub fn zone_of(&self, source: Source) -> Option<ZoneId> {
+        self.zone(source)
+    }
+
     fn zone(&self, source: Source) -> Option<ZoneId> {
         match source {
             Source::Pyramid(position) => self.cells.get(position.index()).copied(),

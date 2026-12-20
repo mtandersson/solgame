@@ -24,6 +24,7 @@ pub fn rejected() {
 }
 
 pub(crate) fn applied(game: &RuleGame, events: &[Event]) {
+    crate::announcer::note_applied(game, events);
     let cue = if events.contains(&Event::Won) {
         Cue::Win
     } else if events.iter().any(|e| match *e {

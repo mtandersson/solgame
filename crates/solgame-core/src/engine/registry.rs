@@ -56,6 +56,7 @@ use super::{
     streets_and_alleys::{streets_and_alleys, STREETS_AND_ALLEYS},
     thirteens::{thirteens, THIRTEENS},
     tripeaks::{tripeaks, TRIPEAKS_NON_WRAPPING},
+    trusty_twelve::{trusty_twelve, TRUSTY_TWELVE},
     GameId, GameSpec, Redeals, RuleGame, ScoreScheme, SpecError,
 };
 use crate::DrawProfile;
@@ -143,7 +144,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 88] = [
+const DEFINITIONS: [Definition; 89] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2312,6 +2313,30 @@ const DEFINITIONS: [Definition; 88] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: TRUSTY_TWELVE,
+        factory: trusty_twelve,
+        metadata: Metadata {
+            name: "Trusty Twelve",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build down among twelve piles until the last stock card is on the table.",
+                layout: "A single open card starts each pile. The other forty are face down in stock.",
+                stock: "The stock cannot be drawn manually. It automatically replaces the card in a pile that has just emptied.",
+                tip: "When a move empties a pile, it brings the next stock card into play. Prefer building longer descending sequences.",
+                objective: "Win as soon as the last stock card is placed onto the tableau. There are no foundations.",
+                moves: &[
+                    "Move only the exposed top card of a pile.",
+                    "Place it on a card one rank higher, regardless of suit.",
+                    "Vacancies fill as part of the same move, so Undo also returns that replacement to stock.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["automatic refills", "twelve piles", "single cards", "no foundation"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2483,6 +2508,7 @@ mod tests {
                 "bakers-dozen",
                 "forecell",
                 "monte-carlo",
+                "trusty-twelve",
             ]
         );
         for entry in entries() {
@@ -2600,6 +2626,7 @@ mod tests {
             bakers_dozen(),
             forecell(),
             monte_carlo(),
+            trusty_twelve(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

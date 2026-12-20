@@ -39,6 +39,7 @@ pub mod spider;
 pub mod streets_and_alleys;
 pub mod thirteens;
 pub mod tripeaks;
+pub mod trusty_twelve;
 
 pub use model::*;
 pub use rules::RuleGame;

@@ -140,7 +140,7 @@ impl GenericTable {
     }
 
     fn stock_action(&self) -> Option<Action> {
-        [Action::Draw, Action::DealRow, Action::Fill]
+        [Action::Draw, Action::DealRow, Action::Fill, Action::Redeal]
             .into_iter()
             .find(|&a| self.game.can_apply(a))
     }
@@ -485,7 +485,9 @@ impl GenericTable {
         if !spec.has_manual_stock() {
             return;
         }
-        let fallback = if spec.compaction.is_some() {
+        let fallback = if spec.gap_redeals().is_some() {
+            Action::Redeal
+        } else if spec.compaction.is_some() {
             Action::Fill
         } else {
             Action::Draw
@@ -502,14 +504,20 @@ impl GenericTable {
             match action {
                 Action::DealRow => "Stock row dealt.",
                 Action::Fill => "Grid filled.",
+                Action::Redeal => "Loose cards redealt.",
                 _ => "Stock played.",
             }
         } else {
             crate::feedback::rejected();
-            if action == Action::Fill {
-                "Nothing to fill."
-            } else {
-                "No cards to draw."
+            match action {
+                Action::Fill => "Nothing to fill.",
+                Action::Redeal
+                    if self.game.spec().gap_redeals() == Some(self.game.redeals_used()) =>
+                {
+                    "No redeals left."
+                }
+                Action::Redeal => "Play the available moves before redealing.",
+                _ => "No cards to draw.",
             }
         };
     }
@@ -972,7 +980,7 @@ mod tests {
                             table.activate(Spot { zone: to, index: 0 });
                         }
                     }
-                    Action::Draw | Action::DealRow | Action::Fill => table.draw(),
+                    Action::Draw | Action::DealRow | Action::Fill | Action::Redeal => table.draw(),
                     _ => break,
                 }
             }

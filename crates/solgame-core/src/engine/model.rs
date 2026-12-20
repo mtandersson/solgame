@@ -33,6 +33,8 @@ pub enum Action {
     DealRow,
     /// Compact the board and fill its trailing slots from stock.
     Fill,
+    /// Shuffle and lay out the loose cards in a blocked gaps grid.
+    Redeal,
 }
 
 /// What happened, for animation, sound and statistics. Never decides rules.

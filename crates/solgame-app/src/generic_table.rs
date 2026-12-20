@@ -521,6 +521,7 @@ impl GenericTable {
                 } else {
                     assist::target_finish_plan(&self.game)
                         .or_else(|| assist::pile_merge_finish_plan(&self.game))
+                        .or_else(|| assist::gap_finish_plan(&self.game))
                 }
             })
             .flatten()
@@ -538,6 +539,9 @@ impl GenericTable {
                     }
                     Action::Move { .. } if assist::supports_pile_merge_finish(self.game.spec()) => {
                         "Safe piles merged."
+                    }
+                    Action::Move { .. } if self.game.spec().gap_redeals().is_some() => {
+                        "Safe row placement."
                     }
                     Action::Move { to, .. }
                         if self.game.spec().zones[to.index()].role == ZoneRole::Tableau =>

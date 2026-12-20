@@ -734,7 +734,7 @@ impl RuleGame {
     }
 
     /// Keep only the left-anchored suited prefix of each row.
-    fn gap_prefix(&self, row: usize) -> usize {
+    pub(super) fn gap_prefix(&self, row: usize) -> usize {
         let cards = &self.state.zones[row * 13..(row + 1) * 13];
         let suit = cards[0].first().map(|c| c.card.suit);
         cards

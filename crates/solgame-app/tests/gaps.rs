@@ -161,6 +161,12 @@ fn gaps_only_redeals_when_stuck_and_keeps_only_correct_prefixes() -> std::io::Re
     assert_eq!(table.game.legal_actions(), [Action::Redeal]);
     assert_eq!(assist::hints(&table.game), [Action::Redeal]);
     let before = table.game.clone();
+    table.toggle_autoplay();
+    table.advance_autoplay(0., false);
+    assert_eq!(table.game, before);
+    assert!(table.autoplay_enabled());
+    assert_eq!(table.game.redeals_used(), 0);
+    table.toggle_autoplay();
     let geometry = GenericBoard::for_game(&table.game);
     let control = geometry
         .hit(&table.game, geometry.slot(ZoneId(52)).unwrap().center())
@@ -383,5 +389,153 @@ fn gaps_shared_board_fits_and_seeded_redeal_win_survives_checkpoint() -> std::io
     assert!(!restored.game.is_won());
     restored.redo();
     assert!(restored.game.is_won());
+    Ok(())
+}
+
+#[test]
+fn gaps_auto_finishes_only_when_legal_moves_can_extend_every_remaining_row() -> std::io::Result<()>
+{
+    // Seed 27597, human/manual prefix of a known no-redeal win. Auto can
+    // complete this position without ever moving a card from a solved prefix.
+    const PREFIX: &[(u16, u16)] = &[
+        (7, 1),
+        (51, 3),
+        (47, 7),
+        (48, 30),
+        (9, 33),
+        (2, 9),
+        (45, 2),
+        (13, 45),
+        (14, 13),
+        (10, 14),
+        (3, 10),
+        (18, 3),
+        (41, 18),
+        (37, 41),
+        (46, 37),
+        (36, 46),
+        (15, 36),
+        (40, 15),
+        (26, 40),
+        (25, 26),
+        (37, 47),
+        (42, 37),
+        (38, 42),
+        (24, 38),
+        (35, 24),
+        (36, 25),
+        (28, 35),
+        (16, 28),
+        (41, 16),
+        (23, 36),
+        (34, 48),
+        (27, 34),
+        (44, 27),
+        (32, 44),
+        (0, 32),
+        (29, 0),
+        (8, 29),
+        (4, 8),
+        (17, 4),
+        (42, 17),
+        (22, 51),
+        (39, 22),
+        (19, 39),
+        (40, 23),
+        (43, 40),
+        (44, 41),
+        (33, 42),
+        (34, 43),
+        (28, 44),
+        (45, 28),
+        (29, 45),
+        (46, 29),
+        (9, 46),
+        (20, 9),
+        (1, 33),
+        (30, 1),
+        (47, 30),
+        (10, 47),
+        (12, 10),
+        (49, 12),
+        (2, 34),
+        (11, 2),
+        (5, 11),
+        (18, 5),
+        (31, 18),
+        (32, 19),
+        (33, 20),
+        (48, 31),
+        (21, 48),
+        (22, 49),
+        (34, 21),
+        (3, 22),
+        (35, 32),
+        (36, 33),
+        (24, 34),
+        (25, 35),
+        (37, 36),
+        (38, 37),
+        (12, 3),
+        (50, 12),
+    ];
+    let mut table = GenericTable::new(GAPS, 27597)?;
+    let opening = table.game.clone();
+    assert!(!opening.legal_actions().is_empty());
+    assert!(assist::gap_finish_plan(&opening).is_none());
+    table.toggle_autoplay();
+    table.advance_autoplay(1., false);
+    assert_eq!(table.game, opening);
+    assert!(table.autoplay_enabled());
+    for &(from, to) in PREFIX {
+        transfer(&mut table, from, to);
+    }
+    let before = table.game.clone();
+    let plan = assist::gap_finish_plan(&before).expect("known visible finish");
+    assert_eq!(plan.len(), 11);
+    assert_eq!(plan[0], action(23, 50));
+    assert_eq!(plan[10], action(51, 11));
+    let prefixes = [4, 10, 12, 11];
+    let mut expected = before.clone();
+    table.advance_autoplay(4., true);
+    assert_eq!(table.game.view(), before.view());
+    // Releasing the manual drag re-arms Auto before its next paced tick.
+    table.advance_autoplay(5., false);
+    assert_eq!(table.game.view(), before.view());
+    assert!(table.autoplay);
+    for (i, action) in plan.into_iter().enumerate() {
+        let t = 20. + 10. * i as f64;
+        assert!(matches!(action, Action::Move { count: 1, .. }));
+        expected.apply(action).unwrap();
+        table.advance_autoplay(t, false);
+        assert_eq!(
+            table.game.move_count(),
+            PREFIX.len() + i + 1,
+            "automatic step {i}"
+        );
+        assert_eq!(table.game.view(), expected.view());
+        table.advance_autoplay(t, false);
+        assert_eq!(table.game.move_count(), PREFIX.len() + i + 1);
+        assert_eq!(table.message, "Safe row placement.");
+        assert_eq!(table.game.redeals_used(), 0);
+        for (row, len) in prefixes.into_iter().enumerate() {
+            for col in 0..len {
+                let id = ZoneId((row * 13 + col) as u16);
+                assert_eq!(table.game.zone(id), before.zone(id));
+            }
+        }
+        identities(&table);
+    }
+    assert!(table.game.is_won());
+    assert_eq!(holes(&table), [12, 25, 38, 51]);
+    table.undo();
+    assert!(!table.game.is_won());
+    assert!(table.autoplay_enabled() && !table.autoplay);
+    table.advance_autoplay(900., false);
+    assert_eq!(table.game.move_count(), 90);
+    table.redo();
+    assert!(table.game.is_won());
+    assert_eq!(table.observe_win().unwrap().moves, 91);
+    assert!(table.observe_win().is_none());
     Ok(())
 }

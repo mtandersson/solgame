@@ -212,6 +212,34 @@ fn generic_hit(table: &GenericTable, p: Vec2) -> Option<GenericSpot> {
         })
 }
 
+/// A same-pile pairing drag must never turn into a single-card removal,
+/// including a quick drag whose held card has not been painted yet.
+fn generic_release_is_click(
+    table: &GenericTable,
+    origin: Option<Vec2>,
+    mouse: Vec2,
+    was_held: bool,
+) -> bool {
+    !was_held
+        && (table.game.spec().pair.is_none()
+            || origin.is_some_and(|point| point.distance(mouse) <= table_input::DRAG_DISTANCE))
+}
+
+#[cfg(test)]
+#[test]
+fn same_pile_king_drag_is_not_a_click_even_without_a_painted_held_card() {
+    let table = GenericTable::new("thirteens", 0).unwrap();
+    let start = vec2(100., 100.);
+    assert!(generic_release_is_click(&table, Some(start), start, false));
+    assert!(!generic_release_is_click(&table, Some(start), start, true));
+    assert!(!generic_release_is_click(
+        &table,
+        Some(start),
+        start + vec2(table_input::DRAG_DISTANCE + 1., 0.),
+        false
+    ));
+}
+
 /// The cards a drag from `spot` carries, at their resting places.
 fn generic_held(table: &GenericTable, spot: GenericSpot, press: Vec2) -> Option<held::Held> {
     let (zone, from) = table.lift(spot)?;
@@ -1573,6 +1601,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                         ZoneRole::Cell => "Cell",
                         ZoneRole::Stock => "Stock",
                         ZoneRole::Waste => "Waste",
+                        ZoneRole::Discard => "Discard",
                         _ => "",
                     })
                 })
@@ -4675,13 +4704,17 @@ async fn main() {
                     if let (Some(_), Some(lifted)) = (generic_down, &prev_held) {
                         launch_held(lifted, mouse);
                     }
+                    let click = generic_release_is_click(
+                        active,
+                        generic_down.map(|(_, origin)| origin),
+                        mouse,
+                        prev_held.is_some(),
+                    );
                     match release(generic_down.take(), mouse, prev_held.as_ref(), |p| {
                         generic_hit(active, p)
                     }) {
                         // A drag given up over its own pile is not a click.
-                        Some(Gesture::Activate(spot)) if prev_held.is_none() => {
-                            active.activate(spot)
-                        }
+                        Some(Gesture::Activate(spot)) if click => active.activate(spot),
                         Some(Gesture::Transfer(from, to)) => active.transfer(from, to),
                         _ => {}
                     }

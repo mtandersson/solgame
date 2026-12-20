@@ -304,6 +304,28 @@ mod tests {
     }
 
     #[test]
+    fn catalog_storage_domains_are_unambiguous() {
+        let mut ids = std::collections::HashSet::new();
+        let mut favorites = std::collections::HashSet::new();
+        let mut profiles = Vec::new();
+        for &game in VARIANTS.iter() {
+            assert!(ids.insert(game.registry_key()));
+            assert!(favorites.insert(game.favorite_key()));
+            assert_eq!(Variant::from_favorite_key(game.favorite_key()), Some(game));
+            let profile = game.checkpoint_profile().unwrap();
+            assert!(!profiles.contains(&profile));
+            profiles.push(profile);
+            if let Variant::Spec(spec) = game {
+                for alias in spec.aliases() {
+                    assert!(favorites.insert(alias));
+                    assert_eq!(Variant::from_favorite_key(alias), Some(game));
+                }
+            }
+        }
+        assert_eq!(ids.len(), registry::entries().len());
+    }
+
+    #[test]
     fn catalog_order_and_persistence_keys_stay_stable() {
         assert_eq!(
             VARIANTS[..17]

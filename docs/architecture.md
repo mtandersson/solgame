@@ -132,3 +132,5 @@ After that: spec batches run in parallel, one family per thread.
 - Behaviour drift during the port. Mitigation: equivalence tests and pinned replays before deleting legacy engines.
 - Hidden-information and scoring games (Pyramid scoring, Vegas scoring, timed play) are outside the first model. Add scoring as a separate event-driven layer later.
 - Licensing: original names where needed, original rules text and art, no copied assets.
+
+See [Adding a patience with existing mechanics](adding-a-patience.md) for the current registry workflow.

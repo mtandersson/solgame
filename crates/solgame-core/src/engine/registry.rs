@@ -233,7 +233,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-static DEFINITIONS: [Definition; 100] = [
+static DEFINITIONS: &[Definition] = &[
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2810,11 +2810,34 @@ static DEFINITIONS: [Definition; 100] = [
     },
 ];
 
-static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
-    LazyLock::new(|| validate(DEFINITIONS).expect("built-in game registry must be valid"));
+static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
+    let definitions = DEFINITIONS.iter().copied();
+    #[cfg(feature = "contract-fixture")]
+    let definitions = definitions.chain([staircase_fixture()]);
+    validate(definitions).expect("built-in game registry must be valid")
+});
 
-fn validate<const N: usize>(definitions: [Definition; N]) -> Result<[Entry; N], SpecError> {
-    let mut entries: Vec<Entry> = Vec::with_capacity(N);
+#[cfg(any(test, feature = "contract-fixture"))]
+fn staircase_fixture() -> Definition {
+    let template = DEFINITIONS.iter().find(|def| def.id == GOLF_RUSH).unwrap();
+    Definition {
+        id: "test-staircase",
+        factory: || {
+            let mut spec = golf_rush();
+            let game = Arc::make_mut(&mut spec);
+            game.id = GameId::new("test-staircase");
+            game.title = "Test staircase".into();
+            spec
+        },
+        metadata: Metadata {
+            name: "Test staircase",
+            ..template.metadata
+        },
+    }
+}
+
+fn validate(definitions: impl IntoIterator<Item = Definition>) -> Result<Vec<Entry>, SpecError> {
+    let mut entries: Vec<Entry> = Vec::new();
     for Definition {
         id,
         factory,
@@ -2849,14 +2872,12 @@ fn validate<const N: usize>(definitions: [Definition; N]) -> Result<[Entry; N], 
         }
         entries.push(Entry { spec, metadata });
     }
-    entries
-        .try_into()
-        .map_err(|_| SpecError("registry length mismatch".into()))
+    Ok(entries)
 }
 
 /// Enumerate the validated built-ins in display order.
 pub fn entries() -> &'static [Entry] {
-    &*BUILT_INS
+    &BUILT_INS
 }
 
 /// Resolve the built-in spec for an engine game ID.
@@ -2888,111 +2909,109 @@ mod tests {
     #[test]
     fn stable_ids_and_order() {
         let ids: Vec<_> = entries().iter().map(|entry| entry.id().as_str()).collect();
-        assert_eq!(
-            ids,
-            [
-                "klondike-draw1",
-                "klondike-draw3",
-                "freecell",
-                "spider-1suit",
-                "pyramid-single-pass",
-                "golf-non-wrapping",
-                "tripeaks-non-wrapping",
-                "spider-2suit",
-                "spider-4suit",
-                "thoughtful",
-                "whitehead",
-                "easthaven",
-                "yukon",
-                "russian",
-                "bakers",
-                "eight-off",
-                "seahaven-towers",
-                "spiderette",
-                "forty-thieves",
-                "copper-gate",
-                "evening-star",
-                "turning-mill",
-                "twin-falls",
-                "sun-vault",
-                "hidden-brook",
-                "garden-maze",
-                "echo-chamber",
-                "archipelago",
-                "royal-fountain",
-                "spring-well",
-                "autumn-loop",
-                "dawn-chorus",
-                "river-junction",
-                "slate-quarry",
-                "spiral-court",
-                "kings-ferry",
-                "stone-orchard",
-                "crosscurrent",
-                "sunrise-ridge",
-                "rainfall",
-                "amber-lock",
-                "north-wind",
-                "redwood-trail",
-                "crown-relay",
-                "silver-spire",
-                "three-keys",
-                "lantern-walk",
-                "glass-arcade",
-                "kingfisher",
-                "pocket-parade",
-                "mirror-hall",
-                "snow-bridge",
-                "harbor-lights",
-                "high-meadow",
-                "tidal-ring",
-                "painted-steps",
-                "moon-ladder",
-                "switchback",
-                "silk-road",
-                "canfield",
-                "accordion",
-                "clock",
-                "streets-and-alleys",
-                "simple-simon",
-                "australian-patience",
-                "alaska",
-                "double-klondike",
-                "thirteens",
-                "emperor",
-                "links",
-                "rank-and-file",
-                "corner-suite",
-                "scorpion",
-                "golf-rush",
-                "fourteen-out",
-                "batsford",
-                "black-hole",
-                "forty-and-eight",
-                "robert",
-                "flower-garden",
-                "aces-up",
-                "fan",
-                "shamrocks",
-                "wildflower",
-                "five-piles",
-                "bakers-dozen",
-                "forecell",
-                "monte-carlo",
-                "trusty-twelve",
-                "bristol",
-                "nestor",
-                "westcliff",
-                "giza",
-                "gaps",
-                "fortress",
-                "simple-pairs",
-                "trefoil",
-                "sir-tommy",
-                "deuces",
-                "cruel",
-            ]
-        );
+        // Preserve the published prefix while allowing new declarations at the end.
+        assert!(ids.starts_with(&[
+            "klondike-draw1",
+            "klondike-draw3",
+            "freecell",
+            "spider-1suit",
+            "pyramid-single-pass",
+            "golf-non-wrapping",
+            "tripeaks-non-wrapping",
+            "spider-2suit",
+            "spider-4suit",
+            "thoughtful",
+            "whitehead",
+            "easthaven",
+            "yukon",
+            "russian",
+            "bakers",
+            "eight-off",
+            "seahaven-towers",
+            "spiderette",
+            "forty-thieves",
+            "copper-gate",
+            "evening-star",
+            "turning-mill",
+            "twin-falls",
+            "sun-vault",
+            "hidden-brook",
+            "garden-maze",
+            "echo-chamber",
+            "archipelago",
+            "royal-fountain",
+            "spring-well",
+            "autumn-loop",
+            "dawn-chorus",
+            "river-junction",
+            "slate-quarry",
+            "spiral-court",
+            "kings-ferry",
+            "stone-orchard",
+            "crosscurrent",
+            "sunrise-ridge",
+            "rainfall",
+            "amber-lock",
+            "north-wind",
+            "redwood-trail",
+            "crown-relay",
+            "silver-spire",
+            "three-keys",
+            "lantern-walk",
+            "glass-arcade",
+            "kingfisher",
+            "pocket-parade",
+            "mirror-hall",
+            "snow-bridge",
+            "harbor-lights",
+            "high-meadow",
+            "tidal-ring",
+            "painted-steps",
+            "moon-ladder",
+            "switchback",
+            "silk-road",
+            "canfield",
+            "accordion",
+            "clock",
+            "streets-and-alleys",
+            "simple-simon",
+            "australian-patience",
+            "alaska",
+            "double-klondike",
+            "thirteens",
+            "emperor",
+            "links",
+            "rank-and-file",
+            "corner-suite",
+            "scorpion",
+            "golf-rush",
+            "fourteen-out",
+            "batsford",
+            "black-hole",
+            "forty-and-eight",
+            "robert",
+            "flower-garden",
+            "aces-up",
+            "fan",
+            "shamrocks",
+            "wildflower",
+            "five-piles",
+            "bakers-dozen",
+            "forecell",
+            "monte-carlo",
+            "trusty-twelve",
+            "bristol",
+            "nestor",
+            "westcliff",
+            "giza",
+            "gaps",
+            "fortress",
+            "simple-pairs",
+            "trefoil",
+            "sir-tommy",
+            "deuces",
+            "cruel",
+        ]));
         for entry in entries() {
             assert!(std::ptr::eq(lookup(entry.id()).unwrap(), entry));
             assert!(std::ptr::eq(
@@ -3123,10 +3142,13 @@ mod tests {
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);
+        }
+        for entry in entries() {
+            let expected = &entry.spec;
             for seed in [0, 42, u64::MAX] {
                 let game = entry.start(seed).unwrap();
                 assert_eq!(game.deal_id(), expected.deal_id(seed));
-                assert_eq!(game, RuleGame::new(Arc::clone(&expected), seed).unwrap());
+                assert_eq!(game, RuleGame::new(Arc::clone(expected), seed).unwrap());
                 assert_eq!(game.move_count(), 0);
                 assert!(game.view().zones.iter().any(|zone| !zone.cards.is_empty()));
             }
@@ -3144,19 +3166,8 @@ mod tests {
     #[test]
     fn a_new_definition_reuses_mechanics_and_desktop_profile() {
         let template = lookup_str(GOLF_RUSH).unwrap();
-        let [entry] = validate([Definition {
-            id: "test-staircase",
-            factory: || {
-                let mut spec = golf_rush();
-                Arc::make_mut(&mut spec).id = GameId::new("test-staircase");
-                spec
-            },
-            metadata: Metadata {
-                name: "Test staircase",
-                ..*template.metadata()
-            },
-        }])
-        .unwrap();
+        let entries = validate([staircase_fixture()]).unwrap();
+        let entry = &entries[0];
         assert_eq!(entry.metadata().desktop, template.metadata().desktop);
         assert_eq!(
             entry.start(1).unwrap().legal_actions(),
@@ -3166,10 +3177,7 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_ids_mismatched_factory_and_missing_metadata() {
-        let make = || {
-            let [_, _, free, ..] = DEFINITIONS;
-            free
-        };
+        let make = || DEFINITIONS[2];
         assert!(validate([make(), make()])
             .unwrap_err()
             .0

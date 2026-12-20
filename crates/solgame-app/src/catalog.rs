@@ -2029,7 +2029,19 @@ mod tests {
         picker.favorites_only = false;
         picker.query = "yukon".into();
         picker.rebuild();
-        assert_eq!(picker.matches.len(), 1);
+        for id in ["yukon", "double-yukon", "yukon-cells"] {
+            assert!(picker
+                .matches
+                .iter()
+                .any(|&i| VARIANTS[i].spec().id.as_str() == id));
+        }
+        let original = picker
+            .matches
+            .iter()
+            .copied()
+            .find(|&i| VARIANTS[i] == Variant::Yukon)
+            .unwrap();
+        picker.select(original);
         assert!(picker.preview_input(true, false));
         assert_eq!(picker.preview, Some(Variant::Yukon));
         picker.preview_input(false, true);
@@ -2167,7 +2179,19 @@ mod tests {
         picker.favorites_only = false;
         picker.query = "russian".into();
         picker.rebuild();
-        assert_eq!(picker.matches.len(), 1);
+        for id in ["russian", "russian-point"] {
+            assert!(picker
+                .matches
+                .iter()
+                .any(|&i| VARIANTS[i].spec().id.as_str() == id));
+        }
+        let original = picker
+            .matches
+            .iter()
+            .copied()
+            .find(|&i| VARIANTS[i] == Variant::Russian)
+            .unwrap();
+        picker.select(original);
         assert!(picker.preview_input(true, false));
         assert_eq!(picker.preview, Some(Variant::Russian));
         picker.preview_input(false, true);

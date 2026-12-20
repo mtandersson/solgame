@@ -43,6 +43,7 @@ pub mod streets_and_alleys;
 pub mod thirteens;
 pub mod tripeaks;
 pub mod trusty_twelve;
+pub mod yukon;
 
 pub use model::*;
 pub use rules::RuleGame;

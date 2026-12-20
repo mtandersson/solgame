@@ -438,6 +438,24 @@ impl BoardLayout {
         compact_hidden_first: true,
     };
 
+    /// Seven-column tableau with a pair of holding cells next to the four homes.
+    pub const TWO_CELLS_SEVEN: Self = Self {
+        top_zones: &[
+            Zone::Cell(0),
+            Zone::Cell(1),
+            Zone::Foundation(Suit::Clubs),
+            Zone::Foundation(Suit::Diamonds),
+            Zone::Foundation(Suit::Hearts),
+            Zone::Foundation(Suit::Spades),
+        ],
+        top_strip: Some(TopStrip {
+            width: 106.,
+            height: 132.,
+            pitch: 119.,
+        }),
+        ..Self::KLONDIKE
+    };
+
     /// Six-column tableau under the standard four suited foundations.
     pub const SIX_SUITED: Self = Self {
         left: 99.,

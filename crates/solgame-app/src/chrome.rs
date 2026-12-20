@@ -69,6 +69,7 @@ pub enum Tool {
     /// Menu only: cycles the animation speed.
     Speed,
     Spacing,
+    Piles,
     /// Menu only: the rank-by-suit overview of visible cards.
     Overview,
     /// Menu only: the daily patience calendar.
@@ -122,6 +123,7 @@ impl Tool {
             Self::Pause => ("Pause", KeyCode::P, false),
             Self::Speed => ("Animation speed", KeyCode::J, true),
             Self::Spacing => ("Card spacing", KeyCode::R, true),
+            Self::Piles => ("Pile overview…", KeyCode::H, true),
             Self::Overview => ("Card overview", KeyCode::O, false),
             Self::Daily => ("Daily patience…", KeyCode::E, true),
             Self::AutoStart => ("Auto on new deals", KeyCode::W, true),
@@ -182,6 +184,7 @@ pub fn header() {
     note_shown(Tool::Overview);
     note_shown(Tool::Daily);
     note_shown(Tool::Notes);
+    note_shown(Tool::Piles);
     let v = crate::viewport::visible();
     draw_rectangle(v.x, v.y, v.w, HEADER - v.y, rgb(palette().bar));
     draw_line(v.x, HEADER, v.x + v.w, HEADER, 1., rgb(palette().border));
@@ -267,7 +270,10 @@ const MENUS: [(&str, &[Tool]); 5] = [
             Tool::Autosave,
         ],
     ),
-    ("Help", &[Tool::Help, Tool::PileHelp, Tool::About]),
+    (
+        "Help",
+        &[Tool::Help, Tool::PileHelp, Tool::Piles, Tool::About],
+    ),
 ];
 
 #[derive(Default)]
@@ -755,6 +761,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::Spacing
         | Tool::AutoStart
         | Tool::Notes
+        | Tool::Piles
         | Tool::Overview
         | Tool::Daily
         | Tool::Exit => {} // Menu only; no toolbar hit target.

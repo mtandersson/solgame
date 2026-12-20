@@ -33,6 +33,7 @@ mod help_map;
 mod hint_cue;
 mod history_replay;
 mod pile_help;
+mod piles;
 mod recent_games;
 mod rules_help;
 mod run_clear;
@@ -4614,6 +4615,7 @@ async fn main() {
     let mut daily_panel: Option<daily::Daily> = None;
     let mut daily_launch = None;
     let mut notes_panel: Option<notes::Notes> = None;
+    let mut piles_panel: Option<piles::Piles> = None;
     let mut context: Option<context_menu::ContextMenu> = None;
     let mut last_auto = None;
     let mut last_loss = None;
@@ -4632,6 +4634,7 @@ async fn main() {
             overview.open()
                 || daily_panel.is_some()
                 || notes_panel.is_some()
+                || piles_panel.is_some()
                 || context.is_some()
                 || picker.is_some()
                 || !window.focused
@@ -4902,6 +4905,23 @@ async fn main() {
             present().await;
             continue;
         }
+        // The pile overview (#494) is a read-only modal.
+        if let Some(panel) = &mut piles_panel {
+            if let piles::Outcome::Close = panel.input(raw_press) {
+                piles_panel = None;
+            }
+            down = None;
+            free_down = None;
+            spider_down = None;
+            generic_down = None;
+            held::take();
+            draw_board!();
+            if let Some(panel) = &piles_panel {
+                panel.draw();
+            }
+            present().await;
+            continue;
+        }
         // Private notes (#503): modal, so typing never reaches the game.
         if let Some(panel) = &mut notes_panel {
             if let notes::Outcome::Close = panel.input(raw_press) {
@@ -5037,6 +5057,25 @@ async fn main() {
             generic_down = None;
             held::take();
             hints.clear();
+            draw_board!();
+            present().await;
+            continue;
+        }
+        if menu.tool == Some(chrome::Tool::Piles) {
+            if may_interrupt {
+                piles_panel = Some(piles::Piles::open(
+                    active_variant.title(),
+                    live_rules(&table, &free, &spider, &pyramid, &golf),
+                ));
+                down = None;
+                free_down = None;
+                spider_down = None;
+                generic_down = None;
+                held::take();
+                hints.clear();
+            } else {
+                chrome::message("Can't list the piles right now.");
+            }
             draw_board!();
             present().await;
             continue;

@@ -11,7 +11,7 @@ enum ProofRoute {
     Foundation,
     Removal,
     Target,
-    CollectionNotWired,
+    Collection,
     NoRoute,
 }
 
@@ -27,7 +27,7 @@ fn classify(spec: &GameSpec) -> ProofRoute {
         return if eligible_foundation_source {
             ProofRoute::Foundation
         } else if spec.collect.is_some() {
-            ProofRoute::CollectionNotWired
+            ProofRoute::Collection
         } else {
             ProofRoute::NoRoute
         };
@@ -84,7 +84,8 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
                 ProofRoute::Foundation => assist::finish_plan(&table.game),
                 ProofRoute::Removal => assist::removal_finish_plan(&table.game),
                 ProofRoute::Target => assist::target_finish_plan(&table.game),
-                ProofRoute::CollectionNotWired | ProofRoute::NoRoute => None,
+                ProofRoute::Collection => assist::collection_finish_plan(&table.game),
+                ProofRoute::NoRoute => None,
             }
             .and_then(|line| line.first().copied())
         } else {
@@ -103,7 +104,7 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
     // Pin the limits explicitly: a gap should be reconsidered, rather than
     // silently disappearing when rules or the planner change.
     assert_eq!(
-        groups[&ProofRoute::CollectionNotWired],
+        groups[&ProofRoute::Collection],
         ["simple-simon", "scorpion"]
     );
     assert_eq!(

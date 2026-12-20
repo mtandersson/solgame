@@ -264,3 +264,46 @@ fn simple_simon_wins_and_resumes_through_the_shared_board() -> std::io::Result<(
     assert!(table.observe_win().is_none());
     Ok(())
 }
+#[test]
+fn shared_auto_waits_for_a_complete_simon_finish_and_respects_cadence() -> std::io::Result<()> {
+    use solgame_core::engine::{assist::collection_finish_plan, Event};
+
+    let mut table = GenericTable::new(SIMPLE_SIMON, 1)?;
+    let columns = table.game.spec().zones_of(ZoneRole::Tableau);
+    table.toggle_autoplay();
+    let mut refused_legal_collection_prefix = false;
+    for (step, &(from, to, count)) in WIN.iter().enumerate() {
+        let now = 1. + step as f64 * 2.;
+        let before = table.game.clone();
+        let manual = transfer(columns[from as usize], columns[to as usize], count);
+        if let Some(plan) = collection_finish_plan(&before) {
+            assert!(refused_legal_collection_prefix);
+            let mut expected = before;
+            for (i, action) in plan.into_iter().enumerate() {
+                let t = now + (i * 3) as f64;
+                let events = expected.apply(action).unwrap();
+                assert!(events
+                    .iter()
+                    .any(|e| matches!(e, Event::RunCompleted { .. })));
+                table.advance_autoplay(t, false);
+                assert_eq!(table.game, expected);
+                table.advance_autoplay(t, false);
+                assert_eq!(table.game, expected, "no same-frame second collection");
+            }
+            assert!(table.game.is_won());
+            assert_eq!(table.observe_win().unwrap().deal.seed, 1);
+            assert!(table.observe_win().is_none());
+            return Ok(());
+        }
+        table.advance_autoplay(now, false);
+        assert_eq!(table.game, before, "Auto moved on a non-winning prefix");
+        let mut probe = before;
+        refused_legal_collection_prefix |= probe
+            .apply(manual)
+            .unwrap()
+            .iter()
+            .any(|e| matches!(e, Event::RunCompleted { .. }));
+        table.execute(manual).unwrap();
+    }
+    panic!("expected Auto to finish this seeded deal");
+}

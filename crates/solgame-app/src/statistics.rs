@@ -7,9 +7,9 @@ use macroquad::prelude::*;
 use solgame_app::history::{History, Summary, Variant, Win, WinStats};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const RESET: Rect = Rect::new(386., 528., 160., 35.);
-const ALL: Rect = Rect::new(556., 528., 140., 35.);
-const ROWS: usize = 10;
+pub(crate) const RESET: Rect = Rect::new(386., 528., 160., 35.);
+pub(crate) const ALL: Rect = Rect::new(556., 528., 140., 35.);
+pub(crate) const ROWS: usize = 10;
 
 #[derive(Default)]
 pub struct Statistics {
@@ -187,7 +187,7 @@ impl Statistics {
         words(&hint, 62., 551., 16., rgb(palette().muted));
     }
 }
-fn row(i: usize) -> Rect {
+pub(crate) fn row(i: usize) -> Rect {
     Rect::new(56., 218. + i as f32 * 25., 890., 24.)
 }
 const WIDTHS: [f32; 11] = [164., 49., 42., 56., 37., 77., 82., 72., 84., 103., 121.];

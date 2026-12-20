@@ -469,7 +469,8 @@ const SAMPLE: [Card; 6] = [
 ];
 const PREVIEW: Rect = Rect::new(169., 175., 662., 239.);
 const SAMPLE_W: f32 = 92.;
-const SAMPLE_H: f32 = SAMPLE_W * 134. / 96.;
+const MIN_LEGIBLE_W: f32 = 90.;
+const SAMPLE_H: f32 = 128.; // 92 x 128 keeps the 96 x 134 card shape on whole pixels
 const SAMPLE_GAP: f32 = 14.;
 
 const SAMPLE_RECTS: [Rect; 6] = {
@@ -625,7 +626,7 @@ mod face_picker_tests {
             assert!(r.x >= PREVIEW.x && r.right() <= PREVIEW.right());
             assert!(r.y >= PREVIEW.y && r.bottom() <= PREVIEW.bottom());
             assert!(SAMPLE_RECTS[i + 1..].iter().all(|o| !r.overlaps(o)));
-            assert!(r.w >= 90., "rank and suit stay legible");
+            assert!(r.w >= MIN_LEGIBLE_W, "rank and suit stay legible");
             for n in 0..FaceTheme::ALL.len() {
                 assert!(!r.overlaps(&deck_slot(n)));
             }

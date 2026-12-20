@@ -60,10 +60,20 @@ fn shared_games_expose_every_opening_action_to_pointer_and_keyboard() {
                         check(from, count.into());
                         check(to, 1);
                     }
-                    Action::Remove(z) => check(z, 1),
+                    Action::ExtractBuried { from, index, to } => {
+                        check(from, rules.zone(from).len() - usize::from(index));
+                        check(to, 1);
+                    }
+                    Action::Remove(z) | Action::TurnLastReserve(z) => check(z, 1),
                     Action::Pair(a, b) => {
                         check(a, 1);
                         check(b, 1);
+                    }
+                    Action::RemoveGroup(group) => {
+                        for &zone in group.as_slice() {
+                            check(zone, 1);
+                        }
+                        check(rules.spec().first_of(ZoneRole::Discard).unwrap(), 1);
                     }
                     _ => check(rules.spec().first_of(ZoneRole::Stock).unwrap(), 1),
                 }

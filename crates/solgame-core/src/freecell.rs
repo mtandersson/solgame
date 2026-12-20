@@ -439,8 +439,8 @@ mod tests {
     fn capacity_excludes_empty_destination_and_rejects_without_mutation() {
         let mut game = blank();
         game.board.columns[0] = vec![card(Spades, Three), card(Hearts, Two), card(Clubs, Ace)];
-        for index in 2..8 {
-            game.board.columns[index].push(card(Spades, King));
+        for column in &mut game.board.columns[2..8] {
+            column.push(card(Spades, King));
         }
         game.board.cells[..4].fill(Some(card(Hearts, King)));
         game.board.cells[0] = None;

@@ -95,6 +95,7 @@ fn refill_pairs(
         refill: Some(RefillRule {
             from: ZoneRole::Stock,
             to: ZoneRole::Tableau,
+            fallback: None,
         }),
         reach: None,
         clock: None,

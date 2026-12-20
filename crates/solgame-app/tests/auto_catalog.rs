@@ -123,8 +123,29 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
     // silently disappearing when rules or the planner change.
     assert_eq!(
         groups[&ProofRoute::Collection],
-        ["simple-simon", "scorpion"]
+        [
+            "simple-simon",
+            "scorpion",
+            "black-widow",
+            "tarantula",
+            "relaxed-spider",
+            "will-o-the-wisp",
+            "grounds-for-a-divorce",
+        ]
     );
+    for id in [
+        "beleaguered-castle",
+        "citadel",
+        "chessboard",
+        "castles-in-spain",
+        "stronghold",
+    ] {
+        assert!(groups[&ProofRoute::Foundation].contains(&id), "{id}");
+        assert!(
+            !registry::lookup_str(id).unwrap().spec().has_manual_stock(),
+            "{id}"
+        );
+    }
     assert_eq!(groups[&ProofRoute::FinalFan], ["trefoil"]);
     assert_eq!(groups[&ProofRoute::PileMerge], ["accordion"]);
     assert_eq!(groups[&ProofRoute::GapGrid], ["gaps"]);

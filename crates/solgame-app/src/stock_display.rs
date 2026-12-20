@@ -18,7 +18,7 @@ pub enum StockDisplay {
 impl StockDisplay {
     /// Discoverability while the card back hides the label inside the slot.
     pub fn shows_fill_shortcut(game: &RuleGame) -> bool {
-        game.spec().compaction.is_some()
+        game.spec().has_manual_fill()
             && matches!(Self::for_game(game), Some(Self::Cards | Self::Ready(_)))
     }
 
@@ -55,7 +55,7 @@ impl StockDisplay {
                 Err(_) => Self::Waiting("Play cards"),
             });
         }
-        if spec.compaction.is_some() {
+        if spec.has_manual_fill() {
             // Monte Carlo may still compact its grid after the last stock card.
             return Some(if game.can_apply(Action::Fill) {
                 Self::Ready("Fill (D)")
@@ -153,7 +153,13 @@ impl StockAmounts {
             use solgame_core::engine::DealRowWidth;
             let extra = match row.width {
                 DealRowWidth::Full => false,
-                DealRowWidth::AllowFinalPartial => cards % width != 0,
+                DealRowWidth::OccupiedOnly => {
+                    return Self {
+                        current: Some(StockAmount::Cards(cards)),
+                        recycles: None,
+                    };
+                }
+                DealRowWidth::AllowFinalPartial => !cards.is_multiple_of(width),
                 DealRowWidth::DivertFinalPartial { to } => {
                     let remainder = cards % width;
                     remainder != 0
@@ -165,7 +171,7 @@ impl StockAmounts {
                 recycles: None,
             };
         }
-        if spec.compaction.is_some() {
+        if spec.has_manual_fill() {
             return Self::default();
         }
         if let Some(policy) = spec.stock {
@@ -303,6 +309,20 @@ mod tests {
         assert_eq!(StockAmounts::for_game(&game), expected(n));
         game.apply(Action::Draw).unwrap();
         assert_eq!(StockAmounts::for_game(&game), expected(n - 1));
+    }
+
+    #[test]
+    fn variable_width_stock_shows_cards_not_a_fixed_row_count() {
+        let mut game = started("grounds-for-a-divorce");
+        assert_eq!(
+            StockAmounts::for_game(&game).current,
+            Some(StockAmount::Cards(54))
+        );
+        game.apply(Action::DealRow).unwrap();
+        assert_eq!(
+            StockAmounts::for_game(&game).current,
+            Some(StockAmount::Cards(44))
+        );
     }
 
     #[test]

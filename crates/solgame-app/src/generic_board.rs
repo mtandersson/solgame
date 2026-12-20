@@ -31,6 +31,7 @@ struct Free {
     fan_all: bool,
     /// Maximum height of a fan in a row facing another row.
     fan_height: Option<f32>,
+    cell_fan_height: Option<f32>,
 }
 
 const CARD: (f32, f32) = (86., 108.);
@@ -140,6 +141,23 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
             }),
             (0., 22.),
         ),
+        Grid::StockLattice { .. } => (
+            place(&|_, _, (column, row)| {
+                (57. + f32::from(column) * 100., 84. + f32::from(row) * 132.)
+            }),
+            (0., 22.),
+        ),
+        Grid::LayeredCells => (
+            place(&|_, role, (column, _)| {
+                let x = f32::from(column);
+                match role {
+                    ZoneRole::Foundation => (107. + x * 100., 84.),
+                    ZoneRole::Cell => (207. + x * 100., 208.),
+                    _ => (107. + x * 100., 363.),
+                }
+            }),
+            (0., 22.),
+        ),
         Grid::ThreeByThree => (
             place(&|_, role, (column, row)| {
                 let (column, row) = (f32::from(column), f32::from(row));
@@ -193,7 +211,12 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         order,
         step,
         fan_all,
-        fan_height: matches!(grid, Grid::Fans(_)).then_some(190.),
+        cell_fan_height: matches!(grid, Grid::LayeredCells).then_some(145.),
+        fan_height: match grid {
+            Grid::Fans(_) => Some(190.),
+            Grid::StockLattice { fan_height } => Some(f32::from(fan_height)),
+            _ => None,
+        },
     })
 }
 
@@ -239,6 +262,7 @@ impl GenericBoard {
             BoardProfile::Columns(Strip::FourDiscard) => BoardLayout::ACES_UP,
             BoardProfile::Columns(Strip::TenDiscard) => BoardLayout::THIRTEENS,
             BoardProfile::Columns(Strip::Cells) => BoardLayout::FREECELL,
+            BoardProfile::Columns(Strip::TwoCellsSeven) => BoardLayout::TWO_CELLS_SEVEN,
             BoardProfile::Columns(Strip::ThirteenHomes) => BoardLayout::BAKERS_DOZEN,
             BoardProfile::Columns(Strip::WideStock(columns)) => BoardLayout::wide_stock(columns),
             BoardProfile::Columns(Strip::TwelveStock) => BoardLayout::TRUSTY_TWELVE,
@@ -249,12 +273,18 @@ impl GenericBoard {
             BoardProfile::Columns(Strip::SevenNumbered) => BoardLayout::SCORPION,
             BoardProfile::Columns(Strip::EightMultiWaste) => BoardLayout::BRISTOL,
             BoardProfile::Columns(Strip::TenNumbered) => BoardLayout::FORTRESS,
+            BoardProfile::Columns(Strip::CastleHomes(columns)) => {
+                BoardLayout::open_castle(columns, false)
+            }
+            BoardProfile::Columns(Strip::CastleCell) => BoardLayout::open_castle(8, true),
             BoardProfile::Columns(Strip::TenSuited) => BoardLayout::WESTCLIFF,
             BoardProfile::Columns(Strip::EightCompact) => BoardLayout::FORTY_AND_EIGHT,
             BoardProfile::Columns(Strip::TenReserve) => BoardLayout::BATSFORD,
             BoardProfile::Columns(Strip::NineNumbered) => BoardLayout::CORNER_SUITE,
             BoardProfile::Columns(Strip::NineCompact) => BoardLayout::DOUBLE_KLONDIKE,
             BoardProfile::Columns(Strip::SevenSuited) => BoardLayout::KLONDIKE,
+            BoardProfile::Columns(Strip::SixSuited) => BoardLayout::SIX_SUITED,
+            BoardProfile::Columns(Strip::SevenRuns) => BoardLayout::SPIDERETTE_RUNS,
             _ if game.spec().first_of(ZoneRole::Cell).is_some() => BoardLayout::STOCK_WITH_CELLS,
             _ => BoardLayout::FORTY_THIEVES,
         }
@@ -292,6 +322,12 @@ impl GenericBoard {
                 spec.role,
                 ZoneRole::Stock | ZoneRole::Waste | ZoneRole::Foundation | ZoneRole::Reserve
             )
+            || (spec.role == ZoneRole::Cell
+                && matches!(
+                    self.profile.board,
+                    BoardProfile::Grid(Grid::StockLattice { .. })
+                ))
+            || (spec.role == ZoneRole::Discard && game.spec().group_rule().is_some())
             || spec.layout == solgame_core::engine::Layout::FanDown
             || game
                 .spec()
@@ -368,6 +404,7 @@ impl GenericBoard {
             step: (0., 0.),
             fan_all: false,
             fan_height: None,
+            cell_fan_height: None,
         });
         board
     }
@@ -407,7 +444,12 @@ impl GenericBoard {
             // Squeeze a long fan before the next row or the board bottom.
             let spread: f32 = steps.iter().rev().skip(1).sum();
             let mut room = crate::board::TABLEAU_BOTTOM - base.y - base.h;
-            if let Some(height) = free.fan_height {
+            let fan_height = if game.spec().zones[zone.index()].role == ZoneRole::Cell {
+                free.cell_fan_height.or(free.fan_height)
+            } else {
+                free.fan_height
+            };
+            if let Some(height) = fan_height {
                 room = room.min(height - base.h);
             }
             let scale = if spread > room && spread > 0. {
@@ -600,6 +642,96 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn five_klondike_variants_place_all_their_zones() {
+        for (key, columns) in [
+            ("thumb-and-pouch", 7),
+            ("blind-alleys", 6),
+            ("eastcliff", 7),
+            ("big-harp", 10),
+            ("aunt-mary", 6),
+        ] {
+            let game = generic(key, 17);
+            let board = GenericBoard::for_game(&game);
+            assert_eq!(
+                game.spec().zones_of(ZoneRole::Tableau).len(),
+                columns,
+                "{key}"
+            );
+            for i in 0..game.spec().zones.len() {
+                let zone = ZoneId(i as u16);
+                let slot = board.slot(zone).expect("every pile has a slot");
+                assert!(slot.x >= 0. && slot.right() <= 1000., "{key} slot {i}");
+                let rects = board.card_rects(&game, zone);
+                let point = rects.last().copied().unwrap_or(slot).center();
+                assert_eq!(
+                    board.hit(&game, point).unwrap().zone,
+                    zone,
+                    "{key} slot {i}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn new_spider_games_place_visible_tableau_stock_and_homes() {
+        for key in [
+            "black-widow",
+            "tarantula",
+            "relaxed-spider",
+            "will-o-the-wisp",
+            "grounds-for-a-divorce",
+        ] {
+            let game = generic(key, 17);
+            let board = GenericBoard::for_game(&game);
+            for (i, _) in game.spec().zones.iter().enumerate() {
+                let zone = ZoneId(i as u16);
+                let slot = board.slot(zone).expect("every pile has a slot");
+                assert!(slot.x >= 0. && slot.right() <= 1000., "{key} slot {i}");
+                let rects = board.card_rects(&game, zone);
+                let point = rects.last().copied().unwrap_or(slot).center();
+                assert_eq!(
+                    board.hit(&game, point).unwrap().zone,
+                    zone,
+                    "{key} slot {i}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn castle_tableau_homes_and_cell_fit_and_hit_at_both_widths() {
+        for (left, width) in [(0., 1000.), (-200., 1400.)] {
+            crate::board::set_visible_span(left, width);
+            for key in [
+                "beleaguered-castle",
+                "citadel",
+                "chessboard",
+                "castles-in-spain",
+                "stronghold",
+            ] {
+                let game = generic(key, 17);
+                let board = GenericBoard::for_game(&game);
+                for i in 0..game.spec().zones.len() {
+                    let zone = ZoneId(i as u16);
+                    let slot = board.slot(zone).expect("every pile has a slot");
+                    assert!(
+                        slot.x >= left && slot.right() <= left + width,
+                        "{key} slot {i}"
+                    );
+                    let rects = board.card_rects(&game, zone);
+                    let point = rects.last().copied().unwrap_or(slot).center();
+                    assert_eq!(
+                        board.hit(&game, point).unwrap().zone,
+                        zone,
+                        "{key} slot {i}"
+                    );
+                }
+            }
+        }
+        crate::board::set_visible_span(0., 1000.);
     }
 
     #[test]

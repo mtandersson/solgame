@@ -286,6 +286,13 @@ impl KlondikeGame {
         }
     }
 
+    pub fn can_transfer_explicitly(&self, from: Source, to: Destination) -> bool {
+        self.can_apply(Move::Transfer { from, to })
+            || self
+                .whitehead_compound(from, to)
+                .is_some_and(|action| self.rules.can_apply(action))
+    }
+
     pub fn can_apply(&self, mv: Move) -> bool {
         self.action_for(mv).is_some_and(|a| self.rules.can_apply(a))
     }
@@ -294,12 +301,16 @@ impl KlondikeGame {
         self.apply_with_events(mv).map(|_| ())
     }
 
-    pub(crate) fn apply_with_events(
+    fn apply_with_events(&mut self, mv: Move) -> Result<solgame_core::engine::Events, MoveError> {
+        let action = self.action_for(mv).ok_or(MoveError::InvalidColumn)?;
+        self.apply_action_with_events(action)
+    }
+
+    pub(crate) fn apply_action_with_events(
         &mut self,
-        mv: Move,
+        action: Action,
     ) -> Result<solgame_core::engine::Events, MoveError> {
         use solgame_core::engine::IllegalMove as I;
-        let action = self.action_for(mv).ok_or(MoveError::InvalidColumn)?;
         let events = self.rules.apply(action).map_err(|e| match e {
             I::Empty | I::NoStock | I::NoRedeals => MoveError::Empty,
             I::FaceDown => MoveError::FaceDown,
@@ -385,6 +396,33 @@ impl KlondikeGame {
             plan.push(mv);
         }
         Some(plan)
+    }
+
+    /// Explicit Whitehead input can pick up a buffered transfer; quick moves stay ordinary.
+    pub fn can_pick_up_whitehead(&self, column: usize, index: usize) -> bool {
+        self.is_movable_run(column, index)
+            || (self.is_whitehead()
+                && self.tableau.get(column).is_some_and(|&zone| {
+                    self.column(column)
+                        .len()
+                        .checked_sub(index)
+                        .is_some_and(|count| self.rules.can_lift_compound(zone, count))
+                }))
+    }
+
+    pub(crate) fn whitehead_compound(&self, from: Source, to: Destination) -> Option<Action> {
+        if !self.is_whitehead() {
+            return None;
+        }
+        let (Source::Tableau { column, index }, Destination::Tableau(target)) = (from, to) else {
+            return None;
+        };
+        let count = u8::try_from(self.column(column).len().checked_sub(index)?).ok()?;
+        Some(Action::CompoundMove {
+            from: *self.tableau.get(column)?,
+            count,
+            to: *self.tableau.get(target)?,
+        })
     }
 
     /// Whether a tableau suffix can be picked up, before considering its destination.

@@ -842,6 +842,25 @@ mod tests {
         let mut picker = Catalog::new(Variant::FreeCell);
         picker.query = "spider".into();
         picker.rebuild();
+        let relaxed = Variant::from_favorite_key("relaxed-spider").unwrap();
+        assert!(picker.matches.iter().any(|&i| VARIANTS[i] == relaxed));
+
+        // Use the ordinary Favorites filter to give the scripted draw a stable
+        // four-game pool, without narrowing what the real gallery search matches.
+        let native_spider = [
+            Variant::SpiderOneSuit,
+            Variant::SpiderTwoSuit,
+            Variant::SpiderFourSuit,
+            Variant::Spiderette,
+        ];
+        picker.favorites = VARIANTS.iter().map(|v| native_spider.contains(v)).collect();
+        picker.choose_filter(1);
+        assert!(picker
+            .matches
+            .iter()
+            .map(|&i| VARIANTS[i])
+            .eq(native_spider));
+
         // These pools have two or three eligible variants. Six is an accepted
         // draw for both by rejection sampling and picks their first entry.
         let first = || {
@@ -1187,7 +1206,13 @@ mod tests {
         let baker = VARIANTS.iter().position(|v| *v == Variant::Bakers).unwrap();
         catalog.query = "Baker's Game".into();
         catalog.rebuild();
-        assert_eq!(catalog.matches, [baker]);
+        let king_only = VARIANTS
+            .iter()
+            .position(|v| {
+                v.spec().id.as_str() == solgame_core::engine::cell_games::KING_ONLY_BAKERS
+            })
+            .unwrap();
+        assert_eq!(catalog.matches, [baker, king_only]);
         assert_eq!(catalog.first_visible, 0);
         assert!(catalog.row_under_pointer(hit).is_none());
         assert!(!catalog.scroll(hit, 1.));
@@ -1535,7 +1560,7 @@ mod tests {
                 Profile::FreeCell,
                 901,
             );
-            let mut pending = None;
+            let mut pending = solgame_app::host::Dialogs::new(solgame_app::host::WindowId(1));
             assert!(!accept_checkpoint(&mut pending, CheckpointCommand::Resume));
             assert!(free.is_some());
             assert!(accept_checkpoint(&mut pending, CheckpointCommand::Resume));
@@ -2010,7 +2035,19 @@ mod tests {
         picker.favorites_only = false;
         picker.query = "yukon".into();
         picker.rebuild();
-        assert_eq!(picker.matches.len(), 1);
+        for id in ["yukon", "double-yukon", "yukon-cells"] {
+            assert!(picker
+                .matches
+                .iter()
+                .any(|&i| VARIANTS[i].spec().id.as_str() == id));
+        }
+        let original = picker
+            .matches
+            .iter()
+            .copied()
+            .find(|&i| VARIANTS[i] == Variant::Yukon)
+            .unwrap();
+        picker.select(original);
         assert!(picker.preview_input(true, false));
         assert_eq!(picker.preview, Some(Variant::Yukon));
         picker.preview_input(false, true);
@@ -2148,7 +2185,19 @@ mod tests {
         picker.favorites_only = false;
         picker.query = "russian".into();
         picker.rebuild();
-        assert_eq!(picker.matches.len(), 1);
+        for id in ["russian", "russian-point"] {
+            assert!(picker
+                .matches
+                .iter()
+                .any(|&i| VARIANTS[i].spec().id.as_str() == id));
+        }
+        let original = picker
+            .matches
+            .iter()
+            .copied()
+            .find(|&i| VARIANTS[i] == Variant::Russian)
+            .unwrap();
+        picker.select(original);
         assert!(picker.preview_input(true, false));
         assert_eq!(picker.preview, Some(Variant::Russian));
         picker.preview_input(false, true);
@@ -2277,7 +2326,18 @@ mod tests {
         picker.favorites_only = false;
         picker.query = "Bakers Game".into();
         picker.rebuild();
-        assert_eq!(picker.matches.len(), 1);
+        assert!(picker
+            .matches
+            .iter()
+            .any(|&i| VARIANTS[i].spec().id.as_str()
+                == solgame_core::engine::cell_games::KING_ONLY_BAKERS));
+        let original = picker
+            .matches
+            .iter()
+            .copied()
+            .find(|&i| VARIANTS[i] == Variant::Bakers)
+            .unwrap();
+        picker.select(original);
         assert!(picker.preview_input(true, false));
         assert_eq!(picker.preview, Some(Variant::Bakers));
         picker.preview_input(false, true);

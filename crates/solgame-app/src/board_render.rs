@@ -22,6 +22,8 @@ pub struct Paint<'a> {
     pub focus: Option<(ZoneId, usize)>,
     /// The picked-up card, framed whether or not the keyboard is in use.
     pub selected: Option<(ZoneId, usize)>,
+    /// Visible single-card slots selected for one group removal.
+    pub selected_group: &'a [ZoneId],
     /// Where dealt cards fly from.
     pub deal_from: Rect,
     /// Position of a card in the deal under way; `None` for cards that never fly.
@@ -295,16 +297,19 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
     let total = paint.deal_total;
     let stock = game.spec().first_of(ZoneRole::Stock);
     let stock_display = StockDisplay::for_game(game);
-    for zone in board.draw_order(game) {
-        let Some(slot) = board.slot(zone) else {
-            continue;
-        };
+    use solgame_app::host::{BoardView, Pile};
+    let view = BoardView { game, board };
+    for Pile {
+        zone,
+        slot,
+        mut rects,
+        fanned,
+    } in view.piles()
+    {
         let all = game.zone(zone);
         // Cards being dragged are drawn under the pointer, not on their pile.
         let cards = &all[..(paint.shown)(zone, all.len()).min(all.len())];
-        let mut rects = board.card_rects(game, zone);
         rects.truncate(cards.len());
-        let fanned = board.fanned(game, zone);
         let mut start = cards.len().saturating_sub(1);
         if !fanned {
             for (index, rect) in rects.iter_mut().enumerate() {
@@ -357,6 +362,11 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                 .get(index + 1)
                 .filter(|_| fanned && next_landed)
                 .map(|next| Rect::new(rect.x, rect.y, rect.w, next.y - rect.y));
+            crate::card_peek::painted(
+                rect,
+                (state.face_up && game.spec().zones[zone.index()].role != ZoneRole::Stock)
+                    .then_some(state.card),
+            );
             match (state.face_up, band, paint.track) {
                 // Face-down places are noted even untracked, so a turned card flips.
                 (false, _, _) => {
@@ -416,7 +426,12 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
             }
         }
         let frames = [
-            (paint.selected, true),
+            (
+                paint
+                    .selected
+                    .or_else(|| paint.selected_group.contains(&zone).then_some((zone, 0))),
+                true,
+            ),
             (paint.focus.filter(|_| paint.keys), false),
         ];
         for (spot, selected) in frames {

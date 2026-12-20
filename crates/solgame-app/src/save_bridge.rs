@@ -83,16 +83,44 @@ impl Lockstep for FreecellGame {
 
 impl Lockstep for SpiderGame {
     fn engine(&self, action: Saved) -> Option<engine::Action> {
-        let Saved::Spider(a) = action else {
-            return None;
-        };
-        self.action_for(a)
+        use solgame_core::spider::Action;
+
+        match action {
+            Saved::Spider(a) => self.action_for(a),
+            Saved::SpiderCompound { from, index, to } => {
+                let engine::Action::Move { from, count, to } =
+                    self.action_for(Action::Move { from, index, to })?
+                else {
+                    return None;
+                };
+                Some(engine::Action::CompoundMove { from, count, to })
+            }
+            _ => None,
+        }
     }
     fn legacy(&self, action: engine::Action) -> Option<Saved> {
-        self.legacy_for(action).map(Saved::Spider)
+        use solgame_core::spider::Action;
+
+        match action {
+            engine::Action::CompoundMove { from, count, to } => {
+                let Action::Move { from, index, to } =
+                    self.legacy_for(engine::Action::Move { from, count, to })?
+                else {
+                    return None;
+                };
+                Some(Saved::SpiderCompound { from, index, to })
+            }
+            _ => self.legacy_for(action).map(Saved::Spider),
+        }
     }
     fn apply(&mut self, action: Saved) -> bool {
-        matches!(action, Saved::Spider(a) if SpiderGame::apply(self, a).is_ok())
+        match action {
+            Saved::Spider(a) => SpiderGame::apply(self, a).is_ok(),
+            Saved::SpiderCompound { from, index, to } => {
+                self.apply_compound(from, index, to).is_ok()
+            }
+            _ => false,
+        }
     }
 }
 

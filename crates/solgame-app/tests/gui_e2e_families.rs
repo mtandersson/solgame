@@ -131,10 +131,14 @@ fn top(game: &RuleGame, layout: BoardLayout, c: usize) -> Vec2 {
 }
 
 fn run(id: &str, seed: u64, play: impl FnOnce(&Window, &mut RuleGame)) {
-    let root = std::env::temp_dir()
-        .canonicalize()
-        .unwrap()
-        .join(format!("solgame-e2e-{id}-{}", std::process::id()));
+    with_input(id, seed, "", play)
+}
+fn with_input(id: &str, seed: u64, options: &str, play: impl FnOnce(&Window, &mut RuleGame)) {
+    let root = std::env::temp_dir().canonicalize().unwrap().join(format!(
+        "solgame-e2e-{id}-{seed}-{:?}-{}",
+        std::thread::current().id(),
+        std::process::id()
+    ));
     std::fs::create_dir(&root).unwrap();
     eprintln!("{id} seed {seed} in {}", root.display());
     let store = Store::new(root.join("solgame/checkpoint.bin"));
@@ -147,6 +151,7 @@ fn run(id: &str, seed: u64, play: impl FnOnce(&Window, &mut RuleGame)) {
         actions: Vec::new(),
     };
     store.save_generic(&initial).unwrap();
+    std::fs::write(root.join("solgame/appearance.conf"), options).unwrap();
     let w = Window::launch(&root);
     play(&w, &mut expected);
     w.input("key F11");
@@ -329,6 +334,120 @@ fn whitehead_help_preserves_deal() {
         for key in ["End", "Home", "Tab", "Tab", "Escape", "F1", "F1", "d"] {
             w.input(&format!("key {key}"));
         }
+        g.apply(Action::Draw).unwrap();
+    })
+}
+
+#[test]
+#[ignore = "requires Xvfb and xdotool"]
+fn peek_keeps_the_selected_freecell_card() {
+    run("freecell", 5, |w, g| {
+        let columns = g.spec().zones_of(ZoneRole::Tableau);
+        let layout = BoardLayout::FREECELL;
+        let from = columns[3];
+        let first_band = GenericBoard::new(g, layout).card_rects(g, from)[0];
+        w.point(top(g, layout, 3), "click 1");
+        w.point(
+            Vec2::new(first_band.center().x, first_band.y + 6.),
+            "keydown Control_L sleep 0.1 click 3 sleep 0.1 keyup Control_L",
+        );
+        // If inspection did not consume this click, the selected card
+        // would be moved into a free cell.
+        w.point(
+            layout
+                .slot(solgame_app::board::Zone::Cell(0))
+                .unwrap()
+                .center(),
+            "click 1",
+        );
+        w.input("key v");
+        w.input("key Right");
+        w.input("key Escape");
+        w.point(top(g, layout, 0), "click 1");
+        g.apply(Action::Move {
+            from,
+            to: columns[0],
+            count: 1,
+        })
+        .unwrap();
+    })
+}
+
+#[test]
+#[ignore = "requires Xvfb and xdotool"]
+fn practice_preserves_live_attempt() {
+    run("whitehead", 5, |w, g| {
+        w.input("key d");
+        g.apply(Action::Draw).unwrap();
+        for key in [
+            "b", "Right", "space", "r", "Right", "Escape", "d", "Escape", "d",
+        ] {
+            w.input(&format!("key {key}"));
+        }
+        g.apply(Action::Draw).unwrap();
+    })
+}
+
+#[test]
+#[ignore = "requires Xvfb and xdotool"]
+fn input_styles() {
+    with_input("klondike-draw1", 5, "single=on\ninput=click\n", |w, g| {
+        let columns = g.spec().zones_of(ZoneRole::Tableau);
+        // This would be a legal transfer in the default mode.
+        w.drag(
+            top(g, BoardLayout::KLONDIKE, 0),
+            top(g, BoardLayout::KLONDIKE, 4),
+        );
+        for col in [2, 3] {
+            w.point(
+                top(g, BoardLayout::KLONDIKE, col),
+                if col == 2 {
+                    "click --repeat 2 --delay 100 1"
+                } else {
+                    "click 1"
+                },
+            );
+            g.apply(assist::foundation_action(g, columns[col]).unwrap())
+                .unwrap();
+        }
+    });
+    for mode in ["drag", "click"] {
+        with_input(
+            "freecell",
+            5,
+            &format!("single=on\ninput={mode}\n"),
+            |w, g| {
+                let cols = g.spec().zones_of(ZoneRole::Tableau);
+                let from = top(g, BoardLayout::FREECELL, 3);
+                let to = top(g, BoardLayout::FREECELL, 0);
+                w.point(from, "click 1");
+                w.point(to, "click 1");
+                if mode == "drag" {
+                    w.drag(from, to);
+                }
+                g.apply(Action::Move {
+                    from: cols[3],
+                    count: 1,
+                    to: cols[0],
+                })
+                .unwrap();
+            },
+        )
+    }
+}
+
+#[test]
+#[ignore = "requires Xvfb and xdotool"]
+fn checkpoint_cancel_returns_keyboard_focus_without_drawing_from_stock() {
+    run("klondike-draw1", 5, |w, g| {
+        w.input("key F11");
+        let stock = g.spec().first_of(ZoneRole::Stock).unwrap();
+        let point = GenericBoard::new(g, BoardLayout::KLONDIKE)
+            .slot(stock)
+            .unwrap()
+            .center();
+        w.point(point, "mousedown 1 sleep 0.1 mouseup 1");
+        w.input("key d");
         g.apply(Action::Draw).unwrap();
     })
 }

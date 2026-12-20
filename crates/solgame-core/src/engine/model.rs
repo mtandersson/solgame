@@ -18,19 +18,63 @@ pub struct CardState {
     pub face_up: bool,
 }
 
+/// Maximum selected tableau slots in an atomic group removal.
+pub const MAX_GROUP_SLOTS: usize = 9;
+
+/// Canonical ordered, unique tableau zone IDs for one group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GroupSlots {
+    zones: [ZoneId; MAX_GROUP_SLOTS],
+    len: u8,
+}
+
+impl GroupSlots {
+    pub fn new(selected: &[ZoneId]) -> Option<Self> {
+        if !(2..=MAX_GROUP_SLOTS).contains(&selected.len()) {
+            return None;
+        }
+        let mut zones = [ZoneId(0); MAX_GROUP_SLOTS];
+        let used = &mut zones[..selected.len()];
+        used.copy_from_slice(selected);
+        used.sort_unstable_by_key(|zone| zone.index());
+        if used.windows(2).any(|pair| pair[0] == pair[1]) {
+            return None;
+        }
+        Some(Self {
+            zones,
+            len: selected.len() as u8,
+        })
+    }
+
+    pub fn as_slice(&self) -> &[ZoneId] {
+        &self.zones[..usize::from(self.len)]
+    }
+}
+
 /// Every player intent, for every game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     /// Move the top `count` cards of `from` (kept in order) onto `to`.
     Move { from: ZoneId, count: u8, to: ZoneId },
-    /// A rank-descending mixed run proved by ordinary moves through empty buffers.
+    /// A visible descending run proved by ordinary moves through empty buffers.
     CompoundMove { from: ZoneId, count: u8, to: ZoneId },
+    /// Spend the permitted draw to play one face-up card underneath another.
+    /// The index is zero-based from the bottom of the source fan.
+    ExtractBuried {
+        from: ZoneId,
+        index: u16,
+        to: ZoneId,
+    },
     /// Stock to waste, or recycle the waste when the stock is empty.
     Draw,
+    /// Explicitly turn the sole remaining face-down card of an opted-in reserve.
+    TurnLastReserve(ZoneId),
     /// Remove the playable top card of a zone (a lone king in Pyramid).
     Remove(ZoneId),
     /// Remove the playable top cards of two zones together.
     Pair(ZoneId, ZoneId),
+    /// Remove an explicitly confirmed group of visible tableau cards.
+    RemoveGroup(GroupSlots),
     /// Deal one stock card per enabled target, in the deal-row rule's order.
     DealRow,
     /// Compact the board and fill its trailing slots from stock.

@@ -262,10 +262,10 @@ impl Overview {
                 rgb(palette().muted),
             );
         }
-        for rank in 0..13 {
-            for suit in 0..4 {
+        for (rank, rank_spots) in census.spots.iter().enumerate() {
+            for (suit, spots) in rank_spots.iter().enumerate() {
                 let r = cell(panel, rank, suit);
-                let here = census.spots[rank][suit].len();
+                let here = spots.len();
                 let focused = (rank, suit) == (self.rank, self.suit);
                 let fill = if focused {
                     rgb(palette().button)

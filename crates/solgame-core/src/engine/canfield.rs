@@ -117,6 +117,7 @@ pub fn canfield() -> Arc<GameSpec> {
         refill: Some(RefillRule {
             from: ZoneRole::Reserve,
             to: ZoneRole::Tableau,
+            fallback: None,
         }),
         reach: None,
         clock: None,

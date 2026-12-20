@@ -12,10 +12,18 @@ use super::{
     black_hole::{black_hole, BLACK_HOLE},
     bristol::{bristol, BRISTOL},
     canfield::{canfield, CANFIELD},
+    cell_games::{
+        clink, footling, four_colours, headquarters, king_only_bakers, CLINK, FOOTLING,
+        FOUR_COLOURS, HEADQUARTERS, KING_ONLY_BAKERS,
+    },
     clock::{clock, CLOCK},
     corner_suite::{corner_suite, CORNER_SUITE},
     double_klondike::{double_klondike, DOUBLE_KLONDIKE},
-    fan::{cruel, fan, shamrocks, trefoil, CRUEL, FAN, SHAMROCKS, TREFOIL},
+    fan::{
+        bear_river, cruel, fan, la_belle_lucie, scotch_patience, shamrocks, super_flower_garden,
+        three_shuffles_and_a_draw, trefoil, BEAR_RIVER, CRUEL, FAN, LA_BELLE_LUCIE,
+        SCOTCH_PATIENCE, SHAMROCKS, SUPER_FLOWER_GARDEN, THREE_SHUFFLES_AND_A_DRAW, TREFOIL,
+    },
     five_piles::{five_piles, FIVE_PILES},
     flower_garden::{flower_garden, wildflower, FLOWER_GARDEN, WILDFLOWER},
     forty_thieves::{
@@ -38,6 +46,10 @@ use super::{
         diplomat, limited, lucas, maria, napoleons_shoulder, DIPLOMAT, LIMITED, LUCAS, MARIA,
         NAPOLEONS_SHOULDER,
     },
+    foundation_routes::{
+        aces_and_kings, betsy_ross, calculation, interregnum, odd_and_even, ACES_AND_KINGS,
+        BETSY_ROSS, CALCULATION, INTERREGNUM, ODD_AND_EVEN,
+    },
     fourteen_out::{fourteen_out, FOURTEEN_OUT},
     freecell::{
         bakers, eight_off, forecell, freecell, seahaven, BAKERS, EIGHT_OFF, FORECELL, FREECELL,
@@ -46,25 +58,44 @@ use super::{
     gaps::{gaps, GAPS},
     golf::{golf, golf_rush, GOLF_NON_WRAPPING, GOLF_RUSH},
     klondike::{
-        alaska, easthaven, klondike, russian, thoughtful, whitehead, yukon, ALASKA, EASTHAVEN,
-        KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
+        alaska, aunt_mary, big_harp, blind_alleys, eastcliff, easthaven, klondike, russian,
+        thoughtful, thumb_and_pouch, whitehead, yukon, ALASKA, AUNT_MARY, BIG_HARP, BLIND_ALLEYS,
+        EASTCLIFF, EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, THUMB_AND_POUCH,
+        WHITEHEAD, YUKON,
     },
     links::{links, LINKS},
     monte_carlo::{monte_carlo, MONTE_CARLO},
     nestor::{nestor, NESTOR},
+    pairing_grid::{
+        aces_square, elevens, fifteens, neighbour, tens, ACES_SQUARE, ELEVENS, FIFTEENS, NEIGHBOUR,
+        TENS,
+    },
     pyramid::{giza, pyramid, GIZA, PYRAMID},
     robert::{robert, ROBERT},
     scorpion::{scorpion, SCORPION},
     simple_simon::{simple_simon, SIMPLE_SIMON},
     sir_tommy::{sir_tommy, SIR_TOMMY},
     spider::{
-        spider, spider_with_profile, SpiderProfile, SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT,
-        SPIDER_4SUIT,
+        black_widow, grounds_for_a_divorce, relaxed_spider, spider, spider_with_profile, tarantula,
+        will_o_the_wisp, SpiderProfile, BLACK_WIDOW, GROUNDS_FOR_A_DIVORCE, RELAXED_SPIDER,
+        SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT, TARANTULA, WILL_O_THE_WISP,
     },
-    streets_and_alleys::{fortress, streets_and_alleys, FORTRESS, STREETS_AND_ALLEYS},
+    streets_and_alleys::{
+        beleaguered_castle, castles_in_spain, chessboard, citadel, fortress, streets_and_alleys,
+        stronghold, BELEAGUERED_CASTLE, CASTLES_IN_SPAIN, CHESSBOARD, CITADEL, FORTRESS,
+        STREETS_AND_ALLEYS, STRONGHOLD,
+    },
+    supply::{
+        auld_lang_syne, carpet, congress, eagle_wing, royal_east, AULD_LANG_SYNE, CARPET, CONGRESS,
+        EAGLE_WING, ROYAL_EAST,
+    },
     thirteens::{simple_pairs, thirteens, SIMPLE_PAIRS, THIRTEENS},
     tripeaks::{tripeaks, TRIPEAKS_NON_WRAPPING},
     trusty_twelve::{trusty_twelve, TRUSTY_TWELVE},
+    yukon::{
+        double_yukon, hawaiian, odessa, russian_point, yukon_cells, DOUBLE_YUKON, HAWAIIAN, ODESSA,
+        RUSSIAN_POINT, YUKON_CELLS,
+    },
     GameId, GameSpec, Redeals, RuleGame, SpecError,
 };
 use crate::DrawProfile;
@@ -110,6 +141,7 @@ pub enum Strip {
     FourDiscard,
     TenDiscard,
     Cells,
+    TwoCellsSeven,
     ThirteenHomes,
     TwelveStock,
     WideStock(u8),
@@ -120,18 +152,24 @@ pub enum Strip {
     SevenNumbered,
     EightMultiWaste,
     TenNumbered,
+    CastleHomes(u8),
+    CastleCell,
     TenSuited,
     EightCompact,
     TenReserve,
     NineNumbered,
     NineCompact,
     SevenSuited,
+    SixSuited,
+    SevenRuns,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Grid {
     CentralTarget,
     Fans(u8),
+    StockLattice { fan_height: u16 },
+    LayeredCells,
     ReserveRows,
     PyramidWithSides,
     ReserveStrip,
@@ -509,7 +547,8 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "Put same-suit cards together when you can, so a packed group remains movable.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "Build downward within one colour. Only same-suit descending groups can move together.",
+                    "Build downward within one colour. Ordinary group moves take only same-suit descending groups.",
+                    "Move a mixed-suit run of one colour if spare columns let you move its same-suit packets separately.",
                     "An empty column accepts any exposed card or movable group.",
                     "Cards cannot be taken back from the foundations.",
                 ],
@@ -757,6 +796,7 @@ static DEFINITIONS: &[Definition] = &[
                 moves: &[
                     "Build up in suit.",
                     "Move single cards. Any card can lead into a space.",
+                    "With no cards in the stock, an ordered suited group may move through enough spare spaces.",
                     "Stock fills gaps first. Park a column or waste card in a cell.",
                     "Build foundations by suit from King down to Ace.",
                 ],
@@ -932,6 +972,7 @@ static DEFINITIONS: &[Definition] = &[
                 moves: &[
                     "Build up or down in suit.",
                     "Move single cards. Any card can lead into a space.",
+                    "With no cards in the waste, an ordered suited group may move through enough spare spaces.",
                     "Waste fills gaps first. Park a column or waste card in a cell.",
                     "Build foundations by suit from Ace up to King.",
                 ],
@@ -1814,7 +1855,7 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "Free a column when you can; its empty space can hold any exposed card.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "Move just the top card of a column, never a run.",
+                    "An ordinary move takes the top card. Drag a linked stack if spare columns can hold the separate steps.",
                     "Build columns down one rank at a time, regardless of suit or colour.",
                     "Any exposed card can fill an empty column.",
                     "Start a foundation with an ace, then build up in the same suit. Cards cannot move back from foundations.",
@@ -1977,7 +2018,7 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "Clear a column to make space for a single card of any rank.",
                 objective: "Complete all eight foundations, from Ace to King in suit.",
                 moves: &[
-                    "Play the top card of a tableau column or the waste. Groups cannot move.",
+                    "Play the top card of a tableau column or the waste. An exposed alternating run can be transferred as a shortcut if each extra card has a spare empty column.",
                     "Build tableau columns down by one rank, alternating red and black; turn up newly uncovered cards.",
                     "Start a foundation with an Ace and build it in suit. Either copy can start a separate foundation.",
                 ],
@@ -2501,6 +2542,141 @@ static DEFINITIONS: &[Definition] = &[
         },
     },
     Definition {
+        id: ACES_SQUARE,
+        factory: aces_square,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Aces Square",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Match non-Aces of the same suit in a shared row or column.",
+                layout: "Sixteen open cards fill a four-by-four grid; the other thirty-six start in stock.",
+                stock: "The stock fills the exact two spaces just cleared, in reading order. There is no manual draw or redeal.",
+                tip: "A match can span a gap or another card as long as it stays in one row or column.",
+                objective: "Discard forty-eight cards, leaving just the four Aces.",
+                moves: &[
+                    "Select or drag together two non-Aces of the same suit in the same row or column.",
+                    "Diagonals do not count and Aces stay on the grid.",
+                    "Once the stock is empty, the gaps stay where they are.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["same suit", "pairing grid", "automatic refill"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: NEIGHBOUR,
+        factory: neighbour,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::FiveByFive),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Neighbour",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Remove neighboring cards that add up to thirteen, or a King by itself.",
+                layout: "The starting grid has twenty-five open cards across five rows, with twenty-seven in stock.",
+                stock: "After each removal, survivors slide forward in reading order and stock fills the spaces at the end. There is no manual draw or redeal.",
+                tip: "A lone King can change which cards touch, even when the stock has run out.",
+                objective: "Discard all fifty-two cards.",
+                moves: &[
+                    "Pair cards totaling thirteen that touch by an edge or corner. Suit does not matter.",
+                    "Ace is one, Jack eleven and Queen twelve. Remove a King on its own.",
+                    "The last card of one row does not touch the first card of the next row.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["sum thirteen", "neighbors", "automatic compaction"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: ELEVENS,
+        factory: elevens,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Elevens",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Remove pairs adding to eleven or a Jack, Queen and King together.",
+                layout: "Nine open cards begin in a three-by-three grid, with forty-three in stock.",
+                stock: "The stock fills the exact spaces just cleared in reading order. There is no manual draw or redeal.",
+                tip: "Click a card or press Space on it to toggle its selection. Press Esc to clear all marks.",
+                objective: "Discard all fifty-two cards.",
+                moves: &[
+                    "Select two number cards adding to eleven. Ace counts as one; the largest number card is ten.",
+                    "Instead choose one Jack, one Queen and one King of any suits.",
+                    "Click the discard pile or press Enter to remove the selected group together.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["group selection", "arithmetic", "automatic refill"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: TENS,
+        factory: tens,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Tens",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Remove pairs adding to ten or a quartet of the same high rank.",
+                layout: "Thirteen open cards start on the grid, with thirty-nine in stock.",
+                stock: "The stock fills the exact spaces just cleared in reading order. There is no manual draw or redeal.",
+                tip: "Click a card or press Space on it to toggle its selection. Press Esc to clear all marks.",
+                objective: "Discard all fifty-two cards.",
+                moves: &[
+                    "Select two cards ranked Ace through Nine adding to ten.",
+                    "For tens and court cards, choose all four of one rank. Mixed ranks cannot form a quartet.",
+                    "Click the discard pile or press Enter to remove the selected group together.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["group selection", "arithmetic", "automatic refill"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: FIFTEENS,
+        factory: fifteens,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Fifteens",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Remove number-card groups adding to fifteen or a quartet of equal high cards.",
+                layout: "Sixteen open cards start in a four-by-four grid, with thirty-six in stock.",
+                stock: "The stock fills the exact spaces just cleared in reading order. There is no manual draw or redeal.",
+                tip: "Click a card or press Space on it to toggle its selection. Press Esc to clear all marks.",
+                objective: "Discard all fifty-two cards.",
+                moves: &[
+                    "Choose any two to nine Ace-through-Nine cards adding to fifteen.",
+                    "Tens and court cards belong only in four-card sets of a single rank.",
+                    "Click the discard pile or press Enter to remove the selected group together.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["group selection", "arithmetic", "automatic refill"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
         id: TRUSTY_TWELVE,
         factory: trusty_twelve,
         metadata: Metadata {
@@ -2884,7 +3060,7 @@ static DEFINITIONS: &[Definition] = &[
                 summary: "Build down on the tableau of the opposite colour and build suited foundations.",
                 layout: "Nine columns of four open cards.",
                 stock: "Draw one card at a time; the waste cannot be turned over.",
-                tip: "Plan room to move individual cards; an ordered stack cannot travel together.",
+                tip: "Spare columns let you move a linked stack when every card could make the trip separately.",
                 objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
                 moves: &[
                     "Move one exposed card at a time; the destination card must be one rank higher and of the opposite colour.",
@@ -2945,6 +3121,1077 @@ static DEFINITIONS: &[Definition] = &[
             },
             difficulty: Difficulty::Moderate,
             tags: &["two decks", "draw one", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: THUMB_AND_POUCH,
+        factory: thumb_and_pouch,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SevenSuited),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Thumb and Pouch",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build descending runs across different suits, even when their colours match.",
+                layout: "Seven columns start with one through seven cards, only the uppermost card showing. The other 24 are in the stock.",
+                stock: "Draw one card at a time onto the waste. Play the top waste card. There is no recycle.",
+                tip: "A gap makes room for a useful sequence even when you have no King.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Build downward one rank at a time: neighbouring cards must have different suits.",
+                    "An empty column accepts any legal exposed run or single card.",
+                    "Move an ordered, exposed run between columns. Turn up any hidden card you uncover.",
+                    "You can bring the top card of a foundation back if it fits a column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "different suits", "single pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: BLIND_ALLEYS,
+        factory: blind_alleys,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SixSuited),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Blind Alleys",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Work through short columns with one chance to recycle the stock.",
+                layout: "Six columns start with two hidden cards and one open card each. The stock holds the other 34.",
+                stock: "Draw one card at a time onto the waste. Play its top card. You can recycle the waste once.",
+                tip: "A gap can take a run of any starting rank. Try to clear a column before using up your recycle.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    ALTERNATE,
+                    "An empty column accepts any legal exposed run or single card.",
+                    "Move an ordered, exposed run between columns. Turn up any hidden card you uncover.",
+                    "You can bring the top card of a foundation back if it fits a column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "six columns", "one redeal"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: EASTCLIFF,
+        factory: eastcliff,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SevenSuited),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Eastcliff",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Uncover seven short columns with no second pass through the stock.",
+                layout: "Each of the seven columns starts with two hidden cards and one open card. There are 31 cards in the stock.",
+                stock: "Draw one to the waste at a time and play only the top waste card. There is no recycle.",
+                tip: "Use a gap to uncover another card while you still have stock to work with.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    ALTERNATE,
+                    "An empty column accepts any legal exposed run or single card.",
+                    "Move an ordered, exposed run between columns. Turn up any hidden card you uncover.",
+                    "You can bring the top card of a foundation back if it fits a column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "short columns", "single pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: BIG_HARP,
+        factory: big_harp,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::WideStock(10)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Big Harp",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Work through a ten-column staircase with two decks and flexible gaps.",
+                layout: "Ten columns begin with one through ten cards, only the uppermost card showing. There are 49 cards in the stock.",
+                stock: "Draw one to the waste at a time and play its top card. There is no recycle.",
+                tip: "Clear the shallow columns to open gaps before trying to move the longest stacks.",
+                objective: "Build eight suited foundations from Ace through King.",
+                moves: &[
+                    ALTERNATE,
+                    "An empty column accepts any legal exposed run or single card.",
+                    "Move an ordered, exposed run between columns. Turn up any hidden card you uncover.",
+                    "You can bring the top card of a foundation back if it fits a column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "two decks", "single pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: AUNT_MARY,
+        factory: aunt_mary,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SixSuited),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Aunt Mary",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Read an uneven pattern of exposed cards across six equally deep columns.",
+                layout: "Each of six columns holds six cards. From left to right, the exposed counts are six, five, four, three, two and one. The stock holds 16 cards.",
+                stock: "Draw one card to the waste at a time. Only the top waste card is playable, and there is no recycle.",
+                tip: "Play from the open columns when it helps uncover the deeper hidden cards on the right.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    ALTERNATE,
+                    KINGS,
+                    "Move an ordered, exposed run between columns. Turn up any hidden card you uncover.",
+                    "You can bring the top card of a foundation back if it fits a column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "six columns", "single pass"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: BLACK_WIDOW,
+        factory: black_widow,
+        metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
+            name: "Black Widow",
+            family: Family::Spider,
+            rules: RuleText {
+                summary: "Transfer a descending run in any mix of suits, but finish in suit.",
+                layout: "With two decks, the first four columns hold six cards each and the other six hold five each. Only the top cards show.",
+                stock: "Deal one card to every column when none is empty. The stock starts with 50 cards and cannot be recycled.",
+                tip: "Mixed runs can move together, so save your empty columns for separating suits.",
+                objective: "Clear eight suited King-to-Ace runs.",
+                moves: &[
+                    "Place a card one rank lower on any suit; Kings can only go into empty columns.",
+                    "Move an exposed descending group without regard to suit.",
+                    "Any movable card or group may go into a gap. Turn up hidden cards left uncovered.",
+                    "A complete King-to-Ace run in one suit clears automatically.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["runs", "two decks", "stock rows"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: TARANTULA,
+        factory: tarantula,
+        metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
+            name: "Tarantula",
+            family: Family::Spider,
+            rules: RuleText {
+                summary: "Carry descending runs in one colour even when both suits appear.",
+                layout: "Two decks form four columns of six cards and six columns of five. Each initially shows just its top card.",
+                stock: "Deal one card onto each column when all ten are occupied. There are 50 stock cards and no redeals.",
+                tip: "A mixed red or black group moves easily, but sort it by suit before completing the run.",
+                objective: "Clear eight suited King-to-Ace runs.",
+                moves: &[
+                    "Place a card one rank lower on any suit; Kings can only go into empty columns.",
+                    "Move an exposed descending group if every card in it is red, or every card is black.",
+                    "Any movable card or group may go into a gap. Turn up hidden cards left uncovered.",
+                    "A complete King-to-Ace run in one suit clears automatically.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["runs", "two decks", "stock rows"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: RELAXED_SPIDER,
+        factory: relaxed_spider,
+        metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
+            name: "Relaxed Spider",
+            family: Family::Spider,
+            rules: RuleText {
+                summary: "Keep normal suited runs, but deal a row without filling the gaps first.",
+                layout: "Two decks form ten columns, the first four with six cards and the rest with five. Only the top card of each shows.",
+                stock: "Deal one card onto each column, including empty ones. The stock starts with 50 cards and has no redeal.",
+                tip: "An empty column can help sort a run, so consider using it before a deal fills it.",
+                objective: "Clear eight suited King-to-Ace runs.",
+                moves: &[
+                    "Place a card one rank lower on any suit; Kings can only go into empty columns.",
+                    "Move a single card or an exposed descending group of one suit.",
+                    "You can move a mixed descending sequence when enough spare empty columns are available.",
+                    "Any movable card or group may go into a gap. Turn up hidden cards left uncovered.",
+                    "A complete King-to-Ace run in one suit clears automatically.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["runs", "two decks", "stock rows"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: WILL_O_THE_WISP,
+        factory: will_o_the_wisp,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SevenRuns),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Will o’ the Wisp",
+            family: Family::Spider,
+            rules: RuleText {
+                summary: "Make four suited runs from seven equally deep columns.",
+                layout: "Start with one deck; each column gets two face-down cards and one face-up card. There are 31 cards in stock.",
+                stock: "Each column must hold a card to deal. Add four full rows of seven, then the final three cards on the left. No redeal.",
+                tip: "With a short opening in every column, clearing one early gives you space to sort groups.",
+                objective: "Clear four suited King-to-Ace runs.",
+                moves: &[
+                    "Place a card one rank lower on any suit; Kings can only go into empty columns.",
+                    "Move a single card or an exposed descending group of one suit.",
+                    "You can move a mixed descending sequence when enough spare empty columns are available.",
+                    "Any movable card or group may go into a gap. Turn up hidden cards left uncovered.",
+                    "A complete King-to-Ace run in one suit clears automatically.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["runs", "one deck", "stock rows"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: GROUNDS_FOR_A_DIVORCE,
+        factory: grounds_for_a_divorce,
+        metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
+            name: "Grounds for a Divorce",
+            family: Family::Spider,
+            rules: RuleText {
+                summary: "Wrap ranks through Ace and King, and deal to occupied columns only.",
+                layout: "Two decks; all five cards in each of the ten columns start face up. The other 54 make up the stock.",
+                stock: "Deal a card to each occupied column from left to right, or just to the first column if all are empty. Stop when the stock runs out. No redeal.",
+                tip: "Keep a gap available for sorting; dealing does not fill it when another column holds a card.",
+                objective: "Clear eight complete suited 13-card runs; any starting rank is allowed.",
+                moves: &[
+                    "Build down regardless of suit, including King on Ace. Ordinary group moves take exposed cards in one suit.",
+                    "Move a mixed-suit descending sequence, including King on Ace, when spare columns let you move its suited packets separately.",
+                    "Use a movable card or suited group to fill a gap.",
+                    "A continuous 13-card run in one suit clears automatically, even if it wraps.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["runs", "two decks", "stock rows"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: BELEAGUERED_CASTLE,
+        factory: beleaguered_castle,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::CastleHomes(8)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Beleaguered Castle",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "The four Aces start at home, leaving a fully open board.",
+                layout: "Four suited foundations start with their Aces. The other 48 cards form eight columns of six, all face up.",
+                stock: "Every card is already on the board. There is no stock or redeal.",
+                tip: "An empty column gives you room to set aside a card that blocks a useful sequence.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Build down by one rank, regardless of suit. An ordinary move takes one exposed top card.",
+                    "Any available single card can fill an empty column.",
+                    "Drag a linked stack if there is a separate empty column to park each top card.",
+                    "Build each foundation up from Ace to King in its own suit.",
+                    "Foundation cards cannot return to the columns.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "open tableau", "single card"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: CITADEL,
+        factory: citadel,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::CastleHomes(8)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Citadel",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "The opening deal sends cards straight home whenever their suit is ready.",
+                layout: "The four Aces begin in suited foundations. Deal the remaining cards in rows of eight; each next suited rank goes straight home instead of filling its column seat.",
+                stock: "There is no stock after the opening deal.",
+                tip: "Check the foundations first: the opening can leave different ranks showing in each suit.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Build down by one rank, regardless of suit. An ordinary move takes one exposed top card.",
+                    "Any available single card can fill an empty column.",
+                    "Drag a linked stack if there is a separate empty column to park each top card.",
+                    "Build each foundation up from Ace to King in its own suit.",
+                    "Foundation cards cannot return to the columns.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "open tableau", "single card"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: CHESSBOARD,
+        factory: chessboard,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::CastleHomes(10)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Chessboard",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Choose the first foundation rank and build round the ends of the ranks.",
+                layout: "Ten fully exposed columns start with six cards in each of the first two and five in each of the others. All four foundations are empty.",
+                stock: "All 52 cards are in the columns. There is no stock or redeal.",
+                tip: "Pick a common foundation start that is within reach in several suits.",
+                objective: "Build four suited 13-card foundations, all starting at the same chosen rank.",
+                moves: &[
+                    "Build up or down by one rank in the same suit. Ace and King are neighbours in either direction.",
+                    "Any available single card can fill an empty column.",
+                    "Drag a linked stack if there is a separate empty column to park each top card.",
+                    "The first card sent home sets the start for every suit. Build each home up in suit, wrapping from King to Ace.",
+                    "Foundation cards cannot return to the columns.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "open tableau", "single card"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: CASTLES_IN_SPAIN,
+        factory: castles_in_spain,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::ThirteenHomes),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Castles in Spain",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Uncover thirteen short columns while building in alternating colours.",
+                layout: "Each column starts with three hidden cards and one open card. The four suited foundations are empty.",
+                stock: "All 52 cards have been dealt; there is no stock or redeal.",
+                tip: "Use an empty column to expose another covered card, even when the card you can move is not a King.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "An ordinary move takes one exposed top card, building down by one rank in alternating colours. Turn up a card when uncovered.",
+                    "Any available single card can fill an empty column.",
+                    "Drag a linked stack if there is a separate empty column to park each top card.",
+                    "Build each foundation up from Ace to King in its own suit.",
+                    "Foundation cards cannot return to the columns.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "hidden tableau", "single card"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: STRONGHOLD,
+        factory: stronghold,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::CastleCell),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Stronghold",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Use a single holding cell to open up a fully visible game.",
+                layout: "The first four columns start with seven cards and the other four with six. All cards are face up; the cell and foundations are empty.",
+                stock: "There is no stock or redeal.",
+                tip: "Keep the cell free until a single held card can unlock a useful move.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Build down by one rank, ignoring suit. The cell holds one card, which can later play to a column or foundation. The cell does not count as a spare column.",
+                    "Any available single card can fill an empty column.",
+                    "Drag a linked stack if there is a separate empty column to park each top card.",
+                    "Build each foundation up from Ace to King in its own suit.",
+                    "Foundation cards cannot return to the columns.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "open tableau", "one cell"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: LA_BELLE_LUCIE,
+        factory: la_belle_lucie,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::Fans(9)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "La Belle Lucie",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Uncover Aces from eighteen open fans and shuffle the remaining fans when stuck.",
+                layout: "Seventeen fans have three face-up cards and the last fan has one; all four foundations start empty.",
+                stock: "When no card move remains, use Redeal (D) to shuffle the fan cards. You can redeal twice.",
+                tip: "Try clearing the easiest path to an Ace before using a redeal.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "A fan accepts a single exposed card exactly one rank lower in the same suit.",
+                    "Empty fans cannot take cards. The suited homes are permanent, from Ace to King.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["fans", "two redeals", "suited building"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: SCOTCH_PATIENCE,
+        factory: scotch_patience,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::Fans(9)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Scotch Patience",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build down by rank in the fans and switch colours as you build up at home.",
+                layout: "Seventeen fans have three face-up cards and the last fan has one; all four foundations start empty.",
+                stock: "There is no stock or redeal.",
+                tip: "Look one card deeper in a fan before taking a card home so you keep useful ranks in play.",
+                objective: "Fill the four alternating-colour foundations from Ace through King.",
+                moves: &[
+                    "Move a single top card onto a card exactly one rank higher, of any suit.",
+                    "Only an Ace can start an empty foundation. Each subsequent card needs the next higher rank in the opposite colour.",
+                    "Empty fans stay empty. Cards cannot leave foundations.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["fans", "alternating homes", "single card"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: SUPER_FLOWER_GARDEN,
+        factory: super_flower_garden,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::Fans(9)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Super Flower Garden",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build down in any suit across open fans; shuffle them when you run out of moves.",
+                layout: "Seventeen fans have three face-up cards and the last fan has one. The four suited foundations start empty.",
+                stock: "When no card move remains, use Redeal (D). You can reshuffle the remaining fan cards twice.",
+                tip: "Use the flexibility of mixed suits to free a card whose own foundation is ready.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move only the top card of a fan. Build down by one rank, regardless of suit.",
+                    "Empty fans cannot receive cards. Cards put into suited Ace-to-King foundations stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["fans", "mixed suits", "two redeals"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: BEAR_RIVER,
+        factory: bear_river,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::Fans(9)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Bear River",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build in both directions in shallow suited fans; the dealt home card sets your starting rank.",
+                layout: "Fifteen fans have three face-up cards and the last three have two. The last dealt card goes in its suit's foundation.",
+                stock: "There is no stock or redeal.",
+                tip: "The three short starting fans are your only reusable gaps. Save one for a blocked suit.",
+                objective: "Move all 52 cards home by building up in each suit for one full rank cycle.",
+                moves: &[
+                    "A fan holds at most three cards. An ordinary move takes one top card up or down by one in its suit; King and Ace are neighbours.",
+                    "Any single card can fill an empty fan that began with two cards. The other empty fans stay closed.",
+                    "Drag a linked stack if each top card can park in its own empty short fan and the destination has room.",
+                    "Each empty home starts at the same rank as the dealt home card. The suited sequence wraps from King to Ace.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["fans", "three-card capacity", "dealt base"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: THREE_SHUFFLES_AND_A_DRAW,
+        factory: three_shuffles_and_a_draw,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::Fans(9)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Three Shuffles and a Draw",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Play the open fans and use one draw to free a buried card.",
+                layout: "Seventeen fans have three face-up cards and the last fan starts with one. All four foundations start empty.",
+                stock: "When no ordinary move remains, use Redeal (D) to shuffle the fan cards. You can redeal twice.",
+                tip: "Save your one draw for a buried card that opens several plays. A redeal does not restore it.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move one top card at a time. Build down by one rank in the same suit. Empty fans cannot take cards.",
+                    "Once per game, select any buried face-up card, then select a legal destination in another fan or a foundation. The covering cards stay put.",
+                    "Build each foundation up from Ace to King in its own suit. Foundation cards cannot return to fans.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["fans", "two redeals", "buried-card draw"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: ODESSA,
+        factory: odessa,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SevenSuited),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Odessa",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Uncover cards from a mirrored tableau by moving exposed tails in the same suit.",
+                layout: "Each column starts with three hidden cards. The two outside columns have three open cards; each middle column has five.",
+                stock: "There is no stock or redeal.",
+                tip: "Choose a move that clears the whole visible tail when you need the hidden card beneath it.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "A fully face-up tail can travel even when its own cards are out of sequence.",
+                    "The tail's bottom card must sit one rank below a card of its own suit, or be a King to fill a gap.",
+                    "Only a top card can go home. Home cards stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["Yukon", "suit building", "mirrored opening"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: DOUBLE_YUKON,
+        factory: double_yukon,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::WideStock(10)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Double Yukon",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Free the hidden cards across ten columns in a two-deck Yukon deal.",
+                layout: "Each column starts with six open cards; hidden cards form a staircase from zero through eight, with eight in both rightmost columns.",
+                stock: "There is no stock or redeal.",
+                tip: "The two rightmost columns hide the most cards. Try to free a useful tail from either side.",
+                objective: "Move all 104 cards home in eight suited Ace-to-King piles, two per suit.",
+                moves: &[
+                    "Carry any face-up tail even when its cards do not make a sequence.",
+                    "Build down in alternating colours, or lead an empty column with a King.",
+                    "Only a top card can go home. Home cards stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["Yukon", "two decks", "ten columns"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: YUKON_CELLS,
+        factory: yukon_cells,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::TwoCellsSeven),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Yukon Cells",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Give a trapped top card a temporary home in one of two cells.",
+                layout: "The seven columns use the regular Yukon deal. The two cells and four foundations start empty.",
+                stock: "There is no stock or redeal.",
+                tip: "Keep a cell free when you need to lift the top card to expose a useful tail.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Each cell holds one card. A card from a cell can go to a column, an empty cell or a foundation.",
+                    "A face-up tail can move between columns even if unsorted. Match down a rank in the opposite colour or lead a gap with a King.",
+                    "A free cell does not limit the size of a face-up tail. Home cards stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["Yukon", "two cells", "open suffix"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: RUSSIAN_POINT,
+        factory: russian_point,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SevenSuited),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Russian Point",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Open a pointed layout by mixing same-suit tail moves with four stock rounds.",
+                layout: "Seven columns start at heights 1, 3, 5, 7, 5, 3 and 1. Only each column's top card is face up. The stock holds the other 27 cards.",
+                stock: "Deal one card face up per column, including gaps. The last row contains only six cards. There is no redeal.",
+                tip: "Try moving useful tails before a fresh row covers them.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move any face-up tail onto a card exactly one rank higher of the same suit.",
+                    "Only a King-led tail can fill a gap in an ordinary move. A stock row may deal into gaps.",
+                    "Only a top card can go home. Home cards stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["Yukon", "suited building", "partial last row"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: HAWAIIAN,
+        factory: hawaiian,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::TenReserve),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Hawaiian",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Work through an open reserve while building ten columns from two decks.",
+                layout: "Ten columns receive five open cards each. A single open reserve holds the other 54 cards, with eight empty foundations.",
+                stock: "There is no stock or redeal. Play the reserve's top card rather than drawing from it.",
+                tip: "An open column is a useful parking place for the next reserve card.",
+                objective: "Move all 104 cards home in eight suited Ace-to-King piles, two per suit.",
+                moves: &[
+                    "Carry any face-up tail onto a card one rank higher of the opposite colour, even when the tail is out of order.",
+                    "Any tail or reserve top card can fill an empty column. Nothing can be placed back in the reserve.",
+                    "Only one exposed top card travels to a foundation. Home cards stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["Yukon", "two decks", "reserve"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: CONGRESS,
+        factory: congress,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 120 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Congress",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Keep eight single-card starts moving as the supply repairs gaps.",
+                layout: "Two decks deal one card to each tableau pile and one to the waste. Eight suited foundations start empty.",
+                stock: "Draw one card to the waste. There is no redeal.",
+                tip: "The next refill takes the waste top before touching the stock.",
+                objective: "Build all 104 cards home in eight suited Ace-to-King piles.",
+                moves: &[
+                    "Move one card at a time down by rank in any suit.",
+                    "When a tableau pile empties, fill it automatically from waste, or from the stock if the waste is empty.",
+                    "You cannot use a gap to park a card; a card placed in a foundation stays there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "priority refill", "single moves"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: CARPET,
+        factory: carpet,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Carpet",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Use twenty single-card pockets to uncover cards for the foundations.",
+                layout: "Four Aces start at home, twenty open cards make a four-by-five carpet, and the waste starts with one card.",
+                stock: "Draw one card to the waste. There is no redeal.",
+                tip: "A hole stays open until you choose to repair it with the waste card.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Play a reserve card or the waste top to its suited foundation.",
+                    "Put the waste top in any empty reserve position. There is no building, no reserve-to-reserve move and no automatic refill.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["reserve grid", "single cards", "manual refill"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: ROYAL_EAST,
+        factory: royal_east,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 120 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Royal East",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Use a cross of five piles and read the dealt rank on the homes.",
+                layout: "The first card dealt sets the shared starting rank. Five tableau piles and the waste each start with one card.",
+                stock: "Draw one card to the waste at a time. There is no redeal.",
+                tip: "An empty pile can hold any card. Save it when you need to get around a blocked rank.",
+                objective: "Build all 52 cards home in four suited rank cycles.",
+                moves: &[
+                    "Move one card at a time downward by rank in any suit. King may be played on Ace.",
+                    "Build the foundations upward in their own suits from the shared starting rank. Ace can follow King.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["cross layout", "shared base", "rank wrap"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: EAGLE_WING,
+        factory: eagle_wing,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 160 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Eagle Wing",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Refill the wings from a hidden reserve while you build home around a dealt rank.",
+                layout: "One card sets the shared foundation rank. Eight wing piles have one open card each, the waste starts with one, and thirteen reserve cards start face down.",
+                stock: "Draw one card to the waste. Up to two recycles are allowed.",
+                tip: "You can turn the reserve only when its last card remains.",
+                objective: "Build all 52 cards home in four suited rank cycles.",
+                moves: &[
+                    "Move one card at a time down in the same suit, wrapping from Ace to King. A wing holds at most three cards.",
+                    "A gap is filled immediately from the reserve if possible. Refill turns only the card it moves, not the next reserve card.",
+                    "Select the reserve at one card remaining to turn it face up. It can then play to a wing or a suited home.",
+                    "Foundations start at the shared base rank, build up in suit and wrap from King to Ace.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["hidden reserve", "three-card capacity", "two recycles"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: AULD_LANG_SYNE,
+        factory: auld_lang_syne,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 390 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Auld Lang Syne",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Choose homes for top cards before each new row covers them.",
+                layout: "Four Aces start in the foundations. Each of four tableau piles starts with one open card.",
+                stock: "Deal four more cards at a time, one to each tableau including gaps. There are eleven rows and no redeal.",
+                tip: "Choose which available home gets the next rank. Suits do not matter there.",
+                objective: "Reach King in all four foundations.",
+                moves: &[
+                    "Only the top card of a tableau pile can move to a foundation.",
+                    "Foundations build up by rank even when suits differ. Cards cannot move between, or back to, tableau piles.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["four rows", "rank-only homes", "no tableau building"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: CALCULATION,
+        factory: calculation,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 390 }), ..DesktopProfile::DEFAULT },
+            name: "Calculation",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build four arithmetic progressions while managing four holding piles.",
+                layout: "The four foundations start at A, 2, 3 and 4. Four holding piles begin empty and one stock card starts face up.",
+                stock: "Use the open waste card before turning over another. There is no redeal.",
+                tip: "Watch the next rank in each progression before placing the open card in a holding pile.",
+                objective: "Build the four foundations to thirteen cards each, ending at King.",
+                moves: &[
+                    "From left to right, the foundations add 1, 2, 3 or 4 to the top rank. Subtract 13 if the sum passes King. Suits do not matter.",
+                    "The open waste card can go to a foundation or any holding pile. Only a holding pile's top card can move and it must go to a foundation.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["arithmetic", "holding piles", "one deck"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: BETSY_ROSS,
+        factory: betsy_ross,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 120 }), ..DesktopProfile::DEFAULT },
+            name: "Betsy Ross",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Use the waste to complete four progressions with no holding piles.",
+                layout: "The immovable A, 2, 3 and 4 mark each foundation's step. The four playable foundations begin at 2, 4, 6 and 8.",
+                stock: "Turn one card at a time onto the waste. Recycle the remaining waste at most twice.",
+                tip: "Check all four needs before turning the next card over.",
+                objective: "Reach King in all four playable foundations, with twelve cards in each. Leave the indicators in place.",
+                moves: &[
+                    "Only the waste's top card can move. Build the foundations by 1, 2, 3 and 4 from left to right, wrapping past King.",
+                    "Ignore suit. The indicator cards are not playable cards.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["arithmetic", "two redeals", "one deck"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: ACES_AND_KINGS,
+        factory: aces_and_kings,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 362 }), ..DesktopProfile::DEFAULT },
+            name: "Aces and Kings",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Move compatible top cards between foundations that grow in opposite directions.",
+                layout: "Eight foundations start empty. The two open reserves hold thirteen cards each, and four temporary slots start with a single card each.",
+                stock: "Turn one card at a time onto the waste. The stock also fills empty temporary slots immediately while it lasts. There is no redeal.",
+                tip: "When two progressions meet, shifting a top card from one foundation to another can open a needed rank.",
+                objective: "Move all 104 cards to the eight foundations.",
+                moves: &[
+                    "The four left foundations build up from Ace; the four right foundations build down from King. Suit does not matter.",
+                    "Play one top card from the reserves, slots, waste or another foundation. A temporary slot never stacks and can take any available card after the stock empties.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["two decks", "bidirectional homes", "foundation transfers"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: ODD_AND_EVEN,
+        factory: odd_and_even,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 120 }), ..DesktopProfile::DEFAULT },
+            name: "Odd and Even",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build suited foundations in two-rank jumps, feeding them from nine open reserves.",
+                layout: "Nine reserve slots each start with one open card. Each suit has an Ace-start and a Two-start foundation.",
+                stock: "Turn one card at a time to the waste, with one recycle. A vacated reserve slot takes a card from the waste first, otherwise it takes from stock.",
+                tip: "Moving a reserve card can pull the current waste card into its place.",
+                objective: "Move all 104 cards to their suited foundations.",
+                moves: &[
+                    "Advance by two ranks in suit: King goes to Two and Queen goes to Ace. Ace-start homes end at Queen; Two-start homes end at King.",
+                    "Play top cards from the reserve or waste. Reserve slots do not stack.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "rank steps", "reserve refill"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: INTERREGNUM,
+        factory: interregnum,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 280 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Interregnum",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Each foundation follows the rank of the indicator above it.",
+                layout: "Eight open indicators sit above eight empty foundations. Eight tableau columns each start with one open card.",
+                stock: "Deal one open card to each tableau column, including gaps. There are eleven rows, no waste and no redeal.",
+                tip: "Several foundations can need the same rank, but only their own indicators can complete them.",
+                objective: "Complete each thirteen-card foundation with its paired indicator.",
+                moves: &[
+                    "Start with the rank above the indicator: a King indicator starts at Ace. Build upward by rank without regard to suit, wrapping through Ace.",
+                    "Only tableau tops can supply the first twelve cards. The exact indicator above that foundation is the only legal thirteenth card.",
+                    "Never move cards between tableau columns. A gap stays open until the next stock row.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "paired foundations", "stock rows"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: KING_ONLY_BAKERS,
+        factory: king_only_bakers,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::Cells),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "King Only Baker’s Game",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build suited runs and save empty columns for Kings.",
+                layout: "Eight open columns receive seven or six cards each; all four cells and foundations start empty.",
+                stock: "There is no stock or redeal.",
+                tip: "The number of empty cells, plus one, is your longest carry. Empty columns don't increase it.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "A valid tail descends in a single suit. It can land on the next higher card of that suit.",
+                    "Only a King or a tail starting with a King can fill an empty column.",
+                    "Each cell holds a single card. Cards can leave cells for the tableau or a foundation.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["suited building", "King-only gaps", "four cells"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: FOUR_COLOURS,
+        factory: four_colours,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Four Colours",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Start with the suits separated, then build across colours.",
+                layout: "Each suit begins in its own open column of thirteen cards. Three other columns and four suit-marked cells start empty.",
+                stock: "There is no stock or redeal.",
+                tip: "An empty column can take a full legal tail; use cells to hold individual cards in their own suit.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Build columns down in alternating colours, even on a column that started with only one suit.",
+                    "Move any correctly ordered tail; empty cells do not limit how many cards you can move.",
+                    "A cell holds one card and accepts only its marked suit.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["suit opening", "suit cells", "no transport limit"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: HEADQUARTERS,
+        factory: headquarters,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::LayeredCells),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Headquarters",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Park whole alternating runs in six holding fans.",
+                layout: "Two decks start open in eight columns of thirteen. Six holding fans and eight foundations are empty.",
+                stock: "There is no stock or redeal.",
+                tip: "Keep a spare holding fan: an empty tableau column cannot be refilled by a move.",
+                objective: "Build all 104 cards home in eight suited Ace-to-King piles.",
+                moves: &[
+                    "Move descending, alternating-colour tails between occupied tableau columns.",
+                    "An empty holding fan accepts an entire valid tail. An occupied one cannot receive cards.",
+                    "Pick a card depth in a holding fan to move that card and all cards above it. Only the top card can go home.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "multi-card cells", "closed gaps"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: CLINK,
+        factory: clink,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Clink",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build red-black alternation at home as well as on the tableau.",
+                layout: "Eight open columns receive six cards each. Two single-card cells are filled and the homes start with one red Ace and one black Ace.",
+                stock: "There is no stock or redeal.",
+                tip: "A home continues from King to Ace only if the colours alternate.",
+                objective: "Build two 26-card homes, each covering two ascending rank cycles with alternating colours.",
+                moves: &[
+                    "Move any descending, alternating-colour tail. Any valid tail may fill a vacant column.",
+                    "A cell holds only one card; each home takes a single top card.",
+                    "Home ranks ascend and wrap while the next card must have the opposite colour.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["alternating homes", "two rank cycles", "two cells"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: FOOTLING,
+        factory: footling,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Footling",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Send all four cards of a rank home before advancing to the next rank.",
+                layout: "Eight open columns receive seven or six cards each. Four cells and one home begin empty.",
+                stock: "There is no stock or redeal.",
+                tip: "Free the missing card of the current rank before you send home a higher one.",
+                objective: "Move all 52 cards into one home, four of each rank from Ace through King.",
+                moves: &[
+                    "Build down in alternating colours; any correctly ordered tail may fill a gap.",
+                    "A cell holds one card, and only a top card can go home.",
+                    "Suit does not matter at home. The current rank remains required until all four copies arrive.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["four of each rank", "one foundation", "four cells"],
             navigation: Navigation::Piles,
         },
     },
@@ -3139,6 +4386,11 @@ mod tests {
             "bakers-dozen",
             "forecell",
             "monte-carlo",
+            "aces-square",
+            "neighbour",
+            "elevens",
+            "tens",
+            "fifteens",
             "trusty-twelve",
             "bristol",
             "nestor",
@@ -3267,6 +4519,11 @@ mod tests {
             bakers_dozen(),
             forecell(),
             monte_carlo(),
+            aces_square(),
+            neighbour(),
+            elevens(),
+            tens(),
+            fifteens(),
             trusty_twelve(),
             bristol(),
             nestor(),
@@ -3284,7 +4541,48 @@ mod tests {
             maria(),
             napoleons_shoulder(),
             diplomat(),
+            thumb_and_pouch(),
+            blind_alleys(),
+            eastcliff(),
+            big_harp(),
+            aunt_mary(),
+            black_widow(),
+            tarantula(),
+            relaxed_spider(),
+            will_o_the_wisp(),
+            grounds_for_a_divorce(),
+            beleaguered_castle(),
+            citadel(),
+            chessboard(),
+            castles_in_spain(),
+            stronghold(),
+            la_belle_lucie(),
+            scotch_patience(),
+            super_flower_garden(),
+            bear_river(),
+            three_shuffles_and_a_draw(),
+            odessa(),
+            double_yukon(),
+            yukon_cells(),
+            russian_point(),
+            hawaiian(),
+            congress(),
+            carpet(),
+            royal_east(),
+            eagle_wing(),
+            auld_lang_syne(),
+            calculation(),
+            betsy_ross(),
+            aces_and_kings(),
+            odd_and_even(),
+            interregnum(),
+            king_only_bakers(),
+            four_colours(),
+            headquarters(),
+            clink(),
+            footling(),
         ];
+        assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);
         }

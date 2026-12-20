@@ -96,7 +96,16 @@ impl PyramidGame {
         Some(match action {
             Action::Draw => Generic::Draw,
             Action::RemoveKing(s) => Generic::Remove(self.zone(s)?),
-            Action::RemovePair(a, b) => Generic::Pair(self.zone(a)?, self.zone(b)?),
+            Action::RemovePair(a, b) => {
+                // Click order must not change the engine action: its discard
+                // order and saved replay follow the zone order, as in `legal_actions`.
+                let (a, b) = (self.zone(a)?, self.zone(b)?);
+                if a.index() <= b.index() {
+                    Generic::Pair(a, b)
+                } else {
+                    Generic::Pair(b, a)
+                }
+            }
         })
     }
 

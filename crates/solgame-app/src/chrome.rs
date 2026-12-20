@@ -849,7 +849,7 @@ mod tests {
         let mut table = Table::new(5);
         let mut due = 0.0;
         let mut confirmation = None;
-        assert!(play_keys(&mut table, |key| key == KeyCode::F7, false));
+        assert!(play_keys(&mut table, |key| key == KeyCode::F7, false).handled());
 
         let opened = menu_input_with(true, false, || Some(edit), |_, _| false);
         assert!(opened.consumed && opened.pauses_auto);

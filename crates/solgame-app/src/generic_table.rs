@@ -29,6 +29,10 @@ pub struct GenericTable {
     pub autoplay: bool,
     autoplay_enabled: bool,
     auto_after: f64,
+    /// Input interrupted a running Auto; it resumes once the gesture is over.
+    interrupted: bool,
+    /// Move count at which Auto found no proven safe move; it waits instead of pausing.
+    stalled_at: Option<usize>,
     finish: VecDeque<Action>,
     pub focus: Spot,
     pub selected: Option<Spot>,
@@ -77,6 +81,8 @@ impl GenericTable {
             autoplay: false,
             autoplay_enabled: false,
             auto_after: 0.,
+            interrupted: false,
+            stalled_at: None,
             finish: VecDeque::new(),
             focus: Spot {
                 zone: piles[0],
@@ -389,7 +395,7 @@ impl GenericTable {
             self.stop_finish();
         } else if let Some(plan) = assist::finish_plan(&self.game) {
             self.finish = plan.into();
-            self.autoplay = false;
+            self.pause_autoplay();
             self.selected = None;
             self.message = "Finishing. Press Esc or click to stop.";
         } else {
@@ -442,10 +448,22 @@ impl GenericTable {
         self.autoplay_enabled = choice;
         self.autoplay = choice && new_deal;
         self.auto_after = 0.;
+        self.interrupted = false;
+        self.stalled_at = None;
     }
 
+    /// Manual input interrupts Auto; it resumes by itself once nothing is picked up
+    /// any more, whether or not the gesture moved a card. Undo, redo and Finish
+    /// pause it explicitly instead.
     fn stop_autoplay(&mut self) {
+        self.interrupted |= self.autoplay;
         self.autoplay = false;
+    }
+
+    /// An explicit pause: only toggling Auto or a new deal starts it again.
+    fn pause_autoplay(&mut self) {
+        self.autoplay = false;
+        self.interrupted = false;
     }
 
     pub fn toggle_autoplay(&mut self) {
@@ -463,6 +481,13 @@ impl GenericTable {
     pub fn advance_autoplay(&mut self, now: f64, blocked: bool) {
         if blocked || self.selected.is_some() {
             self.auto_after = now + 0.22;
+            return;
+        }
+        // A finished gesture, a move or a cancelled pick hands control back to Auto.
+        if self.autoplay_enabled && !self.autoplay && self.interrupted && !self.game.is_won() {
+            self.interrupted = false;
+            self.autoplay = true;
+            self.auto_after = now + 0.22;
         } else if self.autoplay && now >= self.auto_after {
             self.auto_after = now + 0.22;
             self.tick_autoplay();
@@ -470,7 +495,11 @@ impl GenericTable {
     }
 
     pub fn tick_autoplay(&mut self) {
-        if self.is_finishing() || !self.autoplay || self.selected.is_some() {
+        if self.is_finishing()
+            || !self.autoplay
+            || self.selected.is_some()
+            || self.stalled_at == Some(self.game.move_count())
+        {
             return;
         }
 
@@ -500,13 +529,16 @@ impl GenericTable {
                     _ => "Safe card moved to foundation.",
                 };
                 if self.game.is_won() {
-                    self.stop_autoplay();
+                    self.pause_autoplay();
                 }
                 return;
             }
         }
-        self.stop_autoplay();
-        if !self.game.is_won() {
+        if self.game.is_won() {
+            self.pause_autoplay();
+        } else {
+            // Stay On and wait: nothing is re-evaluated until the board changes.
+            self.stalled_at = Some(self.game.move_count());
             self.message = "No proven safe automatic move.";
         }
     }
@@ -585,7 +617,7 @@ impl GenericTable {
 
     pub fn undo(&mut self) {
         self.stop_finish();
-        self.autoplay = false;
+        self.pause_autoplay();
         self.selected = None;
         self.message = if self.game.undo() {
             "Move undone."
@@ -596,7 +628,7 @@ impl GenericTable {
     }
     pub fn redo(&mut self) {
         self.stop_finish();
-        self.autoplay = false;
+        self.pause_autoplay();
         self.selected = None;
         self.message = if self.game.redo() {
             "Move redone."
@@ -717,7 +749,8 @@ mod tests {
         t.toggle_autoplay();
         t.tick_autoplay();
         assert_eq!(t.game.move_count(), 0);
-        assert!(t.autoplay_enabled() && !t.autoplay);
+        // No proven safe move: Auto keeps waiting instead of switching itself off.
+        assert!(t.autoplay_enabled() && t.autoplay);
         t.undo();
         t.tick_autoplay();
         assert_eq!(t.game.move_count(), 0);
@@ -726,6 +759,97 @@ mod tests {
         t.quick_move();
         assert_eq!(foundation_len(&t, 2), 1); // hearts
         assert!(t.selected.is_none());
+    }
+
+    fn double_klondike(seed: u64) -> GenericTable {
+        GenericTable::new(solgame_core::engine::double_klondike::DOUBLE_KLONDIKE, seed).unwrap()
+    }
+
+    /// Run the scheduler for `ticks` frames, 0.3 s apart, starting at `*now`.
+    fn run_ticks(t: &mut GenericTable, now: &mut f64, ticks: usize) {
+        for _ in 0..ticks {
+            *now += 0.3;
+            t.advance_autoplay(*now, false);
+        }
+    }
+
+    #[test]
+    fn auto_without_a_proven_move_waits_in_a_stable_on_state() {
+        let mut t = double_klondike(5);
+        let mut now = 1.;
+        t.toggle_autoplay();
+        let moves = t.game.move_count();
+        for _ in 0..5 {
+            run_ticks(&mut t, &mut now, 3);
+            // Never flips to Paused and never turns the preference off.
+            assert!(t.autoplay_enabled() && t.autoplay);
+            assert_eq!(t.game.move_count(), moves);
+        }
+        assert_eq!(t.message, "No proven safe automatic move.");
+        // A temporary input block neither pauses nor speeds up Auto.
+        t.advance_autoplay(now + 0.3, true);
+        assert!(t.autoplay_enabled() && t.autoplay);
+        // The same deal later gets a fresh evaluation after a new toggle cycle.
+        t.toggle_autoplay();
+        assert!(!t.autoplay_enabled() && !t.autoplay);
+        t.toggle_autoplay();
+        assert!(t.autoplay_enabled() && t.autoplay);
+    }
+
+    #[test]
+    fn manual_input_pauses_auto_only_while_it_lasts_and_undo_pauses_it() {
+        let mut t = double_klondike(5);
+        let mut now = 1.;
+        t.toggle_autoplay();
+        run_ticks(&mut t, &mut now, 2);
+        // Play a legal single-card move by hand.
+        let source = (0..t.game.spec().zones.len())
+            .map(|z| ZoneId(z as u16))
+            .find(|&z| {
+                t.game
+                    .legal_actions()
+                    .iter()
+                    .any(|a| matches!(a, Action::Move { from, count: 1, .. } if *from == z))
+            })
+            .unwrap();
+        let Action::Move { to, .. } = t
+            .game
+            .legal_actions()
+            .into_iter()
+            .find(|a| matches!(a, Action::Move { from, count: 1, .. } if *from == source))
+            .unwrap()
+        else {
+            unreachable!()
+        };
+        let top = t.game.zone(source).len() - 1;
+        t.transfer(
+            Spot {
+                zone: source,
+                index: top,
+            },
+            Spot { zone: to, index: 0 },
+        );
+        assert_eq!(t.game.move_count(), 1);
+        assert!(!t.autoplay);
+        // Once the gesture is over, Auto takes over again on its own.
+        run_ticks(&mut t, &mut now, 1);
+        assert!(t.autoplay_enabled() && t.autoplay);
+        // Picking a card up and cancelling it also leaves Auto running afterwards.
+        let spot = Spot {
+            zone: source,
+            index: 0,
+        };
+        t.selected = Some(spot);
+        t.stop_autoplay();
+        run_ticks(&mut t, &mut now, 2);
+        assert!(!t.autoplay, "a picked-up card blocks Auto");
+        t.cancel();
+        run_ticks(&mut t, &mut now, 1);
+        assert!(t.autoplay_enabled() && t.autoplay);
+        // Undo is an explicit pause: it stays paused however the board changes.
+        t.undo();
+        run_ticks(&mut t, &mut now, 4);
+        assert!(t.autoplay_enabled() && !t.autoplay);
     }
 
     #[test]

@@ -15,7 +15,6 @@ from Xlib.ext import xtest
 
 seed, replay, count, out = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
 tokens = open(replay).read().split()[:count]
-open(out, "w").write(" ".join(tokens))
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 bins = os.environ.get("SOLGAME_BIN_DIR", os.path.join(root, "target/debug"))
 
@@ -24,14 +23,10 @@ if shots:
     os.makedirs(shots, exist_ok=True)
 d = display.Display()
 
-def key(name, shift=False):
+def key(name):
     code = d.keysym_to_keycode(XK.string_to_keysym(name))
-    if shift:
-        xtest.fake_input(d, X.KeyPress, d.keysym_to_keycode(XK.string_to_keysym("Shift_L")))
     xtest.fake_input(d, X.KeyPress, code)
     xtest.fake_input(d, X.KeyRelease, code)
-    if shift:
-        xtest.fake_input(d, X.KeyRelease, d.keysym_to_keycode(XK.string_to_keysym("Shift_L")))
     d.sync()
     time.sleep(0.25)
 
@@ -106,5 +101,6 @@ for n, token in enumerate(tokens):
 key("F11")
 key("F11")  # confirm
 time.sleep(1)
+open(out, "w").write(" ".join(tokens))  # only after a complete run
 oracle.stdin.write("quit\n")
 oracle.stdin.flush()

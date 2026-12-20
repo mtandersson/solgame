@@ -315,7 +315,8 @@ fn alaska_does_not_auto_play_a_legal_ace_before_a_proven_finish() -> std::io::Re
     table.toggle_autoplay();
     table.advance_autoplay(0., false);
     assert_eq!(table.game, before);
-    assert!(table.autoplay_enabled() && !table.autoplay);
+    // Without a proven finish Auto waits (still On); it does not pause itself.
+    assert!(table.autoplay_enabled() && table.autoplay);
 
     for &(from, to, count) in &WIN[..WIN.len() - 1] {
         table

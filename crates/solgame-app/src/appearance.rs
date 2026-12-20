@@ -156,10 +156,9 @@ impl Appearance {
             // The old 'Contrast' window style is now the High contrast setting.
             if uses_legacy_contrast(&input) {
                 let migrated = Self::parse(&input);
-                // Rewrite first: if that fails the old line would turn contrast back on every launch.
-                if migrated.save().is_ok() {
-                    crate::view_options::enable_contrast();
-                }
+                // Keep the user's high contrast choice even if the config can't be rewritten.
+                let _ = migrated.save();
+                crate::view_options::enable_contrast();
                 return migrated;
             }
             Self::parse(&input)

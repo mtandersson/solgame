@@ -204,21 +204,28 @@ fn simple_pairs_auto_only_uses_a_complete_visible_pairs_line() -> std::io::Resul
     table.toggle_autoplay();
     table.advance_autoplay(0., false);
     assert_eq!(table.game.move_count(), 0);
-    assert!(table.autoplay_enabled());
+    assert!(table.autoplay_enabled() && table.autoplay);
+    let geometry = GenericBoard::for_game(&table.game);
     for &(a, b) in &WIN[..22] {
-        assert!(table.execute(pair(a, b)).is_ok());
+        let from = spot(&table, &geometry, a);
+        let to = spot(&table, &geometry, b);
+        table.transfer(from, to);
     }
+    assert_eq!(table.game.move_count(), 22);
+    assert!(!table.autoplay, "manual input temporarily interrupts Auto");
     let before = table.game.clone();
     let plan = assist::removal_finish_plan(&table.game).expect("winning removal-only suffix");
     assert_eq!(plan.len(), 4);
     assert_eq!(table.game.view(), before.view());
-    table.inherit_autoplay(true, true);
     table.advance_autoplay(1., true);
+    assert_eq!(table.game.view(), before.view());
+    table.advance_autoplay(2., false);
+    assert!(table.autoplay_enabled() && table.autoplay);
     assert_eq!(table.game.view(), before.view());
     let mut expected = before;
     for (i, &action) in plan.iter().enumerate() {
         expected.apply(action).unwrap();
-        table.advance_autoplay(2. + i as f64, false);
+        table.advance_autoplay(3. + i as f64, false);
         assert_eq!(table.game.move_count(), 23 + i);
         assert_eq!(table.game.view(), expected.view());
     }

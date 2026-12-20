@@ -304,7 +304,10 @@ impl FreeTable {
     }
 
     /// Use the explicit exposed card even when a different card is selected.
-    pub fn quick_tableau_at(&mut self, spot: Spot) -> bool {
+    pub fn quick_at(&mut self, spot: Spot, foundation: bool, tableau: bool) -> bool {
+        (foundation && self.quick_move_at(spot)) || (tableau && self.quick_tableau_at(spot))
+    }
+    fn quick_tableau_at(&mut self, spot: Spot) -> bool {
         let Some((count, from)) = self.count(spot).zip(pile(spot.0)) else {
             return false;
         };

@@ -49,6 +49,8 @@ pub struct Appearance {
     pub drop_hints: bool,
     pub right_foundation: Option<bool>,
     pub right_tableau: bool,
+    pub double_foundation: Option<bool>,
+    pub double_tableau: bool,
     /// Ask before replacing a deal in progress.
     pub confirm_abandon: bool,
     pub show_timer: bool,
@@ -72,6 +74,8 @@ impl Default for Appearance {
             drop_hints: false,
             right_foundation: None,
             right_tableau: false,
+            double_foundation: None,
+            double_tableau: false,
             confirm_abandon: true,
             show_timer: true,
             scoring: ScoringMode::None,
@@ -109,6 +113,9 @@ impl Appearance {
                 "auto-move=on" => result.auto_move = true,
                 "right-foundation=on" => result.right_foundation = Some(true),
                 "right-foundation=off" => result.right_foundation = Some(false),
+                "double-foundation=on" => result.double_foundation = Some(true),
+                "double-foundation=off" => result.double_foundation = Some(false),
+                "double-tableau=on" => result.double_tableau = true,
                 "right-tableau=on" => result.right_tableau = true,
                 "drop-hints=on" => result.drop_hints = true,
                 "stuck=off" => result.show_stuck = false,
@@ -146,9 +153,9 @@ impl Appearance {
         };
         let on = |v: bool| if v { "on" } else { "off" };
         format!(
-            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\nright-foundation={}\nright-tableau={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nklondike-score={}\nstyle={}\ndraw={}\nsuits={}\n",
+            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\nright-foundation={}\ndouble-foundation={}\ndouble-tableau={}\nright-tableau={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nklondike-score={}\nstyle={}\ndraw={}\nsuits={}\n",
             on(self.auto_move),
-            self.right_foundation.map(on).unwrap_or("native"),on(self.right_tableau),on(self.drop_hints),
+            self.right_foundation.map(on).unwrap_or("native"),self.double_foundation.map(on).unwrap_or("native"),on(self.double_tableau),on(self.right_tableau),on(self.drop_hints),
             on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),match self.scoring { ScoringMode::None => "none", ScoringMode::Standard => "standard", ScoringMode::Vegas => "vegas" },self.style.name(),if self.draw==DrawProfile::Three{3}else{1},if self.four_colour{"four-colour"}else{"two-colour"}
         )
     }
@@ -297,6 +304,8 @@ mod tests {
             drop_hints: true,
             right_foundation: Some(false),
             right_tableau: true,
+            double_foundation: Some(true),
+            double_tableau: true,
             confirm_abandon: false,
             show_timer: false,
             show_stuck: false,

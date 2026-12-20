@@ -212,6 +212,65 @@ fn generic_hit(table: &GenericTable, p: Vec2) -> Option<GenericSpot> {
         })
 }
 
+fn shared_click(
+    active: &mut GenericTable,
+    spot: GenericSpot,
+    mouse: Vec2,
+    clicks: &mut table_input::Clicks,
+    look: Appearance,
+) {
+    let double = clicks.finish(
+        table_input::BoardCard::Shared(spot),
+        generic_hit(active, mouse) == Some(spot),
+        active.selected == Some(spot),
+    );
+    if !double
+        || !active.quick_move_at(
+            spot,
+            look.double_foundation.unwrap_or(false),
+            look.double_tableau,
+        )
+    {
+        active.activate(spot);
+    }
+}
+
+#[test]
+fn shared_double_click_uses_exact_hit_and_independent_preferences() {
+    for (home, tableau, expected) in [
+        (None, false, 0),
+        (Some(true), true, 1),
+        (Some(false), true, 1),
+    ] {
+        let mut t = GenericTable::new("klondike-draw1", 36).unwrap();
+        let zones = t.game.spec().zones_of(ZoneRole::Tableau);
+        let zone = zones[5];
+        let board = GenericBoard::new(&t.game, generic_layout(&t));
+        let point = board.card_rects(&t.game, zone).last().unwrap().center();
+        let mut clicks = table_input::Clicks::default();
+        let look = Appearance {
+            double_foundation: home,
+            double_tableau: tableau,
+            right_foundation: Some(true),
+            ..Appearance::default()
+        };
+        for at in [0., 0.15] {
+            let spot = generic_hit(&t, point).unwrap();
+            clicks.update(at, point, true, false);
+            shared_click(&mut t, spot, point, &mut clicks, look);
+        }
+        assert_eq!(t.game.move_count(), expected);
+        assert_eq!(
+            t.game.zone(zones[1]).len(),
+            if home == Some(false) { 3 } else { 2 }
+        );
+        if expected == 1 {
+            t.undo();
+            assert_eq!(t.game.zone(zone).len(), 6);
+        }
+    }
+}
+
 /// A same-pile pairing drag must never turn into a single-card removal,
 /// including a quick drag whose held card has not been painted yet.
 fn generic_release_is_click(
@@ -306,11 +365,13 @@ fn right_click_allowed(pressed: bool, overlay: bool, gesture_busy: bool, dealing
 }
 
 fn quick_klondike(table: &mut Table, mouse: Vec2, look: Appearance) -> bool {
-    right_click_klondike(table, mouse, look.right_foundation.unwrap_or(true))
-        || (look.right_tableau && hit(table, mouse).is_some_and(|s| table.quick_tableau_at(s)))
-}
-fn right_click_klondike(table: &mut Table, point: Vec2, allowed: bool) -> bool {
-    allowed && hit(table, point).is_some_and(|spot| table.quick_move_at(spot))
+    hit(table, mouse).is_some_and(|spot| {
+        table.quick_at(
+            spot,
+            look.right_foundation.unwrap_or(true),
+            look.right_tableau,
+        )
+    })
 }
 
 fn empty(r: Rect, caption: Option<&str>) {
@@ -483,6 +544,13 @@ fn cycle_appearance(look: &mut Appearance, index: usize) {
     preview_choice(look, index, false);
     persist_appearance(*look);
 }
+fn next_foundation(value: Option<bool>) -> Option<bool> {
+    match value {
+        None => Some(true),
+        Some(true) => Some(false),
+        Some(false) => None,
+    }
+}
 fn preview_choice(look: &mut Appearance, index: usize, back: bool) {
     match index {
         0 => look.table = look.table.next(),
@@ -493,13 +561,9 @@ fn preview_choice(look: &mut Appearance, index: usize, back: bool) {
         5 => look.show_timer = !look.show_timer,
         7 => look.auto_move = !look.auto_move,
         8 => look.drop_hints = !look.drop_hints,
-        16 => {
-            look.right_foundation = match look.right_foundation {
-                None => Some(true),
-                Some(true) => Some(false),
-                Some(false) => None,
-            }
-        }
+        16 => look.right_foundation = next_foundation(look.right_foundation),
+        18 => look.double_foundation = next_foundation(look.double_foundation),
+        19 => look.double_tableau = !look.double_tableau,
         17 => look.right_tableau = !look.right_tableau,
         9 => look.style = look.style.change(back),
         10 => {
@@ -647,11 +711,13 @@ fn free_hit(table: &FreeTable, point: Vec2) -> Option<FreeSpot> {
         .map(|(zone, index)| FreeSpot(zone, index))
 }
 fn quick_freecell(free: &mut FreeTable, mouse: Vec2, look: Appearance) -> bool {
-    right_click_freecell(free, mouse, look.right_foundation.unwrap_or(true))
-        || (look.right_tableau && free_hit(free, mouse).is_some_and(|s| free.quick_tableau_at(s)))
-}
-fn right_click_freecell(table: &mut FreeTable, point: Vec2, allowed: bool) -> bool {
-    allowed && free_hit(table, point).is_some_and(|spot| table.quick_move_at(spot))
+    free_hit(free, mouse).is_some_and(|spot| {
+        free.quick_at(
+            spot,
+            look.right_foundation.unwrap_or(true),
+            look.right_tableau,
+        )
+    })
 }
 
 fn freecell_cell_rank(
@@ -3675,7 +3741,7 @@ async fn main() {
         !quiet_resume,
     );
     let mut down: Option<(Spot, Vec2)> = None;
-    let mut last_click: Option<(f64, Vec2)> = None;
+    let mut clicks = table_input::Clicks::default();
     let subscriber = macroquad::input::utils::register_input_subscriber();
     let mut focus = WindowFocus(true);
     let mut manual_pause = pause::Pause::default();
@@ -3811,6 +3877,14 @@ async fn main() {
             hints.clear();
         }
         let raw_press = is_mouse_button_pressed(MouseButton::Left);
+        if pause
+            || overview.open()
+            || !get_keys_pressed().is_empty()
+            || deal_motion.active()
+            || victory_busy
+        {
+            clicks = table_input::Clicks::default();
+        }
         // Render the live table behind a modal without dispatching board input.
         macro_rules! draw_board {
             () => {{
@@ -4121,11 +4195,6 @@ async fn main() {
             None => (mouse, left_pressed),
         };
         let prev_held = held::take();
-        let double_click = left_pressed
-            && last_click.is_some_and(|(at, p)| get_time() - at < 0.35 && p.distance(mouse) < 8.);
-        if left_pressed {
-            last_click = (!double_click).then(|| (get_time(), mouse));
-        }
         let keys_pressed = get_keys_pressed();
         pile_help::observe_input(
             vec2(mx, my),
@@ -4151,16 +4220,28 @@ async fn main() {
         let interrupted = !keys_pressed.is_empty() || raw_press || other_pointer_input;
         // Keep the pre-interruption motion state and the menu's consumed-close gate.
         // Another input in this frame must not act on the same board.
+        let overlay = menu.pauses_auto
+            || panel.is_some()
+            || catalog.is_some()
+            || recent.is_some()
+            || pending_checkpoint.is_some()
+            || confirm.is_some()
+            || switching
+            || victory_busy;
+        clicks.update(
+            get_time(),
+            mouse,
+            raw_press,
+            overlay
+                || menu.consumed
+                || other_pointer_input
+                || prev_held.is_some()
+                || !keys_pressed.is_empty()
+                || deal_motion.active(),
+        );
         let right_allowed = right_click_allowed(
             right_pressed,
-            menu.pauses_auto
-                || panel.is_some()
-                || catalog.is_some()
-                || recent.is_some()
-                || pending_checkpoint.is_some()
-                || confirm.is_some()
-                || switching
-                || victory_busy,
+            overlay,
             raw_press
                 || raw_hold
                 || raw_release
@@ -5087,7 +5168,9 @@ async fn main() {
                         generic_hit(active, p)
                     }) {
                         // A drag given up over its own pile is not a click.
-                        Some(Gesture::Activate(spot)) if click => active.activate(spot),
+                        Some(Gesture::Activate(spot)) if click => {
+                            shared_click(active, spot, mouse, &mut clicks, look);
+                        }
                         Some(Gesture::Transfer(from, to)) => active.transfer(from, to),
                         _ => {}
                     }
@@ -5555,12 +5638,6 @@ async fn main() {
                     }
                 } else if confirm.is_none() {
                     free_down = free_hit(free, mouse).map(|spot| (spot, mouse));
-                    if let Some((spot, _)) = free_down.filter(|_| double_click) {
-                        free.focus = spot;
-                        free.selected = None;
-                        free.quick_move();
-                        free_down = None;
-                    }
                 }
             } else if confirm.is_none() {
                 if pressed(Q) {
@@ -5577,17 +5654,33 @@ async fn main() {
                         Navigation::Depth(d) => free.depth(d as isize),
                         Navigation::Activate => free.activate(free.focus),
                     }
-                } else if left_released {
-                    if let (Some(_), Some(lifted)) = (free_down, &prev_held) {
-                        launch_held(lifted, mouse);
+                }
+            }
+            if left_released && confirm.is_none() && !free_celebrating {
+                if let (Some(_), Some(lifted)) = (free_down, &prev_held) {
+                    launch_held(lifted, mouse);
+                }
+                match release(free_down.take(), mouse, prev_held.as_ref(), |p| {
+                    free_hit(free, p)
+                }) {
+                    Some(Gesture::Activate(source)) => {
+                        let double = clicks.finish(
+                            table_input::BoardCard::FreeCell(source),
+                            free_hit(free, mouse) == Some(source),
+                            free.selected == Some(source),
+                        );
+                        if !double
+                            || !free.quick_at(
+                                source,
+                                look.double_foundation.unwrap_or(true),
+                                look.double_tableau,
+                            )
+                        {
+                            free.activate(source);
+                        }
                     }
-                    match release(free_down.take(), mouse, prev_held.as_ref(), |p| {
-                        free_hit(free, p)
-                    }) {
-                        Some(Gesture::Activate(source)) => free.activate(source),
-                        Some(Gesture::Transfer(source, target)) => free.transfer(source, target),
-                        None => {}
-                    }
+                    Some(Gesture::Transfer(source, target)) => free.transfer(source, target),
+                    None => {}
                 }
             }
             if left_down && confirm.is_none() {
@@ -5905,15 +5998,6 @@ async fn main() {
             } else if table.accepts_moves() && board_enabled(confirm, celebration_active) {
                 table.stop_finish();
                 down = hit(&table, mouse).map(|s| (s, mouse));
-                // Double-click sends a card to its foundation.
-                if let Some((spot @ (Spot::Column(..) | Spot::Waste), _)) =
-                    down.filter(|_| double_click)
-                {
-                    table.focus = spot;
-                    table.selected = Some(spot);
-                    table.quick_move();
-                    down = None;
-                }
             }
         }
         if !keyboard_handled && board_enabled(confirm, celebration_active) && left_released {
@@ -5921,7 +6005,22 @@ async fn main() {
                 launch_held(lifted, mouse);
             }
             match release(down.take(), mouse, prev_held.as_ref(), |p| hit(&table, p)) {
-                Some(Gesture::Activate(source)) => table.activate(source),
+                Some(Gesture::Activate(source)) => {
+                    let double = clicks.finish(
+                        table_input::BoardCard::Klondike(source),
+                        hit(&table, mouse) == Some(source),
+                        table.selected == Some(source),
+                    );
+                    if !double
+                        || !table.quick_at(
+                            source,
+                            look.double_foundation.unwrap_or(true),
+                            look.double_tableau,
+                        )
+                    {
+                        table.activate(source);
+                    }
+                }
                 Some(Gesture::Transfer(source, target))
                     if source != Spot::Stock && target != Spot::Stock =>
                 {
@@ -7125,7 +7224,7 @@ mod right_click_tests {
         table.toggle_autoplay();
         table.selected = Some(Spot::Column(a.0, a.1));
         table.focus = Spot::Column(a.0, a.1);
-        assert!(right_click_klondike(&mut table, clicked, true));
+        assert!(quick_klondike(&mut table, clicked, Appearance::default()));
         assert_eq!(table.game, expected);
         assert_eq!(table.message, "Card moved to foundation.");
         assert_eq!(table.selected, None);
@@ -7154,14 +7253,14 @@ mod right_click_tests {
             (false, false, true),
         ] {
             let allowed = right_click_allowed(true, overlay, gesture, dealing);
-            assert!(!right_click_klondike(&mut table, clicked, allowed));
+            assert!(!(allowed && quick_klondike(&mut table, clicked, Appearance::default())));
         }
         let allowed = right_click_allowed(true, false, false, false);
         assert!(!right_click_allowed(false, false, false, false));
         // A stock click, whitespace, and an exposed strip of a covered card
         // must never fall back to the currently selected legal ace.
         for point in [slot(Spot::Stock).center(), vec2(1., 612.), covered] {
-            assert!(!right_click_klondike(&mut table, point, allowed));
+            assert!(!(allowed && quick_klondike(&mut table, point, Appearance::default())));
         }
         assert_eq!(table.game, initial);
         assert_eq!(table.selected, Some(Spot::Column(a.0, a.1)));
@@ -7199,10 +7298,17 @@ mod right_click_tests {
         free.focus = col_spot(&free, a);
         let clicked = free.layout().slot(Zone::Cell(0)).unwrap().center();
         let empty = free.layout().slot(Zone::Cell(1)).unwrap().center();
-        assert!(!right_click_freecell(&mut free, clicked, false));
-        assert!(!right_click_freecell(&mut free, empty, true));
+        assert!(!quick_freecell(
+            &mut free,
+            clicked,
+            Appearance {
+                right_foundation: Some(false),
+                ..Appearance::default()
+            }
+        ));
+        assert!(!quick_freecell(&mut free, empty, Appearance::default()));
         assert_eq!(free.game, initial);
-        assert!(right_click_freecell(&mut free, clicked, true));
+        assert!(quick_freecell(&mut free, clicked, Appearance::default()));
         assert_eq!(free.game, expected);
         assert_eq!(free.selected, None);
         free.undo();

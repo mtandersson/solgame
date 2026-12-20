@@ -14,6 +14,7 @@ mod card_flight;
 mod card_overview;
 mod catalog;
 mod chrome;
+mod context_menu;
 mod daily;
 mod deal_motion;
 mod deal_picker;
@@ -4523,6 +4524,7 @@ async fn main() {
     let mut overview = card_overview::Overview::default();
     let mut daily_panel: Option<daily::Daily> = None;
     let mut daily_launch = None;
+    let mut context: Option<context_menu::ContextMenu> = None;
     let mut last_auto = None;
     let mut last_loss = None;
     let mut last_played = None;
@@ -4539,6 +4541,7 @@ async fn main() {
         let pause = manual_pause.frozen(
             overview.open()
                 || daily_panel.is_some()
+                || context.is_some()
                 || picker.is_some()
                 || !window.focused
                 || panel.is_some()
@@ -4791,6 +4794,23 @@ async fn main() {
             present().await;
             continue;
         }
+        // The play-area menu (#491): modal, so its clicks and keys never reach a card.
+        if let Some(menu) = &mut context {
+            if let context_menu::Outcome::Close = menu.input(mouse, raw_press) {
+                context = None;
+            }
+            down = None;
+            free_down = None;
+            spider_down = None;
+            generic_down = None;
+            held::take();
+            draw_board!();
+            if let Some(menu) = &context {
+                menu.draw();
+            }
+            present().await;
+            continue;
+        }
         // The daily patience calendar (#504) is modal like the overview.
         if let Some(dialog) = &mut daily_panel {
             match dialog.input(mouse, raw_press) {
@@ -4900,6 +4920,18 @@ async fn main() {
                 present().await;
                 continue;
             }
+        }
+        if context_menu::open_requested() && may_interrupt && !menu.pauses_auto {
+            context = Some(context_menu::ContextMenu::open(mouse));
+            down = None;
+            free_down = None;
+            spider_down = None;
+            generic_down = None;
+            held::take();
+            hints.clear();
+            draw_board!();
+            present().await;
+            continue;
         }
         if menu.tool == Some(chrome::Tool::Daily) {
             if may_interrupt {
@@ -5137,7 +5169,9 @@ async fn main() {
                 || deal_motion.active(),
         );
         let right_allowed = right_click_allowed(
-            right_pressed,
+            right_pressed
+                && !is_key_down(KeyCode::LeftControl)
+                && !is_key_down(KeyCode::RightControl),
             overlay,
             raw_press
                 || raw_hold

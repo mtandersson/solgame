@@ -313,6 +313,16 @@ pub fn note_shown(tool: Tool) {
     MENU.with(|m| m.borrow_mut().drawn.push(tool));
 }
 
+/// Run `tool` as if it had been chosen in the menu bar, on the next frame.
+pub fn invoke(tool: Tool) {
+    MENU.with(|m| m.borrow_mut().pending = Some(tool));
+}
+
+/// The menu text and shortcut of a command, for other menus that list it.
+pub fn menu_text(tool: Tool) -> (&'static str, String) {
+    (item_label(tool), tool.key())
+}
+
 fn item_label(tool: Tool) -> &'static str {
     match tool {
         Tool::Toolbar if crate::view_options::current().toolbar => "Hide toolbar",

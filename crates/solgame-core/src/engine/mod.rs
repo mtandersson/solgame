@@ -20,6 +20,7 @@ pub mod fan;
 pub mod five_piles;
 pub mod flower_garden;
 pub mod forty_thieves;
+pub mod foundation_routes;
 pub mod fourteen_out;
 pub mod freecell;
 pub mod gaps;

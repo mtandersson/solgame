@@ -77,6 +77,8 @@ pub struct ZoneSpec {
     pub fixed_suit: Option<Suit>,
     /// A target-specific rule for an unoccupied pile.
     pub empty_override: Option<EmptyAccepts>,
+    /// A target-specific link for an occupied pile.
+    pub onto_override: Option<Link>,
     /// A face-down last reserve card turns only on explicit player input.
     pub manual_last_reveal: bool,
     /// Most cards the zone can hold (a free cell holds one).
@@ -94,6 +96,7 @@ impl ZoneSpec {
             grid,
             fixed_suit: None,
             empty_override: None,
+            onto_override: None,
             manual_last_reveal: false,
             capacity: None,
             blocked_by: Vec::new(),
@@ -105,6 +108,10 @@ impl ZoneSpec {
     }
     pub fn capacity(mut self, capacity: u8) -> Self {
         self.capacity = Some(capacity);
+        self
+    }
+    pub fn onto_override(mut self, link: Link) -> Self {
+        self.onto_override = Some(link);
         self
     }
     pub fn empty_override(mut self, rule: EmptyAccepts) -> Self {
@@ -122,6 +129,25 @@ impl ZoneSpec {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RankAdvance {
+    One,
+    Two,
+    Three,
+    Four,
+}
+
+impl RankAdvance {
+    const fn value(self) -> u8 {
+        match self {
+            Self::One => 1,
+            Self::Two => 2,
+            Self::Three => 3,
+            Self::Four => 4,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RankStep {
     /// The placed card is one rank below the card it lands on.
     Descending,
@@ -135,6 +161,8 @@ pub enum RankStep {
     DescendingWrap,
     /// As `Ascending`, and an ace lies on a king.
     AscendingWrap,
+    /// Advance by the declared number of ranks, wrapping after King.
+    Advance(RankAdvance),
     /// The ranks are equal, regardless of suit.
     Equal,
     /// The ranks are equal, or the suits are (Accordion's match).
@@ -177,6 +205,7 @@ impl Link {
             RankStep::AdjacentWrap => matches!(u.abs_diff(l), 1 | 12),
             RankStep::DescendingWrap => u + 1 == l || (u == 13 && l == 1),
             RankStep::AscendingWrap => u == l + 1 || (u == 1 && l == 13),
+            RankStep::Advance(step) => u == (l - 1 + step.value()) % 13 + 1,
             RankStep::Equal => u == l,
             RankStep::SameRankOrSuit => u == l || upper.suit == lower.suit,
             RankStep::Any => true,
@@ -298,6 +327,9 @@ pub enum DealStep {
         card: Card,
         face_up: bool,
     },
+    /// One matching open card of each listed rank to successive zones of the role.
+    /// The rest of the shuffled deck keeps its order.
+    RanksToPiles { role: ZoneRole, ranks: Vec<Rank> },
     /// Deal one card of this rank to each fixed-suit zone of the role.
     RankToSuitPiles { role: ZoneRole, rank: Rank },
     /// Put the sole remaining card into its fixed-suit target pile.
@@ -738,6 +770,17 @@ impl GameSpec {
                     );
                 }
             }
+            if let DealStep::RanksToPiles { role, ranks } = step {
+                let targets = self.zones_of(*role);
+                if ranks.is_empty()
+                    || ranks.len() != targets.len()
+                    || targets
+                        .iter()
+                        .any(|id| self.zones[id.index()].fixed_suit.is_some())
+                {
+                    return err("rank-list opening needs one rank per unsuited target");
+                }
+            }
             if let DealStep::RankToSuitPiles { role, .. } = step {
                 if self
                     .zones_of(*role)
@@ -807,6 +850,7 @@ impl GameSpec {
                 | DealStep::RoundRobin { role: r, .. }
                 | DealStep::RoundRobinWithFoundationPromotions { role: r }
                 | DealStep::SpecificCard { role: r, .. }
+                | DealStep::RanksToPiles { role: r, .. }
                 | DealStep::RankToSuitPiles { role: r, .. }
                 | DealStep::LastCardToSuitPile { role: r }
                 | DealStep::FirstCardToSuitPile { role: r }

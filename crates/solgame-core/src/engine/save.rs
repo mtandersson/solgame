@@ -33,9 +33,22 @@ pub const MAX_ACTIONS: usize = 2048;
 const MAX_ID: usize = 64;
 pub const MAX_ATTEMPT: usize = 32;
 const HEADER: usize = MAGIC.len() + 8;
+/// Tag plus three u16 fields (ExtractBuried).
+const MAX_ENCODED_ACTION_BYTES: usize = 7;
 /// Largest possible file: fixed fields plus every action at its longest.
-pub const MAX_FILE: usize =
-    HEADER + 2 + 1 + MAX_ID + 2 + 1 + 8 + 1 + MAX_ATTEMPT + 8 + 4 + 5 * MAX_ACTIONS + 1;
+pub const MAX_FILE: usize = HEADER
+    + 2
+    + 1
+    + MAX_ID
+    + 2
+    + 1
+    + 8
+    + 1
+    + MAX_ATTEMPT
+    + 8
+    + 4
+    + MAX_ENCODED_ACTION_BYTES * MAX_ACTIONS
+    + 1;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SaveGame {
@@ -366,5 +379,42 @@ impl<'a> Reader<'a> {
     }
     fn u64(&mut self) -> Result<u64, SaveError> {
         Ok(u64::from_le_bytes(self.take(8)?.try_into().expect("8")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn full_action_budget_round_trips_move_and_buried_draw_records() {
+        let mut actions = vec![
+            Action::Move {
+                from: ZoneId(0),
+                count: 1,
+                to: ZoneId(1)
+            };
+            MAX_ACTIONS - 1
+        ];
+        actions.push(Action::ExtractBuried {
+            from: ZoneId(1),
+            index: 0,
+            to: ZoneId(18),
+        });
+        let save = SaveGame {
+            deal: DealId {
+                game: GameId::new(super::super::fan::THREE_SHUFFLES_AND_A_DRAW),
+                rules_revision: 1,
+                shuffle_revision: 1,
+                seed: 9,
+            },
+            attempt: vec![0; MAX_ATTEMPT],
+            elapsed_ms: 75,
+            standard_score: false,
+            actions,
+        };
+        // This is a codec boundary test; the record sequence is not replayed.
+        let bytes = save.encode().unwrap();
+        assert_eq!(SaveGame::decode(&bytes).unwrap(), save);
     }
 }

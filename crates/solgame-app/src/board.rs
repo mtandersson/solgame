@@ -507,28 +507,29 @@ impl BoardLayout {
     }
 
     fn overlap_steps(self, visible: usize, hidden: usize, room: f32) -> (f32, f32) {
-        const OPEN: f32 = 25.;
-        const HIDDEN: f32 = 13.;
+        let spacing = crate::card_spacing::factor();
+        let open = 25. * spacing;
+        let hidden_step = 13. * spacing;
         const HIDDEN_MIN: f32 = 4.;
         let visible = visible as f32;
         let hidden = hidden as f32;
-        let desired = visible * OPEN + hidden * HIDDEN;
+        let desired = visible * open + hidden * hidden_step;
         if desired <= room {
-            return (OPEN, HIDDEN);
+            return (open, hidden_step);
         }
         if !self.compact_hidden_first || hidden == 0. {
             let scale = (room / desired.max(1.)).min(1.);
-            return (OPEN * scale, HIDDEN * scale);
+            return (open * scale, hidden_step * scale);
         }
         // Keep the 25-unit face indices readable as long as possible. Each
         // hidden card keeps a small band, except if the budget itself is
         // smaller than those bands (not reachable in a normal Klondike deal).
-        let compact_hidden = ((room - visible * OPEN) / hidden)
+        let compact_hidden = ((room - visible * open) / hidden)
             .max(HIDDEN_MIN)
             .min(room / hidden)
-            .min(HIDDEN);
+            .min(hidden_step);
         let remaining = (room - hidden * compact_hidden).max(0.);
-        let compact_open = (remaining / visible.max(1.)).min(OPEN);
+        let compact_open = (remaining / visible.max(1.)).min(open);
         (compact_open, compact_hidden)
     }
 

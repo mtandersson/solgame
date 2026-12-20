@@ -24,6 +24,7 @@ mod motion_speed;
 mod notes;
 mod palette;
 mod pause;
+mod spacing_setting;
 use crate::palette::palette;
 use solgame_app::freecell_table;
 use solgame_app::golf_table;
@@ -4443,6 +4444,7 @@ async fn main() {
     art::load_fonts();
     view_options::load();
     motion_speed::load();
+    spacing_setting::load();
     auto_policy::load();
     prevent_quit();
     let mut look = Appearance::load();
@@ -5057,6 +5059,12 @@ async fn main() {
             Some(chrome::Tool::Exit) => break,
             Some(chrome::Tool::Speed) => {
                 chrome::message(motion_speed::cycle().label());
+                draw_board!();
+                present().await;
+                continue;
+            }
+            Some(chrome::Tool::Spacing) => {
+                chrome::message(spacing_setting::cycle().label());
                 draw_board!();
                 present().await;
                 continue;

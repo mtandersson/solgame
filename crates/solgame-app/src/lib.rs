@@ -3,6 +3,7 @@ pub mod announcer;
 #[doc(hidden)]
 pub mod auto_pacing;
 pub mod board;
+pub mod card_spacing;
 mod desktop;
 pub mod feedback;
 pub mod freecell_game;

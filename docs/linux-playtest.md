@@ -186,3 +186,12 @@ faces and Escape or V to return. Try the same in Pyramid and on a Draw Three
 waste fan. A back, a fully obscured card and an uncovered top card must never
 appear in the inspection list. The `peek_keeps_the_selected_freecell_card`
 window test checks that dismissal consumes the click and preserves a selection.
+
+## Klondike practice
+
+Make a move, then open Help → Klondike practice (B). Check that the arrow
+matches each explanation. Space plays or pauses and Right takes one step
+and pauses. At the end, replay with Space or stop with Esc. Check that the
+original game, move count, clock and undo history resume where you left off
+and no practice result appears in statistics. Press N after leaving to start
+a normal deal through the usual confirmation.

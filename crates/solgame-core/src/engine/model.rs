@@ -47,6 +47,14 @@ pub enum Event {
         face_up: bool,
     },
     StockRecycled,
+    /// A finished run or set was swept off a pile into a collection pile
+    /// (Spider and its relatives). Follows the `CardsMoved` of the same sweep,
+    /// so renderers can play one clear animation for every such game.
+    RunCompleted {
+        from: ZoneId,
+        to: ZoneId,
+        count: u8,
+    },
     Won,
 }
 

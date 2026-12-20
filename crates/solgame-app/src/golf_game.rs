@@ -128,7 +128,7 @@ impl GolfGame {
 
     pub fn apply(&mut self, action: Action) -> Result<(), MoveError> {
         let generic = self.generic(action)?;
-        self.rules.apply(generic).map_err(|e| match e {
+        let events = self.rules.apply(generic).map_err(|e| match e {
             IllegalMove::GameOver => MoveError::Won,
             IllegalMove::Empty if action == Action::Draw => MoveError::EmptyStock,
             IllegalMove::NoStock | IllegalMove::NoRedeals => MoveError::EmptyStock,
@@ -136,6 +136,7 @@ impl GolfGame {
             IllegalMove::UnknownZone => MoveError::InvalidColumn,
             _ => MoveError::NotAdjacent,
         })?;
+        crate::feedback::applied(&self.rules, &events);
         self.refresh();
         Ok(())
     }

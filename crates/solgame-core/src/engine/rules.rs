@@ -213,6 +213,11 @@ impl RuleGame {
                     to,
                     count: rule.len,
                 });
+                events.push(Event::RunCompleted {
+                    from,
+                    to,
+                    count: rule.len,
+                });
                 self.flip_top(from, events);
             }
         }
@@ -408,7 +413,10 @@ impl RuleGame {
             card.face_up = true;
             self.state.zones[to.index()].push(card);
             events.push(Event::CardsMoved { from, to, count: 1 });
-            self.flip_top(from, events);
+            // Refilling reveals the dealt card, never the next draw.
+            if rule.from != ZoneRole::Stock {
+                self.flip_top(from, events);
+            }
         }
     }
 
@@ -1045,7 +1053,12 @@ mod tests {
         assert!(game.undo());
         assert_eq!(game, before);
 
-        game.apply(play(1, 2)).unwrap();
+        let events = game.apply(play(1, 2)).unwrap();
+        assert!(events.contains(&Event::RunCompleted {
+            from: columns[2],
+            to: foundations[6],
+            count: 13,
+        }));
         assert_eq!(game.zone(foundations[6]).len(), 13);
         assert_eq!(game.outcome(), Outcome::Playing);
         let before_win = game.clone();

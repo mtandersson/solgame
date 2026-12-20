@@ -19,12 +19,55 @@ impl Variant {
 
     pub const fn specific(self) -> &'static [(&'static str, &'static str)] {
         match self.checkpoint_profile() {
-            Some(Profile::FortyThieves) => &[
-                ("D", "Draw one card from the stock"),
+            Some(
+                Profile::FortyThieves
+                | Profile::SilkRoad
+                | Profile::Switchback
+                | Profile::MoonLadder
+                | Profile::PaintedSteps
+                | Profile::TidalRing
+                | Profile::HighMeadow
+                | Profile::HarborLights
+                | Profile::SnowBridge
+                | Profile::MirrorHall
+                | Profile::PocketParade
+                | Profile::Kingfisher
+                | Profile::GlassArcade
+                | Profile::LanternWalk
+                | Profile::ThreeKeys
+                | Profile::SilverSpire
+                | Profile::CrownRelay
+                | Profile::RedwoodTrail
+                | Profile::NorthWind
+                | Profile::AmberLock
+                | Profile::Rainfall
+                | Profile::SunriseRidge
+                | Profile::Crosscurrent
+                | Profile::StoneOrchard
+                | Profile::KingsFerry
+                | Profile::SpiralCourt
+                | Profile::SlateQuarry
+                | Profile::RiverJunction
+                | Profile::DawnChorus
+                | Profile::AutumnLoop
+                | Profile::SpringWell
+                | Profile::RoyalFountain
+                | Profile::Archipelago
+                | Profile::EchoChamber
+                | Profile::GardenMaze
+                | Profile::HiddenBrook
+                | Profile::SunVault
+                | Profile::TwinFalls
+                | Profile::TurningMill
+                | Profile::EveningStar
+                | Profile::CopperGate,
+            ) => &[
+                ("D", "Draw or deal a row from the stock"),
                 (
                     "Q",
                     "Move the selected or focused card to a legal foundation",
                 ),
+                ("H", "Show a hint; press again for the next move"),
             ],
             Some(Profile::Klondike(_)) => &[
                 ("D", "Draw or recycle the stock"),
@@ -78,6 +121,7 @@ pub const PYRAMID_COMMON: &[(&str, &str)] = &[
         "Enter / Space",
         "Select an exposed card, remove a king, or draw",
     ),
+    ("H", "Show the next legal move hint"),
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     ("R / N", "Replay this deal / start a new deal"),
@@ -97,6 +141,7 @@ const GOLF_COMMON: &[(&str, &str)] = &[
         "Enter / Space",
         "Play the focused end card or draw from stock",
     ),
+    ("H", "Show the next legal move hint"),
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     ("R / N", "Replay this deal / start a new deal"),
@@ -114,6 +159,7 @@ pub const COMMON: &[(&str, &str)] = &[
     ("Tab / Shift+Tab / ← →", "Move focus between piles"),
     ("↑ / ↓", "Move focus within a pile"),
     ("Enter / Space", "Select or move a card or sequence"),
+    ("H", "Show the next legal move hint"),
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     ("R / N", "Replay this deal / start a new deal"),
@@ -158,7 +204,8 @@ mod tests {
             let common = variant.common_shortcuts();
             assert!(common.iter().any(|(key, _)| *key == "F11 / F12"));
             assert!(common.iter().any(|(key, _)| *key == "F5"));
-            assert!(common.len() + variant.specific().len() <= 16);
+            assert!(common.len() + variant.specific().len() <= 17);
+            assert!(common.iter().any(|(key, _)| *key == "H"));
             assert_eq!(
                 variant.specific().contains(&FOUNDATION_SHORTCUT),
                 matches!(

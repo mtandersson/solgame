@@ -6,12 +6,18 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::palette::Style;
-use solgame_core::DrawProfile;
+use solgame_core::{scoring::Mode as ScoringMode, DrawProfile};
 thread_local! {static DEFAULT_DRAW:std::cell::Cell<DrawProfile>=const{std::cell::Cell::new(DrawProfile::One)};}
 pub fn default_draw() -> DrawProfile {
     DEFAULT_DRAW.get()
 }
 static CONFIRM_ABANDON: AtomicBool = AtomicBool::new(true);
+static FOUR_COLOUR: AtomicBool = AtomicBool::new(false);
+
+/// Whether the four-colour suit option is on (read by the card artwork).
+pub fn four_colour_suits() -> bool {
+    FOUR_COLOUR.load(Ordering::Relaxed)
+}
 
 impl Appearance {
     /// Publish the setting that command handlers read without threading `Appearance` through.
@@ -19,6 +25,7 @@ impl Appearance {
         self.style.publish();
         DEFAULT_DRAW.set(self.draw);
         CONFIRM_ABANDON.store(self.confirm_abandon, Ordering::Relaxed);
+        FOUR_COLOUR.store(self.four_colour, Ordering::Relaxed);
     }
 }
 
@@ -43,7 +50,11 @@ pub struct Appearance {
     /// Ask before replacing a deal in progress.
     pub confirm_abandon: bool,
     pub show_timer: bool,
+    /// Classic Klondike only, taking effect on the next deal.
+    pub scoring: ScoringMode,
     pub show_stuck: bool,
+    /// Tell suits apart by hue: green clubs, blue diamonds (not only red and black).
+    pub four_colour: bool,
 }
 
 impl Default for Appearance {
@@ -59,7 +70,9 @@ impl Default for Appearance {
             drop_hints: false,
             confirm_abandon: true,
             show_timer: true,
+            scoring: ScoringMode::None,
             show_stuck: true,
+            four_colour: false,
         }
     }
 }
@@ -71,6 +84,7 @@ impl Appearance {
             match line {
                 "style=Classic" => result.style = Style::Classic,
                 "style=Dark" => result.style = Style::Dark,
+                "style=Contrast" => result.style = Style::HighContrast,
                 "draw=3" => result.draw = DrawProfile::Three,
                 "table=felt" => result.table = TableTheme::Felt,
                 "table=midnight" => result.table = TableTheme::Midnight,
@@ -88,10 +102,14 @@ impl Appearance {
                 "back=green-dots" => result.back = BackTheme::GreenDots,
                 "back=violet-plaid" => result.back = BackTheme::VioletPlaid,
                 "motion=reduced" => result.reduced_motion = true,
+                "suits=four-colour" => result.four_colour = true,
                 "auto-move=on" => result.auto_move = true,
                 "drop-hints=on" => result.drop_hints = true,
                 "stuck=off" => result.show_stuck = false,
                 "timer=off" => result.show_timer = false,
+                "klondike-score=none" => result.scoring = ScoringMode::None,
+                "klondike-score=standard" => result.scoring = ScoringMode::Standard,
+                "klondike-score=vegas" => result.scoring = ScoringMode::Vegas,
                 "confirm-abandon=off" => result.confirm_abandon = false,
                 _ => {}
             }
@@ -122,10 +140,10 @@ impl Appearance {
         };
         let on = |v: bool| if v { "on" } else { "off" };
         format!(
-            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nstyle={}\ndraw={}\n",
+            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nklondike-score={}\nstyle={}\ndraw={}\nsuits={}\n",
             on(self.auto_move),
             on(self.drop_hints),
-            on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),self.style.name(),if self.draw==DrawProfile::Three{3}else{1}
+            on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),match self.scoring { ScoringMode::None => "none", ScoringMode::Standard => "standard", ScoringMode::Vegas => "vegas" },self.style.name(),if self.draw==DrawProfile::Three{3}else{1},if self.four_colour{"four-colour"}else{"two-colour"}
         )
     }
 
@@ -218,6 +236,24 @@ mod tests {
     }
 
     #[test]
+    fn vegas_preference_round_trips_alongside_old_settings() {
+        assert_eq!(Appearance::parse("draw=3").scoring, ScoringMode::None);
+        assert_eq!(
+            Appearance::parse("klondike-score=standard").scoring,
+            ScoringMode::Standard
+        );
+        assert_eq!(
+            Appearance::parse("klondike-score=vegas\nklondike-score=none").scoring,
+            ScoringMode::None
+        );
+        let vegas = Appearance {
+            scoring: ScoringMode::Vegas,
+            ..Appearance::default()
+        };
+        assert_eq!(Appearance::parse(&vegas.encode()), vegas);
+    }
+
+    #[test]
     fn preferences_round_trip() {
         let appearance = Appearance {
             style: Style::Dark,
@@ -227,12 +263,18 @@ mod tests {
             back: BackTheme::Beacon,
             reduced_motion: true,
             auto_move: true,
+            scoring: ScoringMode::Standard,
             drop_hints: true,
             confirm_abandon: false,
             show_timer: false,
             show_stuck: false,
+            four_colour: true,
         };
         assert_eq!(Appearance::parse(&appearance.encode()), appearance);
+        for style in Style::ALL {
+            let styled = Appearance { style, ..appearance };
+            assert_eq!(Appearance::parse(&styled.encode()), styled);
+        }
         let all = Appearance {
             table: TableTheme::ClassicGreen,
             face: FaceTheme::Traditional,

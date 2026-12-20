@@ -23,13 +23,17 @@ use super::{registry, Action, DealId, Event, Game as _, GameId, RuleGame, ZoneId
 
 pub const MAGIC: &[u8] = b"SOLGAME-SAVE-3\n";
 pub const SCHEMA: u16 = 1;
+/// Schema 2 extends the schema-1 payload with a final Standard-scoring tag.
+/// Saving an unscored deal still emits byte-for-byte schema 1.
+const SCORED_SCHEMA: u16 = 2;
+const STANDARD_SCORE_TAG: u8 = 1;
 pub const MAX_ACTIONS: usize = 2048;
 const MAX_ID: usize = 64;
 pub const MAX_ATTEMPT: usize = 32;
 const HEADER: usize = MAGIC.len() + 8;
 /// Largest possible file: fixed fields plus every action at its longest.
 pub const MAX_FILE: usize =
-    HEADER + 2 + 1 + MAX_ID + 2 + 1 + 8 + 1 + MAX_ATTEMPT + 8 + 4 + 5 * MAX_ACTIONS;
+    HEADER + 2 + 1 + MAX_ID + 2 + 1 + 8 + 1 + MAX_ATTEMPT + 8 + 4 + 5 * MAX_ACTIONS + 1;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SaveGame {
@@ -37,6 +41,8 @@ pub struct SaveGame {
     /// Opaque identity of the attempt, for statistics bookkeeping.
     pub attempt: Vec<u8>,
     pub elapsed_ms: u64,
+    /// Whether this classic Klondike attempt is scored; totals are replayed.
+    pub standard_score: bool,
     pub actions: Vec<Action>,
 }
 
@@ -90,6 +96,7 @@ impl SaveGame {
             deal,
             attempt: Vec::new(),
             elapsed_ms: 0,
+            standard_score: false,
             actions: Vec::new(),
         }
     }
@@ -103,7 +110,13 @@ impl SaveGame {
             return Err(SaveError::TooManyActions);
         }
         let mut body = Vec::new();
-        body.extend(SCHEMA.to_le_bytes());
+        Self::check_scoring(self.deal.game.as_str(), self.standard_score)?;
+        let schema = if self.standard_score {
+            SCORED_SCHEMA
+        } else {
+            SCHEMA
+        };
+        body.extend(schema.to_le_bytes());
         body.push(id.len() as u8);
         body.extend(id);
         body.extend(self.deal.rules_revision.to_le_bytes());
@@ -137,6 +150,9 @@ impl SaveGame {
                 }
             }
         }
+        if self.standard_score {
+            body.push(STANDARD_SCORE_TAG);
+        }
         let mut out = Vec::with_capacity(HEADER + body.len());
         out.extend(MAGIC);
         out.extend((body.len() as u32).to_le_bytes());
@@ -167,7 +183,7 @@ impl SaveGame {
         }
         let mut r = Reader(body);
         let schema = r.u16()?;
-        if schema != SCHEMA {
+        if !matches!(schema, SCHEMA | SCORED_SCHEMA) {
             return Err(SaveError::UnsupportedSchema(schema));
         }
         let id_len = r.u8()? as usize;
@@ -211,6 +227,11 @@ impl SaveGame {
                 _ => return Err(SaveError::Malformed("unknown action")),
             });
         }
+        let standard_score = schema == SCORED_SCHEMA;
+        if standard_score && r.u8()? != STANDARD_SCORE_TAG {
+            return Err(SaveError::Malformed("unknown scoring mode"));
+        }
+        Self::check_scoring(game.as_str(), standard_score)?;
         if !r.0.is_empty() {
             return Err(SaveError::Malformed("trailing bytes"));
         }
@@ -223,23 +244,54 @@ impl SaveGame {
             },
             attempt,
             elapsed_ms,
+            standard_score,
             actions,
         })
+    }
+
+    fn check_scoring(id: &str, standard_score: bool) -> Result<(), SaveError> {
+        use crate::scoring::{Mode, Profile};
+        if standard_score
+            && !Profile::for_game_id(id)
+                .is_some_and(|profile| profile.modes().contains(&Mode::Standard))
+        {
+            return Err(SaveError::Malformed(
+                "scoring is not supported for this game",
+            ));
+        }
+        Ok(())
     }
 
     /// Rebuild the position by replaying every action on the registered spec.
     /// Refuses unknown games, changed revisions, illegal actions, and deals that
     /// are already won (only unfinished attempts are resumable).
     pub fn replay(&self) -> Result<RuleGame, SaveError> {
-        let entry = registry::lookup(&self.deal.game)
-            .ok_or_else(|| SaveError::UnknownGame(self.deal.game.clone()))?;
-        let expected = entry.spec().deal_id(self.deal.seed);
-        if expected != self.deal {
+        self.replay_observed(|_, _| {})
+    }
+
+    /// During replay observe successful engine events without mutating the board.
+    /// Discard observer results if replay ultimately rejects the save.
+    pub fn replay_observed(
+        &self,
+        mut observe: impl FnMut(&RuleGame, &[Event]),
+    ) -> Result<RuleGame, SaveError> {
+        Self::check_scoring(self.deal.game.as_str(), self.standard_score)?;
+        use super::klondike::{vegas, VEGAS_DRAW1, VEGAS_DRAW3};
+        use crate::DrawProfile;
+
+        // Vegas is a dedicated profile, not a catalog variant yet. Its mode
+        // is implied by the stable rule ID, never by the Standard score tag.
+        let mut game = match self.deal.game.as_str() {
+            VEGAS_DRAW1 => RuleGame::new(vegas(DrawProfile::One), self.deal.seed),
+            VEGAS_DRAW3 => RuleGame::new(vegas(DrawProfile::Three), self.deal.seed),
+            _ => registry::lookup(&self.deal.game)
+                .ok_or_else(|| SaveError::UnknownGame(self.deal.game.clone()))?
+                .start(self.deal.seed),
+        }
+        .map_err(|_| SaveError::UnknownGame(self.deal.game.clone()))?;
+        if game.deal_id() != self.deal {
             return Err(SaveError::RevisionMismatch(self.deal.game.clone()));
         }
-        let mut game = entry
-            .start(self.deal.seed)
-            .map_err(|_| SaveError::UnknownGame(self.deal.game.clone()))?;
         for (i, &action) in self.actions.iter().enumerate() {
             let events = game
                 .apply(action)
@@ -247,6 +299,7 @@ impl SaveGame {
             if events.contains(&Event::Won) && i + 1 != self.actions.len() {
                 return Err(SaveError::IllegalAction(i + 1));
             }
+            observe(&game, &events);
         }
         if game.outcome() == super::Outcome::Won {
             return Err(SaveError::AlreadyFinished);

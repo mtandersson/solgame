@@ -5,6 +5,8 @@ mod forty_thieves;
 mod freecell;
 #[path = "solgame-play/golf.rs"]
 mod golf;
+#[path = "solgame-play/registry.rs"]
+mod registry;
 use solgame_app::session::{
     Card, Command, Destination, DrawProfile, Session, Source, Suit, VisibleCard,
 };
@@ -220,12 +222,25 @@ fn main() -> io::Result<()> {
         FreeCell,
         FortyThieves,
         Golf,
+        Registry(String),
     }
     let mut game = Game::Klondike;
     let mut draw = None;
+    let mut list_games = false;
+    let mut selected_game = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
-            "--game" => {
+            "--list-games" => list_games = true,
+            "--game-id" if !selected_game => {
+                selected_game = true;
+                game = Game::Registry(
+                    args.next()
+                        .filter(|id| !id.starts_with('-'))
+                        .ok_or_else(usage)?,
+                );
+            }
+            "--game" if !selected_game => {
+                selected_game = true;
                 game = match args.next().as_deref() {
                     Some("freecell") => Game::FreeCell,
                     Some("klondike") => Game::Klondike,
@@ -249,16 +264,23 @@ fn main() -> io::Result<()> {
             }
             "--help" => {
                 println!(
-                    "{}\n{HELP}\n{}\n{}\n{}",
+                    "{}\n{HELP}\n{}\n{}\n{}\n{}",
                     usage(),
                     freecell::HELP,
                     forty_thieves::HELP,
-                    golf::HELP
+                    golf::HELP,
+                    registry::HELP
                 );
                 return Ok(());
             }
             _ => return Err(usage()),
         }
+    }
+    if list_games {
+        if selected_game || draw.is_some() {
+            return Err(usage());
+        }
+        return registry::list(io::stdout().lock());
     }
     match game {
         Game::Klondike => run(
@@ -273,6 +295,9 @@ fn main() -> io::Result<()> {
             forty_thieves::run(seed, io::stdin().lock(), io::stdout().lock())
         }
         Game::Golf if draw.is_none() => golf::run(seed, io::stdin().lock(), io::stdout().lock()),
+        Game::Registry(id) if draw.is_none() => {
+            registry::run(&id, seed, io::stdin().lock(), io::stdout().lock())
+        }
         _ => Err(usage()),
     }
 }
@@ -280,6 +305,6 @@ fn main() -> io::Result<()> {
 fn usage() -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidInput,
-        "usage: solgame-play [--game klondike|freecell|forty-thieves|golf] [--seed N] [--draw 1|3]",
+        "usage: solgame-play [--game klondike|freecell|forty-thieves|golf] [--seed N] [--draw 1|3]\n       solgame-play --list-games\n       solgame-play --game-id ID [--seed N]",
     )
 }

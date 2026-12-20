@@ -25,6 +25,7 @@ const TOP: f32 = 100.;
 
 pub const STOCK_RECT: Rect = Rect::new(30., 119., CARD_WIDTH, CARD_HEIGHT);
 pub const WASTE_RECT: Rect = Rect::new(105., 119., CARD_WIDTH, CARD_HEIGHT);
+pub const REMOVED_RECT: Rect = Rect::new(845., 119., CARD_WIDTH, CARD_HEIGHT);
 
 pub fn pyramid_rects() -> impl Iterator<Item = (Position, Rect)> {
     (0..solgame_core::pyramid::ROWS).flat_map(|row| {
@@ -294,6 +295,7 @@ impl PyramidTable {
             };
             self.keep_focus();
         } else {
+            crate::feedback::rejected();
             self.message = "Those cards cannot be removed together.";
         }
     }

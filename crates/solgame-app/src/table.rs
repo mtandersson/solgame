@@ -1,10 +1,11 @@
 //! Input translation only. Legality, dealing and undo belong to the rules engine.
-use crate::history::{Attempt, AttemptId, Deal, History, Variant, Win};
+use crate::history::{Attempt, AttemptId, Deal, History, RecordedScore, Variant, Win};
 pub use crate::klondike_game::KlondikeGame as Game;
 use solgame_core::engine::{
     save::{SaveGame, MAX_ACTIONS},
     Action as SavedAction,
 };
+use solgame_core::scoring::{Mode as ScoringMode, Score};
 use solgame_core::{Destination, DrawProfile, Move, Source, Suit};
 use std::collections::VecDeque;
 use std::io;
@@ -87,6 +88,8 @@ pub struct Table {
     pub forty: Option<Box<crate::generic_table::GenericTable>>,
     attempt: Attempt,
     timeline: Vec<SavedAction>,
+    next_scoring: ScoringMode,
+    scoring: Option<Vec<Score>>,
     observed_win: bool,
     pub autoplay: bool,
     autoplay_enabled: bool,
@@ -103,6 +106,45 @@ impl Table {
 
     pub fn with_draw_profile(seed: u64, profile: DrawProfile) -> Self {
         Self::from_game(Game::with_draw_profile(seed, profile))
+    }
+
+    /// Start a fresh classic deal with the current saved preference.
+    pub fn classic(seed: u64, profile: DrawProfile, mode: ScoringMode) -> Self {
+        let game = match mode {
+            ScoringMode::Vegas => Game::vegas(seed, profile),
+            _ => Game::with_draw_profile(seed, profile),
+        };
+        let mut table = Self::from_game(game);
+        table.set_next_scoring(mode);
+        table.scoring = Score::start(table.game.rules().spec(), mode).map(|score| vec![score]);
+        table
+    }
+
+    pub const fn next_scoring(&self) -> ScoringMode {
+        self.next_scoring
+    }
+
+    /// The current attempt keeps its original scoring mode.
+    pub fn set_next_scoring(&mut self, mode: ScoringMode) {
+        self.next_scoring = mode;
+    }
+
+    pub fn scoring_mode(&self) -> ScoringMode {
+        self.score_snapshot().map_or(ScoringMode::None, Score::mode)
+    }
+
+    fn score_snapshot(&self) -> Option<Score> {
+        self.scoring.as_ref()?.get(self.game.move_count()).copied()
+    }
+
+    fn recorded_score(score: Option<Score>, elapsed_ms: u64) -> Option<RecordedScore> {
+        let score = score?;
+        let points = score.points(std::time::Duration::from_millis(elapsed_ms));
+        match score.mode() {
+            ScoringMode::Standard => Some(RecordedScore::Standard(points)),
+            ScoringMode::Vegas => Some(RecordedScore::Vegas(points)),
+            ScoringMode::None => None,
+        }
     }
 
     pub fn thoughtful(seed: u64) -> Self {
@@ -130,15 +172,25 @@ impl Table {
     pub fn replace_deal(&mut self, seed: u64, draw_profile: DrawProfile) {
         use solgame_core::KlondikeLayout;
         let auto = self.autoplay_enabled();
+        let scoring = self.next_scoring();
         *self = match self.game.layout() {
-            KlondikeLayout::Classic => Self::with_draw_profile(seed, draw_profile),
+            KlondikeLayout::Classic => Self::classic(seed, draw_profile, scoring),
             KlondikeLayout::Thoughtful => Self::thoughtful(seed),
             KlondikeLayout::Whitehead => Self::whitehead(seed),
             KlondikeLayout::Easthaven => Self::easthaven(seed),
             KlondikeLayout::Yukon => Self::yukon(seed),
             KlondikeLayout::Russian => Self::russian(seed),
         };
+        self.set_next_scoring(scoring);
         self.inherit_autoplay(auto, true);
+    }
+
+    /// Restart the same seeded rules, regardless of the next-deal preference.
+    pub fn restart_deal(&mut self) {
+        let next = self.next_scoring();
+        self.set_next_scoring(self.scoring_mode());
+        self.replace_deal(self.game.seed(), self.game.draw_profile());
+        self.set_next_scoring(next);
     }
 
     fn from_game(game: Game) -> Self {
@@ -158,6 +210,8 @@ impl Table {
             game,
             attempt: Attempt::start(deal),
             timeline: Vec::new(),
+            next_scoring: ScoringMode::None,
+            scoring: None,
             observed_win: false,
             autoplay: false,
             autoplay_enabled: false,
@@ -178,8 +232,21 @@ impl Table {
         let Some(action) = self.game.action_for(mv) else {
             return false;
         };
-        if !self.accepts_moves() || self.game.apply(mv).is_err() {
+        if !self.accepts_moves() {
             return false;
+        }
+        let Ok(events) = self.game.apply_with_events(mv) else {
+            return false;
+        };
+        crate::feedback::applied(self.game.rules(), &events);
+        if let Some(scores) = &mut self.scoring {
+            scores.truncate(self.game.move_count());
+            let next = scores
+                .last()
+                .copied()
+                .and_then(|score| score.after(self.game.rules().spec(), &events))
+                .expect("a scored deal always has one snapshot per accepted action");
+            scores.push(next);
         }
         if self.game.move_count() == 1 {
             self.attempt.set_clock_paused(false);
@@ -205,6 +272,7 @@ impl Table {
             deal: self.game.rules().deal_id(),
             attempt: self.attempt.id().to_bytes(),
             elapsed_ms: self.attempt.elapsed_ms(),
+            standard_score: self.scoring_mode() == ScoringMode::Standard,
             actions: self.timeline[..self.game.move_count()].to_vec(),
         })
     }
@@ -212,7 +280,32 @@ impl Table {
     pub fn from_save(save: SaveGame, history: &History) -> io::Result<Self> {
         let attempt = AttemptId::from_bytes(&save.attempt)
             .ok_or_else(|| io::Error::other("Save has no attempt id"))?;
-        let rules = save.replay().map_err(|e| io::Error::other(e.to_string()))?;
+        use solgame_core::engine::klondike::{VEGAS_DRAW1, VEGAS_DRAW3};
+        let mode = match save.deal.game.as_str() {
+            VEGAS_DRAW1 | VEGAS_DRAW3 => ScoringMode::Vegas,
+            _ if save.standard_score => ScoringMode::Standard,
+            _ => ScoringMode::None,
+        };
+        let mut scoring = Vec::new();
+        let rules = save
+            .replay_observed(|game, events| {
+                if mode != ScoringMode::None {
+                    let spec = game.spec();
+                    if scoring.is_empty() {
+                        scoring.push(Score::start(spec, mode).expect("validated scoring profile"));
+                    }
+                    let score = scoring.last().copied().unwrap();
+                    scoring.push(
+                        score
+                            .after(spec, events)
+                            .expect("same scoring profile throughout replay"),
+                    );
+                }
+            })
+            .map_err(|e| io::Error::other(e.to_string()))?;
+        if mode != ScoringMode::None && scoring.is_empty() {
+            scoring.push(Score::start(rules.spec(), mode).expect("validated scoring profile"));
+        }
         let game = Game::from_rules(rules)
             .ok_or_else(|| io::Error::other("Save is not a Klondike-family game"))?;
         if game.is_won() || history.get(attempt)?.is_some() {
@@ -223,6 +316,7 @@ impl Table {
         let mut table = Self::from_game(game);
         table.attempt = Attempt::resume_unwon(attempt, table.attempt.deal(), save.elapsed_ms);
         table.timeline = save.actions;
+        table.scoring = (mode != ScoringMode::None).then_some(scoring);
         table.message = "Saved deal resumed.";
         Ok(table)
     }
@@ -237,11 +331,19 @@ impl Table {
     pub fn observe_win(&mut self) -> Option<Win> {
         let won = self.game.is_won();
         let was_won = std::mem::replace(&mut self.observed_win, won);
-        (won && !was_won).then(|| self.attempt.won(self.game.move_count() as u64))
+        (won && !was_won).then(|| {
+            let score = self.score_snapshot();
+            self.attempt
+                .won_with_score(self.game.move_count() as u64, |elapsed_ms| {
+                    Self::recorded_score(score, elapsed_ms)
+                })
+        })
     }
 
     pub fn progress(&self) -> Win {
-        self.attempt.progress(self.game.move_count() as u64)
+        let mut record = self.attempt.progress(self.game.move_count() as u64);
+        record.score = Self::recorded_score(self.score_snapshot(), record.elapsed_ms);
+        record
     }
     pub fn set_clock_paused(&mut self, paused: bool) {
         self.attempt
@@ -251,10 +353,7 @@ impl Table {
     pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {
         let moves = self.game.move_count();
         let open = !self.game.is_won() && !self.attempt.has_won() && moves > 0;
-        (
-            self.attempt.id(),
-            open.then(|| self.attempt.progress(moves as u64)),
-        )
+        (self.attempt.id(), open.then(|| self.progress()))
     }
 
     pub fn is_finishing(&self) -> bool {
@@ -403,11 +502,22 @@ impl Table {
     }
 
     /// Keep a failed graphical draw's feedback separate from the typed action.
+    pub fn vegas_stock_exhausted(&self) -> bool {
+        self.scoring_mode() == ScoringMode::Vegas
+            && self.game.stock_len() == 0
+            && !self.game.can_apply(Move::Draw)
+    }
+
     pub fn report_draw_rejection(&mut self) {
         if self.game.has_stock() {
             self.stop_finish();
             self.selected = None;
-            self.message = "No cards to draw.";
+            crate::feedback::rejected();
+            self.message = if self.vegas_stock_exhausted() {
+                "All Vegas stock passes used."
+            } else {
+                "No cards to draw."
+            };
         }
     }
 
@@ -467,6 +577,7 @@ impl Table {
                 self.selected = Some(spot);
                 self.message = "Choose a destination.";
             } else {
+                crate::feedback::rejected();
                 self.message = "No face-up card here.";
             }
             return;
@@ -480,6 +591,7 @@ impl Table {
                 return;
             }
         }
+        crate::feedback::rejected();
         self.message = "Not a legal move. Choose another pile or press Esc.";
     }
 }
@@ -561,8 +673,186 @@ mod tests {
         panic!("no move on any test deal");
     }
 
+    #[test]
+    fn score_follows_legal_moves_redo_and_branch_replacement() {
+        let mut table = Table::classic(5, DrawProfile::One, ScoringMode::Standard);
+        let move_ace = Move::Transfer {
+            from: Source::Tableau {
+                column: 2,
+                index: 2,
+            },
+            to: Destination::Foundation(Suit::Hearts),
+        };
+        assert_eq!(table.progress().score.map(RecordedScore::points), Some(0));
+        assert!(table.apply(move_ace));
+        assert_eq!(table.progress().score.map(RecordedScore::points), Some(15));
+        table.set_next_scoring(ScoringMode::None);
+        table.undo();
+        assert_eq!(table.progress().score.map(RecordedScore::points), Some(0));
+        assert!(!table.apply(Move::Transfer {
+            from: Source::Tableau {
+                column: 2,
+                index: 2
+            },
+            to: Destination::Tableau(2),
+        }));
+        assert!(table.can_redo());
+        table.redo();
+        assert_eq!(table.progress().score.map(RecordedScore::points), Some(15));
+        table.undo();
+        table.draw();
+        assert!(!table.can_redo());
+        assert_eq!(table.progress().score.map(RecordedScore::points), Some(0));
+        table.replace_deal(5, DrawProfile::Three);
+        assert_eq!(table.progress().score.map(RecordedScore::points), None);
+        table.set_next_scoring(ScoringMode::Standard);
+        assert_eq!(table.progress().score.map(RecordedScore::points), None);
+        table.replace_deal(5, DrawProfile::Three);
+        assert_eq!(table.progress().score.map(RecordedScore::points), Some(0));
+    }
+
+    #[test]
+    fn scored_checkpoint_replays_time_and_history_not_current_preference() -> std::io::Result<()> {
+        let mut table = Table::classic(5, DrawProfile::One, ScoringMode::Standard);
+        assert!(table.apply(Move::Transfer {
+            from: Source::Tableau {
+                column: 2,
+                index: 2
+            },
+            to: Destination::Foundation(Suit::Hearts),
+        }));
+        let mut save = table.save()?;
+        save.elapsed_ms = 25_000;
+        let history = History::new(
+            std::env::temp_dir().join(format!("solgame-standard-score-{}", std::process::id())),
+        );
+        let decoded = SaveGame::decode(&save.encode().map_err(std::io::Error::other)?)
+            .map_err(std::io::Error::other)?;
+        let mut loaded = Table::from_save(decoded, &history)?;
+        assert_eq!(loaded.progress().score.map(RecordedScore::points), Some(11));
+        assert_eq!(loaded.next_scoring(), ScoringMode::None);
+        loaded.undo();
+        assert_eq!(loaded.progress().score.map(RecordedScore::points), Some(0));
+        loaded.redo();
+        assert_eq!(loaded.progress().score.map(RecordedScore::points), Some(11));
+        assert_eq!(loaded.save()?.elapsed_ms, 25_000);
+        save.standard_score = false;
+        let mut original = Table::from_save(save, &history)?;
+        original.set_next_scoring(ScoringMode::Standard);
+        assert_eq!(original.progress().score.map(RecordedScore::points), None);
+        original.replace_deal(5, DrawProfile::Three);
+        assert_eq!(
+            original.progress().score.map(RecordedScore::points),
+            Some(0)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn auto_and_finish_use_the_same_scoring_events_as_manual_moves() {
+        let mut auto = Table::classic(5, DrawProfile::One, ScoringMode::Standard);
+        auto.inherit_autoplay(true, true);
+        auto.tick_autoplay();
+        assert!(auto.game.move_count() > 0);
+        assert!(auto.progress().score.map(RecordedScore::points).unwrap() > 0);
+
+        let mut finish = replay_into(
+            Table::classic(5, DrawProfile::One, ScoringMode::Standard),
+            true,
+        );
+        let prior = finish.progress().score.map(RecordedScore::points).unwrap();
+        finish.toggle_finish();
+        assert!(finish.is_finishing());
+        while finish.is_finishing() {
+            finish.tick_finish();
+        }
+        assert!(finish.game.is_won());
+        assert!(finish.progress().score.map(RecordedScore::points).unwrap() > prior);
+    }
+
+    #[test]
+    fn scored_win_records_frozen_points_once_and_replay_starts_a_new_attempt() -> io::Result<()> {
+        let mut table = Table::classic(5, DrawProfile::One, ScoringMode::Standard);
+        let id = table.attempt.id();
+        table.attempt = Attempt::resume_unwon(id, table.history_deal(), 25_000);
+        table.attempt.set_clock_paused(true);
+        let mut table = replay_into(table, false);
+        assert!(table.game.is_won());
+        let win = table.observe_win().unwrap();
+        assert_eq!(win.score, Some(RecordedScore::Standard(486)));
+        let dir = std::env::temp_dir().join(format!("solgame-scored-win-{}", id.key()));
+        let history = History::new(dir.clone());
+        assert!(history.record(win)?);
+        table.undo();
+        assert_eq!(table.observe_win(), None);
+        assert!(table.attempt_state().1.is_none());
+        table.redo();
+        assert_eq!(table.observe_win(), Some(win));
+        assert!(!history.record(win)?);
+        assert_eq!(history.all_wins()?, vec![win]);
+
+        table.replace_deal(5, DrawProfile::One);
+        let mut replayed = replay_into(table, false);
+        let replayed_win = replayed.observe_win().unwrap();
+        assert_ne!(replayed_win.attempt, id);
+        assert_eq!(replayed_win.score, Some(RecordedScore::Standard(490)));
+        assert!(history.record(replayed_win)?);
+        assert_eq!(
+            history
+                .summary()?
+                .for_variant(Variant::KlondikeDrawOne)
+                .best_standard_score,
+            Some(490)
+        );
+        std::fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn vegas_restarts_its_exact_deal_and_resumes_without_an_active_time_charge() -> io::Result<()> {
+        for (profile, action_count) in [(DrawProfile::One, 24), (DrawProfile::Three, 26)] {
+            let history = History::new(std::env::temp_dir().join(format!(
+                "solgame-checkpoint-vegas-{}",
+                AttemptId::new().key()
+            )));
+            let mut table = Table::classic(5, profile, ScoringMode::Vegas);
+            assert_eq!(table.progress().score, Some(RecordedScore::Vegas(-52)));
+            for _ in 0..action_count {
+                assert!(table.try_draw());
+            }
+            assert!(table.vegas_stock_exhausted());
+            table.draw();
+            assert_eq!(table.message, "All Vegas stock passes used.");
+            assert_eq!(table.progress().moves, action_count);
+            table.undo();
+            assert!(!table.vegas_stock_exhausted());
+            table.redo();
+            assert!(table.vegas_stock_exhausted());
+
+            let mut save = table.save()?;
+            assert!(!save.standard_score);
+            save.elapsed_ms = 500_000;
+            let mut resumed = Table::from_save(save.clone(), &history)?;
+            assert_eq!(resumed.save()?.deal, save.deal);
+            assert_eq!(resumed.progress().score, Some(RecordedScore::Vegas(-52)));
+            assert!(resumed.vegas_stock_exhausted());
+            resumed.set_next_scoring(ScoringMode::Standard);
+            resumed.restart_deal();
+            assert_eq!(resumed.save()?.deal, save.deal);
+            assert_ne!(resumed.save()?.attempt, save.attempt);
+            assert_eq!(resumed.next_scoring(), ScoringMode::Standard);
+            assert!(!resumed.vegas_stock_exhausted());
+            resumed.replace_deal(5, profile);
+            assert_eq!(resumed.progress().score, Some(RecordedScore::Standard(0)));
+            assert_ne!(resumed.save()?.deal.game, save.deal.game);
+        }
+        Ok(())
+    }
+
     fn replay_known_deal(stop_when_finishable: bool) -> Table {
-        let mut table = Table::new(5);
+        replay_into(Table::new(5), stop_when_finishable)
+    }
+
+    fn replay_into(mut table: Table, stop_when_finishable: bool) -> Table {
         // Replay the shared winning deal using only actions exposed in the keyboard UI.
         for token in
             include_str!("../../solgame-core/tests/fixtures/seed-5.replay").split_whitespace()

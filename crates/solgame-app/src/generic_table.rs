@@ -159,7 +159,8 @@ impl GenericTable {
     /// Apply an engine-validated board action and extend the same timeline
     /// used by the desktop controller. Invalid actions leave it untouched.
     pub fn execute(&mut self, action: Action) -> Result<(), solgame_core::engine::IllegalMove> {
-        self.game.apply(action)?;
+        let events = self.game.apply(action)?;
+        crate::feedback::applied(&self.game, &events);
         if self.game.move_count() == 1 {
             self.attempt.set_clock_paused(false);
         }
@@ -182,6 +183,7 @@ impl GenericTable {
             deal: self.game.deal_id(),
             attempt: self.attempt.id().to_bytes(),
             elapsed_ms: self.attempt.elapsed_ms(),
+            standard_score: false,
             actions: self.timeline[..self.game.move_count()].to_vec(),
         })
     }
@@ -350,6 +352,7 @@ impl GenericTable {
                 "Stock played."
             }
         } else {
+            crate::feedback::rejected();
             "No cards to draw."
         };
     }
@@ -416,6 +419,7 @@ impl GenericTable {
                 return;
             }
         }
+        crate::feedback::rejected();
         self.message = "Not a legal move. Choose another pile or press Esc.";
     }
 }
@@ -471,6 +475,23 @@ mod tests {
         assert_eq!(t.ordinal(t.focus), 0);
         t.change_pile(-1);
         assert_eq!(t.ordinal(t.focus), 12);
+    }
+
+    #[test]
+    fn rainfall_draws_a_partial_final_row_and_restores_it() -> io::Result<()> {
+        let mut table = GenericTable::new("rainfall", 33)?;
+        for _ in 0..4 {
+            table.draw();
+        }
+        let columns = table.game.spec().zones_of(ZoneRole::Tableau);
+        assert_eq!(table.game.zone(columns[1]).len(), 6);
+        assert_eq!(table.game.zone(columns[2]).len(), 5);
+        let path = std::env::temp_dir().join(format!("rainfall-{}", std::process::id()));
+        let mut resumed = GenericTable::from_save(table.save()?, &History::new(path))?;
+        assert_eq!(resumed.game.view(), table.game.view());
+        resumed.undo();
+        assert_eq!(resumed.game.zone(columns[1]).len(), 5);
+        Ok(())
     }
 
     #[test]

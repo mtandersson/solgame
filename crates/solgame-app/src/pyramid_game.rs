@@ -20,6 +20,9 @@ pub struct PyramidGame {
 }
 
 impl PyramidGame {
+    pub fn rules(&self) -> &RuleGame {
+        &self.rules
+    }
     pub const SHUFFLE_VERSION: u8 = 1;
 
     pub fn new(seed: u64, profile: Profile) -> Self {
@@ -130,7 +133,7 @@ impl PyramidGame {
 
     pub fn apply(&mut self, action: Action) -> Result<(), MoveError> {
         let generic = self.generic(action).ok_or(MoveError::Unavailable)?;
-        self.rules.apply(generic).map_err(|e| match e {
+        let events = self.rules.apply(generic).map_err(|e| match e {
             IllegalMove::GameOver => MoveError::Won,
             IllegalMove::Empty | IllegalMove::NoStock | IllegalMove::NoRedeals
                 if action == Action::Draw =>
@@ -141,6 +144,7 @@ impl PyramidGame {
             IllegalMove::DoesNotFit | IllegalMove::NoRule => MoveError::NotThirteen,
             _ => MoveError::Unavailable,
         })?;
+        crate::feedback::applied(&self.rules, &events);
         Ok(())
     }
 

@@ -6,10 +6,10 @@ use macroquad::prelude::*;
 use std::cell::RefCell;
 
 const X0: f32 = 14.;
-const PITCH: f32 = 70.;
+const PITCH: f32 = 65.;
 const Y: f32 = 28.;
 pub const HEIGHT: f32 = 42.;
-const WIDTH: f32 = 68.;
+const WIDTH: f32 = 63.;
 /// Header band height; game boards start below it.
 pub const HEADER: f32 = 74.;
 const MENU_H: f32 = 24.;
@@ -29,6 +29,7 @@ pub enum Tool {
     Replay,
     Undo,
     Redo,
+    Hint,
     History,
     Change,
     Auto,
@@ -37,6 +38,18 @@ pub enum Tool {
     PileHelp,
     SelectDeal,
     CopyDeal,
+    Toolbar,
+    Status,
+    Fullscreen,
+    About,
+    Exit,
+    Sound,
+    Volume,
+    Autosave,
+    Contrast,
+    ZoomIn,
+    ZoomOut,
+    ZoomReset,
 }
 
 impl Tool {
@@ -48,59 +61,97 @@ impl Tool {
         Rect::new(X0 + PITCH * self.index() as f32, Y, WIDTH, HEIGHT)
     }
 
-    const fn label(self) -> &'static str {
+    const fn command(self) -> (&'static str, KeyCode, bool) {
         match self {
-            Self::Games => "Games",
-            Self::Change => "Change",
-            Self::New => "New",
-            Self::Replay => "Replay",
-            Self::Undo => "Undo",
-            Self::Redo => "Redo",
-            Self::Finish => "Finish",
-            Self::Auto => "Auto",
-            Self::Draw => "Draw",
-            Self::History => "Stats",
-            Self::Look => "Look",
-            Self::Save => "Save",
-            Self::Resume => "Continue",
-            Self::Help => "Help",
-            Self::PileHelp => "Pile help",
-            Self::SelectDeal => "Select deal…",
-            Self::CopyDeal => "Copy deal",
+            Self::Games => ("Games", KeyCode::F10, false),
+            Self::Save => ("Save", KeyCode::F11, false),
+            Self::Resume => ("Continue", KeyCode::F12, false),
+            Self::Help => ("Help", KeyCode::F1, false),
+            Self::Look => ("Look", KeyCode::A, false),
+            Self::New => ("New", KeyCode::N, false),
+            Self::Replay => ("Replay", KeyCode::R, false),
+            Self::Undo => ("Undo", KeyCode::Z, true),
+            Self::Redo => ("Redo", KeyCode::Y, true),
+            Self::Hint => ("Hint", KeyCode::H, false),
+            Self::History => ("Stats", KeyCode::F5, false),
+            Self::Change => ("Change", KeyCode::F9, false),
+            Self::Auto => ("Auto", KeyCode::F7, false),
+            Self::Finish => ("Finish", KeyCode::F8, false),
+            Self::Draw => ("Draw", KeyCode::F6, false),
+            Self::PileHelp => ("Pile help", KeyCode::P, true),
+            Self::SelectDeal => ("Select deal…", KeyCode::G, true),
+            Self::CopyDeal => ("Copy deal", KeyCode::C, true),
+            Self::Toolbar => ("Toolbar", KeyCode::T, true),
+            Self::Status => ("Status bar", KeyCode::B, true),
+            Self::Fullscreen => ("Fullscreen", KeyCode::F, true),
+            Self::About => ("About Solgame", KeyCode::I, true),
+            Self::Sound => ("Sound", KeyCode::M, true),
+            Self::Autosave => ("Automatic saving", KeyCode::S, true),
+            Self::Volume => ("Volume", KeyCode::L, true),
+            Self::ZoomIn => ("Zoom in", KeyCode::Equal, true),
+            Self::ZoomOut => ("Zoom out", KeyCode::Minus, true),
+            Self::ZoomReset => ("Reset zoom", KeyCode::Key0, true),
+            Self::Contrast => ("High contrast", KeyCode::K, true),
+            Self::Exit => ("Exit", KeyCode::Q, true),
         }
     }
-
-    const fn key(self) -> &'static str {
-        match self {
-            Self::Games => "F10",
-            Self::Change => "F9",
-            Self::New => "N",
-            Self::Replay => "R",
-            Self::Undo => "U",
-            Self::Redo => "Ctrl+Y",
-            Self::Finish => "F8",
-            Self::Auto => "F7",
-            Self::Draw => "F6",
-            Self::History => "F5",
-            Self::Look => "A",
-            Self::Save => "F11",
-            Self::Resume => "F12",
-            Self::Help => "F1",
-            Self::PileHelp => "",
-            Self::SelectDeal => "Ctrl+G",
-            Self::CopyDeal => "Ctrl+C",
+    fn label(self) -> &'static str {
+        self.command().0
+    }
+    pub const fn code(self) -> KeyCode {
+        self.command().1
+    }
+    fn key(self) -> String {
+        let (_, key, ctrl) = self.command();
+        match key {
+            KeyCode::Equal => "Ctrl++".into(),
+            KeyCode::Minus => "Ctrl+-".into(),
+            KeyCode::Key0 => "Ctrl+0".into(),
+            _ => format!("{}{:?}", if ctrl { "Ctrl+" } else { "" }, key),
         }
+    }
+}
+
+pub fn menu_y(view: crate::view_options::View) -> f32 {
+    if view.toolbar {
+        0.
+    } else {
+        HEADER - MENU_H
     }
 }
 
 /// Paint the header band behind the toolbar.
 pub fn header() {
+    for tool in [
+        Tool::Toolbar,
+        Tool::Status,
+        Tool::Fullscreen,
+        Tool::About,
+        Tool::Sound,
+        Tool::Volume,
+        Tool::Autosave,
+        Tool::Contrast,
+        Tool::ZoomIn,
+        Tool::ZoomOut,
+        Tool::ZoomReset,
+        Tool::Exit,
+    ] {
+        note_shown(tool);
+    }
+    let y = menu_y(crate::view_options::current());
     note_shown(Tool::SelectDeal);
     note_shown(Tool::CopyDeal);
     let v = crate::viewport::visible();
     draw_rectangle(v.x, v.y, v.w, HEADER - v.y, rgb(palette().bar));
     draw_line(v.x, HEADER, v.x + v.w, HEADER, 1., rgb(palette().border));
-    draw_line(v.x, MENU_H, v.x + v.w, MENU_H, 1., rgb(palette().border));
+    draw_line(
+        v.x,
+        y + MENU_H,
+        v.x + v.w,
+        y + MENU_H,
+        1.,
+        rgb(palette().border),
+    );
     let open = MENU.with(|m| m.borrow().open);
     for (i, (name, _)) in MENUS.iter().enumerate() {
         let r = title_rect(i);
@@ -108,11 +159,18 @@ pub fn header() {
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.24, 0.47, 0.82, 0.22));
         }
         words(name, r.x + 10., r.y + 17., 14., rgb(palette().ink));
+        draw_line(
+            r.x + 10.,
+            r.y + 19.,
+            r.x + 10. + crate::art::text_width(&name[..1], 14.),
+            r.y + 19.,
+            1.,
+            rgb(palette().ink),
+        );
     }
 }
 
-/// Drop-down menus. Every item is an existing toolbar action, so choosing one
-/// behaves exactly like clicking that toolbar button.
+/// Group commands once. A toolbar command uses the same slot when invoked from here.
 const MENUS: [(&str, &[Tool]); 5] = [
     (
         "Game",
@@ -125,20 +183,48 @@ const MENUS: [(&str, &[Tool]); 5] = [
             Tool::Change,
             Tool::Save,
             Tool::Resume,
+            Tool::Exit,
         ],
     ),
     (
         "Edit",
-        &[Tool::Undo, Tool::Redo, Tool::Finish, Tool::Auto, Tool::Draw],
+        &[
+            Tool::Undo,
+            Tool::Redo,
+            Tool::Hint,
+            Tool::Finish,
+            Tool::Auto,
+            Tool::Draw,
+        ],
     ),
-    ("View", &[Tool::History]),
-    ("Options", &[Tool::Look]),
-    ("Help", &[Tool::Help, Tool::PileHelp]),
+    (
+        "View",
+        &[
+            Tool::History,
+            Tool::Toolbar,
+            Tool::Status,
+            Tool::Fullscreen,
+            Tool::Contrast,
+            Tool::ZoomIn,
+            Tool::ZoomOut,
+            Tool::ZoomReset,
+        ],
+    ),
+    (
+        "Options",
+        &[Tool::Look, Tool::Sound, Tool::Volume, Tool::Autosave],
+    ),
+    ("Help", &[Tool::Help, Tool::PileHelp, Tool::About]),
 ];
 
 #[derive(Default)]
 struct MenuState {
     open: Option<usize>,
+    focus: Option<usize>,
+    last_mouse: Option<Vec2>,
+    hover: Option<(Tool, f64)>,
+    about: bool,
+    pending: Option<Tool>,
     /// Tools the current game shows; the rest are greyed out in the menus.
     shown: Vec<Tool>,
     drawn: Vec<Tool>,
@@ -153,7 +239,7 @@ fn title_rect(index: usize) -> Rect {
     for (i, (name, _)) in MENUS.iter().enumerate() {
         let w = crate::art::text_width(name, 14.) + 20.;
         if i == index {
-            return Rect::new(x, 0., w, MENU_H);
+            return Rect::new(x, menu_y(crate::view_options::current()), w, MENU_H);
         }
         x += w;
     }
@@ -161,13 +247,13 @@ fn title_rect(index: usize) -> Rect {
 }
 
 const ITEM_H: f32 = 26.;
-const MENU_W: f32 = 210.;
+const MENU_W: f32 = 250.;
 
 fn dropdown_rect(index: usize) -> Rect {
     let t = title_rect(index);
     Rect::new(
         t.x,
-        MENU_H,
+        t.bottom(),
         MENU_W,
         ITEM_H * MENUS[index].1.len() as f32 + 8.,
     )
@@ -185,6 +271,27 @@ pub fn note_shown(tool: Tool) {
 
 fn item_label(tool: Tool) -> &'static str {
     match tool {
+        Tool::Toolbar if crate::view_options::current().toolbar => "Hide toolbar",
+        Tool::Status if crate::view_options::current().status => "Hide status bar",
+        Tool::Fullscreen if crate::view_options::current().fullscreen => "Leave fullscreen",
+        Tool::Contrast if crate::view_options::current().contrast => "High contrast: On",
+        Tool::ZoomReset => match crate::view_options::current().zoom {
+            125 => "Reset zoom (125%)",
+            150 => "Reset zoom (150%)",
+            175 => "Reset zoom (175%)",
+            200 => "Reset zoom (200%)",
+            _ => "Reset zoom (100%)",
+        },
+        Tool::Sound => crate::sound::label(false),
+        Tool::Autosave => {
+            if crate::view_options::current().autosave {
+                "Autosave: On"
+            } else {
+                "Autosave: Off"
+            }
+        }
+        Tool::Volume => crate::sound::label(true),
+        Tool::History => "Statistics",
         Tool::Games => "Choose game…",
         Tool::Change => "Change game",
         Tool::Resume => "Continue saved game",
@@ -205,13 +312,128 @@ pub struct MenuInput {
     pub pauses_auto: bool,
 }
 
-pub fn menu_input(mouse: Vec2, pressed: bool) -> MenuInput {
-    menu_input_with(
-        pressed,
-        is_key_pressed(KeyCode::Escape),
-        || (0..MENUS.len()).find(|&i| title_rect(i).contains(mouse)),
+impl MenuState {
+    fn select(&mut self, menu: usize) {
+        self.open = Some(menu);
+        self.focus = MENUS[menu].1.iter().position(|t| self.shown.contains(t));
+    }
+    fn keyboard(&mut self, key: KeyCode, alt: bool, ctrl: bool) -> bool {
+        use KeyCode::*;
+        if alt || self.open.is_some() {
+            if let Some(menu) = [G, E, V, O, H].iter().position(|&k| k == key) {
+                self.select(menu);
+                return true;
+            }
+        }
+        if matches!(key, LeftAlt | RightAlt) {
+            if self.open.is_none() {
+                self.select(0);
+            }
+            return true;
+        }
+        if let Some(menu) = self.open {
+            let items = MENUS[menu].1;
+            match key {
+                Escape => self.open = None,
+                Left | Right => self
+                    .select((menu + if key == Right { 1 } else { MENUS.len() - 1 }) % MENUS.len()),
+                Down | Up => {
+                    let at = self.focus.unwrap_or(0);
+                    self.focus = (1..=items.len())
+                        .map(|n| (at + if key == Down { n } else { items.len() - n }) % items.len())
+                        .find(|&i| self.shown.contains(&items[i]));
+                }
+                Enter | KpEnter | Space => {
+                    if let Some(tool) = self
+                        .focus
+                        .map(|i| items[i])
+                        .filter(|t| self.shown.contains(t))
+                    {
+                        self.pending = Some(tool);
+                        self.open = None;
+                    }
+                }
+                _ => {}
+            }
+            return true;
+        }
+        if ctrl {
+            if let Some(&tool) = self.shown.iter().find(|t| {
+                t.command().2
+                    && t.code() == key
+                    && !matches!(
+                        t,
+                        Tool::Undo | Tool::Redo | Tool::CopyDeal | Tool::SelectDeal
+                    )
+            }) {
+                self.pending = Some(tool);
+                return true;
+            }
+        }
+        false
+    }
+}
+pub fn menu_input(mouse: Vec2, pressed: bool, enabled: bool) -> MenuInput {
+    let alt = is_key_down(KeyCode::LeftAlt) || is_key_down(KeyCode::RightAlt);
+    let ctrl = is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl);
+    let moved = MENU.with(|m| m.borrow_mut().last_mouse.replace(mouse) != Some(mouse));
+    let mut result = menu_input_with(
+        pressed && enabled,
+        false,
+        || {
+            (moved || pressed)
+                .then(|| (0..MENUS.len()).find(|&i| title_rect(i).contains(mouse)))
+                .flatten()
+        },
         |menu, item| item_rect(menu, item).contains(mouse),
-    )
+    );
+    MENU.with(|m| {
+        let mut m = m.borrow_mut();
+        if moved || pressed {
+            m.focus = None;
+        }
+        let pending = m.pending.take();
+        if m.about {
+            if pressed || is_key_pressed(KeyCode::Escape) || is_key_pressed(KeyCode::Enter) {
+                m.about = false;
+            }
+            m.open = None;
+            result.tool = None;
+            result.pauses_auto = true;
+        } else if enabled {
+            if let Some(t) = result.tool.take() {
+                m.pending = Some(t);
+            }
+            // Dispatch on the next frame, after Enter and mouse presses have cleared.
+            if !pressed {
+                for k in get_keys_pressed() {
+                    if m.keyboard(k, alt, ctrl) {
+                        result.pauses_auto = true;
+                    }
+                }
+            }
+            if pending == Some(Tool::About) {
+                m.about = true;
+                result.pauses_auto = true;
+            } else {
+                result.tool = pending;
+            }
+        } else {
+            m.open = None;
+        }
+        let hovered = if enabled && !result.pauses_auto && crate::view_options::current().toolbar {
+            m.shown
+                .iter()
+                .copied()
+                .find(|t| t.index() <= Tool::Draw.index() && t.rect().contains(mouse))
+        } else {
+            None
+        };
+        if m.hover.map(|(t, _)| t) != hovered {
+            m.hover = hovered.map(|t| (t, get_time()));
+        }
+        result
+    })
 }
 
 fn menu_input_with(
@@ -263,7 +485,42 @@ fn menu_input_with(
 pub fn draw_menu(mouse: Vec2) {
     MENU.with(|m| {
         let m = m.borrow();
-        let Some(open) = m.open else { return };
+        if m.about {
+            let r = Rect::new(222., 190., 556., 258.);
+            crate::art::plate(r, 10., rgb(palette().surface));
+            for (i, text) in [
+                concat!("Solgame ", env!("CARGO_PKG_VERSION")),
+                "Application source: no licence declared",
+                "Card art credits and licences: assets/cards/README.md",
+                "Illustrated cards: Adrian Kennard (CC0), CardMeister (Unlicense)",
+                "DejaVu Sans: assets/fonts/LICENSE-DejaVu.txt",
+                "Paths are relative to crates/solgame-app in the source tree.",
+                "Enter, Esc or click to close",
+            ]
+            .iter()
+            .enumerate()
+            {
+                centered(
+                    text,
+                    500.,
+                    r.y + 40. + 30. * i as f32,
+                    if i == 0 { 24. } else { 15. },
+                    rgb(palette().ink),
+                );
+            }
+            return;
+        }
+        let Some(open) = m.open else {
+            if let Some((tool, _)) = m.hover.filter(|(_, t)| get_time() - t >= 0.5) {
+                let label = format!("{} ({})", item_label(tool), tool.key());
+                let w = crate::art::text_width(&label, 15.) + 20.;
+                let x = (tool.rect().center().x - w / 2.).clamp(0., crate::W - w);
+                let r = Rect::new(x, tool.rect().bottom() + 5., w, 28.);
+                crate::art::plate(r, 4., rgb(palette().surface));
+                centered(&label, r.center().x, r.y + 19., 15., rgb(palette().ink));
+            }
+            return;
+        };
         let d = dropdown_rect(open);
         draw_rectangle(d.x + 2., d.y + 2., d.w, d.h, Color::new(0., 0., 0., 0.25));
         draw_rectangle(d.x, d.y, d.w, d.h, rgb(palette().surface));
@@ -271,7 +528,7 @@ pub fn draw_menu(mouse: Vec2) {
         for (i, &tool) in MENUS[open].1.iter().enumerate() {
             let r = item_rect(open, i);
             let enabled = m.shown.contains(&tool);
-            let hot = enabled && r.contains(mouse);
+            let hot = enabled && m.focus.map_or_else(|| r.contains(mouse), |at| at == i);
             if hot {
                 draw_rectangle(r.x + 2., r.y, r.w - 4., r.h, rgb(palette().button));
             }
@@ -285,8 +542,8 @@ pub fn draw_menu(mouse: Vec2) {
             words(item_label(tool), r.x + 12., r.y + 18., 14., ink);
             let key = tool.key();
             if !key.is_empty() {
-                let key_x = r.x + r.w - 12. - crate::art::text_width(key, 12.);
-                words(key, key_x, r.y + 18., 12., ink);
+                let key_x = r.x + r.w - 12. - crate::art::text_width(&key, 12.);
+                words(&key, key_x, r.y + 18., 12., ink);
             }
         }
     });
@@ -295,6 +552,9 @@ pub fn draw_menu(mouse: Vec2) {
 /// One toolbar button. `label` replaces the default caption (for toggles and
 /// confirmations); `hot` marks a pressed or pending state.
 pub fn button(tool: Tool, label: Option<&str>, hot: bool, mouse: Vec2) {
+    if !crate::view_options::current().toolbar {
+        return;
+    }
     let r = tool.rect();
     let hover = r.contains(mouse);
     if hot || hover {
@@ -322,6 +582,9 @@ pub fn button(tool: Tool, label: Option<&str>, hot: bool, mouse: Vec2) {
 }
 
 pub fn disabled(tool: Tool) {
+    if !crate::view_options::current().toolbar {
+        return;
+    }
     let r = tool.rect();
     let ink = rgb(palette().muted);
     glyph(tool, r.center().x, r.y + 13., ink);
@@ -343,6 +606,11 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
                 vec2(cx - 7., cy + 1.),
                 c,
             );
+        }
+        Tool::Hint => {
+            draw_circle_lines(cx, cy - 3., 6., 2., c);
+            line(-3., 5., 3., 5.);
+            line(-2., 8., 2., 8.);
         }
         Tool::Redo => {
             line(-8., 0., 8., 0.);
@@ -397,7 +665,21 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
                 c,
             );
         }
-        Tool::PileHelp | Tool::SelectDeal | Tool::CopyDeal => {} // Menu only; no toolbar hit target.
+        Tool::PileHelp
+        | Tool::SelectDeal
+        | Tool::CopyDeal
+        | Tool::Toolbar
+        | Tool::Status
+        | Tool::Fullscreen
+        | Tool::Sound
+        | Tool::Volume
+        | Tool::Autosave
+        | Tool::Contrast
+        | Tool::ZoomIn
+        | Tool::ZoomOut
+        | Tool::ZoomReset
+        | Tool::About
+        | Tool::Exit => {} // Menu only; no toolbar hit target.
         Tool::Help => {
             draw_circle_lines(cx, cy, 9., 2., c);
             centered("?", cx, cy + 5., 15., c);
@@ -464,6 +746,10 @@ pub fn status(
     remaining: (&str, usize),
     show_timer: bool,
 ) {
+    if !crate::view_options::current().status {
+        return;
+    }
+    let score = progress.score;
     let v = crate::viewport::visible();
     draw_rectangle(
         v.x,
@@ -481,7 +767,10 @@ pub fn status(
         rgb(palette().border),
     );
     let cells = [
-        (0.44, format!("{title} · Deal #{}", progress.deal.seed)),
+        (
+            if score.is_some() { 0.32 } else { 0.44 },
+            format!("{title} · Deal #{}", progress.deal.seed),
+        ),
         (0.16, format!("Moves {}", progress.moves)),
         (
             0.16,
@@ -492,6 +781,10 @@ pub fn status(
             },
         ),
         (0.14, format!("{} {}", remaining.0, remaining.1)),
+        (
+            if score.is_some() { 0.12 } else { 0. },
+            score.map(|score| score.label()).unwrap_or_default(),
+        ),
         (0.10, String::from("F1 Help")),
     ];
     let mut x = v.x + 14.;
@@ -521,13 +814,14 @@ mod tests {
         assert_eq!(clock(3600000), "1:00:00");
         assert_eq!(clock(360061000), "100:01:01");
     }
-    const ALL: [Tool; 14] = [
+    const ALL: [Tool; 15] = [
         Tool::Games,
         Tool::Change,
         Tool::New,
         Tool::Replay,
         Tool::Undo,
         Tool::Redo,
+        Tool::Hint,
         Tool::Finish,
         Tool::Auto,
         Tool::Draw,
@@ -606,15 +900,18 @@ mod tests {
     fn each_game_toolbar_is_contiguous() {
         use Tool::*;
         let sets: [&[Tool]; 5] = [
-            &[Games, Save, Resume, Help, Look, New, Replay, Undo, Redo],
             &[
-                Games, Save, Resume, Help, Look, New, Replay, Undo, Redo, History,
+                Games, Save, Resume, Help, Look, New, Replay, Undo, Redo, Hint,
             ],
             &[
-                Games, Save, Resume, Help, Look, New, Replay, Undo, Redo, History, Change,
+                Games, Save, Resume, Help, Look, New, Replay, Undo, Redo, Hint, History,
             ],
             &[
-                Games, Save, Resume, Help, Look, New, Replay, Undo, Redo, History, Change, Auto,
+                Games, Save, Resume, Help, Look, New, Replay, Undo, Redo, Hint, History, Change,
+            ],
+            &[
+                Games, Save, Resume, Help, Look, New, Replay, Undo, Redo, Hint, History, Change,
+                Auto,
             ],
             &ALL,
         ];
@@ -638,6 +935,34 @@ mod tests {
             );
             assert!(!tool.key().is_empty());
         }
+    }
+
+    #[test]
+    fn menu_shortcuts_are_unique_and_skip_unavailable_actions() {
+        let mut state = MenuState::default();
+        for &tool in MENUS.iter().flat_map(|(_, tools)| *tools) {
+            assert!(!state
+                .shown
+                .iter()
+                .any(|other| other.code() == tool.code() && other.command().2 == tool.command().2));
+            state.shown.push(tool);
+        }
+        state.shown.retain(|t| *t != Tool::Redo);
+        use KeyCode::*;
+        assert!(state.keyboard(LeftAlt, true, false));
+        assert_eq!(state.open, Some(0));
+        assert!(state.keyboard(E, true, false));
+        assert!(state.keyboard(Down, false, false));
+        assert!(state.keyboard(Enter, false, false));
+        assert_eq!(state.pending.take(), Some(Tool::Hint));
+        assert_eq!(state.open, None);
+        assert!(state.keyboard(G, true, false));
+        assert!(state.keyboard(Left, false, false));
+        assert_eq!(state.open, Some(4));
+        assert!(state.keyboard(Escape, false, false));
+        assert_eq!(state.open, None);
+        assert!(state.keyboard(T, false, true));
+        assert_eq!(state.pending.take(), Some(Tool::Toolbar));
     }
 
     #[test]

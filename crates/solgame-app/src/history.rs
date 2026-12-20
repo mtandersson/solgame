@@ -90,6 +90,46 @@ pub enum Variant {
     Seahaven,
     Spiderette,
     FortyThieves,
+    CopperGate,
+    EveningStar,
+    TurningMill,
+    TwinFalls,
+    SunVault,
+    HiddenBrook,
+    GardenMaze,
+    EchoChamber,
+    Archipelago,
+    RoyalFountain,
+    SpringWell,
+    AutumnLoop,
+    DawnChorus,
+    RiverJunction,
+    SlateQuarry,
+    SpiralCourt,
+    KingsFerry,
+    StoneOrchard,
+    Crosscurrent,
+    SunriseRidge,
+    Rainfall,
+    AmberLock,
+    NorthWind,
+    RedwoodTrail,
+    CrownRelay,
+    SilverSpire,
+    ThreeKeys,
+    LanternWalk,
+    GlassArcade,
+    Kingfisher,
+    PocketParade,
+    MirrorHall,
+    SnowBridge,
+    HarborLights,
+    HighMeadow,
+    TidalRing,
+    PaintedSteps,
+    MoonLadder,
+    Switchback,
+    SilkRoad,
 }
 
 impl Variant {
@@ -99,13 +139,54 @@ impl Variant {
         use solgame_core::engine::{
             freecell::{BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
             klondike::{
-                EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
+                EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, VEGAS_DRAW1,
+                VEGAS_DRAW3, WHITEHEAD, YUKON,
             },
         };
         Some(match id {
             solgame_core::engine::forty_thieves::FORTY_THIEVES => Self::FortyThieves,
-            KLONDIKE_DRAW1 => Self::KlondikeDrawOne,
-            KLONDIKE_DRAW3 => Self::KlondikeDrawThree,
+            solgame_core::engine::forty_thieves::COPPER_GATE => Self::CopperGate,
+            solgame_core::engine::forty_thieves::EVENING_STAR => Self::EveningStar,
+            solgame_core::engine::forty_thieves::TURNING_MILL => Self::TurningMill,
+            solgame_core::engine::forty_thieves::TWIN_FALLS => Self::TwinFalls,
+            solgame_core::engine::forty_thieves::SUN_VAULT => Self::SunVault,
+            solgame_core::engine::forty_thieves::HIDDEN_BROOK => Self::HiddenBrook,
+            solgame_core::engine::forty_thieves::GARDEN_MAZE => Self::GardenMaze,
+            solgame_core::engine::forty_thieves::ECHO_CHAMBER => Self::EchoChamber,
+            solgame_core::engine::forty_thieves::ARCHIPELAGO => Self::Archipelago,
+            solgame_core::engine::forty_thieves::ROYAL_FOUNTAIN => Self::RoyalFountain,
+            solgame_core::engine::forty_thieves::SPRING_WELL => Self::SpringWell,
+            solgame_core::engine::forty_thieves::AUTUMN_LOOP => Self::AutumnLoop,
+            solgame_core::engine::forty_thieves::DAWN_CHORUS => Self::DawnChorus,
+            solgame_core::engine::forty_thieves::RIVER_JUNCTION => Self::RiverJunction,
+            solgame_core::engine::forty_thieves::SLATE_QUARRY => Self::SlateQuarry,
+            solgame_core::engine::forty_thieves::SPIRAL_COURT => Self::SpiralCourt,
+            solgame_core::engine::forty_thieves::KINGS_FERRY => Self::KingsFerry,
+            solgame_core::engine::forty_thieves::STONE_ORCHARD => Self::StoneOrchard,
+            solgame_core::engine::forty_thieves::CROSSCURRENT => Self::Crosscurrent,
+            solgame_core::engine::forty_thieves::SUNRISE_RIDGE => Self::SunriseRidge,
+            solgame_core::engine::forty_thieves::RAINFALL => Self::Rainfall,
+            solgame_core::engine::forty_thieves::AMBER_LOCK => Self::AmberLock,
+            solgame_core::engine::forty_thieves::NORTH_WIND => Self::NorthWind,
+            solgame_core::engine::forty_thieves::REDWOOD_TRAIL => Self::RedwoodTrail,
+            solgame_core::engine::forty_thieves::CROWN_RELAY => Self::CrownRelay,
+            solgame_core::engine::forty_thieves::SILVER_SPIRE => Self::SilverSpire,
+            solgame_core::engine::forty_thieves::THREE_KEYS => Self::ThreeKeys,
+            solgame_core::engine::forty_thieves::LANTERN_WALK => Self::LanternWalk,
+            solgame_core::engine::forty_thieves::GLASS_ARCADE => Self::GlassArcade,
+            solgame_core::engine::forty_thieves::KINGFISHER => Self::Kingfisher,
+            solgame_core::engine::forty_thieves::POCKET_PARADE => Self::PocketParade,
+            solgame_core::engine::forty_thieves::MIRROR_HALL => Self::MirrorHall,
+            solgame_core::engine::forty_thieves::SNOW_BRIDGE => Self::SnowBridge,
+            solgame_core::engine::forty_thieves::HARBOR_LIGHTS => Self::HarborLights,
+            solgame_core::engine::forty_thieves::HIGH_MEADOW => Self::HighMeadow,
+            solgame_core::engine::forty_thieves::TIDAL_RING => Self::TidalRing,
+            solgame_core::engine::forty_thieves::PAINTED_STEPS => Self::PaintedSteps,
+            solgame_core::engine::forty_thieves::MOON_LADDER => Self::MoonLadder,
+            solgame_core::engine::forty_thieves::SWITCHBACK => Self::Switchback,
+            solgame_core::engine::forty_thieves::SILK_ROAD => Self::SilkRoad,
+            KLONDIKE_DRAW1 | VEGAS_DRAW1 => Self::KlondikeDrawOne,
+            KLONDIKE_DRAW3 | VEGAS_DRAW3 => Self::KlondikeDrawThree,
             THOUGHTFUL => Self::Thoughtful,
             WHITEHEAD => Self::Whitehead,
             EASTHAVEN => Self::Easthaven,
@@ -120,7 +201,7 @@ impl Variant {
         })
     }
 
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 58] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
@@ -139,6 +220,46 @@ impl Variant {
         Self::Seahaven,
         Self::Spiderette,
         Self::FortyThieves,
+        Self::CopperGate,
+        Self::EveningStar,
+        Self::TurningMill,
+        Self::TwinFalls,
+        Self::SunVault,
+        Self::HiddenBrook,
+        Self::GardenMaze,
+        Self::EchoChamber,
+        Self::Archipelago,
+        Self::RoyalFountain,
+        Self::SpringWell,
+        Self::AutumnLoop,
+        Self::DawnChorus,
+        Self::RiverJunction,
+        Self::SlateQuarry,
+        Self::SpiralCourt,
+        Self::KingsFerry,
+        Self::StoneOrchard,
+        Self::Crosscurrent,
+        Self::SunriseRidge,
+        Self::Rainfall,
+        Self::AmberLock,
+        Self::NorthWind,
+        Self::RedwoodTrail,
+        Self::CrownRelay,
+        Self::SilverSpire,
+        Self::ThreeKeys,
+        Self::LanternWalk,
+        Self::GlassArcade,
+        Self::Kingfisher,
+        Self::PocketParade,
+        Self::MirrorHall,
+        Self::SnowBridge,
+        Self::HarborLights,
+        Self::HighMeadow,
+        Self::TidalRing,
+        Self::PaintedSteps,
+        Self::MoonLadder,
+        Self::Switchback,
+        Self::SilkRoad,
     ];
 
     pub const fn title(self) -> &'static str {
@@ -159,6 +280,46 @@ impl Variant {
             Self::Seahaven => "Seahaven Towers",
             Self::Spiderette => "Spiderette",
             Self::FortyThieves => "Forty Thieves",
+            Self::CopperGate => "Copper Gate",
+            Self::EveningStar => "Evening Star",
+            Self::TurningMill => "Turning Mill",
+            Self::TwinFalls => "Twin Falls",
+            Self::SunVault => "Sun Vault",
+            Self::HiddenBrook => "Hidden Brook",
+            Self::GardenMaze => "Garden Maze",
+            Self::EchoChamber => "Echo Chamber",
+            Self::Archipelago => "Archipelago",
+            Self::RoyalFountain => "Royal Fountain",
+            Self::SpringWell => "Spring Well",
+            Self::AutumnLoop => "Autumn Loop",
+            Self::DawnChorus => "Dawn Chorus",
+            Self::RiverJunction => "River Junction",
+            Self::SlateQuarry => "Slate Quarry",
+            Self::SpiralCourt => "Spiral Court",
+            Self::KingsFerry => "Kings Ferry",
+            Self::StoneOrchard => "Stone Orchard",
+            Self::Crosscurrent => "Crosscurrent",
+            Self::SunriseRidge => "Sunrise Ridge",
+            Self::Rainfall => "Rainfall",
+            Self::AmberLock => "Amber Lock",
+            Self::NorthWind => "North Wind",
+            Self::RedwoodTrail => "Redwood Trail",
+            Self::CrownRelay => "Crown Relay",
+            Self::SilverSpire => "Silver Spire",
+            Self::ThreeKeys => "Three Keys",
+            Self::LanternWalk => "Lantern Walk",
+            Self::GlassArcade => "Glass Arcade",
+            Self::Kingfisher => "Kingfisher",
+            Self::PocketParade => "Pocket Parade",
+            Self::MirrorHall => "Mirror Hall",
+            Self::SnowBridge => "Snow Bridge",
+            Self::HarborLights => "Harbor Lights",
+            Self::HighMeadow => "High Meadow",
+            Self::TidalRing => "Tidal Ring",
+            Self::PaintedSteps => "Painted Steps",
+            Self::MoonLadder => "Moon Ladder",
+            Self::Switchback => "Switchback",
+            Self::SilkRoad => "Silk Road",
             Self::PyramidSinglePass => "Pyramid",
             Self::GolfNonWrapping => "Golf",
         }
@@ -177,6 +338,8 @@ pub struct WinStats {
     /// Consecutive wins ending at the newest recorded deal; abandoning resets it.
     pub current_streak: usize,
     pub best_streak: usize,
+    /// Best winning Standard score for this exact game variant, never the total row.
+    pub best_standard_score: Option<i64>,
 }
 
 impl WinStats {
@@ -204,7 +367,11 @@ impl Summary {
 
     /// Record outcomes oldest first so streaks follow play order.
     fn count(&mut self, variant: Variant, win: Option<Win>, lost: bool, date: Option<SystemTime>) {
-        for row in [self.by_game.entry(variant).or_default(), &mut self.total] {
+        let game = self.by_game.entry(variant).or_default();
+        if let Some(RecordedScore::Standard(points)) = win.and_then(|win| win.score) {
+            game.best_standard_score = game.best_standard_score.max(Some(points));
+        }
+        for row in [game, &mut self.total] {
             if let Some(win) = win {
                 row.wins += 1;
                 row.fewest_moves = Some(row.fewest_moves.map_or(win.moves, |n| n.min(win.moves)));
@@ -234,12 +401,42 @@ pub struct Deal {
     pub seed: u64,
 }
 
+/// Optional locally recorded score. A tag keeps unlike scoring modes distinct.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RecordedScore {
+    Standard(i64),
+    Vegas(i64),
+}
+
+impl RecordedScore {
+    pub const fn points(self) -> i64 {
+        match self {
+            Self::Standard(points) | Self::Vegas(points) => points,
+        }
+    }
+
+    pub const fn mode(self) -> solgame_core::scoring::Mode {
+        match self {
+            Self::Standard(_) => solgame_core::scoring::Mode::Standard,
+            Self::Vegas(_) => solgame_core::scoring::Mode::Vegas,
+        }
+    }
+
+    pub fn label(self) -> String {
+        match self {
+            Self::Standard(points) => format!("Standard {points}"),
+            Self::Vegas(points) => format!("Vegas {points}"),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Win {
     pub attempt: AttemptId,
     pub deal: Deal,
     pub elapsed_ms: u64,
     pub moves: u64,
+    pub score: Option<RecordedScore>,
 }
 
 /// Own one per new/replayed deal; retain it across undo. First win is canonical.
@@ -307,6 +504,7 @@ impl Attempt {
             deal: self.deal,
             elapsed_ms: self.elapsed_ms(),
             moves,
+            score: None,
         }
     }
 
@@ -325,14 +523,22 @@ impl Attempt {
     /// Call on a confirmed engine win. A later re-win (or retry after an I/O
     /// error) returns the identical first record, not another completed game.
     pub fn won(&mut self, moves: u64) -> Win {
+        self.won_with_score(moves, |_| None)
+    }
+
+    pub(crate) fn won_with_score(
+        &mut self,
+        moves: u64,
+        score_at: impl FnOnce(u64) -> Option<RecordedScore>,
+    ) -> Win {
+        if let Some(win) = self.first_win {
+            return win;
+        }
         self.set_clock_paused(true);
-        let elapsed_ms = self.elapsed_ms();
-        *self.first_win.get_or_insert(Win {
-            attempt: self.id,
-            deal: self.deal,
-            elapsed_ms,
-            moves,
-        })
+        let mut win = self.progress(moves);
+        win.score = score_at(win.elapsed_ms);
+        self.first_win = Some(win);
+        win
     }
 }
 
@@ -589,6 +795,9 @@ fn read_record(path: &std::path::Path, id: AttemptId, magic: &str) -> io::Result
 }
 
 fn write_record(dir: &std::path::Path, win: Win, magic: &str) -> io::Result<bool> {
+    if let Some(score) = win.score {
+        validate_score(win.deal.variant, score)?;
+    }
     fs::create_dir_all(dir)?;
     let dest = dir.join(win.attempt.key());
     let scratch = dir.join(format!(
@@ -644,17 +853,65 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::Seahaven => "seahaven-towers",
         Variant::Spiderette => "spiderette",
         Variant::FortyThieves => "forty-thieves",
+        Variant::CopperGate => "copper-gate",
+        Variant::EveningStar => "evening-star",
+        Variant::TurningMill => "turning-mill",
+        Variant::TwinFalls => "twin-falls",
+        Variant::SunVault => "sun-vault",
+        Variant::HiddenBrook => "hidden-brook",
+        Variant::GardenMaze => "garden-maze",
+        Variant::EchoChamber => "echo-chamber",
+        Variant::Archipelago => "archipelago",
+        Variant::RoyalFountain => "royal-fountain",
+        Variant::SpringWell => "spring-well",
+        Variant::AutumnLoop => "autumn-loop",
+        Variant::DawnChorus => "dawn-chorus",
+        Variant::RiverJunction => "river-junction",
+        Variant::SlateQuarry => "slate-quarry",
+        Variant::SpiralCourt => "spiral-court",
+        Variant::KingsFerry => "kings-ferry",
+        Variant::StoneOrchard => "stone-orchard",
+        Variant::Crosscurrent => "crosscurrent",
+        Variant::SunriseRidge => "sunrise-ridge",
+        Variant::Rainfall => "rainfall",
+        Variant::AmberLock => "amber-lock",
+        Variant::NorthWind => "north-wind",
+        Variant::RedwoodTrail => "redwood-trail",
+        Variant::CrownRelay => "crown-relay",
+        Variant::SilverSpire => "silver-spire",
+        Variant::ThreeKeys => "three-keys",
+        Variant::LanternWalk => "lantern-walk",
+        Variant::GlassArcade => "glass-arcade",
+        Variant::Kingfisher => "kingfisher",
+        Variant::PocketParade => "pocket-parade",
+        Variant::MirrorHall => "mirror-hall",
+        Variant::SnowBridge => "snow-bridge",
+        Variant::HarborLights => "harbor-lights",
+        Variant::HighMeadow => "high-meadow",
+        Variant::TidalRing => "tidal-ring",
+        Variant::PaintedSteps => "painted-steps",
+        Variant::MoonLadder => "moon-ladder",
+        Variant::Switchback => "switchback",
+        Variant::SilkRoad => "silk-road",
         Variant::PyramidSinglePass => "pyramid-1",
         Variant::GolfNonWrapping => "golf-1",
     };
-    format!(
+    let mut record = format!(
         "{magic}\n{}\n{variant}\n{}\n{}\n{}\n{}\n",
         win.attempt.key(),
         win.deal.shuffle_version,
         win.deal.seed,
         win.elapsed_ms,
         win.moves
-    )
+    );
+    if let Some(score) = win.score {
+        let tag = match score {
+            RecordedScore::Standard(_) => "standard",
+            RecordedScore::Vegas(_) => "vegas",
+        };
+        record.push_str(&format!("{tag} {}\n", score.points()));
+    }
+    record
 }
 
 fn bad_record() -> io::Error {
@@ -662,6 +919,18 @@ fn bad_record() -> io::Error {
         io::ErrorKind::InvalidData,
         "Invalid native game history record",
     )
+}
+
+fn validate_score(variant: Variant, score: RecordedScore) -> io::Result<()> {
+    let classic = matches!(
+        variant,
+        Variant::KlondikeDrawOne | Variant::KlondikeDrawThree
+    );
+    let valid = match score {
+        RecordedScore::Standard(points) => points >= 0,
+        RecordedScore::Vegas(points) => (-52..=208).contains(&points) && (points + 52) % 5 == 0,
+    };
+    (classic && valid).then_some(()).ok_or_else(bad_record)
 }
 
 fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
@@ -688,6 +957,46 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("seahaven-towers") => Variant::Seahaven,
         Some("spiderette") => Variant::Spiderette,
         Some("forty-thieves") => Variant::FortyThieves,
+        Some("copper-gate") => Variant::CopperGate,
+        Some("evening-star") => Variant::EveningStar,
+        Some("turning-mill") => Variant::TurningMill,
+        Some("twin-falls") => Variant::TwinFalls,
+        Some("sun-vault") => Variant::SunVault,
+        Some("hidden-brook") => Variant::HiddenBrook,
+        Some("garden-maze") => Variant::GardenMaze,
+        Some("echo-chamber") => Variant::EchoChamber,
+        Some("archipelago") => Variant::Archipelago,
+        Some("royal-fountain") => Variant::RoyalFountain,
+        Some("spring-well") => Variant::SpringWell,
+        Some("autumn-loop") => Variant::AutumnLoop,
+        Some("dawn-chorus") => Variant::DawnChorus,
+        Some("river-junction") => Variant::RiverJunction,
+        Some("slate-quarry") => Variant::SlateQuarry,
+        Some("spiral-court") => Variant::SpiralCourt,
+        Some("kings-ferry") => Variant::KingsFerry,
+        Some("stone-orchard") => Variant::StoneOrchard,
+        Some("crosscurrent") => Variant::Crosscurrent,
+        Some("sunrise-ridge") => Variant::SunriseRidge,
+        Some("rainfall") => Variant::Rainfall,
+        Some("amber-lock") => Variant::AmberLock,
+        Some("north-wind") => Variant::NorthWind,
+        Some("redwood-trail") => Variant::RedwoodTrail,
+        Some("crown-relay") => Variant::CrownRelay,
+        Some("silver-spire") => Variant::SilverSpire,
+        Some("three-keys") => Variant::ThreeKeys,
+        Some("lantern-walk") => Variant::LanternWalk,
+        Some("glass-arcade") => Variant::GlassArcade,
+        Some("kingfisher") => Variant::Kingfisher,
+        Some("pocket-parade") => Variant::PocketParade,
+        Some("mirror-hall") => Variant::MirrorHall,
+        Some("snow-bridge") => Variant::SnowBridge,
+        Some("harbor-lights") => Variant::HarborLights,
+        Some("high-meadow") => Variant::HighMeadow,
+        Some("tidal-ring") => Variant::TidalRing,
+        Some("painted-steps") => Variant::PaintedSteps,
+        Some("moon-ladder") => Variant::MoonLadder,
+        Some("switchback") => Variant::Switchback,
+        Some("silk-road") => Variant::SilkRoad,
         Some("pyramid-1") => Variant::PyramidSinglePass,
         Some("golf-1") => Variant::GolfNonWrapping,
         _ => return Err(bad_record()),
@@ -699,7 +1008,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
             .parse()
             .map_err(|_| bad_record())
     }
-    let win = Win {
+    let mut win = Win {
         attempt: id,
         deal: Deal {
             variant,
@@ -708,7 +1017,19 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         },
         elapsed_ms: number(&mut lines)?,
         moves: number(&mut lines)?,
+        score: None,
     };
+    if let Some(line) = lines.next() {
+        let (tag, value) = line.split_once(' ').ok_or_else(bad_record)?;
+        let points: i64 = value.parse().map_err(|_| bad_record())?;
+        let score = match tag {
+            "standard" => RecordedScore::Standard(points),
+            "vegas" => RecordedScore::Vegas(points),
+            _ => return Err(bad_record()),
+        };
+        validate_score(variant, score)?;
+        win.score = Some(score);
+    }
     // Reject noncanonical forms including missing final newline or trailing data.
     if encode(win, magic).as_bytes() == bytes {
         Ok(win)
@@ -999,6 +1320,114 @@ mod tests {
         let row = summary.for_variant(Variant::SpiderTwo);
         assert_eq!((row.wins, row.abandoned, row.played()), (1, 0, 1));
         std::fs::remove_dir_all(path)
+    }
+
+    #[test]
+    fn mixed_history_preserves_absence_zero_and_variant_specific_bests() -> io::Result<()> {
+        let id = AttemptId::new();
+        let old = format!("SOLGAME-WIN-1\n{}\nklondike-1\n1\n5\n1234\n42\n", id.key());
+        let prior = decode(id, old.as_bytes(), WIN_MAGIC)?;
+        assert_eq!(prior.score, None);
+        assert_eq!(encode(prior, WIN_MAGIC), old);
+        for suffix in [
+            "vegas 99\n",
+            "standard -1\n",
+            "standard 015\n",
+            "standard 15\nextra\n",
+        ] {
+            assert!(decode(id, format!("{old}{suffix}").as_bytes(), WIN_MAGIC).is_err());
+        }
+
+        let dir = std::env::temp_dir().join(format!("solgame-history-score-{}", id.key()));
+        let history = History::new(dir.clone());
+        assert!(history.record(prior)?);
+        assert_eq!(
+            history
+                .summary()?
+                .for_variant(Variant::KlondikeDrawOne)
+                .best_standard_score,
+            None
+        );
+        let scored_win = |variant, points| {
+            Attempt::start(Deal {
+                variant,
+                ..prior.deal
+            })
+            .won_with_score(30, |_| Some(RecordedScore::Standard(points)))
+        };
+        let draw_one = scored_win(Variant::KlondikeDrawOne, 0);
+        let draw_three = scored_win(Variant::KlondikeDrawThree, 450);
+        assert!(history.record(draw_one)?);
+        assert!(history.record(draw_three)?);
+        assert_eq!(history.get(draw_one.attempt)?, Some(draw_one));
+        assert_eq!(history.get(draw_three.attempt)?, Some(draw_three));
+
+        let mut abandoned = Attempt::start(prior.deal).progress(9);
+        abandoned.score = Some(RecordedScore::Standard(500));
+        assert!(history.record_abandoned(abandoned)?);
+        assert_eq!(history.get_abandoned(abandoned.attempt)?, Some(abandoned));
+        let lost = Attempt::start(prior.deal).progress(9);
+        let lost = Win {
+            score: abandoned.score,
+            ..lost
+        };
+        assert!(history.record_lost(lost)?);
+        assert_eq!(
+            read_record(
+                &dir.join("lost").join(lost.attempt.key()),
+                lost.attempt,
+                LOST_MAGIC
+            )?,
+            Some(lost)
+        );
+        let freecell = scored_win(Variant::FreeCell, 10);
+        assert!(history.record(freecell).is_err());
+        let summary = history.summary()?;
+        assert_eq!(
+            summary
+                .for_variant(Variant::KlondikeDrawOne)
+                .best_standard_score,
+            Some(0)
+        );
+        assert_eq!(
+            summary
+                .for_variant(Variant::KlondikeDrawThree)
+                .best_standard_score,
+            Some(450)
+        );
+        assert_eq!(summary.total.best_standard_score, None);
+        assert_eq!(summary.total.played(), 5);
+        fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn tagged_vegas_points_round_trip_without_changing_standard_best() -> io::Result<()> {
+        let dir =
+            std::env::temp_dir().join(format!("solgame-history-vegas-{}", AttemptId::new().key()));
+        let history = History::new(dir.clone());
+        let standard =
+            Attempt::start(deal()).won_with_score(42, |_| Some(RecordedScore::Standard(1)));
+        let vegas = Attempt::start(deal()).won_with_score(42, |_| Some(RecordedScore::Vegas(208)));
+        let mut lost = Attempt::start(deal()).progress(42);
+        lost.score = Some(RecordedScore::Vegas(-52));
+        assert!(history.record_lost(lost)?);
+        assert!(history.record(vegas)?);
+        assert!(history.record(standard)?);
+        assert_eq!(history.get(vegas.attempt)?, Some(vegas));
+        assert_eq!(
+            read_record(
+                &dir.join("lost").join(lost.attempt.key()),
+                lost.attempt,
+                LOST_MAGIC
+            )?,
+            Some(lost)
+        );
+        let stats = history.summary()?.for_variant(standard.deal.variant);
+        assert_eq!(
+            (stats.wins, stats.lost, stats.best_standard_score),
+            (2, 1, Some(1))
+        );
+        fs::remove_dir_all(dir)
     }
 
     #[test]

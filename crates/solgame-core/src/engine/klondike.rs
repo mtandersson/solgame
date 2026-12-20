@@ -7,6 +7,8 @@ use crate::{DrawProfile, Game, KlondikeLayout, Rank, Suit};
 
 pub const KLONDIKE_DRAW1: &str = "klondike-draw1";
 pub const KLONDIKE_DRAW3: &str = "klondike-draw3";
+pub const VEGAS_DRAW1: &str = "klondike-vegas-draw1";
+pub const VEGAS_DRAW3: &str = "klondike-vegas-draw3";
 pub const EASTHAVEN: &str = "easthaven";
 pub(crate) const EASTHAVEN_OPENING_HEIGHT: u8 = 3;
 pub(crate) const EASTHAVEN_ROW_WIDTH: DealRowWidth = DealRowWidth::AllowFinalPartial;
@@ -34,6 +36,22 @@ pub fn klondike(draw: u8) -> Arc<GameSpec> {
         title,
         draw,
         Redeals::Unlimited,
+        KlondikeLayout::Classic,
+    )
+}
+
+/// Classic Klondike layout with Vegas stock limits: one initial pass and
+/// either zero (Draw One) or two (Draw Three) recycles.
+pub fn vegas(draw: DrawProfile) -> Arc<GameSpec> {
+    let (id, title, recycle_limit) = match draw {
+        DrawProfile::One => (VEGAS_DRAW1, "Klondike Vegas (draw one)", 0),
+        DrawProfile::Three => (VEGAS_DRAW3, "Klondike Vegas (draw three)", 2),
+    };
+    build(
+        GameId::new(id),
+        title,
+        draw.count() as u8,
+        Redeals::Limited(recycle_limit),
         KlondikeLayout::Classic,
     )
 }

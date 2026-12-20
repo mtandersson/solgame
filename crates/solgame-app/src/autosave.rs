@@ -1,0 +1,376 @@
+//! Automatic slots are separate from the manual checkpoint. Only registered
+//! game IDs can select a slot, including Klondike's distinct Vegas profiles.
+use crate::{
+    appearance::{atomic_save, user_config},
+    variant::{Variant, VARIANTS},
+    PreparedCheckpoint,
+};
+use solgame_app::{
+    history::History,
+    resume::{Saved, Store},
+};
+use solgame_core::engine::Game as _;
+use solgame_core::{
+    engine::{
+        klondike::{VEGAS_DRAW1, VEGAS_DRAW3},
+        save::SaveGame,
+    },
+    scoring::Mode,
+};
+use std::{
+    fs,
+    io::{self, Read},
+    path::Path,
+};
+
+pub fn id(variant: Variant, mode: Mode) -> &'static str {
+    match (variant, mode) {
+        (Variant::DrawOne, Mode::Vegas) => VEGAS_DRAW1,
+        (Variant::DrawThree, Mode::Vegas) => VEGAS_DRAW3,
+        _ => variant.spec().id.as_str(),
+    }
+}
+
+pub fn remember(save: &SaveGame) -> io::Result<()> {
+    let path = user_config("last-game").ok_or_else(|| io::Error::other("no config directory"))?;
+    std::fs::create_dir_all(path.parent().unwrap())?;
+    atomic_save(&path, token(save).as_bytes())
+}
+
+const HEADER: &str = "solgame-last-v1";
+const LIMIT: usize = 512;
+
+fn token(save: &SaveGame) -> String {
+    use std::fmt::Write as _;
+    let mut text = format!("{HEADER}\n{}\n", save.deal.game);
+    for byte in &save.attempt {
+        write!(&mut text, "{byte:02x}").expect("String write");
+    }
+    text.push('\n');
+    text
+}
+
+fn read_record(path: &Path) -> io::Result<Option<String>> {
+    let meta = match fs::symlink_metadata(path) {
+        Ok(meta) => meta,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    if !meta.is_file() || meta.len() > LIMIT as u64 {
+        return Err(io::Error::other("Invalid last-game record"));
+    }
+    let mut record = String::new();
+    fs::File::open(path)?
+        .take(LIMIT as u64 + 1)
+        .read_to_string(&mut record)?;
+    if record.len() > LIMIT {
+        return Err(io::Error::other("Invalid last-game record"));
+    }
+    Ok(Some(record))
+}
+
+pub fn restore_last(
+    enabled: bool,
+    history: &io::Result<History>,
+) -> Result<Option<PreparedCheckpoint>, String> {
+    let Some(path) = user_config("last-game") else {
+        return Ok(None);
+    };
+    load_last(enabled, &path, history, Store::for_game)
+}
+
+fn load_last(
+    enabled: bool,
+    path: &std::path::Path,
+    history: &io::Result<History>,
+    slot: impl FnOnce(&str) -> io::Result<Store>,
+) -> Result<Option<PreparedCheckpoint>, String> {
+    if !enabled {
+        return Ok(None);
+    }
+    let Some(record) = read_record(path).map_err(|e| e.to_string())? else {
+        return Ok(None);
+    };
+    let game_id = marker_id(&record)?;
+    // Legacy marker IDs never pinned the attempt. It could be an older
+    // save of the same game, so leave it for an explicit catalog continuation.
+    if record == game_id {
+        return Ok(None);
+    }
+    let store = slot(game_id).map_err(|e| e.to_string())?;
+    let Some(Saved::Generic(save)) = store.load_any().map_err(|e| e.to_string())? else {
+        return Ok(None);
+    };
+    if save.deal.game.as_str() != game_id || record != token(&save) {
+        return Err("Last-game record and checkpoint do not match".into());
+    }
+    if let Some(attempt) = solgame_app::history::AttemptId::from_bytes(&save.attempt) {
+        if history
+            .as_ref()
+            .map_err(ToString::to_string)?
+            .get(attempt)
+            .map_err(|err| err.to_string())?
+            .is_some()
+        {
+            return Ok(None);
+        }
+    }
+    match save.replay() {
+        Ok(game) if game.outcome() == solgame_core::engine::Outcome::Playing => (),
+        Ok(_) | Err(solgame_core::engine::save::SaveError::AlreadyFinished) => return Ok(None),
+        Err(error) => return Err(error.to_string()),
+    }
+    // Keep the valid save on disk; quit or switch will update it, and winning
+    // or an explicit replacement already clears it through the active loop.
+    PreparedCheckpoint::prepare(Saved::Generic(save), history, false).map(Some)
+}
+
+fn marker_id(record: &str) -> Result<&str, String> {
+    // IDs written by #178 remain compatible. New records also pin the attempt.
+    let mut lines = record.lines();
+    let first = lines.next().ok_or("Missing last game")?;
+    let game_id = if first == HEADER {
+        let game_id = lines.next().ok_or("Missing last game")?;
+        let identity = lines.next().ok_or("Missing last attempt")?;
+        if identity.is_empty()
+            || identity.len() % 2 != 0
+            || !identity.bytes().all(|b| b.is_ascii_hexdigit())
+            || lines.next().is_some()
+        {
+            return Err("Invalid last-game record".into());
+        }
+        game_id
+    } else if record == first {
+        first
+    } else {
+        return Err("Invalid legacy last-game record".into());
+    };
+    if !VARIANTS
+        .into_iter()
+        .any(|v| [id(v, Mode::None), id(v, Mode::Vegas)].contains(&game_id))
+    {
+        return Err("Invalid last-game record".into());
+    }
+    Ok(game_id)
+}
+
+fn forget_record(path: &std::path::Path) -> io::Result<()> {
+    match std::fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+pub fn retire_readable_last() -> io::Result<()> {
+    let Some(path) = user_config("last-game") else {
+        return Ok(());
+    };
+    retire_at(&path, Store::for_game)
+}
+
+fn retire_at(path: &Path, slot: impl FnOnce(&str) -> io::Result<Store>) -> io::Result<()> {
+    let Some(record) = read_record(path)? else {
+        return Ok(());
+    };
+    let Ok(game_id) = marker_id(&record) else {
+        return Ok(());
+    };
+    if let Some(Saved::Generic(save)) = slot(game_id)?.load_any()? {
+        if save.deal.game.as_str() != game_id || (record != game_id && record != token(&save)) {
+            return Ok(());
+        }
+        match save.replay() {
+            Ok(_) | Err(solgame_core::engine::save::SaveError::AlreadyFinished) => (),
+            Err(_) => return Ok(()),
+        }
+    }
+    forget_record(path)
+}
+
+fn read(store: &Store, game: &str) -> Result<Option<Saved>, String> {
+    let saved = store.load_any().map_err(|e| e.to_string())?;
+    if let Some(Saved::Generic(save)) = &saved {
+        if save.deal.game.as_str() != game {
+            return Err("Saved game does not match the slot".into());
+        }
+        save.replay().map_err(|e| e.to_string())?;
+    }
+    Ok(saved)
+}
+
+pub fn keep(store: &Store, save: &SaveGame) -> Result<(), String> {
+    if save.actions.is_empty() {
+        return Ok(());
+    }
+    read(store, save.deal.game.as_str())?;
+    store.save_generic(save).map_err(|e| e.to_string())
+}
+
+pub fn take(
+    store: &Store,
+    game: &str,
+    history: &io::Result<History>,
+    unrecorded: bool,
+) -> Result<Option<PreparedCheckpoint>, String> {
+    let Some(saved) = read(store, game)? else {
+        return Ok(None);
+    };
+    let ready = PreparedCheckpoint::prepare(saved, history, unrecorded)?;
+    store.clear().map_err(|e| e.to_string())?;
+    Ok(Some(ready))
+}
+
+/// An explicit new deal discards only a readable save of the intended game.
+pub fn discard(store: &Store, game: &str) -> Result<(), String> {
+    if read(store, game)?.is_some() {
+        store.clear().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[test]
+fn empty_wrong_game_and_corrupt_slots_are_never_consumed() -> io::Result<()> {
+    let dir = std::env::temp_dir().join(format!("solgame-preserve-{}", std::process::id()));
+    std::fs::create_dir_all(&dir)?;
+    let path = dir.join("slot.bin");
+    let store = Store::new(path.clone());
+    let history = Ok(History::new(dir.join("history")));
+    let mut t = crate::Table::new(5);
+    keep(&store, &t.save()?).unwrap();
+    assert!(!store.exists());
+    t.draw();
+    let save = t.save()?;
+    let game = save.deal.game.as_str();
+    keep(&store, &save).unwrap();
+    let bytes = std::fs::read(&path)?;
+    assert!(take(&store, "freecell", &history, false).is_err());
+    assert!(discard(&store, "freecell").is_err());
+    assert_eq!(std::fs::read(&path)?, bytes);
+    discard(&store, game).unwrap();
+    assert!(!store.exists());
+    std::fs::write(&path, b"broken")?;
+    assert!(take(&store, game, &history, false).is_err());
+    assert!(keep(&store, &save).is_err());
+    assert!(discard(&store, game).is_err());
+    assert_eq!(std::fs::read(&path)?, b"broken");
+    std::fs::remove_dir_all(dir)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{FreeSpot, FreeTable, Table, Zone};
+    use solgame_app::history::{AttemptId, Deal, Variant, Win};
+    use solgame_core::{scoring::Mode, DrawProfile};
+
+    struct Scratch(std::path::PathBuf);
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn exact_last_game_or_chooser_preserves_other_and_corrupt_saves(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos();
+        let temp = Scratch(
+            std::env::temp_dir().join(format!("solgame-startup-{}-{nonce}", std::process::id())),
+        );
+        fs::create_dir(&temp.0)?;
+        let root = temp.0.as_path();
+        let marker = root.join("last-game.conf");
+        let slot = |id: &str| Store::in_dir(root, id);
+        let history = Ok(History::new(root.join("history")));
+        let load = |enabled| load_last(enabled, &marker, &history, slot).map_err(io::Error::other);
+
+        let mut vegas = Table::classic(19, DrawProfile::Three, Mode::Vegas);
+        vegas.draw();
+        let vegas = vegas.save()?;
+        slot(vegas.deal.game.as_str())?.save_generic(&vegas)?;
+        assert!(load(true)?.is_none(), "other slots are not a fallback");
+        fs::write(&marker, vegas.deal.game.as_str())?;
+        assert!(
+            load(true)?.is_none(),
+            "legacy IDs cannot prove the last attempt"
+        );
+        assert!(slot(vegas.deal.game.as_str())?.exists());
+        fs::write(&marker, token(&vegas))?;
+        let Some(PreparedCheckpoint::Klondike(restored)) = load(true)? else {
+            panic!("expected Vegas")
+        };
+        assert_eq!(restored.scoring_mode(), Mode::Vegas);
+        assert_eq!(restored.save()?, vegas);
+
+        let mut free = FreeTable::new(5);
+        free.transfer(FreeSpot(Zone::Column(3), 6), FreeSpot(Zone::Cell(0), 0));
+        let cp = free.checkpoint()?;
+        let mut save = solgame_app::save_bridge::checkpoint_to_save(&cp)?;
+        save.elapsed_ms = 9_876;
+        assert!(!save.actions.is_empty());
+        slot(save.deal.game.as_str())?.save_generic(&save)?;
+        fs::write(&marker, token(&save))?;
+        assert!(load(false)?.is_none());
+        let Some(PreparedCheckpoint::FreeCell(mut resumed)) = load(true)? else {
+            panic!("expected FreeCell")
+        };
+        assert_eq!(resumed.game.columns(), free.game.columns());
+        let restored = resumed.checkpoint()?;
+        assert_eq!(restored.seed, cp.seed);
+        assert_eq!(restored.elapsed_ms, save.elapsed_ms);
+        assert_eq!(restored.actions, cp.actions);
+        resumed.undo();
+        assert!(resumed.checkpoint()?.actions.is_empty());
+
+        let free_slot = slot(save.deal.game.as_str())?;
+        let mut different = save.clone();
+        different.attempt = vegas.attempt.clone();
+        free_slot.save_generic(&different)?;
+        assert!(
+            load(true).is_err(),
+            "same game but a different attempt cannot be substituted"
+        );
+        free_slot.clear()?;
+        assert!(
+            load(true)?.is_none(),
+            "a missing last slot does not fall back"
+        );
+        let raw_slot = root.join(format!("{}.bin", save.deal.game));
+        fs::write(&raw_slot, b"broken")?;
+        assert!(load(true).is_err());
+        assert_eq!(fs::read(&raw_slot)?, b"broken");
+        assert_eq!(fs::read_to_string(&marker)?, token(&save));
+        assert!(retire_at(&marker, slot).is_err());
+        assert_eq!(fs::read_to_string(&marker)?, token(&save));
+        assert_eq!(fs::read(&raw_slot)?, b"broken");
+
+        free_slot.clear()?;
+        slot(save.deal.game.as_str())?.save_generic(&save)?;
+        fs::write(&marker, token(&save))?;
+        history.as_ref().unwrap().record(Win {
+            attempt: AttemptId::from_bytes(&save.attempt).unwrap(),
+            deal: Deal {
+                variant: Variant::FreeCell,
+                seed: cp.seed,
+                shuffle_version: save.deal.shuffle_revision,
+            },
+            moves: 1,
+            elapsed_ms: save.elapsed_ms,
+            score: None,
+        })?;
+        assert!(
+            load(true)?.is_none(),
+            "an already-recorded win is not reopened"
+        );
+        assert!(free_slot.exists());
+        retire_at(&marker, slot)?;
+        assert!(
+            load(true)?.is_none(),
+            "a finished last session retires its marker"
+        );
+        assert!(slot(vegas.deal.game.as_str())?.exists());
+        Ok(())
+    }
+}

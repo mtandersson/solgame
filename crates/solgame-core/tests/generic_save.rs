@@ -132,7 +132,7 @@ fn limits_and_future_schemas_are_enforced() {
     let mut bytes = SaveGame::new(entry.spec().deal_id(1)).encode().unwrap();
     // Bump the schema (first body u16) and fix up the checksum the honest way: re-encode by hand.
     let body_start = MAGIC.len() + 8;
-    bytes[body_start] = 2;
+    bytes[body_start] = 3;
     let crc = {
         let mut crc = !0u32;
         for &b in &bytes[body_start..] {
@@ -146,7 +146,7 @@ fn limits_and_future_schemas_are_enforced() {
     bytes[MAGIC.len() + 4..MAGIC.len() + 8].copy_from_slice(&crc.to_le_bytes());
     assert_eq!(
         SaveGame::decode(&bytes),
-        Err(SaveError::UnsupportedSchema(2))
+        Err(SaveError::UnsupportedSchema(3))
     );
     assert_eq!(
         SaveGame::decode(b"SOLGAME-RESUME-2\n"),
@@ -199,4 +199,46 @@ fn stuck_never_hides_a_useful_action_in_registered_deals() {
             }
         }
     }
+}
+
+#[test]
+fn old_unscored_checkpoint_bytes_are_preserved_exactly() {
+    // Literal pre-scoring schema 1: a fresh Draw 1, seed 1 checkpoint.
+    const V1: &[u8] = &[
+        83, 79, 76, 71, 65, 77, 69, 45, 83, 65, 86, 69, 45, 51, 10, 41, 0, 0, 0, 132, 216, 60, 21,
+        1, 0, 14, 107, 108, 111, 110, 100, 105, 107, 101, 45, 100, 114, 97, 119, 49, 1, 0, 1, 1, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    ];
+    let decoded = SaveGame::decode(V1).unwrap();
+    assert!(!decoded.standard_score);
+    assert_eq!(decoded.encode().unwrap(), V1);
+}
+
+#[test]
+fn scored_save_checks_its_marker_and_game_profile() {
+    let entry = registry::lookup_str("klondike-draw1").unwrap();
+    let mut save = SaveGame::new(entry.spec().deal_id(5));
+    save.standard_score = true;
+    save.actions.push(Action::Draw);
+    let mut bytes = save.encode().unwrap();
+    assert_eq!(SaveGame::decode(&bytes).unwrap(), save);
+    *bytes.last_mut().unwrap() = 0xff;
+    let mut crc = !0u32;
+    for &byte in &bytes[MAGIC.len() + 8..] {
+        crc ^= u32::from(byte);
+        for _ in 0..8 {
+            crc = (crc >> 1) ^ (0xedb8_8320 & 0u32.wrapping_sub(crc & 1));
+        }
+    }
+    bytes[MAGIC.len() + 4..MAGIC.len() + 8].copy_from_slice(&(!crc).to_le_bytes());
+    assert_eq!(
+        SaveGame::decode(&bytes),
+        Err(SaveError::Malformed("unknown scoring mode"))
+    );
+    save.deal = registry::lookup_str("golf-non-wrapping")
+        .unwrap()
+        .spec()
+        .deal_id(5);
+    assert!(matches!(save.encode(), Err(SaveError::Malformed(_))));
+    assert!(matches!(save.replay(), Err(SaveError::Malformed(_))));
 }

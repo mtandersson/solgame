@@ -1,15 +1,60 @@
-# Card table proportions (issue #16)
+# Responsive card table measurements
 
-The board is a fixed 1000 x 685 logical canvas that `viewport.rs` letterboxes into the window, so every ratio below holds at any window size; only the uniform scale changes. A 500 px wide window shows cards about 58 px wide, 72 px tall, with 12.5 px corner indices, which stays legible with the bundled DejaVu Sans Bold. Narrower than roughly 400 px the 25 unit index band drops below 10 px; that is the practical minimum window.
+The camera fits a 1000 × 685 reference area into the client window. Scale is
+the smaller of width / 1000 and height / 685. Extra width spreads pile centres
+evenly until their pitch reaches 1.6 times the nominal pitch, then increases
+the side margins. Extra height centres the table vertically.
 
-Measured from `BoardLayout` (design inputs; the test `layouts_keep_measured_proportions` keeps them in range):
+## Klondike on Linux
 
-| Layout | Card width / board | Height / width | Gutter / card width | Side margins | Free stack room |
-| --- | --- | --- | --- | --- | --- |
-| Klondike (7 cols) | 0.117 | 1.239 | 0.171 | 30 / 31 | 175 (7.0 face-up cards) |
-| FreeCell (8 cols) | 0.106 | 1.245 | 0.123 | 30 / 31 | 188 (7.5) |
-| Spider (10 cols) | 0.086 | 1.256 | 0.105 | 30 / 29 | 259 (10.4) |
+These measurements use the Classic vector face at three Xvfb client sizes.
+Width share uses the whole playable horizontal span. The other dimensions
+are projected pixels rounded to one decimal place.
 
-Other fixed values: face-up overlap step 25 units, face-down step 13, stack compression scales both uniformly once a column would pass `bottom` (617). Face indices use 25u (classic) or 32u (large index) where u = min(card w, h) / 100, placed at 20u/24u baseline, so the rank and suit sit on the visible 25 unit band.
+| Client | Width share | Card | Corner radius | Column gap | Normal band | Dense band |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1920 × 1080 | 9.61% | 184.5 × 228.6 | 13.4 | 88.8 | 39.4 | 21.7 |
+| 1280 × 800 | 10.68% | 136.6 × 169.3 | 10.0 | 42.0 | 29.2 | 16.1 |
+| 800 × 550 | 11.70% | 93.6 × 116.0 | 6.8 | 16.0 | 20.0 | 11.0 |
 
-Decisions: card ratio stays between 1.22 and 1.27 (tall enough for pips, short enough for ten columns); gutters never fall under 10% of card width so drop targets stay distinct; side margins stay symmetric within 2 units. No geometry changed in this pass, so pointer hit testing and saved layouts are unaffected. Dense-tableau check: the worst Klondike column (6 face-down + 12 face-up cards) compresses the 25 unit step to about 12.4 units, so only the top 12 units of each overlapped card show. That clips the bottom of a bold index at normal size; if native playtests show this is hard to read, shrink the face-down step first, since it carries no information.
+Height is 145/117 of width. Corner radius is 7/96 of width. Stock and waste
+align with columns one and two. The foundations align with columns four
+through seven, leaving the third position for controls. The gap below the
+top row is 44/145 of card height. Draw-three fans vertically by 25/145 of
+card height and only the top waste card is playable.
+
+| Client | Top y | Stock x | Waste x | First to last foundation x | Gap below |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1920 × 1080 | 170.3 | 47.3 | 320.5 | 867.0–1686.7 | 69.4 |
+| 1280 × 800 | 126.1 | 35.0 | 213.7 | 571.1–1107.2 | 51.4 |
+| 800 × 550 | 87.4 | 24.0 | 133.6 | 352.8–681.6 | 35.2 |
+
+## Spacing comparison
+
+A stress column with six backs and thirteen faces needs 378 reference units
+above the final card at normal spacing (6 × 13 + 12 × 25). Only 189 fit.
+Uniform compression gives each face 12.5 units. Compressing backs first to
+four units gives each face 13.75 units, a 10% gain. Keep the latter policy.
+A short run keeps the normal 25-unit bands.
+
+For visual comparison, render a short run and two king-to-ace runs using
+the same Classic rank and suit drawing code at the three band heights.
+At 800 × 550, the uniform and back-first candidates expose 10 and 11 pixels
+respectively. The ten fits beside its pip in both. The smaller black suits
+are hardest to distinguish at this size. Rounding the back-first rank size
+to the nearest font unit gives 9.6 projected pixels instead of 8.8. The suit
+diameter is 52% of band height, about 5.7 pixels. At both desktop sizes the
+ten and suit fit with visible separation from adjacent ranks.
+
+## Regression checks
+
+Run `cargo test -p solgame-app` to check the layout and input together.
+
+- `klondike_slots_align_with_tableau_across_window_shapes` checks the three
+  window shapes, relative widths, gutters and top pile alignment.
+- `condensed_indices_fit_exposed_bands_at_nominal_and_narrow_scales` uses
+  actual column geometry for both Classic and Large Index.
+- `layouts_keep_measured_proportions` checks Klondike, FreeCell and Spider.
+  At nominal width their cards occupy 11.7%, 10.6% and 8.6% of the board.
+  All three keep a height/width ratio of 1.22–1.27 and a gutter of at least
+  10% of card width.

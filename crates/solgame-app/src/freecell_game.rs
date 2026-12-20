@@ -168,7 +168,8 @@ impl FreecellGame {
 
     pub fn apply(&mut self, mv: Move) -> Result<(), IllegalMove> {
         let action = self.action_for(mv).ok_or(IllegalMove)?;
-        self.rules.apply(action).map_err(|_| IllegalMove)?;
+        let events = self.rules.apply(action).map_err(|_| IllegalMove)?;
+        crate::feedback::applied(&self.rules, &events);
         self.refresh();
         Ok(())
     }

@@ -46,6 +46,11 @@ impl KlondikeGame {
         Self::start(id, seed, KlondikeLayout::Classic, draw)
     }
 
+    pub fn vegas(seed: u64, draw: DrawProfile) -> Self {
+        let rules = RuleGame::new(specs::vegas(draw), seed).expect("Vegas rules are valid");
+        Self::wrap(rules, KlondikeLayout::Classic, draw)
+    }
+
     pub fn thoughtful(seed: u64) -> Self {
         Self::start(
             specs::THOUGHTFUL,
@@ -102,8 +107,12 @@ impl KlondikeGame {
 
     fn family(id: &str) -> Option<(KlondikeLayout, DrawProfile)> {
         Some(match id {
-            specs::KLONDIKE_DRAW1 => (KlondikeLayout::Classic, DrawProfile::One),
-            specs::KLONDIKE_DRAW3 => (KlondikeLayout::Classic, DrawProfile::Three),
+            specs::KLONDIKE_DRAW1 | specs::VEGAS_DRAW1 => {
+                (KlondikeLayout::Classic, DrawProfile::One)
+            }
+            specs::KLONDIKE_DRAW3 | specs::VEGAS_DRAW3 => {
+                (KlondikeLayout::Classic, DrawProfile::Three)
+            }
             specs::THOUGHTFUL => (KlondikeLayout::Thoughtful, DrawProfile::Three),
             specs::WHITEHEAD => (KlondikeLayout::Whitehead, DrawProfile::One),
             specs::EASTHAVEN => (KlondikeLayout::Easthaven, DrawProfile::One),
@@ -276,9 +285,16 @@ impl KlondikeGame {
     }
 
     pub fn apply(&mut self, mv: Move) -> Result<(), MoveError> {
+        self.apply_with_events(mv).map(|_| ())
+    }
+
+    pub(crate) fn apply_with_events(
+        &mut self,
+        mv: Move,
+    ) -> Result<solgame_core::engine::Events, MoveError> {
         use solgame_core::engine::IllegalMove as I;
         let action = self.action_for(mv).ok_or(MoveError::InvalidColumn)?;
-        self.rules.apply(action).map_err(|e| match e {
+        let events = self.rules.apply(action).map_err(|e| match e {
             I::Empty | I::NoStock | I::NoRedeals => MoveError::Empty,
             I::FaceDown => MoveError::FaceDown,
             I::BrokenRun => MoveError::BrokenSequence,
@@ -287,7 +303,7 @@ impl KlondikeGame {
             _ => MoveError::CannotBuild,
         })?;
         self.refresh();
-        Ok(())
+        Ok(events)
     }
 
     pub fn undo(&mut self) -> bool {

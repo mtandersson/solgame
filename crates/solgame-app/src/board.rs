@@ -148,6 +148,22 @@ impl BoardLayout {
         compact_hidden_first: false,
     };
 
+    pub const STOCK_WITH_CELLS: Self = Self {
+        top_zones: &[
+            Zone::Stock,
+            Zone::Waste,
+            Zone::FoundationPile(0),
+            Zone::FoundationPile(1),
+            Zone::FoundationPile(2),
+            Zone::FoundationPile(3),
+            Zone::Cell(0),
+            Zone::Cell(1),
+            Zone::Cell(2),
+            Zone::Cell(3),
+        ],
+        ..Self::SPIDER
+    };
+
     pub const FORTY_THIEVES: Self = Self {
         top_zones: &[
             Zone::Stock,
@@ -311,6 +327,18 @@ impl BoardLayout {
         let remaining = (room - hidden * compact_hidden).max(0.);
         let compact_open = (remaining / visible.max(1.)).min(OPEN);
         (compact_open, compact_hidden)
+    }
+
+    /// Header piles are single targets. Columns address the exposed card band.
+    pub fn hit_pile(self, view: &impl TableauView, point: Vec2) -> Option<(Zone, usize)> {
+        self.top_zones()
+            .iter()
+            .find(|&&z| self.slot(z).is_some_and(|r| r.contains(point)))
+            .map(|&z| (z, 0))
+            .or_else(|| {
+                self.hit_tableau(view, point)
+                    .map(|(c, i)| (Zone::Column(c), i))
+            })
     }
 
     pub fn hit_tableau(self, view: &impl TableauView, point: Vec2) -> Option<(usize, usize)> {

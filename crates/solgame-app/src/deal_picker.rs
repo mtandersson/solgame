@@ -1,13 +1,39 @@
 use crate::palette::palette;
 use crate::{
-    art::{plate, rgb, words},
+    art::{plate, rgb, text_width, words},
     shortcut_button,
+    variant::Variant,
 };
 use macroquad::prelude::*;
+use solgame_core::scoring::Mode;
 
 const START: Rect = Rect::new(240., 379., 158., 38.);
 const RANDOM: Rect = Rect::new(414., 379., 164., 38.);
 const CANCEL: Rect = Rect::new(594., 379., 166., 38.);
+
+fn title(variant: Variant, mode: Mode) -> &'static str {
+    match (variant, mode) {
+        (Variant::DrawOne, Mode::Vegas) => "Klondike Vegas · Draw 1",
+        (Variant::DrawThree, Mode::Vegas) => "Klondike Vegas · Draw 3",
+        (Variant::DrawOne, Mode::Standard) => "Klondike Standard · Draw 1",
+        (Variant::DrawThree, Mode::Standard) => "Klondike Standard · Draw 3",
+        _ => variant.title(),
+    }
+}
+
+pub fn current_identity(variant: Variant, seed: u64, active_mode: Mode) -> String {
+    // Keep the existing clipboard format except when the active rules differ.
+    let mode = if active_mode == Mode::Vegas {
+        Mode::Vegas
+    } else {
+        Mode::None
+    };
+    format!("{} #{seed}", title(variant, mode))
+}
+
+pub fn next_title(variant: Variant, next_mode: Mode) -> &'static str {
+    title(variant, next_mode)
+}
 
 pub enum Outcome {
     Waiting,
@@ -113,13 +139,9 @@ impl Picker {
             12.,
             rgb(palette().surface),
         );
-        words(
-            &format!("Select deal · {title}"),
-            240.,
-            239.,
-            26.,
-            rgb(palette().accent),
-        );
+        let heading = format!("Select deal · {title}");
+        let size = (26. * (520. / text_width(&heading, 26.).max(1.)).min(1.)).floor();
+        words(&heading, 240., 239., size, rgb(palette().accent));
         plate(
             Rect::new(240., 259., 520., 47.),
             6.,

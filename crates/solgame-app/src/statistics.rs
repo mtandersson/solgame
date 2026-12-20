@@ -115,7 +115,7 @@ impl Statistics {
             return;
         };
         let gold = rgb(palette().accent);
-        cells(
+        header(
             209.,
             [
                 "Game",
@@ -128,6 +128,7 @@ impl Statistics {
                 "Quickest",
                 "Fewest moves",
                 "Last win (UTC)",
+                "Best Standard win",
             ],
             gold,
         );
@@ -189,13 +190,30 @@ impl Statistics {
 fn row(i: usize) -> Rect {
     Rect::new(56., 218. + i as f32 * 25., 890., 24.)
 }
-fn cells(y: f32, labels: [&str; 10], color: Color) {
+const WIDTHS: [f32; 11] = [164., 49., 42., 56., 37., 77., 82., 72., 84., 103., 121.];
+
+fn fit(text: &str, width: f32) -> f32 {
+    (16. * ((width - 6.) / text_width(text, 16.).max(1.)).min(1.)).floor()
+}
+
+/// One type size for the whole header row, so no column title looks out of place.
+fn header(y: f32, labels: [&str; 11], color: Color) {
+    let size = labels
+        .iter()
+        .zip(WIDTHS)
+        .map(|(text, width)| fit(text, width))
+        .fold(16., f32::min);
     let mut x = 62.;
-    for (text, width) in labels
-        .into_iter()
-        .zip([171., 58., 48., 66., 47., 92., 98., 87., 103., 111.])
-    {
-        let size = (16. * ((width - 6.) / text_width(text, 16.).max(1.)).min(1.)).floor();
+    for (text, width) in labels.into_iter().zip(WIDTHS) {
+        words(text, x, y, size, color);
+        x += width;
+    }
+}
+
+fn cells(y: f32, labels: [&str; 11], color: Color) {
+    let mut x = 62.;
+    for (text, width) in labels.into_iter().zip(WIDTHS) {
+        let size = fit(text, width);
         words(text, x, y, size, color);
         x += width;
     }
@@ -217,6 +235,8 @@ fn stats(y: f32, name: &str, r: WinStats, color: Color) {
             &quickest,
             &r.fewest_moves.map_or("—".into(), |v| v.to_string()),
             &date(r.last_win),
+            &r.best_standard_score
+                .map_or("—".into(), |score| score.to_string()),
         ],
         color,
     );

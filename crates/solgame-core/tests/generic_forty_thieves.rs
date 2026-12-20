@@ -16,9 +16,10 @@ fn assert_full_deck(game: &RuleGame) {
             *faces.entry(card.card).or_insert(0) += 1;
         }
     }
-    assert_eq!(ids, (0..104).collect());
+    let decks = game.spec().decks as usize;
+    assert_eq!(ids, (0..52 * decks).collect());
     assert_eq!(faces.len(), 52);
-    assert!(faces.values().all(|&count| count == 2));
+    assert!(faces.values().all(|&count| count == decks));
 }
 
 #[test]
@@ -129,4 +130,677 @@ fn forty_thieves_exact_deal_and_one_pass_replay_preserve_duplicate_instances() {
     }
     assert!(!game.redo());
     assert_eq!(game.view(), decoded.replay().unwrap().view());
+}
+
+#[test]
+fn copper_gate_moves_alternating_runs_and_replays_its_own_deal() {
+    let mut game = registry::lookup_str("copper-gate")
+        .unwrap()
+        .start(33)
+        .unwrap();
+    let cols = game.spec().zones_of(ZoneRole::Tableau);
+    let mv = |a: usize, b: usize| Action::Move {
+        from: cols[a],
+        to: cols[b],
+        count: 1,
+    };
+    assert!(!game.can_apply(mv(2, 7)));
+    game.apply(mv(6, 7)).unwrap();
+    assert!(game.can_lift(cols[7], 2));
+    let mut save = SaveGame::new(game.deal_id());
+    save.actions.push(mv(6, 7));
+    for _ in 0..64 {
+        game.apply(Action::Draw).unwrap();
+        save.actions.push(Action::Draw);
+    }
+    assert_eq!(game.apply(Action::Draw), Err(IllegalMove::NoRedeals));
+    assert_eq!(
+        SaveGame::decode(&save.encode().unwrap())
+            .unwrap()
+            .replay()
+            .unwrap(),
+        game
+    );
+    assert_full_deck(&game);
+}
+
+#[test]
+fn silk_road_opening_and_replay() {
+    let mut game = registry::lookup_str("silk-road")
+        .unwrap()
+        .start(33)
+        .unwrap();
+    let columns = game.spec().zones_of(ZoneRole::Tableau);
+    assert_eq!(
+        columns
+            .iter()
+            .map(|&z| game.zone(z).len())
+            .collect::<Vec<_>>(),
+        [4, 4, 4, 4, 4, 4, 4, 4, 4, 4]
+    );
+    let waste = game.spec().first_of(ZoneRole::Waste).unwrap();
+    let mut save = SaveGame::new(game.deal_id());
+    game.apply(Action::Draw).unwrap();
+    save.actions.push(Action::Draw);
+    assert_eq!(game.zone(waste).len(), 1);
+    let transfer = Action::Move {
+        from: columns[2],
+        to: columns[7],
+        count: 1,
+    };
+    game.apply(transfer).unwrap();
+    save.actions.push(transfer);
+    assert!(game.can_lift(columns[7], 2));
+    assert_eq!(save.replay().unwrap(), game);
+    assert_full_deck(&game);
+}
+
+fn check_refill(id: &str, source: ZoneRole) {
+    let mut game = registry::lookup_str(id).unwrap().start(33).unwrap();
+    game.apply(Action::Draw).unwrap();
+    let before = game.clone();
+    let from = game
+        .spec()
+        .zones_of(ZoneRole::Tableau)
+        .into_iter()
+        .find(|&col| game.zone(col).len() == 1)
+        .unwrap();
+    let to = game.spec().first_of(ZoneRole::Cell).unwrap();
+    let supply = game.spec().first_of(source).unwrap();
+    let mut top = *game.zone(supply).last().unwrap();
+    top.face_up = true;
+    let action = Action::Move { from, to, count: 1 };
+    game.apply(action).unwrap();
+    assert_eq!(game.zone(from), &[top]);
+    assert_eq!(
+        game.zone(supply),
+        &before.zone(supply)[..before.zone(supply).len() - 1]
+    );
+    if source == ZoneRole::Stock {
+        assert!(game.zone(supply).iter().all(|card| !card.face_up));
+    }
+    assert!(game.undo());
+    assert_eq!(game.view(), before.view());
+    assert!(game.redo());
+    let mut save = SaveGame::new(game.deal_id());
+    save.actions = vec![Action::Draw, action];
+    assert_eq!(save.replay().unwrap(), game);
+}
+
+fn check_cells(id: &str, count: usize) {
+    let mut game = registry::lookup_str(id).unwrap().start(33).unwrap();
+    let cells = game.spec().zones_of(ZoneRole::Cell);
+    assert_eq!(cells.len(), count);
+    let columns = game.spec().zones_of(ZoneRole::Tableau);
+    let mut save = SaveGame::new(game.deal_id());
+    for (i, &to) in cells.iter().enumerate() {
+        let action = Action::Move {
+            from: columns[i],
+            to,
+            count: 1,
+        };
+        game.apply(action).unwrap();
+        save.actions.push(action);
+        assert!(!game.can_apply(Action::Move {
+            from: columns[9],
+            to,
+            count: 1
+        }));
+    }
+    assert_eq!(save.replay().unwrap(), game);
+    assert_full_deck(&game);
+}
+
+fn check_table(
+    id: &str,
+    heights: [usize; 10],
+    visible: usize,
+    draw: usize,
+    passes: usize,
+    accepts: impl Fn(solgame_core::Card, solgame_core::Card) -> bool,
+) {
+    let mut game = registry::lookup_str(id).unwrap().start(33).unwrap();
+    let columns = game.spec().zones_of(ZoneRole::Tableau);
+    for (&from, height) in columns.iter().zip(heights) {
+        let pile = game.zone(from);
+        assert_eq!(pile.len(), height);
+        assert_eq!(
+            pile.iter().filter(|card| card.face_up).count(),
+            height.min(visible)
+        );
+        for &to in &columns {
+            if from == to {
+                continue;
+            }
+            let a = pile.last().unwrap().card;
+            let b = game.zone(to).last().unwrap().card;
+            assert_eq!(
+                game.can_apply(Action::Move { from, to, count: 1 }),
+                accepts(a, b),
+                "{id}: {a:?} onto {b:?}"
+            );
+        }
+    }
+    let stock = 52 * game.spec().decks as usize - heights.iter().sum::<usize>();
+    let mut save = SaveGame::new(game.deal_id());
+    if passes == 0 {
+        assert!(game.spec().first_of(ZoneRole::Waste).is_none());
+        assert!(!game.can_apply(Action::Draw));
+        for row in 0..stock.div_ceil(draw) {
+            game.apply(Action::DealRow).unwrap();
+            save.actions.push(Action::DealRow);
+            for (i, &col) in columns.iter().enumerate() {
+                assert_eq!(
+                    game.zone(col).len(),
+                    heights[i] + row + usize::from(row * draw + i < stock)
+                );
+                assert!(game.zone(col).last().unwrap().face_up);
+            }
+        }
+        assert!(!game.can_apply(Action::DealRow));
+    } else {
+        for _ in 0..(stock.div_ceil(draw) + 1) * passes - 1 {
+            game.apply(Action::Draw).unwrap();
+            save.actions.push(Action::Draw);
+        }
+        assert_eq!(game.apply(Action::Draw), Err(IllegalMove::NoRedeals));
+    }
+    assert_full_deck(&game);
+    assert_eq!(save.replay().unwrap(), game);
+}
+
+#[test]
+fn switchback_opening_and_replay() {
+    check_table(
+        "switchback",
+        [2, 3, 4, 5, 6, 6, 5, 4, 3, 2],
+        6,
+        1,
+        1,
+        |a, b| a.rank.value().abs_diff(b.rank.value()) == 1 && a.suit.is_red() != b.suit.is_red(),
+    );
+}
+
+#[test]
+fn moon_ladder_opening_and_replay() {
+    check_table(
+        "moon-ladder",
+        [5, 4, 3, 2, 2, 3, 4, 5, 6, 6],
+        2,
+        2,
+        2,
+        |a, b| a.rank.value() == b.rank.value() + 1 && a.suit.is_red() == b.suit.is_red(),
+    );
+}
+
+#[test]
+fn painted_steps_opening_and_replay() {
+    check_table(
+        "painted-steps",
+        [1, 2, 3, 4, 5, 6, 7, 6, 5, 4],
+        2,
+        3,
+        3,
+        |a, b| a.rank.value() + 1 == b.rank.value() && a.suit.is_red() == b.suit.is_red(),
+    );
+}
+
+#[test]
+fn tidal_ring_opening_and_replay() {
+    check_table(
+        "tidal-ring",
+        [5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+        5,
+        1,
+        1,
+        |a, b| a.rank.value() % 13 + 1 == b.rank.value(),
+    );
+}
+
+#[test]
+fn high_meadow_opening_and_replay() {
+    check_table(
+        "high-meadow",
+        [7, 6, 5, 4, 3, 2, 3, 4, 5, 6],
+        1,
+        1,
+        2,
+        |a, b| a.rank.value() == b.rank.value() + 1,
+    );
+}
+
+#[test]
+fn harbor_lights_opening_and_replay() {
+    check_table(
+        "harbor-lights",
+        [3, 5, 3, 5, 3, 5, 3, 5, 3, 5],
+        3,
+        2,
+        3,
+        |a, b| a.rank.value().abs_diff(b.rank.value()) == 1 && a.suit == b.suit,
+    );
+}
+
+#[test]
+fn snow_bridge_opening_and_replay() {
+    check_table(
+        "snow-bridge",
+        [6, 5, 4, 3, 2, 1, 2, 3, 4, 5],
+        1,
+        1,
+        3,
+        |a, b| a.rank.value() + 1 == b.rank.value() && a.suit.is_red() != b.suit.is_red(),
+    );
+}
+
+#[test]
+fn mirror_hall_opening_and_replay() {
+    check_table(
+        "mirror-hall",
+        [6, 6, 6, 4, 4, 4, 4, 6, 6, 6],
+        3,
+        3,
+        2,
+        |a, b| a.rank.value() == b.rank.value() + 1 && a.suit.is_red() != b.suit.is_red(),
+    );
+}
+
+#[test]
+fn pocket_parade_opening_and_replay() {
+    check_cells("pocket-parade", 2);
+    check_table(
+        "pocket-parade",
+        [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+        3,
+        1,
+        1,
+        |a, b| a.rank.value() + 1 == b.rank.value() && a.suit == b.suit,
+    );
+}
+
+#[test]
+fn kingfisher_opening_and_replay() {
+    check_cells("kingfisher", 1);
+    check_table(
+        "kingfisher",
+        [4, 3, 2, 1, 2, 2, 1, 2, 3, 4],
+        1,
+        1,
+        2,
+        |a, b| a.rank.value() == b.rank.value() + 1 && a.suit == b.suit,
+    );
+}
+
+#[test]
+fn glass_arcade_opening_and_replay() {
+    check_cells("glass-arcade", 4);
+    check_table(
+        "glass-arcade",
+        [4, 2, 4, 2, 4, 2, 4, 2, 4, 2],
+        4,
+        2,
+        2,
+        |a, b| a.rank.value().abs_diff(b.rank.value()) == 1 && a.suit.is_red() == b.suit.is_red(),
+    );
+}
+
+#[test]
+fn lantern_walk_opening_and_replay() {
+    check_cells("lantern-walk", 1);
+    check_table(
+        "lantern-walk",
+        [1, 2, 3, 4, 5, 5, 4, 3, 2, 1],
+        1,
+        3,
+        2,
+        |a, b| a.rank.value() % 13 + 1 == b.rank.value() && a.suit.is_red() != b.suit.is_red(),
+    );
+}
+
+#[test]
+fn three_keys_opening_and_replay() {
+    check_cells("three-keys", 3);
+    check_table(
+        "three-keys",
+        [5, 4, 3, 2, 1, 2, 3, 4, 5, 4],
+        2,
+        1,
+        1,
+        |a, b| a.rank.value() + 1 == b.rank.value(),
+    );
+}
+
+#[test]
+fn silver_spire_opening_and_replay() {
+    check_cells("silver-spire", 2);
+    check_table(
+        "silver-spire",
+        [1, 1, 2, 2, 3, 3, 4, 4, 5, 5],
+        1,
+        1,
+        3,
+        |a, b| a.rank.value() % 13 + 1 == b.rank.value() && a.suit == b.suit,
+    );
+}
+
+#[test]
+fn crown_relay_opening_and_replay() {
+    check_cells("crown-relay", 2);
+    check_table(
+        "crown-relay",
+        [5, 4, 3, 2, 1, 2, 3, 4, 5, 6],
+        2,
+        3,
+        1,
+        |a, b| a.rank.value().abs_diff(b.rank.value()) == 1,
+    );
+}
+
+#[test]
+fn redwood_trail_opening_and_replay() {
+    check_cells("redwood-trail", 3);
+    check_table(
+        "redwood-trail",
+        [2, 2, 2, 4, 4, 4, 4, 2, 2, 2],
+        1,
+        2,
+        3,
+        |a, b| a.rank.value() + 1 == b.rank.value() && a.suit.is_red() == b.suit.is_red(),
+    );
+}
+
+#[test]
+fn north_wind_opening_and_replay() {
+    check_cells("north-wind", 4);
+    check_table(
+        "north-wind",
+        [6, 5, 4, 3, 2, 1, 1, 2, 3, 4],
+        3,
+        2,
+        2,
+        |a, b| a.rank.value() == b.rank.value() + 1 && a.suit.is_red() != b.suit.is_red(),
+    );
+}
+
+#[test]
+fn amber_lock_opening_and_replay() {
+    check_cells("amber-lock", 1);
+    check_table(
+        "amber-lock",
+        [4, 1, 4, 1, 4, 1, 4, 1, 4, 1],
+        1,
+        1,
+        2,
+        |a, b| a.rank.value() % 13 + 1 == b.rank.value() && a.suit.is_red() == b.suit.is_red(),
+    );
+}
+
+#[test]
+fn rainfall_opening_and_replay() {
+    check_cells("rainfall", 2);
+    check_table(
+        "rainfall",
+        [2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+        1,
+        10,
+        0,
+        |a, b| a.rank.value() + 1 == b.rank.value() && a.suit.is_red() != b.suit.is_red(),
+    );
+}
+
+#[test]
+fn sunrise_ridge_opening_and_replay() {
+    check_cells("sunrise-ridge", 3);
+    check_table(
+        "sunrise-ridge",
+        [1, 2, 3, 4, 5, 5, 4, 3, 2, 1],
+        2,
+        10,
+        0,
+        |a, b| a.rank.value() == b.rank.value() + 1 && a.suit == b.suit,
+    );
+}
+
+#[test]
+fn crosscurrent_opening_and_replay() {
+    check_cells("crosscurrent", 1);
+    check_table(
+        "crosscurrent",
+        [3, 1, 2, 4, 3, 1, 2, 4, 3, 1],
+        1,
+        10,
+        0,
+        |a, b| a.rank.value().abs_diff(b.rank.value()) == 1 && a.suit.is_red() != b.suit.is_red(),
+    );
+}
+
+#[test]
+fn stone_orchard_opening_and_replay() {
+    check_cells("stone-orchard", 4);
+    check_table(
+        "stone-orchard",
+        [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+        2,
+        10,
+        0,
+        |a, b| a.rank.value() + 1 == b.rank.value() && a.suit.is_red() == b.suit.is_red(),
+    );
+}
+
+#[test]
+fn kings_ferry_opening_and_replay() {
+    check_cells("kings-ferry", 2);
+    check_table(
+        "kings-ferry",
+        [4, 3, 2, 1, 1, 2, 1, 2, 3, 4],
+        1,
+        10,
+        0,
+        |a, b| a.rank.value() == b.rank.value() + 1,
+    );
+}
+
+#[test]
+fn spiral_court_opening_and_replay() {
+    check_cells("spiral-court", 3);
+    check_table(
+        "spiral-court",
+        [2, 2, 2, 3, 3, 3, 3, 2, 2, 2],
+        3,
+        10,
+        0,
+        |a, b| a.rank.value() % 13 + 1 == b.rank.value() && a.suit == b.suit,
+    );
+}
+
+#[test]
+fn slate_quarry_opening_and_replay() {
+    check_cells("slate-quarry", 4);
+    check_table(
+        "slate-quarry",
+        [4, 4, 4, 4, 2, 2, 4, 4, 4, 4],
+        1,
+        10,
+        0,
+        |a, b| a.rank.value() + 1 == b.rank.value() && a.suit == b.suit,
+    );
+}
+
+#[test]
+fn river_junction_opening_and_replay() {
+    check_cells("river-junction", 1);
+    check_table(
+        "river-junction",
+        [1, 1, 2, 2, 3, 3, 2, 2, 1, 1],
+        2,
+        10,
+        0,
+        |a, b| a.rank.value().abs_diff(b.rank.value()) == 1,
+    );
+}
+
+#[test]
+fn dawn_chorus_opening_and_replay() {
+    check_cells("dawn-chorus", 3);
+    check_table(
+        "dawn-chorus",
+        [2, 3, 2, 3, 2, 3, 2, 3, 2, 3],
+        1,
+        10,
+        0,
+        |a, b| a.rank.value() == b.rank.value() + 1 && a.suit.is_red() == b.suit.is_red(),
+    );
+}
+
+#[test]
+fn autumn_loop_opening_and_replay() {
+    check_cells("autumn-loop", 2);
+    check_table(
+        "autumn-loop",
+        [3, 4, 5, 4, 3, 3, 4, 5, 4, 3],
+        2,
+        10,
+        0,
+        |a, b| a.rank.value() % 13 + 1 == b.rank.value() && a.suit.is_red() != b.suit.is_red(),
+    );
+}
+
+#[test]
+fn spring_well_opening_and_replay() {
+    check_refill("spring-well", ZoneRole::Waste);
+    check_cells("spring-well", 2);
+    check_table(
+        "spring-well",
+        [1, 2, 3, 4, 4, 3, 2, 1, 2, 3],
+        1,
+        1,
+        1,
+        |a, b| a.rank.value() + 1 == b.rank.value() && a.suit.is_red() != b.suit.is_red(),
+    );
+}
+
+#[test]
+fn royal_fountain_opening_and_replay() {
+    check_refill("royal-fountain", ZoneRole::Waste);
+    check_cells("royal-fountain", 3);
+    check_table(
+        "royal-fountain",
+        [4, 3, 2, 1, 1, 2, 3, 4, 5, 4],
+        2,
+        3,
+        2,
+        |a, b| a.rank.value() == b.rank.value() + 1 && a.suit.is_red() == b.suit.is_red(),
+    );
+}
+
+#[test]
+fn archipelago_opening_and_replay() {
+    check_refill("archipelago", ZoneRole::Waste);
+    check_cells("archipelago", 4);
+    check_table(
+        "archipelago",
+        [1, 5, 1, 5, 1, 5, 1, 5, 1, 5],
+        1,
+        2,
+        3,
+        |a, b| a.rank.value().abs_diff(b.rank.value()) == 1 && a.suit == b.suit,
+    );
+}
+
+#[test]
+fn echo_chamber_opening_and_replay() {
+    check_refill("echo-chamber", ZoneRole::Waste);
+    check_cells("echo-chamber", 1);
+    check_table(
+        "echo-chamber",
+        [5, 4, 3, 2, 1, 1, 2, 3, 4, 5],
+        5,
+        1,
+        1,
+        |a, b| a.rank.value() % 13 + 1 == b.rank.value() && a.suit.is_red() == b.suit.is_red(),
+    );
+}
+
+#[test]
+fn garden_maze_opening_and_replay() {
+    check_refill("garden-maze", ZoneRole::Waste);
+    check_cells("garden-maze", 2);
+    check_table(
+        "garden-maze",
+        [3, 3, 1, 1, 3, 3, 1, 1, 3, 3],
+        2,
+        3,
+        1,
+        |a, b| a.rank.value().abs_diff(b.rank.value()) == 1,
+    );
+}
+
+#[test]
+fn hidden_brook_opening_and_replay() {
+    check_refill("hidden-brook", ZoneRole::Stock);
+    check_cells("hidden-brook", 2);
+    check_table(
+        "hidden-brook",
+        [1, 2, 3, 4, 4, 3, 4, 3, 2, 1],
+        1,
+        1,
+        1,
+        |a, b| a.rank.value() + 1 == b.rank.value() && a.suit == b.suit,
+    );
+}
+
+#[test]
+fn sun_vault_opening_and_replay() {
+    check_refill("sun-vault", ZoneRole::Stock);
+    check_cells("sun-vault", 1);
+    check_table(
+        "sun-vault",
+        [1, 4, 2, 3, 1, 4, 2, 3, 1, 4],
+        2,
+        2,
+        2,
+        |a, b| a.rank.value() == b.rank.value() + 1 && a.suit.is_red() != b.suit.is_red(),
+    );
+}
+
+#[test]
+fn twin_falls_opening_and_replay() {
+    check_refill("twin-falls", ZoneRole::Stock);
+    check_cells("twin-falls", 2);
+    check_table(
+        "twin-falls",
+        [1, 2, 3, 4, 5, 4, 3, 2, 1, 2],
+        2,
+        3,
+        2,
+        |a, b| a.rank.value().abs_diff(b.rank.value()) == 1 && a.suit.is_red() == b.suit.is_red(),
+    );
+}
+
+#[test]
+fn turning_mill_opening_and_replay() {
+    check_refill("turning-mill", ZoneRole::Stock);
+    check_cells("turning-mill", 4);
+    check_table(
+        "turning-mill",
+        [3, 2, 1, 2, 3, 4, 5, 4, 3, 2],
+        1,
+        1,
+        3,
+        |a, b| a.rank.value() % 13 + 1 == b.rank.value(),
+    );
+}
+
+#[test]
+fn evening_star_opening_and_replay() {
+    check_refill("evening-star", ZoneRole::Stock);
+    check_cells("evening-star", 3);
+    check_table(
+        "evening-star",
+        [1, 2, 3, 4, 3, 2, 1, 4, 3, 2],
+        2,
+        2,
+        1,
+        |a, b| a.rank.value() == b.rank.value() + 1 && a.suit == b.suit,
+    );
 }

@@ -27,13 +27,23 @@ impl DealMotion {
     /// Time over which the deal is spread, whatever the card count.
     const SPAN: f32 = 0.9;
     const FLIGHT: f32 = 0.3;
-    const DURATION: f32 = Self::SPAN + Self::FLIGHT;
     /// A long first frame (start-up work) must not eat the animation.
     const MAX_STEP: f32 = 0.05;
 
+    /// The spread and per-card flight times follow the animation speed (#498).
+    fn span() -> f32 {
+        Self::SPAN * crate::motion_speed::stretch()
+    }
+    fn flight() -> f32 {
+        Self::FLIGHT * crate::motion_speed::stretch()
+    }
+    fn duration() -> f32 {
+        Self::span() + Self::flight()
+    }
+
     pub fn begin(&mut self, reduced_motion: bool) {
         *self = Self {
-            time: (!reduced_motion).then_some(0.0),
+            time: (!reduced_motion && crate::motion_speed::animated()).then_some(0.0),
             spider_stock_row: false,
         };
     }
@@ -57,7 +67,7 @@ impl DealMotion {
                 0.0
             };
             let time = time + step;
-            self.time = (time < Self::DURATION).then_some(time);
+            self.time = (time < Self::duration()).then_some(time);
         }
     }
 
@@ -88,8 +98,8 @@ impl DealMotion {
         let Some(time) = self.time else {
             return Dealt::Landed;
         };
-        let delay = Self::SPAN * rank as f32 / total.max(1) as f32;
-        let phase = (time - delay) / Self::FLIGHT;
+        let delay = Self::span() * rank as f32 / total.max(1) as f32;
+        let phase = (time - delay) / Self::flight();
         if phase <= 0.0 {
             return Dealt::Waiting;
         }
@@ -262,5 +272,32 @@ mod tests {
             pointer.filter_left(false, true, true, false),
             (true, true, false)
         );
+    }
+
+    #[test]
+    fn animation_speed_stretches_or_skips_the_deal_but_never_beats_reduced_motion() {
+        use crate::motion_speed::{set_for_test, Speed};
+        let frames_until_done = |speed: Speed| {
+            set_for_test(speed);
+            let mut motion = DealMotion::default();
+            motion.begin(false);
+            let mut frames = 0;
+            while motion.active() {
+                motion.advance(0.05, false);
+                frames += 1;
+            }
+            frames
+        };
+        let (fast, normal, slow) = (
+            frames_until_done(Speed::Fast),
+            frames_until_done(Speed::Normal),
+            frames_until_done(Speed::Slow),
+        );
+        assert!(fast < normal && normal < slow, "{fast} {normal} {slow}");
+        assert_eq!(frames_until_done(Speed::Instant), 0);
+        set_for_test(Speed::Slow);
+        let mut motion = DealMotion::default();
+        motion.begin(true);
+        assert!(!motion.active(), "reduced motion still wins");
     }
 }

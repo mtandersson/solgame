@@ -15,6 +15,7 @@ mod deal_motion;
 mod deal_picker;
 mod drop_targets;
 mod foundation_motion;
+mod motion_speed;
 mod palette;
 mod pause;
 use crate::palette::palette;
@@ -3544,6 +3545,7 @@ async fn choose_opening_game(
 async fn main() {
     art::load_fonts();
     view_options::load();
+    motion_speed::load();
     prevent_quit();
     let mut look = Appearance::load();
     let history = History::for_user();
@@ -3906,6 +3908,12 @@ async fn main() {
         }
         match menu.tool {
             Some(chrome::Tool::Exit) => break,
+            Some(chrome::Tool::Speed) => {
+                chrome::message(motion_speed::cycle().label());
+                draw_board!();
+                present().await;
+                continue;
+            }
             Some(tool @ (chrome::Tool::Sound | chrome::Tool::Volume)) => {
                 audio.change(tool == chrome::Tool::Volume);
                 draw_board!();

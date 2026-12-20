@@ -19,7 +19,9 @@ impl FoundationMotion {
     pub fn observe(&mut self, before: [usize; 4], after: [usize; 4], now: f64) {
         for (index, (previous, current)) in before.into_iter().zip(after).enumerate() {
             match current.cmp(&previous) {
-                Ordering::Greater => self.started[index] = Some(now),
+                Ordering::Greater => {
+                    self.started[index] = crate::motion_speed::animated().then_some(now)
+                }
                 Ordering::Less => self.started[index] = None,
                 Ordering::Equal => {}
             }
@@ -35,7 +37,8 @@ impl FoundationMotion {
             .into_iter()
             .zip(self.started)
             .filter_map(move |(suit, start)| {
-                let progress = (now - start?) / DURATION;
+                let progress =
+                    (now - start?) / (DURATION * f64::from(crate::motion_speed::stretch()));
                 (0.0..1.0)
                     .contains(&progress)
                     .then_some((suit, progress as f32))

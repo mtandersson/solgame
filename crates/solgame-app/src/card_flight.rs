@@ -15,6 +15,15 @@ use std::{
 const DURATION: f64 = 0.18;
 /// A turned card narrows to an edge and widens again over this long.
 pub const FLIP: f64 = 0.2;
+
+/// Both durations follow the player's animation speed (#498). They are only
+/// read while animations are enabled, which `begin` ties to a non-zero scale.
+fn duration() -> f64 {
+    DURATION * f64::from(crate::motion_speed::stretch())
+}
+fn flip() -> f64 {
+    FLIP * f64::from(crate::motion_speed::stretch())
+}
 type Key = (i32, i32);
 
 /// Face-down and face-up cards share no identity in every variant (Spider has
@@ -66,6 +75,7 @@ impl Flights {
     /// Start a board pass. When `enabled` is false all motion is dropped, so
     /// the final board is always the one shown.
     pub fn begin(&mut self, now: f64, enabled: bool) {
+        let enabled = enabled && crate::motion_speed::animated();
         self.capturing = true;
         self.enabled = enabled;
         self.now = now;
@@ -73,12 +83,13 @@ impl Flights {
         self.spawn = None;
         self.last = std::mem::take(&mut self.seen);
         self.down_last = std::mem::take(&mut self.down_seen);
-        self.flips.retain(|_, start| enabled && now - *start < FLIP);
+        self.flips
+            .retain(|_, start| enabled && now - *start < flip());
         if !enabled {
             self.down_last.clear();
         }
         self.flying
-            .retain(|_, f| enabled && now - f.start < DURATION);
+            .retain(|_, f| enabled && now - f.start < duration());
         if !enabled {
             self.last.clear();
         }
@@ -134,7 +145,7 @@ impl Flights {
             self.flips.entry(slot).or_insert(self.now);
         }
         let start = *self.flips.get(&slot)?;
-        let t = (self.now - start) / FLIP;
+        let t = (self.now - start) / flip();
         (0.0..1.0).contains(&t).then_some(t as f32)
     }
 
@@ -156,7 +167,7 @@ impl Flights {
             self.aspect = rect.h / rect.w;
         }
         let visual = |f: &Flight, now: f64| {
-            let t = ((now - f.start) / DURATION).clamp(0.0, 1.0);
+            let t = ((now - f.start) / duration()).clamp(0.0, 1.0);
             lerp(f.from, f.to, ease(t))
         };
         if let Some(origin) = self.spawn {
@@ -208,7 +219,7 @@ impl Flights {
         }
         let mut current = rect;
         if let Some(flight) = self.flying.get(&card) {
-            if self.now - flight.start < DURATION {
+            if self.now - flight.start < duration() {
                 current = visual(flight, self.now);
             }
         }
@@ -373,5 +384,51 @@ mod tests {
         let frame = f.finish();
         assert_eq!(frame.len(), 1);
         assert!(frame[0].1.x > home.x);
+    }
+
+    #[test]
+    fn animation_speed_scales_glides_and_turns_and_instant_never_animates() {
+        use crate::motion_speed::{set_for_test, Speed};
+        let (a, b) = (Rect::new(0., 0., 10., 14.), Rect::new(100., 0., 10., 14.));
+        let still_flying_at = |speed: Speed, after: f64| {
+            set_for_test(speed);
+            let mut f = Flights::default();
+            f.begin(0.0, true);
+            f.observe(card(), a, false);
+            f.finish();
+            f.begin(0.1, true);
+            f.observe(card(), b, false);
+            f.finish();
+            f.begin(0.1 + after, true);
+            f.observe(card(), b, false)
+        };
+        // Normal has landed by DURATION; Slow is still gliding; Fast landed earlier.
+        assert!(!still_flying_at(Speed::Normal, DURATION + 0.01));
+        assert!(still_flying_at(Speed::Slow, DURATION + 0.01));
+        assert!(!still_flying_at(Speed::Fast, DURATION / 2. + 0.01));
+        assert!(still_flying_at(Speed::Normal, DURATION / 2. + 0.01));
+        assert!(
+            !still_flying_at(Speed::Instant, 0.0),
+            "instant never glides"
+        );
+
+        let slot = Rect::new(40., 60., 10., 14.);
+        set_for_test(Speed::Instant);
+        let mut f = Flights::default();
+        f.begin(0.0, true);
+        f.note_down(slot);
+        f.finish();
+        f.begin(0.1, true);
+        assert_eq!(f.flip_phase(slot), None, "instant never turns");
+        set_for_test(Speed::Slow);
+        let mut f = Flights::default();
+        f.begin(0.0, true);
+        f.note_down(slot);
+        f.finish();
+        f.begin(0.1, true);
+        f.flip_phase(slot);
+        f.finish();
+        f.begin(0.1 + FLIP, true);
+        assert!(f.flip_phase(slot).is_some(), "a slow turn outlasts FLIP");
     }
 }

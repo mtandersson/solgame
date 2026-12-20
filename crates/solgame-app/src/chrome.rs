@@ -66,6 +66,8 @@ pub enum Tool {
     ZoomReset,
     /// Menu only: freezes the clock, Auto and gestures until resumed.
     Pause,
+    /// Menu only: cycles the animation speed.
+    Speed,
 }
 
 impl Tool {
@@ -109,6 +111,7 @@ impl Tool {
             Self::ZoomReset => ("Reset zoom", KeyCode::Key0, true),
             Self::Contrast => ("High contrast", KeyCode::K, true),
             Self::Pause => ("Pause", KeyCode::P, false),
+            Self::Speed => ("Animation speed", KeyCode::J, true),
             Self::Exit => ("Exit", KeyCode::Q, true),
         }
     }
@@ -146,6 +149,7 @@ pub fn header() {
         Tool::About,
         Tool::Sound,
         Tool::Volume,
+        Tool::Speed,
         Tool::Autosave,
         Tool::Contrast,
         Tool::ZoomIn,
@@ -231,7 +235,13 @@ const MENUS: [(&str, &[Tool]); 5] = [
     ),
     (
         "Options",
-        &[Tool::Look, Tool::Sound, Tool::Volume, Tool::Autosave],
+        &[
+            Tool::Look,
+            Tool::Sound,
+            Tool::Volume,
+            Tool::Speed,
+            Tool::Autosave,
+        ],
     ),
     ("Help", &[Tool::Help, Tool::PileHelp, Tool::About]),
 ];
@@ -310,6 +320,7 @@ fn item_label(tool: Tool) -> &'static str {
             }
         }
         Tool::Volume => crate::sound::label(true),
+        Tool::Speed => crate::motion_speed::current().label(),
         Tool::History => "Statistics",
         Tool::Games => "Choose game…",
         Tool::Change => "Change game",
@@ -699,6 +710,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::ZoomReset
         | Tool::About
         | Tool::Pause
+        | Tool::Speed
         | Tool::Exit => {} // Menu only; no toolbar hit target.
         Tool::Help => {
             draw_circle_lines(cx, cy, 9., 2., c);

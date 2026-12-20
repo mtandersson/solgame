@@ -95,7 +95,7 @@ selected card to its foundation, and **D** plays the stock.
 The win panel shows time, moves and the score recorded for that deal when available.
 Pass `--reduced-motion` to skip win animations, or press Escape during a celebration.
 
-Press **F5** for up to eight recent wins stored locally. Replaying a deal
+Press **F5** for your past deals stored locally: wins, losses and abandoned deals, newest start first, with a result column; **F** (or the Show button) filters by result. Replaying a deal
 starts a separate attempt; undoing and winning again keeps the first result.
 Replacing a deal after at least one move without winning records it once as **abandoned** (its own category, not a loss); quitting the app does not. The F5 summary (Tab) shows played, won, abandoned, current and best win streak, and quickest win per game; abandoning resets the streak.
 

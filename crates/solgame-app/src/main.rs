@@ -5977,9 +5977,9 @@ async fn main() {
                     history_mouse,
                     HISTORY_FILTER,
                 ) {
-                    stats.cycle_filter();
-                    history_selection = history_replay::Selection::default();
                     if let Ok(store) = &history {
+                        stats.cycle_filter();
+                        history_selection = history_replay::Selection::default();
                         recent = Some(stats.load(store));
                     }
                 }

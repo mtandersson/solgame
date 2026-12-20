@@ -456,7 +456,7 @@ fn button_rect(x: f32, w: f32) -> Rect {
 }
 /// End a frame, drawing any open menu above the game first.
 async fn present() {
-    win_dialog::draw(pointer());
+    win_dialog::draw();
     chrome::draw_menu(pointer());
     next_frame().await
 }
@@ -4748,7 +4748,7 @@ async fn main() {
         // The player's own Pause (#493): nothing but Resume is dispatched, so the
         // resuming press can never also move a card.
         if manual_pause.active() {
-            if pause::Pause::resume_requested(mouse, raw_press) {
+            if pause::Pause::resume_requested(raw_press) {
                 manual_pause.clear();
                 chrome::message("Resumed.");
             }
@@ -4759,7 +4759,7 @@ async fn main() {
             held::take();
             draw_board!();
             if manual_pause.active() {
-                pause::draw(mouse);
+                pause::draw();
                 chrome::message("Paused. Press P, Enter or Space to resume.");
             }
             present().await;
@@ -4768,7 +4768,7 @@ async fn main() {
         // The card overview (#497) shows the board with the chosen card outlined;
         // like Pause it is modal, so no gesture can fire while it is open.
         if overview.open() {
-            if overview.input(mouse, raw_press) {
+            if overview.input(raw_press) {
                 overview.close();
             } else {
                 overview.locate();
@@ -4804,7 +4804,7 @@ async fn main() {
         }
         // The daily patience calendar (#504) is modal like the overview.
         if let Some(dialog) = &mut daily_panel {
-            match dialog.input(mouse, raw_press) {
+            match dialog.input(raw_press) {
                 daily::Outcome::Waiting => {}
                 daily::Outcome::Close => daily_panel = None,
                 daily::Outcome::Play(day) => {
@@ -4823,7 +4823,7 @@ async fn main() {
             held::take();
             draw_board!();
             if let Some(dialog) = &daily_panel {
-                dialog.draw(mouse);
+                dialog.draw();
             }
             present().await;
             continue;
@@ -4854,7 +4854,7 @@ async fn main() {
                 }
                 cascade.advance(dt, skip || reduced_motion);
             } else {
-                win_dialog::input(mouse, raw_press);
+                win_dialog::input(raw_press);
             }
             draw_board!();
             if free_celebrating {

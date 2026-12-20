@@ -14,7 +14,15 @@ pub struct Pause {
     active: bool,
 }
 
+/// Nominal board position of the dialog; the modal frame keeps it there when
+/// the window is large enough and shrinks it to fit a small one.
+const ORIGIN: Vec2 = vec2(350., 250.);
+const SIZE: Vec2 = vec2(300., 200.);
 pub const BUTTON: Rect = Rect::new(425., 352., 150., 44.);
+
+fn frame() -> crate::viewport::ModalFrame {
+    crate::viewport::ModalFrame::for_window(SIZE, SIZE.y, ORIGIN)
+}
 
 impl Pause {
     pub fn active(&self) -> bool {
@@ -39,7 +47,8 @@ impl Pause {
 
     /// One frame of the paused screen; true when the player asked to resume.
     /// That press or key is consumed here, so it cannot also act on a card.
-    pub fn resume_requested(mouse: Vec2, pressed: bool) -> bool {
+    pub fn resume_requested(pressed: bool) -> bool {
+        let mouse = frame().cursor();
         let ctrl = is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl);
         (is_key_pressed(KeyCode::P) && !ctrl)
             || is_key_pressed(KeyCode::Enter)
@@ -55,43 +64,58 @@ pub fn key_pressed() -> bool {
 }
 
 /// Cover the board so a pause cannot be used to study the deal.
-pub fn draw(mouse: Vec2) {
-    crate::viewport::scrim(Color::new(0.03, 0.06, 0.04, 1.));
-    let plate_rect = Rect::new(350., 250., 300., 200.);
-    plate(plate_rect, 7., rgb(palette().surface));
-    centered("Paused", 500., 312., 34., rgb(palette().ink));
-    plate(
-        BUTTON,
-        5.,
-        rgb(if BUTTON.contains(mouse) {
-            palette().selected
-        } else {
-            palette().button
-        }),
-    );
-    centered(
-        "Resume (P)",
-        BUTTON.center().x,
-        BUTTON.center().y + 8.,
-        23.,
-        if BUTTON.contains(mouse) {
-            rgb(palette().ink)
-        } else {
-            WHITE
-        },
-    );
-    centered(
-        "Time and Auto are stopped",
-        500.,
-        428.,
-        16.,
-        rgb(palette().muted),
-    );
+pub fn draw() {
+    let frame = frame();
+    let mouse = frame.cursor();
+    frame.paint(|| {
+        frame.scrim(Color::new(0.03, 0.06, 0.04, 1.));
+        let plate_rect = Rect::new(ORIGIN.x, ORIGIN.y, SIZE.x, SIZE.y);
+        let cx = ORIGIN.x + SIZE.x / 2.;
+        plate(plate_rect, 7., rgb(palette().surface));
+        centered("Paused", cx, ORIGIN.y + 62., 34., rgb(palette().ink));
+        plate(
+            BUTTON,
+            5.,
+            rgb(if BUTTON.contains(mouse) {
+                palette().selected
+            } else {
+                palette().button
+            }),
+        );
+        centered(
+            "Resume (P)",
+            BUTTON.center().x,
+            BUTTON.center().y + 8.,
+            23.,
+            if BUTTON.contains(mouse) {
+                rgb(palette().ink)
+            } else {
+                WHITE
+            },
+        );
+        centered(
+            "Time and Auto are stopped",
+            cx,
+            ORIGIN.y + 178.,
+            16.,
+            rgb(palette().muted),
+        );
+    });
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dialog_and_button_fit_every_window_shape() {
+        let panel = Rect::new(ORIGIN.x, ORIGIN.y, SIZE.x, SIZE.y);
+        crate::viewport::assert_modal_fits(
+            |client| crate::viewport::ModalFrame::at(client, SIZE, SIZE.y, ORIGIN),
+            &[panel, BUTTON],
+        );
+        assert!(panel.contains(BUTTON.point()) && panel.contains(BUTTON.point() + BUTTON.size()));
+    }
 
     #[test]
     fn manual_pause_survives_focus_changes_and_only_resumes_explicitly() {

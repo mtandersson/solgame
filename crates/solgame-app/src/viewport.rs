@@ -121,6 +121,12 @@ pub struct ModalFrame {
 
 impl ModalFrame {
     pub fn new(client: Vec2, preferred: Vec2, min_height: f32) -> Self {
+        Self::at(client, preferred, min_height, Vec2::ZERO)
+    }
+
+    /// Like `new`, but the modal's own layout keeps its top-left at `origin`
+    /// (for panels written in nominal board coordinates).
+    pub fn at(client: Vec2, preferred: Vec2, min_height: f32, origin: Vec2) -> Self {
         let client = client.max(Vec2::ONE);
         let margin = (client.min_element() / 30.).min(24.);
         let available = client - Vec2::splat(2. * margin);
@@ -129,20 +135,39 @@ impl ModalFrame {
             .min(1.);
         let full = client / scale;
         let size = vec2(preferred.x, (available.y / scale).min(preferred.y));
-        let origin = (size - full) / 2.;
+        let corner = (size - full) / 2.;
         Self {
             scale,
-            bounds: Rect::new(origin.x, origin.y, full.x, full.y),
+            bounds: Rect::new(corner.x + origin.x, corner.y + origin.y, full.x, full.y),
             size,
         }
+    }
+
+    /// The frame for the current window, with the pointer taken from it too.
+    pub fn for_window(preferred: Vec2, min_height: f32, origin: Vec2) -> Self {
+        Self::at(
+            vec2(screen_width(), screen_height()),
+            preferred,
+            min_height,
+            origin,
+        )
     }
 
     pub fn pointer(self, cursor: Vec2) -> Vec2 {
         self.bounds.point() + cursor / self.scale
     }
 
+    /// Where the pointer is now, in this modal's own coordinates.
+    pub fn cursor(self) -> Vec2 {
+        self.pointer(Vec2::from(mouse_position()))
+    }
+
     pub fn bounds(self) -> Rect {
         self.bounds
+    }
+
+    pub fn scale(self) -> f32 {
+        self.scale
     }
 
     pub fn camera(self) -> Camera2D {
@@ -150,6 +175,57 @@ impl ModalFrame {
             target: self.bounds.center(),
             zoom: 2. / self.bounds.size(),
             ..Default::default()
+        }
+    }
+
+    /// Run `draw` in this modal's coordinates, then restore the camera.
+    pub fn paint(self, draw: impl FnOnce()) {
+        push_camera_state();
+        set_camera(&self.camera());
+        draw();
+        pop_camera_state();
+    }
+
+    /// Dim the whole client, whatever shape the window has.
+    pub fn scrim(self, color: Color) {
+        let b = self.bounds;
+        draw_rectangle(b.x, b.y, b.w, b.h, color);
+    }
+}
+
+/// Shared regression check for every modal built on `ModalFrame`: at these
+/// client sizes (100/150/200% DPI equivalents, extremes and a compact window)
+/// the frame's `rect` stays inside the window with its margin, at scale <= 1.
+#[cfg(test)]
+pub fn assert_modal_fits(make: impl Fn(Vec2) -> ModalFrame, rects: &[Rect]) {
+    use macroquad::camera::Camera;
+    for client in [
+        vec2(1000., 685.),
+        vec2(667., 457.),
+        vec2(500., 343.),
+        vec2(2048., 1430.),
+        vec2(3440., 1440.),
+        vec2(1720., 720.),
+        vec2(720., 1100.),
+        vec2(640., 360.),
+    ] {
+        let frame = make(client);
+        assert!(frame.scale() <= 1.0 && frame.scale() > 0.);
+        let margin = (client.min_element() / 30.).min(24.);
+        let screen = |p: Vec2| {
+            let clip = frame.camera().matrix().transform_point3(p.extend(0.));
+            vec2((clip.x + 1.) * client.x / 2., (1. - clip.y) * client.y / 2.)
+        };
+        for rect in rects {
+            let tl = screen(rect.point());
+            let br = screen(rect.point() + rect.size());
+            assert!(
+                tl.min_element() >= margin - 0.01 && (client - br).min_element() >= margin - 0.01,
+                "{rect:?} leaves the {client:?} window: {tl:?} {br:?}"
+            );
+            // The pointer maps back to the same local point.
+            let back = frame.pointer(tl);
+            assert!((back - rect.point()).abs().max_element() < 0.01, "{back:?}");
         }
     }
 }

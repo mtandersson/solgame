@@ -19,9 +19,14 @@ const CELL_H: f32 = 19.;
 const LABEL_W: f32 = 84.;
 const PANEL_W: f32 = LABEL_W + 13. * CELL_W + 16.;
 const PANEL_H: f32 = 140.;
-const PANEL_X: f32 = 500. - PANEL_W / 2.;
-const BOTTOM: Rect = Rect::new(PANEL_X, 500., PANEL_W, PANEL_H);
-const TOP: Rect = Rect::new(PANEL_X, 90., PANEL_W, PANEL_H);
+/// Gap kept between the panel and the toolbar or message line, in screen pixels.
+const GAP: f32 = 8.;
+
+/// A capped frame for the panel (#578): it keeps its size in a large window,
+/// shrinks in a small one, and keeps its own pointer mapping.
+fn frame() -> crate::viewport::ModalFrame {
+    crate::viewport::ModalFrame::for_window(vec2(PANEL_W, PANEL_H), PANEL_H, Vec2::ZERO)
+}
 
 /// Rows top to bottom, in the order the engine lists suits.
 const SUITS: [Suit; 4] = [Suit::Spades, Suit::Hearts, Suit::Diamonds, Suit::Clubs];
@@ -84,12 +89,27 @@ fn card_at(rank: usize, suit: usize) -> Card {
     }
 }
 
-fn panel(top: bool) -> Rect {
-    if top {
-        TOP
+/// The panel, centred across the window and docked just below the toolbar or
+/// just above the message line. Both limits come from the board chrome, which
+/// scales with the window, so the panel never covers them (kept inside the
+/// window in very short ones, where the two docks may then overlap).
+fn panel(top: bool, frame: crate::viewport::ModalFrame, client_h: f32) -> Rect {
+    let b = frame.bounds();
+    let v = crate::viewport::visible();
+    let board_scale = client_h / v.h.max(1.);
+    let local = |board_y: f32| b.y + (board_y - v.y) * board_scale / frame.scale();
+    let gap = GAP / frame.scale();
+    let y = if top {
+        local(v.y + crate::chrome::HEADER) + gap
     } else {
-        BOTTOM
-    }
+        local(crate::chrome::message_top()) - PANEL_H - gap
+    };
+    Rect::new(
+        0.,
+        y.clamp(b.y, (b.bottom() - PANEL_H).max(b.y)),
+        PANEL_W,
+        PANEL_H,
+    )
 }
 
 fn cell(panel: Rect, rank: usize, suit: usize) -> Rect {
@@ -154,9 +174,11 @@ impl Overview {
 
     /// One frame of input while open; true when it should close. A click
     /// outside the panel closes it, so it can never trap the pointer.
-    pub fn input(&mut self, mouse: Vec2, clicked: bool) -> bool {
+    pub fn input(&mut self, clicked: bool) -> bool {
         use KeyCode::*;
-        let panel = panel(self.top);
+        let frame = frame();
+        let mouse = frame.cursor();
+        let panel = panel(self.top, frame, screen_height());
         if is_key_pressed(Escape) || Self::key_pressed() || (clicked && !panel.contains(mouse)) {
             return true;
         }
@@ -174,7 +196,8 @@ impl Overview {
             .min(3);
         // The pointer picks a cell only while it moves, so the arrows still work
         // when it rests over the panel.
-        if self.last_mouse.replace(mouse) != Some(mouse) {
+        let raw = Vec2::from(mouse_position());
+        if self.last_mouse.replace(raw) != Some(raw) {
             for rank in 0..13 {
                 for suit in 0..4 {
                     if cell(panel, rank, suit).contains(mouse) {
@@ -192,8 +215,13 @@ impl Overview {
     }
 
     pub fn draw(&self, game: &RuleGame) {
+        let frame = frame();
+        let panel = panel(self.top, frame, screen_height());
+        frame.paint(|| self.paint(game, panel));
+    }
+
+    fn paint(&self, game: &RuleGame, panel: Rect) {
         let census = census(game);
-        let panel = panel(self.top);
         plate(panel, 8., Color::new(0.97, 0.98, 0.99, 0.96));
         words(
             "Card overview",
@@ -351,17 +379,60 @@ mod tests {
     }
 
     #[test]
-    fn cells_fit_the_panel_and_stay_in_the_virtual_canvas() {
-        for top in [false, true] {
-            let panel = panel(top);
-            for rank in 0..13 {
-                for suit in 0..4 {
-                    let r = cell(panel, rank, suit);
-                    assert!(r.x >= panel.x && r.right() <= panel.right());
-                    assert!(r.y >= panel.y && r.bottom() <= panel.bottom());
+    fn panel_and_cells_stay_inside_every_window_shape_and_clear_of_the_chrome() {
+        for client in [
+            vec2(1000., 685.),
+            vec2(667., 457.),
+            vec2(500., 343.),
+            vec2(2048., 1430.),
+            vec2(3440., 1440.),
+            vec2(720., 1100.),
+            vec2(640., 360.),
+        ] {
+            let frame = crate::viewport::ModalFrame::at(
+                client,
+                vec2(PANEL_W, PANEL_H),
+                PANEL_H,
+                Vec2::ZERO,
+            );
+            let b = frame.bounds();
+            let margin = (client.min_element() / 30.).min(24.) / frame.scale();
+            // Screen y of a local y, to compare with the scaled chrome.
+            let screen_y = |y: f32| (y - b.y) * frame.scale();
+            let board_scale = client.y / crate::viewport::visible().h;
+            for top in [false, true] {
+                let panel = panel(top, frame, client.y);
+                assert!(
+                    panel.x >= b.x + margin - 0.01 && panel.right() <= b.right() - margin + 0.01
+                );
+                assert!(
+                    panel.y >= b.y && panel.bottom() <= b.bottom(),
+                    "{client:?} {top}"
+                );
+                if client.y >= 500. {
+                    let header = crate::chrome::HEADER * board_scale;
+                    let message = crate::chrome::message_top() * board_scale;
+                    assert!(
+                        screen_y(panel.y) >= header - 0.01,
+                        "{client:?} {top}: toolbar"
+                    );
+                    assert!(
+                        screen_y(panel.bottom()) <= message + 0.01,
+                        "{client:?} {top}: message"
+                    );
+                }
+                for rank in 0..13 {
+                    for suit in 0..4 {
+                        let r = cell(panel, rank, suit);
+                        assert!(r.x >= panel.x && r.right() <= panel.right());
+                        assert!(r.y >= panel.y && r.bottom() <= panel.bottom());
+                    }
                 }
             }
-            assert!(panel.x >= 0. && panel.right() <= 1000. && panel.bottom() <= 660.);
+            if client.y >= 500. {
+                // The docks never overlap, so Tab always moves the panel.
+                assert!(panel(true, frame, client.y).bottom() <= panel(false, frame, client.y).y);
+            }
         }
     }
 }

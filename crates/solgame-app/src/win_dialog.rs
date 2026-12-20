@@ -32,6 +32,12 @@ thread_local! {
 }
 
 const PANEL: Rect = Rect::new(280., 210., 440., 268.);
+
+/// Floats at its nominal board position and shrinks to fit a small window,
+/// with its own pointer mapping (#578).
+fn frame() -> crate::viewport::ModalFrame {
+    crate::viewport::ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
+}
 const BUTTONS: [(Choice, &str); 4] = [
     (Choice::New, "New game"),
     (Choice::Replay, "Replay"),
@@ -114,8 +120,9 @@ pub fn take_choice() -> Option<Choice> {
     PENDING.with(|p| p.borrow_mut().take())
 }
 
-pub fn input(mouse: Vec2, pressed: bool) {
+pub fn input(pressed: bool) {
     use KeyCode::*;
+    let mouse = frame().cursor();
     STATE.with(|cell| {
         let mut slot = cell.borrow_mut();
         let Some(state) = slot.as_mut() else { return };
@@ -148,10 +155,16 @@ pub fn input(mouse: Vec2, pressed: bool) {
     });
 }
 
-pub fn draw(mouse: Vec2) {
+pub fn draw() {
     if !is_open() {
         return;
     }
+    let frame = frame();
+    let mouse = frame.cursor();
+    frame.paint(|| paint(mouse));
+}
+
+fn paint(mouse: Vec2) {
     STATE.with(|s| {
         let s = s.borrow();
         let Some(state) = s.as_ref() else { return };
@@ -277,6 +290,18 @@ mod tests {
             elapsed_ms: ms,
             moves,
             ..attempt.won(moves)
+        }
+    }
+
+    #[test]
+    fn panel_and_buttons_fit_every_window_shape() {
+        let buttons: Vec<Rect> = (0..BUTTONS.len()).map(button).collect();
+        crate::viewport::assert_modal_fits(
+            |client| crate::viewport::ModalFrame::at(client, PANEL.size(), PANEL.h, PANEL.point()),
+            &[&[PANEL][..], &buttons[..]].concat(),
+        );
+        for b in buttons {
+            assert!(PANEL.contains(b.point()) && PANEL.contains(b.point() + b.size()));
         }
     }
 

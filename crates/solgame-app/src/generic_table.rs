@@ -483,7 +483,7 @@ impl GenericTable {
         self.autoplay = false;
     }
 
-    /// An explicit pause: only toggling Auto or a new deal starts it again.
+    /// An explicit pause: switching Auto off and on again, or a new deal, starts it again.
     fn pause_autoplay(&mut self) {
         self.autoplay = false;
         self.interrupted = false;
@@ -647,6 +647,7 @@ impl GenericTable {
 
     pub fn undo(&mut self) {
         self.serial += 1;
+        self.stalled_at = None;
         self.stop_finish();
         self.pause_autoplay();
         self.selected = None;
@@ -659,6 +660,7 @@ impl GenericTable {
     }
     pub fn redo(&mut self) {
         self.serial += 1;
+        self.stalled_at = None;
         self.stop_finish();
         self.pause_autoplay();
         self.selected = None;

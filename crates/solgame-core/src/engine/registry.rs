@@ -57,7 +57,7 @@ use super::{
         SPIDER_4SUIT,
     },
     streets_and_alleys::{fortress, streets_and_alleys, FORTRESS, STREETS_AND_ALLEYS},
-    thirteens::{thirteens, THIRTEENS},
+    thirteens::{simple_pairs, thirteens, SIMPLE_PAIRS, THIRTEENS},
     tripeaks::{tripeaks, TRIPEAKS_NON_WRAPPING},
     trusty_twelve::{trusty_twelve, TRUSTY_TWELVE},
     GameId, GameSpec, Redeals, RuleGame, ScoreScheme, SpecError,
@@ -147,7 +147,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 95] = [
+const DEFINITIONS: [Definition; 96] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2484,6 +2484,30 @@ const DEFINITIONS: [Definition; 95] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: SIMPLE_PAIRS,
+        factory: simple_pairs,
+        metadata: Metadata {
+            name: "Simple Pairs",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Find two cards of the same rank anywhere in the nine-card grid.",
+                layout: "Nine cards start face up, one in each slot. The other 43 form the replacement stock.",
+                stock: "The stock fills the empty slots immediately after each pair. It cannot be drawn from manually.",
+                tip: "Suits and distance do not matter. Look at all nine cards before giving up.",
+                objective: "Discard all 52 cards in pairs.",
+                moves: &[
+                    "Select any two exposed cards with the same rank to discard them.",
+                    "Every card needs a partner, including a King.",
+                    "Vacated slots stay empty once their replacements run out.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["jamestown", "same rank", "pair matching", "automatic refill"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2662,6 +2686,7 @@ mod tests {
                 "giza",
                 "gaps",
                 "fortress",
+                "simple-pairs",
             ]
         );
         for entry in entries() {
@@ -2786,6 +2811,7 @@ mod tests {
             giza(),
             gaps(),
             fortress(),
+            simple_pairs(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

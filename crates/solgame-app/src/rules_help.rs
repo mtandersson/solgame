@@ -66,6 +66,14 @@ fn document(rule: RuleText, width: f32, measure: impl Fn(&str) -> f32) -> Vec<Li
 }
 
 fn wrap(text: &str, width: f32, measure: impl Fn(&str) -> f32) -> Vec<String> {
+    wrap_rows(text, |_| width, measure)
+}
+
+fn wrap_rows(
+    text: &str,
+    width: impl Fn(usize) -> f32,
+    measure: impl Fn(&str) -> f32,
+) -> Vec<String> {
     let mut output = Vec::new();
     let mut line = String::new();
     for word in text.split_whitespace() {
@@ -74,7 +82,7 @@ fn wrap(text: &str, width: f32, measure: impl Fn(&str) -> f32) -> Vec<String> {
         } else {
             format!("{line} {word}")
         };
-        if !line.is_empty() && measure(&candidate) > width {
+        if !line.is_empty() && measure(&candidate) > width(output.len()) {
             output.push(std::mem::take(&mut line));
             line.push_str(word);
         } else {
@@ -132,23 +140,26 @@ fn layout(
     if !side {
         rows.resize_with(first + map_rows, || Row::Space);
     }
+    let end = first + map_rows;
+    let available = |row| {
+        if side && row < end {
+            width - 412.
+        } else {
+            width - 12.
+        }
+    };
     rows.push(Row::Title("Layout"));
+    let start = rows.len();
     rows.extend(
-        wrap(
-            rule.layout,
-            if side { width - 412. } else { width - 12. },
-            &measure,
-        )
-        .into_iter()
-        .map(Row::Text),
+        wrap_rows(rule.layout, |line| available(start + line), &measure)
+            .into_iter()
+            .map(Row::Text),
     );
-    while rows.len() < first + map_rows {
-        rows.push(Row::Space);
-    }
     rows.push(Row::Title("Moves"));
     for text in rule.moves {
+        let start = rows.len();
         rows.extend(
-            wrap(text, width - 34., &measure)
+            wrap_rows(text, |line| available(start + line) - 22., &measure)
                 .into_iter()
                 .enumerate()
                 .map(|(i, text)| Row::Bullet(text, i == 0)),
@@ -156,7 +167,16 @@ fn layout(
     }
     for (title, text) in [("Stock", rule.stock), ("Tip", rule.tip)] {
         rows.push(Row::Title(title));
-        rows.extend(wrap(text, width - 12., &measure).into_iter().map(Row::Text));
+        let start = rows.len();
+        rows.extend(
+            wrap_rows(text, |line| available(start + line), &measure)
+                .into_iter()
+                .map(Row::Text),
+        );
+    }
+    // Keep the entire diagram scrollable even for unusually brief rules.
+    if rows.len() < end {
+        rows.resize_with(end, || Row::Space);
     }
     Layout { rows, diagram }
 }
@@ -401,11 +421,128 @@ mod tests {
                         } else {
                             rect.w - 24.
                         };
-                        assert!(text.chars().count() as f32 * 10. <= w, "{v:?} {text}");
+                        assert!(
+                            text.chars().count() as f32 * 10.
+                                + if matches!(row, Row::Bullet(..)) {
+                                    22.
+                                } else {
+                                    0.
+                                }
+                                <= w,
+                            "{v:?} {text}"
+                        );
                     }
                 }
             }
         }
+    }
+
+    #[test]
+    fn evening_star_moves_begin_next_to_the_real_diagram_without_blank_rows() {
+        let variant = crate::variant::VARIANTS
+            .iter()
+            .copied()
+            .find(|v| v.title() == "Evening Star")
+            .unwrap();
+        let map = crate::help_map::Map::opening(variant).unwrap();
+        let rect = crate::HELP_BODY;
+        let measure = |s: &str| s.chars().count() as f32 * 9.;
+        let rule = variant.metadata().rules;
+        for wide in [false, true] {
+            let doc = layout(rule, rect, wide, map.rows(), measure);
+            let area = doc.diagram.unwrap();
+            let title = |label| {
+                doc.rows
+                    .iter()
+                    .position(|row| matches!(row, Row::Title(name) if *name == label))
+                    .unwrap()
+            };
+            let layout_at = title("Layout");
+            let moves_at = title("Moves");
+            let stock_at = title("Stock");
+            assert!(doc.rows[layout_at + 1..moves_at]
+                .iter()
+                .all(|row| matches!(row, Row::Text(_))));
+            assert_eq!(
+                moves_at - layout_at - 1,
+                wrap(
+                    rule.layout,
+                    if wide {
+                        rect.w - 24. - 412.
+                    } else {
+                        rect.w - 36.
+                    },
+                    measure
+                )
+                .len()
+            );
+            assert!(
+                matches!(&doc.rows[moves_at + 1], Row::Bullet(text, true) if text == rule.moves[0])
+            );
+            if wide {
+                assert!(((moves_at + 1) as f32 * ROW) < area.bottom());
+                assert!((stock_at as f32 * ROW) >= area.bottom());
+            } else {
+                assert!(area.bottom() <= layout_at as f32 * ROW);
+            }
+            // Scroll across Layout → Moves → Stock; line indices remain continuous.
+            let mut scroll = RulesScroll {
+                start: layout_at,
+                ..RulesScroll::default()
+            };
+            for expected in layout_at + 1..=stock_at {
+                scroll.shift(ScrollBy::Lines(1), doc.rows.len(), 3);
+                assert_eq!(scroll.start, expected);
+            }
+            scroll.shift(ScrollBy::End, doc.rows.len(), 3);
+            assert!(matches!(doc.rows.last(), Some(Row::Text(_))));
+            assert_eq!(scroll.start + 3, doc.rows.len());
+        }
+    }
+
+    #[test]
+    fn one_bullet_uses_more_width_after_its_first_line_clears_the_diagram() {
+        let rule = RuleText {
+            summary: "",
+            objective: "Win.",
+            layout: "Layout.",
+            moves: &["one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty"],
+            stock: "Stock.",
+            tip: "Tip.",
+        };
+        let rect = crate::HELP_BODY;
+        let doc = layout(rule, rect, true, 5, |s| s.chars().count() as f32 * 10.);
+        let first = doc
+            .rows
+            .iter()
+            .position(|row| matches!(row, Row::Bullet(_, true)))
+            .unwrap();
+        let area = doc.diagram.unwrap();
+        assert!((first as f32) * ROW < area.bottom());
+        let next = doc
+            .rows
+            .iter()
+            .enumerate()
+            .skip(first + 1)
+            .find(|(i, _)| (*i as f32) * ROW >= area.bottom())
+            .unwrap()
+            .1;
+        assert!(
+            matches!(next, Row::Bullet(text, false) if text.chars().count() as f32 * 10. > area.x - rect.x)
+        );
+        let words = doc
+            .rows
+            .iter()
+            .filter_map(|row| {
+                if let Row::Bullet(text, _) = row {
+                    Some(text.as_str())
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert_eq!(words, rule.moves[0]);
     }
 
     #[test]

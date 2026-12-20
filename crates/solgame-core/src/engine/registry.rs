@@ -13,6 +13,7 @@ use super::{
     clock::{clock, CLOCK},
     corner_suite::{corner_suite, CORNER_SUITE},
     double_klondike::{double_klondike, DOUBLE_KLONDIKE},
+    fan::{fan, FAN},
     flower_garden::{flower_garden, FLOWER_GARDEN},
     forty_thieves::{
         amber_lock, archipelago, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
@@ -136,7 +137,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 81] = [
+const DEFINITIONS: [Definition; 82] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2136,6 +2137,30 @@ const DEFINITIONS: [Definition; 81] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: FAN,
+        factory: fan,
+        metadata: Metadata {
+            name: "Fan",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build four foundations from eighteen open fans, without redeals.",
+                layout: "Seventeen fans start with three cards and the last starts with one.",
+                stock: "There is no stock and the fans are never redealt.",
+                tip: "A freed fan can hold a King and expose the card beneath it in its old fan.",
+                objective: "Move all 52 cards onto four suited Ace-to-King foundations.",
+                moves: &[
+                    "Only the top card of a fan can move.",
+                    "Inside a fan, build down by one rank in the same suit. Only a King can fill a vacancy.",
+                    "Build each foundation up in suit from Ace. Its cards stay there.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["fans", "open tableau", "same suit", "no redeal"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2300,6 +2325,7 @@ mod tests {
                 "robert",
                 "flower-garden",
                 "aces-up",
+                "fan",
             ]
         );
         for entry in entries() {
@@ -2410,6 +2436,7 @@ mod tests {
             robert(),
             flower_garden(),
             aces_up(),
+            fan(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

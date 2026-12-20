@@ -25,13 +25,15 @@ struct Free {
     step: (f32, f32),
     /// Fan every pile, not only `FanDown` zones (Clock shows its turned cards).
     fan_all: bool,
+    /// Maximum height of a fan in a row facing another row.
+    fan_height: Option<f32>,
 }
 
 const CARD: (f32, f32) = (86., 108.);
 
 fn free_layout(game: &RuleGame) -> Option<Free> {
     use solgame_core::engine::{
-        accordion::ACCORDION, black_hole::BLACK_HOLE, canfield::CANFIELD, clock::CLOCK,
+        accordion::ACCORDION, black_hole::BLACK_HOLE, canfield::CANFIELD, clock::CLOCK, fan::FAN,
         flower_garden::FLOWER_GARDEN, tripeaks::TRIPEAKS_NON_WRAPPING,
     };
     let spec = game.spec();
@@ -60,6 +62,17 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
                 }
             }),
             (0., 24.),
+        ),
+        FAN => (
+            place(&|_, role, (column, row)| {
+                let x = f32::from(column);
+                if role == ZoneRole::Foundation {
+                    (307. + x * 100., 96.)
+                } else {
+                    (57. + x * 100., 222. + f32::from(row) * 204.)
+                }
+            }),
+            (0., 22.),
         ),
         FLOWER_GARDEN => (
             place(&|_, role, (column, row)| {
@@ -98,6 +111,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
         order,
         step,
         fan_all,
+        fan_height: (spec.id.as_str() == FAN).then_some(190.),
     })
 }
 
@@ -281,9 +295,12 @@ impl GenericBoard {
             } else {
                 vec![0.; cards.len()]
             };
-            // Squeeze a long fan so its top card stays above the board bottom.
+            // Squeeze a long fan before the next row or the board bottom.
             let spread: f32 = steps.iter().rev().skip(1).sum();
-            let room = crate::board::TABLEAU_BOTTOM - base.y - base.h;
+            let mut room = crate::board::TABLEAU_BOTTOM - base.y - base.h;
+            if let Some(height) = free.fan_height {
+                room = room.min(height - base.h);
+            }
             let scale = if spread > room && spread > 0. {
                 room.max(0.) / spread
             } else {

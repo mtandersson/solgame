@@ -20,14 +20,14 @@ use super::{
     flower_garden::{flower_garden, wildflower, FLOWER_GARDEN, WILDFLOWER},
     forty_thieves::{
         amber_lock, archipelago, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
-        echo_chamber, emperor, evening_star, forty_and_eight, forty_thieves, garden_maze,
+        deuces, echo_chamber, emperor, evening_star, forty_and_eight, forty_thieves, garden_maze,
         glass_arcade, harbor_lights, hidden_brook, high_meadow, kingfisher, kings_ferry,
         lantern_walk, mirror_hall, moon_ladder, north_wind, painted_steps, pocket_parade, rainfall,
         rank_and_file, redwood_trail, river_junction, royal_fountain, silk_road, silver_spire,
         slate_quarry, snow_bridge, spiral_court, spring_well, stone_orchard, sun_vault,
         sunrise_ridge, switchback, three_keys, tidal_ring, turning_mill, twin_falls, westcliff,
         AMBER_LOCK, ARCHIPELAGO, AUTUMN_LOOP, COPPER_GATE, CROSSCURRENT, CROWN_RELAY, DAWN_CHORUS,
-        ECHO_CHAMBER, EMPEROR, EVENING_STAR, FORTY_AND_EIGHT, FORTY_THIEVES, GARDEN_MAZE,
+        DEUCES, ECHO_CHAMBER, EMPEROR, EVENING_STAR, FORTY_AND_EIGHT, FORTY_THIEVES, GARDEN_MAZE,
         GLASS_ARCADE, HARBOR_LIGHTS, HIDDEN_BROOK, HIGH_MEADOW, KINGFISHER, KINGS_FERRY,
         LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS, POCKET_PARADE, RAINFALL,
         RANK_AND_FILE, REDWOOD_TRAIL, RIVER_JUNCTION, ROYAL_FOUNTAIN, SILK_ROAD, SILVER_SPIRE,
@@ -148,7 +148,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 98] = [
+const DEFINITIONS: [Definition; 99] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2557,6 +2557,30 @@ const DEFINITIONS: [Definition; 98] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: DEUCES,
+        factory: deuces,
+        metadata: Metadata {
+            name: "Deuces",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build eight suited foundations from Two through King, then Ace.",
+                layout: "Two decks. Each suit has two home piles, each seeded with a Two. Ten tableau columns start with one card each.",
+                stock: "Draw one card at a time to the waste. Its top card is playable and there is no redeal.",
+                tip: "There are two home piles for each suit. Both are available when they show the same next rank.",
+                objective: "Move all 104 cards to the eight foundations, ending each with an Ace.",
+                moves: &[
+                    "Move one top card at a time. On the tableau, build down one rank in the same suit.",
+                    "Any exposed single card can fill an empty column.",
+                    "On each foundation, build up in suit from Two through King, and place the Ace last.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["le deux", "two decks", "twos home", "draw one", "no redeal"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2738,6 +2762,7 @@ mod tests {
                 "simple-pairs",
                 "trefoil",
                 "sir-tommy",
+                "deuces",
             ]
         );
         for entry in entries() {
@@ -2865,6 +2890,7 @@ mod tests {
             simple_pairs(),
             trefoil(),
             sir_tommy(),
+            deuces(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

@@ -204,7 +204,9 @@ mod tests {
             assert!(common.iter().any(|(key, _)| *key == "F11 / F12"));
             assert!(common.contains(&SHORTCUTS_HELP));
             assert!(common.iter().any(|(key, _)| *key == "F5"));
-            assert!(common.len() + variant.specific().len() <= 17);
+            // Eighteen rows at the renderer's 22 px spacing end at y515,
+            // safely above the Help body bottom at y582.
+            assert!(common.len() + variant.specific().len() <= 18);
             assert!(common.iter().any(|(key, _)| *key == "H"));
             assert_eq!(
                 variant.specific().contains(&FOUNDATION_SHORTCUT),

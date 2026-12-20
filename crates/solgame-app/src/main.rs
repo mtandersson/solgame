@@ -4183,7 +4183,8 @@ fn wildflower_compound_drag_and_enter_keep_the_shared_replay_exact() -> std::io:
 #[test]
 fn mixed_native_spider_drags_and_enter_replay_through_compact_checkpoints() -> std::io::Result<()> {
     use solgame_app::{
-        resume::{Action as SavedAction, Resumed, Store},
+        resume::{Action as SavedAction, Resumed, Saved, Store},
+        save_bridge,
         spider_game::SpiderProfile,
     };
     use solgame_core::spider::Action as Move;
@@ -4311,6 +4312,17 @@ fn mixed_native_spider_drags_and_enter_replay_through_compact_checkpoints() -> s
                 Some(&SavedAction::SpiderCompound { from, index, to })
             );
             assert_eq!(&saved.actions[..prefix.len()], previous.actions.as_slice());
+            store.save(&saved)?;
+            let Some(Saved::Generic(generic)) = store.load_any()? else {
+                panic!("legacy Spider checkpoint converts to generic save");
+            };
+            assert!(matches!(
+                generic.actions.last(),
+                Some(solgame_core::engine::Action::CompoundMove { count: 2, .. })
+            ));
+            assert_eq!(generic.replay().unwrap(), *active.game.rules());
+            assert_eq!(save_bridge::save_to_checkpoint(&generic)?, saved);
+            // The writer must also accept a compound checkpoint already in its slot.
             store.save(&saved)?;
             let (restored, Resumed::Spider(game)) = store.load()?.unwrap() else {
                 panic!("Spider restore");

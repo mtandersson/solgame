@@ -3877,7 +3877,7 @@ async fn main() {
                 && !cascade.active()
                 && stuck.is_none()
                 && face_picker.is_none();
-            if manual_pause.request(allowed) || pause_menu {
+            if manual_pause.request(allowed) {
                 down = None;
                 free_down = None;
                 spider_down = None;
@@ -3885,6 +3885,13 @@ async fn main() {
                 held::take();
                 hints.clear();
                 draw_board!();
+                present().await;
+                continue;
+            }
+            if pause_menu {
+                // Refused: say so and leave any drag or hint alone.
+                draw_board!();
+                chrome::message("Can't pause right now.");
                 present().await;
                 continue;
             }

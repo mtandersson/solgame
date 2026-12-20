@@ -392,6 +392,17 @@ impl BoardLayout {
         ..Self::SPIDER
     };
 
+    pub const SPIDERETTE_RUNS: Self = Self {
+        top_zones: &[
+            Zone::Stock,
+            Zone::FoundationPile(0),
+            Zone::FoundationPile(1),
+            Zone::FoundationPile(2),
+            Zone::FoundationPile(3),
+        ],
+        ..Self::SPIDERETTE
+    };
+
     pub const KLONDIKE: Self = Self {
         card_width: 117.,
         card_height: 145.,

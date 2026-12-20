@@ -256,6 +256,7 @@ impl GenericBoard {
             BoardProfile::Columns(Strip::NineCompact) => BoardLayout::DOUBLE_KLONDIKE,
             BoardProfile::Columns(Strip::SevenSuited) => BoardLayout::KLONDIKE,
             BoardProfile::Columns(Strip::SixSuited) => BoardLayout::SIX_SUITED,
+            BoardProfile::Columns(Strip::SevenRuns) => BoardLayout::SPIDERETTE_RUNS,
             _ if game.spec().first_of(ZoneRole::Cell).is_some() => BoardLayout::STOCK_WITH_CELLS,
             _ => BoardLayout::FORTY_THIEVES,
         }
@@ -620,6 +621,32 @@ mod tests {
                 "{key}"
             );
             for i in 0..game.spec().zones.len() {
+                let zone = ZoneId(i as u16);
+                let slot = board.slot(zone).expect("every pile has a slot");
+                assert!(slot.x >= 0. && slot.right() <= 1000., "{key} slot {i}");
+                let rects = board.card_rects(&game, zone);
+                let point = rects.last().copied().unwrap_or(slot).center();
+                assert_eq!(
+                    board.hit(&game, point).unwrap().zone,
+                    zone,
+                    "{key} slot {i}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn new_spider_games_place_visible_tableau_stock_and_homes() {
+        for key in [
+            "black-widow",
+            "tarantula",
+            "relaxed-spider",
+            "will-o-the-wisp",
+            "grounds-for-a-divorce",
+        ] {
+            let game = generic(key, 17);
+            let board = GenericBoard::for_game(&game);
+            for (i, _) in game.spec().zones.iter().enumerate() {
                 let zone = ZoneId(i as u16);
                 let slot = board.slot(zone).expect("every pile has a slot");
                 assert!(slot.x >= 0. && slot.right() <= 1000., "{key} slot {i}");

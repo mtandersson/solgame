@@ -288,6 +288,8 @@ pub enum DealStep {
 pub enum DealRowWidth {
     Full,
     AllowFinalPartial,
+    /// Deal to occupied target zones, or only the first target if all are empty.
+    OccupiedOnly,
     /// Send a final short row to distinct empty zones instead of the usual piles.
     DivertFinalPartial {
         to: ZoneRole,
@@ -589,6 +591,9 @@ impl GameSpec {
             }
             if row.to == ZoneRole::Stock || self.first_of(row.to).is_none() {
                 return err("a deal-row rule needs a distinct nonempty target role");
+            }
+            if row.width == DealRowWidth::OccupiedOnly && row.require_no_empty {
+                return err("an occupied-only row cannot also forbid gaps");
             }
             if let DealRowWidth::DivertFinalPartial { to } = row.width {
                 let final_count = self.zones_of(to).len();

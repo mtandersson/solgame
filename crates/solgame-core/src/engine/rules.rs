@@ -477,6 +477,13 @@ impl RuleGame {
             return Err(IllegalMove::Empty);
         }
         let mut targets = self.spec.zones_of(rule.to);
+        if rule.width == DealRowWidth::OccupiedOnly {
+            let first = targets.first().copied();
+            targets.retain(|&zone| !self.zone(zone).is_empty());
+            if targets.is_empty() {
+                targets.extend(first);
+            }
+        }
         if let DealRowWidth::DivertFinalPartial { to } = rule.width {
             if remaining < targets.len() {
                 let alternate = self.spec.zones_of(to);
@@ -1680,6 +1687,183 @@ mod tests {
 
     use super::*;
     use crate::engine::spider::{spider_with_profile, SpiderProfile};
+
+    type SpiderFixtureRow<'a> = (usize, &'a [(Rank, Suit)]);
+
+    // Start from real seeded instances; expose only cards named by the fixture.
+    fn arrange_spider(spec: Arc<GameSpec>, rows: &[SpiderFixtureRow<'_>]) -> RuleGame {
+        let mut game = RuleGame::new(spec, 17).unwrap();
+        let columns = game.spec.zones_of(ZoneRole::Tableau);
+        let mut deck: Vec<_> = game
+            .state
+            .zones
+            .iter_mut()
+            .flat_map(|pile| pile.drain(..))
+            .collect();
+        for &(col, cards) in rows {
+            for &(rank, suit) in cards {
+                let at = deck
+                    .iter()
+                    .position(|state| state.card == (Card { rank, suit }))
+                    .unwrap();
+                let card = deck.swap_remove(at);
+                game.state.zones[columns[col].index()].push(CardState {
+                    face_up: true,
+                    ..card
+                });
+            }
+        }
+        let stock = game.spec.first_of(ZoneRole::Stock).unwrap();
+        for card in &mut deck {
+            card.face_up = false;
+        }
+        game.state.zones[stock.index()] = deck;
+        game
+    }
+
+    #[test]
+    fn spider_variants_distinguish_mixed_transfers_and_collection() {
+        use crate::engine::spider::{black_widow, relaxed_spider, tarantula};
+        use Rank::{Eight, Seven, Six};
+        use Suit::{Clubs, Diamonds, Hearts};
+        let rows: &[SpiderFixtureRow<'_>] = &[
+            (0, &[(Seven, Hearts), (Six, Diamonds)]),
+            (1, &[(Seven, Clubs), (Six, Diamonds)]),
+            (2, &[(Eight, Clubs)]),
+        ];
+        for (spec, same_colour, mixed_colour, can_deal_with_gaps) in [
+            (black_widow(), true, true, false),
+            (tarantula(), true, false, false),
+            (relaxed_spider(), false, false, true),
+        ] {
+            let game = arrange_spider(spec, rows);
+            let cols = game.spec.zones_of(ZoneRole::Tableau);
+            for (i, allowed) in [same_colour, mixed_colour].into_iter().enumerate() {
+                assert_eq!(
+                    game.can_apply(Action::Move {
+                        from: cols[i],
+                        count: 2,
+                        to: cols[2]
+                    }),
+                    allowed
+                );
+            }
+            assert_eq!(game.spec.collect.unwrap().link.suit, SuitRule::Same);
+            assert_eq!(game.can_apply(Action::DealRow), can_deal_with_gaps);
+        }
+    }
+
+    #[test]
+    fn relaxed_spider_does_not_transfer_mixed_runs_through_a_spare_column() {
+        use crate::engine::spider::relaxed_spider;
+        use Rank::{Eight, Nine, Queen, Seven, Six};
+        use Suit::{Clubs, Diamonds, Hearts, Spades};
+        let rows: &[SpiderFixtureRow<'_>] = &[
+            (0, &[(Seven, Hearts), (Six, Diamonds)]),
+            (1, &[(Queen, Spades)]),
+            (2, &[(Eight, Clubs)]),
+            (4, &[(Queen, Clubs)]),
+            (5, &[(Queen, Diamonds)]),
+            (6, &[(Queen, Hearts)]),
+            (7, &[(Nine, Clubs)]),
+            (8, &[(Nine, Hearts)]),
+            (9, &[(Nine, Spades)]),
+        ];
+        let classic = arrange_spider(spider_with_profile(SpiderProfile::FourSuit), rows);
+        let mut relaxed = arrange_spider(relaxed_spider(), rows);
+        let cols = relaxed.spec.zones_of(ZoneRole::Tableau);
+        assert!(relaxed.zone(cols[3]).is_empty());
+        assert_eq!(
+            cols.iter()
+                .filter(|&&col| relaxed.zone(col).is_empty())
+                .count(),
+            1
+        );
+        let compound = Action::CompoundMove {
+            from: cols[0],
+            count: 2,
+            to: cols[2],
+        };
+        assert!(classic.can_apply(compound), "the control may use the spare");
+        let before = relaxed.clone();
+        assert!(relaxed.apply(compound).is_err());
+        assert_eq!(relaxed, before);
+    }
+
+    #[test]
+    fn wrapped_collection_keeps_suits_and_undoes_as_one_move() {
+        use crate::engine::spider::grounds_for_a_divorce;
+        use Rank::*;
+        let suit = Suit::Spades;
+        let ranks = [
+            Queen, Jack, Ten, Nine, Eight, Seven, Six, Five, Four, Three, Two, Ace,
+        ];
+        let mut run: Vec<_> = ranks.into_iter().map(|rank| (rank, suit)).collect();
+        let king = [(King, suit)];
+        for mixed in [false, true] {
+            if mixed {
+                run[0].1 = Suit::Clubs;
+            }
+            let mut game = arrange_spider(grounds_for_a_divorce(), &[(0, &run), (1, &king)]);
+            let cols = game.spec.zones_of(ZoneRole::Tableau);
+            let home = game.spec.first_of(ZoneRole::Foundation).unwrap();
+            let before = game.clone();
+            let events = game
+                .apply(Action::Move {
+                    from: cols[1],
+                    count: 1,
+                    to: cols[0],
+                })
+                .unwrap();
+            assert_eq!(game.zone(home).len(), if mixed { 0 } else { 13 });
+            assert_eq!(
+                events
+                    .iter()
+                    .any(|e| matches!(e, Event::RunCompleted { .. })),
+                !mixed
+            );
+            let after = game.clone();
+            assert!(game.undo());
+            assert_eq!(game.view(), before.view());
+            assert!(game.redo());
+            assert_eq!(game.view(), after.view());
+        }
+    }
+
+    #[test]
+    fn occupied_stock_rows_skip_gaps_and_fall_back_to_the_leftmost_slot() {
+        use crate::engine::spider::{grounds_for_a_divorce, relaxed_spider};
+        let first = [(Rank::Five, Suit::Spades)];
+        let last = [(Rank::Nine, Suit::Hearts)];
+        for (spec, expected) in [(grounds_for_a_divorce(), 2), (relaxed_spider(), 10)] {
+            let mut game = arrange_spider(spec, &[(1, &first), (8, &last)]);
+            let cols = game.spec.zones_of(ZoneRole::Tableau);
+            let stock = game.spec.first_of(ZoneRole::Stock).unwrap();
+            let before = game.zone(stock).len();
+            game.apply(Action::DealRow).unwrap();
+            assert_eq!(game.zone(stock).len(), before - expected);
+            assert_eq!(game.zone(cols[1]).len(), 2);
+            assert_eq!(game.zone(cols[8]).len(), 2);
+            assert_eq!(game.zone(cols[0]).is_empty(), expected == 2);
+        }
+
+        let mut empty = arrange_spider(grounds_for_a_divorce(), &[]);
+        let cols = empty.spec.zones_of(ZoneRole::Tableau);
+        let stock = empty.spec.first_of(ZoneRole::Stock).unwrap();
+        empty.apply(Action::DealRow).unwrap();
+        assert_eq!(empty.zone(stock).len(), 103);
+        assert_eq!(empty.zone(cols[0]).len(), 1);
+        assert!(cols[1..].iter().all(|&col| empty.zone(col).is_empty()));
+
+        let mut partial = arrange_spider(grounds_for_a_divorce(), &[(1, &first), (8, &last)]);
+        let stock = partial.spec.first_of(ZoneRole::Stock).unwrap();
+        partial.state.zones[stock.index()].truncate(1);
+        let cols = partial.spec.zones_of(ZoneRole::Tableau);
+        partial.apply(Action::DealRow).unwrap();
+        assert!(partial.zone(stock).is_empty());
+        assert_eq!(partial.zone(cols[1]).len(), 2);
+        assert_eq!(partial.zone(cols[8]).len(), 1);
+    }
 
     #[test]
     fn forty_thieves_needs_both_identical_kings_to_finish_all_104_cards() {

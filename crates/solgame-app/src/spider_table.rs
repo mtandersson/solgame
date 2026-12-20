@@ -252,8 +252,18 @@ impl SpiderTable {
     }
 
     fn apply_at(&mut self, action: Action, target: Spot, now: Option<f64>) -> bool {
+        self.apply_saved(SavedAction::Spider(action), target, now)
+    }
+
+    fn apply_saved(&mut self, action: SavedAction, target: Spot, now: Option<f64>) -> bool {
         let old_runs = self.game.completed_runs();
-        let result = self.game.apply(action);
+        let result = match action {
+            SavedAction::Spider(action) => self.game.apply(action),
+            SavedAction::SpiderCompound { from, index, to } => {
+                self.game.apply_compound(from, index, to)
+            }
+            _ => unreachable!("Spider actions only"),
+        };
         if result.is_err() {
             solgame_app::feedback::rejected();
         }
@@ -261,7 +271,7 @@ impl SpiderTable {
         match result {
             Ok(()) => {
                 self.start_clear_animation(now);
-                self.timeline.applied(SavedAction::Spider(action));
+                self.timeline.applied(action);
                 self.selected = None;
                 self.focus = match target.0 {
                     Zone::Column(col) => Spot(target.0, self.top(col)),
@@ -269,7 +279,7 @@ impl SpiderTable {
                 };
                 self.message = if self.game.completed_runs() > old_runs {
                     "Run completed!"
-                } else if action == Action::DealRow {
+                } else if action == SavedAction::Spider(Action::DealRow) {
                     "Stock row dealt."
                 } else {
                     "Run moved."
@@ -318,14 +328,18 @@ impl SpiderTable {
     pub fn transfer(&mut self, source: Spot, target: Spot) {
         if let (Zone::Column(from), Zone::Column(to)) = (source.0, target.0) {
             self.auto.interrupt(&mut self.autoplay);
-            self.apply(
-                Action::Move {
-                    from,
-                    index: source.1,
-                    to,
-                },
-                target,
-            );
+            let index = source.1;
+            if self.game.can_lift_compound(from, index)
+                && self.game.can_compound_transfer(from, index, to)
+            {
+                self.apply_saved(
+                    SavedAction::SpiderCompound { from, index, to },
+                    target,
+                    None,
+                );
+            } else {
+                self.apply(Action::Move { from, index, to }, target);
+            }
         }
     }
     /// Apply the same controller action as usual and report only a legal

@@ -130,6 +130,11 @@ pub enum Action {
     Klondike(Move),
     FreeCell(freecell::Move),
     Spider(spider::Action),
+    SpiderCompound {
+        from: usize,
+        index: usize,
+        to: usize,
+    },
     Pyramid(pyramid::Action),
     Golf(golf::Action),
 }
@@ -392,6 +397,9 @@ impl Checkpoint {
                 (Resumed::Klondike(g), Action::Klondike(a)) => g.apply(*a).is_ok(),
                 (Resumed::FreeCell(g), Action::FreeCell(a)) => g.apply(*a).is_ok(),
                 (Resumed::Spider(g), Action::Spider(a)) => g.apply(*a).is_ok(),
+                (Resumed::Spider(g), Action::SpiderCompound { from, index, to }) => {
+                    g.apply_compound(*from, *index, *to).is_ok()
+                }
                 (Resumed::Pyramid(g), Action::Pyramid(a)) => g.apply(*a).is_ok(),
                 (Resumed::Golf(g), Action::Golf(a)) => g.apply(*a).is_ok(),
                 _ => false,
@@ -533,6 +541,12 @@ fn encode_action(action: Action) -> io::Result<[u8; 4]> {
             bounded(index, 104)?,
             bounded(to, 10)?,
         ],
+        Action::SpiderCompound { from, index, to } => [
+            2,
+            bounded(from, 10)?,
+            bounded(index, 104)?,
+            bounded(to, 10)?,
+        ],
     })
 }
 
@@ -611,6 +625,16 @@ fn decode_action(profile: Profile, record: [u8; 4]) -> io::Result<Action> {
             index: index.into(),
             to: dst.into(),
         }),
+        (Profile::SpiderTwo | Profile::SpiderFour | Profile::Spiderette, [2, from, index, to])
+            if from != to
+                && (profile != Profile::Spiderette || (from < 7 && to < 7 && index < 52)) =>
+        {
+            Action::SpiderCompound {
+                from: from.into(),
+                index: index.into(),
+                to: to.into(),
+            }
+        }
         (Profile::PyramidSinglePass, [0, 0, 0, 0]) => Action::Pyramid(pyramid::Action::Draw),
         (Profile::PyramidSinglePass, [1, source, 0, 0]) => {
             Action::Pyramid(pyramid::Action::RemoveKing(pyramid_source(source)?))
@@ -1197,6 +1221,34 @@ mod tests {
                 assert!(Checkpoint::decode(&wrong_version).is_err());
             }
         }
+        Ok(())
+    }
+
+    #[test]
+    fn native_spider_compound_wire_tag_is_separate_and_strict() -> io::Result<()> {
+        let action = Action::SpiderCompound {
+            from: 4,
+            index: 1,
+            to: 0,
+        };
+        assert_eq!(encode_action(action)?, [2, 4, 1, 0]);
+        for profile in [Profile::SpiderTwo, Profile::SpiderFour, Profile::Spiderette] {
+            assert_eq!(decode_action(profile, [2, 4, 1, 0])?, action);
+            assert_eq!(
+                decode_action(profile, [1, 4, 1, 0])?,
+                Action::Spider(spider::Action::Move {
+                    from: 4,
+                    index: 1,
+                    to: 0
+                })
+            );
+            for bad in [[2, 4, 1, 4], [2, 10, 1, 0], [2, 4, 104, 0], [3, 4, 1, 0]] {
+                assert!(decode_action(profile, bad).is_err());
+            }
+        }
+        assert!(decode_action(Profile::SpiderOne, [2, 4, 1, 0]).is_err());
+        assert!(decode_action(Profile::Spiderette, [2, 7, 1, 0]).is_err());
+        assert!(decode_action(Profile::Spiderette, [2, 4, 52, 0]).is_err());
         Ok(())
     }
 

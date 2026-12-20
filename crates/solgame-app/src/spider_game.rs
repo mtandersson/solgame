@@ -93,12 +93,25 @@ impl GenericSpider {
 
     fn apply(&mut self, action: Action) -> Result<(), MoveError> {
         let generic = self.to_generic(action)?;
-        let events = self.game.apply(generic).map_err(|error| match error {
+        self.apply_engine(generic)
+    }
+
+    fn compound(&self, from: usize, index: usize, to: usize) -> Result<engine::Action, MoveError> {
+        let engine::Action::Move { from, count, to } =
+            self.to_generic(Action::Move { from, index, to })?
+        else {
+            unreachable!("column move")
+        };
+        Ok(engine::Action::CompoundMove { from, count, to })
+    }
+
+    fn apply_engine(&mut self, action: engine::Action) -> Result<(), MoveError> {
+        let events = self.game.apply(action).map_err(|error| match error {
             IllegalMove::GameOver => MoveError::Won,
             IllegalMove::UnknownZone => MoveError::InvalidColumn,
             IllegalMove::SameZone => MoveError::SameColumn,
             IllegalMove::BlockedByEmptyZone => MoveError::EmptyColumn,
-            IllegalMove::Empty if action == Action::DealRow => MoveError::EmptyStock,
+            IllegalMove::Empty if action == engine::Action::DealRow => MoveError::EmptyStock,
             IllegalMove::DoesNotFit => MoveError::RankMismatch,
             _ => MoveError::InvalidRun,
         })?;
@@ -216,6 +229,34 @@ impl SpiderGame {
 
     pub fn apply(&mut self, action: Action) -> Result<(), MoveError> {
         self.0.apply(action)
+    }
+
+    pub fn apply_compound(
+        &mut self,
+        from: usize,
+        index: usize,
+        to: usize,
+    ) -> Result<(), MoveError> {
+        let action = self.0.compound(from, index, to)?;
+        self.0.apply_engine(action)
+    }
+
+    pub fn can_compound_transfer(&self, from: usize, index: usize, to: usize) -> bool {
+        self.0
+            .compound(from, index, to)
+            .is_ok_and(|action| self.0.game.can_apply(action))
+    }
+
+    pub fn can_lift_compound(&self, col: usize, index: usize) -> bool {
+        let Some(&id) = self.0.tableau.get(col) else {
+            return false;
+        };
+        self.0
+            .game
+            .zone(id)
+            .len()
+            .checked_sub(index)
+            .is_some_and(|count| self.0.game.can_lift_compound(id, count))
     }
 
     /// Runs swept off the tableau by the last applied action, once.

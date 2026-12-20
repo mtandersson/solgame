@@ -182,10 +182,15 @@ fn spider_held(table: &SpiderTable, spot: SpiderSpot, press: Vec2) -> Option<hel
         return None;
     };
     let tail = table.game.columns().get(c)?.get(spot.1..)?;
+    if tail.is_empty() || tail.iter().any(|t| !t.face_up) {
+        return None;
+    }
     let faces: Vec<_> = tail.iter().map(|&t| spider_table::card_face(t)).collect();
-    let liftable = table.game.generic_can_lift(c, spot.1).unwrap_or_else(|| {
-        !faces.is_empty() && tail.iter().all(|t| t.face_up) && is_suited_run(&faces)
-    });
+    let liftable = table
+        .game
+        .generic_can_lift(c, spot.1)
+        .unwrap_or_else(|| is_suited_run(&faces))
+        || table.game.can_lift_compound(c, spot.1);
     if !liftable {
         return None;
     }
@@ -3491,6 +3496,150 @@ fn simple_simon_compound_move_uses_native_drag_and_enter_routes() {
         }
         assert_eq!(active.save().unwrap().actions, [setup, mixed]);
     }
+}
+
+#[cfg(test)]
+#[test]
+fn mixed_native_spider_drags_and_enter_replay_through_compact_checkpoints() -> std::io::Result<()> {
+    use solgame_app::{
+        resume::{Action as SavedAction, Resumed, Store},
+        spider_game::SpiderProfile,
+    };
+    use solgame_core::spider::Action as Move;
+    let prep = [
+        (8, 4, 1),
+        (8, 2, 1),
+        (8, 4, 1),
+        (8, 7, 1),
+        (2, 3, 1),
+        (8, 0, 1),
+    ];
+    let small = [(2, 3, 1), (0, 1, 1), (5, 3, 1)];
+    let cases: [(_, _, &[_], _, _, _); 3] = [
+        (SpiderProfile::TwoSuit, 695, &prep, 4, 0, 8),
+        (SpiderProfile::FourSuit, 695, &prep, 4, 0, 8),
+        (SpiderProfile::Spiderette, 10, &small, 3, 1, 0),
+    ];
+    let dir = std::env::temp_dir().join(format!("solgame-spider-compound-{}", std::process::id()));
+    std::fs::create_dir_all(&dir)?;
+    for (profile, seed, prefix, from, to, buffer) in cases {
+        for keyboard in [false, true] {
+            let mut active = SpiderTable::with_profile(seed, profile);
+            for &(f, t, n) in prefix {
+                let index = active.game.columns()[f].len() - n;
+                active.transfer(
+                    SpiderSpot(Zone::Column(f), index),
+                    SpiderSpot(Zone::Column(t), 0),
+                );
+            }
+            let previous = active.checkpoint()?;
+            assert_eq!(previous.actions.len(), prefix.len());
+            assert!(previous
+                .actions
+                .iter()
+                .all(|action| matches!(action, SavedAction::Spider(Move::Move { .. }))));
+            let store = Store::new(dir.join(format!("{profile:?}-{keyboard}")));
+            store.save(&previous)?;
+            let (old, Resumed::Spider(old_game)) = store.load()?.unwrap() else {
+                panic!("Spider checkpoint");
+            };
+            assert_eq!(old, previous);
+            assert_eq!(old_game.rules().view(), active.game.rules().view());
+            let mut primitive = old_game.clone();
+            for (f, t) in [(from, buffer), (from, to), (buffer, to)] {
+                let index = primitive.columns()[f].len() - 1;
+                primitive
+                    .apply(Move::Move {
+                        from: f,
+                        index,
+                        to: t,
+                    })
+                    .unwrap();
+            }
+            let before = active.game.rules().view();
+            let index = active.game.columns()[from].len() - 2;
+            assert!(!active.game.can_transfer(from, index, to));
+            assert!(active.game.can_compound_transfer(from, index, to));
+            assert!(
+                !active.game.can_compound_transfer(from, index, buffer),
+                "destination cannot double as the sole buffer"
+            );
+            assert!(!active.game.can_compound_transfer(from, index, from));
+            let bad = (0..active.game.columns().len())
+                .find(|&col| {
+                    col != from
+                        && col != buffer
+                        && active.game.columns()[col].last().is_some_and(|top| {
+                            top.rank.value() != active.game.columns()[from][index].rank.value() + 1
+                        })
+                })
+                .unwrap();
+            assert!(!active.game.can_compound_transfer(from, index, bad));
+            let from_rects = active.layout().column(&active.game, from);
+            let start = from_rects[index].point() + vec2(5., 5.);
+            let end = active
+                .layout()
+                .column(&active.game, to)
+                .last()
+                .unwrap()
+                .center();
+            let source = spider_hit(&active, start).unwrap();
+            let target = spider_hit(&active, end).unwrap();
+            assert_eq!(source, SpiderSpot(Zone::Column(from), index));
+            let mut rejected = old_game.clone();
+            assert!(rejected.apply_compound(from, index, buffer).is_err());
+            assert_eq!(rejected.rules().view(), before);
+            let mut hidden = old_game.clone();
+            assert!(!hidden.can_lift_compound(2, 0) || profile == SpiderProfile::Spiderette);
+            assert!(hidden.apply_compound(2, 0, to).is_err());
+            assert_eq!(hidden.rules().view(), before);
+            if keyboard {
+                for spot in [source, target] {
+                    active.focus = spot;
+                    assert!(matches!(
+                        navigation(|key| key == KeyCode::Enter, false),
+                        Some(Navigation::Activate)
+                    ));
+                    spider_activate(&mut active, spot, &mut DealMotion::default(), true);
+                }
+            } else {
+                let held = spider_held(&active, source, start).unwrap();
+                assert_eq!(held.rects().len(), 2);
+                match release(Some((source, start)), end, Some(&held), |point| {
+                    spider_hit(&active, point)
+                }) {
+                    Some(Gesture::Transfer(source, target)) => active.transfer(source, target),
+                    _ => panic!("visible mixed stack should reach native transfer"),
+                }
+            }
+            assert_eq!(
+                active.game.rules().view(),
+                primitive.rules().view(),
+                "{profile:?}"
+            );
+            assert_eq!(active.game.rules().move_count(), prefix.len() + 1);
+            let saved = active.checkpoint()?;
+            assert_eq!(
+                saved.actions.last(),
+                Some(&SavedAction::SpiderCompound { from, index, to })
+            );
+            assert_eq!(&saved.actions[..prefix.len()], previous.actions.as_slice());
+            store.save(&saved)?;
+            let (restored, Resumed::Spider(game)) = store.load()?.unwrap() else {
+                panic!("Spider restore");
+            };
+            assert_eq!(restored, saved);
+            assert_eq!(game.rules(), active.game.rules());
+            let mut resumed = SpiderTable::from_checkpoint(restored, game)?;
+            resumed.undo();
+            assert_eq!(resumed.game.rules().view(), old_game.rules().view());
+            assert_eq!(resumed.checkpoint()?.actions, previous.actions);
+            resumed.redo();
+            assert_eq!(resumed.game.rules(), active.game.rules());
+        }
+    }
+    std::fs::remove_dir_all(dir)?;
+    Ok(())
 }
 
 #[cfg(test)]

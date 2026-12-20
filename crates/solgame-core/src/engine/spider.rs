@@ -58,7 +58,14 @@ pub fn spider_with_profile(profile: SpiderProfile) -> Arc<GameSpec> {
     } else {
         1
     };
-    build(id, title, run_suits, false, revision)
+    build(
+        id,
+        title,
+        run_suits,
+        false,
+        revision,
+        matches!(profile, SpiderProfile::TwoSuit | SpiderProfile::FourSuit),
+    )
 }
 
 pub fn spiderette(suits: SpideretteSuits) -> Arc<GameSpec> {
@@ -75,7 +82,14 @@ pub fn spiderette(suits: SpideretteSuits) -> Arc<GameSpec> {
         ),
         SpideretteSuits::Four => (SPIDERETTE, "Spiderette", None),
     };
-    build(id, title, run_suits, true, SPIDERETTE_SHUFFLE_REVISION)
+    build(
+        id,
+        title,
+        run_suits,
+        true,
+        SPIDERETTE_SHUFFLE_REVISION,
+        suits == SpideretteSuits::Four,
+    )
 }
 
 fn build(
@@ -84,6 +98,7 @@ fn build(
     run_suits: Option<Vec<Suit>>,
     small: bool,
     shuffle_revision: u8,
+    empty_buffers: bool,
 ) -> Arc<GameSpec> {
     let mut zones = vec![ZoneSpec::new(
         "stock",
@@ -146,7 +161,11 @@ fn build(
         rules: vec![MoveRule {
             from: ZoneRole::Tableau,
             to: ZoneRole::Tableau,
-            max_run: MaxRun::Unlimited,
+            max_run: if empty_buffers {
+                MaxRun::UnlimitedWithEmptyBuffers
+            } else {
+                MaxRun::Unlimited
+            },
             run: same_suit_down,
             onto: any_suit_down,
             empty: EmptyAccepts::Any,

@@ -107,8 +107,11 @@ pub fn spider(table: &SpiderTable) {
         return;
     };
     let layout = table.layout();
+    let compound = table.game.can_lift_compound(from, index);
     for to in 0..table.game.columns().len() {
-        if table.game.can_transfer(from, index, to) {
+        if table.game.can_transfer(from, index, to)
+            || (compound && table.game.can_compound_transfer(from, index, to))
+        {
             if let Some(rect) = layout
                 .column(&table.game, to)
                 .last()

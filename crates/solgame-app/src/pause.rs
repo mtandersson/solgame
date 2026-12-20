@@ -20,7 +20,7 @@ const ORIGIN: Vec2 = vec2(350., 250.);
 const SIZE: Vec2 = vec2(300., 200.);
 pub const BUTTON: Rect = Rect::new(425., 352., 150., 44.);
 
-pub fn frame() -> crate::viewport::ModalFrame {
+fn frame() -> crate::viewport::ModalFrame {
     crate::viewport::ModalFrame::for_window(SIZE, SIZE.y, ORIGIN)
 }
 
@@ -69,9 +69,10 @@ pub fn draw() {
     let mouse = frame.cursor();
     frame.paint(|| {
         frame.scrim(Color::new(0.03, 0.06, 0.04, 1.));
-        let plate_rect = Rect::new(350., 250., 300., 200.);
+        let plate_rect = Rect::new(ORIGIN.x, ORIGIN.y, SIZE.x, SIZE.y);
+        let cx = ORIGIN.x + SIZE.x / 2.;
         plate(plate_rect, 7., rgb(palette().surface));
-        centered("Paused", 500., 312., 34., rgb(palette().ink));
+        centered("Paused", cx, ORIGIN.y + 62., 34., rgb(palette().ink));
         plate(
             BUTTON,
             5.,
@@ -94,8 +95,8 @@ pub fn draw() {
         );
         centered(
             "Time and Auto are stopped",
-            500.,
-            428.,
+            cx,
+            ORIGIN.y + 178.,
             16.,
             rgb(palette().muted),
         );

@@ -35,7 +35,7 @@ const PANEL: Rect = Rect::new(280., 210., 440., 268.);
 
 /// Floats at its nominal board position and shrinks to fit a small window,
 /// with its own pointer mapping (#578).
-pub fn frame() -> crate::viewport::ModalFrame {
+fn frame() -> crate::viewport::ModalFrame {
     crate::viewport::ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
 }
 const BUTTONS: [(Choice, &str); 4] = [

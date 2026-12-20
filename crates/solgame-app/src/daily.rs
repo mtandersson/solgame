@@ -231,7 +231,7 @@ const PANEL: Rect = Rect::new(250., 90., 500., 510.);
 
 /// The panel keeps its nominal board position in a large window and shrinks to
 /// fit a small one, with its own pointer mapping (#578).
-pub fn frame() -> crate::viewport::ModalFrame {
+fn frame() -> crate::viewport::ModalFrame {
     crate::viewport::ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
 }
 const PREV: Rect = Rect::new(270., 144., 40., 30.);

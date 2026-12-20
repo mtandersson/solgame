@@ -15,7 +15,11 @@ use super::{
     clock::{clock, CLOCK},
     corner_suite::{corner_suite, CORNER_SUITE},
     double_klondike::{double_klondike, DOUBLE_KLONDIKE},
-    fan::{cruel, fan, shamrocks, trefoil, CRUEL, FAN, SHAMROCKS, TREFOIL},
+    fan::{
+        bear_river, cruel, fan, la_belle_lucie, scotch_patience, shamrocks, super_flower_garden,
+        trefoil, BEAR_RIVER, CRUEL, FAN, LA_BELLE_LUCIE, SCOTCH_PATIENCE, SHAMROCKS,
+        SUPER_FLOWER_GARDEN, TREFOIL,
+    },
     five_piles::{five_piles, FIVE_PILES},
     flower_garden::{flower_garden, wildflower, FLOWER_GARDEN, WILDFLOWER},
     forty_thieves::{
@@ -3246,8 +3250,9 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "An empty column gives you room to set aside a card that blocks a useful sequence.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "Build down by one rank, regardless of suit. Move one exposed top card at a time.",
+                    "Build down by one rank, regardless of suit. An ordinary move takes one exposed top card.",
                     "Any available single card can fill an empty column.",
+                    "Drag a linked stack if there is a separate empty column to park each top card.",
                     "Build each foundation up from Ace to King in its own suit.",
                     "Foundation cards cannot return to the columns.",
                 ],
@@ -3274,8 +3279,9 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "Check the foundations first: the opening can leave different ranks showing in each suit.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "Build down by one rank, regardless of suit. Move one exposed top card at a time.",
+                    "Build down by one rank, regardless of suit. An ordinary move takes one exposed top card.",
                     "Any available single card can fill an empty column.",
+                    "Drag a linked stack if there is a separate empty column to park each top card.",
                     "Build each foundation up from Ace to King in its own suit.",
                     "Foundation cards cannot return to the columns.",
                 ],
@@ -3304,6 +3310,7 @@ static DEFINITIONS: &[Definition] = &[
                 moves: &[
                     "Build up or down by one rank in the same suit. Ace and King are neighbours in either direction.",
                     "Any available single card can fill an empty column.",
+                    "Drag a linked stack if there is a separate empty column to park each top card.",
                     "The first card sent home sets the start for every suit. Build each home up in suit, wrapping from King to Ace.",
                     "Foundation cards cannot return to the columns.",
                 ],
@@ -3330,8 +3337,9 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "Use an empty column to expose another covered card, even when the card you can move is not a King.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "Move one exposed top card, building down by one rank in alternating colours. Turn up a card when uncovered.",
+                    "An ordinary move takes one exposed top card, building down by one rank in alternating colours. Turn up a card when uncovered.",
                     "Any available single card can fill an empty column.",
+                    "Drag a linked stack if there is a separate empty column to park each top card.",
                     "Build each foundation up from Ace to King in its own suit.",
                     "Foundation cards cannot return to the columns.",
                 ],
@@ -3358,14 +3366,121 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "Keep the cell free until a single held card can unlock a useful move.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "Build down by one rank, ignoring suit. The cell holds one card, which can later play to a column or foundation.",
+                    "Build down by one rank, ignoring suit. The cell holds one card, which can later play to a column or foundation. The cell does not count as a spare column.",
                     "Any available single card can fill an empty column.",
+                    "Drag a linked stack if there is a separate empty column to park each top card.",
                     "Build each foundation up from Ace to King in its own suit.",
                     "Foundation cards cannot return to the columns.",
                 ],
             },
             difficulty: Difficulty::Moderate,
             tags: &["foundations", "open tableau", "one cell"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: LA_BELLE_LUCIE,
+        factory: la_belle_lucie,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::Fans(9)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "La Belle Lucie",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Uncover Aces from eighteen open fans and shuffle the remaining fans when stuck.",
+                layout: "Seventeen fans have three face-up cards and the last fan has one; all four foundations start empty.",
+                stock: "When no card move remains, use Redeal (D) to shuffle the fan cards. You can redeal twice.",
+                tip: "Try clearing the easiest path to an Ace before using a redeal.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "A fan accepts a single exposed card exactly one rank lower in the same suit.",
+                    "Empty fans cannot take cards. The suited homes are permanent, from Ace to King.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["fans", "two redeals", "suited building"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: SCOTCH_PATIENCE,
+        factory: scotch_patience,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::Fans(9)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Scotch Patience",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build down by rank in the fans and switch colours as you build up at home.",
+                layout: "Seventeen fans have three face-up cards and the last fan has one; all four foundations start empty.",
+                stock: "There is no stock or redeal.",
+                tip: "Look one card deeper in a fan before taking a card home so you keep useful ranks in play.",
+                objective: "Fill the four alternating-colour foundations from Ace through King.",
+                moves: &[
+                    "Move a single top card onto a card exactly one rank higher, of any suit.",
+                    "Only an Ace can start an empty foundation. Each subsequent card needs the next higher rank in the opposite colour.",
+                    "Empty fans stay empty. Cards cannot leave foundations.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["fans", "alternating homes", "single card"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: SUPER_FLOWER_GARDEN,
+        factory: super_flower_garden,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::Fans(9)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Super Flower Garden",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build down in any suit across open fans; shuffle them when you run out of moves.",
+                layout: "Seventeen fans have three face-up cards and the last fan has one. The four suited foundations start empty.",
+                stock: "When no card move remains, use Redeal (D). You can reshuffle the remaining fan cards twice.",
+                tip: "Use the flexibility of mixed suits to free a card whose own foundation is ready.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move only the top card of a fan. Build down by one rank, regardless of suit.",
+                    "Empty fans cannot receive cards. Cards put into suited Ace-to-King foundations stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["fans", "mixed suits", "two redeals"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: BEAR_RIVER,
+        factory: bear_river,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::Fans(9)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Bear River",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build in both directions in shallow suited fans; the dealt home card sets your starting rank.",
+                layout: "Fifteen fans have three face-up cards and the last three have two. The last dealt card goes in its suit's foundation.",
+                stock: "There is no stock or redeal.",
+                tip: "The three short starting fans are your only reusable gaps. Save one for a blocked suit.",
+                objective: "Move all 52 cards home by building up in each suit for one full rank cycle.",
+                moves: &[
+                    "A fan holds at most three cards. Move one top card at a time up or down by one in its suit; King and Ace are neighbours.",
+                    "Any single card can fill an empty fan that began with two cards. The other empty fans stay closed.",
+                    "Each empty home starts at the same rank as the dealt home card. The suited sequence wraps from King to Ace.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["fans", "three-card capacity", "dealt base"],
             navigation: Navigation::Piles,
         },
     },
@@ -3720,6 +3835,10 @@ mod tests {
             chessboard(),
             castles_in_spain(),
             stronghold(),
+            la_belle_lucie(),
+            scotch_patience(),
+            super_flower_garden(),
+            bear_river(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

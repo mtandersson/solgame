@@ -7,6 +7,10 @@ pub const FAN: &str = "fan";
 pub const TREFOIL: &str = "trefoil";
 pub const CRUEL: &str = "cruel";
 pub const SHAMROCKS: &str = "shamrocks";
+pub const LA_BELLE_LUCIE: &str = "la-belle-lucie";
+pub const SCOTCH_PATIENCE: &str = "scotch-patience";
+pub const SUPER_FLOWER_GARDEN: &str = "super-flower-garden";
+pub const BEAR_RIVER: &str = "bear-river";
 
 struct FanRules {
     rank: RankStep,
@@ -15,6 +19,22 @@ struct FanRules {
     capacity: Option<u8>,
     opening_bottom: Option<Rank>,
     redeal: Option<DealStep>,
+    opening: FanOpening,
+    homes: FanHomes,
+}
+
+#[derive(Clone, Copy)]
+enum FanOpening {
+    FullDeck,
+    AcesHome,
+    DealtHomeBase,
+}
+
+#[derive(Clone, Copy)]
+enum FanHomes {
+    Suited,
+    Alternating,
+    SuitedWrapping,
 }
 
 pub fn fan() -> Arc<GameSpec> {
@@ -28,6 +48,8 @@ pub fn fan() -> Arc<GameSpec> {
             capacity: None,
             opening_bottom: None,
             redeal: None,
+            opening: FanOpening::FullDeck,
+            homes: FanHomes::Suited,
         },
     )
 }
@@ -43,6 +65,8 @@ pub fn shamrocks() -> Arc<GameSpec> {
             capacity: Some(3),
             opening_bottom: Some(Rank::King),
             redeal: None,
+            opening: FanOpening::FullDeck,
+            homes: FanHomes::Suited,
         },
     )
 }
@@ -61,6 +85,8 @@ pub fn trefoil() -> Arc<GameSpec> {
                 batch: 3,
                 redeals: 2,
             }),
+            opening: FanOpening::AcesHome,
+            homes: FanHomes::Suited,
         },
     )
 }
@@ -76,6 +102,70 @@ pub fn cruel() -> Arc<GameSpec> {
             capacity: None,
             opening_bottom: None,
             redeal: Some(DealStep::OrderedFans { batch: 4 }),
+            opening: FanOpening::AcesHome,
+            homes: FanHomes::Suited,
+        },
+    )
+}
+
+pub fn la_belle_lucie() -> Arc<GameSpec> {
+    classic_reshuffle_fan(LA_BELLE_LUCIE, "La Belle Lucie", SuitRule::Same)
+}
+
+pub fn super_flower_garden() -> Arc<GameSpec> {
+    classic_reshuffle_fan(SUPER_FLOWER_GARDEN, "Super Flower Garden", SuitRule::Any)
+}
+
+fn classic_reshuffle_fan(id: &str, title: &str, suit: SuitRule) -> Arc<GameSpec> {
+    build_fan(
+        id,
+        title,
+        FanRules {
+            rank: RankStep::Descending,
+            suit,
+            empty: EmptyAccepts::None,
+            capacity: None,
+            opening_bottom: None,
+            redeal: Some(DealStep::ShuffledFans {
+                batch: 3,
+                redeals: 2,
+            }),
+            opening: FanOpening::FullDeck,
+            homes: FanHomes::Suited,
+        },
+    )
+}
+
+pub fn scotch_patience() -> Arc<GameSpec> {
+    build_fan(
+        SCOTCH_PATIENCE,
+        "Scotch Patience",
+        FanRules {
+            rank: RankStep::Descending,
+            suit: SuitRule::Any,
+            empty: EmptyAccepts::None,
+            capacity: None,
+            opening_bottom: None,
+            redeal: None,
+            opening: FanOpening::FullDeck,
+            homes: FanHomes::Alternating,
+        },
+    )
+}
+
+pub fn bear_river() -> Arc<GameSpec> {
+    build_fan(
+        BEAR_RIVER,
+        "Bear River",
+        FanRules {
+            rank: RankStep::AdjacentWrap,
+            suit: SuitRule::Same,
+            empty: EmptyAccepts::None,
+            capacity: Some(3),
+            opening_bottom: None,
+            redeal: None,
+            opening: FanOpening::DealtHomeBase,
+            homes: FanHomes::SuitedWrapping,
         },
     )
 }
@@ -83,7 +173,8 @@ pub fn cruel() -> Arc<GameSpec> {
 fn build_fan(id: &str, title: &str, profile: FanRules) -> Arc<GameSpec> {
     let row = match profile.redeal {
         Some(DealStep::OrderedFans { .. }) => 6,
-        Some(_) => 8,
+        Some(_) if matches!(profile.opening, FanOpening::AcesHome) => 8,
+        Some(_) => 9,
         None => 9,
     };
     let mut zones = (0..row * 2)
@@ -94,6 +185,11 @@ fn build_fan(id: &str, title: &str, profile: FanRules) -> Arc<GameSpec> {
                 Layout::FanDown,
                 (column % row, column / row),
             );
+            let zone = if matches!(profile.opening, FanOpening::DealtHomeBase) && column >= 15 {
+                zone.empty_override(EmptyAccepts::Any)
+            } else {
+                zone
+            };
             match profile.capacity {
                 Some(capacity) => zone.capacity(capacity),
                 None => zone,
@@ -101,19 +197,49 @@ fn build_fan(id: &str, title: &str, profile: FanRules) -> Arc<GameSpec> {
         })
         .collect::<Vec<_>>();
     zones.extend(Suit::ALL.into_iter().enumerate().map(|(pile, suit)| {
-        ZoneSpec::new(
+        let zone = ZoneSpec::new(
             format!("foundation{}", pile + 1),
             ZoneRole::Foundation,
             Layout::Pile,
             (pile as u8, 0),
         )
-        .capacity(13)
-        .fixed_suit(suit)
+        .capacity(13);
+        if matches!(profile.homes, FanHomes::Alternating) {
+            zone
+        } else {
+            zone.fixed_suit(suit)
+        }
     }));
     let link = Link {
         rank: RankStep::Any,
         colour: ColourRule::Any,
         suit: SuitRule::Any,
+    };
+    let (home_link, home_open) = match profile.homes {
+        FanHomes::Suited => (
+            Link {
+                rank: RankStep::Ascending,
+                suit: SuitRule::Same,
+                ..link
+            },
+            EmptyAccepts::Rank(Rank::Ace),
+        ),
+        FanHomes::Alternating => (
+            Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Alternating,
+                ..link
+            },
+            EmptyAccepts::Rank(Rank::Ace),
+        ),
+        FanHomes::SuitedWrapping => (
+            Link {
+                rank: RankStep::AscendingWrap,
+                suit: SuitRule::Same,
+                ..link
+            },
+            EmptyAccepts::SharedFoundationBase,
+        ),
     };
     let rules = vec![
         MoveRule {
@@ -133,12 +259,8 @@ fn build_fan(id: &str, title: &str, profile: FanRules) -> Arc<GameSpec> {
             to: ZoneRole::Foundation,
             max_run: MaxRun::One,
             run: link,
-            onto: Link {
-                rank: RankStep::Ascending,
-                suit: SuitRule::Same,
-                ..link
-            },
-            empty: EmptyAccepts::Rank(Rank::Ace),
+            onto: home_link,
+            empty: home_open,
         },
     ];
     let mut deal = if let Some(redeal) = profile.redeal {
@@ -148,12 +270,25 @@ fn build_fan(id: &str, title: &str, profile: FanRules) -> Arc<GameSpec> {
             Layout::Pile,
             (0, 0),
         ));
-        vec![
-            DealStep::RankToSuitPiles {
+        let mut steps = Vec::new();
+        if matches!(profile.opening, FanOpening::AcesHome) {
+            steps.push(DealStep::RankToSuitPiles {
                 role: ZoneRole::Foundation,
                 rank: Rank::Ace,
+            });
+        }
+        steps.push(redeal);
+        steps
+    } else if matches!(profile.opening, FanOpening::DealtHomeBase) {
+        vec![
+            DealStep::Heights {
+                role: ZoneRole::Tableau,
+                heights: [vec![3; 15], vec![2; 3]].concat(),
+                face_up_tail: 3,
             },
-            redeal,
+            DealStep::LastCardToSuitPile {
+                role: ZoneRole::Foundation,
+            },
         ]
     } else {
         vec![DealStep::Heights {

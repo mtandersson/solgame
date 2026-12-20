@@ -13,6 +13,7 @@ enum ProofRoute {
     Target,
     Collection,
     PileMerge,
+    GapGrid,
     NoRoute,
 }
 
@@ -57,6 +58,8 @@ fn classify(spec: &GameSpec) -> ProofRoute {
         ProofRoute::Target
     } else if assist::supports_pile_merge_finish(spec) {
         ProofRoute::PileMerge
+    } else if spec.gap_redeals().is_some() {
+        ProofRoute::GapGrid
     } else {
         ProofRoute::NoRoute
     }
@@ -89,6 +92,7 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
                 ProofRoute::Target => assist::target_finish_plan(&table.game),
                 ProofRoute::Collection => assist::collection_finish_plan(&table.game),
                 ProofRoute::PileMerge => assist::pile_merge_finish_plan(&table.game),
+                ProofRoute::GapGrid => assist::gap_finish_plan(&table.game),
                 ProofRoute::NoRoute => None,
             }
             .and_then(|line| line.first().copied())
@@ -112,10 +116,8 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
         ["simple-simon", "scorpion"]
     );
     assert_eq!(groups[&ProofRoute::PileMerge], ["accordion"]);
-    assert_eq!(
-        groups[&ProofRoute::NoRoute],
-        ["clock", "trusty-twelve", "gaps"]
-    );
+    assert_eq!(groups[&ProofRoute::GapGrid], ["gaps"]);
+    assert_eq!(groups[&ProofRoute::NoRoute], ["clock", "trusty-twelve"]);
     for (route, ids) in &groups {
         println!("{route:?} ({}): {}", ids.len(), ids.join(", "));
     }

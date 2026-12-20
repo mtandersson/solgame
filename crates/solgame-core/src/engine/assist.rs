@@ -387,6 +387,49 @@ pub fn pile_merge_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     None
 }
 
+/// Prove a complete visible gap-grid finish using only monotone placements.
+/// Each move must extend a left-anchored suited prefix without taking a card
+/// from any existing prefix. Never redeal or return an unfinished line.
+pub fn gap_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
+    if game.is_won()
+        || game.spec().gap_redeals().is_none()
+        || game.view().zones.iter().any(|zone| {
+            (zone.role == ZoneRole::Stock && !zone.cards.is_empty())
+                || zone.cards.iter().any(|card| !card.face_up)
+        })
+    {
+        return None;
+    }
+    // The suited-grid rule validates four rows of thirteen slots, with
+    // twelve protected cards per completed row and a trailing gap.
+    let mut sim = game.clone();
+    let mut previous: [usize; 4] = std::array::from_fn(|row| sim.gap_prefix(row));
+    let mut plan = Vec::new();
+    for _ in previous.iter().sum::<usize>()..48 {
+        let action = sim.legal_actions().into_iter().find(|action| {
+            matches!(
+                *action,
+                Action::Move { from, to, count: 1 }
+                    if from.index() < 52 && to.index() < 52
+                        && from.index() % 13 >= previous[from.index() / 13]
+                        && to.index() % 13 == previous[to.index() / 13]
+                        && to.index() % 13 < 12
+            )
+        })?;
+        sim.apply(action).ok()?;
+        let next: [usize; 4] = std::array::from_fn(|row| sim.gap_prefix(row));
+        if next == previous || next.iter().zip(previous).any(|(&n, p)| n < p) {
+            return None;
+        }
+        plan.push(action);
+        if sim.is_won() {
+            return Some(plan);
+        }
+        previous = next;
+    }
+    None
+}
+
 /// Legal actions that make progress, best first, for a Hint command. Foundation
 /// moves and removals lead, then moves that turn up a face-down card, empty a pile,
 /// or play from the waste or a cell, then other tableau moves, free-cell parking

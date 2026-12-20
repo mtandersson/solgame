@@ -240,6 +240,7 @@ impl GenericBoard {
             BoardProfile::Columns(Strip::TenDiscard) => BoardLayout::THIRTEENS,
             BoardProfile::Columns(Strip::Cells) => BoardLayout::FREECELL,
             BoardProfile::Columns(Strip::ThirteenHomes) => BoardLayout::BAKERS_DOZEN,
+            BoardProfile::Columns(Strip::WideStock(columns)) => BoardLayout::wide_stock(columns),
             BoardProfile::Columns(Strip::TwelveStock) => BoardLayout::TRUSTY_TWELVE,
             BoardProfile::Columns(Strip::TwelveDiscard) => BoardLayout::FOURTEEN_OUT,
             BoardProfile::Columns(Strip::SevenDiscard) => BoardLayout::LINKS,

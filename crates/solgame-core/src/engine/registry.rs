@@ -34,6 +34,9 @@ use super::{
         SLATE_QUARRY, SNOW_BRIDGE, SPIRAL_COURT, SPRING_WELL, STONE_ORCHARD, SUNRISE_RIDGE,
         SUN_VAULT, SWITCHBACK, THREE_KEYS, TIDAL_RING, TURNING_MILL, TWIN_FALLS, WESTCLIFF,
     },
+    forty_thieves::{
+        diplomat, limited, lucas, maria, number_ten, DIPLOMAT, LIMITED, LUCAS, MARIA, NUMBER_TEN,
+    },
     fourteen_out::{fourteen_out, FOURTEEN_OUT},
     freecell::{
         bakers, eight_off, forecell, freecell, seahaven, BAKERS, EIGHT_OFF, FORECELL, FREECELL,
@@ -108,6 +111,7 @@ pub enum Strip {
     Cells,
     ThirteenHomes,
     TwelveStock,
+    WideStock(u8),
     TwelveDiscard,
     SevenDiscard,
     SingleTarget,
@@ -2813,6 +2817,126 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: LIMITED,
+        factory: limited,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(12)), ..DesktopProfile::DEFAULT },
+            name: "Limited",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down on the tableau in the same suit and build suited foundations.",
+                layout: "Twelve columns of three open cards.",
+                stock: "Draw one card at a time; the waste cannot be turned over.",
+                tip: "Keep spare columns open to break apart short sequences.",
+                objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
+                moves: &[
+                    "Move one exposed card at a time; the destination card must be one rank higher and in the same suit.",
+                    "An empty column accepts any exposed single card.",
+                    "Only the top waste card can be played. Cards at home stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "draw one", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: LUCAS,
+        factory: lucas,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(13)), ..DesktopProfile::DEFAULT },
+            name: "Lucas",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down on the tableau in the same suit and build suited foundations.",
+                layout: "Thirteen columns of three open cards; all eight Aces start at home.",
+                stock: "Draw one card at a time; the waste can be turned over once.",
+                tip: "The extra pass lets you revisit waste cards you could not place on the first pass.",
+                objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
+                moves: &[
+                    "Move one card or a descending run in the same suit; the destination card must be one rank higher and in the same suit.",
+                    "An empty column accepts any single card or legal run.",
+                    "Only the top waste card can be played. Cards at home stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "draw one", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: MARIA,
+        factory: maria,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::NineCompact), ..DesktopProfile::DEFAULT },
+            name: "Maria",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down on the tableau of the opposite colour and build suited foundations.",
+                layout: "Nine columns of four open cards.",
+                stock: "Draw one card at a time; the waste cannot be turned over.",
+                tip: "Plan room to move individual cards; an ordered stack cannot travel together.",
+                objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
+                moves: &[
+                    "Move one exposed card at a time; the destination card must be one rank higher and of the opposite colour.",
+                    "An empty column accepts any exposed single card.",
+                    "Only the top waste card can be played. Cards at home stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "draw one", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: NUMBER_TEN,
+        factory: number_ten,
+        metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
+            name: "Number Ten",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down on the tableau of the opposite colour and build suited foundations.",
+                layout: "Ten columns each start with two hidden cards followed by two open cards.",
+                stock: "Draw one card at a time; the waste cannot be turned over.",
+                tip: "Uncovering a hidden card can open a new line of play.",
+                objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
+                moves: &[
+                    "Move one card or a descending run of the opposite colour; the destination card must be one rank higher and of the opposite colour.",
+                    "An empty column accepts any single card or legal run.",
+                    "Only the top waste card can be played. Cards at home stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "draw one", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: DIPLOMAT,
+        factory: diplomat,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::EightCompact), ..DesktopProfile::DEFAULT },
+            name: "Diplomat",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down on the tableau of any suit or colour and build suited foundations.",
+                layout: "Eight columns of four open cards.",
+                stock: "Draw one card at a time; the waste cannot be turned over.",
+                tip: "Save a vacant column for a card that blocks a foundation play.",
+                objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
+                moves: &[
+                    "Move one exposed card at a time; the destination card must be one rank higher and of any suit or colour.",
+                    "An empty column accepts any exposed single card.",
+                    "Only the top waste card can be played. Cards at home stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "draw one", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -3144,6 +3268,11 @@ mod tests {
             sir_tommy(),
             deuces(),
             cruel(),
+            limited(),
+            lucas(),
+            maria(),
+            number_ten(),
+            diplomat(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

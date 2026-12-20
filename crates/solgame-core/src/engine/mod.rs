@@ -22,6 +22,7 @@ pub mod links;
 mod model;
 pub mod pyramid;
 pub mod registry;
+pub mod robert;
 mod rules;
 pub mod save;
 mod scoring;

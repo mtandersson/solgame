@@ -131,7 +131,8 @@ impl GenericBoard {
             australian_patience::AUSTRALIAN_PATIENCE, batsford::BATSFORD,
             corner_suite::CORNER_SUITE, double_klondike::DOUBLE_KLONDIKE,
             forty_thieves::FORTY_AND_EIGHT, fourteen_out::FOURTEEN_OUT, golf::GOLF_RUSH,
-            klondike::ALASKA, links::LINKS, scorpion::SCORPION, thirteens::THIRTEENS,
+            klondike::ALASKA, links::LINKS, robert::ROBERT, scorpion::SCORPION,
+            thirteens::THIRTEENS,
         };
         if game.spec().id.as_str() == THIRTEENS {
             BoardLayout::THIRTEENS
@@ -139,6 +140,8 @@ impl GenericBoard {
             BoardLayout::FOURTEEN_OUT
         } else if game.spec().id.as_str() == LINKS {
             BoardLayout::LINKS
+        } else if game.spec().id.as_str() == ROBERT {
+            BoardLayout::ROBERT
         } else if game.spec().id.as_str() == GOLF_RUSH {
             BoardLayout::GOLF_RUSH
         } else if game.spec().id.as_str() == SCORPION {

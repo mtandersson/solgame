@@ -2,7 +2,7 @@
 //! conservative autoplay and the complete finish plan. They only read the
 //! position and propose [`Action`]s; the caller applies them.
 
-use super::{Action, Game as _, RuleGame, ZoneId, ZoneRole};
+use super::{Action, Game as _, RankStep, RuleGame, ZoneId, ZoneRole};
 use crate::Suit;
 
 /// Cards of this suit already on foundations.
@@ -33,6 +33,16 @@ pub fn foundation_action(game: &RuleGame, from: ZoneId) -> Option<Action> {
 /// tableau tops, in that order.
 pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
     let spec = game.spec();
+    // A wrapping target changes the ranks available on the very next turn.
+    // The usual opposite-colour safety test for suited foundations cannot
+    // justify moving a card onto it, even when that card is an Ace.
+    if spec
+        .rules
+        .iter()
+        .any(|rule| rule.to == ZoneRole::Foundation && rule.onto.rank == RankStep::AdjacentWrap)
+    {
+        return None;
+    }
     [ZoneRole::Waste, ZoneRole::Cell, ZoneRole::Tableau]
         .into_iter()
         .flat_map(|role| spec.zones_of(role))

@@ -180,6 +180,17 @@ impl BoardLayout {
         ..Self::KLONDIKE
     };
 
+    /// Stock, waste and one shared target, with no row of columns.
+    pub const ROBERT: Self = Self {
+        card_width: 100.,
+        card_height: 126.,
+        top: 255.,
+        left: 330.,
+        gap: 120.,
+        top_zones: &[Zone::Stock, Zone::Waste, Zone::FoundationPile(0)],
+        ..Self::SPIDER
+    };
+
     pub const GOLF_RUSH: Self = Self {
         top_zones: &[Zone::Stock, Zone::Waste],
         ..Self::KLONDIKE

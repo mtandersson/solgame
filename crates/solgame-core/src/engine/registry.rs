@@ -29,6 +29,7 @@ use super::{
         KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
     },
     pyramid::{pyramid, PYRAMID},
+    simple_simon::{simple_simon, SIMPLE_SIMON},
     spider::{
         spider, spider_with_profile, SpiderProfile, SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT,
         SPIDER_4SUIT,
@@ -122,7 +123,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 63] = [
+const DEFINITIONS: [Definition; 64] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -1685,6 +1686,31 @@ const DEFINITIONS: [Definition; 63] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: SIMPLE_SIMON,
+        factory: simple_simon,
+        metadata: Metadata {
+            name: "Simple Simon",
+            family: Family::Spider,
+            rules: RuleText {
+                summary: "Build down by rank, then assemble four full runs in suit.",
+                layout: "All 52 cards start face up in ten columns, with heights 8, 8, 8, 7, 6, 5, 4, 3, 2 and 1.",
+                stock: "There is no stock or redeal. Completed runs are set aside automatically.",
+                tip: "A change of suit is allowed when building, but it breaks the group you can move together.",
+                objective: "Complete one descending King-to-Ace run in each suit.",
+                moves: &[
+                    "Build one rank down regardless of suit. A King cannot be placed on an Ace.",
+                    "Move one exposed card or a group in descending order in one suit.",
+                    "Fill an empty column with any exposed card or a valid group.",
+                    "A complete exposed King-to-Ace run in one suit is removed automatically; it cannot be moved back.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["one deck", "suited runs", "open tableau", "no stock"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -1831,6 +1857,7 @@ mod tests {
                 "accordion",
                 "clock",
                 "streets-and-alleys",
+                "simple-simon",
             ]
         );
         for entry in entries() {
@@ -1923,6 +1950,7 @@ mod tests {
             accordion(),
             clock(),
             streets_and_alleys(),
+            simple_simon(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

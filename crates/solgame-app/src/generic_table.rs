@@ -520,6 +520,7 @@ impl GenericTable {
                     assist::removal_finish_plan(&self.game)
                 } else {
                     assist::target_finish_plan(&self.game)
+                        .or_else(|| assist::pile_merge_finish_plan(&self.game))
                 }
             })
             .flatten()
@@ -534,6 +535,9 @@ impl GenericTable {
                         if self.game.spec().zones[to.index()].role == ZoneRole::Waste =>
                     {
                         "Safe card moved to the target."
+                    }
+                    Action::Move { .. } if assist::supports_pile_merge_finish(self.game.spec()) => {
+                        "Safe piles merged."
                     }
                     Action::Move { to, .. }
                         if self.game.spec().zones[to.index()].role == ZoneRole::Tableau =>

@@ -17,7 +17,8 @@ move of a losing finish plan.
 | Shared removal route | 9 | Prove a complete visible, empty-stock finish using only pair/single removals. |
 | Shared target route | 2 | Golf Rush and non-wrapping TriPeaks: prove a complete visible, empty-stock finish using moves to one target. |
 | Shared collection route | 2 | Simple Simon and Scorpion: prove a complete visible, empty-stock finish via shifts that immediately collect suited runs. |
-| Shared, no productive route | 4 | Toggle works but the current Auto planner cannot advance these games, even in otherwise eligible positions. |
+| Shared pile-merge route | 1 | Accordion: prove a complete visible finish via whole-pile merges without losing cards. |
+| Shared, no productive route | 3 | Toggle works but the current Auto planner cannot advance these games, even in otherwise eligible positions. |
 
 The shared test derives families from the registry and checks the actual
 controller's first tick on one seeded opening per game. These are structural
@@ -28,8 +29,6 @@ display-server run is required for the audit test.
 
 ## Gaps and next steps
 
-- **Accordion:** Needs legal tableau-to-tableau merges to reach one pile.
-  No foundation, target, or removal policy models those merges.
 - **Gaps:** Wins by rearranging cards into suited rows; placement and the
   optional redeal have no matching proof. Redeal should not be automated.
 - **Clock:** The forced reveal/advance chain involves hidden cards and has

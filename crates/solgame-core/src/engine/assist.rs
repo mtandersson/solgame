@@ -3,8 +3,8 @@
 //! position and propose [`Action`]s; the caller applies them.
 
 use super::{
-    Action, ColourRule, EmptyAccepts, Event, Game as _, MaxRun, RankStep, RuleGame, SuitRule,
-    WinRule, ZoneId, ZoneRole,
+    Action, ColourRule, EmptyAccepts, Event, Game as _, GameSpec, MaxRun, RankStep, RuleGame,
+    SuitRule, WinRule, ZoneId, ZoneRole,
 };
 use crate::{Rank, Suit};
 
@@ -302,6 +302,84 @@ pub fn collection_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
             }
         }
         plan.push(next?);
+        if sim.is_won() {
+            return Some(plan);
+        }
+    }
+    None
+}
+
+/// Whether a spec uses stockless, leftward whole-pile merges to win.
+/// This is a rule-shape check, not a statement that a given board is solvable.
+pub fn supports_pile_merge_finish(spec: &GameSpec) -> bool {
+    spec.win == WinRule::OnePile(ZoneRole::Tableau)
+        && spec
+            .zones
+            .iter()
+            .all(|zone| matches!(zone.role, ZoneRole::Tableau | ZoneRole::Stock))
+        && spec
+            .reach
+            .as_ref()
+            .is_some_and(|reach| reach.role == ZoneRole::Tableau && !reach.offsets.is_empty())
+        && !spec.rules.is_empty()
+        && spec.rules.iter().all(|rule| {
+            rule.from == ZoneRole::Tableau
+                && rule.to == ZoneRole::Tableau
+                && rule.max_run == MaxRun::WholePile
+                && rule.empty == EmptyAccepts::None
+        })
+        && spec.stock.is_none()
+        && spec.pair.is_none()
+        && spec.refill.is_none()
+        && spec.collect.is_none()
+        && spec.compaction.is_none()
+        && spec.deal_row.is_none()
+        && spec.clock.is_none()
+}
+
+/// Prove a complete visible finish by always taking the first legal leftward
+/// merge. Each accepted action must remove an occupied pile and conserve every
+/// card. Never draw, rearrange, or return a losing prefix.
+pub fn pile_merge_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
+    let spec = game.spec();
+    if game.is_won()
+        || !supports_pile_merge_finish(spec)
+        || game.view().zones.iter().any(|zone| {
+            (zone.role == ZoneRole::Stock && !zone.cards.is_empty())
+                || zone.cards.iter().any(|card| !card.face_up)
+        })
+    {
+        return None;
+    }
+    let reach = spec.reach.as_ref()?;
+    let mut offsets = reach.offsets.clone();
+    // Match engine order (ascending source then destination) without
+    // enumerating every possible partial suffix or empty destination.
+    offsets.sort_unstable_by(|a, b| b.cmp(a));
+    let mut occupied = spec.zones_of(ZoneRole::Tableau);
+    occupied.retain(|&zone| !game.zone(zone).is_empty());
+    let mut sim = game.clone();
+    let mut plan = Vec::new();
+    for _ in 1..occupied.len() {
+        let (source, action) = occupied.iter().enumerate().find_map(|(i, &from)| {
+            let count = u8::try_from(sim.zone(from).len()).ok()?;
+            offsets.iter().find_map(|&offset| {
+                let to = *occupied.get(i.checked_sub(usize::from(offset))?)?;
+                let action = Action::Move { from, to, count };
+                sim.can_apply(action).then_some((i, action))
+            })
+        })?;
+        let Action::Move { from, to, count } = action else {
+            return None;
+        };
+        let merged_len = sim.zone(to).len() + usize::from(count);
+        sim.apply(action).ok()?;
+        // Everything stays on the tableau, with exactly one source emptied.
+        if !sim.zone(from).is_empty() || sim.zone(to).len() != merged_len {
+            return None;
+        }
+        occupied.remove(source);
+        plan.push(action);
         if sim.is_won() {
             return Some(plan);
         }

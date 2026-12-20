@@ -34,9 +34,9 @@ impl Policy {
 
     pub fn label(self) -> &'static str {
         match self {
-            Policy::Keep => "Auto on new deals: keep my choice",
-            Policy::PerGame => "Auto on new deals: remember per patience",
-            Policy::StartOff => "Auto on new deals: start off",
+            Policy::Keep => "Auto on new deals: Keep",
+            Policy::PerGame => "Auto on new deals: Per patience",
+            Policy::StartOff => "Auto on new deals: Off",
         }
     }
 

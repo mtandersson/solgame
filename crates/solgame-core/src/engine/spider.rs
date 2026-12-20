@@ -150,7 +150,7 @@ pub fn grounds_for_a_divorce() -> Arc<GameSpec> {
         face_up_tail: 5,
     };
     let transfer = &mut spec.rules[0];
-    transfer.max_run = MaxRun::Unlimited;
+    transfer.max_run = MaxRun::UnlimitedWithEmptyBuffers;
     transfer.run.rank = RankStep::DescendingWrap;
     transfer.onto.rank = RankStep::DescendingWrap;
     spec.collect

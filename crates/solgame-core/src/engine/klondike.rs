@@ -15,6 +15,7 @@ pub(crate) const EASTHAVEN_ROW_WIDTH: DealRowWidth = DealRowWidth::AllowFinalPar
 pub const YUKON: &str = "yukon";
 const YUKON_OPENING_UP: u8 = 5;
 pub const RUSSIAN: &str = "russian";
+pub const ALASKA: &str = "alaska";
 pub const WHITEHEAD: &str = "whitehead";
 pub const THOUGHTFUL: &str = "thoughtful";
 
@@ -111,6 +112,21 @@ pub fn russian() -> Arc<GameSpec> {
         Redeals::Limited(0),
         KlondikeLayout::Russian,
     )
+}
+
+/// Alaska uses the Yukon opening with bidirectional same-suit building.
+pub fn alaska() -> Arc<GameSpec> {
+    let mut spec = Arc::unwrap_or_clone(russian());
+    spec.id = GameId::new(ALASKA);
+    spec.title = "Alaska".into();
+    spec.rules.retain(|rule| rule.from != ZoneRole::Foundation);
+    for rule in &mut spec.rules {
+        if rule.to == ZoneRole::Tableau {
+            rule.onto.rank = RankStep::Adjacent;
+        }
+    }
+    spec.validate().expect("built-in spec is valid");
+    Arc::new(spec)
 }
 
 impl KlondikeLayout {

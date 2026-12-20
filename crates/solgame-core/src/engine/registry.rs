@@ -7,6 +7,7 @@ use super::{
     accordion::{accordion, ACCORDION},
     australian_patience::{australian_patience, AUSTRALIAN_PATIENCE},
     batsford::{batsford, BATSFORD},
+    black_hole::{black_hole, BLACK_HOLE},
     canfield::{canfield, CANFIELD},
     clock::{clock, CLOCK},
     corner_suite::{corner_suite, CORNER_SUITE},
@@ -132,7 +133,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 76] = [
+const DEFINITIONS: [Definition; 77] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2012,6 +2013,30 @@ const DEFINITIONS: [Definition; 76] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: BLACK_HOLE,
+        factory: black_hole,
+        metadata: Metadata {
+            name: "Black Hole",
+            family: Family::Golf,
+            rules: RuleText {
+                summary: "Send each fan's exposed card into a single target pile.",
+                layout: "The Ace of Spades begins in the middle. Seventeen fans of three open cards surround it.",
+                stock: "The entire deck is dealt at the start; there are no draws.",
+                tip: "When two exposed cards have the same rank, consider what each one reveals before choosing.",
+                objective: "Clear all seventeen fans into the center.",
+                moves: &[
+                    "Play only the top card of a fan, and only to the central target.",
+                    "The played card must be one rank higher or lower than the target's top card, regardless of suit.",
+                    "Ace and King are neighbours in either direction. Aces also connect to Twos.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["adjacent ranks", "wrapping", "all visible", "no stock"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2171,6 +2196,7 @@ mod tests {
                 "golf-rush",
                 "fourteen-out",
                 "batsford",
+                "black-hole",
             ]
         );
         for entry in entries() {
@@ -2276,6 +2302,7 @@ mod tests {
             golf_rush(),
             fourteen_out(),
             batsford(),
+            black_hole(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

@@ -845,6 +845,25 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                     });
                 }
             }
+            DealStep::SpecificCard {
+                role,
+                card,
+                face_up,
+            } => {
+                let id = spec.first_of(*role).expect("validated");
+                let index = deck
+                    .iter()
+                    .rposition(|state| state.card == *card)
+                    .ok_or_else(|| {
+                        SpecError(format!(
+                            "{}: requested opening card is no longer in the deck",
+                            spec.id
+                        ))
+                    })?;
+                let mut state = deck.remove(index);
+                state.face_up = *face_up;
+                zones[id.index()].push(state);
+            }
             DealStep::Rest { role, face_up } => {
                 let id = spec.first_of(*role).expect("validated");
                 zones[id.index()].extend(deck.drain(..).map(|card| CardState {

@@ -115,6 +115,8 @@ pub enum RankStep {
     Ascending,
     /// The ranks differ by exactly one; king and ace do not wrap.
     Adjacent,
+    /// Adjacent ranks in either direction, including king and ace.
+    AdjacentWrap,
     /// As `Descending`, and a king lies on an ace.
     DescendingWrap,
     /// As `Ascending`, and an ace lies on a king.
@@ -155,6 +157,7 @@ impl Link {
             RankStep::Descending => u + 1 == l,
             RankStep::Ascending => u == l + 1,
             RankStep::Adjacent => u.abs_diff(l) == 1,
+            RankStep::AdjacentWrap => matches!(u.abs_diff(l), 1 | 12),
             RankStep::DescendingWrap => u + 1 == l || (u == 13 && l == 1),
             RankStep::AscendingWrap => u == l + 1 || (u == 1 && l == 13),
             RankStep::Equal => u == l,
@@ -241,6 +244,12 @@ pub enum DealStep {
     },
     /// Deck order, one card at a time to each zone of the role in turn, until the deck is empty.
     RoundRobin { role: ZoneRole, face_up: bool },
+    /// Deal the first matching card to the first zone of the role without reordering any other cards.
+    SpecificCard {
+        role: ZoneRole,
+        card: Card,
+        face_up: bool,
+    },
     /// All remaining cards, in deck order, to the first zone of the role.
     Rest { role: ZoneRole, face_up: bool },
 }
@@ -451,6 +460,7 @@ impl GameSpec {
                 | DealStep::BatchEach { role: r, .. }
                 | DealStep::Heights { role: r, .. }
                 | DealStep::RoundRobin { role: r, .. }
+                | DealStep::SpecificCard { role: r, .. }
                 | DealStep::Rest { role: r, .. } => *r,
             };
             if self.first_of(role).is_none() {

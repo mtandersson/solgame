@@ -385,7 +385,7 @@ mod tests {
             .copied()
             .find(|v| v.title() == "Emperor")
             .unwrap();
-        let body = crate::HelpFrame::new(vec2(640., 360.)).body();
+        let body = crate::HelpFrame::new(macroquad::prelude::vec2(640., 360.)).body();
         let map_rows = crate::help_map::Map::opening(variant).unwrap().rows();
         let doc = layout(variant.metadata().rules, body, false, map_rows, |s| {
             s.chars().count() as f32 * 9.

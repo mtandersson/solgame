@@ -11,6 +11,8 @@ const ROW: f32 = 24.;
 #[derive(Default)]
 pub struct RulesScroll {
     start: usize,
+    help: bool,
+    map: Option<crate::help_map::Map>,
 }
 
 #[derive(Clone, Copy)]
@@ -53,29 +55,110 @@ fn document(rule: RuleText, width: f32, measure: impl Fn(&str) -> f32) -> Vec<Li
         });
         let allowance = if style == Style::Move { 18. } else { 0. };
         for text in paragraphs {
-            let mut line = String::new();
-            for word in text.split_whitespace() {
-                let candidate = if line.is_empty() {
-                    word.to_owned()
-                } else {
-                    format!("{line} {word}")
-                };
-                if !line.is_empty() && measure(&candidate) > width - allowance {
-                    output.push(Line {
-                        style,
-                        text: std::mem::take(&mut line),
-                    });
-                    line.push_str(word);
-                } else {
-                    line = candidate;
-                }
-            }
-            if !line.is_empty() {
-                output.push(Line { style, text: line });
-            }
+            output.extend(
+                wrap(text, width - allowance, &measure)
+                    .into_iter()
+                    .map(|text| Line { style, text }),
+            );
         }
     }
     output
+}
+
+fn wrap(text: &str, width: f32, measure: impl Fn(&str) -> f32) -> Vec<String> {
+    let mut output = Vec::new();
+    let mut line = String::new();
+    for word in text.split_whitespace() {
+        let candidate = if line.is_empty() {
+            word.to_owned()
+        } else {
+            format!("{line} {word}")
+        };
+        if !line.is_empty() && measure(&candidate) > width {
+            output.push(std::mem::take(&mut line));
+            line.push_str(word);
+        } else {
+            line = candidate;
+        }
+    }
+    if !line.is_empty() {
+        output.push(line);
+    }
+    output
+}
+
+enum Row {
+    Title(&'static str),
+    Goal(String),
+    Text(String),
+    Bullet(String, bool),
+    Space,
+}
+
+struct Layout {
+    rows: Vec<Row>,
+    diagram: Option<Rect>,
+}
+
+fn layout(
+    rule: RuleText,
+    rect: Rect,
+    wide: bool,
+    map_rows: usize,
+    measure: impl Fn(&str) -> f32,
+) -> Layout {
+    let width = rect.w - 24.;
+    let side = wide && map_rows > 0;
+    let mut rows = vec![Row::Title("OBJECTIVE")];
+    rows.extend(
+        wrap(rule.objective, width - 24., &measure)
+            .into_iter()
+            .map(Row::Goal),
+    );
+    rows.push(Row::Space);
+    let first = rows.len();
+    let diagram = (map_rows > 0).then(|| {
+        Rect::new(
+            if side {
+                rect.x + width - 388.
+            } else {
+                rect.x + (width - 490.).max(0.) / 2.
+            },
+            first as f32 * ROW,
+            if side { 388. } else { width.min(490.) },
+            map_rows as f32 * ROW - 4.,
+        )
+    });
+    if !side {
+        rows.resize_with(first + map_rows, || Row::Space);
+    }
+    rows.push(Row::Title("Layout"));
+    rows.extend(
+        wrap(
+            rule.layout,
+            if side { width - 412. } else { width - 12. },
+            &measure,
+        )
+        .into_iter()
+        .map(Row::Text),
+    );
+    while rows.len() < first + map_rows {
+        rows.push(Row::Space);
+    }
+    rows.push(Row::Title("Moves"));
+    for text in rule.moves {
+        rows.extend(
+            wrap(text, width - 34., &measure)
+                .into_iter()
+                .enumerate()
+                .map(|(i, text)| Row::Bullet(text, i == 0)),
+        );
+    }
+    for (title, text) in [("Stock", rule.stock), ("Tip", rule.tip)] {
+        rows.push(Row::Title(title));
+        rows.extend(wrap(text, width - 12., &measure).into_iter().map(Row::Text));
+    }
+    Layout { rows, diagram }
 }
 
 fn capacity(rect: Rect) -> usize {
@@ -83,6 +166,67 @@ fn capacity(rect: Rect) -> usize {
 }
 
 impl RulesScroll {
+    pub fn for_help(variant: crate::variant::Variant) -> Self {
+        Self {
+            start: 0,
+            help: true,
+            map: crate::help_map::Map::opening(variant),
+        }
+    }
+    fn help_layout(&self, rule: RuleText, rect: Rect) -> Layout {
+        let mut doc = layout(
+            rule,
+            rect,
+            macroquad::prelude::screen_width() >= 1050.,
+            self.map.as_ref().map_or(0, |m| m.rows()),
+            |s| text_width(s, SIZE),
+        );
+        if let Some(map) = &self.map {
+            doc.rows.push(Row::Title("Board guide"));
+            doc.rows.extend(
+                wrap(&map.description(), rect.w - 36., |s| text_width(s, SIZE))
+                    .into_iter()
+                    .map(Row::Text),
+            );
+        }
+        doc
+    }
+    fn draw_help(&self, doc: &Layout, rect: Rect, start: usize, visible: usize) {
+        use crate::art::strong;
+        let p = palette();
+        if let (Some(map), Some(mut area)) = (&self.map, doc.diagram) {
+            area.y += rect.y - start as f32 * ROW;
+            map.draw(
+                area,
+                Rect::new(rect.x, rect.y, rect.w, visible as f32 * ROW),
+            );
+        }
+        for (i, row) in doc.rows.iter().skip(start).take(visible).enumerate() {
+            let y = rect.y + i as f32 * ROW;
+            let x = rect.x;
+            match row {
+                Row::Title("OBJECTIVE") | Row::Goal(_) => {
+                    plate(Rect::new(x, y, rect.w - 24., ROW + 0.5), 0., rgb(p.bar));
+                    plate(Rect::new(x, y, 4., ROW + 0.5), 0., rgb(p.accent));
+                    if let Row::Goal(text) = row {
+                        words(text, x + 12., y + 17., SIZE, rgb(p.ink));
+                    } else {
+                        strong("OBJECTIVE", x + 12., y + 18., 15., rgb(p.accent));
+                    }
+                }
+                Row::Title(text) => strong(text, x, y + 20., 20., rgb(p.accent)),
+                Row::Text(text) => words(text, x, y + 18., SIZE, rgb(p.ink)),
+                Row::Bullet(text, first) => {
+                    if *first {
+                        macroquad::prelude::draw_circle(x + 7., y + 12., 3., rgb(p.accent));
+                    }
+                    words(text, x + 22., y + 18., SIZE, rgb(p.ink));
+                }
+                Row::Space => {}
+            }
+        }
+    }
+
     fn shift(&mut self, by: ScrollBy, total: usize, visible: usize) {
         let limit = total.saturating_sub(visible);
         self.start = match by {
@@ -117,15 +261,29 @@ impl RulesScroll {
             None
         };
         if let Some(action) = action {
-            self.shift(action, body(rule, rect).len(), capacity(rect));
+            let total = if self.help {
+                self.help_layout(rule, rect).rows.len()
+            } else {
+                body(rule, rect).len()
+            };
+            self.shift(action, total, capacity(rect));
         }
     }
 
     pub fn draw(&self, rule: RuleText, rect: Rect) {
-        let rows = body(rule, rect);
+        let help = self.help.then(|| self.help_layout(rule, rect));
+        let rows = if self.help {
+            Vec::new()
+        } else {
+            body(rule, rect)
+        };
+        let total = help.as_ref().map_or(rows.len(), |d| d.rows.len());
         let visible = capacity(rect);
-        let limit = rows.len().saturating_sub(visible);
+        let limit = total.saturating_sub(visible);
         let start = self.start.min(limit);
+        if let Some(doc) = help {
+            self.draw_help(&doc, rect, start, visible);
+        }
         for (i, line) in rows.iter().skip(start).take(visible).enumerate() {
             let y = rect.y + SIZE + i as f32 * ROW;
             let (x, color) = match line.style {
@@ -138,7 +296,7 @@ impl RulesScroll {
         if limit > 0 {
             let x = rect.right() - 7.;
             let track = rect.h;
-            let thumb = (track * visible as f32 / rows.len() as f32).max(16.);
+            let thumb = (track * visible as f32 / total as f32).max(16.);
             let y = rect.y + (track - thumb) * start as f32 / limit as f32;
             plate(Rect::new(x, rect.y, 5., track), 2., rgb(palette().border));
             plate(Rect::new(x, y, 5., thumb), 2., rgb(palette().muted));
@@ -198,6 +356,50 @@ mod tests {
             assert_eq!(scroll.start + 7, rows.len());
             scroll.shift(ScrollBy::Start, rows.len(), 7);
             assert_eq!(scroll.start, 0);
+        }
+    }
+
+    #[test]
+    fn layout_wraps_bullets_and_places_diagram_above_or_beside_layout() {
+        let rect = crate::HELP_BODY;
+        for &v in crate::variant::VARIANTS.iter() {
+            let rule = v.metadata().rules;
+            for wide in [false, true] {
+                let doc = layout(rule, rect, wide, 6, |s| s.chars().count() as f32 * 10.);
+                let area = doc.diagram.unwrap();
+                assert!(area.x >= rect.x && area.right() <= rect.right() - 24.);
+                let heading = doc
+                    .rows
+                    .iter()
+                    .position(|row| matches!(row, Row::Title("Layout")))
+                    .unwrap() as f32
+                    * ROW;
+                if wide {
+                    assert_eq!(area.y, heading);
+                } else {
+                    assert!(area.bottom() <= heading);
+                }
+                assert_eq!(
+                    doc.rows
+                        .iter()
+                        .filter(|r| matches!(r, Row::Bullet(_, true)))
+                        .count(),
+                    rule.moves.len()
+                );
+                for (i, row) in doc.rows.iter().enumerate() {
+                    if let Row::Text(text) | Row::Bullet(text, _) | Row::Goal(text) = row {
+                        let w = if wide
+                            && (i as f32 * ROW) >= area.y
+                            && (i as f32 * ROW) < area.bottom()
+                        {
+                            area.x - rect.x
+                        } else {
+                            rect.w - 24.
+                        };
+                        assert!(text.chars().count() as f32 * 10. <= w, "{v:?} {text}");
+                    }
+                }
+            }
         }
     }
 

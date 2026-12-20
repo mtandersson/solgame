@@ -22,6 +22,7 @@ pub mod registry;
 mod rules;
 pub mod save;
 mod scoring;
+pub mod scorpion;
 pub mod simple_simon;
 mod spec;
 pub mod spider;

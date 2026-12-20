@@ -478,7 +478,7 @@ impl GenericTable {
     /// Manual input interrupts Auto; it resumes by itself once nothing is picked up
     /// any more, whether or not the gesture moved a card. Undo, redo and Finish
     /// pause it explicitly instead.
-    fn stop_autoplay(&mut self) {
+    pub(crate) fn stop_autoplay(&mut self) {
         self.interrupted |= self.autoplay;
         self.autoplay = false;
     }

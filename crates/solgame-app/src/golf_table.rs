@@ -109,6 +109,7 @@ impl GolfTable {
 
     /// The common validated move path for desktop and headless players.
     pub fn execute(&mut self, action: Action) -> Result<(), MoveError> {
+        self.game.table.stop_autoplay();
         let result = self.game.apply(action);
         if result.is_err() {
             crate::feedback::rejected();
@@ -149,6 +150,26 @@ impl GolfTable {
         true
     }
 
+    pub fn autoplay_enabled(&self) -> bool {
+        self.game.table.autoplay_enabled()
+    }
+
+    pub fn autoplay_running(&self) -> bool {
+        self.game.table.autoplay
+    }
+
+    pub fn toggle_autoplay(&mut self) {
+        self.game.table.toggle_autoplay();
+    }
+
+    pub fn inherit_autoplay(&mut self, enabled: bool, new_deal: bool) {
+        self.game.table.inherit_autoplay(enabled, new_deal);
+    }
+
+    pub fn advance_autoplay(&mut self, now: f64, blocked: bool) {
+        self.game.advance_autoplay(now, blocked);
+    }
+
     pub fn undo(&mut self) {
         self.game.undo();
     }
@@ -160,11 +181,17 @@ impl GolfTable {
     }
 
     pub fn replay(&mut self) {
-        *self = Self::new(self.game.seed());
+        self.replace_deal(self.game.seed());
     }
 
     pub fn new_deal(&mut self) {
-        *self = Self::new(self.game.seed().wrapping_add(1));
+        self.replace_deal(self.game.seed().wrapping_add(1));
+    }
+
+    fn replace_deal(&mut self, seed: u64) {
+        let choice = self.autoplay_enabled();
+        *self = Self::new(seed);
+        self.inherit_autoplay(choice, true);
     }
 }
 
@@ -290,6 +317,109 @@ mod tests {
         assert_eq!(table.game, initial);
         table.new_deal();
         assert_eq!(table.game().seed(), 1);
+    }
+
+    #[test]
+    fn native_golf_auto_waits_for_stock_then_resumes_and_refreshes_the_board() -> io::Result<()> {
+        use solgame_core::engine::assist;
+
+        let mut table = GolfTable::new(0);
+        let fixture = include_str!("../../solgame-core/tests/fixtures/golf-seed-0.replay");
+        let actions: Vec<_> = fixture
+            .split_whitespace()
+            .map(|token| match token {
+                "D" => Action::Draw,
+                _ => Action::Play {
+                    column: token.parse().unwrap(),
+                },
+            })
+            .collect();
+        let last_draw = actions.iter().rposition(|&a| a == Action::Draw).unwrap();
+        for &action in &actions[..last_draw] {
+            table.execute(action).unwrap();
+        }
+
+        table.toggle_autoplay();
+        table.advance_autoplay(0., false);
+        assert!(table.autoplay_enabled() && table.autoplay_running());
+        assert_eq!(table.game().view().stock_count, 1);
+        assert_eq!(table.game().move_count(), last_draw);
+        assert!(table.keys(|key| key == KeyCode::D, false));
+        assert_eq!(table.game().view().stock_count, 0);
+        assert!(!table.autoplay_running());
+
+        let mut manual = actions[last_draw + 1..].iter();
+        let plan = loop {
+            if let Some(plan) = assist::target_finish_plan(table.game().rules()) {
+                break plan;
+            }
+            table
+                .execute(
+                    *manual
+                        .next()
+                        .expect("a proven finish before the final move"),
+                )
+                .unwrap();
+        };
+        let history = History::new(std::env::temp_dir().join("solgame-golf-auto-test"));
+        let mut expected = GolfTable::from_save(table.save()?, &history)?;
+        let attempt = table.attempt_state().0;
+        expected.inherit_autoplay(true, false);
+        expected.advance_autoplay(0., false);
+        assert!(!expected.autoplay_running());
+        assert_eq!(expected.game(), table.game());
+        let before = table.game().move_count();
+        table.advance_autoplay(1., true);
+        assert!(!table.autoplay_running());
+        table.advance_autoplay(2., false);
+        assert!(table.autoplay_running());
+        assert_eq!(table.game().move_count(), before);
+        for (i, action) in plan.into_iter().enumerate() {
+            expected
+                .execute(expected.game().legacy_for(action).unwrap())
+                .unwrap();
+            table.advance_autoplay(3. + 10. * i as f64, false);
+            assert_eq!(table.game().move_count(), before + i + 1);
+            // The cached view backs the native board and must track every Auto move.
+            assert_eq!(table.game().view(), expected.game().view());
+        }
+        assert_eq!(table.game().outcome(), Outcome::Won);
+        assert_eq!(table.observe_win().unwrap().attempt, attempt);
+        assert!(table.observe_win().is_none());
+        table.undo();
+        assert_eq!(table.game().outcome(), Outcome::InProgress);
+        assert!(table.autoplay_enabled() && !table.autoplay_running());
+        table.advance_autoplay(100., false);
+        assert_eq!(table.game().outcome(), Outcome::InProgress);
+        table.replay();
+        assert!(table.autoplay_enabled() && table.autoplay_running());
+        assert_eq!(table.game().seed(), 0);
+        table.new_deal();
+        assert!(table.autoplay_enabled() && table.autoplay_running());
+        assert_eq!(table.game().seed(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn native_golf_auto_waits_if_a_legal_move_is_not_a_proven_finish() {
+        use solgame_core::engine::assist;
+
+        let mut table = (0..32)
+            .find_map(|seed| {
+                let mut candidate = GolfTable::new(seed);
+                while candidate.execute(Action::Draw).is_ok() {}
+                (!candidate.game().legal_actions().is_empty()
+                    && assist::target_finish_plan(candidate.game().rules()).is_none())
+                .then_some(candidate)
+            })
+            .expect("seed with a legal move, but no proven finish, after exhausting stock");
+        let before = table.game().rules().clone();
+        table.toggle_autoplay();
+        for time in [0., 1., 5.] {
+            table.advance_autoplay(time, false);
+            assert_eq!(table.game().rules(), &before);
+            assert!(table.autoplay_enabled() && table.autoplay_running());
+        }
     }
 
     #[test]

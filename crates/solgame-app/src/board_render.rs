@@ -23,7 +23,8 @@ pub struct Paint<'a> {
     pub selected: Option<(ZoneId, usize)>,
     /// Where dealt cards fly from.
     pub deal_from: Rect,
-    /// Position of a card in the opening deal; `None` for cards that never fly.
+    /// Position of a card in the deal under way; `None` for cards that never fly.
+    /// A card's band shows once the card above it (index + 1) has landed.
     pub deal_order: &'a dyn Fn(ZoneId, usize) -> Option<usize>,
     pub deal_total: usize,
     /// Report cards to the shared glide queue, so moves glide and turns flip.
@@ -74,22 +75,26 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                     continue;
                 }
             }
-            let next_landed = ordinal.is_none_or(|o| paint.motion.landed(o + 1, total));
+            let next_landed =
+                (paint.deal_order)(zone, index + 1).is_none_or(|o| paint.motion.landed(o, total));
             let band = rects
                 .get(index + 1)
                 .filter(|_| fanned && next_landed)
                 .map(|next| Rect::new(rect.x, rect.y, rect.w, next.y - rect.y));
             match (state.face_up, band, paint.track) {
-                (false, _, track) => {
-                    if track {
-                        card_flight::with(|f| f.note_down(rect));
-                    }
+                // Face-down places are noted even untracked, so a turned card flips.
+                (false, _, _) => {
+                    card_flight::with(|f| f.note_down(rect));
                     card_back_themed(rect, paint.look.back);
                 }
                 (true, Some(band), true) => board_band(band, state.card, paint.look.face),
-                (true, Some(band), false) => face_band(band, state.card, paint.look.face),
+                (true, Some(band), false) => {
+                    art::face_turning(band, |r| face_band(r, state.card, paint.look.face))
+                }
                 (true, None, true) => board_face(rect, state.card, paint.look.face),
-                (true, None, false) => face_themed(rect, state.card, paint.look.face),
+                (true, None, false) => {
+                    art::face_turning(rect, |r| face_themed(r, state.card, paint.look.face))
+                }
             }
         }
         let frames = [
@@ -105,7 +110,10 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
             } else {
                 cards.len().saturating_sub(1)
             };
-            if !landed.get(at).copied().unwrap_or(true) {
+            // Frame only a card that is drawn: not one being dragged or gone.
+            if !landed.get(at).copied().unwrap_or(true)
+                || fanned && !cards.is_empty() && index >= cards.len()
+            {
                 continue;
             }
             let rect = if fanned {

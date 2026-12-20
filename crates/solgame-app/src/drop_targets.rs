@@ -5,6 +5,7 @@ use crate::{
     slot, FreeTable, SpiderTable, Spot, Table, Zone,
 };
 use macroquad::prelude::*;
+use solgame_core::engine::ZoneRole;
 use solgame_core::freecell::{Move as FreeMove, Pile};
 use solgame_core::{Destination, Move, Suit};
 
@@ -98,7 +99,11 @@ pub fn free(table: &FreeTable) {
     }
 }
 pub fn spider(table: &SpiderTable) {
-    let Some(Source::Column(from, index)) = held::current().map(|h| h.source()) else {
+    let Some(Source::Zone(zone, index)) = held::current().map(|h| h.source()) else {
+        return;
+    };
+    let tableau = table.game.rules().spec().zones_of(ZoneRole::Tableau);
+    let Some(from) = tableau.iter().position(|&z| z == zone) else {
         return;
     };
     let layout = table.layout();

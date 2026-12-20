@@ -3476,8 +3476,9 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "The three short starting fans are your only reusable gaps. Save one for a blocked suit.",
                 objective: "Move all 52 cards home by building up in each suit for one full rank cycle.",
                 moves: &[
-                    "A fan holds at most three cards. Move one top card at a time up or down by one in its suit; King and Ace are neighbours.",
+                    "A fan holds at most three cards. An ordinary move takes one top card up or down by one in its suit; King and Ace are neighbours.",
                     "Any single card can fill an empty fan that began with two cards. The other empty fans stay closed.",
+                    "Drag a linked stack if each top card can park in its own empty short fan and the destination has room.",
                     "Each empty home starts at the same rank as the dealt home card. The suited sequence wraps from King to Ace.",
                 ],
             },

@@ -271,7 +271,9 @@ impl RuleGame {
                 .filter(|r| r.from == role)
                 .any(|rule| {
                     let size_ok = match rule.max_run {
-                        MaxRun::One | MaxRun::OneWithEmptyBuffers => count == 1,
+                        MaxRun::One | MaxRun::OneWithEmptyBuffers | MaxRun::OneWithZoneBuffers => {
+                            count == 1
+                        }
                         MaxRun::WholePile => count == pile.len(),
                         MaxRun::FreeCellsOnly => count <= self.empty_cell_count() + 1,
                         MaxRun::Unlimited
@@ -288,7 +290,7 @@ impl RuleGame {
     fn buffered_chunks(&self, from: ZoneId, count: usize) -> Option<Vec<u8>> {
         let rule = self.rule_for(ZoneRole::Tableau, ZoneRole::Tableau)?;
         let singles = match rule.max_run {
-            MaxRun::OneWithEmptyBuffers
+            MaxRun::OneWithEmptyBuffers | MaxRun::OneWithZoneBuffers
                 if matches!(
                     rule.onto.rank,
                     RankStep::Descending
@@ -309,7 +311,7 @@ impl RuleGame {
             _ => return None,
         };
         if self.role(from) != Some(ZoneRole::Tableau)
-            || rule.empty != EmptyAccepts::Any
+            || (rule.max_run != MaxRun::OneWithZoneBuffers && rule.empty != EmptyAccepts::Any)
             || !(2..=13).contains(&count)
             || self.spec.zones[from.index()]
                 .blocked_by
@@ -364,18 +366,47 @@ impl RuleGame {
         (chunks.len() > 1).then_some(chunks)
     }
 
-    fn empty_buffer_columns(&self, to: Option<ZoneId>) -> impl Iterator<Item = ZoneId> + '_ {
-        self.spec
+    /// Choose a distinct initially empty column for each parked packet. For
+    /// restricted profiles only an explicit per-zone override can opt it in.
+    fn empty_buffer_plan(&self, to: Option<ZoneId>, chunks: &[u8]) -> Option<Vec<(ZoneId, u8)>> {
+        let rule = self.rule_for(ZoneRole::Tableau, ZoneRole::Tableau)?;
+        let mut available: Vec<_> = self
+            .spec
             .zones_of(ZoneRole::Tableau)
             .into_iter()
-            .filter(move |&zone| Some(zone) != to && self.zone(zone).is_empty())
+            .filter(|&zone| {
+                let spec = &self.spec.zones[zone.index()];
+                let accepts = match rule.max_run {
+                    MaxRun::OneWithZoneBuffers => spec.empty_override,
+                    _ => Some(spec.empty_override.unwrap_or(rule.empty)),
+                };
+                Some(zone) != to
+                    && self.zone(zone).is_empty()
+                    && accepts == Some(EmptyAccepts::Any)
+                    && spec.fixed_suit.is_none()
+                    && spec
+                        .blocked_by
+                        .iter()
+                        .all(|&blocker| self.zone(blocker).is_empty())
+            })
+            .collect();
+        let mut parked = Vec::with_capacity(chunks.len());
+        for &count in chunks.iter().rev() {
+            let at = available.iter().position(|&zone| {
+                self.spec.zones[zone.index()]
+                    .capacity
+                    .is_none_or(|capacity| count <= capacity)
+            })?;
+            parked.push((available.remove(at), count));
+        }
+        Some(parked)
     }
 
-    /// May pick up this mixed sequence for an explicit drag or keyboard transfer.
+    /// May pick up this linked sequence for an explicit drag or keyboard transfer.
     /// The destination is still checked using the ordinary engine and proof.
     pub fn can_lift_compound(&self, from: ZoneId, count: usize) -> bool {
         self.buffered_chunks(from, count)
-            .is_some_and(|chunks| self.empty_buffer_columns(None).count() >= chunks.len() - 1)
+            .is_some_and(|chunks| self.empty_buffer_plan(None, &chunks[1..]).is_some())
     }
 
     fn proof_position(&self) -> Self {
@@ -410,13 +441,9 @@ impl RuleGame {
             .buffered_chunks(from, usize::from(count))
             .ok_or(IllegalMove::BrokenRun)?;
         let (bottom, rest) = chunks.split_first().expect("at least two chunks");
-        let parking: Vec<_> = self
-            .empty_buffer_columns(Some(to))
-            .take(rest.len())
-            .collect();
-        if parking.len() != rest.len() {
-            return Err(IllegalMove::RunTooLong);
-        }
+        let parked = self
+            .empty_buffer_plan(Some(to), rest)
+            .ok_or(IllegalMove::RunTooLong)?;
 
         // Stable, bounded choreography: park one top chunk per initial empty
         // column, place the bottom chunk, then restore in reverse parking order.
@@ -427,10 +454,6 @@ impl RuleGame {
             .checked_sub(1)
             .filter(|&index| self.spec.flip_exposed && !self.zone(from)[index].face_up);
         let mut proof = self.proof_position();
-        let parked: Vec<_> = parking
-            .into_iter()
-            .zip(rest.iter().rev().copied())
-            .collect();
         let steps = parked
             .iter()
             .map(|&(buffer, count)| (from, count, buffer))
@@ -791,7 +814,7 @@ impl RuleGame {
             }
         }
         let cap = match rule.max_run {
-            MaxRun::One | MaxRun::OneWithEmptyBuffers => 1,
+            MaxRun::One | MaxRun::OneWithEmptyBuffers | MaxRun::OneWithZoneBuffers => 1,
             MaxRun::Unlimited | MaxRun::UnlimitedWithEmptyBuffers => usize::MAX,
             MaxRun::FreeCells => self.free_cell_capacity(to),
             MaxRun::FreeCellsOnly => self.empty_cell_count() + 1,

@@ -33,8 +33,13 @@ const CARD: (f32, f32) = (86., 108.);
 
 fn free_layout(game: &RuleGame) -> Option<Free> {
     use solgame_core::engine::{
-        accordion::ACCORDION, black_hole::BLACK_HOLE, canfield::CANFIELD, clock::CLOCK, fan::FAN,
-        flower_garden::FLOWER_GARDEN, tripeaks::TRIPEAKS_NON_WRAPPING,
+        accordion::ACCORDION,
+        black_hole::BLACK_HOLE,
+        canfield::CANFIELD,
+        clock::CLOCK,
+        fan::{FAN, SHAMROCKS},
+        flower_garden::FLOWER_GARDEN,
+        tripeaks::TRIPEAKS_NON_WRAPPING,
     };
     let spec = game.spec();
     let place = |f: &dyn Fn(usize, ZoneRole, (u8, u8)) -> (f32, f32)| -> Vec<Rect> {
@@ -63,7 +68,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
             }),
             (0., 24.),
         ),
-        FAN => (
+        FAN | SHAMROCKS => (
             place(&|_, role, (column, row)| {
                 let x = f32::from(column);
                 if role == ZoneRole::Foundation {
@@ -111,7 +116,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
         order,
         step,
         fan_all,
-        fan_height: (spec.id.as_str() == FAN).then_some(190.),
+        fan_height: matches!(spec.id.as_str(), FAN | SHAMROCKS).then_some(190.),
     })
 }
 

@@ -4,16 +4,57 @@ use super::spec::*;
 use crate::{Rank, Suit};
 
 pub const FAN: &str = "fan";
+pub const SHAMROCKS: &str = "shamrocks";
+
+struct FanRules {
+    rank: RankStep,
+    suit: SuitRule,
+    empty: EmptyAccepts,
+    capacity: Option<u8>,
+    opening_bottom: Option<Rank>,
+}
 
 pub fn fan() -> Arc<GameSpec> {
+    build_fan(
+        FAN,
+        "Fan",
+        FanRules {
+            rank: RankStep::Descending,
+            suit: SuitRule::Same,
+            empty: EmptyAccepts::Rank(Rank::King),
+            capacity: None,
+            opening_bottom: None,
+        },
+    )
+}
+
+pub fn shamrocks() -> Arc<GameSpec> {
+    build_fan(
+        SHAMROCKS,
+        "Shamrocks",
+        FanRules {
+            rank: RankStep::Adjacent,
+            suit: SuitRule::Any,
+            empty: EmptyAccepts::None,
+            capacity: Some(3),
+            opening_bottom: Some(Rank::King),
+        },
+    )
+}
+
+fn build_fan(id: &str, title: &str, profile: FanRules) -> Arc<GameSpec> {
     let mut zones = (0..18)
         .map(|column| {
-            ZoneSpec::new(
+            let zone = ZoneSpec::new(
                 format!("tableau{}", column + 1),
                 ZoneRole::Tableau,
                 Layout::FanDown,
                 (column % 9, column / 9),
-            )
+            );
+            match profile.capacity {
+                Some(capacity) => zone.capacity(capacity),
+                None => zone,
+            }
         })
         .collect::<Vec<_>>();
     zones.extend(Suit::ALL.into_iter().enumerate().map(|(pile, suit)| {
@@ -38,11 +79,11 @@ pub fn fan() -> Arc<GameSpec> {
             max_run: MaxRun::One,
             run: link,
             onto: Link {
-                rank: RankStep::Descending,
-                suit: SuitRule::Same,
+                rank: profile.rank,
+                suit: profile.suit,
                 ..link
             },
-            empty: EmptyAccepts::Rank(Rank::King),
+            empty: profile.empty,
         },
         MoveRule {
             from: ZoneRole::Tableau,
@@ -57,19 +98,26 @@ pub fn fan() -> Arc<GameSpec> {
             empty: EmptyAccepts::Rank(Rank::Ace),
         },
     ];
+    let mut deal = vec![DealStep::Heights {
+        role: ZoneRole::Tableau,
+        heights: [vec![3; 17], vec![1]].concat(),
+        face_up_tail: 3,
+    }];
+    if let Some(rank) = profile.opening_bottom {
+        deal.push(DealStep::StableRankFirst {
+            role: ZoneRole::Tableau,
+            rank,
+        });
+    }
     let spec = GameSpec {
-        id: GameId::new(FAN),
-        title: "Fan".into(),
+        id: GameId::new(id),
+        title: title.into(),
         rules_revision: 1,
         shuffle_revision: 1,
         decks: 1,
         run_suits: None,
         zones,
-        deal: vec![DealStep::Heights {
-            role: ZoneRole::Tableau,
-            heights: [vec![3; 17], vec![1]].concat(),
-            face_up_tail: 3,
-        }],
+        deal,
         rules,
         stock: None,
         deal_row: None,
@@ -81,6 +129,6 @@ pub fn fan() -> Arc<GameSpec> {
         flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
-    spec.validate().expect("built-in Fan rules are valid");
+    spec.validate().expect("built-in fan game rules are valid");
     Arc::new(spec)
 }

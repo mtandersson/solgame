@@ -905,6 +905,11 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                 state.face_up = *face_up;
                 zones[id.index()].push(state);
             }
+            DealStep::StableRankFirst { role, rank } => {
+                for id in spec.zones_of(*role) {
+                    zones[id.index()].sort_by_key(|card| card.card.rank != *rank);
+                }
+            }
             DealStep::Rest { role, face_up } => {
                 let id = spec.first_of(*role).expect("validated");
                 zones[id.index()].extend(deck.drain(..).map(|card| CardState {

@@ -2,6 +2,7 @@
 use macroquad::prelude::*;
 use solgame_core::{Card, Suit};
 
+mod backs;
 mod illustrated;
 
 pub fn rgb(n: u32) -> Color {
@@ -283,8 +284,7 @@ pub fn card_back_themed(r: Rect, theme: BackTheme) {
         return;
     }
     let (field, thread) = match theme {
-        BackTheme::Lattice => (0x184b45, 0x99ccac),
-        BackTheme::Beacon => (0x1c3455, 0xe7b57d),
+        BackTheme::Lattice | BackTheme::Beacon => return backs::draw(r, theme),
         BackTheme::BlueDiagonal => (0x1f3f8f, 0x2b55b5),
         BackTheme::RedDiagonal => (0x9b1c22, 0xb8323a),
         BackTheme::GreenDots => (0x1d5e36, 0x4aa36a),
@@ -359,44 +359,7 @@ pub fn card_back_themed(r: Rect, theme: BackTheme) {
                 y += step;
             }
         }
-        BackTheme::Lattice => {
-            for j in 0..5 {
-                for i in 0..3 {
-                    let x = px(0.22 + 0.28 * i as f32);
-                    let y = py(0.18 + 0.16 * j as f32);
-                    let w = 0.125 * r.w;
-                    let h = 0.069 * r.h;
-                    for (ax, ay, bx, by) in [
-                        (0., -h, w, 0.),
-                        (w, 0., 0., h),
-                        (0., h, -w, 0.),
-                        (-w, 0., 0., -h),
-                    ] {
-                        draw_line(x + ax, y + ay, x + bx, y + by, u * 1.45, rgb(thread));
-                    }
-                }
-            }
-        }
-        BackTheme::Beacon => {
-            for (x, y) in [(0.19, 0.15), (0.81, 0.85), (0.81, 0.15), (0.19, 0.85)] {
-                draw_circle(px(x), py(y), 2. * u, rgb(thread));
-            }
-            for n in [0.20, 0.24] {
-                draw_circle_lines(px(0.5), py(0.5), n * r.w, 1.8 * u, rgb(thread));
-            }
-            for i in 0..8 {
-                let angle = std::f32::consts::FRAC_PI_4 * i as f32;
-                let axis = vec2(angle.cos(), angle.sin());
-                let normal = vec2(-axis.y, axis.x);
-                let center = vec2(px(0.5), py(0.5));
-                draw_triangle(
-                    center + axis * (if i % 2 == 0 { 16. } else { 10. }) * u,
-                    center + normal * 3. * u,
-                    center - normal * 3. * u,
-                    rgb(thread),
-                );
-            }
-        }
+        BackTheme::Lattice | BackTheme::Beacon => unreachable!("vector backs return above"),
     }
 }
 /// Endpoints of a 45 degree line `x - y = k` (relative to the rect origin),

@@ -2212,7 +2212,9 @@ mod tests {
 
         let mut primitive = before.clone();
         for (from, to) in [(from, spare), (from, to), (spare, to)] {
-            primitive.apply(Action::Move { from, to, count: 1 }).unwrap();
+            primitive
+                .apply(Action::Move { from, to, count: 1 })
+                .unwrap();
         }
         relaxed.apply(compound).unwrap();
         assert_eq!(relaxed.view(), primitive.view());

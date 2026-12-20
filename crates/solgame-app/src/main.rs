@@ -1805,18 +1805,13 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         look.show_timer,
     );
     chrome::note_shown(chrome::Tool::PileHelp);
-    if confirm.is_none() && !victory_busy_generic(active) {
+    if confirm.is_none() && active.game.outcome() != GenericOutcome::Won {
         pile_help::show_generic(
             game,
             generic_hit(active, pointer()).map(|spot| spot.zone),
             keys.then_some(active.focus.zone),
         );
     }
-}
-
-/// A finished deal has nothing left to explain.
-fn victory_busy_generic(active: &GenericTable) -> bool {
-    active.game.outcome() == GenericOutcome::Won
 }
 
 fn render_golf(
@@ -1934,7 +1929,10 @@ fn render_golf(
         look.show_timer,
     );
     chrome::note_shown(chrome::Tool::PileHelp);
-    if confirm.is_none() {
+    if confirm.is_none()
+        && !motion.active()
+        && rules.outcome() != solgame_core::engine::Outcome::Won
+    {
         pile_help::show_generic(
             rules,
             board.hit(rules, pointer()).map(|hit| hit.zone),

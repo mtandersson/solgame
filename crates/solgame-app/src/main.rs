@@ -2006,16 +2006,48 @@ fn render_pyramid(
 }
 
 // Miniquad reports X11 FocusOut/FocusIn as minimized/restored.
-struct WindowFocus(bool);
-impl macroquad::miniquad::EventHandler for WindowFocus {
+struct WindowInput {
+    focused: bool,
+    question: bool,
+}
+
+impl macroquad::miniquad::EventHandler for WindowInput {
     fn update(&mut self) {}
     fn draw(&mut self) {}
+
+    fn char_event(&mut self, character: char, _: macroquad::miniquad::KeyMods, repeat: bool) {
+        // This is a copy of the layout-translated event. The text-input queue
+        // belongs to the field that has focus, never to the global shortcut.
+        self.question |= self.focused && character == '?' && !repeat;
+    }
+
     fn window_minimized_event(&mut self) {
-        self.0 = false;
+        self.focused = false;
+        self.question = false;
     }
+
     fn window_restored_event(&mut self) {
-        self.0 = true;
+        self.focused = true;
     }
+}
+
+fn help_panel_route(
+    panel: Option<Panel>,
+    help: bool,
+    appearance: bool,
+    escape: bool,
+    eligible: bool,
+    question: bool,
+) -> (Option<Panel>, Option<rules_help::Tab>) {
+    let shortcuts = question && eligible && !escape && !help && panel != Some(Panel::Appearance);
+    let next = appearance_panel::route(
+        panel,
+        help || (shortcuts && panel.is_none()),
+        appearance,
+        escape,
+        eligible,
+    );
+    (next, shortcuts.then_some(rules_help::Tab::Shortcuts))
 }
 
 fn help_clock_transition(current: Option<Panel>, next: Option<Panel>) -> Option<bool> {
@@ -3887,7 +3919,10 @@ async fn main() {
     let mut down: Option<(Spot, Vec2)> = None;
     let mut clicks = table_input::Clicks::default();
     let subscriber = macroquad::input::utils::register_input_subscriber();
-    let mut focus = WindowFocus(true);
+    let mut window = WindowInput {
+        focused: true,
+        question: false,
+    };
     let mut manual_pause = pause::Pause::default();
     let mut overview = card_overview::Overview::default();
     let mut last_loss = None;
@@ -3898,11 +3933,14 @@ async fn main() {
         if exit_requested() {
             break;
         }
-        macroquad::input::utils::repeat_all_miniquad_input(&mut focus, subscriber);
+        macroquad::input::utils::repeat_all_miniquad_input(&mut window, subscriber);
+        // Consume once each frame, including frames dispatched to another
+        // modal. Typing in a field cannot open Help later after that field closes.
+        let question = std::mem::take(&mut window.question);
         let pause = manual_pause.frozen(
             overview.open()
                 || picker.is_some()
-                || !focus.0
+                || !window.focused
                 || panel.is_some()
                 || catalog.is_some()
                 || recent.is_some()
@@ -4507,10 +4545,19 @@ async fn main() {
             && confirm.is_none()
             && !switching
             && !victory_busy;
-        let mut next_panel = if face_picker.is_some() {
-            panel
+        let question =
+            question && window.focused && !menu.consumed && menu.tool.is_none() && !raw_hold;
+        let (mut next_panel, requested_tab) = if face_picker.is_some() {
+            (panel, None)
         } else {
-            appearance_panel::route(panel, help_key, appearance_key, escape, help_can_open)
+            help_panel_route(
+                panel,
+                help_key,
+                appearance_key,
+                escape,
+                help_can_open,
+                question,
+            )
         };
         if next_panel == Some(Panel::Appearance) && panel.is_none() {
             original = look;
@@ -4525,7 +4572,9 @@ async fn main() {
                 help_tab = rules_help::Tab::default();
                 rules_scroll = rules_help::RulesScroll::for_help(active_variant);
             }
-            if was_help && show_help {
+            if let Some(tab) = requested_tab {
+                help_tab = tab;
+            } else if was_help && show_help {
                 let clicked_tab = if left_pressed && HELP_RULES.contains(mouse) {
                     Some(rules_help::Tab::Rules)
                 } else if left_pressed && HELP_SHORTCUTS.contains(mouse) {
@@ -7491,6 +7540,70 @@ mod right_click_tests {
         free.undo();
         assert_eq!(free.game, initial);
     }
+}
+
+#[test]
+fn question_help_uses_the_layout_character_and_discards_each_frame() {
+    use macroquad::miniquad::{EventHandler, KeyMods};
+    let mut window = WindowInput {
+        focused: true,
+        question: false,
+    };
+    let shift = KeyMods {
+        shift: true,
+        ..KeyMods::default()
+    };
+    // These physical key events stand in for different layouts; the text
+    // events are the same, just as they are at Miniquad's Unicode boundary.
+    for physical in [KeyCode::Slash, KeyCode::Equal] {
+        window.key_down_event(physical, shift, false);
+        assert!(!window.question, "physical key is not the shortcut");
+        window.char_event('?', shift, false);
+        assert!(std::mem::take(&mut window.question));
+        assert!(!std::mem::take(&mut window.question));
+    }
+    window.char_event('/', KeyMods::default(), false);
+    window.char_event('?', shift, true);
+    assert!(!window.question, "slash and autorepeat do not open Help");
+    window.char_event('?', shift, false);
+    window.window_minimized_event();
+    window.char_event('?', shift, false);
+    assert!(!window.question, "unfocused text cannot leak on restore");
+}
+
+#[test]
+fn question_help_opens_shortcuts_without_changing_the_deal_or_f1_escape() {
+    use rules_help::Tab;
+    let mut table = Table::new(33);
+    table.draw();
+    let snapshot = table.game.clone();
+    let checkpoint = table.save().unwrap();
+    let focus = table.focus;
+
+    let (help, requested) = help_panel_route(None, false, false, false, true, true);
+    assert!(help == Some(Panel::Help) && requested == Some(Tab::Shortcuts));
+    table.set_clock_paused(help_clock_transition(None, help).unwrap());
+    assert!(
+        help_panel_route(help, false, false, false, true, true) == (help, Some(Tab::Shortcuts))
+    );
+    assert_eq!(help_clock_transition(help, help), None);
+    assert!(help_panel_route(help, false, false, true, true, true) == (None, None));
+    table.set_clock_paused(help_clock_transition(help, None).unwrap());
+
+    // A competing F1 or Close (the same flag) keeps its old toggle behavior.
+    assert!(help_panel_route(None, true, false, false, true, true) == (Some(Panel::Help), None));
+    assert!(help_panel_route(help, true, false, false, true, true) == (None, None));
+    assert!(Tab::default() == Tab::Rules);
+    let options = Some(Panel::Appearance);
+    assert!(help_panel_route(options, false, false, false, true, true) == (options, None));
+    // Catalog, text inputs, and other ineligible modal routes retain ownership.
+    assert!(help_panel_route(None, false, false, false, false, true) == (None, None));
+
+    assert_eq!(table.focus, focus);
+    assert_eq!(table.game, snapshot);
+    let after = table.save().unwrap();
+    assert_eq!(after.attempt, checkpoint.attempt);
+    assert_eq!(after.actions, checkpoint.actions);
 }
 
 #[test]

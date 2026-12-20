@@ -12,6 +12,7 @@ mod autosave;
 mod board_render;
 mod card_flight;
 mod card_overview;
+mod card_peek;
 mod catalog;
 mod chrome;
 mod context_menu;
@@ -4907,6 +4908,7 @@ async fn main() {
         question: false,
     };
     let mut manual_pause = pause::Pause::default();
+    let mut peek: Option<card_peek::Peek> = None;
     let mut overview = card_overview::Overview::default();
     let mut daily_panel: Option<daily::Daily> = None;
     let mut daily_launch = None;
@@ -4938,6 +4940,7 @@ async fn main() {
                 || notes_panel.is_some()
                 || piles_panel.is_some()
                 || context.is_some()
+                || peek.is_some()
                 || picker.is_some()
                 || !window.focused
                 || panel.is_some()
@@ -5126,6 +5129,16 @@ async fn main() {
             }
         }
 
+        if let Some(active) = peek.as_mut() {
+            if !window.focused || active.dismiss() {
+                peek = None;
+                draw_board!();
+            } else if !active.draw(look.face, || draw_board!()) {
+                peek = None;
+            }
+            present().await;
+            continue;
+        }
         // The player's own Pause (#493): nothing but Resume is dispatched, so the
         // resuming press can never also move a card.
         if manual_pause.active() {
@@ -5307,6 +5320,35 @@ async fn main() {
             && !cascade.active()
             && stuck.is_none()
             && face_picker.is_none();
+        // Inspect an overlapping face before dispatching the play-area
+        // menu. A miss still belongs to the menu, never to quick move.
+        if may_interrupt
+            && !menu.pauses_auto
+            && !menu.consumed
+            && menu.tool.is_none()
+            && !raw_press
+            && !raw_hold
+            && !raw_release
+            && down.is_none()
+            && free_down.is_none()
+            && generic_down.is_none()
+            && spider_down.is_none()
+            && held::current().is_none()
+            && !card_flight::with(|f| f.active())
+        {
+            if let Some(mut request) = card_peek::Peek::request(mouse) {
+                clicks = table_input::Clicks::default();
+                if request.draw(look.face, || draw_board!()) {
+                    peek = Some(request);
+                    present().await;
+                    continue;
+                }
+                if matches!(request, card_peek::Peek::Keyboard(_)) {
+                    present().await;
+                    continue;
+                }
+            }
+        }
         if overview_menu || (!menu.pauses_auto && card_overview::Overview::key_pressed()) {
             if overview.request(may_interrupt) {
                 overview.locate();
@@ -5685,7 +5727,9 @@ async fn main() {
                 || deal_motion.active(),
         );
         let right_allowed = right_click_allowed(
-            right_pressed,
+            right_pressed
+                && !is_key_down(KeyCode::LeftControl)
+                && !is_key_down(KeyCode::RightControl),
             overlay,
             raw_press
                 || raw_hold

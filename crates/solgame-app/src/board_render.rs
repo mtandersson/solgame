@@ -30,6 +30,9 @@ pub struct Paint<'a> {
     /// Report cards to the shared glide queue, so moves glide and turns flip.
     /// The caller brackets the frame with `card_flight` begin and `draw_flights`.
     pub track: bool,
+    /// How many of a zone's cards (it holds the second argument) stay on the
+    /// board; the rest are dragged or flying off. Usually `held::zone_shown`.
+    pub shown: &'a dyn Fn(ZoneId, usize) -> usize,
     /// The outline of an empty pile: `None` draws nothing, `Some(label)` an outline.
     pub empty: &'a dyn Fn(ZoneId) -> Option<Option<&'static str>>,
 }
@@ -45,7 +48,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
         };
         let all = game.zone(zone);
         // Cards being dragged are drawn under the pointer, not on their pile.
-        let cards = &all[..crate::held::zone_shown(zone, all.len())];
+        let cards = &all[..(paint.shown)(zone, all.len()).min(all.len())];
         let mut rects = board.card_rects(game, zone);
         rects.truncate(cards.len());
         let fanned = board.fanned(game, zone);
@@ -95,6 +98,12 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                 (true, None, false) => {
                     art::face_turning(rect, |r| face_themed(r, state.card, paint.look.face))
                 }
+            }
+        }
+        // A stacked pile whose card is still on its way shows its outline.
+        if !fanned && landed.last() == Some(&false) {
+            if let Some(label) = (paint.empty)(zone) {
+                empty(slot, label);
             }
         }
         let frames = [

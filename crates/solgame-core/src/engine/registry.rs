@@ -47,7 +47,7 @@ use super::{
     links::{links, LINKS},
     monte_carlo::{monte_carlo, MONTE_CARLO},
     nestor::{nestor, NESTOR},
-    pyramid::{pyramid, PYRAMID},
+    pyramid::{giza, pyramid, GIZA, PYRAMID},
     robert::{robert, ROBERT},
     scorpion::{scorpion, SCORPION},
     simple_simon::{simple_simon, SIMPLE_SIMON},
@@ -146,7 +146,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 92] = [
+const DEFINITIONS: [Definition; 93] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2411,6 +2411,30 @@ const DEFINITIONS: [Definition; 92] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: GIZA,
+        factory: giza,
+        metadata: Metadata {
+            name: "Giza",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Find pairs totaling 13 in a pyramid and eight open side piles.",
+                layout: "Twenty-eight cards form the overlapped pyramid, and eight piles of three sit at its side. All cards start face up.",
+                stock: "The entire deck is on the table; there is no stock or refill.",
+                tip: "Removing a covering card from the pyramid or a top card from a side pile can expose several new matches.",
+                objective: "Discard all 52 cards, not just the pyramid.",
+                moves: &[
+                    "Use an uncovered pyramid card or the top card of a side pile.",
+                    "Match ranks totaling 13 across either area. An exposed King is discarded by itself.",
+                    "Empty spaces stay empty.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["sum 13", "open tableau", "pyramid", "no stock"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2586,6 +2610,7 @@ mod tests {
                 "bristol",
                 "nestor",
                 "westcliff",
+                "giza",
             ]
         );
         for entry in entries() {
@@ -2707,6 +2732,7 @@ mod tests {
             bristol(),
             nestor(),
             westcliff(),
+            giza(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

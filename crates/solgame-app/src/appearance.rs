@@ -53,6 +53,8 @@ pub struct Appearance {
     pub show_stuck: bool,
     /// Tell suits apart by hue: green clubs, blue diamonds (not only red and black).
     pub four_colour: bool,
+    /// Start (and stay) in full screen.
+    pub fullscreen: bool,
 }
 
 impl Default for Appearance {
@@ -70,6 +72,7 @@ impl Default for Appearance {
             show_timer: true,
             show_stuck: true,
             four_colour: false,
+            fullscreen: false,
         }
     }
 }
@@ -99,6 +102,7 @@ impl Appearance {
                 "back=violet-plaid" => result.back = BackTheme::VioletPlaid,
                 "motion=reduced" => result.reduced_motion = true,
                 "suits=four-colour" => result.four_colour = true,
+                "fullscreen=on" => result.fullscreen = true,
                 "auto-move=on" => result.auto_move = true,
                 "drop-hints=on" => result.drop_hints = true,
                 "stuck=off" => result.show_stuck = false,
@@ -133,10 +137,10 @@ impl Appearance {
         };
         let on = |v: bool| if v { "on" } else { "off" };
         format!(
-            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nstyle={}\ndraw={}\nsuits={}\n",
+            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nstyle={}\ndraw={}\nsuits={}\nfullscreen={}\n",
             on(self.auto_move),
             on(self.drop_hints),
-            on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),self.style.name(),if self.draw==DrawProfile::Three{3}else{1},if self.four_colour{"four-colour"}else{"two-colour"}
+            on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),self.style.name(),if self.draw==DrawProfile::Three{3}else{1},if self.four_colour{"four-colour"}else{"two-colour"},on(self.fullscreen)
         )
     }
 
@@ -243,6 +247,7 @@ mod tests {
             show_timer: false,
             show_stuck: false,
             four_colour: true,
+            fullscreen: true,
         };
         assert_eq!(Appearance::parse(&appearance.encode()), appearance);
         let all = Appearance {

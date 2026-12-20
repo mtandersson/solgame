@@ -37,6 +37,9 @@ pub enum Tool {
     PileHelp,
     SelectDeal,
     CopyDeal,
+    Exit,
+    About,
+    Fullscreen,
 }
 
 impl Tool {
@@ -67,6 +70,9 @@ impl Tool {
             Self::PileHelp => "Pile help",
             Self::SelectDeal => "Select deal…",
             Self::CopyDeal => "Copy deal",
+            Self::Exit => "Exit",
+            Self::About => "About",
+            Self::Fullscreen => "Full screen",
         }
     }
 
@@ -76,7 +82,7 @@ impl Tool {
             Self::Change => "F9",
             Self::New => "N",
             Self::Replay => "R",
-            Self::Undo => "U",
+            Self::Undo => "U, Ctrl+Z",
             Self::Redo => "Ctrl+Y",
             Self::Finish => "F8",
             Self::Auto => "F7",
@@ -89,14 +95,37 @@ impl Tool {
             Self::PileHelp => "",
             Self::SelectDeal => "Ctrl+G",
             Self::CopyDeal => "Ctrl+C",
+            Self::Exit => "Ctrl+Q",
+            Self::About => "",
+            Self::Fullscreen => "Alt+Enter",
         }
+    }
+
+    /// Commands that live only in the menus: they have no toolbar button.
+    const fn menu_only(self) -> bool {
+        matches!(
+            self,
+            Self::PileHelp
+                | Self::SelectDeal
+                | Self::CopyDeal
+                | Self::Exit
+                | Self::About
+                | Self::Fullscreen
+        )
     }
 }
 
 /// Paint the header band behind the toolbar.
 pub fn header() {
-    note_shown(Tool::SelectDeal);
-    note_shown(Tool::CopyDeal);
+    for tool in [
+        Tool::SelectDeal,
+        Tool::CopyDeal,
+        Tool::Exit,
+        Tool::About,
+        Tool::Fullscreen,
+    ] {
+        note_shown(tool);
+    }
     let v = crate::viewport::visible();
     draw_rectangle(v.x, v.y, v.w, HEADER - v.y, rgb(palette().bar));
     draw_line(v.x, HEADER, v.x + v.w, HEADER, 1., rgb(palette().border));
@@ -108,6 +137,18 @@ pub fn header() {
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.24, 0.47, 0.82, 0.22));
         }
         words(name, r.x + 10., r.y + 17., 14., rgb(palette().ink));
+        if MENU.with(|m| m.borrow().show_mnemonics) {
+            // The mnemonic is the title's first letter: Alt+G, Alt+E and so on.
+            let w = crate::art::text_width(&name[..1], 14.);
+            draw_line(
+                r.x + 10.,
+                r.y + 20.,
+                r.x + 10. + w,
+                r.y + 20.,
+                1.,
+                rgb(palette().ink),
+            );
+        }
     }
 }
 
@@ -125,15 +166,16 @@ const MENUS: [(&str, &[Tool]); 5] = [
             Tool::Change,
             Tool::Save,
             Tool::Resume,
+            Tool::Exit,
         ],
     ),
     (
         "Edit",
         &[Tool::Undo, Tool::Redo, Tool::Finish, Tool::Auto, Tool::Draw],
     ),
-    ("View", &[Tool::History]),
+    ("View", &[Tool::History, Tool::Fullscreen]),
     ("Options", &[Tool::Look]),
-    ("Help", &[Tool::Help, Tool::PileHelp]),
+    ("Help", &[Tool::Help, Tool::PileHelp, Tool::About]),
 ];
 
 #[derive(Default)]
@@ -142,6 +184,17 @@ struct MenuState {
     /// Tools the current game shows; the rest are greyed out in the menus.
     shown: Vec<Tool>,
     drawn: Vec<Tool>,
+    /// Item highlighted by the keyboard in the open menu.
+    item: usize,
+    /// The About dialog is showing.
+    about: bool,
+    /// Alt went down and nothing else was pressed since: releasing it opens the menu bar.
+    alt_clean: bool,
+    /// Menu titles show their underlined mnemonics.
+    show_mnemonics: bool,
+    /// Keyboard input belongs to the menus this frame, not the board.
+    blocked: bool,
+    hover: Option<(Tool, f64)>,
 }
 
 thread_local! {
@@ -185,6 +238,9 @@ pub fn note_shown(tool: Tool) {
 
 fn item_label(tool: Tool) -> &'static str {
     match tool {
+        Tool::About => "About Solgame…",
+        Tool::Exit => "Exit",
+        Tool::Fullscreen => "Full screen",
         Tool::Games => "Choose game…",
         Tool::Change => "Change game",
         Tool::Resume => "Continue saved game",
@@ -205,13 +261,184 @@ pub struct MenuInput {
     pub pauses_auto: bool,
 }
 
+/// Whether the menus own the keyboard this frame (a menu or About is open, or
+/// a key was just used by one), so the board must not also act on it.
+pub fn keys_blocked() -> bool {
+    MENU.with(|m| m.borrow().blocked)
+}
+
+/// Keys the menus read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Nav {
+    Left,
+    Right,
+    Up,
+    Down,
+    Enter,
+    Escape,
+}
+
+fn first_enabled(menu: usize, shown: &[Tool]) -> usize {
+    MENUS[menu]
+        .1
+        .iter()
+        .position(|t| shown.contains(t))
+        .unwrap_or(0)
+}
+
+/// Move the keyboard highlight to the next enabled item in `dir` (wrapping).
+fn step_item(menu: usize, from: usize, dir: isize, shown: &[Tool]) -> usize {
+    let items = MENUS[menu].1;
+    let n = items.len() as isize;
+    (1..=n)
+        .map(|k| (from as isize + dir * k).rem_euclid(n) as usize)
+        .find(|&i| shown.contains(&items[i]))
+        .unwrap_or(from)
+}
+
+fn open_menu(m: &mut MenuState, index: usize) {
+    m.open = Some(index);
+    m.item = first_enabled(index, &m.shown);
+}
+
+/// Apply one navigation key to an open menu; returns the tool chosen by Enter.
+fn navigate(m: &mut MenuState, nav: Nav) -> Option<Tool> {
+    let open = m.open?;
+    match nav {
+        Nav::Escape => m.open = None,
+        Nav::Left | Nav::Right => {
+            let n = MENUS.len();
+            let next = if nav == Nav::Left { n - 1 } else { 1 };
+            open_menu(m, (open + next) % n);
+        }
+        Nav::Up => m.item = step_item(open, m.item, -1, &m.shown),
+        Nav::Down => m.item = step_item(open, m.item, 1, &m.shown),
+        Nav::Enter => {
+            let tool = MENUS[open].1.get(m.item).copied()?;
+            if m.shown.contains(&tool) {
+                m.open = None;
+                return Some(tool);
+            }
+        }
+    }
+    None
+}
+
+/// The menu a mnemonic letter opens (Alt+G, Alt+E, Alt+V, Alt+O, Alt+H).
+fn mnemonic(key: KeyCode) -> Option<usize> {
+    let letter = match key {
+        KeyCode::G => 'G',
+        KeyCode::E => 'E',
+        KeyCode::V => 'V',
+        KeyCode::O => 'O',
+        KeyCode::H => 'H',
+        _ => return None,
+    };
+    MENUS.iter().position(|(name, _)| name.starts_with(letter))
+}
+
 pub fn menu_input(mouse: Vec2, pressed: bool) -> MenuInput {
-    menu_input_with(
+    // Keyboard first: Alt opens the bar, arrows walk it, Enter chooses.
+    let pressed_keys = get_keys_pressed();
+    let alt = is_key_down(KeyCode::LeftAlt) || is_key_down(KeyCode::RightAlt);
+    let ctrl = is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl);
+    let alt_released = is_key_released(KeyCode::LeftAlt) || is_key_released(KeyCode::RightAlt);
+    let alt_pressed =
+        pressed_keys.contains(&KeyCode::LeftAlt) || pressed_keys.contains(&KeyCode::RightAlt);
+    let mut key_tool = None;
+    let mut handled = false;
+    MENU.with(|m| {
+        let mut m = m.borrow_mut();
+        m.show_mnemonics = alt || m.open.is_some();
+        let other = pressed_keys
+            .iter()
+            .any(|k| !matches!(k, KeyCode::LeftAlt | KeyCode::RightAlt));
+        if alt_pressed {
+            m.alt_clean = true;
+        } else if other {
+            m.alt_clean = false;
+        }
+        if m.about {
+            let close = pressed
+                || [KeyCode::Escape, KeyCode::Enter, KeyCode::Space]
+                    .iter()
+                    .any(|k| pressed_keys.contains(k));
+            if close {
+                m.about = false;
+            }
+            handled = close || !pressed_keys.is_empty();
+        } else if alt && pressed_keys.contains(&KeyCode::Enter) {
+            key_tool = Some(Tool::Fullscreen);
+            handled = true;
+        } else if ctrl && pressed_keys.contains(&KeyCode::Q) {
+            key_tool = Some(Tool::Exit);
+            handled = true;
+        } else if let Some(index) = alt
+            .then(|| pressed_keys.iter().find_map(|&k| mnemonic(k)))
+            .flatten()
+        {
+            if m.open == Some(index) {
+                m.open = None;
+            } else {
+                open_menu(&mut m, index);
+            }
+            handled = true;
+        } else if alt_released && m.alt_clean {
+            m.alt_clean = false;
+            if m.open.is_some() {
+                m.open = None;
+            } else {
+                open_menu(&mut m, 0);
+            }
+            handled = true;
+        } else if m.open.is_some() {
+            for (key, nav) in [
+                (KeyCode::Left, Nav::Left),
+                (KeyCode::Right, Nav::Right),
+                (KeyCode::Up, Nav::Up),
+                (KeyCode::Down, Nav::Down),
+                (KeyCode::Enter, Nav::Enter),
+                (KeyCode::Space, Nav::Enter),
+                (KeyCode::Escape, Nav::Escape),
+            ] {
+                if pressed_keys.contains(&key) {
+                    handled = true;
+                    key_tool = key_tool.or(navigate(&mut m, nav));
+                }
+            }
+        }
+    });
+    let mut input = menu_input_with(
         pressed,
-        is_key_pressed(KeyCode::Escape),
+        false,
         || (0..MENUS.len()).find(|&i| title_rect(i).contains(mouse)),
         |menu, item| item_rect(menu, item).contains(mouse),
-    )
+    );
+    // A pointer-chosen item and a key-chosen one are handled the same way.
+    let mut tool = key_tool.or(input.tool);
+    MENU.with(|m| {
+        let mut m = m.borrow_mut();
+        if pressed && input.consumed && !m.about {
+            m.item = m.open.map_or(0, |open| first_enabled(open, &m.shown));
+        }
+        match tool {
+            Some(Tool::About) => {
+                m.about = true;
+                tool = None;
+            }
+            Some(Tool::Exit) => {
+                macroquad::miniquad::window::order_quit();
+                tool = None;
+            }
+            _ => {}
+        }
+        let about_click = pressed && m.about;
+        input.consumed |= about_click || handled;
+        input.pauses_auto |= m.open.is_some() || m.about || handled;
+        m.blocked = m.open.is_some() || m.about || handled;
+    });
+    input.tool = tool;
+    input
 }
 
 fn menu_input_with(
@@ -261,6 +488,8 @@ fn menu_input_with(
 
 /// Draw the open drop-down above everything else.
 pub fn draw_menu(mouse: Vec2) {
+    draw_tooltip(mouse, get_time());
+    draw_about();
     MENU.with(|m| {
         let m = m.borrow();
         let Some(open) = m.open else { return };
@@ -271,7 +500,7 @@ pub fn draw_menu(mouse: Vec2) {
         for (i, &tool) in MENUS[open].1.iter().enumerate() {
             let r = item_rect(open, i);
             let enabled = m.shown.contains(&tool);
-            let hot = enabled && r.contains(mouse);
+            let hot = enabled && (r.contains(mouse) || m.item == i);
             if hot {
                 draw_rectangle(r.x + 2., r.y, r.w - 4., r.h, rgb(palette().button));
             }
@@ -397,7 +626,12 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
                 c,
             );
         }
-        Tool::PileHelp | Tool::SelectDeal | Tool::CopyDeal => {} // Menu only; no toolbar hit target.
+        Tool::PileHelp
+        | Tool::SelectDeal
+        | Tool::CopyDeal
+        | Tool::Exit
+        | Tool::About
+        | Tool::Fullscreen => {} // Menu only; no toolbar hit target.
         Tool::Help => {
             draw_circle_lines(cx, cy, 9., 2., c);
             centered("?", cx, cy + 5., 15., c);
@@ -651,4 +885,163 @@ mod tests {
             }
         }
     }
+
+    fn open_state(menu: usize) -> MenuState {
+        let mut m = MenuState {
+            shown: MENUS
+                .iter()
+                .flat_map(|(_, tools)| tools.iter().copied())
+                .collect(),
+            ..Default::default()
+        };
+        open_menu(&mut m, menu);
+        m
+    }
+
+    #[test]
+    fn arrows_walk_the_menus_and_items_and_enter_chooses() {
+        let mut m = open_state(0);
+        assert_eq!(m.item, 0);
+        assert_eq!(navigate(&mut m, Nav::Down), None);
+        assert_eq!(m.item, 1);
+        assert_eq!(navigate(&mut m, Nav::Up), None);
+        navigate(&mut m, Nav::Up);
+        assert_eq!(m.item, MENUS[0].1.len() - 1, "wraps to the last item");
+        navigate(&mut m, Nav::Right);
+        assert_eq!(m.open, Some(1));
+        navigate(&mut m, Nav::Left);
+        navigate(&mut m, Nav::Left);
+        assert_eq!(m.open, Some(MENUS.len() - 1), "wraps to the last menu");
+        let mut game = open_state(0);
+        assert_eq!(navigate(&mut game, Nav::Enter), Some(MENUS[0].1[0]));
+        assert_eq!(game.open, None);
+        navigate(&mut m, Nav::Escape);
+        assert_eq!(m.open, None);
+    }
+
+    #[test]
+    fn disabled_items_are_skipped_and_cannot_be_chosen() {
+        let mut m = open_state(1);
+        m.shown.retain(|t| *t != MENUS[1].1[1]);
+        navigate(&mut m, Nav::Down);
+        assert_eq!(m.item, 2, "skips the disabled second item");
+        m.item = 1;
+        assert_eq!(navigate(&mut m, Nav::Enter), None);
+        assert_eq!(m.open, Some(1), "a disabled item keeps the menu open");
+    }
+
+    #[test]
+    fn mnemonics_match_the_menu_titles() {
+        for (key, name) in [
+            (KeyCode::G, "Game"),
+            (KeyCode::E, "Edit"),
+            (KeyCode::V, "View"),
+            (KeyCode::O, "Options"),
+            (KeyCode::H, "Help"),
+        ] {
+            assert_eq!(MENUS[mnemonic(key).unwrap()].0, name);
+        }
+        assert_eq!(mnemonic(KeyCode::Q), None);
+    }
+
+    #[test]
+    fn every_menu_item_shows_a_shortcut_unless_it_has_none_by_design() {
+        for (_, tools) in MENUS {
+            for tool in tools {
+                assert!(
+                    !tool.key().is_empty() || matches!(tool, Tool::PileHelp | Tool::About),
+                    "{tool:?}"
+                );
+                assert!(!tooltip_text(*tool).is_empty());
+            }
+        }
+        assert_eq!(tooltip_text(Tool::Redo), "Redo (Ctrl+Y)");
+    }
+}
+
+const TIP_DELAY: f64 = 0.5;
+
+/// After a short hover, name a toolbar button and its shortcut just below it,
+/// so the tip never covers the button it describes.
+fn draw_tooltip(mouse: Vec2, now: f64) {
+    MENU.with(|m| {
+        let mut m = m.borrow_mut();
+        let over = m
+            .shown
+            .iter()
+            .copied()
+            .find(|t| !t.menu_only() && t.rect().contains(mouse))
+            .filter(|_| m.open.is_none() && !m.about);
+        m.hover = match (over, m.hover) {
+            (Some(tool), Some((held, since))) if tool == held => Some((tool, since)),
+            (Some(tool), _) => Some((tool, now)),
+            (None, _) => None,
+        };
+        let Some((tool, since)) = m.hover else { return };
+        if now - since < TIP_DELAY {
+            return;
+        }
+        let text = tooltip_text(tool);
+        let r = tool.rect();
+        let w = crate::art::text_width(&text, 13.) + 16.;
+        let view = crate::viewport::visible();
+        let x = r.x.min(view.right() - w - 4.).max(view.x + 4.);
+        let y = r.bottom() + 5.;
+        draw_rectangle(x, y, w, 22., rgb(palette().surface));
+        draw_rectangle_lines(x, y, w, 22., 1., rgb(palette().border));
+        words(&text, x + 8., y + 16., 13., rgb(palette().ink));
+    });
+}
+
+fn tooltip_text(tool: Tool) -> String {
+    let key = tool.key();
+    if key.is_empty() {
+        item_label(tool).to_owned()
+    } else {
+        format!("{} ({key})", item_label(tool))
+    }
+}
+
+const ABOUT: [&str; 6] = [
+    "Solitaire for Linux and other platforms.",
+    "Card faces: Adrian Kennard (CC0), adapted by CardMeister",
+    "(Unlicense). Optional decks are CC0 or public domain.",
+    "Interface font: DejaVu Sans (free licence).",
+    "Licences and provenance sit beside the assets in",
+    "crates/solgame-app/assets, and in the repository.",
+];
+
+fn draw_about() {
+    if !MENU.with(|m| m.borrow().about) {
+        return;
+    }
+    let view = crate::viewport::visible();
+    draw_rectangle(view.x, view.y, view.w, view.h, Color::new(0., 0., 0., 0.35));
+    let (w, h) = (470., 66. + 22. * ABOUT.len() as f32 + 34.);
+    let (x, y) = (view.x + (view.w - w) / 2., view.y + (view.h - h) / 2.);
+    draw_rectangle(x, y, w, h, rgb(palette().surface));
+    draw_rectangle_lines(x, y, w, h, 1., rgb(palette().border));
+    words(
+        &format!("Solgame {}", env!("CARGO_PKG_VERSION")),
+        x + 20.,
+        y + 38.,
+        24.,
+        rgb(palette().ink),
+    );
+    for (i, line) in ABOUT.iter().enumerate() {
+        words(
+            line,
+            x + 20.,
+            y + 70. + 22. * i as f32,
+            14.,
+            rgb(palette().ink),
+        );
+    }
+    words(
+        "Click or press Esc to close.",
+        x + 20.,
+        y + h - 14.,
+        13.,
+        rgb(palette().muted),
+    );
 }

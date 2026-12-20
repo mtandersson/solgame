@@ -324,6 +324,22 @@ const RULES_BUTTON: (Action, &str, f32, f32) = (
 fn button_rect(x: f32, w: f32) -> Rect {
     Rect::new(x, chrome::Tool::New.rect().y, w, chrome::HEIGHT)
 }
+// While a menu owns the keyboard the board must not also act on the same keys,
+// so the game loop reads input through these instead of macroquad's directly.
+fn is_key_pressed(key: KeyCode) -> bool {
+    !chrome::keys_blocked() && macroquad::prelude::is_key_pressed(key)
+}
+fn is_key_down(key: KeyCode) -> bool {
+    !chrome::keys_blocked() && macroquad::prelude::is_key_down(key)
+}
+fn get_keys_pressed() -> std::collections::HashSet<KeyCode> {
+    if chrome::keys_blocked() {
+        Default::default()
+    } else {
+        macroquad::prelude::get_keys_pressed()
+    }
+}
+
 /// End a frame, drawing any open menu above the game first.
 async fn present() {
     chrome::draw_menu(pointer());
@@ -2737,6 +2753,9 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
 async fn main() {
     art::load_fonts();
     let mut look = Appearance::load();
+    if look.fullscreen {
+        set_fullscreen(true);
+    }
     let mut original = look;
     let mut table = Table::with_draw_profile(start_seed(), look.draw);
     let mut free = None::<FreeTable>;
@@ -2918,6 +2937,12 @@ async fn main() {
                 {
                     pile_help::toggle();
                 }
+                (mouse, false)
+            }
+            Some(chrome::Tool::Fullscreen) => {
+                look.fullscreen = !look.fullscreen;
+                set_fullscreen(look.fullscreen);
+                persist_appearance(look);
                 (mouse, false)
             }
             Some(tool) => (tool.rect().center(), true),

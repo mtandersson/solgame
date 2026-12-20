@@ -1,0 +1,401 @@
+//! Private plain-text notes on a patience or on one numbered deal (#503).
+//!
+//! Notes live only in the player's own config folder (`notes/<game>.txt` for
+//! every deal of a patience, `notes/<game>-<deal>.txt` for one deal). Nothing
+//! else reads them: they never change a deal, and no export, save file or
+//! history record includes them.
+use crate::{
+    appearance::{atomic_save, user_config},
+    art::{plate, rgb, words},
+    daily,
+    palette::palette,
+    shortcut_button,
+};
+use macroquad::prelude::*;
+use std::path::PathBuf;
+
+/// Longest note, in characters. Keeps the file and the panel small.
+const MAX_CHARS: usize = 2_000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scope {
+    /// Every deal of the patience.
+    Patience,
+    /// Only this numbered deal.
+    Deal,
+}
+
+fn path(key: &str, scope: Scope, seed: u64) -> Option<PathBuf> {
+    // Keys are registry ids; refuse anything that could leave the notes folder.
+    if key.is_empty() || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return None;
+    }
+    user_config(&match scope {
+        Scope::Patience => format!("notes/{key}.txt"),
+        Scope::Deal => format!("notes/{key}-{seed}.txt"),
+    })
+}
+
+fn load(path: &Option<PathBuf>) -> String {
+    use std::io::Read;
+    let Some(path) = path else {
+        return String::new();
+    };
+    let mut bytes = Vec::new();
+    let read = std::fs::File::open(path)
+        .and_then(|file| file.take(4 * MAX_CHARS as u64).read_to_end(&mut bytes));
+    if read.is_err() {
+        return String::new();
+    }
+    String::from_utf8_lossy(&bytes)
+        .chars()
+        .take(MAX_CHARS)
+        .collect()
+}
+
+/// An empty note removes its file, so deleting is just clearing.
+fn store(path: &Option<PathBuf>, text: &str) -> std::io::Result<()> {
+    let Some(path) = path else {
+        return Err(std::io::Error::other("No user data directory"));
+    };
+    if text.trim().is_empty() {
+        return match std::fs::remove_file(path) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        };
+    }
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    atomic_save(path, text.as_bytes())
+}
+
+const ORIGIN: Vec2 = vec2(200., 120.);
+const PANEL: Rect = Rect::new(200., 120., 600., 440.);
+const TAB_PATIENCE: Rect = Rect::new(220., 168., 200., 30.);
+const TAB_DEAL: Rect = Rect::new(430., 168., 200., 30.);
+const TEXT: Rect = Rect::new(220., 208., 560., 232.);
+const INSERT: Rect = Rect::new(220., 456., 190., 34.);
+const DELETE: Rect = Rect::new(420., 456., 150., 34.);
+const DONE: Rect = Rect::new(640., 456., 140., 34.);
+const LINE: f32 = 20.;
+const SIZE: f32 = 16.;
+
+fn frame() -> crate::viewport::ModalFrame {
+    crate::viewport::ModalFrame::for_window(PANEL.size(), PANEL.h, ORIGIN)
+}
+
+pub struct Notes {
+    key: String,
+    title: String,
+    seed: u64,
+    scope: Scope,
+    text: String,
+    failed: bool,
+}
+
+pub enum Outcome {
+    Open,
+    Close,
+}
+
+impl Notes {
+    pub fn open(key: &str, title: &str, seed: u64) -> Self {
+        let mut notes = Self {
+            key: key.to_string(),
+            title: title.to_string(),
+            seed,
+            scope: Scope::Patience,
+            text: String::new(),
+            failed: false,
+        };
+        notes.text = load(&notes.path());
+        notes
+    }
+
+    fn path(&self) -> Option<PathBuf> {
+        path(&self.key, self.scope, self.seed)
+    }
+
+    fn save(&mut self) {
+        match store(&self.path(), &self.text) {
+            Ok(()) => self.failed = false,
+            Err(error) => {
+                self.failed = true;
+                eprintln!("Could not save the note: {error}");
+            }
+        }
+    }
+
+    fn switch(&mut self, scope: Scope) {
+        if scope != self.scope {
+            self.save();
+            self.scope = scope;
+            self.text = load(&self.path());
+        }
+    }
+
+    fn insert_stamp(&mut self) {
+        let (y, m, d) = daily::civil(daily::today());
+        let stamp = format!(
+            "{} · deal #{} · {y:04}-{m:02}-{d:02}\n",
+            self.title, self.seed
+        );
+        if !self.text.is_empty() && !self.text.ends_with('\n') {
+            self.text.push('\n');
+        }
+        self.push(&stamp);
+    }
+
+    fn push(&mut self, s: &str) {
+        for c in s.chars() {
+            if self.text.chars().count() < MAX_CHARS {
+                self.text.push(c);
+            }
+        }
+    }
+
+    /// One frame of input. Closing saves the note; Delete removes it.
+    pub fn input(&mut self, clicked: bool) -> Outcome {
+        use KeyCode::*;
+        let mouse = frame().cursor();
+        while let Some(c) = get_char_pressed() {
+            if !c.is_control() {
+                self.push(&c.to_string());
+            }
+        }
+        if is_key_pressed(Backspace) {
+            self.text.pop();
+        }
+        if is_key_pressed(Enter) || is_key_pressed(KpEnter) {
+            self.push("\n");
+        }
+        if is_key_pressed(Tab) {
+            self.switch(match self.scope {
+                Scope::Patience => Scope::Deal,
+                Scope::Deal => Scope::Patience,
+            });
+        }
+        if is_key_pressed(Escape) || (clicked && !PANEL.contains(mouse)) {
+            self.save();
+            return Outcome::Close;
+        }
+        if clicked {
+            if TAB_PATIENCE.contains(mouse) {
+                self.switch(Scope::Patience);
+            } else if TAB_DEAL.contains(mouse) {
+                self.switch(Scope::Deal);
+            } else if INSERT.contains(mouse) {
+                self.insert_stamp();
+            } else if DELETE.contains(mouse) {
+                self.text.clear();
+                self.save();
+            } else if DONE.contains(mouse) {
+                self.save();
+                return Outcome::Close;
+            }
+        }
+        Outcome::Open
+    }
+
+    pub fn draw(&self) {
+        let frame = frame();
+        let mouse = frame.cursor();
+        frame.paint(|| {
+            frame.scrim(Color::new(0., 0., 0., 0.45));
+            self.paint(mouse);
+        });
+    }
+
+    fn paint(&self, mouse: Vec2) {
+        let p = palette();
+        plate(PANEL, 10., rgb(p.surface));
+        words(
+            &format!("Notes · {}", self.title),
+            220.,
+            152.,
+            22.,
+            rgb(p.accent),
+        );
+        for (rect, label, scope) in [
+            (TAB_PATIENCE, "Every deal (Tab)", Scope::Patience),
+            (
+                TAB_DEAL,
+                &format!("This deal #{}", self.seed)[..],
+                Scope::Deal,
+            ),
+        ] {
+            let on = self.scope == scope;
+            plate(
+                rect,
+                4.,
+                rgb(if on {
+                    p.button
+                } else if rect.contains(mouse) {
+                    p.selected
+                } else {
+                    p.bar
+                }),
+            );
+            let ink = if on { WHITE } else { rgb(p.ink) };
+            words(label, rect.x + 10., rect.y + 21., 15., ink);
+        }
+        plate(TEXT, 5., rgb(p.bar));
+        let rows = (TEXT.h / LINE) as usize - 1;
+        let lines = wrap(&self.text, TEXT.w - 20., |line| {
+            crate::art::text_width(line, SIZE)
+        });
+        let first = lines.len().saturating_sub(rows);
+        for (i, line) in lines[first..].iter().enumerate() {
+            words(
+                line,
+                TEXT.x + 10.,
+                TEXT.y + 22. + i as f32 * LINE,
+                SIZE,
+                rgb(p.ink),
+            );
+        }
+        if self.text.is_empty() {
+            words(
+                "Type a note. It stays on this computer.",
+                TEXT.x + 10.,
+                TEXT.y + 22.,
+                SIZE,
+                rgb(p.muted),
+            );
+        } else if (get_time() * 2.) as u64 % 2 == 0 {
+            // A caret after the last character.
+            let last = lines.last().map_or("", String::as_str);
+            let x = TEXT.x + 10. + crate::art::text_width(last, SIZE) + 1.;
+            let y = TEXT.y + 22. + (lines.len() - 1 - first) as f32 * LINE;
+            draw_line(x, y - 14., x, y + 3., 2., rgb(p.ink));
+        }
+        let note = if self.failed {
+            "Could not save the note. Check the local files.".to_string()
+        } else {
+            let scope = match self.scope {
+                Scope::Patience => "Saved for every deal of this patience.",
+                Scope::Deal => "Saved for this numbered deal only.",
+            };
+            format!(
+                "{scope} {} of {MAX_CHARS} characters.",
+                self.text.chars().count()
+            )
+        };
+        words(
+            &note,
+            220.,
+            446.,
+            12.,
+            rgb(if self.failed { 0xa22d3d } else { p.muted }),
+        );
+        shortcut_button(INSERT, "Insert deal and date", 16., mouse);
+        shortcut_button(DELETE, "Delete note", 16., mouse);
+        shortcut_button(DONE, "Done (Esc)", 16., mouse);
+    }
+}
+
+/// Greedy line wrap by characters; a newline always starts a new line.
+fn wrap(text: &str, width: f32, measure: impl Fn(&str) -> f32) -> Vec<String> {
+    let mut lines = vec![String::new()];
+    for c in text.chars() {
+        if c == '\n' {
+            lines.push(String::new());
+            continue;
+        }
+        let line = lines.last_mut().expect("lines starts non-empty");
+        line.push(c);
+        if measure(line) > width && line.chars().count() > 1 {
+            let spill = line.pop().expect("just pushed");
+            lines.push(spill.to_string());
+        }
+    }
+    lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("solgame-notes-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    #[test]
+    fn notes_round_trip_and_clearing_removes_the_file() -> std::io::Result<()> {
+        let dir = scratch("round");
+        let file = Some(dir.join("notes/golf.txt"));
+        assert_eq!(load(&file), "");
+        store(&file, "Try the left column first.\nSecond line")?;
+        assert_eq!(load(&file), "Try the left column first.\nSecond line");
+        store(&file, "  \n")?;
+        assert!(!file.as_ref().unwrap().exists());
+        store(&file, "")?;
+        std::fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn long_files_are_cut_to_the_cap() -> std::io::Result<()> {
+        let dir = scratch("cap");
+        let file = Some(dir.join("n.txt"));
+        std::fs::create_dir_all(&dir)?;
+        std::fs::write(file.as_ref().unwrap(), "x".repeat(MAX_CHARS * 3))?;
+        assert_eq!(load(&file).chars().count(), MAX_CHARS);
+        std::fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn scopes_use_separate_files_and_unsafe_keys_are_refused() {
+        let patience = path("double-klondike", Scope::Patience, 7);
+        let deal = path("double-klondike", Scope::Deal, 7);
+        // Without a home folder both are None; with one they must differ.
+        assert_eq!(patience.is_some(), deal.is_some());
+        if let (Some(a), Some(b)) = (&patience, &deal) {
+            assert_ne!(a, b);
+            assert!(b.ends_with("notes/double-klondike-7.txt"));
+        }
+        for bad in ["", "../x", "a/b", "a.b", "a b"] {
+            assert_eq!(path(bad, Scope::Patience, 1), None, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn editing_respects_the_cap_and_the_date_stamp_names_the_deal() {
+        let mut notes = Notes {
+            key: "golf".into(),
+            title: "Golf".into(),
+            seed: 42,
+            scope: Scope::Patience,
+            text: String::new(),
+            failed: false,
+        };
+        notes.insert_stamp();
+        assert!(notes.text.starts_with("Golf · deal #42 · "));
+        assert!(notes.text.ends_with('\n'));
+        notes.push(&"y".repeat(MAX_CHARS * 2));
+        assert_eq!(notes.text.chars().count(), MAX_CHARS);
+    }
+
+    #[test]
+    fn wrap_breaks_on_newlines_and_never_loses_text() {
+        let text = "one\ntwo three four five six seven eight nine ten eleven twelve thirteen";
+        let lines = wrap(text, 120., |line| line.chars().count() as f32 * 10.);
+        assert!(lines.len() > 2);
+        assert_eq!(lines[0], "one");
+        assert_eq!(lines[1..].concat(), text[4..]);
+    }
+
+    #[test]
+    fn panel_and_controls_fit_every_window_shape() {
+        let parts = [TAB_PATIENCE, TAB_DEAL, TEXT, INSERT, DELETE, DONE];
+        for part in parts {
+            assert!(PANEL.contains(part.point()) && PANEL.contains(part.point() + part.size()));
+        }
+        crate::viewport::assert_modal_fits(
+            |client| crate::viewport::ModalFrame::at(client, PANEL.size(), PANEL.h, ORIGIN),
+            &[&[PANEL][..], &parts[..]].concat(),
+        );
+    }
+}

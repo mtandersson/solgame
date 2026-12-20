@@ -21,6 +21,7 @@ mod deal_picker;
 mod drop_targets;
 mod foundation_motion;
 mod motion_speed;
+mod notes;
 mod palette;
 mod pause;
 use crate::palette::palette;
@@ -4556,6 +4557,7 @@ async fn main() {
     let mut overview = card_overview::Overview::default();
     let mut daily_panel: Option<daily::Daily> = None;
     let mut daily_launch = None;
+    let mut notes_panel: Option<notes::Notes> = None;
     let mut context: Option<context_menu::ContextMenu> = None;
     let mut last_auto = None;
     let mut last_loss = None;
@@ -4573,6 +4575,7 @@ async fn main() {
         let pause = manual_pause.frozen(
             overview.open()
                 || daily_panel.is_some()
+                || notes_panel.is_some()
                 || context.is_some()
                 || picker.is_some()
                 || !window.focused
@@ -4843,6 +4846,23 @@ async fn main() {
             present().await;
             continue;
         }
+        // Private notes (#503): modal, so typing never reaches the game.
+        if let Some(panel) = &mut notes_panel {
+            if let notes::Outcome::Close = panel.input(raw_press) {
+                notes_panel = None;
+            }
+            down = None;
+            free_down = None;
+            spider_down = None;
+            generic_down = None;
+            held::take();
+            draw_board!();
+            if let Some(panel) = &notes_panel {
+                panel.draw();
+            }
+            present().await;
+            continue;
+        }
         // The daily patience calendar (#504) is modal like the overview.
         if let Some(dialog) = &mut daily_panel {
             match dialog.input(raw_press) {
@@ -4961,6 +4981,27 @@ async fn main() {
             generic_down = None;
             held::take();
             hints.clear();
+            draw_board!();
+            present().await;
+            continue;
+        }
+        if menu.tool == Some(chrome::Tool::Notes) {
+            if may_interrupt {
+                notes_panel = Some(notes::Notes::open(
+                    active_variant.favorite_key(),
+                    active_variant.title(),
+                    live_rules(&table, &free, &spider, &pyramid, &golf).seed(),
+                ));
+                while get_char_pressed().is_some() {}
+                down = None;
+                free_down = None;
+                spider_down = None;
+                generic_down = None;
+                held::take();
+                hints.clear();
+            } else {
+                chrome::message("Can't open notes right now.");
+            }
             draw_board!();
             present().await;
             continue;

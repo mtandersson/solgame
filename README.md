@@ -479,3 +479,13 @@ diamonds. Illustrated decks keep the original court art and show the suit
 colour in both corner indices. Keyboard focus is dashed, selection has a
 solid inset border, and available drop positions have corner brackets.
 See the [screen reader assessment](docs/accessibility-screen-reader.md).
+
+## License
+
+The Solgame source code is licensed under the [GNU General Public License,
+version 3 only](LICENSE) (`GPL-3.0-only`).
+
+Third-party material retains its own terms. See the [card artwork credits and
+licenses](crates/solgame-app/assets/cards/README.md) and [bundled font license
+and credits](crates/solgame-app/assets/fonts/README.md). Dependencies remain
+under their respective licenses.

@@ -908,6 +908,14 @@ impl RuleGame {
         if room.is_some_and(|c| self.zone(to).len() + count > c as usize) {
             return Err(IllegalMove::DoesNotFit);
         }
+        if let Some(copies) = dest_spec.rank_groups {
+            let rank = self.zone(to).len() / usize::from(copies.get()) + 1;
+            return if count == 1 && usize::from(base.rank.value()) == rank {
+                Ok(())
+            } else {
+                Err(IllegalMove::DoesNotFit)
+            };
+        }
         let fits = match self.zone(to).last() {
             None if dest_spec.foundation_indicator.is_some() => {
                 self.indicator_start_rank(to) == Some(base.rank)
@@ -1867,6 +1875,39 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                     let state =
                         extract_opening_card(spec, &mut deck, Card { suit, rank: *rank }, true)?;
                     zones[zone.index()].push(state);
+                }
+            }
+            DealStep::OpenBySuit { role } => {
+                let targets = spec.zones_of(*role);
+                if deck.len() != 52 || targets.iter().any(|id| !zones[id.index()].is_empty()) {
+                    return Err(SpecError(format!(
+                        "{}: open suit partition needs a full undealt deck and empty zones",
+                        spec.id
+                    )));
+                }
+                while let Some(mut card) = deck.pop() {
+                    let suit = Suit::ALL
+                        .iter()
+                        .position(|&suit| suit == card.card.suit)
+                        .expect("standard suit");
+                    card.face_up = true;
+                    zones[targets[suit].index()].push(card);
+                }
+            }
+            DealStep::RankToColourPiles { role, rank } => {
+                for (id, red) in spec.zones_of(*role).into_iter().zip([true, false]) {
+                    let at = deck
+                        .iter()
+                        .rposition(|c| c.card.rank == *rank && c.card.suit.is_red() == red)
+                        .ok_or_else(|| {
+                            SpecError(format!(
+                                "{}: missing opening card of required colour",
+                                spec.id
+                            ))
+                        })?;
+                    let mut card = deck.remove(at);
+                    card.face_up = true;
+                    zones[id.index()].push(card);
                 }
             }
             DealStep::StableRankFirst { role, rank } => {

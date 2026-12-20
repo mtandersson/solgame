@@ -1805,7 +1805,13 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                         }
                         ZoneRole::Foundation if b.places_own_zones() && feed.is_none() => "",
                         ZoneRole::Foundation => foundation_label(active),
-                        ZoneRole::Cell => "Cell",
+                        ZoneRole::Cell => match game.spec().zones[zone.index()].fixed_suit {
+                            Some(solgame_core::Suit::Clubs) => "Clubs",
+                            Some(solgame_core::Suit::Diamonds) => "Diamonds",
+                            Some(solgame_core::Suit::Hearts) => "Hearts",
+                            Some(solgame_core::Suit::Spades) => "Spades",
+                            None => "Cell",
+                        },
                         // Board paint supplies the same stock status as native games.
                         ZoneRole::Stock => "",
                         ZoneRole::Waste => "Waste",

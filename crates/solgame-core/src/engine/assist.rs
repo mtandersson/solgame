@@ -36,7 +36,7 @@ pub fn foundation_action(game: &RuleGame, from: ZoneId) -> Option<Action> {
 /// tableau tops, in that order.
 pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
     let spec = game.spec();
-    // Wrapping targets with a non-Ace base and ascending mixed-suit foundations
+    // Alternating or non-Ace wrapping targets and mixed-suit ascending foundations
     // do not satisfy the ordinary Ace-first safety bound.
     if spec.zones.iter().any(|zone| {
         zone.role == ZoneRole::Foundation
@@ -45,10 +45,11 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
         rule.to == ZoneRole::Foundation
             && (rule.onto.rank == RankStep::AdjacentWrap
                 || (rule.onto.rank == RankStep::AscendingWrap
-                    && matches!(
-                        rule.empty,
-                        EmptyAccepts::Rank(Rank::Two) | EmptyAccepts::SharedFoundationBase
-                    ))
+                    && (rule.onto.colour == ColourRule::Alternating
+                        || matches!(
+                            rule.empty,
+                            EmptyAccepts::Rank(Rank::Two) | EmptyAccepts::SharedFoundationBase
+                        )))
                 || (rule.onto.rank == RankStep::Ascending && rule.onto.suit == SuitRule::Any))
     }) {
         return None;

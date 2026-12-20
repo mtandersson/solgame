@@ -12,6 +12,10 @@ use super::{
     black_hole::{black_hole, BLACK_HOLE},
     bristol::{bristol, BRISTOL},
     canfield::{canfield, CANFIELD},
+    cell_games::{
+        clink, footling, four_colours, headquarters, king_only_bakers, CLINK, FOOTLING,
+        FOUR_COLOURS, HEADQUARTERS, KING_ONLY_BAKERS,
+    },
     clock::{clock, CLOCK},
     corner_suite::{corner_suite, CORNER_SUITE},
     double_klondike::{double_klondike, DOUBLE_KLONDIKE},
@@ -161,6 +165,7 @@ pub enum Grid {
     CentralTarget,
     Fans(u8),
     StockLattice { fan_height: u16 },
+    LayeredCells,
     ReserveRows,
     PyramidWithSides,
     ReserveStrip,
@@ -3916,6 +3921,141 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: KING_ONLY_BAKERS,
+        factory: king_only_bakers,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::Cells),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "King Only Baker’s Game",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build suited runs and save empty columns for Kings.",
+                layout: "Eight open columns receive seven or six cards each; all four cells and foundations start empty.",
+                stock: "There is no stock or redeal.",
+                tip: "The number of empty cells, plus one, is your longest carry. Empty columns don't increase it.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "A valid tail descends in a single suit. It can land on the next higher card of that suit.",
+                    "Only a King or a tail starting with a King can fill an empty column.",
+                    "Each cell holds a single card. Cards can leave cells for the tableau or a foundation.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["suited building", "King-only gaps", "four cells"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: FOUR_COLOURS,
+        factory: four_colours,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Four Colours",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Start with the suits separated, then build across colours.",
+                layout: "Each suit begins in its own open column of thirteen cards. Three other columns and four suit-marked cells start empty.",
+                stock: "There is no stock or redeal.",
+                tip: "An empty column can take a full legal tail; use cells to hold individual cards in their own suit.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Build columns down in alternating colours, even on a column that started with only one suit.",
+                    "Move any correctly ordered tail; empty cells do not limit how many cards you can move.",
+                    "A cell holds one card and accepts only its marked suit.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["suit opening", "suit cells", "no transport limit"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: HEADQUARTERS,
+        factory: headquarters,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::LayeredCells),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Headquarters",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Park whole alternating runs in six holding fans.",
+                layout: "Two decks start open in eight columns of thirteen. Six holding fans and eight foundations are empty.",
+                stock: "There is no stock or redeal.",
+                tip: "Keep a spare holding fan: an empty tableau column cannot be refilled by a move.",
+                objective: "Build all 104 cards home in eight suited Ace-to-King piles.",
+                moves: &[
+                    "Move descending, alternating-colour tails between occupied tableau columns.",
+                    "An empty holding fan accepts an entire valid tail. An occupied one cannot receive cards.",
+                    "Pick a card depth in a holding fan to move that card and all cards above it. Only the top card can go home.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "multi-card cells", "closed gaps"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: CLINK,
+        factory: clink,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Clink",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build red-black alternation at home as well as on the tableau.",
+                layout: "Eight open columns receive six cards each. Two single-card cells are filled and the homes start with one red Ace and one black Ace.",
+                stock: "There is no stock or redeal.",
+                tip: "A home continues from King to Ace only if the colours alternate.",
+                objective: "Build two 26-card homes, each covering two ascending rank cycles with alternating colours.",
+                moves: &[
+                    "Move any descending, alternating-colour tail. Any valid tail may fill a vacant column.",
+                    "A cell holds only one card; each home takes a single top card.",
+                    "Home ranks ascend and wrap while the next card must have the opposite colour.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["alternating homes", "two rank cycles", "two cells"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: FOOTLING,
+        factory: footling,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Footling",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Send all four cards of a rank home before advancing to the next rank.",
+                layout: "Eight open columns receive seven or six cards each. Four cells and one home begin empty.",
+                stock: "There is no stock or redeal.",
+                tip: "Free the missing card of the current rank before you send home a higher one.",
+                objective: "Move all 52 cards into one home, four of each rank from Ace through King.",
+                moves: &[
+                    "Build down in alternating colours; any correctly ordered tail may fill a gap.",
+                    "A cell holds one card, and only a top card can go home.",
+                    "Suit does not matter at home. The current rank remains required until all four copies arrive.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["four of each rank", "one foundation", "four cells"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -4287,6 +4427,11 @@ mod tests {
             aces_and_kings(),
             odd_and_even(),
             interregnum(),
+            king_only_bakers(),
+            four_colours(),
+            headquarters(),
+            clink(),
+            footling(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

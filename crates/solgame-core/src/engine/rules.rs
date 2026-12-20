@@ -807,12 +807,13 @@ impl RuleGame {
                 return Err(IllegalMove::DoesNotFit);
             }
         }
-        let room = self.spec.zones[to.index()].capacity;
+        let dest_spec = &self.spec.zones[to.index()];
+        let room = dest_spec.capacity;
         if room.is_some_and(|c| self.zone(to).len() + count > c as usize) {
             return Err(IllegalMove::DoesNotFit);
         }
         let fits = match self.zone(to).last() {
-            None => match rule.empty {
+            None => match dest_spec.empty_override.unwrap_or(rule.empty) {
                 EmptyAccepts::Rank(r) => base.rank == r,
                 EmptyAccepts::FoundationBase => {
                     self.foundation_base().is_some_and(|r| base.rank == r)
@@ -1621,6 +1622,22 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                         extract_opening_card(spec, &mut deck, Card { suit, rank: *rank }, true)?;
                     zones[zone.index()].push(state);
                 }
+            }
+            DealStep::LastCardToSuitPile { role } => {
+                if deck.len() != 1 {
+                    return Err(SpecError(format!(
+                        "{}: last-card opening needs exactly one undealt card",
+                        spec.id
+                    )));
+                }
+                let mut card = deck.pop().expect("checked deck length");
+                let target = spec
+                    .zones_of(*role)
+                    .into_iter()
+                    .find(|id| spec.zones[id.index()].fixed_suit == Some(card.card.suit))
+                    .expect("validated suit targets");
+                card.face_up = true;
+                zones[target.index()].push(card);
             }
             DealStep::StableRankFirst { role, rank } => {
                 for id in spec.zones_of(*role) {

@@ -25,14 +25,14 @@ use super::{
         lantern_walk, mirror_hall, moon_ladder, north_wind, painted_steps, pocket_parade, rainfall,
         rank_and_file, redwood_trail, river_junction, royal_fountain, silk_road, silver_spire,
         slate_quarry, snow_bridge, spiral_court, spring_well, stone_orchard, sun_vault,
-        sunrise_ridge, switchback, three_keys, tidal_ring, turning_mill, twin_falls, AMBER_LOCK,
-        ARCHIPELAGO, AUTUMN_LOOP, COPPER_GATE, CROSSCURRENT, CROWN_RELAY, DAWN_CHORUS,
+        sunrise_ridge, switchback, three_keys, tidal_ring, turning_mill, twin_falls, westcliff,
+        AMBER_LOCK, ARCHIPELAGO, AUTUMN_LOOP, COPPER_GATE, CROSSCURRENT, CROWN_RELAY, DAWN_CHORUS,
         ECHO_CHAMBER, EMPEROR, EVENING_STAR, FORTY_AND_EIGHT, FORTY_THIEVES, GARDEN_MAZE,
         GLASS_ARCADE, HARBOR_LIGHTS, HIDDEN_BROOK, HIGH_MEADOW, KINGFISHER, KINGS_FERRY,
         LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS, POCKET_PARADE, RAINFALL,
         RANK_AND_FILE, REDWOOD_TRAIL, RIVER_JUNCTION, ROYAL_FOUNTAIN, SILK_ROAD, SILVER_SPIRE,
         SLATE_QUARRY, SNOW_BRIDGE, SPIRAL_COURT, SPRING_WELL, STONE_ORCHARD, SUNRISE_RIDGE,
-        SUN_VAULT, SWITCHBACK, THREE_KEYS, TIDAL_RING, TURNING_MILL, TWIN_FALLS,
+        SUN_VAULT, SWITCHBACK, THREE_KEYS, TIDAL_RING, TURNING_MILL, TWIN_FALLS, WESTCLIFF,
     },
     fourteen_out::{fourteen_out, FOURTEEN_OUT},
     freecell::{
@@ -146,7 +146,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 91] = [
+const DEFINITIONS: [Definition; 92] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2387,6 +2387,30 @@ const DEFINITIONS: [Definition; 91] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: WESTCLIFF,
+        factory: westcliff,
+        metadata: Metadata {
+            name: "Westcliff",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build four suited foundations from ten short columns that accept any run in a gap.",
+                layout: "Each column begins with two hidden cards and one open card. Turn a hidden card up as soon as its cover moves.",
+                stock: "Draw one of the twenty-two stock cards to waste at a time. There is only one pass.",
+                tip: "Save a gap for a move that uncovers a buried card or frees several cards at once.",
+                objective: "Move all 52 cards to the four suited Ace-to-King foundations.",
+                moves: &[
+                    "Build columns down one rank in alternating colors.",
+                    "Move any ordered exposed sequence, or use one card from the waste.",
+                    "A vacant column accepts any single or legal run, not only Kings.",
+                ],
+            },
+            difficulty: Difficulty::Easy,
+            tags: &["ten columns", "alternating colors", "draw one", "no redeal"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2561,6 +2585,7 @@ mod tests {
                 "trusty-twelve",
                 "bristol",
                 "nestor",
+                "westcliff",
             ]
         );
         for entry in entries() {
@@ -2681,6 +2706,7 @@ mod tests {
             trusty_twelve(),
             bristol(),
             nestor(),
+            westcliff(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

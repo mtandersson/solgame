@@ -254,6 +254,12 @@ impl BoardLayout {
         ..Self::SPIDER
     };
 
+    /// Ten short columns and the standard four suited home piles.
+    pub const WESTCLIFF: Self = Self {
+        top_zones: KLONDIKE,
+        ..Self::SPIDER
+    };
+
     pub const FORTY_THIEVES: Self = Self {
         top_zones: &[
             Zone::Stock,

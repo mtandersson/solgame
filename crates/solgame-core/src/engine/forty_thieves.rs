@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::spec::*;
-use crate::Rank;
+use crate::{Rank, Suit};
 
 pub const FORTY_THIEVES: &str = "forty-thieves";
 
@@ -58,6 +58,7 @@ pub fn copper_gate() -> Arc<GameSpec> {
 pub const EMPEROR: &str = "emperor";
 
 pub const RANK_AND_FILE: &str = "rank-and-file";
+pub const WESTCLIFF: &str = "westcliff";
 
 pub fn emperor() -> Arc<GameSpec> {
     emperor_family(EMPEROR, "Emperor", MaxRun::One)
@@ -67,7 +68,29 @@ pub fn rank_and_file() -> Arc<GameSpec> {
     emperor_family(RANK_AND_FILE, "Rank and File", MaxRun::Unlimited)
 }
 
+pub fn westcliff() -> Arc<GameSpec> {
+    let mut game = alternating_ten_columns(WESTCLIFF, "Westcliff", MaxRun::Unlimited, 3);
+    let spec = Arc::make_mut(&mut game);
+    spec.decks = 1;
+    spec.zones
+        .retain(|zone| zone.role != ZoneRole::Foundation || zone.grid.0 < 6);
+    for (zone, suit) in spec
+        .zones
+        .iter_mut()
+        .filter(|z| z.role == ZoneRole::Foundation)
+        .zip(Suit::ALL)
+    {
+        zone.fixed_suit = Some(suit);
+    }
+    spec.validate().expect("built-in Westcliff rules are valid");
+    game
+}
+
 fn emperor_family(id: &str, title: &str, runs: MaxRun) -> Arc<GameSpec> {
+    alternating_ten_columns(id, title, runs, 4)
+}
+
+fn alternating_ten_columns(id: &str, title: &str, runs: MaxRun, height: u8) -> Arc<GameSpec> {
     build_table(
         id,
         title,
@@ -80,7 +103,7 @@ fn emperor_family(id: &str, title: &str, runs: MaxRun) -> Arc<GameSpec> {
             },
             runs,
             empty: EmptyAccepts::Any,
-            heights: [4; 10],
+            heights: [height; 10],
             visible: 1,
             supply: Supply::Waste {
                 draw: 1,

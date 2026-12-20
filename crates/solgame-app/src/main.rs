@@ -3388,6 +3388,48 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
 
 #[cfg(test)]
 #[test]
+fn returning_to_a_mark_restores_that_position_keeps_the_attempt_and_swaps_back(
+) -> std::io::Result<()> {
+    let dir = std::env::temp_dir().join(format!("solgame-mark-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let history = Ok(History::new(dir.join("history")));
+    let mut table = Table::new(5);
+    let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+    let save = |table: &Table| current_save(table, &None, &None, &None, &None).unwrap();
+    table.draw();
+    let attempt = table.attempt_state().0;
+    let marked = save(&table);
+    assert_eq!(marked.actions.len(), 1);
+    // A branch: two more stock draws after the mark.
+    table.draw();
+    table.draw();
+    let branch = save(&table);
+    assert_eq!(branch.actions.len(), 3);
+    // Return to the mark: the same attempt, the marked position, Undo and Redo still work.
+    let mut restore = |table: &mut Table, saved: solgame_core::engine::save::SaveGame| {
+        PreparedCheckpoint::prepare(solgame_app::resume::Saved::Generic(saved), &history, false)
+            .unwrap()
+            .install(table, &mut free, &mut spider, &mut pyramid, &mut golf);
+    };
+    restore(&mut table, marked.clone());
+    assert_eq!(save(&table), marked);
+    assert_eq!(table.attempt_state().0, attempt);
+    table.undo();
+    assert_eq!(save(&table).actions.len(), 0);
+    table.redo();
+    assert_eq!(save(&table), marked);
+    // Returning again swaps back to where the branch was.
+    restore(&mut table, branch.clone());
+    assert_eq!(save(&table), branch);
+    assert_eq!(table.attempt_state().0, attempt);
+    // No result was written for any of this.
+    assert!(history.as_ref().unwrap().attempts(None)?.is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
 fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> std::io::Result<()> {
     let dir = std::env::temp_dir().join(format!("solgame-autosave-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -4615,6 +4657,12 @@ async fn main() {
     let mut daily_panel: Option<daily::Daily> = None;
     let mut daily_launch = None;
     let mut notes_panel: Option<notes::Notes> = None;
+    // A marked position of the deal on the board (#492): the attempt it
+    // belongs to and its save. Returning swaps it with where the player was.
+    let mut bookmark: Option<(
+        solgame_app::history::AttemptId,
+        solgame_core::engine::save::SaveGame,
+    )> = None;
     let mut piles_panel: Option<piles::Piles> = None;
     let mut context: Option<context_menu::ContextMenu> = None;
     let mut last_auto = None;
@@ -5076,6 +5124,87 @@ async fn main() {
             } else {
                 chrome::message("Can't list the piles right now.");
             }
+            draw_board!();
+            present().await;
+            continue;
+        }
+        {
+            let attempt = active_attempt_state(&table, &free, &spider, &pyramid, &golf).0;
+            let marked = bookmark.as_ref().is_some_and(|(id, _)| *id == attempt);
+            if !marked {
+                bookmark = None;
+            }
+            chrome::set_bookmark(active_variant.checkpoint_profile().is_some(), marked);
+        }
+        if menu.tool == Some(chrome::Tool::Mark) {
+            if may_interrupt {
+                let attempt = active_attempt_state(&table, &free, &spider, &pyramid, &golf).0;
+                chrome::message(
+                    match current_save(&table, &free, &spider, &pyramid, &golf) {
+                        Ok(save) => {
+                            bookmark = Some((attempt, save));
+                            "Position marked. Return to mark brings you back."
+                        }
+                        Err(_) => "Can't mark this position.",
+                    },
+                );
+            } else {
+                chrome::message("Can't mark right now.");
+            }
+            draw_board!();
+            present().await;
+            continue;
+        }
+        if menu.tool == Some(chrome::Tool::ReturnToMark) {
+            let result: Result<(), String> = if may_interrupt {
+                (|| {
+                    let (attempt, saved) = bookmark.clone().ok_or("No mark on this deal")?;
+                    let here = current_save(&table, &free, &spider, &pyramid, &golf)?;
+                    PreparedCheckpoint::prepare(
+                        solgame_app::resume::Saved::Generic(saved),
+                        &history,
+                        unrecorded_win,
+                    )?
+                    .install(
+                        &mut table,
+                        &mut free,
+                        &mut spider,
+                        &mut pyramid,
+                        &mut golf,
+                    );
+                    inherit_active_autoplay(
+                        &mut table,
+                        free.as_mut(),
+                        golf.as_mut(),
+                        pyramid.as_mut(),
+                        spider.as_mut(),
+                        session_auto,
+                        false,
+                    );
+                    victory = Victory::default();
+                    deal_motion = DealMotion::default();
+                    foundation_motion.clear();
+                    history_save_failed = false;
+                    down = None;
+                    free_down = None;
+                    spider_down = None;
+                    generic_down = None;
+                    held::take();
+                    hints.clear();
+                    // Where the player was becomes the mark, so returning again undoes the jump.
+                    bookmark = Some((attempt, here));
+                    Ok(())
+                })()
+            } else {
+                Err("Can't return right now.".into())
+            };
+            chrome::message(match result {
+                Ok(()) => "Returned to the mark. Return again to come back here.",
+                Err(error) => {
+                    eprintln!("Return to mark: {error}");
+                    "Could not return to the mark. This deal is unchanged."
+                }
+            });
             draw_board!();
             present().await;
             continue;

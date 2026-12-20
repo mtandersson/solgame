@@ -439,6 +439,57 @@ fn deck_slot(index: usize) -> Rect {
     )
 }
 
+/// The same six cards for every deck so decks compare directly: an Ace, a
+/// number card, three courts and all four suits.
+const SAMPLE: [Card; 6] = [
+    Card {
+        suit: Suit::Spades,
+        rank: Rank::Ace,
+    },
+    Card {
+        suit: Suit::Diamonds,
+        rank: Rank::Five,
+    },
+    Card {
+        suit: Suit::Clubs,
+        rank: Rank::Ten,
+    },
+    Card {
+        suit: Suit::Hearts,
+        rank: Rank::Jack,
+    },
+    Card {
+        suit: Suit::Spades,
+        rank: Rank::Queen,
+    },
+    Card {
+        suit: Suit::Diamonds,
+        rank: Rank::King,
+    },
+];
+const PREVIEW: Rect = Rect::new(169., 175., 662., 239.);
+const SAMPLE_W: f32 = 92.;
+const SAMPLE_H: f32 = SAMPLE_W * 134. / 96.;
+const SAMPLE_GAP: f32 = 14.;
+
+const SAMPLE_RECTS: [Rect; 6] = {
+    let total = 6. * SAMPLE_W + 5. * SAMPLE_GAP;
+    let left = PREVIEW.x + (PREVIEW.w - total) / 2.;
+    let top = PREVIEW.y + (PREVIEW.h - SAMPLE_H) / 2.;
+    let mut rects = [Rect::new(0., 0., 0., 0.); 6];
+    let mut i = 0;
+    while i < 6 {
+        rects[i] = Rect::new(
+            left + i as f32 * (SAMPLE_W + SAMPLE_GAP),
+            top,
+            SAMPLE_W,
+            SAMPLE_H,
+        );
+        i += 1;
+    }
+    rects
+};
+
 impl FacePicker {
     pub fn new(theme: FaceTheme) -> Self {
         Self {
@@ -496,17 +547,11 @@ impl FacePicker {
             rgb(palette().muted),
         );
         let theme = FaceTheme::ALL[self.selected];
-        let field = Rect::new(169., 175., 662., 239.);
+        let field = PREVIEW;
         look.table.draw(field);
-        let centre = field.center();
-        face_themed(
-            Rect::new(centre.x - 65., centre.y - 90., 130., 180.),
-            Card {
-                suit: Suit::Hearts,
-                rank: Rank::Queen,
-            },
-            theme,
-        );
+        for (rect, card) in SAMPLE_RECTS.into_iter().zip(SAMPLE) {
+            face_themed(rect, card, theme);
+        }
         for (index, option) in FaceTheme::ALL.into_iter().enumerate() {
             let r = deck_slot(index);
             let selected = index == self.selected;
@@ -563,6 +608,28 @@ mod face_picker_tests {
             for other in n + 1..FaceTheme::ALL.len() {
                 assert!(!r.overlaps(&deck_slot(other)));
             }
+        }
+    }
+
+    #[test]
+    fn sample_row_covers_every_suit_inside_the_preview_and_clear_of_the_controls() {
+        use std::collections::HashSet;
+        let suits: HashSet<_> = SAMPLE.iter().map(|c| c.suit).collect();
+        assert_eq!(suits.len(), 4);
+        assert!(SAMPLE.iter().any(|c| c.rank == Rank::Ace));
+        assert!(SAMPLE.iter().any(|c| c.rank == Rank::Queen));
+        assert!(SAMPLE
+            .iter()
+            .any(|c| (Rank::Two..=Rank::Ten).contains(&c.rank)));
+        for (i, r) in SAMPLE_RECTS.iter().enumerate() {
+            assert!(r.x >= PREVIEW.x && r.right() <= PREVIEW.right());
+            assert!(r.y >= PREVIEW.y && r.bottom() <= PREVIEW.bottom());
+            assert!(SAMPLE_RECTS[i + 1..].iter().all(|o| !r.overlaps(o)));
+            assert!(r.w >= 90., "rank and suit stay legible");
+            for n in 0..FaceTheme::ALL.len() {
+                assert!(!r.overlaps(&deck_slot(n)));
+            }
+            assert!(!r.overlaps(&DECK_BACK) && !r.overlaps(&DECK_APPLY));
         }
     }
 }

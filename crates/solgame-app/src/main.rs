@@ -555,6 +555,7 @@ fn preview_choice(look: &mut Appearance, index: usize, back: bool) {
         5 => look.show_timer = !look.show_timer,
         7 => look.auto_move = !look.auto_move,
         8 => look.drop_hints = !look.drop_hints,
+        appearance_panel::FORCED_REVEALS => look.forced_reveals = !look.forced_reveals,
         16 => look.right_foundation = next_foundation(look.right_foundation),
         18 => look.double_foundation = next_foundation(look.double_foundation),
         19 => look.double_tableau = !look.double_tableau,
@@ -577,6 +578,19 @@ fn preview_choice(look: &mut Appearance, index: usize, back: bool) {
         4 => look.confirm_abandon = !look.confirm_abandon,
         _ => {}
     }
+}
+
+#[test]
+fn forced_reveal_option_preview_keeps_safe_auto_separate() {
+    let mut look = Appearance::default();
+    preview_choice(&mut look, appearance_panel::FORCED_REVEALS, false);
+    assert!(look.forced_reveals && !look.auto_move);
+    preview_choice(&mut look, 7, false);
+    assert!(look.forced_reveals && look.auto_move);
+    preview_choice(&mut look, appearance_panel::FORCED_REVEALS, false);
+    assert!(!look.forced_reveals && look.auto_move);
+    preview_choice(&mut look, 11, false);
+    assert!(!look.forced_reveals && !look.auto_move);
 }
 
 fn persist_appearance(look: Appearance) {
@@ -5206,6 +5220,7 @@ async fn main() {
                     |press| generic_down.and_then(|(spot, _)| generic_held(active, spot, press)),
                 ));
             }
+            active.set_forced_reveals(look.forced_reveals);
             active.advance_autoplay(
                 get_time(),
                 pause

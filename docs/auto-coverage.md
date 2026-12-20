@@ -3,8 +3,9 @@
 The current 100 desktop games all expose **Auto** (toolbar, Edit menu, and
 `F7`) while normal board input is enabled. **On** is a preference, not a
 promise that the current board has a move the controller can prove safe.
-Auto never draws blind cards, guesses a sequence, or applies just the first
-move of a losing finish plan.
+Safe Auto never draws blind cards, guesses a sequence, or applies just the
+first move of a losing finish plan. The table below describes the default
+Safe Auto policies.
 
 | Desktop route | Games | What Auto can do |
 | --- | ---: | --- |
@@ -19,7 +20,7 @@ move of a losing finish plan.
 | Shared collection route | 2 | Simple Simon and Scorpion: prove a complete visible, empty-stock finish via shifts that immediately collect suited runs. |
 | Shared pile-merge route | 1 | Accordion: prove a complete visible finish via whole-pile merges without losing cards. |
 | Shared gap-grid route | 1 | Gaps: prove a complete visible finish by extending suited rows without undoing completed prefixes or redealing. |
-| Shared, no productive route | 2 | Toggle works but the current Auto planner cannot advance these games, even in otherwise eligible positions. |
+| Shared, waits in Safe Auto | 2 | Clock and Trusty Twelve have no default action that avoids exposing a hidden card. |
 
 The shared test derives families from the registry and checks the actual
 controller's first tick on one seeded opening per game. These are structural
@@ -28,14 +29,23 @@ every late-deal position. The native route counts come from the catalog,
 with shortcut/dispatch inspection and focused controller fixtures. No
 display-server run is required for the audit test.
 
-## Gaps and next steps
+## Optional forced reveals
 
-- **Clock:** The forced reveal/advance chain involves hidden cards and has
-  no Auto policy. Whether hands-free execution of forced actions is
-  desirable is separate from the current no-reveal proof.
-- **Trusty Twelve:** Winning consumes the final stock card via refill.
-  Requiring an empty stock leaves only an already-won position; the existing
-  planner also does not perform its tableau move/refill sequence.
+Under **Look → Options**, enable **Auto: forced moves may reveal cards** to
+allow the two cases below. It is off by default and does not turn on Auto
+itself. The normal pause, timing, manual-input and Undo behavior still
+applies, and resuming a saved game does not start automatic play.
+
+- **Clock:** With Auto on, the game may turn the one card that a manual
+  press would turn. It does not inspect a future card or branch between
+  outcomes, and stops when the game ends or no turn is left.
+- **Trusty Twelve:** Auto may only play the sole legal board move when it
+  empties its source pile and a stock card actually remains to refill it.
+  The refill uses the normal game rule; it is not a separate draw. When
+  several moves are legal, or the only move would not refill a pile, Auto
+  waits for you.
+
+## When Auto waits
 
 Several games in the supported rows can still wait even at the end. For
 example, Bristol's multiple waste piles are valid sources, but the

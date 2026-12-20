@@ -36,6 +36,7 @@ pub struct GenericTable {
     timeline: Vec<Action>,
     observed_win: bool,
     pub autoplay: bool,
+    allow_forced_reveals: bool,
     auto: AutoPacing,
     announcer: std::cell::RefCell<Announcer>,
     /// The last move's sentence, with the move count and focus it was made at.
@@ -88,6 +89,7 @@ impl GenericTable {
             timeline: Vec::new(),
             observed_win: false,
             autoplay: false,
+            allow_forced_reveals: false,
             auto: AutoPacing::default(),
             announcer: Default::default(),
             last_move: Default::default(),
@@ -483,6 +485,49 @@ impl GenericTable {
         };
     }
 
+    /// Permit forced reveals without enabling, resuming, or repacing Auto.
+    pub fn set_forced_reveals(&mut self, enabled: bool) {
+        if self.allow_forced_reveals != enabled {
+            self.allow_forced_reveals = enabled;
+            self.auto.clear_stall();
+        }
+    }
+
+    fn try_forced_reveal(&mut self) -> bool {
+        if !self.allow_forced_reveals {
+            return false;
+        }
+        let clock = self.game.spec().clock.is_some();
+        if clock && !self.game.clock_can_turn() {
+            self.pause_autoplay();
+            return true;
+        }
+        let (action, message) = match assist::forced_reveal_action(&self.game) {
+            Some(assist::ForcedReveal::Clock(action)) => (action, "Forced card turned."),
+            Some(assist::ForcedReveal::Refill(action)) => {
+                (action, "Forced move refilled the pile.")
+            }
+            None => return false,
+        };
+        if !self.apply(action) {
+            return false;
+        }
+        self.focus = self.at(self.ordinal(self.focus));
+        self.message = message;
+        // Never ask Clock to resolve the rank of the next hidden card just
+        // to decide whether to stop. Refill games only enumerate visible moves.
+        if self.game.is_won()
+            || if clock {
+                !self.game.clock_can_turn()
+            } else {
+                self.game.legal_actions().is_empty()
+            }
+        {
+            self.pause_autoplay();
+        }
+        true
+    }
+
     /// Pause while the desktop owns input, and never catch up missed ticks.
     pub fn advance_autoplay(&mut self, now: f64, blocked: bool) {
         if self.auto.ready(
@@ -501,6 +546,10 @@ impl GenericTable {
             || self.selected.is_some()
             || self.auto.stalled(self.game.move_count())
         {
+            return;
+        }
+
+        if self.try_forced_reveal() {
             return;
         }
 

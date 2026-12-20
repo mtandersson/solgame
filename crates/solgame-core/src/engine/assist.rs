@@ -430,6 +430,65 @@ pub fn gap_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     None
 }
 
+/// An opt-in automatic action that will expose exactly one card while playing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ForcedReveal {
+    Clock(Action),
+    Refill(Action),
+}
+
+/// Resolve only an involuntary reveal, never choose between legal board moves.
+/// Call this only when both Auto and the separate reveal preference are on.
+pub fn forced_reveal_action(game: &RuleGame) -> Option<ForcedReveal> {
+    let spec = game.spec();
+    if spec.clock.is_some() {
+        return game.clock_turn().map(ForcedReveal::Clock);
+    }
+
+    // A one-card tableau source can leave exactly one vacancy, refilled from
+    // stock by the existing rule. Do not fetch the identity of that card.
+    let refill = spec.refill?;
+    if refill.from != ZoneRole::Stock
+        || refill.to != ZoneRole::Tableau
+        || spec.win != WinRule::ZonesEmpty(ZoneRole::Stock)
+        || spec.rules.is_empty()
+        || !spec.rules.iter().all(|rule| {
+            rule.from == ZoneRole::Tableau
+                && rule.to == ZoneRole::Tableau
+                && rule.max_run == MaxRun::One
+                && rule.empty == EmptyAccepts::None
+        })
+        || spec.stock.is_some()
+        || spec.deal_row.is_some()
+        || spec.collect.is_some()
+        || spec.pair.is_some()
+        || spec.compaction.is_some()
+        || spec.flip_exposed
+    {
+        return None;
+    }
+    let [stock] = spec.zones_of(ZoneRole::Stock)[..] else {
+        return None;
+    };
+    if game.zone(stock).is_empty()
+        || game.view().zones.iter().any(|zone| match zone.role {
+            ZoneRole::Stock => false, // Never inspect the stock cards.
+            ZoneRole::Tableau => {
+                zone.cards.is_empty() || zone.cards.iter().any(|card| !card.face_up)
+            }
+            _ => true,
+        })
+    {
+        return None;
+    }
+    match game.legal_actions().as_slice() {
+        [action @ Action::Move { from, count: 1, .. }] if game.zone(*from).len() == 1 => {
+            Some(ForcedReveal::Refill(*action))
+        }
+        _ => None,
+    }
+}
+
 /// Legal actions that make progress, best first, for a Hint command. Foundation
 /// moves and removals lead, then moves that turn up a face-down card, empty a pile,
 /// or play from the waste or a cell, then other tableau moves, free-cell parking

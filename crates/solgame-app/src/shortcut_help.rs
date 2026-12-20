@@ -110,7 +110,10 @@ pub const PYRAMID_COMMON: &[(&str, &str)] = &[
     ("H", "Show the next legal move hint"),
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
-    ("R / N / P / O", "Replay / new deal / pause / card overview"),
+    (
+        "R / N / P / O",
+        "Replay deal / new deal / pause or resume / card overview",
+    ),
     ("Ctrl+G / Ctrl+C", "Select a numbered deal / copy this deal"),
     (
         "A / F2 / F3 / F4",
@@ -130,7 +133,10 @@ const GOLF_COMMON: &[(&str, &str)] = &[
     ("H", "Show the next legal move hint"),
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
-    ("R / N / P / O", "Replay / new deal / pause / card overview"),
+    (
+        "R / N / P / O",
+        "Replay deal / new deal / pause or resume / card overview",
+    ),
     ("Ctrl+G / Ctrl+C", "Select a numbered deal / copy this deal"),
     (
         "A / F2 / F3 / F4",
@@ -148,7 +154,10 @@ pub const COMMON: &[(&str, &str)] = &[
     ("H", "Show the next legal move hint"),
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
-    ("R / N / P / O", "Replay / new deal / pause / card overview"),
+    (
+        "R / N / P / O",
+        "Replay deal / new deal / pause or resume / card overview",
+    ),
     ("Ctrl+G / Ctrl+C", "Select a numbered deal / copy this deal"),
     (
         "A / F2 / F3 / F4",

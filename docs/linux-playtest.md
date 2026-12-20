@@ -173,3 +173,16 @@ two draws in the headless game.
 Compare [FreeCell with cells](help/freecell-800-after.png) and
 [Pyramid at 2000 × 1370](help/pyramid-2000-after.png). Press End on the Rules
 tab to read the board guide in text. Home returns to the objective.
+
+## Inspect a partly covered card
+
+In Whitehead, hold Ctrl and right-click the visible strip of a covered
+face-up card. The enlarged card stays up while the button is down and for
+at least 1.2 seconds unless dismissed. A click or Escape closes it. Elsewhere Ctrl+right-click opens the play-area menu. Plain
+right-click and double-click retain their configured quick moves.
+
+Press V to inspect by keyboard. Use the arrow keys to browse overlapping
+faces and Escape or V to return. Try the same in Pyramid and on a Draw Three
+waste fan. A back, a fully obscured card and an uncovered top card must never
+appear in the inspection list. The `peek_keeps_the_selected_freecell_card`
+window test checks that dismissal consumes the click and preserves a selection.

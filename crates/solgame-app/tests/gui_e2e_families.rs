@@ -332,3 +332,38 @@ fn whitehead_help_preserves_deal() {
         g.apply(Action::Draw).unwrap();
     })
 }
+
+#[test]
+#[ignore = "requires Xvfb and xdotool"]
+fn peek_keeps_the_selected_freecell_card() {
+    run("freecell", 5, |w, g| {
+        let columns = g.spec().zones_of(ZoneRole::Tableau);
+        let layout = BoardLayout::FREECELL;
+        let from = columns[3];
+        let first_band = GenericBoard::new(g, layout).card_rects(g, from)[0];
+        w.point(top(g, layout, 3), "click 1");
+        w.point(
+            Vec2::new(first_band.center().x, first_band.y + 6.),
+            "keydown Control_L sleep 0.1 click 3 sleep 0.1 keyup Control_L",
+        );
+        // If inspection did not consume this click, the selected card
+        // would be moved into a free cell.
+        w.point(
+            layout
+                .slot(solgame_app::board::Zone::Cell(0))
+                .unwrap()
+                .center(),
+            "click 1",
+        );
+        w.input("key v");
+        w.input("key Right");
+        w.input("key Escape");
+        w.point(top(g, layout, 0), "click 1");
+        g.apply(Action::Move {
+            from,
+            to: columns[0],
+            count: 1,
+        })
+        .unwrap();
+    })
+}

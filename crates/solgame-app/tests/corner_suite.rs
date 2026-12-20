@@ -164,7 +164,8 @@ fn corner_suite_auto_never_draws_or_moves_unproven_aces_and_can_finish() -> std:
         0,
         "Auto cannot draw the first hidden card"
     );
-    assert!(table.autoplay_enabled() && !table.autoplay);
+    // No proven move: Auto keeps waiting (On) rather than pausing itself.
+    assert!(table.autoplay_enabled() && table.autoplay);
     for _ in 0..14 {
         table.draw();
     }
@@ -173,7 +174,7 @@ fn corner_suite_auto_never_draws_or_moves_unproven_aces_and_can_finish() -> std:
     table.inherit_autoplay(true, true);
     table.advance_autoplay(1., false);
     assert_eq!(table.game, partial, "a legal Ace is not a complete finish");
-    assert!(table.autoplay_enabled() && !table.autoplay);
+    assert!(table.autoplay_enabled() && table.autoplay);
 
     // Independent seed-0 line to the last draw. Only foundation moves remain.
     const PREFIX: &str = concat!(

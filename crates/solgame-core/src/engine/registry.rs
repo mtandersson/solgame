@@ -3225,7 +3225,8 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "Keep a gap available for sorting; dealing does not fill it when another column holds a card.",
                 objective: "Clear eight complete suited 13-card runs; any starting rank is allowed.",
                 moves: &[
-                    "Build down regardless of suit, including King on Ace. Move an exposed descending group in one suit; it may wrap.",
+                    "Build down regardless of suit, including King on Ace. Ordinary group moves take exposed cards in one suit.",
+                    "Move a mixed-suit descending sequence, including King on Ace, when spare columns let you move its suited packets separately.",
                     "Use a movable card or suited group to fill a gap.",
                     "A continuous 13-card run in one suit clears automatically, even if it wraps.",
                 ],

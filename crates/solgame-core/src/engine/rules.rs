@@ -304,7 +304,11 @@ impl RuleGame {
                 true
             }
             MaxRun::UnlimitedWithEmptyBuffers
-                if rule.run.rank == RankStep::Descending && rule.run.suit == SuitRule::Same =>
+                if matches!(
+                    rule.run.rank,
+                    RankStep::Descending | RankStep::DescendingWrap
+                ) && rule.run.rank == rule.onto.rank
+                    && rule.run.suit == SuitRule::Same =>
             {
                 false
             }
@@ -351,9 +355,9 @@ impl RuleGame {
         }
         let mut chunks = vec![1];
         for pair in run.windows(2) {
-            if pair[0].card.rank.value() != pair[1].card.rank.value() + 1 {
-                return None;
-            }
+            // A packet follows its ordinary run link; restoring a distinct
+            // packet follows the ordinary landing link. Both preserve rank
+            // direction, including the wrap in an explicitly opted-in game.
             if rule.run.holds(pair[1].card, pair[0].card) {
                 *chunks.last_mut().expect("one chunk") += 1;
             } else if rule.onto.holds(pair[1].card, pair[0].card) {
@@ -1690,6 +1694,129 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
 
 #[cfg(test)]
 mod tests {
+
+    fn grounds_position(
+        source: &[Card],
+        destination: &[Card],
+    ) -> (RuleGame, ZoneId, ZoneId, ZoneId) {
+        let mut game = RuleGame::new(super::super::spider::grounds_for_a_divorce(), 0).unwrap();
+        let columns = game.spec.zones_of(ZoneRole::Tableau);
+        let (from, spare, to) = (columns[0], columns[1], columns[2]);
+        let mut deck: Vec<_> = game
+            .state
+            .zones
+            .iter_mut()
+            .flat_map(|pile| pile.drain(..))
+            .collect();
+        for (zone, cards) in [(from, source), (to, destination)] {
+            for card in cards {
+                let idx = deck.iter().position(|state| state.card == *card).unwrap();
+                game.state.zones[zone.index()].push(CardState {
+                    face_up: true,
+                    ..deck.swap_remove(idx)
+                });
+            }
+        }
+        let stock = game.spec.first_of(ZoneRole::Stock).unwrap();
+        for card in &mut deck {
+            card.face_up = false;
+        }
+        game.state.zones[stock.index()] = deck;
+        (game, from, spare, to)
+    }
+
+    #[test]
+    fn grounds_keeps_a_suited_ace_king_inside_its_ordinary_packet() {
+        let card = |rank, suit| Card { rank, suit };
+        let ace = card(Rank::Ace, Suit::Spades);
+        let king = card(Rank::King, Suit::Spades);
+        let (mut game, from, spare, to) = grounds_position(
+            &[card(Rank::Two, Suit::Hearts), ace, king],
+            &[card(Rank::Three, Suit::Diamonds)],
+        );
+        assert_eq!(game.buffered_chunks(from, 3), Some(vec![1, 2]));
+        assert!(game.can_apply(Action::Move {
+            from,
+            to: spare,
+            count: 2
+        }));
+        assert!(!game.can_apply(Action::CompoundMove {
+            from,
+            to: spare,
+            count: 2
+        }));
+        let mut proof = game.clone();
+        for action in [
+            Action::Move {
+                from,
+                to: spare,
+                count: 2,
+            },
+            Action::Move { from, to, count: 1 },
+            Action::Move {
+                from: spare,
+                to,
+                count: 2,
+            },
+        ] {
+            proof.apply(action).unwrap();
+        }
+        game.apply(Action::CompoundMove { from, to, count: 3 })
+            .unwrap();
+        assert_eq!(game.state, proof.state);
+
+        // Ace cannot be restored onto a King in the descending direction.
+        let (reverse, from, _, to) = grounds_position(
+            &[king, card(Rank::Ace, Suit::Hearts)],
+            &[card(Rank::Ace, Suit::Diamonds)],
+        );
+        assert!(!reverse.can_lift_compound(from, 2));
+        assert!(!reverse.can_apply(Action::CompoundMove { from, to, count: 2 }));
+    }
+
+    #[test]
+    fn grounds_refuses_premature_collection_before_restoring_a_mixed_packet() {
+        let card = |rank, suit| Card { rank, suit };
+        let twelve: Vec<_> = Rank::ALL[1..]
+            .iter()
+            .rev()
+            .map(|&rank| card(rank, Suit::Spades))
+            .collect();
+        let (mut game, from, spare, to) = grounds_position(
+            &[
+                card(Rank::Ace, Suit::Spades),
+                card(Rank::King, Suit::Hearts),
+            ],
+            &twelve,
+        );
+        let before = game.clone();
+        let mut primitives = game.clone();
+        primitives
+            .apply(Action::Move {
+                from,
+                to: spare,
+                count: 1,
+            })
+            .unwrap();
+        let early = primitives
+            .apply(Action::Move { from, to, count: 1 })
+            .unwrap();
+        assert!(early
+            .iter()
+            .any(|event| matches!(event, Event::RunCompleted { .. })));
+        primitives
+            .apply(Action::Move {
+                from: spare,
+                to,
+                count: 1,
+            })
+            .unwrap();
+        assert!(game.can_lift_compound(from, 2));
+        assert!(game
+            .apply(Action::CompoundMove { from, to, count: 2 })
+            .is_err());
+        assert_eq!(game, before);
+    }
 
     #[test]
     fn whitehead_declines_to_lift_an_opposite_colour_boundary() {

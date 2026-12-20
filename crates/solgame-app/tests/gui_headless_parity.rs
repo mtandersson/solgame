@@ -10,6 +10,14 @@
 use solgame_app::generic_table::{GenericTable, Spot};
 use solgame_core::engine::{registry, Action, Game as _, Outcome, RuleGame, ZoneId, ZoneRole};
 
+/// Games the window plays on dedicated native tables rather than `GenericTable`.
+const OWN_TABLE: [&str; 4] = [
+    "spider-1suit",
+    "spider-2suit",
+    "spider-4suit",
+    "pyramid-single-pass",
+];
+
 type Board = (Vec<Vec<(String, bool)>>, usize, Outcome);
 
 fn board(game: &RuleGame) -> Board {
@@ -89,9 +97,12 @@ fn play(id: &str, seed: u64, steps: usize, differences: &mut Vec<String>) {
     let entry = registry::lookup_str(id).unwrap();
     let mut head = entry.start(seed).unwrap();
     let Ok(mut gui) = GenericTable::new(id, seed) else {
-        differences.push(format!(
-            "{id}: the desktop controller cannot open this game"
-        ));
+        // These play on their own tables, not the shared one (see gui_native_parity).
+        if !OWN_TABLE.contains(&id) {
+            differences.push(format!(
+                "{id}: the desktop controller cannot open this game"
+            ));
+        }
         return;
     };
     let mut rng = Lcg(seed ^ 0x9e37_79b9);
@@ -128,11 +139,14 @@ fn play(id: &str, seed: u64, steps: usize, differences: &mut Vec<String>) {
         }
         if step % 11 == 10 && head.outcome() != Outcome::Won {
             // Save and resume must continue from the same board.
-            if let Ok(save) = gui.save() {
-                let replayed = save.replay().unwrap();
-                if board(&replayed) != board(&head) {
-                    return report(format!("step {step}: saved game replays differently"));
+            match gui.save() {
+                Ok(save) => {
+                    let replayed = save.replay().unwrap();
+                    if board(&replayed) != board(&head) {
+                        return report(format!("step {step}: saved game replays differently"));
+                    }
                 }
+                Err(e) => return report(format!("step {step}: cannot save: {e}")),
             }
         }
     }

@@ -7,7 +7,7 @@
 //! SOLGAME_E2E_SAVE (the save file) and SOLGAME_E2E_TOKENS are set:
 //!
 //!   SOLGAME_E2E_SAVE=$XDG_DATA_HOME/solgame/checkpoint.bin \
-//!   SOLGAME_E2E_TOKENS=tokens.txt cargo test -p solgame-app --test gui_e2e_klondike
+//!   SOLGAME_E2E_TOKENS=tokens.txt cargo test -p solgame-app --test gui_e2e_klondike -- --ignored
 use solgame_app::klondike_game::KlondikeGame;
 use solgame_app::resume::{Saved, Store};
 use solgame_app::session::{
@@ -54,6 +54,7 @@ fn describe(s: &Snapshot) -> String {
 }
 
 #[test]
+#[ignore = "needs a live window; see the module docs"]
 fn window_and_headless_klondike_boards_match() {
     let (Ok(save), Ok(tokens)) = (
         std::env::var("SOLGAME_E2E_SAVE"),
@@ -77,6 +78,15 @@ fn window_and_headless_klondike_boards_match() {
     let window = KlondikeGame::from_rules(saved.replay().unwrap()).unwrap();
     assert_eq!(window.move_count(), headless.moves);
     assert_eq!(window.stock_len(), headless.stock_count);
+    // Draw 1 shows only the newest waste card; it and the pile's emptiness must agree.
+    let waste = window.waste();
+    assert_eq!(
+        &waste[waste.len().saturating_sub(headless.waste_visible.len())..],
+        headless.waste_visible.as_slice(),
+        "waste differs\nheadless: {}",
+        describe(&headless)
+    );
+    assert_eq!(waste.is_empty(), headless.waste_visible.is_empty());
     for (i, suit) in Suit::ALL.into_iter().enumerate() {
         assert_eq!(window.foundation(suit).len(), headless.foundations[i].count);
         assert_eq!(

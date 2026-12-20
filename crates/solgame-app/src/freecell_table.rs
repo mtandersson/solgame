@@ -597,6 +597,24 @@ mod tests {
     }
 
     #[test]
+    fn free_supermove_quick_tableau_respects_the_slow_duration_cap() {
+        let mut table = seeded(7, &[(3, 2), (0, 2)]);
+        table.set_supermove_speed(2.);
+        let from = Spot(Zone::Column(2), table.game.columns()[2].len() - 3);
+        assert!(table.quick_at(from, false, true));
+        let actions = table.checkpoint().unwrap().actions;
+        assert!(matches!(
+            actions.last(),
+            Some(SavedAction::FreeCell(Move { count: 3, .. }))
+        ));
+        table.advance_supermove(0.899, false);
+        assert!(table.supermove_frame().is_some());
+        table.advance_supermove(0.002, false);
+        assert!(table.supermove_frame().is_none());
+        assert_eq!(table.checkpoint().unwrap().actions, actions);
+    }
+
+    #[test]
     fn free_supermove_motion_off_and_illegal_transfer_do_not_animate() {
         use Pile::Column;
         let mut table = seeded(7, &[(3, 2), (0, 2)]);

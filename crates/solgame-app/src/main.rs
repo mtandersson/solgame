@@ -6252,6 +6252,42 @@ async fn main() {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn free_supermove_paint_uses_real_slot_and_fan_endpoints() {
+        let mut table = FreeTable::new(7);
+        let spot = |t: &FreeTable, column: usize, depth: usize| {
+            FreeSpot(Zone::Column(column), t.game.columns()[column].len() - depth)
+        };
+        table.transfer(spot(&table, 3, 1), spot(&table, 2, 1));
+        table.transfer(spot(&table, 0, 1), spot(&table, 2, 1));
+        table.set_supermove_speed(1.);
+        table.transfer(spot(&table, 2, 3), spot(&table, 4, 1));
+
+        let mut stage = table.supermove_frame().unwrap();
+        let layout = table.layout();
+        let target = GenericBoard::new(stage.after, layout);
+        let source = GenericBoard::new(stage.before, layout);
+        let cells = stage.before.spec().zones_of(ZoneRole::Cell);
+        assert_eq!(stage.to, cells[0]);
+        assert_eq!(
+            free_supermove_rect(&stage, layout),
+            source.card_rects(stage.before, stage.from).last().copied()
+        );
+        stage.phase = 1.;
+        assert_eq!(free_supermove_rect(&stage, layout), target.slot(cells[0]));
+
+        table.advance_supermove(0.2002, false);
+        let mut stage = table.supermove_frame().unwrap();
+        let columns = stage.before.spec().zones_of(ZoneRole::Tableau);
+        assert_eq!(stage.to, columns[4]);
+        stage.phase = 1.;
+        let target = GenericBoard::new(stage.after, layout);
+        let rects = target.card_rects(stage.after, stage.to);
+        assert!(rects.last().unwrap().y > rects[0].y);
+        assert_eq!(free_supermove_rect(&stage, layout), rects.last().copied());
+    }
+
     use super::*;
 
     #[test]

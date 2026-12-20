@@ -1795,9 +1795,10 @@ fn render_pyramid(
             chrome::Tool::Undo,
             chrome::Tool::Redo,
             chrome::Tool::Hint,
+            chrome::Tool::Auto,
         ],
         confirm,
-        AutoIndicator::Off,
+        AutoIndicator::new(active.autoplay_enabled(), active.autoplay_running()),
         false,
         None,
     );
@@ -2573,6 +2574,7 @@ fn inherit_active_autoplay(
     klondike: &mut Table,
     free: Option<&mut FreeTable>,
     golf: Option<&mut GolfTable>,
+    pyramid: Option<&mut PyramidTable>,
     other_game: bool,
     choice: bool,
     new_deal: bool,
@@ -2582,13 +2584,21 @@ fn inherit_active_autoplay(
     klondike.stop_finish();
     klondike.inherit_autoplay(
         choice,
-        new_deal && free.is_none() && golf.is_none() && !other_game && klondike.forty.is_none(),
+        new_deal
+            && free.is_none()
+            && golf.is_none()
+            && pyramid.is_none()
+            && !other_game
+            && klondike.forty.is_none(),
     );
     if let Some(free) = free {
         free.inherit_autoplay(choice, new_deal);
     }
     if let Some(golf) = golf {
         golf.inherit_autoplay(choice, new_deal);
+    }
+    if let Some(pyramid) = pyramid {
+        pyramid.inherit_autoplay(choice, new_deal);
     }
     if let Some(active) = &mut klondike.forty {
         active.inherit_autoplay(choice, new_deal);
@@ -3609,7 +3619,8 @@ async fn main() {
         &mut table,
         free.as_mut(),
         golf.as_mut(),
-        spider.is_some() || pyramid.is_some(),
+        pyramid.as_mut(),
+        spider.is_some(),
         session_auto,
         !quiet_resume,
     );
@@ -3659,6 +3670,9 @@ async fn main() {
             }
         } else if let Some(active) = &mut pyramid {
             active.set_clock_paused(pause || stuck.is_some());
+            if pause || stuck.is_some() {
+                active.advance_autoplay(get_time(), true);
+            }
         } else if let Some(active) = &mut spider {
             active.set_clock_paused(pause || stuck.is_some());
         } else if let Some(active) = &mut free {
@@ -3876,6 +3890,17 @@ async fn main() {
                     session_auto = active.autoplay_enabled();
                 }
                 active.advance_autoplay(get_time(), true);
+            } else if let Some(active) = &mut pyramid {
+                if menu.tool == Some(chrome::Tool::Auto)
+                    && !pause
+                    && !deal_motion.active()
+                    && !victory_busy
+                    && face_picker.is_none()
+                {
+                    active.toggle_autoplay();
+                    session_auto = active.autoplay_enabled();
+                }
+                active.advance_autoplay(get_time(), true);
             }
             down = None;
             free_down = None;
@@ -4030,6 +4055,8 @@ async fn main() {
                 active.advance_autoplay(get_time(), true);
             } else if let Some(active) = &mut golf {
                 active.advance_autoplay(get_time(), true);
+            } else if let Some(active) = &mut pyramid {
+                active.advance_autoplay(get_time(), true);
             }
         }
         deal_motion.advance(get_frame_time(), interrupted);
@@ -4174,7 +4201,8 @@ async fn main() {
                             &mut table,
                             free.as_mut(),
                             golf.as_mut(),
-                            spider.is_some() || pyramid.is_some(),
+                            pyramid.as_mut(),
+                            spider.is_some(),
                             session_auto,
                             true,
                         );
@@ -4292,7 +4320,8 @@ async fn main() {
                                     &mut table,
                                     free.as_mut(),
                                     golf.as_mut(),
-                                    spider.is_some() || pyramid.is_some(),
+                                    pyramid.as_mut(),
+                                    spider.is_some(),
                                     session_auto,
                                     false,
                                 );
@@ -4414,12 +4443,14 @@ async fn main() {
                     }
                     // Shared resume preserves the setting without arming Auto.
                     // Keep the existing behavior of the specialized controllers.
-                    let arm_auto = (table.forty.is_none() && golf.is_none()) || !switched.resumed;
+                    let arm_auto = (table.forty.is_none() && golf.is_none() && pyramid.is_none())
+                        || !switched.resumed;
                     inherit_active_autoplay(
                         &mut table,
                         free.as_mut(),
                         golf.as_mut(),
-                        spider.is_some() || pyramid.is_some(),
+                        pyramid.as_mut(),
+                        spider.is_some(),
                         session_auto,
                         arm_auto,
                     );
@@ -4682,7 +4713,8 @@ async fn main() {
                     &mut table,
                     free.as_mut(),
                     golf.as_mut(),
-                    spider.is_some() || pyramid.is_some(),
+                    pyramid.as_mut(),
+                    spider.is_some(),
                     session_auto,
                     true,
                 );
@@ -5094,7 +5126,21 @@ async fn main() {
                     })
                     .map(|button| button.0)
             };
-            let action = if redo_pressed() {
+            let auto_toggle = !pause
+                && !generic_auto_motion
+                && !other_pointer_input
+                && !raw_release
+                && prev_held.is_none()
+                && ((keys_pressed.len() == 1
+                    && pressed(chrome::Tool::Auto.code())
+                    && !raw_press
+                    && !raw_hold)
+                    || (keys_pressed.is_empty()
+                        && left_pressed
+                        && chrome::Tool::Auto.rect().contains(mouse)));
+            let action = if auto_toggle {
+                Some(Action::Auto)
+            } else if redo_pressed() {
                 Some(Action::Redo)
             } else if undo {
                 Some(Action::Undo)
@@ -5109,7 +5155,9 @@ async fn main() {
                 confirm = None;
                 active.cancel();
             } else if let Some(action) = action {
-                if action == Action::Redo {
+                if action == Action::Auto {
+                    active.toggle_autoplay();
+                } else if action == Action::Redo {
                     active.redo();
                     confirm = None;
                 } else if action == Action::Undo {
@@ -5158,6 +5206,19 @@ async fn main() {
                     }
                 }
             }
+            active.advance_autoplay(
+                get_time(),
+                pause
+                    || generic_auto_motion
+                    || interrupted
+                    || raw_hold
+                    || raw_release
+                    || left_pressed
+                    || prev_held.is_some()
+                    || request_hint
+                    || confirm.is_some(),
+            );
+            session_auto = active.autoplay_enabled();
             if let Some(win) = active.observe_win() {
                 cascade = victory::PileCascade::new(active.game().rules(), None, reduced_motion);
                 history_save_failed = !save_win(&history, win, reduced_motion);
@@ -5202,7 +5263,8 @@ async fn main() {
                     &mut table,
                     free.as_mut(),
                     golf.as_mut(),
-                    spider.is_some() || pyramid.is_some(),
+                    pyramid.as_mut(),
+                    spider.is_some(),
                     session_auto,
                     true,
                 );
@@ -6661,13 +6723,13 @@ mod session_autoplay_tests {
             &mut golf,
             variant,
         );
-        inherit_active_autoplay(&mut table, None, None, false, true, true);
+        inherit_active_autoplay(&mut table, None, None, None, false, true, true);
         let active = table.forty.as_ref().unwrap();
         assert!(active.autoplay_enabled() && active.autoplay);
         assert!(
             AutoIndicator::new(active.autoplay_enabled(), active.autoplay) == AutoIndicator::On
         );
-        inherit_active_autoplay(&mut table, None, None, false, true, false);
+        inherit_active_autoplay(&mut table, None, None, None, false, true, false);
         let active = table.forty.as_mut().unwrap();
         active.advance_autoplay(100., false);
         assert!(active.autoplay_enabled() && !active.autoplay);
@@ -6681,13 +6743,42 @@ mod session_autoplay_tests {
     fn native_golf_inherits_auto_but_loaded_attempts_stay_paused() {
         let mut table = Table::new(0);
         let mut golf = GolfTable::new(0);
-        inherit_active_autoplay(&mut table, None, Some(&mut golf), false, true, true);
+        inherit_active_autoplay(&mut table, None, Some(&mut golf), None, false, true, true);
         assert!(golf.autoplay_enabled() && golf.autoplay_running());
         assert!(!table.autoplay, "dormant Klondike does not run");
-        inherit_active_autoplay(&mut table, None, Some(&mut golf), false, true, false);
+        inherit_active_autoplay(&mut table, None, Some(&mut golf), None, false, true, false);
         golf.advance_autoplay(100., false);
         assert!(golf.autoplay_enabled() && !golf.autoplay_running());
         assert_eq!(golf.game().move_count(), 0);
+    }
+
+    #[test]
+    fn native_pyramid_inherits_auto_but_loaded_attempts_stay_paused() {
+        let mut table = Table::new(0);
+        let mut pyramid = PyramidTable::new(0);
+        inherit_active_autoplay(
+            &mut table,
+            None,
+            None,
+            Some(&mut pyramid),
+            false,
+            true,
+            true,
+        );
+        assert!(pyramid.autoplay_enabled() && pyramid.autoplay_running());
+        assert!(!table.autoplay, "dormant Klondike does not run");
+        inherit_active_autoplay(
+            &mut table,
+            None,
+            None,
+            Some(&mut pyramid),
+            false,
+            true,
+            false,
+        );
+        pyramid.advance_autoplay(100., false);
+        assert!(pyramid.autoplay_enabled() && !pyramid.autoplay_running());
+        assert_eq!(pyramid.game().move_count(), 0);
     }
 
     #[test]
@@ -6711,7 +6802,8 @@ mod session_autoplay_tests {
                 &mut table,
                 free.as_mut(),
                 golf.as_mut(),
-                spider.is_some() || pyramid.is_some(),
+                pyramid.as_mut(),
+                spider.is_some(),
                 choice,
                 true,
             );
@@ -6742,7 +6834,7 @@ mod session_autoplay_tests {
             &mut golf,
             CatalogVariant::Bakers,
         );
-        inherit_active_autoplay(&mut table, free.as_mut(), None, false, choice, true);
+        inherit_active_autoplay(&mut table, free.as_mut(), None, None, false, choice, true);
         let free = free.as_mut().unwrap();
         free.tick_autoplay(1000.);
         assert!(!free.autoplay_enabled() && !free.autoplay());

@@ -312,3 +312,74 @@ fn bristol_seed_2_plays_all_cards_to_four_mixed_foundations() -> std::io::Result
         .all(|&zone| table.game.zone(zone).len() == 13));
     Ok(())
 }
+
+#[test]
+fn bristol_auto_waits_for_stock_then_finishes_from_all_three_wastes() -> std::io::Result<()> {
+    // Reachable seed-102 preparation: d deals a normal stock row; s:f moves
+    // one exposed card from source s to foundation f. Sources are numbered
+    // waste 0..2, then tableau 3..10, matching the shared proof's source order.
+    const PREP: &str = "
+        d 2:0 d d 2:0 4:0 4:1 5:0 0:0 7:0 d 2:1 10:1 10:2 d 2:3 d
+        0:0 1:2 0:2 0:0 0:1 7:1 7:0 0:0 3:0 5:0 4:0 5:3 1:3 1:1 3:1
+        2:1 1:1 8:1 6:1 2:1 3:1 d d 0:2 0:2 1:3 2:2 1:2 6:2 1:2 6:2
+        8:3 2:3 9:2 1:2 8:2 d d
+    ";
+    let mut table = GenericTable::new(BRISTOL, 102)?;
+    let spec = table.game.spec();
+    let stock = spec.first_of(ZoneRole::Stock).unwrap();
+    let wastes = spec.zones_of(ZoneRole::Waste);
+    let bases = spec.zones_of(ZoneRole::Foundation);
+    let mut sources = wastes.clone();
+    sources.extend(spec.zones_of(ZoneRole::Tableau));
+    let geometry = GenericBoard::for_game(&table.game);
+
+    for (turn, command) in PREP.split_ascii_whitespace().enumerate() {
+        if turn == 1 {
+            let before = table.game.clone();
+            assert!(!before.zone(stock).is_empty());
+            assert!(before.can_apply(one(wastes[2], bases[0])));
+            assert!(assist::finish_plan(&before).is_none());
+            table.toggle_autoplay();
+            for time in [0., 1.] {
+                table.advance_autoplay(time, false);
+                assert_eq!(table.game.view(), before.view());
+                assert_eq!(table.game.move_count(), turn);
+                assert!(table.autoplay_enabled());
+            }
+        }
+        if command == "d" {
+            table.activate(top(&table, &geometry, stock));
+        } else {
+            let (source, base) = command.split_once(':').unwrap();
+            let from = sources[source.parse::<usize>().unwrap()];
+            let to = bases[base.parse::<usize>().unwrap()];
+            table.transfer(top(&table, &geometry, from), top(&table, &geometry, to));
+        }
+        assert_eq!(table.game.move_count(), turn + 1, "prep step {turn}");
+    }
+
+    assert!(table.game.zone(stock).is_empty());
+    assert!(wastes.iter().all(|&zone| !table.game.zone(zone).is_empty()));
+    let finish = [0, 0, 10, 1, 2, 9, 9].map(|i| one(sources[i], bases[3]));
+    assert_eq!(assist::finish_plan(&table.game), Some(finish.to_vec()));
+    let mut expected = table.game.clone();
+    let prepared = table.game.move_count();
+    // The initial idle frame only re-arms Auto after the last manual deal.
+    table.advance_autoplay(10., false);
+    assert_eq!(table.game.move_count(), prepared);
+    assert!(table.autoplay_enabled() && table.autoplay);
+    for (step, action) in finish.into_iter().enumerate() {
+        expected.apply(action).unwrap();
+        let now = 20. + 2. * step as f64;
+        table.advance_autoplay(now, false);
+        assert_eq!(table.game.move_count(), prepared + step + 1);
+        assert_eq!(table.game.view(), expected.view());
+        table.advance_autoplay(now, false);
+        assert_eq!(table.game.move_count(), prepared + step + 1);
+    }
+    assert!(table.game.is_won());
+    assert!(table.autoplay_enabled() && !table.autoplay);
+    assert!(wastes.iter().all(|&zone| table.game.zone(zone).is_empty()));
+    assert!(bases.iter().all(|&zone| table.game.zone(zone).len() == 13));
+    Ok(())
+}

@@ -520,7 +520,7 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "Put same-suit cards together when you can, so a packed group remains movable.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "Build downward within one colour. An ordinary group move takes a same-suit descending run.",
+                    "Build downward within one colour. Ordinary group moves take only same-suit descending groups.",
                     "Move a mixed-suit run of one colour if spare columns let you move its same-suit packets separately.",
                     "An empty column accepts any exposed card or movable group.",
                     "Cards cannot be taken back from the foundations.",

@@ -318,6 +318,11 @@ pub fn invoke(tool: Tool) {
     MENU.with(|m| m.borrow_mut().pending = Some(tool));
 }
 
+/// Whether the menu bar currently offers `tool` (it is listed and enabled).
+pub fn available(tool: Tool) -> bool {
+    MENU.with(|m| m.borrow().shown.contains(&tool))
+}
+
 /// The menu text and shortcut of a command, for other menus that list it.
 pub fn menu_text(tool: Tool) -> (&'static str, String) {
     (item_label(tool), tool.key())

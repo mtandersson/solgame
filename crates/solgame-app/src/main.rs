@@ -5169,9 +5169,7 @@ async fn main() {
                 || deal_motion.active(),
         );
         let right_allowed = right_click_allowed(
-            right_pressed
-                && !is_key_down(KeyCode::LeftControl)
-                && !is_key_down(KeyCode::RightControl),
+            right_pressed,
             overlay,
             raw_press
                 || raw_hold

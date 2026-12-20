@@ -47,7 +47,7 @@ use appearance::Appearance;
 use appearance_panel::{FacePicker, FacePickerAction, Panel};
 use art::{
     board_band, board_face, card_back_themed, centered, draw_flights, face_band, face_themed,
-    focus_frame, frame, pip, plate, rgb, words, BackTheme,
+    focus_frame, frame, pip, plate, rgb, words,
 };
 use catalog::{Catalog, CatalogAction};
 use deal_motion::{DealMotion, DealPointer, Dealt};
@@ -79,9 +79,6 @@ const TOP: f32 = 108.;
 const LAYOUT: solgame_app::board::BoardLayout = solgame_app::board::BoardLayout::KLONDIKE;
 use solgame_app::board::Zone;
 
-fn card_rect(col: usize, y: f32) -> Rect {
-    LAYOUT.card_rect(col, y)
-}
 fn slot(spot: Spot) -> Rect {
     let zone = match spot {
         Spot::Stock => Zone::Stock,
@@ -535,10 +532,6 @@ fn toolbar(
             mouse,
         );
     }
-}
-fn appearance_rect(index: usize) -> Rect {
-    let r = card_rect(2, TOP);
-    Rect::new(r.x, r.y + 15. + index as f32 * 40., r.w, 30.)
 }
 fn cycle_appearance(look: &mut Appearance, index: usize) {
     preview_choice(look, index, false);
@@ -1175,7 +1168,6 @@ fn render(
     table: &Table,
     keys: bool,
     confirm: Option<Action>,
-    mouse: Vec2,
     look: Appearance,
     victory: &Victory,
     motion: DealMotion,
@@ -1325,34 +1317,6 @@ fn render(
         17.,
         rgb(0xc3d4c2),
     );
-    for (index, label) in [
-        format!("{} · F2", look.table.label()).as_str(),
-        &format!("{} · F3", look.face.label()),
-        match look.back {
-            BackTheme::Lattice => "Lattice back · F4",
-            BackTheme::Beacon => "Beacon back · F4",
-            BackTheme::BlueDiagonal => "Blue diagonal back · F4",
-            BackTheme::RedDiagonal => "Red diagonal back · F4",
-            BackTheme::GreenDots => "Green dots back · F4",
-            BackTheme::VioletPlaid => "Violet plaid back · F4",
-        },
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let r = appearance_rect(index);
-        plate(
-            r,
-            5.,
-            rgb(if r.contains(mouse) {
-                palette().selected
-            } else {
-                0x15382f
-            }),
-        );
-        let size = (17. * (r.w - 12.) / art::text_width(label, 17.)).min(17.);
-        centered(label, r.x + r.w / 2., r.y + 21., size, rgb(0xfff9e9));
-    }
     for card in victory.cards() {
         let suit = Suit::ALL[card.foundation];
         let mut r = slot(Spot::Base(suit));
@@ -4007,15 +3971,7 @@ async fn main() {
                         &free_victory.cascade,
                     );
                 } else {
-                    render(
-                        &table,
-                        keys,
-                        confirm,
-                        mouse,
-                        look,
-                        &victory,
-                        DealMotion::default(),
-                    );
+                    render(&table, keys, confirm, look, &victory, DealMotion::default());
                 }
             }};
         }
@@ -4589,15 +4545,7 @@ async fn main() {
                 );
                 CatalogVariant::from_freecell(active.game.profile())
             } else {
-                render(
-                    &table,
-                    keys,
-                    confirm,
-                    mouse,
-                    look,
-                    &victory,
-                    DealMotion::default(),
-                );
+                render(&table, keys, confirm, look, &victory, DealMotion::default());
                 CatalogVariant::from_klondike_game(&table.game)
             };
             match panel {
@@ -4711,15 +4659,7 @@ async fn main() {
                     &Victory::default(),
                 );
             } else {
-                render(
-                    &table,
-                    keys,
-                    confirm,
-                    mouse,
-                    look,
-                    &victory,
-                    DealMotion::default(),
-                );
+                render(&table, keys, confirm, look, &victory, DealMotion::default());
             }
             if let Some(request) = pending_checkpoint {
                 checkpoint_dialog(request, mouse);
@@ -4832,7 +4772,7 @@ async fn main() {
                     &Victory::default(),
                 );
             } else {
-                render(&table, keys, confirm, mouse, look, &victory, deal_motion);
+                render(&table, keys, confirm, look, &victory, deal_motion);
             }
             if let Some(picker) = &catalog {
                 picker.draw();
@@ -4873,15 +4813,7 @@ async fn main() {
                     &Victory::default(),
                 );
             } else {
-                render(
-                    &table,
-                    keys,
-                    confirm,
-                    mouse,
-                    look,
-                    &victory,
-                    DealMotion::default(),
-                );
+                render(&table, keys, confirm, look, &victory, DealMotion::default());
             }
             while get_char_pressed().is_some() {}
             let mut picker = Catalog::new(match mode {
@@ -5097,15 +5029,7 @@ async fn main() {
                     &Victory::default(),
                 );
             } else {
-                render(
-                    &table,
-                    keys,
-                    confirm,
-                    mouse,
-                    look,
-                    &victory,
-                    DealMotion::default(),
-                );
+                render(&table, keys, confirm, look, &victory, DealMotion::default());
             }
             if deal_input {
                 if let Some(dialog) = &picker {
@@ -5660,15 +5584,7 @@ async fn main() {
                     &Victory::default(),
                 );
             } else {
-                render(
-                    &table,
-                    keys,
-                    confirm,
-                    mouse,
-                    look,
-                    &victory,
-                    DealMotion::default(),
-                );
+                render(&table, keys, confirm, look, &victory, DealMotion::default());
                 if switching {
                     chrome::message("Start a new FreeCell deal? Press F9 again or Esc to cancel.");
                 }
@@ -6072,10 +5988,7 @@ async fn main() {
         }
         if !keyboard_handled && left_pressed {
             keys = false;
-            if let Some(index) = (0..3).find(|&index| appearance_rect(index).contains(mouse)) {
-                cycle_appearance(&mut look, index);
-                down = None;
-            } else if let Some((a, _, _, _)) = BTNS
+            if let Some((a, _, _, _)) = BTNS
                 .iter()
                 .chain(
                     (matches!(table.game.layout(), KlondikeLayout::Classic))
@@ -6174,7 +6087,7 @@ async fn main() {
             f.set_back(look.back);
             f.begin(get_time(), gliding);
         });
-        render(&table, keys, confirm, mouse, look, &victory, deal_motion);
+        render(&table, keys, confirm, look, &victory, deal_motion);
         draw_flights(look.face);
         if suppress_foundation_motion || reduced_motion || victory.active() {
             foundation_motion.clear();

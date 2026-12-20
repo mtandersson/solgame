@@ -271,7 +271,7 @@ fn auld_lang_syne_only_builds_homes_and_has_eleven_stock_rows() -> std::io::Resu
     transfer(&mut table, columns[2], home);
     assert!(table.game.zone(columns[2]).is_empty());
     assert!(!table.game.can_apply(action(columns[0], columns[2])));
-    for remaining in (0..=40).step_by(4).rev() {
+    for remaining in (0..11).rev().map(|row| row * 4) {
         let target = spot(&table, stock);
         table.activate(target);
         assert_eq!(table.game.zone(stock).len(), remaining);

@@ -14,6 +14,11 @@ use solgame_app::history::Summary;
 use solgame_core::{engine::registry::Family, scoring::Mode};
 const MAX_QUERY: usize = 32;
 
+fn search_byte(character: char) -> Option<u8> {
+    (character.is_ascii_alphanumeric() || matches!(character, ' ' | '-' | '?'))
+        .then_some(character as u8)
+}
+
 fn read_favorites(path: &std::path::Path) -> io::Result<Vec<bool>> {
     let invalid = || io::Error::new(io::ErrorKind::InvalidData, "Invalid catalog favorites");
     let metadata = match std::fs::symlink_metadata(path) {
@@ -459,6 +464,21 @@ impl Catalog {
         });
     }
 
+    fn edit_search(&mut self, backspace: bool, typed: &[u8]) -> bool {
+        if self.focus != Focus::Search {
+            return false;
+        }
+        let removed = backspace && self.query.pop().is_some();
+        let limit = (MAX_QUERY - self.query.len()).min(typed.len());
+        self.query
+            .extend(typed[..limit].iter().copied().map(char::from));
+        if removed || limit > 0 {
+            self.rebuild();
+            return true;
+        }
+        false
+    }
+
     pub fn input(
         &mut self,
         mouse: Vec2,
@@ -481,10 +501,8 @@ impl Catalog {
         let mut typed = [0_u8; MAX_QUERY];
         let mut typed_len = 0;
         while let Some(character) = get_char_pressed() {
-            if typed_len < typed.len()
-                && (character.is_ascii_alphanumeric() || character == ' ' || character == '-')
-            {
-                typed[typed_len] = character as u8;
+            if let Some((byte, slot)) = search_byte(character).zip(typed.get_mut(typed_len)) {
+                *slot = byte;
                 typed_len += 1;
             }
         }
@@ -599,19 +617,7 @@ impl Catalog {
             self.surprise = None;
             return CatalogAction::KeepOpen;
         }
-        let mut edited =
-            self.focus == Focus::Search && is_key_pressed(Backspace) && self.query.pop().is_some();
-        if self.focus == Focus::Search {
-            for &byte in typed
-                .iter()
-                .take(typed_len.min(MAX_QUERY - self.query.len()))
-            {
-                self.query.push(char::from(byte));
-                edited = true;
-            }
-        }
-        if edited {
-            self.rebuild();
+        if self.edit_search(is_key_pressed(Backspace), &typed[..typed_len]) {
             return CatalogAction::KeepOpen;
         }
         if is_key_pressed(Tab) {
@@ -744,6 +750,28 @@ fn is_double_click(last: Option<(usize, f64)>, index: usize, now: f64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn question_mark_is_literal_search_text_in_both_pickers() {
+        for mut catalog in [
+            Catalog::new(Variant::DrawOne),
+            Catalog::opening(Variant::DrawOne),
+        ] {
+            let typed: Vec<_> = "spider?".chars().filter_map(search_byte).collect();
+            catalog.focus = Focus::Gallery;
+            assert!(!catalog.edit_search(false, &typed));
+            assert!(catalog.query.is_empty());
+            catalog.focus = Focus::Search;
+            assert!(catalog.edit_search(false, &typed));
+            assert_eq!(catalog.query, "spider?");
+            assert!(catalog.matches.is_empty());
+            assert!(catalog.edit_search(true, &[]));
+            assert_eq!(catalog.query, "spider");
+            assert!(!catalog.matches.is_empty());
+            assert_eq!(search_byte('/'), None);
+        }
+    }
+
     #[test]
     fn surprise_filters_native_wins_and_arms_the_normal_replace_path() {
         let mut picker = Catalog::new(Variant::FreeCell);

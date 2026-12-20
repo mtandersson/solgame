@@ -12,6 +12,7 @@ const SPEC_FOUNDATION: (&str, &str) = (
     "Q",
     "Move the selected or focused card to a legal foundation",
 );
+const SHORTCUTS_HELP: (&str, &str) = ("?", "Open Help on the Shortcuts tab");
 const HINT_SHORTCUT: (&str, &str) = ("H", "Show a hint; press again for the next move");
 const FOUNDATION_SHORTCUT: (&str, &str) = (
     "Q / Right-click",
@@ -120,6 +121,7 @@ pub const PYRAMID_COMMON: &[(&str, &str)] = &[
         "Appearance panel / change table, faces, or backs (M: reduced motion)",
     ),
     ("F5", "Open statistics and recent wins"),
+    SHORTCUTS_HELP,
     ("F9 / F10", "Open the game catalog"),
     ("F11 / F12", "Save the current deal / resume the saved deal"),
     ("Esc", "Cancel a selection, confirmation, or overlay"),
@@ -143,6 +145,7 @@ const GOLF_COMMON: &[(&str, &str)] = &[
         "Appearance panel / change table, faces, or backs",
     ),
     ("F5", "Open statistics and recent wins"),
+    SHORTCUTS_HELP,
     ("F9 / F10", "Open the game catalog"),
     ("F11 / F12", "Save the current deal / resume the saved deal"),
     ("Esc", "Cancel a confirmation or overlay"),
@@ -164,6 +167,7 @@ pub const COMMON: &[(&str, &str)] = &[
         "Appearance panel / change table, faces, or backs (M: reduced motion)",
     ),
     ("F5", "Open statistics and recent wins"),
+    SHORTCUTS_HELP,
     ("F9 / F10", "Change game / browse the game catalog"),
     ("F11 / F12", "Save the current deal / resume the saved deal"),
     ("Esc", "Cancel a selection, confirmation, or overlay"),
@@ -198,8 +202,11 @@ mod tests {
         for &variant in crate::variant::VARIANTS.iter() {
             let common = variant.common_shortcuts();
             assert!(common.iter().any(|(key, _)| *key == "F11 / F12"));
+            assert!(common.contains(&SHORTCUTS_HELP));
             assert!(common.iter().any(|(key, _)| *key == "F5"));
-            assert!(common.len() + variant.specific().len() <= 17);
+            // Eighteen rows at the renderer's 22 px spacing end at y515,
+            // safely above the Help body bottom at y582.
+            assert!(common.len() + variant.specific().len() <= 18);
             assert!(common.iter().any(|(key, _)| *key == "H"));
             assert_eq!(
                 variant.specific().contains(&FOUNDATION_SHORTCUT),

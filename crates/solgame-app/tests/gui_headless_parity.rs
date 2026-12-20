@@ -68,6 +68,13 @@ fn gesture(table: &mut GenericTable, action: Action) {
                 },
             );
         }
+        Action::ExtractBuried { from, index, to } => {
+            table.activate(Spot {
+                zone: from,
+                index: usize::from(index),
+            });
+            table.activate(spot(table, to, 0));
+        }
         Action::Pair(a, b) => {
             let (x, y) = (spot(table, a, 1), spot(table, b, 1));
             table.transfer(x, y);

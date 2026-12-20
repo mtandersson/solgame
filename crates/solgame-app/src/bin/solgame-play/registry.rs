@@ -59,6 +59,14 @@ fn label(game: &RuleGame, action: Action) -> String {
         Action::CompoundMove { from, to, count } => {
             format!("compound move {} > {} ({count})", zone(from), zone(to))
         }
+        Action::ExtractBuried { from, index, to } => {
+            format!(
+                "buried draw {} card {} > {}",
+                zone(from),
+                index + 1,
+                zone(to)
+            )
+        }
         Action::Remove(z) => format!("remove {}", zone(z)),
         Action::Pair(a, b) => format!("pair {} + {}", zone(a), zone(b)),
     }

@@ -104,7 +104,8 @@ pub fn supports_final_fan_home(spec: &GameSpec) -> bool {
                 },
                 DealStep::ShuffledFans {
                     batch: 3,
-                    redeals: 2
+                    redeals: 2,
+                    one_buried_draw: false,
                 },
             ]
         )
@@ -603,6 +604,7 @@ pub fn hints(game: &RuleGame) -> Vec<Action> {
     for action in game.legal_actions() {
         let score = match action {
             Action::CompoundMove { .. } => continue, // Manual shortcut, not a hint.
+            Action::ExtractBuried { .. } => 12,
             Action::Pair(..) => 95,
             Action::Remove(_) => 90,
             Action::DealRow | Action::Fill | Action::Redeal => 15,

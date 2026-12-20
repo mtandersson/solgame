@@ -17,8 +17,8 @@ use super::{
     double_klondike::{double_klondike, DOUBLE_KLONDIKE},
     fan::{
         bear_river, cruel, fan, la_belle_lucie, scotch_patience, shamrocks, super_flower_garden,
-        trefoil, BEAR_RIVER, CRUEL, FAN, LA_BELLE_LUCIE, SCOTCH_PATIENCE, SHAMROCKS,
-        SUPER_FLOWER_GARDEN, TREFOIL,
+        three_shuffles_and_a_draw, trefoil, BEAR_RIVER, CRUEL, FAN, LA_BELLE_LUCIE,
+        SCOTCH_PATIENCE, SHAMROCKS, SUPER_FLOWER_GARDEN, THREE_SHUFFLES_AND_A_DRAW, TREFOIL,
     },
     five_piles::{five_piles, FIVE_PILES},
     flower_garden::{flower_garden, wildflower, FLOWER_GARDEN, WILDFLOWER},
@@ -3488,6 +3488,33 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: THREE_SHUFFLES_AND_A_DRAW,
+        factory: three_shuffles_and_a_draw,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::Fans(9)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Three Shuffles and a Draw",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Play the open fans and use one draw to free a buried card.",
+                layout: "Seventeen fans have three face-up cards and the last fan starts with one. All four foundations start empty.",
+                stock: "When no ordinary move remains, use Redeal (D) to shuffle the fan cards. You can redeal twice.",
+                tip: "Save your one draw for a buried card that opens several plays. A redeal does not restore it.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move one top card at a time. Build down by one rank in the same suit. Empty fans cannot take cards.",
+                    "Once per game, select any buried face-up card, then select a legal destination in another fan or a foundation. The covering cards stay put.",
+                    "Build each foundation up from Ace to King in its own suit. Foundation cards cannot return to fans.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["fans", "two redeals", "buried-card draw"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -3843,6 +3870,7 @@ mod tests {
             scotch_patience(),
             super_flower_garden(),
             bear_river(),
+            three_shuffles_and_a_draw(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

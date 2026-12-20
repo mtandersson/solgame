@@ -15,6 +15,7 @@ use crate::{Card, DealRng, Rank, Suit};
 struct Snapshot {
     zones: Vec<Vec<CardState>>,
     redeals_used: u8,
+    buried_draw_used: bool,
     /// The zone whose top card a clock-style game plays next.
     active: Option<ZoneId>,
     /// Sizes of the stock draws still lying in the waste, bottom to top, for games
@@ -53,6 +54,7 @@ impl RuleGame {
             state: Snapshot {
                 zones,
                 redeals_used: 0,
+                buried_draw_used: false,
                 active,
                 waste_batches: Vec::new(),
             },
@@ -838,6 +840,16 @@ impl RuleGame {
         } else {
             run[0].card
         };
+        self.check_landing(base, count, to, rule)
+    }
+
+    fn check_landing(
+        &self,
+        base: Card,
+        count: usize,
+        to: ZoneId,
+        rule: &MoveRule,
+    ) -> Result<(), IllegalMove> {
         if let Some(suit) = self.spec.zones[to.index()].fixed_suit {
             if base.suit != suit {
                 return Err(IllegalMove::DoesNotFit);
@@ -870,6 +882,46 @@ impl RuleGame {
         } else {
             Err(IllegalMove::DoesNotFit)
         }
+    }
+
+    /// Whether a still-available draw can pick this specific buried card.
+    pub fn can_extract_buried(&self, from: ZoneId, index: u16) -> bool {
+        self.remaining_buried_draw()
+            && self.role(from) == Some(ZoneRole::Tableau)
+            && self.spec.zones[from.index()]
+                .blocked_by
+                .iter()
+                .all(|&blocker| self.zone(blocker).is_empty())
+            && usize::from(index) + 1 < self.zone(from).len()
+            && self.zone(from)[usize::from(index)].face_up
+    }
+
+    pub fn remaining_buried_draw(&self) -> bool {
+        self.spec.allows_buried_draw() && !self.state.buried_draw_used
+    }
+
+    fn check_extract_buried(
+        &self,
+        from: ZoneId,
+        index: u16,
+        to: ZoneId,
+    ) -> Result<(), IllegalMove> {
+        if !self.can_extract_buried(from, index) {
+            return Err(IllegalMove::NotPlayable);
+        }
+        let role = self.role(to).ok_or(IllegalMove::UnknownZone)?;
+        if from == to {
+            return Err(IllegalMove::SameZone);
+        }
+        if !matches!(role, ZoneRole::Tableau | ZoneRole::Foundation) {
+            return Err(IllegalMove::NoRule);
+        }
+        let rule = self
+            .rule_for(ZoneRole::Tableau, role)
+            .filter(|rule| rule.max_run == MaxRun::One)
+            .ok_or(IllegalMove::NoRule)?;
+        let card = self.zone(from)[usize::from(index)].card;
+        self.check_landing(card, 1, to, rule)
     }
 
     /// The rank every foundation starts on: that of the first foundation's bottom card.
@@ -1250,6 +1302,21 @@ impl Game for RuleGame {
         {
             out.push(Action::Redeal);
         }
+        // The optional privilege is not an ordinary move and never blocks a redeal.
+        if self.remaining_buried_draw() {
+            let fans = self.spec.zones_of(ZoneRole::Tableau);
+            let homes = self.spec.zones_of(ZoneRole::Foundation);
+            for &from in &fans {
+                for index in 0..self.zone(from).len().saturating_sub(1) {
+                    let index = index as u16;
+                    for &to in fans.iter().chain(&homes) {
+                        if self.check_extract_buried(from, index, to).is_ok() {
+                            out.push(Action::ExtractBuried { from, index, to });
+                        }
+                    }
+                }
+            }
+        }
         out
     }
 
@@ -1265,6 +1332,7 @@ impl Game for RuleGame {
             Action::Fill => self.compaction_plan().map(|_| ()),
             Action::DealRow => self.deal_row_plan().map(|_| ()),
             Action::Move { from, count, to } => self.check_move(from, count, to),
+            Action::ExtractBuried { from, index, to } => self.check_extract_buried(from, index, to),
             Action::CompoundMove { from, count, to } => {
                 self.compound_move(from, count, to).map(|_| ())
             }
@@ -1330,6 +1398,12 @@ impl Game for RuleGame {
                 events.push(Event::CardsMoved { from, to, count });
             }
             Action::Move { from, count, to } => self.shift_cards(from, count, to, &mut events),
+            Action::ExtractBuried { from, index, to } => {
+                let card = self.state.zones[from.index()].remove(usize::from(index));
+                self.state.zones[to.index()].push(card);
+                self.state.buried_draw_used = true;
+                events.push(Event::CardsMoved { from, to, count: 1 });
+            }
             Action::CompoundMove { .. } => unreachable!("compound moves handled above"),
             Action::Remove(_) | Action::Pair(..) => {
                 let rule = self.spec.pair.as_ref().expect("checked");

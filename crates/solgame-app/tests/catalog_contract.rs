@@ -60,6 +60,10 @@ fn shared_games_expose_every_opening_action_to_pointer_and_keyboard() {
                         check(from, count.into());
                         check(to, 1);
                     }
+                    Action::ExtractBuried { from, index, to } => {
+                        check(from, rules.zone(from).len() - usize::from(index));
+                        check(to, 1);
+                    }
                     Action::Remove(z) => check(z, 1),
                     Action::Pair(a, b) => {
                         check(a, 1);

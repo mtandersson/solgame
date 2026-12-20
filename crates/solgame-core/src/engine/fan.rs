@@ -11,6 +11,7 @@ pub const LA_BELLE_LUCIE: &str = "la-belle-lucie";
 pub const SCOTCH_PATIENCE: &str = "scotch-patience";
 pub const SUPER_FLOWER_GARDEN: &str = "super-flower-garden";
 pub const BEAR_RIVER: &str = "bear-river";
+pub const THREE_SHUFFLES_AND_A_DRAW: &str = "three-shuffles-and-a-draw";
 
 struct FanRules {
     rank: RankStep,
@@ -84,6 +85,7 @@ pub fn trefoil() -> Arc<GameSpec> {
             redeal: Some(DealStep::ShuffledFans {
                 batch: 3,
                 redeals: 2,
+                one_buried_draw: false,
             }),
             opening: FanOpening::AcesHome,
             homes: FanHomes::Suited,
@@ -109,14 +111,33 @@ pub fn cruel() -> Arc<GameSpec> {
 }
 
 pub fn la_belle_lucie() -> Arc<GameSpec> {
-    classic_reshuffle_fan(LA_BELLE_LUCIE, "La Belle Lucie", SuitRule::Same)
+    classic_reshuffle_fan(LA_BELLE_LUCIE, "La Belle Lucie", SuitRule::Same, false)
 }
 
 pub fn super_flower_garden() -> Arc<GameSpec> {
-    classic_reshuffle_fan(SUPER_FLOWER_GARDEN, "Super Flower Garden", SuitRule::Any)
+    classic_reshuffle_fan(
+        SUPER_FLOWER_GARDEN,
+        "Super Flower Garden",
+        SuitRule::Any,
+        false,
+    )
 }
 
-fn classic_reshuffle_fan(id: &str, title: &str, suit: SuitRule) -> Arc<GameSpec> {
+pub fn three_shuffles_and_a_draw() -> Arc<GameSpec> {
+    classic_reshuffle_fan(
+        THREE_SHUFFLES_AND_A_DRAW,
+        "Three Shuffles and a Draw",
+        SuitRule::Same,
+        true,
+    )
+}
+
+fn classic_reshuffle_fan(
+    id: &str,
+    title: &str,
+    suit: SuitRule,
+    one_buried_draw: bool,
+) -> Arc<GameSpec> {
     build_fan(
         id,
         title,
@@ -129,6 +150,7 @@ fn classic_reshuffle_fan(id: &str, title: &str, suit: SuitRule) -> Arc<GameSpec>
             redeal: Some(DealStep::ShuffledFans {
                 batch: 3,
                 redeals: 2,
+                one_buried_draw,
             }),
             opening: FanOpening::FullDeck,
             homes: FanHomes::Suited,

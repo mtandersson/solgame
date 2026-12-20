@@ -843,6 +843,13 @@ impl GenericTable {
             .to_owned()
     }
 
+    fn buried_draw_index(&self, spot: Spot) -> Option<u16> {
+        let index = u16::try_from(spot.index).ok()?;
+        self.game
+            .can_extract_buried(spot.zone, index)
+            .then_some(index)
+    }
+
     pub fn activate(&mut self, spot: Spot) {
         self.stop_autoplay();
         if self.role(spot.zone) == ZoneRole::Stock && !self.game.spec().has_manual_stock() {
@@ -899,6 +906,9 @@ impl GenericTable {
             if self.source(spot).is_some() {
                 self.selected = Some(spot);
                 self.message = "Choose a destination.";
+            } else if self.buried_draw_index(spot).is_some() {
+                self.selected = Some(spot);
+                self.message = "Buried draw: choose a destination. Esc cancels.";
             } else {
                 self.message = "No face-up card here.";
             }
@@ -906,6 +916,21 @@ impl GenericTable {
         };
         if Self::same_pile(picked, spot) {
             self.cancel();
+            return;
+        }
+        if let Some(index) = self.buried_draw_index(picked) {
+            if self.apply(Action::ExtractBuried {
+                from: picked.zone,
+                index,
+                to: spot.zone,
+            }) {
+                self.selected = None;
+                self.focus = self.at(self.ordinal(spot));
+                self.message = "Buried draw used.";
+            } else {
+                crate::feedback::rejected();
+                self.message = "No draw used. Choose another destination or press Esc.";
+            }
             return;
         }
         if let Some((from, count)) = self.source(picked) {

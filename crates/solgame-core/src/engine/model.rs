@@ -25,6 +25,13 @@ pub enum Action {
     Move { from: ZoneId, count: u8, to: ZoneId },
     /// A visible descending run proved by ordinary moves through empty buffers.
     CompoundMove { from: ZoneId, count: u8, to: ZoneId },
+    /// Spend the permitted draw to play one face-up card underneath another.
+    /// The index is zero-based from the bottom of the source fan.
+    ExtractBuried {
+        from: ZoneId,
+        index: u16,
+        to: ZoneId,
+    },
     /// Stock to waste, or recycle the waste when the stock is empty.
     Draw,
     /// Remove the playable top card of a zone (a lone king in Pyramid).

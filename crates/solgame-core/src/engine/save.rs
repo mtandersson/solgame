@@ -12,6 +12,7 @@
 //! action: u8 tag, then 1 Move{u16 from, u16 to, u8 count} | 2 Draw
 //!       | 3 DealRow | 4 Remove{u16} | 5 Pair{u16, u16} | 6 Fill | 7 Redeal
 //!       | 8 CompoundMove{u16 from, u16 to, u8 count}
+//!       | 9 ExtractBuried{u16 from, u16 to, u16 index}
 //! ```
 //!
 //! The schema version is independent of game rule revisions: a save names the
@@ -32,9 +33,22 @@ pub const MAX_ACTIONS: usize = 2048;
 const MAX_ID: usize = 64;
 pub const MAX_ATTEMPT: usize = 32;
 const HEADER: usize = MAGIC.len() + 8;
+/// Tag plus three u16 fields (ExtractBuried).
+const MAX_ENCODED_ACTION_BYTES: usize = 7;
 /// Largest possible file: fixed fields plus every action at its longest.
-pub const MAX_FILE: usize =
-    HEADER + 2 + 1 + MAX_ID + 2 + 1 + 8 + 1 + MAX_ATTEMPT + 8 + 4 + 5 * MAX_ACTIONS + 1;
+pub const MAX_FILE: usize = HEADER
+    + 2
+    + 1
+    + MAX_ID
+    + 2
+    + 1
+    + 8
+    + 1
+    + MAX_ATTEMPT
+    + 8
+    + 4
+    + MAX_ENCODED_ACTION_BYTES * MAX_ACTIONS
+    + 1;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SaveGame {
@@ -145,6 +159,12 @@ impl SaveGame {
                     body.extend(to.0.to_le_bytes());
                     body.push(count);
                 }
+                Action::ExtractBuried { from, index, to } => {
+                    body.push(9);
+                    body.extend(from.0.to_le_bytes());
+                    body.extend(to.0.to_le_bytes());
+                    body.extend(index.to_le_bytes());
+                }
                 Action::Draw => body.push(2),
                 Action::DealRow => body.push(3),
                 Action::Fill => body.push(6),
@@ -243,6 +263,15 @@ impl SaveGame {
                         from,
                         to,
                         count: r.u8()?,
+                    }
+                }
+                9 => {
+                    let from = ZoneId(r.u16()?);
+                    let to = ZoneId(r.u16()?);
+                    Action::ExtractBuried {
+                        from,
+                        index: r.u16()?,
+                        to,
                     }
                 }
                 _ => return Err(SaveError::Malformed("unknown action")),
@@ -350,5 +379,42 @@ impl<'a> Reader<'a> {
     }
     fn u64(&mut self) -> Result<u64, SaveError> {
         Ok(u64::from_le_bytes(self.take(8)?.try_into().expect("8")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn full_action_budget_round_trips_move_and_buried_draw_records() {
+        let mut actions = vec![
+            Action::Move {
+                from: ZoneId(0),
+                count: 1,
+                to: ZoneId(1)
+            };
+            MAX_ACTIONS - 1
+        ];
+        actions.push(Action::ExtractBuried {
+            from: ZoneId(1),
+            index: 0,
+            to: ZoneId(18),
+        });
+        let save = SaveGame {
+            deal: DealId {
+                game: GameId::new(super::super::fan::THREE_SHUFFLES_AND_A_DRAW),
+                rules_revision: 1,
+                shuffle_revision: 1,
+                seed: 9,
+            },
+            attempt: vec![0; MAX_ATTEMPT],
+            elapsed_ms: 75,
+            standard_score: false,
+            actions,
+        };
+        // This is a codec boundary test; the record sequence is not replayed.
+        let bytes = save.encode().unwrap();
+        assert_eq!(SaveGame::decode(&bytes).unwrap(), save);
     }
 }

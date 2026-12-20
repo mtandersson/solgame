@@ -69,6 +69,15 @@ impl Variant {
                 ),
                 ("H", "Show a hint; press again for the next move"),
             ],
+            Some(Profile::Canfield) => &[
+                (
+                    "D",
+                    "Turn three cards from the stock; redeals are unlimited",
+                ),
+                FOUNDATION_SHORTCUT,
+            ],
+            Some(Profile::TriPeaks) => &[("D", "Draw one card from the stock; no redeal")],
+            Some(Profile::Accordion | Profile::Clock) => &[],
             Some(Profile::Klondike(_)) => &[
                 ("D", "Draw or recycle the stock"),
                 FOUNDATION_SHORTCUT,
@@ -210,7 +219,8 @@ mod tests {
                 variant.specific().contains(&FOUNDATION_SHORTCUT),
                 matches!(
                     variant,
-                    Variant::DrawOne
+                    Variant::Canfield
+                        | Variant::DrawOne
                         | Variant::DrawThree
                         | Variant::Thoughtful
                         | Variant::Whitehead

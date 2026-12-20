@@ -150,8 +150,14 @@ impl RuleGame {
                 .iter()
                 .filter(|r| r.from == role)
                 .any(|rule| {
-                    (count == 1 || rule.max_run != MaxRun::One)
-                        && run.windows(2).all(|p| rule.run.holds(p[1].card, p[0].card))
+                    let size_ok = match rule.max_run {
+                        MaxRun::One => count == 1,
+                        MaxRun::WholePile => count == pile.len(),
+                        MaxRun::Unlimited | MaxRun::FreeCells => true,
+                    };
+                    size_ok
+                        && (rule.max_run == MaxRun::WholePile
+                            || run.windows(2).all(|p| rule.run.holds(p[1].card, p[0].card)))
                 })
     }
 
@@ -351,14 +357,22 @@ impl RuleGame {
             MaxRun::One => 1,
             MaxRun::Unlimited => usize::MAX,
             MaxRun::FreeCells => self.free_cell_capacity(to),
+            MaxRun::WholePile if count != pile.len() => return Err(IllegalMove::CountOutOfRange),
+            MaxRun::WholePile => usize::MAX,
         };
         if count > cap {
             return Err(IllegalMove::RunTooLong);
         }
-        if !run.windows(2).all(|p| rule.run.holds(p[1].card, p[0].card)) {
+        let whole = rule.max_run == MaxRun::WholePile;
+        if !whole && !run.windows(2).all(|p| rule.run.holds(p[1].card, p[0].card)) {
             return Err(IllegalMove::BrokenRun);
         }
-        let base = run[0].card;
+        // A whole pile is matched by the card on top of it, not the one underneath.
+        let base = if whole {
+            run[run.len() - 1].card
+        } else {
+            run[0].card
+        };
         if let Some(suit) = self.spec.zones[to.index()].fixed_suit {
             if base.suit != suit {
                 return Err(IllegalMove::DoesNotFit);

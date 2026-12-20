@@ -985,6 +985,10 @@ mod tests {
             (Variant::CopperGate, "ten columns"),
             (Variant::EveningStar, "ten columns"),
             (Variant::TurningMill, "ten columns"),
+            (Variant::Canfield, "form the reserve"),
+            (Variant::Accordion, "face up in a row"),
+            (Variant::Clock, "forced"),
+            (Variant::TriPeaks, "three overlapping peaks"),
             (Variant::TwinFalls, "ten columns"),
             (Variant::SunVault, "ten columns"),
             (Variant::HiddenBrook, "ten columns"),
@@ -1211,6 +1215,16 @@ mod tests {
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::TurningMill));
+        for next in [
+            Variant::Canfield,
+            Variant::Accordion,
+            Variant::Clock,
+            Variant::TriPeaks,
+        ] {
+            catalog.step(true);
+            assert!(catalog.start().is_none());
+            assert_eq!(catalog.start(), Some(next));
+        }
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::TwinFalls));

@@ -28,7 +28,8 @@ fn moves_reach_only_the_first_or_third_pile_to_the_left_as_the_row_closes_up() {
                 let Action::Move { from, count, to } = *a else {
                     panic!("only moves exist")
                 };
-                assert_eq!(count, 1);
+                // The whole pile moves, matched by its top card.
+                assert_eq!(usize::from(count), g.zone(from).len());
                 let i = filled.iter().position(|&z| z == from).unwrap();
                 let j = filled.iter().position(|&z| z == to).unwrap();
                 assert!(i - j == 1 || i - j == 3, "seed {seed}: {i}->{j}");
@@ -57,6 +58,13 @@ fn moves_reach_only_the_first_or_third_pile_to_the_left_as_the_row_closes_up() {
             assert_eq!(offered, expected, "seed {seed}");
             let Some(&a) = legal.first() else { break };
             g.apply(a).unwrap();
+            let Action::Move { from, .. } = a else {
+                unreachable!()
+            };
+            assert!(
+                g.zone(from).is_empty(),
+                "seed {seed}: the pile left nothing behind"
+            );
             moved += 1;
             let total: usize = (0..52).map(|i| g.zone(ZoneId(i)).len()).sum();
             assert_eq!(total, 52);

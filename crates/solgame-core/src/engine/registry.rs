@@ -4,6 +4,9 @@
 use std::sync::{Arc, LazyLock};
 
 use super::{
+    accordion::{accordion, ACCORDION},
+    canfield::{canfield, CANFIELD},
+    clock::{clock, CLOCK},
     forty_thieves::{
         amber_lock, archipelago, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
         echo_chamber, evening_star, forty_thieves, garden_maze, glass_arcade, harbor_lights,
@@ -42,6 +45,8 @@ pub enum Family {
     Spider,
     Pyramid,
     Golf,
+    /// Games that fit no other family: Accordion, Clock.
+    Other,
 }
 
 /// Editorial catalog guidance, not a measured solvability estimate.
@@ -116,7 +121,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 59] = [
+const DEFINITIONS: [Definition; 62] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -1581,6 +1586,79 @@ const DEFINITIONS: [Definition; 59] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: CANFIELD,
+        factory: canfield,
+        metadata: Metadata {
+            name: "Canfield",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build four foundations from a random base rank, fed by a 13-card reserve.",
+                layout: "Thirteen cards form the reserve, one card starts the first foundation and sets the base rank for all four, and four cards start the tableau. The other 34 cards form the stock.",
+                stock: "Turn three cards at a time onto the waste. The waste can be recycled any number of times.",
+                tip: "Empty the reserve early: an empty tableau column refills from it automatically.",
+                objective: "Move all 52 cards to the foundations.",
+                moves: &[
+                    "Build tableau columns downward in alternating colours; ranks wrap from Ace to King.",
+                    "Move a whole run or any card from the reserve or waste onto a column.",
+                    "Start each foundation with the base rank and build upward in suit, wrapping past King.",
+                    "A column that empties is filled from the reserve at once.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["reserve", "wrapping", "draw three", "redeals"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
+    Definition {
+        id: ACCORDION,
+        factory: accordion,
+        metadata: Metadata {
+            name: "Accordion",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Fold a row of 52 cards into a single pile by matching rank or suit.",
+                layout: "All 52 cards lie face up in a row, one per pile. There is no stock.",
+                stock: "There is no stock.",
+                tip: "Prefer moves that keep several matches available instead of the first one you see.",
+                objective: "Combine every card into one pile.",
+                moves: &[
+                    "Move a pile onto the pile immediately to its left or three piles to its left.",
+                    "The top cards must match in rank or suit.",
+                    "Gaps close up, so the next pile along becomes the neighbour.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["matching", "single pile", "no stock"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
+    Definition {
+        id: CLOCK,
+        factory: clock,
+        metadata: Metadata {
+            name: "Clock",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Turn cards around a clock face and find the kings last. Pure luck.",
+                layout: "Thirteen piles of four face-down cards: twelve around the clock for Ace to Queen, and one in the middle for the kings.",
+                stock: "There is no stock.",
+                tip: "There is nothing to decide. Each move is forced, so just play it out.",
+                objective: "Turn every card face up before the fourth king appears.",
+                moves: &[
+                    "Turn the top card of the middle pile and slide it face up under the pile of its rank.",
+                    "Then turn the top face-down card of that pile and repeat.",
+                    "The game is lost when the fourth king is turned with cards still face down.",
+                ],
+            },
+            difficulty: Difficulty::Easy,
+            tags: &["luck", "no decisions", "no stock"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -1723,6 +1801,9 @@ mod tests {
                 "moon-ladder",
                 "switchback",
                 "silk-road",
+                "canfield",
+                "accordion",
+                "clock",
             ]
         );
         for entry in entries() {
@@ -1811,6 +1892,9 @@ mod tests {
             moon_ladder(),
             switchback(),
             silk_road(),
+            canfield(),
+            accordion(),
+            clock(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

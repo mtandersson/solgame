@@ -111,6 +111,7 @@ pub(super) fn family_name(f: Family) -> &'static str {
         Family::Klondike => "Klondike",
         Family::Pyramid => "Pyramid",
         Family::Spider => "Spider",
+        Family::Other => "Other",
     }
 }
 pub(super) fn families() -> Vec<Family> {

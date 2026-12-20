@@ -2908,9 +2908,17 @@ async fn main() {
         );
         // The menu bar sits above the game: it consumes its own clicks, and a chosen
         // item acts as a click on the matching toolbar button.
+        let modal = free_celebrating
+            || picker.is_some()
+            || face_picker.is_some()
+            || panel.is_some()
+            || catalog.is_some()
+            || recent.is_some()
+            || pending_checkpoint.is_some();
         let menu = chrome::menu_input(
             mouse,
             raw_press && !free_celebrating && picker.is_none() && face_picker.is_none(),
+            modal,
         );
         let left_pressed = left_pressed && !menu.consumed;
         let exit = if left_pressed
@@ -2940,9 +2948,17 @@ async fn main() {
                 (mouse, false)
             }
             Some(chrome::Tool::Fullscreen) => {
-                look.fullscreen = !look.fullscreen;
-                set_fullscreen(look.fullscreen);
-                persist_appearance(look);
+                // Only this one setting is saved, so previewed Options changes
+                // are never written by accident; the panel's own Cancel stays valid.
+                if panel.is_none() {
+                    look.fullscreen = !look.fullscreen;
+                    set_fullscreen(look.fullscreen);
+                    let mut saved = Appearance::load();
+                    saved.fullscreen = look.fullscreen;
+                    if let Err(error) = saved.save() {
+                        eprintln!("Could not save appearance: {error}");
+                    }
+                }
                 (mouse, false)
             }
             Some(tool) => (tool.rect().center(), true),

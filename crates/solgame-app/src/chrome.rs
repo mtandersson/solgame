@@ -194,6 +194,10 @@ struct MenuState {
     show_mnemonics: bool,
     /// Keyboard input belongs to the menus this frame, not the board.
     blocked: bool,
+    /// A dialog or panel is up: no menu keys, no tooltips.
+    modal: bool,
+    /// The open menu last frame, to reset the highlight when it changes.
+    last_open: Option<usize>,
     hover: Option<(Tool, f64)>,
 }
 
@@ -337,7 +341,7 @@ fn mnemonic(key: KeyCode) -> Option<usize> {
     MENUS.iter().position(|(name, _)| name.starts_with(letter))
 }
 
-pub fn menu_input(mouse: Vec2, pressed: bool) -> MenuInput {
+pub fn menu_input(mouse: Vec2, pressed: bool, modal: bool) -> MenuInput {
     // Keyboard first: Alt opens the bar, arrows walk it, Enter chooses.
     let pressed_keys = get_keys_pressed();
     let alt = is_key_down(KeyCode::LeftAlt) || is_key_down(KeyCode::RightAlt);
@@ -349,16 +353,25 @@ pub fn menu_input(mouse: Vec2, pressed: bool) -> MenuInput {
     let mut handled = false;
     MENU.with(|m| {
         let mut m = m.borrow_mut();
-        m.show_mnemonics = alt || m.open.is_some();
+        m.modal = modal;
+        m.show_mnemonics = !modal && (alt || m.open.is_some());
+        if pressed {
+            m.alt_clean = false;
+        }
         let other = pressed_keys
             .iter()
             .any(|k| !matches!(k, KeyCode::LeftAlt | KeyCode::RightAlt));
-        if alt_pressed {
+        if modal {
+            // A dialog owns the keyboard: the menus stay out of its way.
+            m.open = None;
+            m.alt_clean = false;
+        } else if alt_pressed {
             m.alt_clean = true;
         } else if other {
             m.alt_clean = false;
         }
-        if m.about {
+        if modal {
+        } else if m.about {
             let close = pressed
                 || [KeyCode::Escape, KeyCode::Enter, KeyCode::Space]
                     .iter()
@@ -367,13 +380,13 @@ pub fn menu_input(mouse: Vec2, pressed: bool) -> MenuInput {
                 m.about = false;
             }
             handled = close || !pressed_keys.is_empty();
-        } else if alt && pressed_keys.contains(&KeyCode::Enter) {
+        } else if alt && !ctrl && pressed_keys.contains(&KeyCode::Enter) {
             key_tool = Some(Tool::Fullscreen);
             handled = true;
-        } else if ctrl && pressed_keys.contains(&KeyCode::Q) {
+        } else if ctrl && !alt && pressed_keys.contains(&KeyCode::Q) {
             key_tool = Some(Tool::Exit);
             handled = true;
-        } else if let Some(index) = alt
+        } else if let Some(index) = (alt && !ctrl)
             .then(|| pressed_keys.iter().find_map(|&k| mnemonic(k)))
             .flatten()
         {
@@ -431,6 +444,10 @@ pub fn menu_input(mouse: Vec2, pressed: bool) -> MenuInput {
                 tool = None;
             }
             _ => {}
+        }
+        if m.open != m.last_open {
+            m.item = m.open.map_or(0, |open| first_enabled(open, &m.shown));
+            m.last_open = m.open;
         }
         let about_click = pressed && m.about;
         input.consumed |= about_click || handled;
@@ -971,7 +988,7 @@ fn draw_tooltip(mouse: Vec2, now: f64) {
             .iter()
             .copied()
             .find(|t| !t.menu_only() && t.rect().contains(mouse))
-            .filter(|_| m.open.is_none() && !m.about);
+            .filter(|_| m.open.is_none() && !m.about && !m.modal);
         m.hover = match (over, m.hover) {
             (Some(tool), Some((held, since))) if tool == held => Some((tool, since)),
             (Some(tool), _) => Some((tool, now)),

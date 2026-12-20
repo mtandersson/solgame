@@ -33,6 +33,7 @@ use super::{
         spider, spider_with_profile, SpiderProfile, SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT,
         SPIDER_4SUIT,
     },
+    streets_and_alleys::{streets_and_alleys, STREETS_AND_ALLEYS},
     tripeaks::{tripeaks, TRIPEAKS_NON_WRAPPING},
     GameId, GameSpec, Redeals, RuleGame, ScoreScheme, SpecError,
 };
@@ -121,7 +122,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 62] = [
+const DEFINITIONS: [Definition; 63] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -1659,6 +1660,31 @@ const DEFINITIONS: [Definition; 62] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: STREETS_AND_ALLEYS,
+        factory: streets_and_alleys,
+        metadata: Metadata {
+            name: "Streets and Alleys",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build down by rank and move only one exposed card at a time.",
+                layout: "Eight columns hold all 52 cards face up: seven in each of the first four, six in each of the last four. The four foundations start empty.",
+                stock: "There is no stock, waste or redeal.",
+                tip: "Free a column when you can; its empty space can hold any exposed card.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move just the top card of a column, never a run.",
+                    "Build columns down one rank at a time, regardless of suit or colour.",
+                    "Any exposed card can fill an empty column.",
+                    "Start a foundation with an ace, then build up in the same suit. Cards cannot move back from foundations.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["foundations", "single card", "open tableau", "no stock"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -1804,6 +1830,7 @@ mod tests {
                 "canfield",
                 "accordion",
                 "clock",
+                "streets-and-alleys",
             ]
         );
         for entry in entries() {
@@ -1895,6 +1922,7 @@ mod tests {
             canfield(),
             accordion(),
             clock(),
+            streets_and_alleys(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

@@ -8,9 +8,34 @@
 //! a board the engine does not allow is a controller bug, and a legal action
 //! no gesture can reach is a move the window cannot play.
 use solgame_app::board::Zone;
-use solgame_app::{freecell_table::FreeTable, table::Table};
+
+// The Spider table lives in the binary crate (it feeds the sweep animation).
+// Compile the real file here; the two window-only hooks it calls are no-ops.
+#[allow(dead_code, unused_imports)]
+#[path = "../src/spider_table.rs"]
+mod spider_table;
+mod run_clear {
+    pub fn clear() {}
+    pub fn queue(
+        _: Vec<(solgame_core::Card, macroquad::prelude::Rect)>,
+        _: macroquad::prelude::Rect,
+        _: f64,
+    ) {
+    }
+}
+mod art {
+    pub fn text_width(text: &str, size: f32) -> f32 {
+        text.len() as f32 * size * 0.5
+    }
+}
+use solgame_app::{
+    freecell_table::FreeTable,
+    pyramid_board::{self, PyramidTable},
+    table::Table,
+};
 use solgame_core::engine::{registry, Game as _, Outcome, RuleGame, ZoneId};
 use solgame_core::{freecell::Profile as FreeProfile, DrawProfile, Suit};
+use spider_table::SpiderTable;
 
 type Board = (Vec<Vec<(String, bool)>>, usize, Outcome);
 
@@ -86,6 +111,50 @@ impl Gui for FreeTable {
     }
 }
 
+impl Gui for SpiderTable {
+    type S = spider_table::Spot;
+    fn rules(&self) -> &RuleGame {
+        self.game.rules()
+    }
+    fn gestures(&self) -> Vec<Vec<Self::S>> {
+        use spider_table::Spot;
+        let mut all = vec![vec![Spot(Zone::Stock, 0)]];
+        let columns = self.game.columns();
+        for (c, cards) in columns.iter().enumerate() {
+            for i in 0..cards.len() {
+                for d in 0..columns.len() {
+                    all.push(vec![Spot(Zone::Column(c), i), Spot(Zone::Column(d), 0)]);
+                }
+            }
+        }
+        all
+    }
+    fn tap(&mut self, spot: Self::S) {
+        self.activate(spot);
+    }
+}
+
+impl Gui for PyramidTable {
+    type S = pyramid_board::Spot;
+    fn rules(&self) -> &RuleGame {
+        PyramidTable::rules(self)
+    }
+    fn gestures(&self) -> Vec<Vec<Self::S>> {
+        let spots: Vec<_> = pyramid_board::tiles(&self.view())
+            .filter(|t| t.interactive)
+            .map(|t| t.spot)
+            .collect();
+        let mut all: Vec<Vec<Self::S>> = spots.iter().map(|&s| vec![s]).collect();
+        for &a in &spots {
+            all.extend(spots.iter().map(|&b| vec![a, b]));
+        }
+        all
+    }
+    fn tap(&mut self, spot: Self::S) {
+        self.activate(spot);
+    }
+}
+
 fn replay<G: Gui>(make: &dyn Fn() -> G, prefix: &[Vec<G::S>]) -> G {
     let mut gui = make();
     for gesture in prefix {
@@ -147,7 +216,11 @@ fn check<G: Gui>(label: &str, make: &dyn Fn() -> G, steps: usize, problems: &mut
                 gui.tap(spot);
             }
             let after = board(gui.rules());
-            if after != before && !reached.iter().any(|(b, _)| *b == after) {
+            // A gesture of two separate actions (e.g. draw, then a move) is not one engine move.
+            if after != before
+                && after.1 == before.1 + 1
+                && !reached.iter().any(|(b, _)| *b == after)
+            {
                 reached.push((after, gesture));
             }
         }
@@ -248,6 +321,39 @@ fn native_tables_offer_exactly_the_engine_moves() {
                 &mut problems,
             );
         }
+    }
+    for seed in [5, 11] {
+        for (name, profile) in [
+            (
+                "spider-1suit",
+                solgame_app::spider_game::SpiderProfile::OneSuit,
+            ),
+            (
+                "spider-2suit",
+                solgame_app::spider_game::SpiderProfile::TwoSuit,
+            ),
+            (
+                "spider-4suit",
+                solgame_app::spider_game::SpiderProfile::FourSuit,
+            ),
+            (
+                "spiderette",
+                solgame_app::spider_game::SpiderProfile::Spiderette,
+            ),
+        ] {
+            check(
+                &format!("{name} seed {seed}"),
+                &|| SpiderTable::with_profile(seed, profile),
+                10,
+                &mut problems,
+            );
+        }
+        check(
+            &format!("pyramid seed {seed}"),
+            &|| PyramidTable::new(seed),
+            14,
+            &mut problems,
+        );
     }
     assert!(
         problems.is_empty(),

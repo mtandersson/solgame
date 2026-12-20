@@ -123,6 +123,8 @@ pub struct Catalog {
     pub(crate) opening: bool,
     selected: usize,
     armed: bool,
+    /// The tile last clicked and when, to recognise a double-click that starts it.
+    last_tile: Option<(usize, f64)>,
     preview: Option<Variant>,
     preview_scroll: crate::rules_help::RulesScroll,
     matches: Vec<usize>,
@@ -180,6 +182,7 @@ impl Catalog {
             stats: None,
             save_failed: false,
             surprise: None,
+            last_tile: None,
         };
         catalog.follow_selection();
         catalog
@@ -569,6 +572,15 @@ impl Catalog {
             if let Some((_, index)) = self.row_under_pointer(mouse) {
                 self.focus = Focus::Gallery;
                 self.select(index);
+                // A second click on the same tile runs Start once, like Enter.
+                let now = get_time();
+                if is_double_click(self.last_tile.take(), index, now) {
+                    if let Some(action) = self.begin() {
+                        return action;
+                    }
+                } else {
+                    self.last_tile = Some((index, now));
+                }
                 return CatalogAction::KeepOpen;
             }
         }
@@ -643,17 +655,24 @@ impl Catalog {
             return CatalogAction::KeepOpen;
         }
         if is_key_pressed(Enter) || (click && control(START).contains(mouse)) {
-            if let Some(variant) = self.start() {
-                self.slot_error = false;
-                self.resume = false;
-                if self.saved[self.selected] {
-                    self.choosing = true;
-                    return CatalogAction::KeepOpen;
-                }
-                return CatalogAction::Replace(variant);
+            if let Some(action) = self.begin() {
+                return action;
             }
         }
         CatalogAction::KeepOpen
+    }
+
+    /// The Start flow shared by Enter, the Open button and a double-click: the
+    /// abandon confirmation, then the unfinished-save choice, then the new deal.
+    fn begin(&mut self) -> Option<CatalogAction> {
+        let variant = self.start()?;
+        self.slot_error = false;
+        self.resume = false;
+        if self.saved[self.selected] {
+            self.choosing = true;
+            return Some(CatalogAction::KeepOpen);
+        }
+        Some(CatalogAction::Replace(variant))
     }
 
     pub fn draw(&self) {
@@ -731,6 +750,13 @@ pub enum CatalogAction {
     Close,
     KeepOpen,
     Replace(Variant),
+}
+
+/// Two clicks on the same tile within this many seconds start it.
+const DOUBLE_CLICK: f64 = 0.4;
+
+fn is_double_click(last: Option<(usize, f64)>, index: usize, now: f64) -> bool {
+    last.is_some_and(|(tile, at)| tile == index && (0. ..=DOUBLE_CLICK).contains(&(now - at)))
 }
 
 #[cfg(test)]
@@ -2602,4 +2628,24 @@ mod tests {
 fn opening_catalog_selects_without_an_abandon_confirmation() {
     let mut picker = Catalog::opening(Variant::FreeCell);
     assert_eq!(picker.start(), Some(Variant::FreeCell));
+}
+
+#[test]
+fn a_double_click_needs_the_same_tile_soon_after_and_starts_through_the_start_flow() {
+    assert!(is_double_click(Some((7, 10.0)), 7, 10.3));
+    assert!(!is_double_click(Some((7, 10.0)), 8, 10.3), "another tile");
+    assert!(!is_double_click(Some((7, 10.0)), 7, 10.5), "too slow");
+    assert!(!is_double_click(None, 7, 10.0), "first click");
+    // The shared Start flow: the opening picker starts at once ...
+    let mut picker = Catalog::opening(Variant::FreeCell);
+    assert!(matches!(
+        picker.begin(),
+        Some(CatalogAction::Replace(Variant::FreeCell))
+    ));
+    // ... and an unfinished save asks Continue or New deal instead of replacing it.
+    let mut picker = Catalog::opening(Variant::FreeCell);
+    let at = picker.selected;
+    picker.saved[at] = true;
+    assert!(matches!(picker.begin(), Some(CatalogAction::KeepOpen)));
+    assert!(picker.choosing);
 }

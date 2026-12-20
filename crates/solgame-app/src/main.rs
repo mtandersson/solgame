@@ -1583,6 +1583,10 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
     );
     let b = GenericBoard::new(&active.game, generic_layout(active));
     let game = &active.game;
+    let feed = game
+        .spec()
+        .refill
+        .filter(|rule| rule.from == ZoneRole::Stock && rule.to == ZoneRole::Reserve);
     board_render::draw_cards(
         game,
         &b,
@@ -1600,7 +1604,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
             empty: &|zone| {
                 b.shows_empty(game, zone).then(|| {
                     Some(match game.spec().zones[zone.index()].role {
-                        ZoneRole::Foundation if b.places_own_zones() => "",
+                        ZoneRole::Foundation if b.places_own_zones() && feed.is_none() => "",
                         ZoneRole::Foundation => foundation_label(active),
                         ZoneRole::Cell => "Cell",
                         ZoneRole::Stock if game.spec().compaction.is_some() => "Fill (D)",
@@ -1622,13 +1626,22 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                         {
                             "Grace"
                         }
+                        ZoneRole::Reserve if feed.is_some() => "Empty",
                         ZoneRole::Reserve => "Reserve",
+                        ZoneRole::Tableau if feed.is_some() => "Park",
                         _ => "",
                     })
                 })
             },
         },
     );
+    if let Some(feed) = feed {
+        for (role, label) in [(feed.from, "Stock"), (feed.to, "Next card")] {
+            if let Some(area) = game.spec().first_of(role).and_then(|zone| b.slot(zone)) {
+                centered(label, area.center().x, area.y - 10., 17., rgb(0xc3d4c2));
+            }
+        }
+    }
     held::draw(look);
     let stock = game
         .spec()

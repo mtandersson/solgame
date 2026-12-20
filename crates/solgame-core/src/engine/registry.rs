@@ -52,6 +52,7 @@ use super::{
     robert::{robert, ROBERT},
     scorpion::{scorpion, SCORPION},
     simple_simon::{simple_simon, SIMPLE_SIMON},
+    sir_tommy::{sir_tommy, SIR_TOMMY},
     spider::{
         spider, spider_with_profile, SpiderProfile, SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT,
         SPIDER_4SUIT,
@@ -147,7 +148,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 97] = [
+const DEFINITIONS: [Definition; 98] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2532,6 +2533,30 @@ const DEFINITIONS: [Definition; 97] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: SIR_TOMMY,
+        factory: sir_tommy,
+        metadata: Metadata {
+            name: "Sir Tommy",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Place the next card in one of four parking piles or send it straight home.",
+                layout: "One card is visible in the feed. Four parking piles and four foundations start empty.",
+                stock: "The next card is revealed when the feed card moves. There is no manual draw, skip or redeal.",
+                tip: "When parking cards, leave the lower ranks accessible so they can get to the foundations first.",
+                objective: "Move all 52 cards to the four foundations, building Ace to King regardless of suit.",
+                moves: &[
+                    "Put the feed card on any parking pile or a foundation that accepts its rank.",
+                    "Only the top card of a parking pile can go to a foundation; cards never move between parking piles.",
+                    "Each foundation starts with an Ace and grows one rank at a time, even across different suits.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["parking", "mixed foundations", "one-pass feed"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2712,6 +2737,7 @@ mod tests {
                 "fortress",
                 "simple-pairs",
                 "trefoil",
+                "sir-tommy",
             ]
         );
         for entry in entries() {
@@ -2838,6 +2864,7 @@ mod tests {
             fortress(),
             simple_pairs(),
             trefoil(),
+            sir_tommy(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

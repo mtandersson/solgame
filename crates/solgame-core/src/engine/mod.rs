@@ -8,6 +8,7 @@ pub mod accordion;
 pub mod aces_up;
 pub mod assist;
 pub mod australian_patience;
+pub mod bakers_dozen;
 pub mod batsford;
 pub mod black_hole;
 pub mod canfield;

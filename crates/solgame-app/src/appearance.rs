@@ -84,6 +84,7 @@ impl Appearance {
             match line {
                 "style=Classic" => result.style = Style::Classic,
                 "style=Dark" => result.style = Style::Dark,
+                "style=Contrast" => result.style = Style::HighContrast,
                 "draw=3" => result.draw = DrawProfile::Three,
                 "table=felt" => result.table = TableTheme::Felt,
                 "table=midnight" => result.table = TableTheme::Midnight,
@@ -270,6 +271,10 @@ mod tests {
             four_colour: true,
         };
         assert_eq!(Appearance::parse(&appearance.encode()), appearance);
+        for style in Style::ALL {
+            let styled = Appearance { style, ..appearance };
+            assert_eq!(Appearance::parse(&styled.encode()), styled);
+        }
         let all = Appearance {
             table: TableTheme::ClassicGreen,
             face: FaceTheme::Traditional,

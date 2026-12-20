@@ -215,10 +215,12 @@ fn simple_pairs_auto_only_uses_a_complete_visible_pairs_line() -> std::io::Resul
     table.inherit_autoplay(true, true);
     table.advance_autoplay(1., true);
     assert_eq!(table.game.view(), before.view());
+    let mut expected = before;
     for (i, &action) in plan.iter().enumerate() {
+        expected.apply(action).unwrap();
         table.advance_autoplay(2. + i as f64, false);
         assert_eq!(table.game.move_count(), 23 + i);
-        assert_eq!(table.save()?.actions.last(), Some(&action));
+        assert_eq!(table.game.view(), expected.view());
     }
     assert!(table.game.is_won());
     table.undo();

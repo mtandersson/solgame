@@ -285,14 +285,15 @@ fn aces_up_auto_discards_only_with_a_proven_finish() -> std::io::Result<()> {
     assert!(no_win.autoplay_enabled());
 
     let mut table = GenericTable::new(ACES_UP, 26)?;
+    let columns = table.game.spec().zones_of(ZoneRole::Tableau);
     let after_stock = WIN.iter().rposition(|&(from, _)| from == 4).unwrap() + 1;
     for &(from, to) in &WIN[..after_stock] {
         let action = match (from, to) {
             (4, _) => Action::DealRow,
-            (_, 4) => Action::Remove(ZoneId(from as u16)),
+            (_, 4) => Action::Remove(columns[from]),
             (_, _) => Action::Move {
-                from: ZoneId(from as u16),
-                to: ZoneId(to as u16),
+                from: columns[from],
+                to: columns[to],
                 count: 1,
             },
         };
@@ -302,10 +303,12 @@ fn aces_up_auto_discards_only_with_a_proven_finish() -> std::io::Result<()> {
     assert_eq!(plan.len(), WIN.len() - after_stock);
     assert!(plan.iter().all(|a| matches!(a, Action::Remove(_))));
     table.toggle_autoplay();
+    let mut expected = table.game.clone();
     for (i, action) in plan.into_iter().enumerate() {
+        expected.apply(action).unwrap();
         table.advance_autoplay(i as f64, false);
         assert_eq!(table.game.move_count(), after_stock + i + 1);
-        assert_eq!(table.save()?.actions.last(), Some(&action));
+        assert_eq!(table.game.view(), expected.view());
     }
     assert!(table.game.is_won());
     Ok(())

@@ -699,14 +699,6 @@ fn right_click_freecell(table: &mut FreeTable, point: Vec2, allowed: bool) -> bo
     allowed && free_hit(table, point).is_some_and(|spot| table.quick_move_at(spot))
 }
 
-fn free_outline(table: &FreeTable, spot: FreeSpot, rect: Rect, keys: bool) {
-    if table.selected == Some(spot) {
-        art::selection_frame(rect);
-    }
-    if keys && table.focus == spot {
-        focus_frame(rect, rgb(0xa6e7dc));
-    }
-}
 fn freecell_cell_rank(
     game: &solgame_app::freecell_game::FreecellGame,
     tableau_count: usize,
@@ -770,58 +762,6 @@ fn render_free(
     let total = tableau_count + cell_count;
     let view = viewport::visible();
     let deck = Rect::new(view.x + (view.w - CW) / 2., TOP, CW, CH);
-    for &zone in layout.top_zones() {
-        let r = layout.slot(zone).expect("FreeCell zone");
-        let value = match zone {
-            Zone::Cell(i) => table.game.cells()[i],
-            Zone::Foundation(suit) => table
-                .game
-                .foundation(suit)
-                .iter()
-                .rev()
-                .nth(
-                    victory.departed(
-                        Suit::ALL
-                            .iter()
-                            .position(|&s| s == suit)
-                            .expect("foundation suit"),
-                    ),
-                )
-                .copied(),
-            _ => None,
-        };
-        let lifted = matches!(zone, Zone::Cell(i) if held::hides(held::Source::Cell(i)));
-        let value = value.filter(|_| !lifted);
-        if let Zone::Cell(i) = zone {
-            if let Some(card) = value {
-                let rank =
-                    freecell_cell_rank(&table.game, tableau_count, i).expect("occupied cell");
-                if !paint_dealt(motion, deck, (rank, total), r, card, true) {
-                    empty(r, None);
-                    continue;
-                }
-            }
-        }
-        if let Some(card) = value {
-            board_face(r, card, look.face);
-        } else {
-            empty(r, None);
-            if let Zone::Foundation(suit) = zone {
-                pip(
-                    suit,
-                    r.x + r.w / 2.,
-                    r.y + r.h / 2.,
-                    15.,
-                    if view_options::current().contrast {
-                        WHITE
-                    } else {
-                        rgb(0x6a9080)
-                    },
-                );
-            }
-        }
-        free_outline(table, FreeSpot(zone, 0), r, keys);
-    }
     for (zone, title) in [
         (Zone::Cell(0), "FREE CELLS"),
         (Zone::Foundation(Suit::Clubs), "FOUNDATIONS"),
@@ -829,31 +769,72 @@ fn render_free(
         let rect = layout.slot(zone).expect("FreeCell header zone");
         words(title, rect.x, rect.bottom() + 23., 17., rgb(0xc3d4c2));
     }
-    for (col, cards) in table.game.columns().iter().enumerate() {
-        let zone = Zone::Column(col);
-        let rects = layout.column(&table.game, col);
-        if cards.is_empty() {
-            let rect = layout.slot(zone).expect("FreeCell column");
-            empty(rect, table.game.profile().king_vacancy().then_some("K"));
-            free_outline(table, FreeSpot(zone, 0), rect, keys);
-        }
-        for (i, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
-            if held::hides_column(col, i) {
-                continue;
-            }
-            dealt_card(
-                motion,
-                deck,
-                (&lens, total),
-                (col, i),
-                card,
-                true,
-                rect,
-                rects.get(i + 1).filter(|_| !held::hides_column(col, i + 1)),
-                look,
-                true,
-            );
-            free_outline(table, FreeSpot(zone, i), rect, keys);
+    let game = table.game.rules();
+    let spec = game.spec();
+    let (columns, cells, foundations) = (
+        spec.zones_of(ZoneRole::Tableau),
+        spec.zones_of(ZoneRole::Cell),
+        spec.zones_of(ZoneRole::Foundation),
+    );
+    let position = |zone: ZoneId, of: &[ZoneId]| of.iter().position(|&z| z == zone);
+    let zone_of = |FreeSpot(zone, index): FreeSpot| match zone {
+        Zone::Column(c) => Some((*columns.get(c)?, index)),
+        Zone::Cell(c) => Some((*cells.get(c)?, 0)),
+        Zone::Foundation(suit) => Some((*foundations.get(suit as usize)?, 0)),
+        _ => None,
+    };
+    let king_vacancy = table.game.profile().king_vacancy().then_some("K");
+    board_render::draw_cards(
+        game,
+        &GenericBoard::new(game, layout),
+        &board_render::Paint {
+            look,
+            motion,
+            keys,
+            focus: zone_of(table.focus),
+            selected: table.selected.and_then(zone_of),
+            deal_from: deck,
+            deal_order: &|zone, index| match position(zone, &columns) {
+                Some(column) => Some(DealMotion::rank(&lens, column, index)),
+                None => freecell_cell_rank(&table.game, tableau_count, position(zone, &cells)?)
+                    .filter(|_| index == 0),
+            },
+            deal_total: total,
+            track: true,
+            // Dragged cards follow the pointer; won foundations empty one by one.
+            shown: &|zone, len| {
+                if let Some(column) = position(zone, &columns) {
+                    (0..len)
+                        .find(|&i| held::hides_column(column, i))
+                        .unwrap_or(len)
+                } else if let Some(cell) = position(zone, &cells) {
+                    usize::from(!held::hides(held::Source::Cell(cell))).min(len)
+                } else if let Some(suit) = position(zone, &foundations) {
+                    let at = Suit::ALL.iter().position(|&s| s as usize == suit);
+                    len.saturating_sub(at.map_or(0, |at| victory.departed(at)))
+                } else {
+                    len
+                }
+            },
+            empty: &|zone| match spec.zones[zone.index()].role {
+                ZoneRole::Tableau => Some(king_vacancy),
+                ZoneRole::Cell | ZoneRole::Foundation => Some(None),
+                _ => None,
+            },
+        },
+    );
+    // An empty foundation shows the suit it takes.
+    for (at, &suit) in Suit::ALL.iter().enumerate() {
+        if table.game.foundation(suit).len() <= victory.departed(at) {
+            let r = layout
+                .slot(Zone::Foundation(suit))
+                .expect("FreeCell foundation");
+            let colour = if view_options::current().contrast {
+                WHITE
+            } else {
+                rgb(0x6a9080)
+            };
+            pip(suit, r.x + r.w / 2., r.y + r.h / 2., 15., colour);
         }
     }
     draw_dealing(look);
@@ -1063,6 +1044,7 @@ fn render_spider(
             },
             // Spider deals many decks, and a glide follows a card by its face.
             track: false,
+            shown: &held::zone_shown,
             empty: &|zone| match game.spec().zones[zone.index()].role {
                 ZoneRole::Stock => Some(Some("Empty")),
                 ZoneRole::Tableau => Some(None),
@@ -1601,6 +1583,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
             deal_total: 0,
             // Glides follow a card by its face, so two-deck games cannot use them yet.
             track: game.spec().decks == 1,
+            shown: &held::zone_shown,
             empty: &|zone| {
                 b.shows_empty(game, zone).then(|| {
                     Some(match game.spec().zones[zone.index()].role {
@@ -1756,6 +1739,7 @@ fn render_golf(
             },
             deal_total: waste_rank + 1,
             track: true,
+            shown: &held::zone_shown,
             empty: &|zone| {
                 if Some(zone) == stock_zone {
                     Some(Some("Empty"))

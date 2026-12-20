@@ -1,54 +1,108 @@
 //! The game library draws its own layout diagrams from the rules registry.
 //! They illustrate zones, not particular shuffled deals.
+use super::layout::Layout as PickerLayout;
 use super::{Catalog, Variant, VARIANTS};
 use crate::art::{plate, rgb, strong, text_width, words};
 use crate::palette::palette;
 use macroquad::prelude::*;
 use solgame_core::engine::{registry::Family, GameSpec, Layout, ZoneRole};
-thread_local! {static COMPACT:std::cell::Cell<bool>=const { std::cell::Cell::new(false) };}
-pub(super) fn sync_size(width: f32, height: f32) -> bool {
-    let compact = width < 820. || height < 540.;
-    COMPACT.with(|setting| setting.replace(compact) != compact)
-}
-pub(super) fn compact() -> bool {
-    COMPACT.with(|setting| setting.get())
-}
-pub(super) fn control(r: Rect) -> Rect {
-    if !compact() {
-        return r;
+
+impl PickerLayout {
+    pub(super) fn control(self, rect: Rect) -> Rect {
+        let compact = self.compact;
+        let size = if compact {
+            if rect == FILTER {
+                Rect::new(25., 57., 430., 48.)
+            } else if rect == SORT {
+                Rect::new(466., 57., 235., 48.)
+            } else if rect == SURPRISE {
+                Rect::new(712., 57., 261., 48.)
+            } else if rect == GALLERY {
+                Rect::new(25., 216., 948., 196.)
+            } else if rect == PREV {
+                Rect::new(700., 421., 131., 47.)
+            } else if rect == NEXT {
+                Rect::new(842., 421., 131., 47.)
+            } else if rect == STAR {
+                Rect::new(485., 619., 136., 50.)
+            } else if rect == RULES_BUTTON {
+                Rect::new(630., 619., 128., 50.)
+            } else if rect == START {
+                Rect::new(767., 619., 206., 50.)
+            } else if rect == BACK {
+                Rect::new(25., 619., 172., 50.)
+            } else {
+                rect
+            }
+        } else {
+            rect
+        };
+        if rect == GALLERY {
+            Rect {
+                w: size.w + self.extra.x,
+                h: size.h + self.extra.y,
+                ..size.offset(self.upper_left())
+            }
+        } else if rect == START
+            || rect == PREV
+            || rect == NEXT
+            || (compact && (rect == STAR || rect == RULES_BUTTON))
+        {
+            size.offset(self.lower_right())
+        } else if rect == BACK {
+            size.offset(self.lower_left())
+        } else if rect == STAR || rect == RULES_BUTTON {
+            size.offset(self.upper_right())
+        } else {
+            size.offset(self.upper_left())
+        }
     }
-    if r == FILTER {
-        Rect::new(25., 57., 430., 48.)
-    } else if r == SORT {
-        Rect::new(466., 57., 235., 48.)
-    } else if r == SURPRISE {
-        Rect::new(712., 57., 261., 48.)
-    } else if r == GALLERY {
-        Rect::new(25., 216., 948., 196.)
-    } else if r == PREV {
-        Rect::new(700., 421., 131., 47.)
-    } else if r == NEXT {
-        Rect::new(842., 421., 131., 47.)
-    } else if r == STAR {
-        Rect::new(485., 619., 136., 50.)
-    } else if r == RULES_BUTTON {
-        Rect::new(630., 619., 128., 50.)
-    } else if r == START {
-        Rect::new(767., 619., 206., 50.)
-    } else if r == BACK {
-        Rect::new(25., 619., 172., 50.)
-    } else {
-        r
+
+    pub(super) fn columns(self) -> usize {
+        let gallery = self.control(GALLERY);
+        let (minimum, pitch) = if self.compact { (2, 430.) } else { (3, 172.) };
+        (((gallery.w + 5.) / pitch) as usize).clamp(minimum, VARIANTS.len())
     }
-}
-pub(super) fn columns() -> usize {
-    COMPACT.with(|setting| if setting.get() { 2 } else { 3 })
-}
-pub(super) fn capacity() -> usize {
-    if compact() {
-        4
-    } else {
-        9
+
+    pub(super) fn capacity(self) -> usize {
+        let gallery = self.control(GALLERY);
+        let rows = ((gallery.h + 6.) / self.row_pitch()) as usize;
+        let columns = self.columns();
+        columns * rows.clamp(1, VARIANTS.len().div_ceil(columns))
+    }
+
+    fn row_pitch(self) -> f32 {
+        if self.compact {
+            100.
+        } else {
+            119.
+        }
+    }
+
+    pub(super) fn row(self, index: usize) -> Rect {
+        let gallery = self.control(GALLERY);
+        let cols = self.columns();
+        let pitch = (gallery.w + 5.) / cols as f32;
+        Rect::new(
+            gallery.x + (index % cols) as f32 * pitch,
+            gallery.y + (index / cols) as f32 * self.row_pitch(),
+            pitch - 6.,
+            self.row_pitch() - 6.,
+        )
+    }
+
+    pub(super) fn rail(self, i: usize) -> Rect {
+        let rect = if self.compact {
+            Rect::new(
+                25. + (i % 4) as f32 * 239.,
+                113. + (i / 4) as f32 * 50.,
+                231.,
+                45.,
+            )
+        } else {
+            Rect::new(50., 168. + i as f32 * 35., 141., 30.)
+        };
+        rect.offset(self.upper_left())
     }
 }
 pub(super) const PREV: Rect = Rect::new(575., 525., 70., 24.);
@@ -143,37 +197,6 @@ pub(super) fn match_indices<'a>(
         })
         .collect()
 }
-pub(super) fn row(index: usize) -> Rect {
-    {
-        if compact() {
-            return Rect::new(
-                25. + (index % 2) as f32 * 478.,
-                216. + (index / 2) as f32 * 100.,
-                470.,
-                94.,
-            );
-        }
-        let cols = columns();
-        let pitch = (GALLERY.w + 5.) / cols as f32;
-        Rect::new(
-            GALLERY.x + (index % cols) as f32 * pitch,
-            GALLERY.y + (index / cols) as f32 * 119.,
-            pitch - 6.,
-            113.,
-        )
-    }
-}
-pub(super) fn rail(i: usize) -> Rect {
-    if compact() {
-        return Rect::new(
-            25. + (i % 4) as f32 * 239.,
-            113. + (i / 4) as f32 * 50.,
-            231.,
-            45.,
-        );
-    }
-    Rect::new(50., 168. + i as f32 * 35., 141., 30.)
-}
 fn label(t: &str, x: f32, y: f32, size: f32, max: f32, ink: u32) {
     if text_width(t, size) <= max {
         words(t, x, y, size, rgb(ink));
@@ -187,7 +210,7 @@ fn label(t: &str, x: f32, y: f32, size: f32, max: f32, ink: u32) {
         .unwrap_or(0);
     words(&format!("{}…", &t[..end]), x, y, size, rgb(ink));
 }
-fn button(r: Rect, t: &str, active: bool, focused: bool) {
+fn button_surface(r: Rect, active: bool, focused: bool) {
     plate(
         r,
         5.,
@@ -200,15 +223,40 @@ fn button(r: Rect, t: &str, active: bool, focused: bool) {
     if focused {
         draw_rectangle_lines(r.x, r.y, r.w, r.h, 2., rgb(palette().accent));
     }
+}
+
+fn button(layout: PickerLayout, r: Rect, t: &str, active: bool, focused: bool) {
+    button_surface(r, active, focused);
+    let size = if layout.compact { 18. } else { 15. };
     label(
         t,
         r.x + 10.,
-        r.center().y + if compact() { 8. } else { 5. },
-        if compact() { 24. } else { 15. },
+        r.center().y + size / 3.,
+        size,
         r.w - 20.,
         if active { 0xffffff } else { palette().ink },
     );
 }
+
+fn count_positions(r: Rect, digits: f32) -> (f32, f32) {
+    let count_x = r.right() - 10. - digits;
+    (count_x, (count_x - (r.x + 10.) - 8.).max(0.))
+}
+
+fn category_button(c: &Catalog, i: usize) {
+    let r = c.layout.rail(i);
+    let (name, count) = category(c, i);
+    let active = c.active(i);
+    button_surface(r, active, c.focus == Focus::Rail && c.rail_index == i);
+    let size = if c.layout.compact { 18. } else { 15. };
+    let ink = if active { 0xffffff } else { palette().ink };
+    let count = count.to_string();
+    let (count_x, name_w) = count_positions(r, text_width(&count, size));
+    let y = r.center().y + size / 3.;
+    label(name, r.x + 10., y, size, name_w, ink);
+    words(&count, count_x, y, size, rgb(ink));
+}
+
 fn category(c: &Catalog, i: usize) -> (&'static str, usize) {
     match i {
         0 => ("All games", VARIANTS.len()),
@@ -280,7 +328,12 @@ fn diagram(v: Variant, r: Rect) {
     }
 }
 fn detail(c: &Catalog) {
-    let x = 748.;
+    let l = c.layout;
+    let origin = l.upper_right();
+    let x = 748. + origin.x;
+    let label = |t: &str, x, y, size, w, ink| label(t, x, y + origin.y, size, w, ink);
+    let words = |t: &str, x, y, size, ink| words(t, x, y + origin.y, size, ink);
+    let button = |r, t: &str, active, focused| button(l, l.control(r), t, active, focused);
     let w = 200.;
     if c.matches.is_empty() {
         words("No selection", x, 203., 17., rgb(palette().muted));
@@ -289,7 +342,7 @@ fn detail(c: &Catalog) {
     let v = VARIANTS[c.selected];
     let m = v.metadata();
     label(v.title(), x, 197., 19., w, palette().ink);
-    diagram(v, Rect::new(x, 210., w, 84.));
+    diagram(v, Rect::new(x, 210. + origin.y, w, 84.));
     let decks = v.spec().decks;
     label(
         &format!(
@@ -361,8 +414,23 @@ fn detail(c: &Catalog) {
     button(RULES_BUTTON, "Read rules (F2)", false, false);
 }
 fn compact_draw(c: &Catalog) {
-    plate(Rect::new(10., 4., 980., 676.), 10., rgb(palette().surface));
-    strong("Game library", 25., 41., 35., rgb(palette().ink));
+    let l = c.layout;
+    let top = l.upper_left();
+    let foot = l.lower_left();
+    let control = |r| l.control(r);
+    let button = |r, t: &str, active, focused| button(l, r, t, active, focused);
+    plate(
+        Rect::new(10. + top.x, 4. + top.y, 980. + l.extra.x, 676. + l.extra.y),
+        10.,
+        rgb(palette().surface),
+    );
+    strong(
+        "Game library",
+        25. + top.x,
+        41. + top.y,
+        29.,
+        rgb(palette().ink),
+    );
     button(
         control(FILTER),
         if c.query.is_empty() {
@@ -376,16 +444,10 @@ fn compact_draw(c: &Catalog) {
     button(control(SORT), c.sort.label(), false, false);
     button(control(SURPRISE), "Surprise (F6)", false, false);
     for i in 0..3 + c.families.len() {
-        let (name, n) = category(c, i);
-        button(
-            rail(i),
-            &format!("{name} · {n}"),
-            c.active(i),
-            c.focus == Focus::Rail && c.rail_index == i,
-        );
+        category_button(c, i);
     }
     for (i, &id) in c.visible() {
-        let r = row(i);
+        let r = l.row(i);
         let v = VARIANTS[id];
         let sel = id == c.selected;
         plate(
@@ -412,7 +474,7 @@ fn compact_draw(c: &Catalog) {
             &format!("{}{}", if c.saved[id] { "Saved · " } else { "" }, v.title()),
             r.x + 122.,
             r.y + 40.,
-            26.,
+            20.,
             r.w - 130.,
             palette().ink,
         );
@@ -420,7 +482,7 @@ fn compact_draw(c: &Catalog) {
             family_name(v.metadata().family),
             r.x + 122.,
             r.y + 71.,
-            23.,
+            17.,
             r.w - 130.,
             palette().muted,
         );
@@ -432,16 +494,30 @@ fn compact_draw(c: &Catalog) {
         format!(
             "{}–{} of {n}",
             c.first_visible + 1,
-            (c.first_visible + capacity()).min(n)
+            (c.first_visible + l.capacity()).min(n)
         )
     };
-    label(&range, 25., 453., 24., 660., palette().ink);
+    label(
+        &range,
+        25. + foot.x,
+        453. + foot.y,
+        17.,
+        660.,
+        palette().ink,
+    );
     button(control(PREV), "Prev", false, false);
     button(control(NEXT), "Next", false, false);
     if n > 0 {
         let v = VARIANTS[c.selected];
         let m = v.metadata();
-        label(v.title(), 25., 506., 30., 940., palette().ink);
+        label(
+            v.title(),
+            25. + foot.x,
+            506. + foot.y,
+            23.,
+            940.,
+            palette().ink,
+        );
         let stats = c
             .stats
             .as_ref()
@@ -458,9 +534,9 @@ fn compact_draw(c: &Catalog) {
                     |s| format!("{} played · {} won", s.played(), s.wins)
                 )
             ),
-            25.,
-            544.,
-            24.,
+            25. + foot.x,
+            544. + foot.y,
+            17.,
             940.,
             palette().muted,
         );
@@ -483,7 +559,7 @@ fn compact_draw(c: &Catalog) {
     } else {
         "Tab: focus   Arrows: browse   Enter: play   Esc: close"
     });
-    label(hint, 25., 594., 24., 945., palette().ink);
+    label(hint, 25. + foot.x, 594. + foot.y, 17., 945., palette().ink);
     button(control(BACK), "Back", false, false);
     button(
         control(START),
@@ -493,23 +569,43 @@ fn compact_draw(c: &Catalog) {
     );
 }
 pub(super) fn draw(c: &Catalog) {
-    crate::viewport::scrim(Color::new(0.03, 0.06, 0.05, 0.76));
-    if compact() {
+    let l = c.layout;
+    let top = l.upper_left();
+    let foot = l.lower_left();
+    let button = |r, t: &str, active, focused| button(l, l.control(r), t, active, focused);
+    if l.compact {
         compact_draw(c);
         return;
     }
-    plate(Rect::new(29., 50., 942., 587.), 12., rgb(palette().surface));
-    strong("Game library", 50., 91., 29., rgb(palette().ink));
+    plate(
+        Rect::new(29. + top.x, 50. + top.y, 942. + l.extra.x, 587. + l.extra.y),
+        12.,
+        rgb(palette().surface),
+    );
+    strong(
+        "Game library",
+        50. + top.x,
+        91. + top.y,
+        29.,
+        rgb(palette().ink),
+    );
     label(
         &format!("Current: {}", c.current.title()),
-        305.,
-        89.,
+        305. + top.x,
+        89. + top.y,
         16.,
         610.,
         palette().muted,
     );
-    draw_line(50., 153., 949., 153., 1., rgb(palette().border));
-    strong("Browse", 50., 137., 17., rgb(palette().ink));
+    draw_line(
+        50. + top.x,
+        153. + top.y,
+        949. - top.x,
+        153. + top.y,
+        1.,
+        rgb(palette().border),
+    );
+    strong("Browse", 50. + top.x, 137. + top.y, 17., rgb(palette().ink));
     button(
         FILTER,
         if c.query.is_empty() {
@@ -528,17 +624,11 @@ pub(super) fn draw(c: &Catalog) {
     );
     button(SURPRISE, "Surprise: unwon (F6)", false, false);
     for i in 0..3 + c.families.len() {
-        let (name, count) = category(c, i);
-        button(
-            rail(i),
-            &format!("{name}    {count}"),
-            c.active(i),
-            c.focus == Focus::Rail && c.rail_index == i,
-        )
+        category_button(c, i);
     }
     for (i, &id) in c.visible() {
         let v = VARIANTS[id];
-        let r = row(i);
+        let r = l.row(i);
         let sel = id == c.selected;
         plate(
             r,
@@ -575,15 +665,15 @@ pub(super) fn draw(c: &Catalog) {
     if c.matches.is_empty() {
         words(
             "No matching games",
-            GALLERY.x + 8.,
-            GALLERY.y + 50.,
+            GALLERY.x + top.x + 8.,
+            GALLERY.y + top.y + 50.,
             21.,
             rgb(palette().ink),
         );
         words(
             "Try another search or collection.",
-            GALLERY.x + 8.,
-            GALLERY.y + 78.,
+            GALLERY.x + top.x + 8.,
+            GALLERY.y + top.y + 78.,
             16.,
             rgb(palette().muted),
         );
@@ -596,14 +686,28 @@ pub(super) fn draw(c: &Catalog) {
         format!(
             "{}–{} of {} games",
             c.first_visible + 1,
-            (c.first_visible + capacity()).min(n),
+            (c.first_visible + l.capacity()).min(n),
             n
         )
     };
-    label(&range, GALLERY.x, 542., 14., 350., palette().muted);
+    label(
+        &range,
+        GALLERY.x + foot.x,
+        542. + foot.y,
+        14.,
+        350.,
+        palette().muted,
+    );
     button(PREV, "◀ Prev", false, false);
     button(NEXT, "Next ▶", false, false);
-    draw_line(50., 554., 949., 554., 1., rgb(palette().border));
+    draw_line(
+        50. + foot.x,
+        554. + foot.y,
+        949. - foot.x,
+        554. + foot.y,
+        1.,
+        rgb(palette().border),
+    );
     let msg = if let Some(s) = c.surprise {
         s.message()
     } else if c.armed {
@@ -613,7 +717,7 @@ pub(super) fn draw(c: &Catalog) {
     } else {
         "Tab: change area    Arrows: browse    Enter: play    Esc: close"
     };
-    label(msg, 50., 575., 15., 682., palette().ink);
+    label(msg, 50. + foot.x, 575. + foot.y, 15., 682., palette().ink);
     button(
         BACK,
         if c.opening { "Back" } else { "Keep playing" },
@@ -642,12 +746,35 @@ mod tests {
                 assert!(z.right() <= r.right() && z.bottom() <= r.bottom());
             }
         }
-        for i in 0..capacity() {
-            for j in i + 1..capacity() {
-                assert!(!row(i).overlaps(&row(j)));
+        let layout = PickerLayout::default();
+        for i in 0..layout.capacity() {
+            for j in i + 1..layout.capacity() {
+                assert!(!layout.row(i).overlaps(&layout.row(j)));
             }
         }
     }
+    #[test]
+    fn all_games_count_has_its_own_untruncated_rail_space() {
+        let c = Catalog::new(Variant::DrawOne);
+        let (label, count) = category(&c, 0);
+        assert_eq!(label, "All games");
+        assert_eq!(count, VARIANTS.len());
+        assert!(count >= 100);
+        for compact in [false, true] {
+            let l = PickerLayout {
+                compact,
+                extra: Vec2::ZERO,
+            };
+            let size = if compact { 18. } else { 15. };
+            let digit_width = count.to_string().len() as f32 * size * 0.65;
+            let rail = l.rail(0);
+            let (count_x, name_w) = count_positions(rail, digit_width);
+            assert!(name_w >= 60.);
+            assert!(count_x >= rail.x + 10. + name_w + 8.);
+            assert_eq!(count_x + digit_width, rail.right() - 10.);
+        }
+    }
+
     #[test]
     fn large_library_search_respects_filter_and_all_terms() {
         let names: Vec<_> = (0..1000)

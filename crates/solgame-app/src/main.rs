@@ -2069,15 +2069,36 @@ fn active_rules(
     rules
 }
 
+/// Keep the board-only hidden-header mask out of the independently projected library.
+fn routed_left_presses(
+    press: bool,
+    menu_consumed: bool,
+    toolbar: bool,
+    board_y: f32,
+) -> (bool, bool) {
+    let modal_press = press && !menu_consumed;
+    (
+        modal_press && (toolbar || board_y >= chrome::HEADER),
+        modal_press,
+    )
+}
+
 fn render_rules_dialog(
     variant: CatalogVariant,
     mode: ScoringMode,
     help_tab: Option<rules_help::Tab>,
     scroll: &rules_help::RulesScroll,
     mouse: Vec2,
+    bounds: Rect,
 ) {
     use rules_help::Tab;
-    crate::viewport::scrim(Color::new(0.03, 0.06, 0.04, 0.83));
+    draw_rectangle(
+        bounds.x,
+        bounds.y,
+        bounds.w,
+        bounds.h,
+        Color::new(0.03, 0.06, 0.04, 0.83),
+    );
     plate(Rect::new(70., 36., 860., 613.), 12., rgb(palette().surface));
     let (heading, title_x) = if help_tab.is_some() {
         ("Help", 184.)
@@ -4101,7 +4122,9 @@ async fn choose_opening_game(
             look.table.draw(viewport::visible());
         }
         if let Some(chooser) = &mut picker {
-            match chooser.input(mouse, click, history) {
+            let frame = catalog::Frame::new(vec2(screen_width(), screen_height()));
+            let cursor = Vec2::from(mouse_position());
+            match chooser.input(frame, cursor, click, history) {
                 CatalogAction::Replace(variant) => {
                     let id = autosave::id(variant, look.scoring);
                     if view_options::current().autosave {
@@ -4118,7 +4141,7 @@ async fn choose_opening_game(
                                     resume_failed = true;
                                 }
                             }
-                            chooser.draw(mouse);
+                            chooser.draw(frame, cursor);
                             chrome::message(
                                 "Could not resume the saved deal. Choose New deal to start fresh.",
                             );
@@ -4133,7 +4156,7 @@ async fn choose_opening_game(
                     return Some((None, Some(variant)));
                 }
                 CatalogAction::Close => picker = None,
-                CatalogAction::KeepOpen => chooser.draw(mouse),
+                CatalogAction::KeepOpen => chooser.draw(frame, cursor),
             }
         } else {
             shortcut_button(choose_button, "Select game (F10)", 21., mouse);
@@ -4684,9 +4707,12 @@ async fn main() {
             continue;
         }
         let win_choice = win_dialog::take_choice();
-        let left_pressed = left_pressed
-            && !menu.consumed
-            && (view_options::current().toolbar || mouse.y >= chrome::HEADER);
+        let (left_pressed, catalog_pressed) = routed_left_presses(
+            left_pressed,
+            menu.consumed,
+            view_options::current().toolbar,
+            mouse.y,
+        );
         // A won deal needs no second press: pre-arm the confirmation, then click once.
         let win_tool = match win_choice {
             Some(win_dialog::Choice::New) => {
@@ -5045,6 +5071,7 @@ async fn main() {
                     Some(help_tab),
                     &rules_scroll,
                     mouse,
+                    viewport::visible(),
                 ),
                 Some(Panel::Appearance) => {
                     if let Some(picker) = face_picker {
@@ -5172,7 +5199,9 @@ async fn main() {
             catalog::BUTTON,
         );
         if let Some(picker) = &mut catalog {
-            match picker.input(mouse, left_pressed, &history) {
+            let frame = catalog::Frame::new(vec2(screen_width(), screen_height()));
+            let cursor = vec2(mx, my);
+            match picker.input(frame, cursor, catalog_pressed, &history) {
                 CatalogAction::Close => {
                     catalog = None;
                     next_auto = get_time() + 0.22;
@@ -5208,7 +5237,7 @@ async fn main() {
                         Err(e) => {
                             eprintln!("Catalog switch failed: {e}");
                             picker.slot_error = true;
-                            picker.draw(mouse);
+                            picker.draw(frame, cursor);
                             present().await;
                             continue;
                         }
@@ -5264,8 +5293,8 @@ async fn main() {
             } else {
                 render(&table, keys, confirm, look, &victory, deal_motion);
             }
-            if let Some(picker) = &catalog {
-                picker.draw(mouse);
+            if let Some(picker) = &mut catalog {
+                picker.draw(frame, cursor);
             }
             present().await;
             continue;
@@ -5313,7 +5342,10 @@ async fn main() {
                 other => other,
             });
             picker.load_slots(table.next_scoring());
-            picker.draw(mouse);
+            picker.draw(
+                catalog::Frame::new(vec2(screen_width(), screen_height())),
+                vec2(mx, my),
+            );
             catalog = Some(picker);
             present().await;
             continue;

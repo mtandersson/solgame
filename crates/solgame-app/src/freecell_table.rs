@@ -442,7 +442,7 @@ mod tests {
     }
 
     fn assert_steps(table: &mut FreeTable, expected: &[(Pile, Pile)]) {
-        use solgame_core::engine::{Action, Game as _};
+        use solgame_core::engine::Action;
         let rules = table.game.rules().clone();
         let checkpoint = table.checkpoint().unwrap().actions;
         for (i, &(from, to)) in expected.iter().enumerate() {

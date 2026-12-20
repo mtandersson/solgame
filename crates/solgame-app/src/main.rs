@@ -7,6 +7,7 @@ use solgame_core::engine::{
 mod appearance;
 mod appearance_panel;
 mod art;
+mod auto_policy;
 mod autosave;
 mod board_render;
 mod card_flight;
@@ -2901,6 +2902,89 @@ fn start_seed() -> u64 {
         .unwrap_or_default()
         .as_secs()
 }
+/// The patience on the board, from whichever table is active.
+fn patience_of(
+    table: &Table,
+    free: Option<&FreeTable>,
+    golf: Option<&GolfTable>,
+    pyramid: Option<&PyramidTable>,
+    spider: Option<&SpiderTable>,
+) -> CatalogVariant {
+    if let Some(active) = &table.forty {
+        catalog_for_table(active)
+    } else if golf.is_some() {
+        CatalogVariant::Golf
+    } else if pyramid.is_some() {
+        CatalogVariant::Pyramid
+    } else if let Some(active) = spider {
+        CatalogVariant::from_spider(active.game.profile())
+    } else if let Some(active) = free {
+        CatalogVariant::from_freecell(active.game.profile())
+    } else {
+        CatalogVariant::from_klondike_game(&table.game)
+    }
+}
+
+/// Whether Auto is on for the table that is active.
+fn active_autoplay(
+    table: &Table,
+    free: Option<&FreeTable>,
+    golf: Option<&GolfTable>,
+    pyramid: Option<&PyramidTable>,
+    spider: Option<&SpiderTable>,
+) -> bool {
+    if let Some(active) = &table.forty {
+        active.autoplay_enabled()
+    } else if let Some(active) = golf {
+        active.autoplay_enabled()
+    } else if let Some(active) = pyramid {
+        active.autoplay_enabled()
+    } else if let Some(active) = spider {
+        active.autoplay_enabled()
+    } else if let Some(active) = free {
+        active.autoplay_enabled()
+    } else {
+        table.autoplay_enabled()
+    }
+}
+
+/// Give a fresh deal the Auto choice the player's policy asks for (#506).
+fn apply_auto_policy(
+    table: &mut Table,
+    free: &mut Option<FreeTable>,
+    spider: &mut Option<SpiderTable>,
+    pyramid: &mut Option<PyramidTable>,
+    golf: &mut Option<GolfTable>,
+    session_auto: &mut bool,
+) {
+    let patience = patience_of(
+        table,
+        free.as_ref(),
+        golf.as_ref(),
+        pyramid.as_ref(),
+        spider.as_ref(),
+    );
+    let current = active_autoplay(
+        table,
+        free.as_ref(),
+        golf.as_ref(),
+        pyramid.as_ref(),
+        spider.as_ref(),
+    );
+    if let Some(wanted) = auto_policy::change_for_new_deal(patience.favorite_key(), current) {
+        *session_auto = wanted;
+        inherit_active_autoplay(
+            table,
+            free.as_mut(),
+            golf.as_mut(),
+            pyramid.as_mut(),
+            spider.as_mut(),
+            wanted,
+            true,
+        );
+    }
+}
+
 /// Only the currently active table receives the armed session preference.
 fn inherit_active_autoplay(
     klondike: &mut Table,
@@ -4212,6 +4296,7 @@ async fn main() {
     art::load_fonts();
     view_options::load();
     motion_speed::load();
+    auto_policy::load();
     prevent_quit();
     let mut look = Appearance::load();
     let history = History::for_user();
@@ -4303,6 +4388,16 @@ async fn main() {
         session_auto,
         !quiet_resume,
     );
+    if !quiet_resume {
+        apply_auto_policy(
+            &mut table,
+            &mut free,
+            &mut spider,
+            &mut pyramid,
+            &mut golf,
+            &mut session_auto,
+        );
+    }
     let mut down: Option<(Spot, Vec2)> = None;
     let mut clicks = table_input::Clicks::default();
     let subscriber = macroquad::input::utils::register_input_subscriber();
@@ -4314,6 +4409,7 @@ async fn main() {
     let mut overview = card_overview::Overview::default();
     let mut daily_panel: Option<daily::Daily> = None;
     let mut daily_launch = None;
+    let mut last_auto = None;
     let mut last_loss = None;
     let mut last_played = None;
     let mut hints = Hints::default();
@@ -4384,19 +4480,28 @@ async fn main() {
                 }
             }
         }
-        let active_variant = if let Some(active) = &table.forty {
-            catalog_for_table(active)
-        } else if golf.is_some() {
-            CatalogVariant::Golf
-        } else if pyramid.is_some() {
-            CatalogVariant::Pyramid
-        } else if let Some(active) = &spider {
-            CatalogVariant::from_spider(active.game.profile())
-        } else if let Some(active) = &free {
-            CatalogVariant::from_freecell(active.game.profile())
-        } else {
-            CatalogVariant::from_klondike_game(&table.game)
-        };
+        let active_variant = patience_of(
+            &table,
+            free.as_ref(),
+            golf.as_ref(),
+            pyramid.as_ref(),
+            spider.as_ref(),
+        );
+        // Per-patience Auto memory (#506): note only a change the player made on
+        // the same patience, never what a table merely started with.
+        let auto_now = active_autoplay(
+            &table,
+            free.as_ref(),
+            golf.as_ref(),
+            pyramid.as_ref(),
+            spider.as_ref(),
+        );
+        if let Some((patience, before)) = last_auto {
+            if patience == active_variant && before != auto_now {
+                auto_policy::remember(active_variant.favorite_key(), auto_now);
+            }
+        }
+        last_auto = Some((active_variant, auto_now));
         recent_games::observe_launch(&mut last_played, active_variant);
         // A deal replaced after at least one move, unwon, is recorded as abandoned.
         let state = Some(active_attempt_state(
@@ -4431,6 +4536,20 @@ async fn main() {
                 audio.remember(id, rules.move_count(), stuck.is_some());
             } else {
                 audio.observe(id, rules.move_count(), stuck.is_some(), rules.is_won());
+            }
+        }
+        // A fresh deal under a non-default Auto policy (#506). Deals that were
+        // resumed with moves keep what they saved.
+        if let (Some((id, _)), Some((old, _))) = (state, open_attempt) {
+            if id != old && live_rules(&table, &free, &spider, &pyramid, &golf).move_count() == 0 {
+                apply_auto_policy(
+                    &mut table,
+                    &mut free,
+                    &mut spider,
+                    &mut pyramid,
+                    &mut golf,
+                    &mut session_auto,
+                );
             }
         }
         open_attempt = state;
@@ -4712,6 +4831,12 @@ async fn main() {
             Some(chrome::Tool::Exit) => break,
             Some(chrome::Tool::Speed) => {
                 chrome::message(motion_speed::cycle().label());
+                draw_board!();
+                present().await;
+                continue;
+            }
+            Some(chrome::Tool::AutoStart) => {
+                chrome::message(auto_policy::cycle().label());
                 draw_board!();
                 present().await;
                 continue;

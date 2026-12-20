@@ -1396,10 +1396,17 @@ impl Hints {
             for &rect in &rects {
                 drop_targets::mark(rect);
             }
+            let indices = match (hint, layout) {
+                (EngineAction::Move { .. }, Some(layout)) => {
+                    hint_cue::visible_indices(game, layout, waste)
+                }
+                _ => Vec::new(),
+            };
             hint_cue::draw(
                 matches!(hint, EngineAction::Move { .. }),
                 matches!(hint, EngineAction::Pair(..)),
                 &rects,
+                &indices,
             );
             chrome::message(if hint == EngineAction::Fill {
                 "Hint: Fill the grid (D)."

@@ -4232,7 +4232,8 @@ fn wildflower_compound_drag_and_enter_keep_the_shared_replay_exact() -> std::io:
 #[test]
 fn mixed_native_spider_drags_and_enter_replay_through_compact_checkpoints() -> std::io::Result<()> {
     use solgame_app::{
-        resume::{Action as SavedAction, Resumed, Store},
+        resume::{Action as SavedAction, Resumed, Saved, Store},
+        save_bridge,
         spider_game::SpiderProfile,
     };
     use solgame_core::spider::Action as Move;
@@ -4245,10 +4246,12 @@ fn mixed_native_spider_drags_and_enter_replay_through_compact_checkpoints() -> s
         (8, 0, 1),
     ];
     let small = [(2, 3, 1), (0, 1, 1), (5, 3, 1)];
-    let cases: [(_, _, &[_], _, _, _); 3] = [
+    let reveal = [(1, 3, 1), (1, 5, 1), (6, 1, 1), (6, 2, 1), (0, 6, 1)];
+    let cases: [(_, _, &[_], _, _, _); 4] = [
         (SpiderProfile::TwoSuit, 695, &prep, 4, 0, 8),
         (SpiderProfile::FourSuit, 695, &prep, 4, 0, 8),
         (SpiderProfile::Spiderette, 10, &small, 3, 1, 0),
+        (SpiderProfile::Spiderette, 1, &reveal, 5, 2, 0),
     ];
     let dir = std::env::temp_dir().join(format!("solgame-spider-compound-{}", std::process::id()));
     std::fs::create_dir_all(&dir)?;
@@ -4348,12 +4351,27 @@ fn mixed_native_spider_drags_and_enter_replay_through_compact_checkpoints() -> s
                 "{profile:?}"
             );
             assert_eq!(active.game.rules().move_count(), prefix.len() + 1);
+            if profile == SpiderProfile::Spiderette && seed == 1 {
+                assert!(!old_game.columns()[from][index - 1].face_up);
+                assert!(active.game.columns()[from][index - 1].face_up);
+            }
             let saved = active.checkpoint()?;
             assert_eq!(
                 saved.actions.last(),
                 Some(&SavedAction::SpiderCompound { from, index, to })
             );
             assert_eq!(&saved.actions[..prefix.len()], previous.actions.as_slice());
+            store.save(&saved)?;
+            let Some(Saved::Generic(generic)) = store.load_any()? else {
+                panic!("legacy Spider checkpoint converts to generic save");
+            };
+            assert!(matches!(
+                generic.actions.last(),
+                Some(solgame_core::engine::Action::CompoundMove { count: 2, .. })
+            ));
+            assert_eq!(generic.replay().unwrap(), *active.game.rules());
+            assert_eq!(save_bridge::save_to_checkpoint(&generic)?, saved);
+            // The writer must also accept a compound checkpoint already in its slot.
             store.save(&saved)?;
             let (restored, Resumed::Spider(game)) = store.load()?.unwrap() else {
                 panic!("Spider restore");

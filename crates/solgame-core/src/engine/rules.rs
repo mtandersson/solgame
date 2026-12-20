@@ -273,7 +273,9 @@ impl RuleGame {
                 .filter(|r| r.from == role)
                 .any(|rule| {
                     let size_ok = match rule.max_run {
-                        MaxRun::One | MaxRun::OneWithEmptyBuffers => count == 1,
+                        MaxRun::One | MaxRun::OneWithEmptyBuffers | MaxRun::OneWithZoneBuffers => {
+                            count == 1
+                        }
                         MaxRun::WholePile => count == pile.len(),
                         MaxRun::FreeCellsOnly => count <= self.empty_cell_count() + 1,
                         MaxRun::Unlimited
@@ -290,7 +292,7 @@ impl RuleGame {
     fn buffered_chunks(&self, from: ZoneId, count: usize) -> Option<Vec<u8>> {
         let rule = self.rule_for(ZoneRole::Tableau, ZoneRole::Tableau)?;
         let singles = match rule.max_run {
-            MaxRun::OneWithEmptyBuffers
+            MaxRun::OneWithEmptyBuffers | MaxRun::OneWithZoneBuffers
                 if matches!(
                     rule.onto.rank,
                     RankStep::Descending
@@ -304,14 +306,18 @@ impl RuleGame {
                 true
             }
             MaxRun::UnlimitedWithEmptyBuffers
-                if rule.run.rank == RankStep::Descending && rule.run.suit == SuitRule::Same =>
+                if matches!(
+                    rule.run.rank,
+                    RankStep::Descending | RankStep::DescendingWrap
+                ) && rule.run.rank == rule.onto.rank
+                    && rule.run.suit == SuitRule::Same =>
             {
                 false
             }
             _ => return None,
         };
         if self.role(from) != Some(ZoneRole::Tableau)
-            || rule.empty != EmptyAccepts::Any
+            || (rule.max_run != MaxRun::OneWithZoneBuffers && rule.empty != EmptyAccepts::Any)
             || !(2..=13).contains(&count)
             || self.spec.zones[from.index()]
                 .blocked_by
@@ -320,15 +326,24 @@ impl RuleGame {
         {
             return None;
         }
+        // A temporary gap must survive every ordinary step of the proof.
+        // Inspect only the refill supply's occupancy, never its hidden cards.
+        if self.spec.refill.is_some_and(|refill| {
+            refill.to == ZoneRole::Tableau
+                && self
+                    .spec
+                    .zones_of(refill.from)
+                    .into_iter()
+                    .any(|zone| !self.zone(zone).is_empty())
+        }) {
+            return None;
+        }
         let pile = self.zone(from);
         let start = pile.len().checked_sub(count)?;
         let run = pile.get(start..)?;
-        // Single-card buffers can turn the original source's next card only
-        // after sending the selected bottom card away. Its rank is immaterial.
-        let hides_below = start > 0 && !pile[start - 1].face_up;
-        if (!singles && self.spec.flip_exposed && hides_below)
-            || !run.iter().all(|card| card.face_up)
-        {
+        // Only the selected, exposed cards define the packets. The primitive
+        // proof below checks any flip beneath the selected cards.
+        if !run.iter().all(|card| card.face_up) {
             return None;
         }
         if singles {
@@ -342,9 +357,9 @@ impl RuleGame {
         }
         let mut chunks = vec![1];
         for pair in run.windows(2) {
-            if pair[0].card.rank.value() != pair[1].card.rank.value() + 1 {
-                return None;
-            }
+            // A packet follows its ordinary run link; restoring a distinct
+            // packet follows the ordinary landing link. Both preserve rank
+            // direction, including the wrap in an explicitly opted-in game.
             if rule.run.holds(pair[1].card, pair[0].card) {
                 *chunks.last_mut().expect("one chunk") += 1;
             } else if rule.onto.holds(pair[1].card, pair[0].card) {
@@ -357,18 +372,47 @@ impl RuleGame {
         (chunks.len() > 1).then_some(chunks)
     }
 
-    fn empty_buffer_columns(&self, to: Option<ZoneId>) -> impl Iterator<Item = ZoneId> + '_ {
-        self.spec
+    /// Choose a distinct initially empty column for each parked packet. For
+    /// restricted profiles only an explicit per-zone override can opt it in.
+    fn empty_buffer_plan(&self, to: Option<ZoneId>, chunks: &[u8]) -> Option<Vec<(ZoneId, u8)>> {
+        let rule = self.rule_for(ZoneRole::Tableau, ZoneRole::Tableau)?;
+        let mut available: Vec<_> = self
+            .spec
             .zones_of(ZoneRole::Tableau)
             .into_iter()
-            .filter(move |&zone| Some(zone) != to && self.zone(zone).is_empty())
+            .filter(|&zone| {
+                let spec = &self.spec.zones[zone.index()];
+                let accepts = match rule.max_run {
+                    MaxRun::OneWithZoneBuffers => spec.empty_override,
+                    _ => Some(spec.empty_override.unwrap_or(rule.empty)),
+                };
+                Some(zone) != to
+                    && self.zone(zone).is_empty()
+                    && accepts == Some(EmptyAccepts::Any)
+                    && spec.fixed_suit.is_none()
+                    && spec
+                        .blocked_by
+                        .iter()
+                        .all(|&blocker| self.zone(blocker).is_empty())
+            })
+            .collect();
+        let mut parked = Vec::with_capacity(chunks.len());
+        for &count in chunks.iter().rev() {
+            let at = available.iter().position(|&zone| {
+                self.spec.zones[zone.index()]
+                    .capacity
+                    .is_none_or(|capacity| count <= capacity)
+            })?;
+            parked.push((available.remove(at), count));
+        }
+        Some(parked)
     }
 
-    /// May pick up this mixed sequence for an explicit drag or keyboard transfer.
+    /// May pick up this linked sequence for an explicit drag or keyboard transfer.
     /// The destination is still checked using the ordinary engine and proof.
     pub fn can_lift_compound(&self, from: ZoneId, count: usize) -> bool {
         self.buffered_chunks(from, count)
-            .is_some_and(|chunks| self.empty_buffer_columns(None).count() >= chunks.len() - 1)
+            .is_some_and(|chunks| self.empty_buffer_plan(None, &chunks[1..]).is_some())
     }
 
     fn proof_position(&self) -> Self {
@@ -403,13 +447,9 @@ impl RuleGame {
             .buffered_chunks(from, usize::from(count))
             .ok_or(IllegalMove::BrokenRun)?;
         let (bottom, rest) = chunks.split_first().expect("at least two chunks");
-        let parking: Vec<_> = self
-            .empty_buffer_columns(Some(to))
-            .take(rest.len())
-            .collect();
-        if parking.len() != rest.len() {
-            return Err(IllegalMove::RunTooLong);
-        }
+        let parked = self
+            .empty_buffer_plan(Some(to), rest)
+            .ok_or(IllegalMove::RunTooLong)?;
 
         // Stable, bounded choreography: park one top chunk per initial empty
         // column, place the bottom chunk, then restore in reverse parking order.
@@ -420,10 +460,6 @@ impl RuleGame {
             .checked_sub(1)
             .filter(|&index| self.spec.flip_exposed && !self.zone(from)[index].face_up);
         let mut proof = self.proof_position();
-        let parked: Vec<_> = parking
-            .into_iter()
-            .zip(rest.iter().rev().copied())
-            .collect();
         let steps = parked
             .iter()
             .map(|&(buffer, count)| (from, count, buffer))
@@ -784,7 +820,7 @@ impl RuleGame {
             }
         }
         let cap = match rule.max_run {
-            MaxRun::One | MaxRun::OneWithEmptyBuffers => 1,
+            MaxRun::One | MaxRun::OneWithEmptyBuffers | MaxRun::OneWithZoneBuffers => 1,
             MaxRun::Unlimited | MaxRun::UnlimitedWithEmptyBuffers => usize::MAX,
             MaxRun::FreeCells => self.free_cell_capacity(to),
             MaxRun::FreeCellsOnly => self.empty_cell_count() + 1,
@@ -1733,6 +1769,129 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
 #[cfg(test)]
 mod tests {
 
+    fn grounds_position(
+        source: &[Card],
+        destination: &[Card],
+    ) -> (RuleGame, ZoneId, ZoneId, ZoneId) {
+        let mut game = RuleGame::new(super::super::spider::grounds_for_a_divorce(), 0).unwrap();
+        let columns = game.spec.zones_of(ZoneRole::Tableau);
+        let (from, spare, to) = (columns[0], columns[1], columns[2]);
+        let mut deck: Vec<_> = game
+            .state
+            .zones
+            .iter_mut()
+            .flat_map(|pile| pile.drain(..))
+            .collect();
+        for (zone, cards) in [(from, source), (to, destination)] {
+            for card in cards {
+                let idx = deck.iter().position(|state| state.card == *card).unwrap();
+                game.state.zones[zone.index()].push(CardState {
+                    face_up: true,
+                    ..deck.swap_remove(idx)
+                });
+            }
+        }
+        let stock = game.spec.first_of(ZoneRole::Stock).unwrap();
+        for card in &mut deck {
+            card.face_up = false;
+        }
+        game.state.zones[stock.index()] = deck;
+        (game, from, spare, to)
+    }
+
+    #[test]
+    fn grounds_keeps_a_suited_ace_king_inside_its_ordinary_packet() {
+        let card = |rank, suit| Card { rank, suit };
+        let ace = card(Rank::Ace, Suit::Spades);
+        let king = card(Rank::King, Suit::Spades);
+        let (mut game, from, spare, to) = grounds_position(
+            &[card(Rank::Two, Suit::Hearts), ace, king],
+            &[card(Rank::Three, Suit::Diamonds)],
+        );
+        assert_eq!(game.buffered_chunks(from, 3), Some(vec![1, 2]));
+        assert!(game.can_apply(Action::Move {
+            from,
+            to: spare,
+            count: 2
+        }));
+        assert!(!game.can_apply(Action::CompoundMove {
+            from,
+            to: spare,
+            count: 2
+        }));
+        let mut proof = game.clone();
+        for action in [
+            Action::Move {
+                from,
+                to: spare,
+                count: 2,
+            },
+            Action::Move { from, to, count: 1 },
+            Action::Move {
+                from: spare,
+                to,
+                count: 2,
+            },
+        ] {
+            proof.apply(action).unwrap();
+        }
+        game.apply(Action::CompoundMove { from, to, count: 3 })
+            .unwrap();
+        assert_eq!(game.state, proof.state);
+
+        // Ace cannot be restored onto a King in the descending direction.
+        let (reverse, from, _, to) = grounds_position(
+            &[king, card(Rank::Ace, Suit::Hearts)],
+            &[card(Rank::Ace, Suit::Diamonds)],
+        );
+        assert!(!reverse.can_lift_compound(from, 2));
+        assert!(!reverse.can_apply(Action::CompoundMove { from, to, count: 2 }));
+    }
+
+    #[test]
+    fn grounds_refuses_premature_collection_before_restoring_a_mixed_packet() {
+        let card = |rank, suit| Card { rank, suit };
+        let twelve: Vec<_> = Rank::ALL[1..]
+            .iter()
+            .rev()
+            .map(|&rank| card(rank, Suit::Spades))
+            .collect();
+        let (mut game, from, spare, to) = grounds_position(
+            &[
+                card(Rank::Ace, Suit::Spades),
+                card(Rank::King, Suit::Hearts),
+            ],
+            &twelve,
+        );
+        let before = game.clone();
+        let mut primitives = game.clone();
+        primitives
+            .apply(Action::Move {
+                from,
+                to: spare,
+                count: 1,
+            })
+            .unwrap();
+        let early = primitives
+            .apply(Action::Move { from, to, count: 1 })
+            .unwrap();
+        assert!(early
+            .iter()
+            .any(|event| matches!(event, Event::RunCompleted { .. })));
+        primitives
+            .apply(Action::Move {
+                from: spare,
+                to,
+                count: 1,
+            })
+            .unwrap();
+        assert!(game.can_lift_compound(from, 2));
+        assert!(game
+            .apply(Action::CompoundMove { from, to, count: 2 })
+            .is_err());
+        assert_eq!(game, before);
+    }
+
     #[test]
     fn whitehead_declines_to_lift_an_opposite_colour_boundary() {
         let mut game = RuleGame::new(super::super::klondike::whitehead(), 38).unwrap();
@@ -1800,6 +1959,153 @@ mod tests {
         assert!(!simon.can_lift_compound(ZoneId(0), 2));
         assert!(simon.apply(shortcut).is_err());
         assert_eq!(simon, before);
+    }
+
+    #[test]
+    fn refill_profiles_buffer_only_with_empty_supply_on_seeded_deals() {
+        use super::super::{registry, save::SaveGame};
+
+        let single = |from, to| Action::Move { from, to, count: 1 };
+
+        // Deal and build a suited pair before any stock draws or temporary moves.
+        // On stock-refill games it is important not to open a gap in this setup.
+        for (id, refill, other, seed, [origin, source, target, parking]) in [
+            (
+                "archipelago",
+                ZoneRole::Waste,
+                ZoneRole::Stock,
+                0,
+                [9, 4, 0, 2],
+            ),
+            (
+                "evening-star",
+                ZoneRole::Stock,
+                ZoneRole::Waste,
+                2,
+                [3, 5, 0, 6],
+            ),
+        ] {
+            let mut game = registry::lookup_str(id).unwrap().start(seed).unwrap();
+            let columns = game.spec.zones_of(ZoneRole::Tableau);
+            let cells = game.spec.zones_of(ZoneRole::Cell);
+            let (from, to, spare) = (columns[source], columns[target], columns[parking]);
+            let build = single(columns[origin], from);
+            game.apply(build).unwrap();
+            let mut actions = vec![build];
+            let supply = game.spec.first_of(refill).unwrap();
+            let unrelated = game.spec.first_of(other).unwrap();
+            while !game.zone(supply).is_empty() {
+                game.apply(Action::Draw).unwrap();
+                actions.push(Action::Draw);
+            }
+            for action in [single(to, cells[0]), single(spare, cells[1])] {
+                game.apply(action).unwrap();
+                actions.push(action);
+            }
+            assert!(game.zone(supply).is_empty());
+            assert!(!game.zone(unrelated).is_empty());
+            let action = Action::CompoundMove { from, count: 2, to };
+            assert!(!game.legal_actions().contains(&action));
+            assert!(!game.can_apply(Action::Move { from, count: 2, to }));
+            let original = game.state.clone();
+            let mut proof = game.clone();
+            for step in [single(from, spare), single(from, to), single(spare, to)] {
+                proof.apply(step).unwrap();
+            }
+            game.apply(action).unwrap();
+            assert_eq!(game.state, proof.state);
+            actions.push(action);
+            let mut save = SaveGame::new(game.deal_id());
+            save.actions = actions;
+            let restored = SaveGame::decode(&save.encode().unwrap())
+                .unwrap()
+                .replay()
+                .unwrap();
+            assert_eq!(restored.state, game.state);
+            assert!(game.undo());
+            assert_eq!(game.state, original);
+
+            game.apply(single(cells[0], to)).unwrap();
+            let no_spare = Action::CompoundMove {
+                from,
+                count: 2,
+                to: spare,
+            };
+            assert!(game.can_lift_compound(from, 2));
+            let before_failed_move = game.clone();
+            assert_eq!(game.apply(no_spare), Err(IllegalMove::RunTooLong));
+            assert_eq!(game, before_failed_move);
+            if refill == ZoneRole::Waste {
+                game.apply(Action::Draw).unwrap();
+                // One of the two drawn cards fills the spare; waste is active again.
+                assert!(!game.zone(supply).is_empty());
+                assert!(game.buffered_chunks(from, 2).is_none());
+            } else {
+                let mut early = registry::lookup_str(id).unwrap().start(seed).unwrap();
+                early.apply(build).unwrap();
+                assert!(!early.zone(supply).is_empty());
+                assert!(early.buffered_chunks(from, 2).is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn buffered_spider_reveal_ignores_the_hidden_card_identity() {
+        let mut game = RuleGame::new(
+            super::super::spider::spiderette(super::super::spider::SpideretteSuits::Four),
+            1,
+        )
+        .unwrap();
+        let columns = game.spec.zones_of(ZoneRole::Tableau);
+        for (from, to) in [(1, 3), (1, 5), (6, 1), (6, 2), (0, 6)] {
+            game.apply(Action::Move {
+                from: columns[from],
+                to: columns[to],
+                count: 1,
+            })
+            .unwrap();
+        }
+        let from = columns[5];
+        let to = columns[2];
+        let spare = columns[0];
+        let reveal = game.zone(from).len() - 3;
+        let other_hidden = game.zone(to)[0];
+        let original_hidden = game.zone(from)[reveal];
+        assert!(!other_hidden.face_up && !original_hidden.face_up);
+        assert_ne!(other_hidden.card, original_hidden.card);
+        let mut changed = game.clone();
+        changed.state.zones[from.index()][reveal] = other_hidden;
+        changed.state.zones[to.index()][0] = original_hidden;
+        for mut before in [game, changed] {
+            assert!(before.can_lift_compound(from, 2));
+            assert!(!before.can_apply(Action::CompoundMove {
+                from,
+                to: spare,
+                count: 2,
+            }));
+            let mut proof = before.clone();
+            for (from, to) in [(from, spare), (from, to), (spare, to)] {
+                proof.apply(Action::Move { from, to, count: 1 }).unwrap();
+            }
+            let hidden = before.zone(from)[reveal];
+            let events = before
+                .apply(Action::CompoundMove { from, to, count: 2 })
+                .unwrap();
+            assert_eq!(
+                events.as_slice(),
+                &[
+                    Event::CardsMoved { from, to, count: 2 },
+                    Event::CardFlipped {
+                        zone: from,
+                        index: reveal as u16,
+                        face_up: true,
+                    },
+                ]
+            );
+            assert_eq!(before.view(), proof.view());
+            assert_eq!(before.zone(from)[reveal].card, hidden.card);
+            assert!(before.zone(from)[reveal].face_up);
+        }
     }
 
     #[test]
@@ -2084,7 +2390,7 @@ mod tests {
     }
 
     #[test]
-    fn relaxed_spider_does_not_transfer_mixed_runs_through_a_spare_column() {
+    fn relaxed_spider_requires_verified_buffering_for_mixed_runs() {
         use crate::engine::spider::relaxed_spider;
         use Rank::{Eight, Nine, Queen, Seven, Six};
         use Suit::{Clubs, Diamonds, Hearts, Spades};
@@ -2115,9 +2421,30 @@ mod tests {
             to: cols[2],
         };
         assert!(classic.can_apply(compound), "the control may use the spare");
+        let from = cols[0];
+        let to = cols[2];
+        let spare = cols[3];
         let before = relaxed.clone();
-        assert!(relaxed.apply(compound).is_err());
-        assert_eq!(relaxed, before);
+        assert!(!relaxed.can_apply(Action::Move { from, to, count: 2 }));
+        assert!(!relaxed.legal_actions().contains(&compound));
+        assert!(relaxed.can_apply(compound));
+        assert!(!relaxed.can_apply(Action::CompoundMove {
+            from,
+            count: 2,
+            to: spare,
+        }));
+
+        let mut primitive = before.clone();
+        for (from, to) in [(from, spare), (from, to), (spare, to)] {
+            primitive
+                .apply(Action::Move { from, to, count: 1 })
+                .unwrap();
+        }
+        relaxed.apply(compound).unwrap();
+        assert_eq!(relaxed.view(), primitive.view());
+        assert_eq!(relaxed.move_count(), 1);
+        assert!(relaxed.undo());
+        assert_eq!(relaxed.view(), before.view());
     }
 
     #[test]

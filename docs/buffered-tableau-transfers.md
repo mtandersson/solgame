@@ -1,19 +1,30 @@
 # Buffered tableau transfers
 
-A buffered transfer is a convenience for dragging a visible stack or moving it with the keyboard. It never makes a new ordinary move legal. For games that normally move one card at a time, the engine must prove that every card can be moved through currently empty columns by the ordinary rules. A stack must fit the game's own rank, colour and suit links, and the destination cannot be used as temporary space. Each parked card needs a separate empty column.
+A buffered transfer is a drag or keyboard shortcut for moves that are already possible by ordinary play. The engine splits a visible stack into legal units, parks each upper unit in a different currently empty tableau pile, moves the bottom unit, then puts the parked units back in order. The destination never supplies parking. Each step uses the game's own rank, colour, suit, vacancy and capacity rules.
 
-The single-card proof covers Emperor, Forty Thieves, Forty and Eight, Deuces, Limited, Maria, Diplomat, Switchback, High Meadow, Pocket Parade, Silver Spire, North Wind, River Junction, Dawn Chorus, Autumn Loop, Streets and Alleys, Fortress, Flower Garden, Beleaguered Castle, Citadel, Chessboard, Castles in Spain, and Stronghold. Each profile is enabled explicitly. Ordinary moves stay single-card and the engine does not add shortcut moves to its hint or Auto candidates. An existing source reveal is preserved. Automatic changes must still agree with the ordinary steps. The shortcut consumes one Undo entry.
+The proof uses visible cards and pile occupancy, not the identity of a covered card. It allows the expected source reveal and rejects unexpected intermediate effects. Any automatic effects in the final position, including Spider collection, must agree with the ordinary steps. The shortcut is one move for Undo/Redo and is saved and replayed as `CompoundMove`; existing ordinary moves, saves, Hint and Auto choices are unchanged.
 
-Simple Simon, Wildflower and the applicable Spider-family profiles use the suited-packet proof. Whitehead also uses it for mixed-suit stacks within one colour: each suited packet travels separately, and every split must also match Whitehead’s same-colour landing rule. Whitehead permits the shortcut only when explicitly choosing a source and destination; its quick moves, hints and Auto remain ordinary.
+## Enabled profiles
 
-Chessboard uses its own bidirectional, suited adjacency, including Ace–King. Citadel’s foundation promotions are opening-deal only. Castles in Spain still reveals exactly the originally covered card as the last selected source card leaves. Stronghold’s single holding cell remains a one-card space and is not compound parking. None of these shortcuts uses or changes a foundation.
+| Ordinary unit | Games and conditions |
+| --- | --- |
+| Single card | Emperor, Forty Thieves, Forty and Eight, Deuces, Limited, Maria, Diplomat, Switchback, High Meadow, Pocket Parade, Silver Spire, North Wind, River Junction, Dawn Chorus, Autumn Loop, Streets and Alleys, Fortress, Flower Garden, Beleaguered Castle, Citadel, Chessboard, Castles in Spain, Stronghold. |
+| Single card, conditional | Archipelago while its waste is empty; Evening Star while its stock is empty. A draw can bring back the refill rule and disable this shortcut. Checking the refill source reads occupancy only. |
+| Single card, per-pile permission | Bear River: only the three fans originally dealt two cards can be used when empty. The long fans stay closed and no fan can exceed three cards. |
+| Suited descending packet | Simple Simon, Wildflower, Spider (two and four suits), Spiderette (four suits), Relaxed Spider, Will o’ the Wisp. Whitehead also uses this proof, but the whole moved stack must stay within one colour. |
+| Suited descending packet with wrap | Grounds for a Divorce: both suited packets and legal mixed packet boundaries may wrap from Ace to King. Its stock still deals to occupied columns under the ordinary rule. |
 
-FreeCell-family games retain their existing free-cell capacity and rules.
+Chessboard and Bear River use suited adjacency in either direction, including Ace–King. Citadel's foundation promotions are opening-deal only. Castles in Spain still reveals its originally covered source card at the ordinary step; Stronghold's cell holds one card and is not compound parking.
 
-Closed gaps and King-only gaps are not freely reusable buffers. Games that already let a legal run move directly do not need this single-card shortcut. Variants with mandatory gap refills remain separate review work. A separate profile is not enabled by name or by similarity to a related game.
+## What stays separate
 
-## Deferred cases
+- If the variant already moves a legal run directly, keep its direct move. For example, Black Widow and Tarantula have different native group rules; Scorpion also has direct mixed movement and limited empty columns. One-suit Spider has no mixed-suit sequence to add.
+- FreeCell-family games retain their existing free-cell capacity and move rules. A native cell is not extra space for these tableau-only proofs.
+- Closed gaps (Bristol, Baker’s Dozen, Shamrocks, Trefoil and Cruel) do not supply a buffer. Rank-limited gaps (for example Fan and Echo Chamber) are not general buffers. Do not waive a restriction just to make a shortcut available.
+- Other refill profiles are not automatically opted in. Canfield, Spring Well, Hidden Brook and Twin Falls already have ordinary run moves; games without suitable linked tableau moves, such as Thirteens and Trusty Twelve, do not use this proof.
 
-- Closed gaps (for example Bristol, Baker’s Dozen, Shamrocks, Trefoil and Cruel) provide no spare columns. Rank-limited gaps (for example Fan, Scorpion, Echo Chamber, Royal Fountain and Sun Vault) are not general buffers. Games such as Scorpion already offer direct run movement under different rules. Do not remove any gap restriction to enable this shortcut.
-- Archipelago and Evening Star both have compatible single-card links and unrestricted tableau gaps, but refill from the waste and stock, respectively. A future slice may audit transfers after the actual refill source is exhausted, including the reachable post-refill state and exact refill/flip events. Do not enable either automatically.
-- Canfield, Spring Well, Hidden Brook and Twin Falls already allow their legal runs to move directly and have refill rules. Thirteens, Simple Pairs, Trusty Twelve, and Sir Tommy refill but do not have the ordinary tableau-to-tableau linked moves required by this proof.
+## Adding a variant
+
+1. Confirm the ordinary unit, landing link and reusable gaps in its typed rule profile. Add an explicit opt-in rather than keying off a game name or family.
+2. Keep vacancy, capacity, refill, reveal and collection effects intact. Reject a transfer if its ordinary steps cannot reach the same final state without consulting hidden identities.
+3. Add a reachable seeded example through the shared input path and check refusal cases (no spare, destination excluded, bad link or effects), one Undo, and exact checkpoint replay. Keep the existing Hint and Auto choices.

@@ -773,6 +773,7 @@ static DEFINITIONS: &[Definition] = &[
                 moves: &[
                     "Build up in suit.",
                     "Move single cards. Any card can lead into a space.",
+                    "With no cards in the stock, an ordered suited group may move through enough spare spaces.",
                     "Stock fills gaps first. Park a column or waste card in a cell.",
                     "Build foundations by suit from King down to Ace.",
                 ],
@@ -948,6 +949,7 @@ static DEFINITIONS: &[Definition] = &[
                 moves: &[
                     "Build up or down in suit.",
                     "Move single cards. Any card can lead into a space.",
+                    "With no cards in the waste, an ordered suited group may move through enough spare spaces.",
                     "Waste fills gaps first. Park a column or waste card in a cell.",
                     "Build foundations by suit from Ace up to King.",
                 ],
@@ -3170,6 +3172,7 @@ static DEFINITIONS: &[Definition] = &[
                 moves: &[
                     "Place a card one rank lower on any suit; Kings can only go into empty columns.",
                     "Move a single card or an exposed descending group of one suit.",
+                    "You can move a mixed descending sequence when enough spare empty columns are available.",
                     "Any movable card or group may go into a gap. Turn up hidden cards left uncovered.",
                     "A complete King-to-Ace run in one suit clears automatically.",
                 ],
@@ -3198,6 +3201,7 @@ static DEFINITIONS: &[Definition] = &[
                 moves: &[
                     "Place a card one rank lower on any suit; Kings can only go into empty columns.",
                     "Move a single card or an exposed descending group of one suit.",
+                    "You can move a mixed descending sequence when enough spare empty columns are available.",
                     "Any movable card or group may go into a gap. Turn up hidden cards left uncovered.",
                     "A complete King-to-Ace run in one suit clears automatically.",
                 ],
@@ -3221,7 +3225,8 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "Keep a gap available for sorting; dealing does not fill it when another column holds a card.",
                 objective: "Clear eight complete suited 13-card runs; any starting rank is allowed.",
                 moves: &[
-                    "Build down regardless of suit, including King on Ace. Move an exposed descending group in one suit; it may wrap.",
+                    "Build down regardless of suit, including King on Ace. Ordinary group moves take exposed cards in one suit.",
+                    "Move a mixed-suit descending sequence, including King on Ace, when spare columns let you move its suited packets separately.",
                     "Use a movable card or suited group to fill a gap.",
                     "A continuous 13-card run in one suit clears automatically, even if it wraps.",
                 ],
@@ -3472,8 +3477,9 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "The three short starting fans are your only reusable gaps. Save one for a blocked suit.",
                 objective: "Move all 52 cards home by building up in each suit for one full rank cycle.",
                 moves: &[
-                    "A fan holds at most three cards. Move one top card at a time up or down by one in its suit; King and Ace are neighbours.",
+                    "A fan holds at most three cards. An ordinary move takes one top card up or down by one in its suit; King and Ace are neighbours.",
                     "Any single card can fill an empty fan that began with two cards. The other empty fans stay closed.",
+                    "Drag a linked stack if each top card can park in its own empty short fan and the destination has room.",
                     "Each empty home starts at the same rank as the dealt home card. The suited sequence wraps from King to Ace.",
                 ],
             },

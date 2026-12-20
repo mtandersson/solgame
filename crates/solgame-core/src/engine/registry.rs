@@ -90,8 +90,94 @@ pub enum Navigation {
     ExposedCards,
 }
 
+/// Reusable logical desktop layouts. The app supplies coordinates and sizes.
+/// Column boards hit the tableau first. Overlapping grids hit cards in
+/// reverse paint order before testing any visible empty slots.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BoardProfile {
+    #[default]
+    Automatic,
+    Columns(Strip),
+    Grid(Grid),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Strip {
+    FourDiscard,
+    TenDiscard,
+    Cells,
+    ThirteenHomes,
+    TwelveStock,
+    TwelveDiscard,
+    SevenDiscard,
+    SingleTarget,
+    SevenWaste,
+    SevenNumbered,
+    EightMultiWaste,
+    TenNumbered,
+    TenSuited,
+    EightCompact,
+    TenReserve,
+    NineNumbered,
+    NineCompact,
+    SevenSuited,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Grid {
+    CentralTarget,
+    Fans(u8),
+    ReserveRows,
+    PyramidWithSides,
+    ReserveStrip,
+    FourByThirteen,
+    ReserveAndHomes,
+    ThreeByThree,
+    FiveByFive,
+    FiveAcross,
+    ReserveColumns,
+    PackedRows,
+    Dial,
+    Peaks,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Activation {
+    #[default]
+    Automatic,
+    SelectThenPlace,
+    Pair,
+    Forced,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FocusPolicy {
+    #[default]
+    Automatic,
+    ColumnsAndStock,
+    PairParticipants,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct DesktopProfile {
+    pub board: BoardProfile,
+    pub activation: Activation,
+    pub focus: FocusPolicy,
+    pub fan_all: bool,
+}
+
+impl DesktopProfile {
+    pub const DEFAULT: Self = Self {
+        board: BoardProfile::Automatic,
+        activation: Activation::Automatic,
+        focus: FocusPolicy::Automatic,
+        fan_all: false,
+    };
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Metadata {
+    pub desktop: DesktopProfile,
     pub name: &'static str,
     pub family: Family,
     pub rules: RuleText,
@@ -136,6 +222,7 @@ impl Entry {
     }
 }
 
+#[derive(Clone, Copy)]
 struct Definition {
     id: &'static str,
     factory: fn() -> Arc<GameSpec>,
@@ -146,11 +233,12 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 100] = [
+static DEFINITIONS: [Definition; 100] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Klondike · Draw 1",
             family: Family::Klondike,
             rules: RuleText {
@@ -175,6 +263,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: KLONDIKE_DRAW3,
         factory: || klondike(3),
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Klondike · Draw 3",
             family: Family::Klondike,
             rules: RuleText {
@@ -199,6 +288,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: FREECELL,
         factory: freecell,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "FreeCell",
             family: Family::FreeCell,
             rules: RuleText {
@@ -223,6 +313,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: SPIDER_1SUIT,
         factory: || spider(false),
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Spider · One Suit",
             family: Family::Spider,
             rules: RuleText {
@@ -246,6 +337,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: PYRAMID,
         factory: pyramid,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Pyramid",
             family: Family::Pyramid,
             rules: RuleText {
@@ -269,6 +361,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: GOLF_NON_WRAPPING,
         factory: golf,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Golf",
             family: Family::Golf,
             rules: RuleText {
@@ -292,6 +385,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: TRIPEAKS_NON_WRAPPING,
         factory: tripeaks,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::Peaks),
+                ..DesktopProfile::DEFAULT
+            },
             name: "TriPeaks",
             family: Family::Golf,
             rules: RuleText {
@@ -315,6 +412,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: SPIDER_2SUIT,
         factory: || spider(true),
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Spider · Two Suits",
             family: Family::Spider,
             rules: RuleText {
@@ -338,6 +436,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: SPIDER_4SUIT,
         factory: || spider_with_profile(SpiderProfile::FourSuit),
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Spider · Four Suits",
             family: Family::Spider,
             rules: RuleText {
@@ -361,6 +460,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: THOUGHTFUL,
         factory: || thoughtful(DrawProfile::Three, Redeals::Unlimited),
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Thoughtful",
             family: Family::Klondike,
             rules: RuleText {
@@ -385,6 +485,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: WHITEHEAD,
         factory: whitehead,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Whitehead",
             family: Family::Klondike,
             rules: RuleText {
@@ -408,6 +509,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: EASTHAVEN,
         factory: easthaven,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Easthaven",
             family: Family::Klondike,
             rules: RuleText {
@@ -432,6 +534,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: YUKON,
         factory: yukon,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Yukon",
             family: Family::Klondike,
             rules: RuleText {
@@ -456,6 +559,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: RUSSIAN,
         factory: russian,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Russian Solitaire",
             family: Family::Klondike,
             rules: RuleText {
@@ -480,6 +584,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: BAKERS,
         factory: bakers,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Baker’s Game",
             family: Family::FreeCell,
             rules: RuleText {
@@ -503,6 +608,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: EIGHT_OFF,
         factory: eight_off,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Eight Off",
             family: Family::FreeCell,
             rules: RuleText {
@@ -526,6 +632,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: SEAHAVEN,
         factory: seahaven,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Seahaven Towers",
             family: Family::FreeCell,
             rules: RuleText {
@@ -549,6 +656,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: SPIDERETTE,
         factory: || spider_with_profile(SpiderProfile::Spiderette),
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Spiderette",
             family: Family::Spider,
             rules: RuleText {
@@ -572,6 +680,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: FORTY_THIEVES,
         factory: forty_thieves,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Forty Thieves",
             family: Family::FreeCell,
             rules: RuleText {
@@ -596,6 +705,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: COPPER_GATE,
         factory: copper_gate,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Copper Gate",
             family: Family::FreeCell,
             rules: RuleText {
@@ -620,6 +730,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: EVENING_STAR,
         factory: evening_star,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Evening Star",
             family: Family::FreeCell,
             rules: RuleText {
@@ -644,6 +755,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: TURNING_MILL,
         factory: turning_mill,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Turning Mill",
             family: Family::FreeCell,
             rules: RuleText {
@@ -668,6 +780,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: TWIN_FALLS,
         factory: twin_falls,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Twin Falls",
             family: Family::FreeCell,
             rules: RuleText {
@@ -692,6 +805,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: SUN_VAULT,
         factory: sun_vault,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Sun Vault",
             family: Family::FreeCell,
             rules: RuleText {
@@ -716,6 +830,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: HIDDEN_BROOK,
         factory: hidden_brook,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Hidden Brook",
             family: Family::FreeCell,
             rules: RuleText {
@@ -740,6 +855,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: GARDEN_MAZE,
         factory: garden_maze,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Garden Maze",
             family: Family::FreeCell,
             rules: RuleText {
@@ -764,6 +880,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: ECHO_CHAMBER,
         factory: echo_chamber,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Echo Chamber",
             family: Family::FreeCell,
             rules: RuleText {
@@ -788,6 +905,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: ARCHIPELAGO,
         factory: archipelago,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Archipelago",
             family: Family::FreeCell,
             rules: RuleText {
@@ -812,6 +930,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: ROYAL_FOUNTAIN,
         factory: royal_fountain,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Royal Fountain",
             family: Family::FreeCell,
             rules: RuleText {
@@ -836,6 +955,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: SPRING_WELL,
         factory: spring_well,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Spring Well",
             family: Family::FreeCell,
             rules: RuleText {
@@ -860,6 +980,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: AUTUMN_LOOP,
         factory: autumn_loop,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Autumn Loop",
             family: Family::FreeCell,
             rules: RuleText {
@@ -884,6 +1005,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: DAWN_CHORUS,
         factory: dawn_chorus,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Dawn Chorus",
             family: Family::FreeCell,
             rules: RuleText {
@@ -908,6 +1030,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: RIVER_JUNCTION,
         factory: river_junction,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "River Junction",
             family: Family::FreeCell,
             rules: RuleText {
@@ -932,6 +1055,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: SLATE_QUARRY,
         factory: slate_quarry,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Slate Quarry",
             family: Family::FreeCell,
             rules: RuleText {
@@ -956,6 +1080,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: SPIRAL_COURT,
         factory: spiral_court,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Spiral Court",
             family: Family::FreeCell,
             rules: RuleText {
@@ -980,6 +1105,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: KINGS_FERRY,
         factory: kings_ferry,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Kings Ferry",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1004,6 +1130,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: STONE_ORCHARD,
         factory: stone_orchard,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Stone Orchard",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1028,6 +1155,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: CROSSCURRENT,
         factory: crosscurrent,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Crosscurrent",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1052,6 +1180,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: SUNRISE_RIDGE,
         factory: sunrise_ridge,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Sunrise Ridge",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1076,6 +1205,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: RAINFALL,
         factory: rainfall,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Rainfall",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1100,6 +1230,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: AMBER_LOCK,
         factory: amber_lock,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Amber Lock",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1124,6 +1255,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: NORTH_WIND,
         factory: north_wind,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "North Wind",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1148,6 +1280,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: REDWOOD_TRAIL,
         factory: redwood_trail,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Redwood Trail",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1172,6 +1305,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: CROWN_RELAY,
         factory: crown_relay,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Crown Relay",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1196,6 +1330,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: SILVER_SPIRE,
         factory: silver_spire,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Silver Spire",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1220,6 +1355,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: THREE_KEYS,
         factory: three_keys,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Three Keys",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1244,6 +1380,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: LANTERN_WALK,
         factory: lantern_walk,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Lantern Walk",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1268,6 +1405,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: GLASS_ARCADE,
         factory: glass_arcade,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Glass Arcade",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1292,6 +1430,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: KINGFISHER,
         factory: kingfisher,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Kingfisher",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1316,6 +1455,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: POCKET_PARADE,
         factory: pocket_parade,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Pocket Parade",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1340,6 +1480,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: MIRROR_HALL,
         factory: mirror_hall,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Mirror Hall",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1364,6 +1505,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: SNOW_BRIDGE,
         factory: snow_bridge,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Snow Bridge",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1388,6 +1530,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: HARBOR_LIGHTS,
         factory: harbor_lights,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Harbor Lights",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1412,6 +1555,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: HIGH_MEADOW,
         factory: high_meadow,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "High Meadow",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1436,6 +1580,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: TIDAL_RING,
         factory: tidal_ring,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Tidal Ring",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1460,6 +1605,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: PAINTED_STEPS,
         factory: painted_steps,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Painted Steps",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1484,6 +1630,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: MOON_LADDER,
         factory: moon_ladder,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Moon Ladder",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1508,6 +1655,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: SWITCHBACK,
         factory: switchback,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Switchback",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1532,6 +1680,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: SILK_ROAD,
         factory: silk_road,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Silk Road",
             family: Family::FreeCell,
             rules: RuleText {
@@ -1556,6 +1705,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: CANFIELD,
         factory: canfield,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::ReserveColumns),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Canfield",
             family: Family::Klondike,
             rules: RuleText {
@@ -1580,6 +1733,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: ACCORDION,
         factory: accordion,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::PackedRows),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Accordion",
             family: Family::Other,
             rules: RuleText {
@@ -1603,6 +1760,12 @@ const DEFINITIONS: [Definition; 100] = [
         id: CLOCK,
         factory: clock,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::Dial),
+                activation: Activation::Forced,
+                fan_all: true,
+                ..DesktopProfile::DEFAULT
+            },
             name: "Clock",
             family: Family::Other,
             rules: RuleText {
@@ -1626,6 +1789,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: STREETS_AND_ALLEYS,
         factory: streets_and_alleys,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Streets and Alleys",
             family: Family::Other,
             rules: RuleText {
@@ -1650,6 +1814,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: SIMPLE_SIMON,
         factory: simple_simon,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Simple Simon",
             family: Family::Spider,
             rules: RuleText {
@@ -1674,6 +1839,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: AUSTRALIAN_PATIENCE,
         factory: australian_patience,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SevenSuited),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Australian Patience",
             family: Family::Klondike,
             rules: RuleText {
@@ -1698,6 +1867,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: ALASKA,
         factory: alaska,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SevenSuited),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Alaska",
             family: Family::Klondike,
             rules: RuleText {
@@ -1722,6 +1895,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: DOUBLE_KLONDIKE,
         factory: double_klondike,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::NineCompact),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Double Klondike",
             family: Family::Klondike,
             rules: RuleText {
@@ -1747,6 +1924,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: THIRTEENS,
         factory: thirteens,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::TenDiscard),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Thirteens",
             family: Family::Pyramid,
             rules: RuleText {
@@ -1770,6 +1951,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: EMPEROR,
         factory: emperor,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Emperor",
             family: Family::Klondike,
             rules: RuleText {
@@ -1793,6 +1975,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: LINKS,
         factory: links,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SevenDiscard),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Links",
             family: Family::Pyramid,
             rules: RuleText {
@@ -1816,6 +2002,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: RANK_AND_FILE,
         factory: rank_and_file,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Rank and File",
             family: Family::Klondike,
             rules: RuleText {
@@ -1839,6 +2026,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: CORNER_SUITE,
         factory: corner_suite,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::NineNumbered),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Corner Suite",
             family: Family::Other,
             rules: RuleText {
@@ -1862,6 +2053,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: SCORPION,
         factory: scorpion,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SevenNumbered),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Scorpion",
             family: Family::Spider,
             rules: RuleText {
@@ -1885,6 +2080,11 @@ const DEFINITIONS: [Definition; 100] = [
         id: GOLF_RUSH,
         factory: golf_rush,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SevenWaste),
+                activation: Activation::SelectThenPlace,
+                ..DesktopProfile::DEFAULT
+            },
             name: "Golf Rush",
             family: Family::Golf,
             rules: RuleText {
@@ -1908,6 +2108,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: FOURTEEN_OUT,
         factory: fourteen_out,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::TwelveDiscard),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Fourteen Out",
             family: Family::Pyramid,
             rules: RuleText {
@@ -1931,6 +2135,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: BATSFORD,
         factory: batsford,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::TenReserve),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Batsford",
             family: Family::Klondike,
             rules: RuleText {
@@ -1954,6 +2162,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: BLACK_HOLE,
         factory: black_hole,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::CentralTarget),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Black Hole",
             family: Family::Golf,
             rules: RuleText {
@@ -1977,6 +2189,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: FORTY_AND_EIGHT,
         factory: forty_and_eight,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::EightCompact),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Forty and Eight",
             family: Family::Klondike,
             rules: RuleText {
@@ -2000,6 +2216,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: ROBERT,
         factory: robert,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SingleTarget),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Robert",
             family: Family::Golf,
             rules: RuleText {
@@ -2023,6 +2243,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: FLOWER_GARDEN,
         factory: flower_garden,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::ReserveRows),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Flower Garden",
             family: Family::FreeCell,
             rules: RuleText {
@@ -2046,6 +2270,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: ACES_UP,
         factory: aces_up,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::FourDiscard),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Aces Up",
             family: Family::Other,
             rules: RuleText {
@@ -2069,6 +2297,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: FAN,
         factory: fan,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::Fans(9)),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Fan",
             family: Family::Other,
             rules: RuleText {
@@ -2092,6 +2324,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: SHAMROCKS,
         factory: shamrocks,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::Fans(9)),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Shamrocks",
             family: Family::Other,
             rules: RuleText {
@@ -2115,6 +2351,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: WILDFLOWER,
         factory: wildflower,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::ReserveRows),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Wildflower",
             family: Family::FreeCell,
             rules: RuleText {
@@ -2138,6 +2378,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: FIVE_PILES,
         factory: five_piles,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::FiveAcross),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Five Piles",
             family: Family::Pyramid,
             rules: RuleText {
@@ -2161,6 +2405,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: BAKERS_DOZEN,
         factory: bakers_dozen,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::ThirteenHomes),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Baker's Dozen",
             family: Family::Other,
             rules: RuleText {
@@ -2184,6 +2432,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: FORECELL,
         factory: forecell,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::Cells),
+                ..DesktopProfile::DEFAULT
+            },
             name: "ForeCell",
             family: Family::FreeCell,
             rules: RuleText {
@@ -2208,6 +2460,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: MONTE_CARLO,
         factory: monte_carlo,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::FiveByFive),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Monte Carlo",
             family: Family::Pyramid,
             rules: RuleText {
@@ -2231,6 +2487,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: TRUSTY_TWELVE,
         factory: trusty_twelve,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::TwelveStock),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Trusty Twelve",
             family: Family::Other,
             rules: RuleText {
@@ -2254,6 +2514,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: BRISTOL,
         factory: bristol,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::EightMultiWaste),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Bristol",
             family: Family::Other,
             rules: RuleText {
@@ -2277,6 +2541,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: NESTOR,
         factory: nestor,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::ReserveStrip),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Nestor",
             family: Family::Pyramid,
             rules: RuleText {
@@ -2300,6 +2568,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: WESTCLIFF,
         factory: westcliff,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::TenSuited),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Westcliff",
             family: Family::Klondike,
             rules: RuleText {
@@ -2323,6 +2595,12 @@ const DEFINITIONS: [Definition; 100] = [
         id: GIZA,
         factory: giza,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::PyramidWithSides),
+                activation: Activation::Pair,
+                focus: FocusPolicy::PairParticipants,
+                ..DesktopProfile::DEFAULT
+            },
             name: "Giza",
             family: Family::Pyramid,
             rules: RuleText {
@@ -2346,6 +2624,12 @@ const DEFINITIONS: [Definition; 100] = [
         id: GAPS,
         factory: gaps,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::FourByThirteen),
+                activation: Activation::SelectThenPlace,
+                focus: FocusPolicy::ColumnsAndStock,
+                ..DesktopProfile::DEFAULT
+            },
             name: "Gaps",
             family: Family::Other,
             rules: RuleText {
@@ -2369,6 +2653,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: FORTRESS,
         factory: fortress,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::TenNumbered),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Fortress",
             family: Family::Other,
             rules: RuleText {
@@ -2392,6 +2680,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: SIMPLE_PAIRS,
         factory: simple_pairs,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::ThreeByThree),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Simple Pairs",
             family: Family::Other,
             rules: RuleText {
@@ -2415,6 +2707,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: TREFOIL,
         factory: trefoil,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::Fans(8)),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Trefoil",
             family: Family::Other,
             rules: RuleText {
@@ -2438,6 +2734,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: SIR_TOMMY,
         factory: sir_tommy,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::ReserveAndHomes),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Sir Tommy",
             family: Family::Other,
             rules: RuleText {
@@ -2461,6 +2761,7 @@ const DEFINITIONS: [Definition; 100] = [
         id: DEUCES,
         factory: deuces,
         metadata: Metadata {
+            desktop: DesktopProfile::DEFAULT,
             name: "Deuces",
             family: Family::Other,
             rules: RuleText {
@@ -2484,6 +2785,10 @@ const DEFINITIONS: [Definition; 100] = [
         id: CRUEL,
         factory: cruel,
         metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::Fans(6)),
+                ..DesktopProfile::DEFAULT
+            },
             name: "Cruel",
             family: Family::Other,
             rules: RuleText {
@@ -2834,6 +3139,29 @@ mod tests {
         let two = lookup_str(SPIDER_2SUIT).unwrap();
         assert_ne!(one.spec().run_suits, two.spec().run_suits);
         assert_eq!(two.spec().zones_of(ZoneRole::Tableau).len(), 10);
+    }
+
+    #[test]
+    fn a_new_definition_reuses_mechanics_and_desktop_profile() {
+        let template = lookup_str(GOLF_RUSH).unwrap();
+        let [entry] = validate([Definition {
+            id: "test-staircase",
+            factory: || {
+                let mut spec = golf_rush();
+                Arc::make_mut(&mut spec).id = GameId::new("test-staircase");
+                spec
+            },
+            metadata: Metadata {
+                name: "Test staircase",
+                ..*template.metadata()
+            },
+        }])
+        .unwrap();
+        assert_eq!(entry.metadata().desktop, template.metadata().desktop);
+        assert_eq!(
+            entry.start(1).unwrap().legal_actions(),
+            template.start(1).unwrap().legal_actions()
+        );
     }
 
     #[test]

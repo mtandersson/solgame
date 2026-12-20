@@ -5,8 +5,12 @@
 //! tables use today. Nothing here knows a game's rules.
 
 use crate::board::{BoardLayout, TableauView, Zone};
+use crate::desktop;
 use macroquad::prelude::{Rect, Vec2};
-use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
+use solgame_core::engine::{
+    registry::{BoardProfile, DesktopProfile, Grid, Strip},
+    RuleGame, ZoneId, ZoneRole,
+};
 
 /// What a point on the table is over: a zone and the card index within it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,22 +35,9 @@ struct Free {
 
 const CARD: (f32, f32) = (86., 108.);
 
-fn free_layout(game: &RuleGame) -> Option<Free> {
-    use solgame_core::engine::{
-        accordion::ACCORDION,
-        black_hole::BLACK_HOLE,
-        canfield::CANFIELD,
-        clock::CLOCK,
-        fan::{CRUEL, FAN, SHAMROCKS, TREFOIL},
-        five_piles::FIVE_PILES,
-        flower_garden::{FLOWER_GARDEN, WILDFLOWER},
-        gaps::GAPS,
-        monte_carlo::MONTE_CARLO,
-        nestor::NESTOR,
-        pyramid::GIZA,
-        sir_tommy::SIR_TOMMY,
-        thirteens::SIMPLE_PAIRS,
-        tripeaks::TRIPEAKS_NON_WRAPPING,
+fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
+    let BoardProfile::Grid(grid) = profile.board else {
+        return None;
     };
     let spec = game.spec();
     let place = |f: &dyn Fn(usize, ZoneRole, (u8, u8)) -> (f32, f32)| -> Vec<Rect> {
@@ -60,9 +51,9 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
             .collect()
     };
     let order: Vec<ZoneId> = (0..spec.zones.len()).map(|i| ZoneId(i as u16)).collect();
-    let fan_all = spec.id.as_str() == CLOCK;
-    let (slots, step) = match spec.id.as_str() {
-        BLACK_HOLE => (
+    let fan_all = profile.fan_all;
+    let (slots, step) = match grid {
+        Grid::CentralTarget => (
             place(&|_, role, (column, row)| {
                 let column = f32::from(column);
                 if role == ZoneRole::Foundation {
@@ -75,25 +66,21 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
             }),
             (0., 24.),
         ),
-        FAN | SHAMROCKS | TREFOIL | CRUEL => (
+        Grid::Fans(width) => (
             place(&|_, role, (column, row)| {
                 let x = f32::from(column);
                 match role {
                     ZoneRole::Stock => (107., 96.),
                     ZoneRole::Foundation => (307. + x * 100., 96.),
                     _ => {
-                        let left = match spec.id.as_str() {
-                            CRUEL => 207.,
-                            TREFOIL => 107.,
-                            _ => 57.,
-                        };
+                        let left = 507. - f32::from(width) * 50.;
                         (left + x * 100., 222. + f32::from(row) * 204.)
                     }
                 }
             }),
             (0., 22.),
         ),
-        FLOWER_GARDEN | WILDFLOWER => (
+        Grid::ReserveRows => (
             place(&|_, role, (column, row)| {
                 let x = f32::from(column);
                 match role {
@@ -104,7 +91,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
             }),
             (0., 22.),
         ),
-        GIZA => (
+        Grid::PyramidWithSides => (
             place(&|_, role, (column, row)| {
                 let (x, y) = (f32::from(column), f32::from(row));
                 match role {
@@ -115,7 +102,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
             }),
             (0., 22.),
         ),
-        NESTOR => (
+        Grid::ReserveStrip => (
             place(&|_, role, (column, _)| {
                 let x = f32::from(column);
                 match role {
@@ -126,7 +113,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
             }),
             (0., 22.),
         ),
-        GAPS => (
+        Grid::FourByThirteen => (
             spec.zones
                 .iter()
                 .map(|zone| {
@@ -141,7 +128,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
                 .collect(),
             (0., 0.),
         ),
-        SIR_TOMMY => (
+        Grid::ReserveAndHomes => (
             place(&|_, role, (column, _)| {
                 let x = f32::from(column);
                 match role {
@@ -153,7 +140,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
             }),
             (0., 22.),
         ),
-        SIMPLE_PAIRS => (
+        Grid::ThreeByThree => (
             place(&|_, role, (column, row)| {
                 let (column, row) = (f32::from(column), f32::from(row));
                 match role {
@@ -164,7 +151,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
             }),
             (0., 0.),
         ),
-        MONTE_CARLO => (
+        Grid::FiveByFive => (
             place(&|_, role, (column, row)| {
                 let (column, row) = (f32::from(column), f32::from(row));
                 if role == ZoneRole::Tableau {
@@ -175,44 +162,44 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
             }),
             (0., 0.),
         ),
-        FIVE_PILES => (
+        Grid::FiveAcross => (
             place(&|_, _, (column, row)| {
                 (217. + f32::from(column) * 120., 96. + f32::from(row) * 128.)
             }),
             (0., 22.),
         ),
-        CANFIELD => (
+        Grid::ReserveColumns => (
             place(&|_, _, (c, r)| (130. + f32::from(c) * 105., 108. + f32::from(r) * 190.)),
             (12., 28.),
         ),
-        ACCORDION => (
+        Grid::PackedRows => (
             place(&|i, _, _| (20. + (i % 13) as f32 * 72., 108. + (i / 13) as f32 * 125.)),
             (0., 0.),
         ),
-        CLOCK => (
+        Grid::Dial => (
             place(&|_, _, (c, r)| (60. + f32::from(c) * 150., 108. + f32::from(r) * 175.)),
             (4., 18.),
         ),
-        TRIPEAKS_NON_WRAPPING => (
+        Grid::Peaks => (
             place(&|_, role, (c, r)| match role {
                 ZoneRole::Stock | ZoneRole::Waste => (45. + f32::from(c) * 53., 480.),
                 _ => (45. + f32::from(c) * 43., 108. + f32::from(r - 1) * 54.),
             }),
             (0., 0.),
         ),
-        _ => return None,
     };
     Some(Free {
         slots,
         order,
         step,
         fan_all,
-        fan_height: matches!(spec.id.as_str(), FAN | SHAMROCKS | TREFOIL | CRUEL).then_some(190.),
+        fan_height: matches!(grid, Grid::Fans(_)).then_some(190.),
     })
 }
 
 pub struct GenericBoard {
     free: Option<Free>,
+    profile: DesktopProfile,
     layout: BoardLayout,
     /// Board zone of every engine zone, where the layout has a place for it.
     zones: Vec<Option<Zone>>,
@@ -248,66 +235,27 @@ impl GenericBoard {
 
     /// Resolve the shared layout for the desktop and headless geometry alike.
     pub fn layout_for_game(game: &RuleGame) -> BoardLayout {
-        use solgame_core::engine::{
-            aces_up::ACES_UP,
-            australian_patience::AUSTRALIAN_PATIENCE,
-            bakers_dozen::BAKERS_DOZEN,
-            batsford::BATSFORD,
-            bristol::BRISTOL,
-            corner_suite::CORNER_SUITE,
-            double_klondike::DOUBLE_KLONDIKE,
-            forty_thieves::{FORTY_AND_EIGHT, WESTCLIFF},
-            fourteen_out::FOURTEEN_OUT,
-            freecell::FORECELL,
-            golf::GOLF_RUSH,
-            klondike::ALASKA,
-            links::LINKS,
-            robert::ROBERT,
-            scorpion::SCORPION,
-            streets_and_alleys::FORTRESS,
-            thirteens::THIRTEENS,
-            trusty_twelve::TRUSTY_TWELVE,
-        };
-        if game.spec().id.as_str() == ACES_UP {
-            BoardLayout::ACES_UP
-        } else if game.spec().id.as_str() == THIRTEENS {
-            BoardLayout::THIRTEENS
-        } else if game.spec().id.as_str() == FORECELL {
-            BoardLayout::FREECELL
-        } else if game.spec().id.as_str() == BAKERS_DOZEN {
-            BoardLayout::BAKERS_DOZEN
-        } else if game.spec().id.as_str() == TRUSTY_TWELVE {
-            BoardLayout::TRUSTY_TWELVE
-        } else if game.spec().id.as_str() == FOURTEEN_OUT {
-            BoardLayout::FOURTEEN_OUT
-        } else if game.spec().id.as_str() == LINKS {
-            BoardLayout::LINKS
-        } else if game.spec().id.as_str() == ROBERT {
-            BoardLayout::ROBERT
-        } else if game.spec().id.as_str() == GOLF_RUSH {
-            BoardLayout::GOLF_RUSH
-        } else if game.spec().id.as_str() == SCORPION {
-            BoardLayout::SCORPION
-        } else if game.spec().id.as_str() == BRISTOL {
-            BoardLayout::BRISTOL
-        } else if game.spec().id.as_str() == FORTRESS {
-            BoardLayout::FORTRESS
-        } else if game.spec().id.as_str() == WESTCLIFF {
-            BoardLayout::WESTCLIFF
-        } else if game.spec().id.as_str() == FORTY_AND_EIGHT {
-            BoardLayout::FORTY_AND_EIGHT
-        } else if game.spec().id.as_str() == BATSFORD {
-            BoardLayout::BATSFORD
-        } else if game.spec().id.as_str() == CORNER_SUITE {
-            BoardLayout::CORNER_SUITE
-        } else if game.spec().id.as_str() == DOUBLE_KLONDIKE {
-            BoardLayout::DOUBLE_KLONDIKE
-        } else if matches!(game.spec().id.as_str(), ALASKA | AUSTRALIAN_PATIENCE) {
-            BoardLayout::KLONDIKE
-        } else if game.spec().first_of(ZoneRole::Cell).is_some() {
-            BoardLayout::STOCK_WITH_CELLS
-        } else {
-            BoardLayout::FORTY_THIEVES
+        match desktop::profile(game.spec()).board {
+            BoardProfile::Columns(Strip::FourDiscard) => BoardLayout::ACES_UP,
+            BoardProfile::Columns(Strip::TenDiscard) => BoardLayout::THIRTEENS,
+            BoardProfile::Columns(Strip::Cells) => BoardLayout::FREECELL,
+            BoardProfile::Columns(Strip::ThirteenHomes) => BoardLayout::BAKERS_DOZEN,
+            BoardProfile::Columns(Strip::TwelveStock) => BoardLayout::TRUSTY_TWELVE,
+            BoardProfile::Columns(Strip::TwelveDiscard) => BoardLayout::FOURTEEN_OUT,
+            BoardProfile::Columns(Strip::SevenDiscard) => BoardLayout::LINKS,
+            BoardProfile::Columns(Strip::SingleTarget) => BoardLayout::ROBERT,
+            BoardProfile::Columns(Strip::SevenWaste) => BoardLayout::GOLF_RUSH,
+            BoardProfile::Columns(Strip::SevenNumbered) => BoardLayout::SCORPION,
+            BoardProfile::Columns(Strip::EightMultiWaste) => BoardLayout::BRISTOL,
+            BoardProfile::Columns(Strip::TenNumbered) => BoardLayout::FORTRESS,
+            BoardProfile::Columns(Strip::TenSuited) => BoardLayout::WESTCLIFF,
+            BoardProfile::Columns(Strip::EightCompact) => BoardLayout::FORTY_AND_EIGHT,
+            BoardProfile::Columns(Strip::TenReserve) => BoardLayout::BATSFORD,
+            BoardProfile::Columns(Strip::NineNumbered) => BoardLayout::CORNER_SUITE,
+            BoardProfile::Columns(Strip::NineCompact) => BoardLayout::DOUBLE_KLONDIKE,
+            BoardProfile::Columns(Strip::SevenSuited) => BoardLayout::KLONDIKE,
+            _ if game.spec().first_of(ZoneRole::Cell).is_some() => BoardLayout::STOCK_WITH_CELLS,
+            _ => BoardLayout::FORTY_THIEVES,
         }
     }
 
@@ -349,7 +297,7 @@ impl GenericBoard {
                 .compaction
                 .is_some_and(|rule| rule.to == spec.role)
             || (game.spec().gap_redeals().is_some() && spec.role == ZoneRole::Tableau)
-            || game.spec().id.as_str() == solgame_core::engine::clock::CLOCK
+            || self.free.as_ref().is_some_and(|free| free.fan_all)
     }
 
     pub fn new(game: &RuleGame, layout: BoardLayout) -> Self {
@@ -398,8 +346,10 @@ impl GenericBoard {
                 .filter(|zone| layout.slot(*zone).is_some())
             })
             .collect();
+        let profile = desktop::profile(spec);
         Self {
-            free: free_layout(game),
+            profile,
+            free: free_layout(game, profile),
             layout,
             zones,
             tableau,
@@ -478,17 +428,11 @@ impl GenericBoard {
     /// Topmost card (or empty slot) under `point`, tableau columns first.
     pub fn hit(&self, game: &RuleGame, point: Vec2) -> Option<Hit> {
         let allows_input = |zone: ZoneId| {
-            let spec = game.spec();
-            let role = spec.zones[zone.index()].role;
-            if role == ZoneRole::Stock {
-                return spec.has_manual_stock();
-            }
-            if spec.gap_redeals().is_some() {
-                return role == ZoneRole::Tableau;
-            }
-            spec.pair.as_ref().is_none_or(|rule| {
-                rule.from.contains(&role) || (role == rule.to && rule.requires_discard_target())
-            })
+            desktop::accepts(
+                self.profile.focus,
+                game.spec(),
+                game.spec().zones[zone.index()].role,
+            )
         };
         if let Some(free) = &self.free {
             // Cards first, then the outlines of visible empty piles; hidden

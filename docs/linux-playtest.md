@@ -107,3 +107,17 @@ the game. Try one transfer or selection with the mouse and with Tab/Enter.
 Record the commit, distro, desktop session and scale, what passed, what was
 not exercised, and the variant, seed and steps for any issue. Leave the disposable
 directory in place if its contents are needed to reproduce a fault.
+
+## Right-click destinations
+
+Open Options with A. The dash on the foundation control preserves the original
+Klondike and FreeCell shortcut. Click once to enable it on shared tables too,
+again to disable it everywhere, and again to restore the original setting.
+Tableau moves are independently opt-in. Q still uses keyboard focus or selection.
+
+Run `solgame --seed 36` and right-click the exposed heart ace in column six.
+With default settings or both destinations enabled, it goes to the foundation.
+Undo, enable only the tableau option, and repeat. The ace goes to column two
+on the spade two. This priority preserves the existing foundation shortcut.
+For a run, click its first exposed band. The first legal tableau column wins.
+With both options off, the board and undo history should stay unchanged.

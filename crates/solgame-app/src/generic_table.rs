@@ -561,6 +561,51 @@ impl GenericTable {
         }
     }
 
+    /// Pointer moves never inherit keyboard selection. Prefer a single
+    /// foundation transfer over a tableau run when both are legal.
+    pub fn quick_move_at(&mut self, spot: Spot, foundation: bool, tableau: bool) -> bool {
+        if self.activation == Activation::Forced
+            || self.uses_pair_gestures()
+            || matches!(self.role(spot.zone), ZoneRole::Foundation | ZoneRole::Stock)
+        {
+            return false;
+        }
+        let Some((from, count)) = self.source(spot) else {
+            return false;
+        };
+        if self.role(from) == ZoneRole::Waste && spot.index + 1 != self.game.zone(from).len() {
+            return false;
+        }
+        let home = (foundation && count == 1)
+            .then(|| assist::foundation_action(&self.game, from))
+            .flatten();
+        let action = home.or_else(|| {
+            let count = u8::try_from(count).ok()?;
+            if !tableau {
+                return None;
+            }
+            self.game
+                .spec()
+                .zones_of(ZoneRole::Tableau)
+                .into_iter()
+                .map(|to| Action::Move { from, count, to })
+                .find(|&action| self.game.can_apply(action))
+        });
+        if !action.is_some_and(|a| self.apply(a)) {
+            return false;
+        }
+        self.stop_autoplay();
+        self.stop_finish();
+        self.selected = None;
+        self.focus = self.at(self.ordinal(self.focus));
+        self.message = if home.is_some() {
+            "Card moved to foundation."
+        } else {
+            "Moved to tableau."
+        };
+        true
+    }
+
     pub fn quick_move(&mut self) {
         self.stop_autoplay();
         self.stop_finish();
@@ -805,6 +850,63 @@ mod tests {
         t.game
             .zone(t.game.spec().zones_of(ZoneRole::Foundation)[n])
             .len()
+    }
+
+    #[test]
+    fn pointer_quick_move_rejects_covered_and_disabled_then_undoes_one_card() {
+        let mut t = table(5);
+        let ace = column(&t, 2, 2);
+        let stale = column(&t, 1, 1);
+        t.selected = Some(stale);
+        assert!(!t.quick_move_at(t.focus, true, true));
+        assert!(!t.quick_move_at(column(&t, 2, 1), true, true));
+        assert!(!t.quick_move_at(ace, false, false));
+        assert_eq!(t.selected, Some(stale));
+        assert!(t.quick_move_at(ace, true, true));
+        assert_eq!(t.game.move_count(), 1);
+        assert!(t.selected.is_none());
+        assert_eq!((0..4).map(|i| foundation_len(&t, i)).sum::<usize>(), 1);
+        t.undo();
+        assert_eq!(t.game.move_count(), 0);
+        assert_eq!(t.game.zone(ace.zone).len(), 3);
+    }
+
+    #[test]
+    fn pointer_quick_move_run_uses_first_legal_column() {
+        for seed in 0..100 {
+            let mut t = table(seed);
+            let zones = t.game.spec().zones_of(ZoneRole::Tableau);
+            for &from in &zones {
+                for &to in &zones {
+                    let first = Action::Move { from, to, count: 1 };
+                    if !t.game.can_apply(first) {
+                        continue;
+                    }
+                    t.execute(first).unwrap();
+                    let spot = Spot {
+                        zone: to,
+                        index: t.game.zone(to).len() - 2,
+                    };
+                    if let Some(&target) = zones.iter().find(|&&z| {
+                        t.game.can_apply(Action::Move {
+                            from: to,
+                            to: z,
+                            count: 2,
+                        })
+                    }) {
+                        let n = t.game.zone(target).len();
+                        assert!(!t.quick_move_at(spot, true, false));
+                        assert!(t.quick_move_at(spot, true, true));
+                        assert_eq!(t.game.zone(target).len(), n + 2);
+                        t.undo();
+                        assert_eq!(t.game.zone(to).len(), spot.index + 2);
+                        return;
+                    }
+                    t.undo();
+                }
+            }
+        }
+        panic!("no run found");
     }
 
     #[test]

@@ -7,7 +7,7 @@ const DRAW_THREE: (&str, &str) = (
     "Turn three cards from the stock; recycle the waste if allowed",
 );
 const DRAW: (&str, &str) = ("D", "Draw from the stock; recycle the waste if allowed");
-/// Shared-engine tables move to a foundation with Q only (no right-click yet).
+/// Pointer destinations are configured independently of Q in Options.
 const SPEC_FOUNDATION: (&str, &str) = (
     "Q",
     "Move the selected or focused card to a legal foundation",

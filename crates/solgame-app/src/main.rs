@@ -305,6 +305,10 @@ fn right_click_allowed(pressed: bool, overlay: bool, gesture_busy: bool, dealing
     pressed && !overlay && !gesture_busy && !dealing
 }
 
+fn quick_klondike(table: &mut Table, mouse: Vec2, look: Appearance) -> bool {
+    right_click_klondike(table, mouse, look.right_foundation.unwrap_or(true))
+        || (look.right_tableau && hit(table, mouse).is_some_and(|s| table.quick_tableau_at(s)))
+}
 fn right_click_klondike(table: &mut Table, point: Vec2, allowed: bool) -> bool {
     allowed && hit(table, point).is_some_and(|spot| table.quick_move_at(spot))
 }
@@ -489,6 +493,14 @@ fn preview_choice(look: &mut Appearance, index: usize, back: bool) {
         5 => look.show_timer = !look.show_timer,
         7 => look.auto_move = !look.auto_move,
         8 => look.drop_hints = !look.drop_hints,
+        16 => {
+            look.right_foundation = match look.right_foundation {
+                None => Some(true),
+                Some(true) => Some(false),
+                Some(false) => None,
+            }
+        }
+        17 => look.right_tableau = !look.right_tableau,
         9 => look.style = look.style.change(back),
         10 => {
             look.draw = if look.draw == DrawProfile::One {
@@ -633,6 +645,10 @@ fn free_hit(table: &FreeTable, point: Vec2) -> Option<FreeSpot> {
         .layout()
         .hit_pile(&table.game, point)
         .map(|(zone, index)| FreeSpot(zone, index))
+}
+fn quick_freecell(free: &mut FreeTable, mouse: Vec2, look: Appearance) -> bool {
+    right_click_freecell(free, mouse, look.right_foundation.unwrap_or(true))
+        || (look.right_tableau && free_hit(free, mouse).is_some_and(|s| free.quick_tableau_at(s)))
 }
 fn right_click_freecell(table: &mut FreeTable, point: Vec2, allowed: bool) -> bool {
     allowed && free_hit(table, point).is_some_and(|spot| table.quick_move_at(spot))
@@ -4135,7 +4151,7 @@ async fn main() {
         let interrupted = !keys_pressed.is_empty() || raw_press || other_pointer_input;
         // Keep the pre-interruption motion state and the menu's consumed-close gate.
         // Another input in this frame must not act on the same board.
-        let right_foundation = right_click_allowed(
+        let right_allowed = right_click_allowed(
             right_pressed,
             menu.pauses_auto
                 || panel.is_some()
@@ -5042,6 +5058,16 @@ async fn main() {
                 } else if pressed(Q) {
                     active.quick_move();
                     keys = true;
+                } else if right_allowed {
+                    if generic_hit(active, mouse).is_some_and(|spot| {
+                        active.quick_move_at(
+                            spot,
+                            look.right_foundation.unwrap_or(false),
+                            look.right_tableau,
+                        )
+                    }) {
+                        keys = false;
+                    }
                 } else if left_pressed {
                     keys = false;
                     generic_down = generic_hit(active, mouse).map(|spot| (spot, mouse));
@@ -5512,8 +5538,8 @@ async fn main() {
                 keys = pressed(chrome::Tool::Auto.code());
                 free_down = None;
                 free.toggle_autoplay(get_time());
-            } else if right_foundation {
-                if right_click_freecell(free, mouse, right_foundation) {
+            } else if right_allowed {
+                if quick_freecell(free, mouse, look) {
                     keys = false;
                 }
             } else if left_pressed {
@@ -5848,7 +5874,7 @@ async fn main() {
         if keyboard_handled {
             down = None;
         }
-        if !keyboard_handled && right_click_klondike(&mut table, mouse, right_foundation) {
+        if !keyboard_handled && right_allowed && quick_klondike(&mut table, mouse, look) {
             keys = false;
         }
         if !keyboard_handled && left_pressed {
@@ -7056,6 +7082,31 @@ mod right_click_tests {
                 (sources.len() >= 2).then(|| (table, [sources[0], sources[1]]))
             })
             .unwrap()
+    }
+
+    #[test]
+    fn right_click_both_destinations() {
+        let mut t = Table::new(36);
+        let i = t.game.column(5).len() - 1;
+        let from = solgame_core::Source::Tableau {
+            column: 5,
+            index: i,
+        };
+        let point = LAYOUT.column(&t.game, 5)[i].center();
+        let mut expected = t.game.clone();
+        expected
+            .apply(t.game.foundation_move(from).unwrap())
+            .unwrap();
+        let mut look = Appearance {
+            right_tableau: true,
+            ..Appearance::default()
+        };
+        assert!(quick_klondike(&mut t, point, look));
+        assert_eq!(t.game, expected);
+        t.undo();
+        look.right_foundation = Some(false);
+        assert!(quick_klondike(&mut t, point, look));
+        assert_ne!(t.game, expected);
     }
 
     #[test]

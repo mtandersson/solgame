@@ -725,7 +725,10 @@ mod tests {
             std::env::temp_dir().join(format!("solgame-forty-generic-{}", std::process::id()));
         let mut restored = GenericTable::from_save(save.clone(), &History::new(temp))?;
         assert_eq!(restored.game.view(), table.game.view());
-        assert_eq!(restored.variant(), Variant::FortyThieves);
+        assert_eq!(
+            restored.variant(),
+            Variant::from_game_id("forty-thieves").unwrap()
+        );
         assert_eq!(restored.save()?.attempt, save.attempt);
         restored.undo();
         assert_eq!(restored.game.move_count(), 2);

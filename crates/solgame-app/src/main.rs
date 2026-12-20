@@ -2158,54 +2158,7 @@ impl PreparedCheckpoint {
         let history = history.as_ref().map_err(ToString::to_string)?;
         let (checkpoint, restored) = match saved {
             solgame_app::resume::Saved::Generic(save)
-                if matches!(
-                    save.deal.game.as_str(),
-                    "forty-thieves"
-                        | "silk-road"
-                        | "switchback"
-                        | "moon-ladder"
-                        | "painted-steps"
-                        | "tidal-ring"
-                        | "high-meadow"
-                        | "harbor-lights"
-                        | "snow-bridge"
-                        | "mirror-hall"
-                        | "pocket-parade"
-                        | "kingfisher"
-                        | "glass-arcade"
-                        | "lantern-walk"
-                        | "three-keys"
-                        | "silver-spire"
-                        | "crown-relay"
-                        | "redwood-trail"
-                        | "north-wind"
-                        | "amber-lock"
-                        | "rainfall"
-                        | "sunrise-ridge"
-                        | "crosscurrent"
-                        | "stone-orchard"
-                        | "kings-ferry"
-                        | "spiral-court"
-                        | "slate-quarry"
-                        | "river-junction"
-                        | "dawn-chorus"
-                        | "autumn-loop"
-                        | "spring-well"
-                        | "royal-fountain"
-                        | "archipelago"
-                        | "echo-chamber"
-                        | "garden-maze"
-                        | "hidden-brook"
-                        | "sun-vault"
-                        | "twin-falls"
-                        | "turning-mill"
-                        | "canfield"
-                        | "accordion"
-                        | "clock"
-                        | "tripeaks-non-wrapping"
-                        | "evening-star"
-                        | "copper-gate"
-                ) =>
+                if solgame_app::spec_game::SpecGame::from_id(save.deal.game.as_str()).is_some() =>
             {
                 return GenericTable::from_save(save, history)
                     .map(Self::FortyThieves)
@@ -2793,7 +2746,7 @@ fn unsupported_generic_checkpoint_does_not_replace_the_current_deal() -> std::io
         &mut spider,
         &mut pyramid,
         &mut golf,
-        CheckpointProfile::FortyThieves,
+        CheckpointProfile::Spec(forty_thieves()),
         33,
     );
     let before = table.forty.as_ref().unwrap().save()?;
@@ -2823,7 +2776,7 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
         &mut spider,
         &mut pyramid,
         &mut golf,
-        CatalogVariant::FortyThieves,
+        CatalogVariant::Spec(forty_thieves()),
     );
     assert_eq!(legacy.forty.as_ref().unwrap().game.seed(), 1);
     launch_deal(
@@ -2832,7 +2785,7 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
         &mut spider,
         &mut pyramid,
         &mut golf,
-        CheckpointProfile::FortyThieves,
+        CheckpointProfile::Spec(forty_thieves()),
         33,
     );
     let active = legacy.forty.as_mut().unwrap();
@@ -2858,13 +2811,13 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
     assert_eq!(active.game.move_count(), 1);
     assert_eq!(active.save()?.attempt, save.attempt);
     let deal = Deal {
-        variant: Variant::FortyThieves,
+        variant: Variant::Spec(forty_thieves()),
         seed: 33,
         shuffle_version: 1,
     };
     assert_eq!(
         history_replay::replay_profile(deal),
-        Some(CheckpointProfile::FortyThieves)
+        Some(CheckpointProfile::Spec(forty_thieves()))
     );
     let win = Attempt::start(deal).won(104);
     let history = history?;
@@ -3023,7 +2976,8 @@ fn live_rules<'a>(
 
 fn catalog_for_table(active: &GenericTable) -> CatalogVariant {
     crate::variant::VARIANTS
-        .into_iter()
+        .iter()
+        .copied()
         .find(|item| item.history_variant() == active.variant())
         .expect("generic game has a catalog entry")
 }
@@ -3044,60 +2998,9 @@ fn launch_deal(
     *golf = None;
     table.forty = None;
     match profile {
-        CheckpointProfile::FortyThieves
-        | CheckpointProfile::SilkRoad
-        | CheckpointProfile::Switchback
-        | CheckpointProfile::MoonLadder
-        | CheckpointProfile::PaintedSteps
-        | CheckpointProfile::TidalRing
-        | CheckpointProfile::HighMeadow
-        | CheckpointProfile::HarborLights
-        | CheckpointProfile::SnowBridge
-        | CheckpointProfile::MirrorHall
-        | CheckpointProfile::PocketParade
-        | CheckpointProfile::Kingfisher
-        | CheckpointProfile::GlassArcade
-        | CheckpointProfile::LanternWalk
-        | CheckpointProfile::ThreeKeys
-        | CheckpointProfile::SilverSpire
-        | CheckpointProfile::CrownRelay
-        | CheckpointProfile::RedwoodTrail
-        | CheckpointProfile::NorthWind
-        | CheckpointProfile::AmberLock
-        | CheckpointProfile::Rainfall
-        | CheckpointProfile::SunriseRidge
-        | CheckpointProfile::Crosscurrent
-        | CheckpointProfile::StoneOrchard
-        | CheckpointProfile::KingsFerry
-        | CheckpointProfile::SpiralCourt
-        | CheckpointProfile::SlateQuarry
-        | CheckpointProfile::RiverJunction
-        | CheckpointProfile::DawnChorus
-        | CheckpointProfile::AutumnLoop
-        | CheckpointProfile::SpringWell
-        | CheckpointProfile::RoyalFountain
-        | CheckpointProfile::Archipelago
-        | CheckpointProfile::EchoChamber
-        | CheckpointProfile::GardenMaze
-        | CheckpointProfile::HiddenBrook
-        | CheckpointProfile::SunVault
-        | CheckpointProfile::TwinFalls
-        | CheckpointProfile::TurningMill
-        | CheckpointProfile::Canfield
-        | CheckpointProfile::Accordion
-        | CheckpointProfile::Clock
-        | CheckpointProfile::TriPeaks
-        | CheckpointProfile::EveningStar
-        | CheckpointProfile::CopperGate => {
-            let id = crate::variant::VARIANTS
-                .into_iter()
-                .find(|item| item.checkpoint_profile() == Some(profile))
-                .expect("registered profile")
-                .spec()
-                .id
-                .as_str();
+        CheckpointProfile::Spec(game) => {
             table.forty = Some(Box::new(
-                GenericTable::new(id, seed).expect("registered ten-column game"),
+                GenericTable::new(game.id(), seed).expect("registered spec game"),
             ));
         }
         CheckpointProfile::SpiderTwo => {
@@ -6771,4 +6674,9 @@ fn rejected_move_and_stock_only_escape_preserve_new_deal_confirmation() {
     assert_eq!(table.game.move_count(), 1);
     table.undo();
     assert_eq!(table.game.move_count(), 0);
+}
+
+#[cfg(test)]
+fn forty_thieves() -> solgame_app::spec_game::SpecGame {
+    solgame_app::spec_game::SpecGame::from_id("forty-thieves").expect("registered")
 }

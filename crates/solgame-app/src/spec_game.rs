@@ -1,0 +1,123 @@
+//! Games that exist only as shared-engine specs.
+//!
+//! A spec game has no legacy core engine and no native save opcode: its
+//! registry id is its whole identity. Catalog entries, history records,
+//! favourites and launch all come from the registry, so adding a game is one
+//! `Definition` in `solgame_core::engine::registry` and nothing here.
+
+use solgame_core::engine::{
+    freecell::{BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
+    golf::GOLF_NON_WRAPPING,
+    klondike::{EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON},
+    pyramid::PYRAMID,
+    registry::{self, Entry},
+    spider::{SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
+};
+use std::sync::LazyLock;
+
+/// Registry games that the app still plays through a per-game native table.
+pub const NATIVE_IDS: [&str; 17] = [
+    KLONDIKE_DRAW1,
+    KLONDIKE_DRAW3,
+    FREECELL,
+    SPIDER_1SUIT,
+    PYRAMID,
+    GOLF_NON_WRAPPING,
+    SPIDER_2SUIT,
+    SPIDER_4SUIT,
+    THOUGHTFUL,
+    WHITEHEAD,
+    EASTHAVEN,
+    YUKON,
+    RUSSIAN,
+    BAKERS,
+    EIGHT_OFF,
+    SEAHAVEN,
+    SPIDERETTE,
+];
+
+/// Storage keys written by earlier builds, and the registry id each one means.
+const LEGACY_KEYS: [(&str, &str); 1] = [(
+    "tripeaks",
+    solgame_core::engine::tripeaks::TRIPEAKS_NON_WRAPPING,
+)];
+
+/// A registered game played only through the shared engine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct SpecGame(&'static str);
+
+static ALL: LazyLock<Vec<SpecGame>> = LazyLock::new(|| {
+    registry::entries()
+        .iter()
+        .map(|entry| entry.id().as_str())
+        .filter(|id| !NATIVE_IDS.contains(id))
+        .map(SpecGame)
+        .collect()
+});
+
+impl SpecGame {
+    /// Every spec game, in registry (catalog) order.
+    pub fn all() -> &'static [Self] {
+        &ALL
+    }
+
+    /// The spec game with this registry id, also used as its storage key.
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::all().iter().copied().find(|game| game.0 == id)
+    }
+
+    /// The spec game stored under `key`: its registry id, or a key that an
+    /// earlier build wrote (TriPeaks was briefly stored as "tripeaks").
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::from_id(key).or_else(|| {
+            LEGACY_KEYS
+                .iter()
+                .find(|(old, _)| *old == key)
+                .and_then(|(_, id)| Self::from_id(id))
+        })
+    }
+
+    /// Registry id; also the persisted key in history, favourites and recents.
+    pub const fn id(self) -> &'static str {
+        self.0
+    }
+
+    pub fn entry(self) -> &'static Entry {
+        registry::lookup_str(self.0).expect("spec games come from the registry")
+    }
+
+    pub fn title(self) -> &'static str {
+        self.entry().metadata().name
+    }
+
+    pub fn shuffle_version(self) -> u8 {
+        self.entry().spec().shuffle_revision
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_registered_game_is_native_or_spec_exactly_once() {
+        for id in NATIVE_IDS {
+            assert!(registry::lookup_str(id).is_some(), "{id}");
+            assert!(SpecGame::from_id(id).is_none());
+        }
+        assert_eq!(
+            NATIVE_IDS.len() + SpecGame::all().len(),
+            registry::entries().len()
+        );
+        assert_eq!(
+            SpecGame::from_key("tripeaks"),
+            SpecGame::from_id("tripeaks-non-wrapping")
+        );
+        assert!(SpecGame::from_id("tripeaks").is_none());
+        for game in SpecGame::all() {
+            assert_eq!(SpecGame::from_id(game.id()), Some(*game));
+            assert_eq!(SpecGame::from_key(game.id()), Some(*game));
+            assert!(!game.title().is_empty());
+        }
+    }
+}

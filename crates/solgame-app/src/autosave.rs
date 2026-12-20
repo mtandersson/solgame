@@ -146,7 +146,8 @@ fn marker_id(record: &str) -> Result<&str, String> {
         return Err("Invalid legacy last-game record".into());
     };
     if !VARIANTS
-        .into_iter()
+        .iter()
+        .copied()
         .any(|v| [id(v, Mode::None), id(v, Mode::Vegas)].contains(&game_id))
     {
         return Err("Invalid last-game record".into());

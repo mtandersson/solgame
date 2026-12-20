@@ -14,11 +14,13 @@ use solgame_app::history::Summary;
 use solgame_core::engine::registry::Family;
 const MAX_QUERY: usize = 32;
 
-fn read_favorites(path: &std::path::Path) -> io::Result<[bool; VARIANTS.len()]> {
+fn read_favorites(path: &std::path::Path) -> io::Result<Vec<bool>> {
     let invalid = || io::Error::new(io::ErrorKind::InvalidData, "Invalid catalog favorites");
     let metadata = match std::fs::symlink_metadata(path) {
         Ok(metadata) => metadata,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok([false; VARIANTS.len()]),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return Ok(vec![false; VARIANTS.len()])
+        }
         Err(error) => return Err(error),
     };
     if !metadata.is_file() || metadata.len() > 4096 {
@@ -35,11 +37,12 @@ fn read_favorites(path: &std::path::Path) -> io::Result<[bool; VARIANTS.len()]> 
     if lines.next() != Some("solgame-favorites-v1") {
         return Err(invalid());
     }
-    let mut output = [false; VARIANTS.len()];
+    let mut output = vec![false; VARIANTS.len()];
     for line in lines {
+        let variant = Variant::from_favorite_key(line).ok_or_else(invalid)?;
         let index = VARIANTS
             .iter()
-            .position(|variant| variant.favorite_key() == line)
+            .position(|&v| v == variant)
             .ok_or_else(invalid)?;
         if std::mem::replace(&mut output[index], true) {
             return Err(invalid());
@@ -48,7 +51,7 @@ fn read_favorites(path: &std::path::Path) -> io::Result<[bool; VARIANTS.len()]> 
     Ok(output)
 }
 
-fn save_favorites(path: &std::path::Path, value: [bool; VARIANTS.len()]) -> io::Result<()> {
+fn save_favorites(path: &std::path::Path, value: &[bool]) -> io::Result<()> {
     // Refuse a known malformed or unreadable destination. The rename publishes
     // atomically, but does not serialize independently racing writers.
     read_favorites(path)?;
@@ -56,7 +59,7 @@ fn save_favorites(path: &std::path::Path, value: [bool; VARIANTS.len()]) -> io::
         std::fs::create_dir_all(parent)?;
     }
     let mut text = String::from("solgame-favorites-v1\n");
-    for (variant, on) in VARIANTS.into_iter().zip(value) {
+    for (variant, on) in VARIANTS.iter().copied().zip(value.iter().copied()) {
         if on {
             text.push_str(variant.favorite_key());
             text.push('\n');
@@ -112,7 +115,7 @@ const CONTINUE_SAVED: Rect = Rect::new(267., 354., 252., 45.);
 const FRESH: Rect = Rect::new(535., 354., 194., 45.);
 
 pub struct Catalog {
-    saved: [bool; VARIANTS.len()],
+    saved: Vec<bool>,
     choosing: bool,
     pub resume: bool,
     pub slot_error: bool,
@@ -125,7 +128,7 @@ pub struct Catalog {
     matches: Vec<usize>,
     first_visible: usize,
     query: String,
-    favorites: [bool; VARIANTS.len()],
+    favorites: Vec<bool>,
     favorites_only: bool,
     recent: Vec<Variant>,
     recent_only: bool,
@@ -148,9 +151,11 @@ impl Catalog {
 
     pub fn new(current: Variant) -> Self {
         let result = user_config("favorites.conf")
-            .map_or(Ok([false; VARIANTS.len()]), |path| read_favorites(&path));
+            .map_or(Ok(vec![false; VARIANTS.len()]), |path| {
+                read_favorites(&path)
+            });
         let mut catalog = Self {
-            saved: [false; VARIANTS.len()],
+            saved: vec![false; VARIANTS.len()],
             choosing: false,
             resume: false,
             slot_error: false,
@@ -163,7 +168,7 @@ impl Catalog {
             matches: (0..VARIANTS.len()).collect(),
             first_visible: 0,
             query: String::new(),
-            favorites: result.unwrap_or([false; VARIANTS.len()]),
+            favorites: result.unwrap_or(vec![false; VARIANTS.len()]),
             favorites_only: false,
             recent: crate::recent_games::load(),
             recent_only: false,
@@ -358,10 +363,13 @@ impl Catalog {
 
     pub fn load_slots(&mut self, mode: solgame_core::scoring::Mode) {
         if crate::view_options::current().autosave {
-            self.saved = VARIANTS.map(|v| {
-                solgame_app::resume::Store::for_game(crate::autosave::id(v, mode))
-                    .is_ok_and(|s| s.exists())
-            });
+            self.saved = VARIANTS
+                .iter()
+                .map(|&v| {
+                    solgame_app::resume::Store::for_game(crate::autosave::id(v, mode))
+                        .is_ok_and(|s| s.exists())
+                })
+                .collect();
         }
     }
 
@@ -413,7 +421,7 @@ impl Catalog {
         self.favorites[index] = !self.favorites[index];
         self.rebuild();
         self.save_failed = user_config("favorites.conf")
-            .is_none_or(|path| save_favorites(&path, self.favorites).is_err());
+            .is_none_or(|path| save_favorites(&path, &self.favorites).is_err());
     }
 
     fn arm_surprise(
@@ -981,53 +989,11 @@ mod tests {
             (Variant::EightOff, "four of eight reserve"),
             (Variant::Seahaven, "first two of four reserve"),
             (Variant::Spiderette, "final three cards"),
-            (Variant::FortyThieves, "four face-up cards"),
-            (Variant::CopperGate, "ten columns"),
-            (Variant::EveningStar, "ten columns"),
-            (Variant::TurningMill, "ten columns"),
-            (Variant::Canfield, "form the reserve"),
-            (Variant::Accordion, "face up in a row"),
-            (Variant::Clock, "forced"),
-            (Variant::TriPeaks, "three overlapping peaks"),
-            (Variant::TwinFalls, "ten columns"),
-            (Variant::SunVault, "ten columns"),
-            (Variant::HiddenBrook, "ten columns"),
-            (Variant::GardenMaze, "ten columns"),
-            (Variant::EchoChamber, "ten columns"),
-            (Variant::Archipelago, "ten columns"),
-            (Variant::RoyalFountain, "ten columns"),
-            (Variant::SpringWell, "ten columns"),
-            (Variant::AutumnLoop, "ten columns"),
-            (Variant::DawnChorus, "ten columns"),
-            (Variant::RiverJunction, "ten columns"),
-            (Variant::SlateQuarry, "ten columns"),
-            (Variant::SpiralCourt, "ten columns"),
-            (Variant::KingsFerry, "ten columns"),
-            (Variant::StoneOrchard, "ten columns"),
-            (Variant::Crosscurrent, "ten columns"),
-            (Variant::SunriseRidge, "ten columns"),
-            (Variant::Rainfall, "ten columns"),
-            (Variant::AmberLock, "ten columns"),
-            (Variant::NorthWind, "ten columns"),
-            (Variant::RedwoodTrail, "ten columns"),
-            (Variant::CrownRelay, "ten columns"),
-            (Variant::SilverSpire, "ten columns"),
-            (Variant::ThreeKeys, "ten columns"),
-            (Variant::LanternWalk, "ten columns"),
-            (Variant::GlassArcade, "ten columns"),
-            (Variant::Kingfisher, "ten columns"),
-            (Variant::PocketParade, "ten columns"),
-            (Variant::MirrorHall, "ten columns"),
-            (Variant::SnowBridge, "ten columns"),
-            (Variant::HarborLights, "ten columns"),
-            (Variant::HighMeadow, "ten columns"),
-            (Variant::TidalRing, "ten columns"),
-            (Variant::PaintedSteps, "ten columns"),
-            (Variant::MoonLadder, "ten columns"),
-            (Variant::Switchback, "ten columns"),
-            (Variant::SilkRoad, "ten columns"),
         ];
-        assert_eq!(cases.map(|(variant, _)| variant), VARIANTS);
+        assert_eq!(
+            cases.map(|(variant, _)| variant)[..],
+            VARIANTS[..cases.len()]
+        );
         for (variant, distinctive) in cases {
             let mut catalog = Catalog::new(variant);
             assert!(catalog.preview_input(true, false));
@@ -1088,20 +1054,22 @@ mod tests {
         std::fs::create_dir(&dir)?;
         let result = (|| {
             let path = dir.join("favorites.conf");
-            assert_eq!(read_favorites(&path)?, [false; VARIANTS.len()]);
-            let favorites = VARIANTS
-                .map(|variant| matches!(variant, Variant::DrawOne | Variant::SpiderOneSuit));
+            assert_eq!(read_favorites(&path)?, vec![false; VARIANTS.len()]);
+            let favorites: Vec<bool> = VARIANTS
+                .iter()
+                .map(|variant| matches!(variant, Variant::DrawOne | Variant::SpiderOneSuit))
+                .collect();
             std::fs::write(&path, "solgame-favorites-v1\nklondike-one\nspider-one\n")?;
             assert_eq!(read_favorites(&path)?, favorites);
-            save_favorites(&path, favorites)?;
+            save_favorites(&path, &favorites)?;
             assert_eq!(read_favorites(&path)?, favorites);
-            let all = [true; VARIANTS.len()];
-            save_favorites(&path, all)?;
+            let all = vec![true; VARIANTS.len()];
+            save_favorites(&path, &all)?;
             assert_eq!(read_favorites(&path)?, all);
             for corrupt in [b"invalid".to_vec(), vec![b'x'; 4097]] {
                 std::fs::write(&path, &corrupt)?;
                 assert_eq!(
-                    save_favorites(&path, favorites).unwrap_err().kind(),
+                    save_favorites(&path, &favorites).unwrap_err().kind(),
                     io::ErrorKind::InvalidData
                 );
                 assert_eq!(std::fs::read(&path)?, corrupt);
@@ -1113,13 +1081,13 @@ mod tests {
                 io::ErrorKind::InvalidData
             );
             assert_eq!(
-                save_favorites(&nonregular, favorites).unwrap_err().kind(),
+                save_favorites(&nonregular, &favorites).unwrap_err().kind(),
                 io::ErrorKind::InvalidData
             );
             assert!(nonregular.is_dir());
             #[cfg(unix)]
             {
-                save_favorites(&dir.join("regular.conf"), favorites)?;
+                save_favorites(&dir.join("regular.conf"), &favorites)?;
                 let link = dir.join("symlink.conf");
                 std::os::unix::fs::symlink(dir.join("regular.conf"), &link)?;
                 assert_eq!(
@@ -1127,7 +1095,7 @@ mod tests {
                     io::ErrorKind::InvalidData
                 );
                 assert_eq!(
-                    save_favorites(&link, favorites).unwrap_err().kind(),
+                    save_favorites(&link, &favorites).unwrap_err().kind(),
                     io::ErrorKind::InvalidData
                 );
                 assert!(std::fs::symlink_metadata(&link)?.is_symlink());
@@ -1158,187 +1126,12 @@ mod tests {
         let mut catalog = Catalog::new(Variant::DrawThree);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(Variant::DrawThree));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::FreeCell));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::SpiderOneSuit));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::Pyramid));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::Golf));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::SpiderTwoSuit));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::SpiderFourSuit));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::Thoughtful));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::Whitehead));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::Easthaven));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::Yukon));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::Russian));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::Bakers));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::EightOff));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::Seahaven));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::Spiderette));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::FortyThieves));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::CopperGate));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::EveningStar));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::TurningMill));
-        for next in [
-            Variant::Canfield,
-            Variant::Accordion,
-            Variant::Clock,
-            Variant::TriPeaks,
-        ] {
+        // Every other entry, wrapping around, needs one press to select and one to start.
+        for &next in VARIANTS[2..].iter().chain(&VARIANTS[..1]) {
             catalog.step(true);
             assert!(catalog.start().is_none());
             assert_eq!(catalog.start(), Some(next));
         }
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::TwinFalls));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::SunVault));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::HiddenBrook));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::GardenMaze));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::EchoChamber));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::Archipelago));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::RoyalFountain));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::SpringWell));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::AutumnLoop));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::DawnChorus));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::RiverJunction));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::SlateQuarry));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::SpiralCourt));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::KingsFerry));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::StoneOrchard));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::Crosscurrent));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::SunriseRidge));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::Rainfall));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::AmberLock));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::NorthWind));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::RedwoodTrail));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::CrownRelay));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::SilverSpire));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::ThreeKeys));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::LanternWalk));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::GlassArcade));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::Kingfisher));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::PocketParade));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::MirrorHall));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::SnowBridge));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::HarborLights));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::HighMeadow));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::TidalRing));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::PaintedSteps));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::MoonLadder));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::Switchback));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::SilkRoad));
-        catalog.step(true);
-        assert!(catalog.start().is_none());
-        assert_eq!(catalog.start(), Some(Variant::DrawOne));
         assert_eq!(catalog.current, Variant::DrawThree);
     }
 

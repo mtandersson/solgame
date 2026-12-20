@@ -1,7 +1,7 @@
 //! Presentation identity and capability metadata. Persistence codecs own their
 //! wire IDs; this mapping does not use Rust enum discriminants.
 pub use registry::Navigation;
-use solgame_app::{resume::Profile, spider_game::SpiderProfile};
+use solgame_app::{resume::Profile, spec_game::SpecGame, spider_game::SpiderProfile};
 use solgame_core::{
     engine::{
         freecell::{BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
@@ -15,6 +15,7 @@ use solgame_core::{
     },
     DrawProfile,
 };
+use std::sync::LazyLock;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Variant {
@@ -35,54 +36,19 @@ pub enum Variant {
     EightOff,
     Seahaven,
     Spiderette,
-    FortyThieves,
-    CopperGate,
-    EveningStar,
-    TurningMill,
-    Canfield,
-    Accordion,
-    Clock,
-    TriPeaks,
-    TwinFalls,
-    SunVault,
-    HiddenBrook,
-    GardenMaze,
-    EchoChamber,
-    Archipelago,
-    RoyalFountain,
-    SpringWell,
-    AutumnLoop,
-    DawnChorus,
-    RiverJunction,
-    SlateQuarry,
-    SpiralCourt,
-    KingsFerry,
-    StoneOrchard,
-    Crosscurrent,
-    SunriseRidge,
-    Rainfall,
-    AmberLock,
-    NorthWind,
-    RedwoodTrail,
-    CrownRelay,
-    SilverSpire,
-    ThreeKeys,
-    LanternWalk,
-    GlassArcade,
-    Kingfisher,
-    PocketParade,
-    MirrorHall,
-    SnowBridge,
-    HarborLights,
-    HighMeadow,
-    TidalRing,
-    PaintedSteps,
-    MoonLadder,
-    Switchback,
-    SilkRoad,
+    /// A game played only through the shared engine; see [`SpecGame`].
+    Spec(SpecGame),
 }
 
-pub const VARIANTS: [Variant; 62] = [
+/// Every catalog entry: native games, then spec games in registry order.
+pub static VARIANTS: LazyLock<Vec<Variant>> = LazyLock::new(|| {
+    NATIVE
+        .into_iter()
+        .chain(SpecGame::all().iter().copied().map(Variant::Spec))
+        .collect()
+});
+
+const NATIVE: [Variant; 17] = [
     Variant::DrawOne,
     Variant::DrawThree,
     Variant::FreeCell,
@@ -100,51 +66,6 @@ pub const VARIANTS: [Variant; 62] = [
     Variant::EightOff,
     Variant::Seahaven,
     Variant::Spiderette,
-    Variant::FortyThieves,
-    Variant::CopperGate,
-    Variant::EveningStar,
-    Variant::TurningMill,
-    Variant::Canfield,
-    Variant::Accordion,
-    Variant::Clock,
-    Variant::TriPeaks,
-    Variant::TwinFalls,
-    Variant::SunVault,
-    Variant::HiddenBrook,
-    Variant::GardenMaze,
-    Variant::EchoChamber,
-    Variant::Archipelago,
-    Variant::RoyalFountain,
-    Variant::SpringWell,
-    Variant::AutumnLoop,
-    Variant::DawnChorus,
-    Variant::RiverJunction,
-    Variant::SlateQuarry,
-    Variant::SpiralCourt,
-    Variant::KingsFerry,
-    Variant::StoneOrchard,
-    Variant::Crosscurrent,
-    Variant::SunriseRidge,
-    Variant::Rainfall,
-    Variant::AmberLock,
-    Variant::NorthWind,
-    Variant::RedwoodTrail,
-    Variant::CrownRelay,
-    Variant::SilverSpire,
-    Variant::ThreeKeys,
-    Variant::LanternWalk,
-    Variant::GlassArcade,
-    Variant::Kingfisher,
-    Variant::PocketParade,
-    Variant::MirrorHall,
-    Variant::SnowBridge,
-    Variant::HarborLights,
-    Variant::HighMeadow,
-    Variant::TidalRing,
-    Variant::PaintedSteps,
-    Variant::MoonLadder,
-    Variant::Switchback,
-    Variant::SilkRoad,
 ];
 
 impl Variant {
@@ -167,51 +88,7 @@ impl Variant {
             Self::EightOff => EIGHT_OFF,
             Self::Seahaven => SEAHAVEN,
             Self::Spiderette => SPIDERETTE,
-            Self::FortyThieves => solgame_core::engine::forty_thieves::FORTY_THIEVES,
-            Self::CopperGate => solgame_core::engine::forty_thieves::COPPER_GATE,
-            Self::EveningStar => solgame_core::engine::forty_thieves::EVENING_STAR,
-            Self::TurningMill => solgame_core::engine::forty_thieves::TURNING_MILL,
-            Self::Canfield => solgame_core::engine::canfield::CANFIELD,
-            Self::Accordion => solgame_core::engine::accordion::ACCORDION,
-            Self::Clock => solgame_core::engine::clock::CLOCK,
-            Self::TriPeaks => solgame_core::engine::tripeaks::TRIPEAKS_NON_WRAPPING,
-            Self::TwinFalls => solgame_core::engine::forty_thieves::TWIN_FALLS,
-            Self::SunVault => solgame_core::engine::forty_thieves::SUN_VAULT,
-            Self::HiddenBrook => solgame_core::engine::forty_thieves::HIDDEN_BROOK,
-            Self::GardenMaze => solgame_core::engine::forty_thieves::GARDEN_MAZE,
-            Self::EchoChamber => solgame_core::engine::forty_thieves::ECHO_CHAMBER,
-            Self::Archipelago => solgame_core::engine::forty_thieves::ARCHIPELAGO,
-            Self::RoyalFountain => solgame_core::engine::forty_thieves::ROYAL_FOUNTAIN,
-            Self::SpringWell => solgame_core::engine::forty_thieves::SPRING_WELL,
-            Self::AutumnLoop => solgame_core::engine::forty_thieves::AUTUMN_LOOP,
-            Self::DawnChorus => solgame_core::engine::forty_thieves::DAWN_CHORUS,
-            Self::RiverJunction => solgame_core::engine::forty_thieves::RIVER_JUNCTION,
-            Self::SlateQuarry => solgame_core::engine::forty_thieves::SLATE_QUARRY,
-            Self::SpiralCourt => solgame_core::engine::forty_thieves::SPIRAL_COURT,
-            Self::KingsFerry => solgame_core::engine::forty_thieves::KINGS_FERRY,
-            Self::StoneOrchard => solgame_core::engine::forty_thieves::STONE_ORCHARD,
-            Self::Crosscurrent => solgame_core::engine::forty_thieves::CROSSCURRENT,
-            Self::SunriseRidge => solgame_core::engine::forty_thieves::SUNRISE_RIDGE,
-            Self::Rainfall => solgame_core::engine::forty_thieves::RAINFALL,
-            Self::AmberLock => solgame_core::engine::forty_thieves::AMBER_LOCK,
-            Self::NorthWind => solgame_core::engine::forty_thieves::NORTH_WIND,
-            Self::RedwoodTrail => solgame_core::engine::forty_thieves::REDWOOD_TRAIL,
-            Self::CrownRelay => solgame_core::engine::forty_thieves::CROWN_RELAY,
-            Self::SilverSpire => solgame_core::engine::forty_thieves::SILVER_SPIRE,
-            Self::ThreeKeys => solgame_core::engine::forty_thieves::THREE_KEYS,
-            Self::LanternWalk => solgame_core::engine::forty_thieves::LANTERN_WALK,
-            Self::GlassArcade => solgame_core::engine::forty_thieves::GLASS_ARCADE,
-            Self::Kingfisher => solgame_core::engine::forty_thieves::KINGFISHER,
-            Self::PocketParade => solgame_core::engine::forty_thieves::POCKET_PARADE,
-            Self::MirrorHall => solgame_core::engine::forty_thieves::MIRROR_HALL,
-            Self::SnowBridge => solgame_core::engine::forty_thieves::SNOW_BRIDGE,
-            Self::HarborLights => solgame_core::engine::forty_thieves::HARBOR_LIGHTS,
-            Self::HighMeadow => solgame_core::engine::forty_thieves::HIGH_MEADOW,
-            Self::TidalRing => solgame_core::engine::forty_thieves::TIDAL_RING,
-            Self::PaintedSteps => solgame_core::engine::forty_thieves::PAINTED_STEPS,
-            Self::MoonLadder => solgame_core::engine::forty_thieves::MOON_LADDER,
-            Self::Switchback => solgame_core::engine::forty_thieves::SWITCHBACK,
-            Self::SilkRoad => solgame_core::engine::forty_thieves::SILK_ROAD,
+            Self::Spec(game) => game.id(),
         }
     }
 
@@ -252,54 +129,18 @@ impl Variant {
             Self::EightOff => "eight-off",
             Self::Seahaven => "seahaven-towers",
             Self::Spiderette => "spiderette",
-            Self::FortyThieves => "forty-thieves",
-            Self::CopperGate => "copper-gate",
-            Self::EveningStar => "evening-star",
-            Self::TurningMill => "turning-mill",
-            Self::Canfield => "canfield",
-            Self::Accordion => "accordion",
-            Self::Clock => "clock",
-            Self::TriPeaks => "tripeaks",
-            Self::TwinFalls => "twin-falls",
-            Self::SunVault => "sun-vault",
-            Self::HiddenBrook => "hidden-brook",
-            Self::GardenMaze => "garden-maze",
-            Self::EchoChamber => "echo-chamber",
-            Self::Archipelago => "archipelago",
-            Self::RoyalFountain => "royal-fountain",
-            Self::SpringWell => "spring-well",
-            Self::AutumnLoop => "autumn-loop",
-            Self::DawnChorus => "dawn-chorus",
-            Self::RiverJunction => "river-junction",
-            Self::SlateQuarry => "slate-quarry",
-            Self::SpiralCourt => "spiral-court",
-            Self::KingsFerry => "kings-ferry",
-            Self::StoneOrchard => "stone-orchard",
-            Self::Crosscurrent => "crosscurrent",
-            Self::SunriseRidge => "sunrise-ridge",
-            Self::Rainfall => "rainfall",
-            Self::AmberLock => "amber-lock",
-            Self::NorthWind => "north-wind",
-            Self::RedwoodTrail => "redwood-trail",
-            Self::CrownRelay => "crown-relay",
-            Self::SilverSpire => "silver-spire",
-            Self::ThreeKeys => "three-keys",
-            Self::LanternWalk => "lantern-walk",
-            Self::GlassArcade => "glass-arcade",
-            Self::Kingfisher => "kingfisher",
-            Self::PocketParade => "pocket-parade",
-            Self::MirrorHall => "mirror-hall",
-            Self::SnowBridge => "snow-bridge",
-            Self::HarborLights => "harbor-lights",
-            Self::HighMeadow => "high-meadow",
-            Self::TidalRing => "tidal-ring",
-            Self::PaintedSteps => "painted-steps",
-            Self::MoonLadder => "moon-ladder",
-            Self::Switchback => "switchback",
-            Self::SilkRoad => "silk-road",
             Self::Pyramid => "pyramid",
             Self::Golf => "golf",
+            Self::Spec(game) => game.id(),
         }
+    }
+
+    /// The catalog entry stored under `key` in favourites and recents.
+    pub fn from_favorite_key(key: &str) -> Option<Self> {
+        NATIVE
+            .into_iter()
+            .find(|variant| variant.favorite_key() == key)
+            .or_else(|| SpecGame::from_key(key).map(Self::Spec))
     }
 
     pub const fn checkpoint_profile(self) -> Option<Profile> {
@@ -319,53 +160,9 @@ impl Variant {
             Self::EightOff => Some(Profile::EightOff),
             Self::Seahaven => Some(Profile::Seahaven),
             Self::Spiderette => Some(Profile::Spiderette),
-            Self::FortyThieves => Some(Profile::FortyThieves),
-            Self::CopperGate => Some(Profile::CopperGate),
-            Self::EveningStar => Some(Profile::EveningStar),
-            Self::TurningMill => Some(Profile::TurningMill),
-            Self::Canfield => Some(Profile::Canfield),
-            Self::Accordion => Some(Profile::Accordion),
-            Self::Clock => Some(Profile::Clock),
-            Self::TriPeaks => Some(Profile::TriPeaks),
-            Self::TwinFalls => Some(Profile::TwinFalls),
-            Self::SunVault => Some(Profile::SunVault),
-            Self::HiddenBrook => Some(Profile::HiddenBrook),
-            Self::GardenMaze => Some(Profile::GardenMaze),
-            Self::EchoChamber => Some(Profile::EchoChamber),
-            Self::Archipelago => Some(Profile::Archipelago),
-            Self::RoyalFountain => Some(Profile::RoyalFountain),
-            Self::SpringWell => Some(Profile::SpringWell),
-            Self::AutumnLoop => Some(Profile::AutumnLoop),
-            Self::DawnChorus => Some(Profile::DawnChorus),
-            Self::RiverJunction => Some(Profile::RiverJunction),
-            Self::SlateQuarry => Some(Profile::SlateQuarry),
-            Self::SpiralCourt => Some(Profile::SpiralCourt),
-            Self::KingsFerry => Some(Profile::KingsFerry),
-            Self::StoneOrchard => Some(Profile::StoneOrchard),
-            Self::Crosscurrent => Some(Profile::Crosscurrent),
-            Self::SunriseRidge => Some(Profile::SunriseRidge),
-            Self::Rainfall => Some(Profile::Rainfall),
-            Self::AmberLock => Some(Profile::AmberLock),
-            Self::NorthWind => Some(Profile::NorthWind),
-            Self::RedwoodTrail => Some(Profile::RedwoodTrail),
-            Self::CrownRelay => Some(Profile::CrownRelay),
-            Self::SilverSpire => Some(Profile::SilverSpire),
-            Self::ThreeKeys => Some(Profile::ThreeKeys),
-            Self::LanternWalk => Some(Profile::LanternWalk),
-            Self::GlassArcade => Some(Profile::GlassArcade),
-            Self::Kingfisher => Some(Profile::Kingfisher),
-            Self::PocketParade => Some(Profile::PocketParade),
-            Self::MirrorHall => Some(Profile::MirrorHall),
-            Self::SnowBridge => Some(Profile::SnowBridge),
-            Self::HarborLights => Some(Profile::HarborLights),
-            Self::HighMeadow => Some(Profile::HighMeadow),
-            Self::TidalRing => Some(Profile::TidalRing),
-            Self::PaintedSteps => Some(Profile::PaintedSteps),
-            Self::MoonLadder => Some(Profile::MoonLadder),
-            Self::Switchback => Some(Profile::Switchback),
-            Self::SilkRoad => Some(Profile::SilkRoad),
             Self::Pyramid => Some(Profile::PyramidSinglePass),
             Self::Golf => Some(Profile::GolfNonWrapping),
+            Self::Spec(game) => Some(Profile::Spec(game)),
         }
     }
 
@@ -389,51 +186,7 @@ impl Variant {
             Self::EightOff => Native::EightOff,
             Self::Seahaven => Native::Seahaven,
             Self::Spiderette => Native::Spiderette,
-            Self::FortyThieves => Native::FortyThieves,
-            Self::CopperGate => Native::CopperGate,
-            Self::EveningStar => Native::EveningStar,
-            Self::TurningMill => Native::TurningMill,
-            Self::Canfield => Native::Canfield,
-            Self::Accordion => Native::Accordion,
-            Self::Clock => Native::Clock,
-            Self::TriPeaks => Native::TriPeaks,
-            Self::TwinFalls => Native::TwinFalls,
-            Self::SunVault => Native::SunVault,
-            Self::HiddenBrook => Native::HiddenBrook,
-            Self::GardenMaze => Native::GardenMaze,
-            Self::EchoChamber => Native::EchoChamber,
-            Self::Archipelago => Native::Archipelago,
-            Self::RoyalFountain => Native::RoyalFountain,
-            Self::SpringWell => Native::SpringWell,
-            Self::AutumnLoop => Native::AutumnLoop,
-            Self::DawnChorus => Native::DawnChorus,
-            Self::RiverJunction => Native::RiverJunction,
-            Self::SlateQuarry => Native::SlateQuarry,
-            Self::SpiralCourt => Native::SpiralCourt,
-            Self::KingsFerry => Native::KingsFerry,
-            Self::StoneOrchard => Native::StoneOrchard,
-            Self::Crosscurrent => Native::Crosscurrent,
-            Self::SunriseRidge => Native::SunriseRidge,
-            Self::Rainfall => Native::Rainfall,
-            Self::AmberLock => Native::AmberLock,
-            Self::NorthWind => Native::NorthWind,
-            Self::RedwoodTrail => Native::RedwoodTrail,
-            Self::CrownRelay => Native::CrownRelay,
-            Self::SilverSpire => Native::SilverSpire,
-            Self::ThreeKeys => Native::ThreeKeys,
-            Self::LanternWalk => Native::LanternWalk,
-            Self::GlassArcade => Native::GlassArcade,
-            Self::Kingfisher => Native::Kingfisher,
-            Self::PocketParade => Native::PocketParade,
-            Self::MirrorHall => Native::MirrorHall,
-            Self::SnowBridge => Native::SnowBridge,
-            Self::HarborLights => Native::HarborLights,
-            Self::HighMeadow => Native::HighMeadow,
-            Self::TidalRing => Native::TidalRing,
-            Self::PaintedSteps => Native::PaintedSteps,
-            Self::MoonLadder => Native::MoonLadder,
-            Self::Switchback => Native::Switchback,
-            Self::SilkRoad => Native::SilkRoad,
+            Self::Spec(game) => Native::Spec(game),
         }
     }
 
@@ -486,7 +239,7 @@ mod tests {
     fn ten_column_games_have_distinct_play_rules() {
         use solgame_core::engine::ZoneRole;
         let mut seen = Vec::new();
-        for variant in VARIANTS {
+        for &variant in VARIANTS.iter() {
             let game = variant.spec();
             if game.zones_of(ZoneRole::Tableau).len() != 10
                 || game.first_of(ZoneRole::Foundation).is_none()
@@ -531,66 +284,32 @@ mod tests {
             ("eight-off", "Eight Off", Navigation::Piles),
             ("seahaven-towers", "Seahaven Towers", Navigation::Piles),
             ("spiderette", "Spiderette", Navigation::Piles),
-            ("forty-thieves", "Forty Thieves", Navigation::Piles),
-            ("copper-gate", "Copper Gate", Navigation::Piles),
-            ("evening-star", "Evening Star", Navigation::Piles),
-            ("turning-mill", "Turning Mill", Navigation::Piles),
-            ("canfield", "Canfield", Navigation::Piles),
-            ("accordion", "Accordion", Navigation::Piles),
-            ("clock", "Clock", Navigation::Piles),
-            (
-                "tripeaks-non-wrapping",
-                "TriPeaks",
-                Navigation::ExposedCards,
-            ),
-            ("twin-falls", "Twin Falls", Navigation::Piles),
-            ("sun-vault", "Sun Vault", Navigation::Piles),
-            ("hidden-brook", "Hidden Brook", Navigation::Piles),
-            ("garden-maze", "Garden Maze", Navigation::Piles),
-            ("echo-chamber", "Echo Chamber", Navigation::Piles),
-            ("archipelago", "Archipelago", Navigation::Piles),
-            ("royal-fountain", "Royal Fountain", Navigation::Piles),
-            ("spring-well", "Spring Well", Navigation::Piles),
-            ("autumn-loop", "Autumn Loop", Navigation::Piles),
-            ("dawn-chorus", "Dawn Chorus", Navigation::Piles),
-            ("river-junction", "River Junction", Navigation::Piles),
-            ("slate-quarry", "Slate Quarry", Navigation::Piles),
-            ("spiral-court", "Spiral Court", Navigation::Piles),
-            ("kings-ferry", "Kings Ferry", Navigation::Piles),
-            ("stone-orchard", "Stone Orchard", Navigation::Piles),
-            ("crosscurrent", "Crosscurrent", Navigation::Piles),
-            ("sunrise-ridge", "Sunrise Ridge", Navigation::Piles),
-            ("rainfall", "Rainfall", Navigation::Piles),
-            ("amber-lock", "Amber Lock", Navigation::Piles),
-            ("north-wind", "North Wind", Navigation::Piles),
-            ("redwood-trail", "Redwood Trail", Navigation::Piles),
-            ("crown-relay", "Crown Relay", Navigation::Piles),
-            ("silver-spire", "Silver Spire", Navigation::Piles),
-            ("three-keys", "Three Keys", Navigation::Piles),
-            ("lantern-walk", "Lantern Walk", Navigation::Piles),
-            ("glass-arcade", "Glass Arcade", Navigation::Piles),
-            ("kingfisher", "Kingfisher", Navigation::Piles),
-            ("pocket-parade", "Pocket Parade", Navigation::Piles),
-            ("mirror-hall", "Mirror Hall", Navigation::Piles),
-            ("snow-bridge", "Snow Bridge", Navigation::Piles),
-            ("harbor-lights", "Harbor Lights", Navigation::Piles),
-            ("high-meadow", "High Meadow", Navigation::Piles),
-            ("tidal-ring", "Tidal Ring", Navigation::Piles),
-            ("painted-steps", "Painted Steps", Navigation::Piles),
-            ("moon-ladder", "Moon Ladder", Navigation::Piles),
-            ("switchback", "Switchback", Navigation::Piles),
-            ("silk-road", "Silk Road", Navigation::Piles),
         ];
-        assert_eq!(
-            VARIANTS.map(|v| (v.registry_key(), v.title(), v.navigation())),
-            expected
-        );
+        let natives: Vec<_> = VARIANTS[..expected.len()]
+            .iter()
+            .map(|v| (v.registry_key(), v.title(), v.navigation()))
+            .collect();
+        assert_eq!(natives, expected);
+        // Spec games follow in registry order, keyed and titled by the registry.
+        let specs: Vec<_> = VARIANTS[expected.len()..].to_vec();
+        let registry: Vec<_> = SpecGame::all().iter().copied().map(Variant::Spec).collect();
+        assert_eq!(specs, registry);
+        for variant in specs {
+            let Variant::Spec(game) = variant else {
+                unreachable!()
+            };
+            assert_eq!(variant.registry_key(), game.id());
+            assert_eq!(variant.title(), game.title());
+        }
     }
 
     #[test]
     fn catalog_order_and_persistence_keys_stay_stable() {
         assert_eq!(
-            VARIANTS.map(Variant::favorite_key),
+            VARIANTS[..17]
+                .iter()
+                .map(|v| v.favorite_key())
+                .collect::<Vec<_>>(),
             [
                 "klondike-one",
                 "klondike-three",
@@ -609,55 +328,13 @@ mod tests {
                 "eight-off",
                 "seahaven-towers",
                 "spiderette",
-                "forty-thieves",
-                "copper-gate",
-                "evening-star",
-                "turning-mill",
-                "canfield",
-                "accordion",
-                "clock",
-                "tripeaks",
-                "twin-falls",
-                "sun-vault",
-                "hidden-brook",
-                "garden-maze",
-                "echo-chamber",
-                "archipelago",
-                "royal-fountain",
-                "spring-well",
-                "autumn-loop",
-                "dawn-chorus",
-                "river-junction",
-                "slate-quarry",
-                "spiral-court",
-                "kings-ferry",
-                "stone-orchard",
-                "crosscurrent",
-                "sunrise-ridge",
-                "rainfall",
-                "amber-lock",
-                "north-wind",
-                "redwood-trail",
-                "crown-relay",
-                "silver-spire",
-                "three-keys",
-                "lantern-walk",
-                "glass-arcade",
-                "kingfisher",
-                "pocket-parade",
-                "mirror-hall",
-                "snow-bridge",
-                "harbor-lights",
-                "high-meadow",
-                "tidal-ring",
-                "painted-steps",
-                "moon-ladder",
-                "switchback",
-                "silk-road",
             ]
         );
         assert_eq!(
-            VARIANTS.map(Variant::checkpoint_profile),
+            VARIANTS[..17]
+                .iter()
+                .map(|v| v.checkpoint_profile())
+                .collect::<Vec<_>>(),
             [
                 Some(Profile::Klondike(DrawProfile::One)),
                 Some(Profile::Klondike(DrawProfile::Three)),
@@ -676,53 +353,25 @@ mod tests {
                 Some(Profile::EightOff),
                 Some(Profile::Seahaven),
                 Some(Profile::Spiderette),
-                Some(Profile::FortyThieves),
-                Some(Profile::CopperGate),
-                Some(Profile::EveningStar),
-                Some(Profile::TurningMill),
-                Some(Profile::Canfield),
-                Some(Profile::Accordion),
-                Some(Profile::Clock),
-                Some(Profile::TriPeaks),
-                Some(Profile::TwinFalls),
-                Some(Profile::SunVault),
-                Some(Profile::HiddenBrook),
-                Some(Profile::GardenMaze),
-                Some(Profile::EchoChamber),
-                Some(Profile::Archipelago),
-                Some(Profile::RoyalFountain),
-                Some(Profile::SpringWell),
-                Some(Profile::AutumnLoop),
-                Some(Profile::DawnChorus),
-                Some(Profile::RiverJunction),
-                Some(Profile::SlateQuarry),
-                Some(Profile::SpiralCourt),
-                Some(Profile::KingsFerry),
-                Some(Profile::StoneOrchard),
-                Some(Profile::Crosscurrent),
-                Some(Profile::SunriseRidge),
-                Some(Profile::Rainfall),
-                Some(Profile::AmberLock),
-                Some(Profile::NorthWind),
-                Some(Profile::RedwoodTrail),
-                Some(Profile::CrownRelay),
-                Some(Profile::SilverSpire),
-                Some(Profile::ThreeKeys),
-                Some(Profile::LanternWalk),
-                Some(Profile::GlassArcade),
-                Some(Profile::Kingfisher),
-                Some(Profile::PocketParade),
-                Some(Profile::MirrorHall),
-                Some(Profile::SnowBridge),
-                Some(Profile::HarborLights),
-                Some(Profile::HighMeadow),
-                Some(Profile::TidalRing),
-                Some(Profile::PaintedSteps),
-                Some(Profile::MoonLadder),
-                Some(Profile::Switchback),
-                Some(Profile::SilkRoad),
             ]
         );
+        // Favourites and recents written under TriPeaks' earlier key still load.
+        assert_eq!(
+            Variant::from_favorite_key("tripeaks"),
+            SpecGame::from_id("tripeaks-non-wrapping").map(Variant::Spec)
+        );
+        // A spec game's registry id is its persisted key everywhere.
+        for &variant in &VARIANTS[17..] {
+            assert_eq!(
+                Variant::from_favorite_key(variant.favorite_key()),
+                Some(variant)
+            );
+            let Variant::Spec(game) = variant else {
+                unreachable!()
+            };
+            assert_eq!(variant.favorite_key(), game.id());
+            assert_eq!(variant.checkpoint_profile(), Some(Profile::Spec(game)));
+        }
         for draw in [DrawProfile::One, DrawProfile::Three] {
             assert_eq!(
                 Variant::from_klondike(draw).checkpoint_profile(),

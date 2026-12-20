@@ -3,6 +3,7 @@
 //! Undo opcode. Replay rebuilds engine history, so undo still works on resume.
 
 use crate::history::{Attempt, AttemptId, Deal, Variant, Win};
+use crate::spec_game::SpecGame;
 use crate::spider_game::{SpiderGame, SpiderProfile};
 use solgame_core::engine::{
     self, registry,
@@ -37,56 +38,13 @@ pub enum Profile {
     EightOff,
     Seahaven,
     Spiderette,
-    FortyThieves,
-    CopperGate,
-    EveningStar,
-    TurningMill,
-    Canfield,
-    Accordion,
-    Clock,
-    TriPeaks,
-    TwinFalls,
-    SunVault,
-    HiddenBrook,
-    GardenMaze,
-    EchoChamber,
-    Archipelago,
-    RoyalFountain,
-    SpringWell,
-    AutumnLoop,
-    DawnChorus,
-    RiverJunction,
-    SlateQuarry,
-    SpiralCourt,
-    KingsFerry,
-    StoneOrchard,
-    Crosscurrent,
-    SunriseRidge,
-    Rainfall,
-    AmberLock,
-    NorthWind,
-    RedwoodTrail,
-    CrownRelay,
-    SilverSpire,
-    ThreeKeys,
-    LanternWalk,
-    GlassArcade,
-    Kingfisher,
-    PocketParade,
-    MirrorHall,
-    SnowBridge,
-    HarborLights,
-    HighMeadow,
-    TidalRing,
-    PaintedSteps,
-    MoonLadder,
-    Switchback,
-    SilkRoad,
     SpiderOne,
     SpiderTwo,
     SpiderFour,
     PyramidSinglePass,
     GolfNonWrapping,
+    /// A game played only through the shared engine; it saves only as `SaveGame`.
+    Spec(SpecGame),
 }
 
 impl Profile {
@@ -118,51 +76,8 @@ impl Profile {
             Self::EightOff => 14,
             Self::Seahaven => 15,
             Self::Spiderette => 16,
-            Self::FortyThieves => 17,
-            Self::CopperGate => 18,
-            Self::EveningStar => 57,
-            Self::TurningMill => 56,
-            Self::Canfield => 100,
-            Self::Accordion => 101,
-            Self::Clock => 102,
-            Self::TriPeaks => 103,
-            Self::TwinFalls => 55,
-            Self::SunVault => 54,
-            Self::HiddenBrook => 53,
-            Self::GardenMaze => 52,
-            Self::EchoChamber => 51,
-            Self::Archipelago => 50,
-            Self::RoyalFountain => 49,
-            Self::SpringWell => 48,
-            Self::AutumnLoop => 47,
-            Self::DawnChorus => 46,
-            Self::RiverJunction => 45,
-            Self::SlateQuarry => 44,
-            Self::SpiralCourt => 43,
-            Self::KingsFerry => 42,
-            Self::StoneOrchard => 41,
-            Self::Crosscurrent => 40,
-            Self::SunriseRidge => 39,
-            Self::Rainfall => 38,
-            Self::AmberLock => 37,
-            Self::NorthWind => 36,
-            Self::RedwoodTrail => 35,
-            Self::CrownRelay => 34,
-            Self::SilverSpire => 33,
-            Self::ThreeKeys => 32,
-            Self::LanternWalk => 31,
-            Self::GlassArcade => 30,
-            Self::Kingfisher => 29,
-            Self::PocketParade => 28,
-            Self::MirrorHall => 27,
-            Self::SnowBridge => 26,
-            Self::HarborLights => 25,
-            Self::HighMeadow => 24,
-            Self::TidalRing => 23,
-            Self::PaintedSteps => 22,
-            Self::MoonLadder => 21,
-            Self::Switchback => 20,
-            Self::SilkRoad => 19,
+            // Never written: `encode` replays first, and spec games refuse to replay.
+            Self::Spec(_) => u8::MAX,
         }
     }
 
@@ -185,56 +100,11 @@ impl Profile {
             14 => Ok(Self::EightOff),
             15 => Ok(Self::Seahaven),
             16 => Ok(Self::Spiderette),
-            17 => Ok(Self::FortyThieves),
-            18 => Ok(Self::CopperGate),
-            57 => Ok(Self::EveningStar),
-            56 => Ok(Self::TurningMill),
-            100 => Ok(Self::Canfield),
-            101 => Ok(Self::Accordion),
-            102 => Ok(Self::Clock),
-            103 => Ok(Self::TriPeaks),
-            55 => Ok(Self::TwinFalls),
-            54 => Ok(Self::SunVault),
-            53 => Ok(Self::HiddenBrook),
-            52 => Ok(Self::GardenMaze),
-            51 => Ok(Self::EchoChamber),
-            50 => Ok(Self::Archipelago),
-            49 => Ok(Self::RoyalFountain),
-            48 => Ok(Self::SpringWell),
-            47 => Ok(Self::AutumnLoop),
-            46 => Ok(Self::DawnChorus),
-            45 => Ok(Self::RiverJunction),
-            44 => Ok(Self::SlateQuarry),
-            43 => Ok(Self::SpiralCourt),
-            42 => Ok(Self::KingsFerry),
-            41 => Ok(Self::StoneOrchard),
-            40 => Ok(Self::Crosscurrent),
-            39 => Ok(Self::SunriseRidge),
-            38 => Ok(Self::Rainfall),
-            37 => Ok(Self::AmberLock),
-            36 => Ok(Self::NorthWind),
-            35 => Ok(Self::RedwoodTrail),
-            34 => Ok(Self::CrownRelay),
-            33 => Ok(Self::SilverSpire),
-            32 => Ok(Self::ThreeKeys),
-            31 => Ok(Self::LanternWalk),
-            30 => Ok(Self::GlassArcade),
-            29 => Ok(Self::Kingfisher),
-            28 => Ok(Self::PocketParade),
-            27 => Ok(Self::MirrorHall),
-            26 => Ok(Self::SnowBridge),
-            25 => Ok(Self::HarborLights),
-            24 => Ok(Self::HighMeadow),
-            23 => Ok(Self::TidalRing),
-            22 => Ok(Self::PaintedSteps),
-            21 => Ok(Self::MoonLadder),
-            20 => Ok(Self::Switchback),
-            19 => Ok(Self::SilkRoad),
             _ => Err(invalid("Unsupported resume profile")),
         }
     }
 
-    pub const fn shuffle_version(self) -> u8 {
+    pub fn shuffle_version(self) -> u8 {
         match self {
             Self::Klondike(_)
             | Self::Thoughtful
@@ -248,53 +118,9 @@ impl Profile {
             Self::SpiderOne | Self::SpiderTwo => spider::Game::SHUFFLE_VERSION,
             Self::SpiderFour => solgame_core::engine::spider::SPIDER_4SUIT_SHUFFLE_REVISION,
             Self::Spiderette => solgame_core::engine::spider::SPIDERETTE_SHUFFLE_REVISION,
-            Self::FortyThieves => 1,
-            Self::CopperGate => 1,
-            Self::EveningStar => 1,
-            Self::TurningMill => 1,
-            Self::Canfield => 1,
-            Self::Accordion => 1,
-            Self::Clock => 1,
-            Self::TriPeaks => 1,
-            Self::TwinFalls => 1,
-            Self::SunVault => 1,
-            Self::HiddenBrook => 1,
-            Self::GardenMaze => 1,
-            Self::EchoChamber => 1,
-            Self::Archipelago => 1,
-            Self::RoyalFountain => 1,
-            Self::SpringWell => 1,
-            Self::AutumnLoop => 1,
-            Self::DawnChorus => 1,
-            Self::RiverJunction => 1,
-            Self::SlateQuarry => 1,
-            Self::SpiralCourt => 1,
-            Self::KingsFerry => 1,
-            Self::StoneOrchard => 1,
-            Self::Crosscurrent => 1,
-            Self::SunriseRidge => 1,
-            Self::Rainfall => 1,
-            Self::AmberLock => 1,
-            Self::NorthWind => 1,
-            Self::RedwoodTrail => 1,
-            Self::CrownRelay => 1,
-            Self::SilverSpire => 1,
-            Self::ThreeKeys => 1,
-            Self::LanternWalk => 1,
-            Self::GlassArcade => 1,
-            Self::Kingfisher => 1,
-            Self::PocketParade => 1,
-            Self::MirrorHall => 1,
-            Self::SnowBridge => 1,
-            Self::HarborLights => 1,
-            Self::HighMeadow => 1,
-            Self::TidalRing => 1,
-            Self::PaintedSteps => 1,
-            Self::MoonLadder => 1,
-            Self::Switchback => 1,
-            Self::SilkRoad => 1,
             Self::PyramidSinglePass => pyramid::Game::SHUFFLE_VERSION,
             Self::GolfNonWrapping => golf::Game::SHUFFLE_VERSION,
+            Self::Spec(game) => game.shuffle_version(),
         }
     }
 }
@@ -525,51 +351,7 @@ impl Checkpoint {
             Profile::Easthaven => Resumed::Klondike(Game::easthaven(self.seed)),
             Profile::Yukon => Resumed::Klondike(Game::yukon(self.seed)),
             Profile::Russian => Resumed::Klondike(Game::russian(self.seed)),
-            Profile::FortyThieves
-            | Profile::SilkRoad
-            | Profile::Switchback
-            | Profile::MoonLadder
-            | Profile::PaintedSteps
-            | Profile::TidalRing
-            | Profile::HighMeadow
-            | Profile::HarborLights
-            | Profile::SnowBridge
-            | Profile::MirrorHall
-            | Profile::PocketParade
-            | Profile::Kingfisher
-            | Profile::GlassArcade
-            | Profile::LanternWalk
-            | Profile::ThreeKeys
-            | Profile::SilverSpire
-            | Profile::CrownRelay
-            | Profile::RedwoodTrail
-            | Profile::NorthWind
-            | Profile::AmberLock
-            | Profile::Rainfall
-            | Profile::SunriseRidge
-            | Profile::Crosscurrent
-            | Profile::StoneOrchard
-            | Profile::KingsFerry
-            | Profile::SpiralCourt
-            | Profile::SlateQuarry
-            | Profile::RiverJunction
-            | Profile::DawnChorus
-            | Profile::AutumnLoop
-            | Profile::SpringWell
-            | Profile::RoyalFountain
-            | Profile::Archipelago
-            | Profile::EchoChamber
-            | Profile::GardenMaze
-            | Profile::HiddenBrook
-            | Profile::SunVault
-            | Profile::TwinFalls
-            | Profile::TurningMill
-            | Profile::Canfield
-            | Profile::Accordion
-            | Profile::Clock
-            | Profile::TriPeaks
-            | Profile::EveningStar
-            | Profile::CopperGate => {
+            Profile::Spec(_) => {
                 return Err(io::Error::other(
                     "This game requires the generic save format",
                 ))

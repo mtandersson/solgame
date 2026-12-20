@@ -66,6 +66,7 @@ use super::{
     links::{links, LINKS},
     monte_carlo::{monte_carlo, MONTE_CARLO},
     nestor::{nestor, NESTOR},
+    pairing_grid::{aces_square, neighbour, ACES_SQUARE, NEIGHBOUR},
     pyramid::{giza, pyramid, GIZA, PYRAMID},
     robert::{robert, ROBERT},
     scorpion::{scorpion, SCORPION},
@@ -2538,6 +2539,60 @@ static DEFINITIONS: &[Definition] = &[
         },
     },
     Definition {
+        id: ACES_SQUARE,
+        factory: aces_square,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Aces Square",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Match non-Aces of the same suit in a shared row or column.",
+                layout: "Sixteen open cards fill a four-by-four grid; the other thirty-six start in stock.",
+                stock: "The stock fills the exact two spaces just cleared, in reading order. There is no manual draw or redeal.",
+                tip: "A match can span a gap or another card as long as it stays in one row or column.",
+                objective: "Discard forty-eight cards, leaving just the four Aces.",
+                moves: &[
+                    "Select or drag together two non-Aces of the same suit in the same row or column.",
+                    "Diagonals do not count and Aces stay on the grid.",
+                    "Once the stock is empty, the gaps stay where they are.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["same suit", "pairing grid", "automatic refill"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: NEIGHBOUR,
+        factory: neighbour,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::FiveByFive),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Neighbour",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Remove neighboring cards that add up to thirteen, or a King by itself.",
+                layout: "The starting grid has twenty-five open cards across five rows, with twenty-seven in stock.",
+                stock: "After each removal, survivors slide forward in reading order and stock fills the spaces at the end. There is no manual draw or redeal.",
+                tip: "A lone King can change which cards touch, even when the stock has run out.",
+                objective: "Discard all fifty-two cards.",
+                moves: &[
+                    "Pair cards totaling thirteen that touch by an edge or corner. Suit does not matter.",
+                    "Ace is one, Jack eleven and Queen twelve. Remove a King on its own.",
+                    "The last card of one row does not touch the first card of the next row.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["sum thirteen", "neighbors", "automatic compaction"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
         id: TRUSTY_TWELVE,
         factory: trusty_twelve,
         metadata: Metadata {
@@ -4247,6 +4302,8 @@ mod tests {
             "bakers-dozen",
             "forecell",
             "monte-carlo",
+            "aces-square",
+            "neighbour",
             "trusty-twelve",
             "bristol",
             "nestor",
@@ -4375,6 +4432,8 @@ mod tests {
             bakers_dozen(),
             forecell(),
             monte_carlo(),
+            aces_square(),
+            neighbour(),
             trusty_twelve(),
             bristol(),
             nestor(),

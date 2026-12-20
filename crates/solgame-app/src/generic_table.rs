@@ -745,7 +745,7 @@ impl GenericTable {
         }
         let fallback = if spec.has_manual_redeal() {
             Action::Redeal
-        } else if spec.compaction.is_some() {
+        } else if spec.has_manual_fill() {
             Action::Fill
         } else {
             Action::Draw

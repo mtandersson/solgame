@@ -427,11 +427,13 @@ pub enum PairMatch {
     Never,
     Sum(u8),
     EqualRank,
+    SameSuitNonAce,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PairReach {
     Any,
+    RowOrColumn,
     /// The two grid points share an edge or (when enabled) a corner.
     Neighbors {
         diagonal: bool,
@@ -456,10 +458,17 @@ impl PairRule {
 }
 
 /// Consolidate single-card slots in spec order, then deal into the trailing
-/// holes from stock. This needs an explicit Fill, even with no stock left.
+/// holes from stock, at the profile’s declared time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CompactionRule {
     pub to: ZoneRole,
+    pub trigger: CompactionTrigger,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CompactionTrigger {
+    ManualFill,
+    AfterRemoval,
 }
 
 /// After every move, an empty zone of role `to` takes the top card of the first
@@ -561,8 +570,13 @@ impl GameSpec {
     pub fn has_manual_stock(&self) -> bool {
         self.stock.is_some()
             || self.deal_row.is_some()
-            || self.compaction.is_some()
+            || self.has_manual_fill()
             || self.has_manual_redeal()
+    }
+
+    pub fn has_manual_fill(&self) -> bool {
+        self.compaction
+            .is_some_and(|rule| rule.trigger == CompactionTrigger::ManualFill)
     }
 
     pub fn gap_redeals(&self) -> Option<u8> {
@@ -802,6 +816,15 @@ impl GameSpec {
                     .any(|zone| self.zones[zone.index()].capacity != Some(1))
             {
                 return err("compaction needs a stock and separate single-card slots");
+            }
+            if compaction.trigger == CompactionTrigger::AfterRemoval
+                && (!self
+                    .pair
+                    .as_ref()
+                    .is_some_and(|rule| rule.from.contains(&compaction.to))
+                    || self.refill.is_some())
+            {
+                return err("automatic compaction needs a removal rule and no second refill");
             }
         }
         if let Some(pair) = &self.pair {

@@ -16,7 +16,8 @@ move of a losing finish plan.
 | Shared foundation route | 66 | Prove a complete visible, empty-stock finish using only transfers from tableau, waste, or cells to foundations. |
 | Shared removal route | 9 | Prove a complete visible, empty-stock finish using only pair/single removals. |
 | Shared target route | 2 | Golf Rush and non-wrapping TriPeaks: prove a complete visible, empty-stock finish using moves to one target. |
-| Shared, no productive route | 6 | Toggle works but the current Auto planner cannot advance these games, even in otherwise eligible positions. |
+| Shared collection route | 2 | Simple Simon and Scorpion: prove a complete visible, empty-stock finish via shifts that immediately collect suited runs. |
+| Shared, no productive route | 4 | Toggle works but the current Auto planner cannot advance these games, even in otherwise eligible positions. |
 
 The shared test derives families from the registry and checks the actual
 controller's first tick on one seeded opening per game. These are structural
@@ -27,11 +28,6 @@ display-server run is required for the audit test.
 
 ## Gaps and next steps
 
-- **Simple Simon, Scorpion:** Winning shifts collect complete runs
-  automatically; they have no direct move to a foundation. The shared
-  controller selects the foundation-only proof instead. These two specs
-  match the typed collection policy already used by native Spider.
-  Connecting it to the shared controller is the smallest reusable extension.
 - **Accordion:** Needs legal tableau-to-tableau merges to reach one pile.
   No foundation, target, or removal policy models those merges.
 - **Gaps:** Wins by rearranging cards into suited rows; placement and the

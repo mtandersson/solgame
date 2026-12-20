@@ -255,3 +255,123 @@ fn scorpion_collects_a_suit_automatically_and_resumes_with_atomic_undo() -> std:
     assert_eq!(resumed.game, table.game);
     Ok(())
 }
+#[test]
+fn shared_auto_finishes_scorpion_without_stock_or_unseen_cards() -> std::io::Result<()> {
+    // A legal seed-17 replay. The controller may take over only when its
+    // own collection proof confirms every remaining move all the way to win.
+    const LINE: &[(i8, usize, u8)] = &[
+        (1, 0, 3),
+        (1, 0, 1),
+        (6, 2, 6),
+        (2, 6, 10),
+        (5, 4, 7),
+        (2, 5, 1),
+        (4, 2, 3),
+        (1, 4, 1),
+        (-1, 0, 0),
+        (2, 4, 5),
+        (4, 2, 16),
+        (2, 4, 7),
+        (2, 4, 4),
+        (0, 2, 9),
+        (3, 4, 2),
+        (2, 3, 12),
+        (0, 2, 1),
+        (4, 6, 4),
+        (0, 4, 1),
+        (6, 2, 11),
+        (3, 6, 14),
+        (6, 5, 11),
+        (4, 6, 11),
+        (2, 3, 15),
+        (5, 2, 1),
+        (1, 5, 1),
+        (3, 1, 16),
+        (6, 3, 15),
+        (1, 6, 17),
+        (6, 3, 3),
+        (5, 6, 4),
+        (3, 5, 19),
+        (3, 6, 1),
+        (5, 0, 1),
+        (5, 1, 8),
+        (6, 1, 4),
+        (6, 1, 7),
+        (5, 1, 13),
+        (1, 5, 18),
+        (5, 1, 19),
+        (1, 6, 16),
+        (1, 6, 4),
+        (1, 5, 11),
+        (6, 1, 29),
+        (6, 1, 2),
+        (1, 5, 19),
+        (5, 1, 13),
+        (1, 5, 5),
+        (1, 2, 10),
+        (0, 2, 2),
+    ];
+    use solgame_core::engine::assist::collection_finish_plan;
+
+    let mut table = GenericTable::new(SCORPION, 17)?;
+    let columns = table.game.spec().zones_of(ZoneRole::Tableau);
+    let stock = table.game.spec().first_of(ZoneRole::Stock).unwrap();
+    let mut outcome = None;
+    table.toggle_autoplay();
+    for (step, &(from, to, count)) in LINE.iter().enumerate() {
+        let now = step as f64 + 1.;
+        let before = table.game.clone();
+        let hidden = before.view().zones.iter().any(|z| {
+            (z.role == ZoneRole::Stock && !z.cards.is_empty())
+                || z.cards.iter().any(|card| !card.face_up)
+        });
+        if step == 9 {
+            assert!(before.zone(stock).is_empty() && hidden);
+        }
+        let plan = collection_finish_plan(&before);
+        if hidden {
+            assert!(plan.is_none(), "proof at hidden step {step}");
+        }
+        table.advance_autoplay(now, true);
+        assert_eq!(table.game, before);
+        table.advance_autoplay(now + 0.3, false);
+        if let Some(plan) = plan {
+            assert!(!hidden);
+            assert!(before.zone(stock).is_empty());
+            let mut expected = before;
+            for (i, action) in plan.into_iter().enumerate() {
+                expected.apply(action).unwrap();
+                if i > 0 {
+                    table.advance_autoplay(now + 0.3 + i as f64, false);
+                }
+                assert_eq!(table.game, expected, "automatic action {i}");
+            }
+            outcome = Some(expected);
+            break;
+        }
+        assert_eq!(table.game, before, "Auto guessed at replay step {step}");
+        let action = if from < 0 {
+            Action::DealRow
+        } else {
+            Action::Move {
+                from: columns[from as usize],
+                to: columns[to],
+                count,
+            }
+        };
+        table
+            .execute(action)
+            .unwrap_or_else(|e| panic!("seed 17 move {step}: {e:?}"));
+    }
+    let final_board = outcome.expect("Auto finished a real replay");
+    assert!(final_board.is_won());
+    assert_eq!(table.message, "Safe suited run collected.");
+    table.undo();
+    assert!(!table.game.is_won());
+    assert!(table.autoplay_enabled() && !table.autoplay);
+    table.advance_autoplay(500., false);
+    assert!(!table.game.is_won());
+    table.redo();
+    assert_eq!(table.game, final_board);
+    Ok(())
+}

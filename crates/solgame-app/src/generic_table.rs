@@ -515,6 +515,7 @@ impl GenericTable {
             .then(|| {
                 if self.game.spec().first_of(ZoneRole::Foundation).is_some() {
                     assist::finish_plan(&self.game)
+                        .or_else(|| assist::collection_finish_plan(&self.game))
                 } else if self.game.spec().pair.is_some() {
                     assist::removal_finish_plan(&self.game)
                 } else {
@@ -533,6 +534,11 @@ impl GenericTable {
                         if self.game.spec().zones[to.index()].role == ZoneRole::Waste =>
                     {
                         "Safe card moved to the target."
+                    }
+                    Action::Move { to, .. }
+                        if self.game.spec().zones[to.index()].role == ZoneRole::Tableau =>
+                    {
+                        "Safe suited run collected."
                     }
                     _ => "Safe card moved to foundation.",
                 };

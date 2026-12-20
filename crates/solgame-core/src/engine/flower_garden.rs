@@ -1,0 +1,107 @@
+use std::sync::Arc;
+
+use super::spec::*;
+use crate::{Rank, Suit};
+
+pub const FLOWER_GARDEN: &str = "flower-garden";
+
+pub fn flower_garden() -> Arc<GameSpec> {
+    let mut zones = (0..6)
+        .map(|column| {
+            ZoneSpec::new(
+                format!("tableau{}", column + 1),
+                ZoneRole::Tableau,
+                Layout::FanDown,
+                (column, 2),
+            )
+        })
+        .collect::<Vec<_>>();
+    zones.extend(Suit::ALL.into_iter().enumerate().map(|(pile, suit)| {
+        ZoneSpec::new(
+            format!("foundation{}", pile + 1),
+            ZoneRole::Foundation,
+            Layout::Pile,
+            (pile as u8, 2),
+        )
+        .capacity(13)
+        .fixed_suit(suit)
+    }));
+    zones.extend((0..16).map(|flower| {
+        ZoneSpec::new(
+            format!("bouquet{}", flower + 1),
+            ZoneRole::Reserve,
+            Layout::Pile,
+            (flower % 8, flower / 8),
+        )
+        .capacity(1)
+    }));
+
+    let link = Link {
+        rank: RankStep::Any,
+        colour: ColourRule::Any,
+        suit: SuitRule::Any,
+    };
+    let rules = [ZoneRole::Tableau, ZoneRole::Reserve]
+        .into_iter()
+        .flat_map(|from| {
+            [
+                MoveRule {
+                    from,
+                    to: ZoneRole::Tableau,
+                    max_run: MaxRun::One,
+                    run: link,
+                    onto: Link {
+                        rank: RankStep::Descending,
+                        ..link
+                    },
+                    empty: EmptyAccepts::Any,
+                },
+                MoveRule {
+                    from,
+                    to: ZoneRole::Foundation,
+                    max_run: MaxRun::One,
+                    run: link,
+                    onto: Link {
+                        rank: RankStep::Ascending,
+                        suit: SuitRule::Same,
+                        ..link
+                    },
+                    empty: EmptyAccepts::Rank(Rank::Ace),
+                },
+            ]
+        })
+        .collect();
+    let spec = GameSpec {
+        id: GameId::new(FLOWER_GARDEN),
+        title: "Flower Garden".into(),
+        rules_revision: 1,
+        shuffle_revision: 1,
+        decks: 1,
+        run_suits: None,
+        zones,
+        deal: vec![
+            DealStep::Heights {
+                role: ZoneRole::Tableau,
+                heights: vec![6; 6],
+                face_up_tail: 6,
+            },
+            DealStep::OneEach {
+                role: ZoneRole::Reserve,
+                face_up: true,
+            },
+        ],
+        rules,
+        stock: None,
+        deal_row: None,
+        collect: None,
+        pair: None,
+        refill: None,
+        reach: None,
+        clock: None,
+        flip_exposed: false,
+        win: WinRule::AllCardsIn(ZoneRole::Foundation),
+    };
+    spec.validate()
+        .expect("built-in Flower Garden rules are valid");
+    Arc::new(spec)
+}

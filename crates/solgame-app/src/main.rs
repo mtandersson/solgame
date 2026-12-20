@@ -677,8 +677,8 @@ const SAVE_RECT: Rect = chrome::Tool::Save.rect();
 const RESUME_RECT: Rect = chrome::Tool::Resume.rect();
 const CHECKPOINT_PANEL: Rect = Rect::new(240., 246., 520., 193.);
 
-/// Capped frames (#577): each screen keeps its nominal board position in a
-/// large window and shrinks to fit a small one, with its own pointer mapping.
+/// Capped frames (#577): each screen is centred in the window at its design
+/// size and shrinks to fit a small one, with its own pointer mapping.
 fn history_frame() -> viewport::ModalFrame {
     viewport::ModalFrame::for_window(HISTORY_PANEL.size(), HISTORY_PANEL.h, HISTORY_PANEL.point())
 }
@@ -7573,6 +7573,27 @@ mod shortcut_tests {
             },
             &checkpoint,
         );
+    }
+
+    #[test]
+    fn checkpoint_buttons_use_the_dialog_pointer_not_the_board_pointer() {
+        let confirm = CHECKPOINT_CONFIRM.center();
+        let outside = vec2(-50., -50.);
+        // A board-space point over Confirm does nothing if the dialog pointer is elsewhere.
+        let press = |mouse, dialog_mouse| {
+            let (command, cancelled) = checkpoint_input(
+                Some(CheckpointCommand::Save),
+                false,
+                false,
+                false,
+                true,
+                mouse,
+                dialog_mouse,
+            );
+            (command.is_some(), cancelled)
+        };
+        assert_eq!(press(confirm, outside), (false, true));
+        assert_eq!(press(outside, confirm), (true, false));
     }
 
     #[test]

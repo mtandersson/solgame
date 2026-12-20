@@ -229,7 +229,7 @@ pub enum Outcome {
 
 const PANEL: Rect = Rect::new(250., 90., 500., 510.);
 
-/// The panel keeps its nominal board position in a large window and shrinks to
+/// The panel is centred in the window at its design size and shrinks to
 /// fit a small one, with its own pointer mapping (#578).
 fn frame() -> crate::viewport::ModalFrame {
     crate::viewport::ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())

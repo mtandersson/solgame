@@ -7,7 +7,7 @@ use crate::{
 use macroquad::prelude::*;
 use solgame_core::scoring::Mode;
 
-/// Capped frame (#577): keeps its nominal board position in a large window and
+/// Capped frame (#577): is centred in the window at its design size and
 /// shrinks to fit a small one, with its own pointer mapping.
 const PANEL: Rect = Rect::new(210., 192., 580., 254.);
 

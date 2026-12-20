@@ -12,12 +12,27 @@ use std::io;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Spot(pub Zone, pub usize);
 
+impl SpiderTable {
+    /// What a screen reader or the status bar says now: the last move while
+    /// it is fresh, then where focus is (and what is held).
+    pub fn announcement(&self) -> String {
+        let rules = self.game.rules();
+        let at = |spot: Spot| {
+            let index = matches!(spot.0, Zone::Column(_)).then_some(spot.1);
+            solgame_app::announcer::at(rules, spot.0, index)
+        };
+        self.voice
+            .say(rules, at(self.focus), self.selected.and_then(at))
+    }
+}
+
 pub struct SpiderTable {
     pub game: Game,
     timeline: Timeline,
     pub focus: Spot,
     pub selected: Option<Spot>,
     pub message: &'static str,
+    voice: solgame_app::announcer::Voice,
 }
 
 #[derive(Clone, Copy)]
@@ -65,6 +80,7 @@ impl SpiderTable {
             focus: Spot(Zone::Stock, 0),
             selected: None,
             message: "Move descending runs. Fill every column before dealing a stock row.",
+            voice: Default::default(),
         }
     }
     pub fn progress(&self) -> solgame_app::history::Win {
@@ -104,6 +120,7 @@ impl SpiderTable {
             focus: Spot(Zone::Stock, 0),
             selected: None,
             message: "Saved deal resumed.",
+            voice: Default::default(),
         })
     }
 
@@ -418,5 +435,14 @@ mod tests {
         assert!(table.redo());
         assert_eq!(table.game.stock_len(), 40);
         assert!(!table.can_redo());
+    }
+
+    #[test]
+    fn spider_announces_the_stock_and_a_face_up_column_card() {
+        let mut table = SpiderTable::new(5);
+        assert!(table.announcement().starts_with("Stock, "));
+        table.focus = Spot(Zone::Column(0), 5);
+        let said = table.announcement();
+        assert!(said.ends_with("column 1, face up"), "{said}");
     }
 }

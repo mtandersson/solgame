@@ -78,6 +78,10 @@ impl GolfTable {
     pub fn is_stuck(&self) -> bool {
         self.game.outcome() == Outcome::Stuck
     }
+    /// What the status bar says about focus and the last move.
+    pub fn announcement(&self) -> String {
+        self.game.table.announcement()
+    }
     pub fn status(&self) -> &'static str {
         match self.game.outcome() {
             Outcome::Won => "You won! Every column is clear.",
@@ -437,5 +441,11 @@ mod tests {
         assert_eq!(game.outcome(), Outcome::Stuck);
         table.game = game;
         assert!(table.status().starts_with("No legal moves"));
+    }
+
+    #[test]
+    fn golf_announces_through_the_shared_board() {
+        let table = GolfTable::new(5);
+        assert_eq!(table.announcement(), "Stock, 16 cards");
     }
 }

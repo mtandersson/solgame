@@ -661,6 +661,16 @@ fn free_victory_rect(layout: solgame_app::board::BoardLayout, card: &victory::Fl
     origin
 }
 
+/// The outcome of the last action, then where focus is now.
+fn said(message: &str, announcement: String) -> String {
+    // "Moved." or "Stock played." add nothing to a sentence that names the move.
+    if message.is_empty() || solgame_app::announcer::tells_of_a_move(&announcement) {
+        announcement
+    } else {
+        format!("{message} {announcement}")
+    }
+}
+
 fn render_free(
     table: &FreeTable,
     keys: bool,
@@ -785,6 +795,7 @@ fn render_free(
             face_themed(r, face, look.face);
         }
     }
+    let spoken = said(table.message, table.announcement());
     chrome::message(if switching {
         "Start a new Spider deal? Press F9 again or Esc to cancel."
     } else if confirm.is_some() {
@@ -798,7 +809,7 @@ fn render_free(
     } else if look.show_stuck && table.game.is_stuck() {
         chrome::STUCK
     } else {
-        table.message
+        &spoken
     });
     chrome::status(
         title,
@@ -995,6 +1006,7 @@ fn render_spider(
         },
     );
     draw_dealing(look);
+    let spoken = said(table.message, table.announcement());
     chrome::message(if switching {
         "Start a new Klondike deal? Press F9 again or Esc to cancel."
     } else if confirm.is_some() {
@@ -1006,7 +1018,7 @@ fn render_spider(
     } else if look.show_stuck && table.game.is_stuck() {
         chrome::STUCK
     } else {
-        table.message
+        &spoken
     });
     let title = if variant == CatalogVariant::SpiderOneSuit {
         "Spider"
@@ -1262,6 +1274,7 @@ fn render(
         }
     }
     let progress;
+    let spoken = said(table.message, table.announcement());
     let msg = if confirm == Some(Action::Rules) {
         match table.game.draw_profile() {
             DrawProfile::One => "Start a new Draw 3 deal? Press F6 again or Esc to cancel.",
@@ -1284,7 +1297,7 @@ fn render(
     } else if look.show_stuck && table.game.is_stuck() {
         chrome::STUCK
     } else {
-        table.message
+        &spoken
     };
     chrome::message(msg);
     chrome::status(
@@ -1604,11 +1617,9 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         } else {
             String::new()
         }
-    } else if active.message.is_empty() {
-        active.announcement()
     } else {
         // The outcome of the last action, then where focus is now.
-        format!("{} {}", active.message, active.announcement())
+        said(active.message, active.announcement())
     };
     chrome::message(&said);
     chrome::status(
@@ -1734,6 +1745,7 @@ fn render_golf(
         17.,
         rgb(0xc3d4c2),
     );
+    let spoken = said(active.status(), active.announcement());
     chrome::message(if confirm.is_some() {
         "Repeat the command to confirm or Esc to cancel."
     } else if active.is_stuck() {
@@ -1743,7 +1755,7 @@ fn render_golf(
             ""
         }
     } else {
-        active.status()
+        &spoken
     });
     draw_dealing(look);
     chrome::status(
@@ -1855,6 +1867,7 @@ fn render_pyramid(
         card_back_themed(rect, look.back);
         render_pyramid_pile_label(rect, "Removed", view.removed_count);
     }
+    let spoken = said(active.status(), active.announcement());
     chrome::message(if confirm.is_some() {
         "Repeat the command to confirm or Esc to cancel."
     } else if active.is_stuck() {
@@ -1864,7 +1877,7 @@ fn render_pyramid(
             ""
         }
     } else {
-        active.status()
+        &spoken
     });
     draw_dealing(look);
     chrome::status(
@@ -2234,6 +2247,8 @@ impl PreparedCheckpoint {
         pyramid: &mut Option<PyramidTable>,
         golf: &mut Option<GolfTable>,
     ) {
+        // A replayed deal must not announce its last replayed move as new.
+        solgame_app::announcer::forget_moves();
         let scoring = table.next_scoring();
         *free = None;
         *spider = None;
@@ -7148,6 +7163,22 @@ fn rejected_move_and_stock_only_escape_preserve_new_deal_confirmation() {
 #[cfg(test)]
 fn forty_thieves() -> solgame_app::spec_game::SpecGame {
     solgame_app::spec_game::SpecGame::from_id("forty-thieves").expect("registered")
+}
+
+#[test]
+fn status_text_joins_the_outcome_and_focus_unless_the_focus_text_names_the_move() {
+    assert_eq!(said("", "Stock, 24 cards".into()), "Stock, 24 cards");
+    assert_eq!(
+        said("Not a legal move.", "Stock, 24 cards".into()),
+        "Not a legal move. Stock, 24 cards"
+    );
+    assert_eq!(
+        said(
+            "Stock played.",
+            "Drew Six of spades. Stock, 15 cards".into()
+        ),
+        "Drew Six of spades. Stock, 15 cards"
+    );
 }
 
 #[cfg(test)]

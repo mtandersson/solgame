@@ -1,4 +1,5 @@
 //! Input translation only. Legality, dealing and undo belong to the rules engine.
+use crate::announcer;
 use crate::history::{Attempt, AttemptId, Deal, History, RecordedScore, Variant, Win};
 pub use crate::klondike_game::KlondikeGame as Game;
 use solgame_core::engine::{
@@ -97,9 +98,28 @@ pub struct Table {
     pub focus: Spot,
     pub selected: Option<Spot>,
     pub message: &'static str,
+    voice: crate::announcer::Voice,
 }
 
 impl Table {
+    /// What a screen reader or the status bar says now: the last move while
+    /// it is fresh, then where focus is (and what is held).
+    pub fn announcement(&self) -> String {
+        if let Some(forty) = &self.forty {
+            return forty.announcement();
+        }
+        use crate::board::Zone;
+        let rules = self.game.rules();
+        let at = |spot: Spot| match spot {
+            Spot::Stock => announcer::at(rules, Zone::Stock, None),
+            Spot::Waste => announcer::at(rules, Zone::Waste, None),
+            Spot::Base(suit) => announcer::at(rules, Zone::Foundation(suit), None),
+            Spot::Column(column, index) => announcer::at(rules, Zone::Column(column), Some(index)),
+        };
+        self.voice
+            .say(rules, at(self.focus), self.selected.and_then(at))
+    }
+
     pub fn new(seed: u64) -> Self {
         Self::with_draw_profile(seed, DrawProfile::One)
     }
@@ -219,6 +239,7 @@ impl Table {
             focus,
             selected: None,
             message: "Ready to play.",
+            voice: Default::default(),
         }
     }
 
@@ -1030,5 +1051,45 @@ mod tests {
             table.tick_finish();
         }
         assert!(table.game.is_won());
+    }
+
+    #[test]
+    fn klondike_announces_focus_then_the_move_and_never_names_face_down_cards() {
+        let mut table = Table::new(5);
+        assert_eq!(table.announcement(), "Stock, 24 cards");
+        table.draw();
+        assert_eq!(table.announcement(), "Drew Eight of clubs. Stock, 23 cards");
+        // The same text on a redraw, and gone once focus moves on.
+        assert_eq!(table.announcement(), "Drew Eight of clubs. Stock, 23 cards");
+        table.focus = Spot::Column(1, 0);
+        assert_eq!(table.announcement(), "Face-down card, column 2");
+        table.focus = Spot::Column(1, 1);
+        assert_eq!(table.announcement(), "Three of diamonds, column 2, face up");
+        table.focus = Spot::Base(Suit::Hearts);
+        assert_eq!(table.announcement(), "Hearts foundation, empty");
+        table.focus = Spot::Waste;
+        assert_eq!(table.announcement(), "Eight of clubs, waste, face up");
+        // Undoing the draw does not announce the undone move again.
+        table.undo();
+        assert!(!table.announcement().contains("Drew"));
+    }
+
+    #[test]
+    fn klondike_names_what_is_held_when_focus_is_elsewhere() {
+        let mut table = Table::new(5);
+        table.draw();
+        // The status bar reads it every frame, which pins the move to this focus.
+        assert!(table.announcement().starts_with("Drew "));
+        table.activate(Spot::Waste);
+        assert!(table.selected.is_some());
+        assert_eq!(
+            table.announcement(),
+            "Eight of clubs, waste, face up, selected"
+        );
+        table.focus = Spot::Column(1, 1);
+        assert_eq!(
+            table.announcement(),
+            "Three of diamonds, column 2, face up, holding Eight of clubs"
+        );
     }
 }

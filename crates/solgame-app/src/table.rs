@@ -253,10 +253,14 @@ impl Table {
         let Some(action) = self.game.action_for(mv) else {
             return false;
         };
+        self.apply_engine(action)
+    }
+
+    fn apply_engine(&mut self, action: SavedAction) -> bool {
         if !self.accepts_moves() {
             return false;
         }
-        let Ok(events) = self.game.apply_with_events(mv) else {
+        let Ok(events) = self.game.apply_action_with_events(action) else {
             return false;
         };
         crate::feedback::applied(self.game.rules(), &events);
@@ -555,6 +559,11 @@ impl Table {
         if !self.apply(Move::Transfer { from, to }) {
             return false;
         }
+        self.complete_transfer(to);
+        true
+    }
+
+    fn complete_transfer(&mut self, to: Destination) {
         self.stop_finish();
         self.selected = None;
         let target = match to {
@@ -563,7 +572,29 @@ impl Table {
         };
         self.focus = Spot::numbered(target.ordinal(), &self.game);
         self.message = "Card moved.";
+    }
+
+    fn try_explicit_transfer(&mut self, from: Source, to: Destination) -> bool {
+        if self.try_transfer(from, to) {
+            return true;
+        }
+        if !self
+            .game
+            .whitehead_compound(from, to)
+            .is_some_and(|action| self.apply_engine(action))
+        {
+            return false;
+        }
+        self.complete_transfer(to);
         true
+    }
+
+    pub fn drag_transfer(&mut self, from: Spot, to: Spot) {
+        self.selected = None;
+        self.activate(from);
+        if self.selected == Some(from) {
+            self.activate(to);
+        }
     }
 
     pub fn undo(&mut self) {
@@ -592,6 +623,15 @@ impl Table {
         self.game.can_redo()
     }
 
+    fn explicit_source(&self, spot: Spot) -> Option<Source> {
+        if let Spot::Column(column, index) = spot {
+            if self.game.is_whitehead() && self.game.can_pick_up_whitehead(column, index) {
+                return Some(Source::Tableau { column, index });
+            }
+        }
+        spot.source(&self.game)
+    }
+
     pub fn activate(&mut self, spot: Spot) {
         if !self.accepts_moves() || !spot.available(&self.game) {
             return;
@@ -603,7 +643,7 @@ impl Table {
             return;
         }
         let Some(picked) = self.selected else {
-            if spot.source(&self.game).is_some() {
+            if self.explicit_source(spot).is_some() {
                 self.selected = Some(spot);
                 self.message = "Choose a destination.";
             } else {
@@ -616,8 +656,8 @@ impl Table {
             self.cancel();
             return;
         }
-        if let (Some(from), Some(to)) = (picked.source(&self.game), spot.destination()) {
-            if self.try_transfer(from, to) {
+        if let (Some(from), Some(to)) = (self.explicit_source(picked), spot.destination()) {
+            if self.try_explicit_transfer(from, to) {
                 return;
             }
         }

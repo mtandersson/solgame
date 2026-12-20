@@ -35,7 +35,8 @@ use super::{
         SUN_VAULT, SWITCHBACK, THREE_KEYS, TIDAL_RING, TURNING_MILL, TWIN_FALLS, WESTCLIFF,
     },
     forty_thieves::{
-        diplomat, limited, lucas, maria, number_ten, DIPLOMAT, LIMITED, LUCAS, MARIA, NUMBER_TEN,
+        diplomat, limited, lucas, maria, napoleons_shoulder, DIPLOMAT, LIMITED, LUCAS, MARIA,
+        NAPOLEONS_SHOULDER,
     },
     fourteen_out::{fourteen_out, FOURTEEN_OUT},
     freecell::{
@@ -2855,7 +2856,7 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "The extra pass lets you revisit waste cards you could not place on the first pass.",
                 objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
                 moves: &[
-                    "Move one card or a descending run in the same suit; the destination card must be one rank higher and in the same suit.",
+                    "Move a single card or a suited descending run onto a card one rank higher of the same suit.",
                     "An empty column accepts any single card or legal run.",
                     "Only the top waste card can be played. Cards at home stay there.",
                 ],
@@ -2890,22 +2891,25 @@ static DEFINITIONS: &[Definition] = &[
         },
     },
     Definition {
-        id: NUMBER_TEN,
-        factory: number_ten,
+        id: NAPOLEONS_SHOULDER,
+        factory: napoleons_shoulder,
         metadata: Metadata {
-            desktop: DesktopProfile::DEFAULT,
-            name: "Number Ten",
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::WideStock(12)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Napoleon's Shoulder",
             family: Family::FreeCell,
             rules: RuleText {
-                summary: "Build down on the tableau of the opposite colour and build suited foundations.",
-                layout: "Ten columns each start with two hidden cards followed by two open cards.",
+                summary: "Build down by rank and reserve empty columns for cards from the waste.",
+                layout: "Twelve columns start with four open cards each.",
                 stock: "Draw one card at a time; the waste cannot be turned over.",
-                tip: "Uncovering a hidden card can open a new line of play.",
+                tip: "Clearing a column gives the next hard-to-place waste card somewhere to go.",
                 objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
                 moves: &[
-                    "Move one card or a descending run of the opposite colour; the destination card must be one rank higher and of the opposite colour.",
-                    "An empty column accepts any single card or legal run.",
-                    "Only the top waste card can be played. Cards at home stay there.",
+                    "Move one exposed card onto a card exactly one rank higher, regardless of suit.",
+                    "Only the top waste card can fill an empty column.",
+                    "Play to the foundations in suit; cards at home stay there.",
                 ],
             },
             difficulty: Difficulty::Moderate,
@@ -3271,7 +3275,7 @@ mod tests {
             limited(),
             lucas(),
             maria(),
-            number_ten(),
+            napoleons_shoulder(),
             diplomat(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {

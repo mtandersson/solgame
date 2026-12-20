@@ -669,11 +669,27 @@ const HELP_SHORTCUTS: Rect = Rect::new(774., 58., 124., 37.);
 const PICKER_RULES_CLOSE: Rect = Rect::new(738., 596., 160., 35.);
 const HELP_BODY: Rect = Rect::new(102., 114., 796., 468.);
 const HISTORY_CLOSE: Rect = Rect::new(707., 528., 102., 35.);
+const HISTORY_PANEL: Rect = Rect::new(38., 94., 924., 492.);
+
 const HISTORY_VIEW: Rect = Rect::new(632., 124., 177., 36.);
 
 const SAVE_RECT: Rect = chrome::Tool::Save.rect();
 const RESUME_RECT: Rect = chrome::Tool::Resume.rect();
 const CHECKPOINT_PANEL: Rect = Rect::new(240., 246., 520., 193.);
+
+/// Capped frames (#577): each screen is centred in the window at its design
+/// size and shrinks to fit a small one, with its own pointer mapping.
+fn history_frame() -> viewport::ModalFrame {
+    viewport::ModalFrame::for_window(HISTORY_PANEL.size(), HISTORY_PANEL.h, HISTORY_PANEL.point())
+}
+
+fn checkpoint_frame() -> viewport::ModalFrame {
+    viewport::ModalFrame::for_window(
+        CHECKPOINT_PANEL.size(),
+        CHECKPOINT_PANEL.h,
+        CHECKPOINT_PANEL.point(),
+    )
+}
 const CHECKPOINT_CANCEL: Rect = Rect::new(265., 374., 142., 40.);
 const CHECKPOINT_CONFIRM: Rect = Rect::new(547., 374., 188., 40.);
 
@@ -2262,10 +2278,23 @@ fn render_history(
     recent: &Result<Vec<Win>, String>,
     summary: Option<&Result<Summary, String>>,
     replay: &history_replay::Selection,
+) {
+    let frame = history_frame();
+    let mouse = frame.cursor();
+    frame.paint(|| {
+        frame.scrim(Color::new(0.03, 0.06, 0.04, 0.83));
+        history_body(statistics, recent, summary, replay, mouse);
+    });
+}
+
+fn history_body(
+    statistics: &statistics::Statistics,
+    recent: &Result<Vec<Win>, String>,
+    summary: Option<&Result<Summary, String>>,
+    replay: &history_replay::Selection,
     mouse: Vec2,
 ) {
-    crate::viewport::scrim(Color::new(0.03, 0.06, 0.04, 0.83));
-    plate(Rect::new(38., 94., 924., 492.), 12., rgb(palette().surface));
+    plate(HISTORY_PANEL, 12., rgb(palette().surface));
     let title = if summary.is_some() {
         "Statistics"
     } else {
@@ -2554,13 +2583,14 @@ fn checkpoint_input(
     escape: bool,
     filtered_click: bool,
     mouse: Vec2,
+    dialog_mouse: Vec2,
 ) -> (Option<CheckpointCommand>, bool) {
     if escape {
         return (None, true);
     }
     if filtered_click
         && pending.is_some()
-        && (CHECKPOINT_CANCEL.contains(mouse) || !CHECKPOINT_PANEL.contains(mouse))
+        && (CHECKPOINT_CANCEL.contains(dialog_mouse) || !CHECKPOINT_PANEL.contains(dialog_mouse))
     {
         return (None, true);
     }
@@ -2570,7 +2600,10 @@ fn checkpoint_input(
         (Some(CheckpointCommand::Resume), false)
     } else if filtered_click {
         if let Some(command) = pending {
-            (CHECKPOINT_CONFIRM.contains(mouse).then_some(command), false)
+            (
+                CHECKPOINT_CONFIRM.contains(dialog_mouse).then_some(command),
+                false,
+            )
         } else if SAVE_RECT.contains(mouse) {
             (Some(CheckpointCommand::Save), false)
         } else if RESUME_RECT.contains(mouse) {
@@ -2583,8 +2616,16 @@ fn checkpoint_input(
     }
 }
 
-fn checkpoint_dialog(request: CheckpointCommand, mouse: Vec2) {
-    crate::viewport::scrim(Color::new(0.03, 0.06, 0.04, 0.83));
+fn checkpoint_dialog(request: CheckpointCommand) {
+    let frame = checkpoint_frame();
+    let mouse = frame.cursor();
+    frame.paint(|| {
+        frame.scrim(Color::new(0.03, 0.06, 0.04, 0.83));
+        checkpoint_body(request, mouse);
+    });
+}
+
+fn checkpoint_body(request: CheckpointCommand, mouse: Vec2) {
     plate(CHECKPOINT_PANEL, 12., rgb(palette().surface));
     let (heading, keys, confirm) = match request {
         CheckpointCommand::Save => (
@@ -5457,6 +5498,7 @@ async fn main() {
             is_key_pressed(KeyCode::Escape),
             left_pressed,
             mouse,
+            checkpoint_frame().cursor(),
         );
         if !deal_input
             && active_variant.checkpoint_profile().is_some()
@@ -5544,7 +5586,7 @@ async fn main() {
                 render(&table, keys, confirm, look, &victory, DealMotion::default());
             }
             if let Some(request) = pending_checkpoint {
-                checkpoint_dialog(request, mouse);
+                checkpoint_dialog(request);
             } else if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
@@ -5715,10 +5757,15 @@ async fn main() {
             present().await;
             continue;
         }
+        let history_mouse = history_frame().cursor();
         let history_key = shortcut(
             is_key_pressed(chrome::Tool::History.code()),
             left_pressed,
-            mouse,
+            if recent.is_some() {
+                history_mouse
+            } else {
+                mouse
+            },
             if recent.is_some() {
                 HISTORY_CLOSE
             } else {
@@ -5758,7 +5805,7 @@ async fn main() {
                             .map_or_else(|| table.game.seed(), |active| active.game.seed())
                     });
                 if let Some(dialog) = &mut picker {
-                    match dialog.input(mouse, left_pressed, appearance::confirm_abandon()) {
+                    match dialog.input(left_pressed, appearance::confirm_abandon()) {
                         deal_picker::Outcome::Cancel => picker = None,
                         deal_picker::Outcome::Waiting => {}
                         deal_picker::Outcome::Start(seed) => {
@@ -5801,7 +5848,7 @@ async fn main() {
                 && shortcut(
                     is_key_pressed(KeyCode::Tab),
                     left_pressed,
-                    mouse,
+                    history_mouse,
                     HISTORY_VIEW,
                 )
             {
@@ -5821,7 +5868,7 @@ async fn main() {
                 };
             } else if matches!(history_summary, Some(Ok(_))) && !escape {
                 if let Ok(store) = &history {
-                    if stats.input(mouse, left_pressed, store) {
+                    if stats.input(history_mouse, left_pressed, store) {
                         history_summary = Some(store.summary().map_err(|e| e.to_string()));
                         recent = Some(stats.load(store));
                         history_selection = history_replay::Selection::default();
@@ -5840,8 +5887,11 @@ async fn main() {
                             None
                         } else if let Some(index) = left_pressed
                             .then(|| {
-                                history_replay::row_at(&wins[history_selection.start()..], mouse)
-                                    .map(|i| i + history_selection.start())
+                                history_replay::row_at(
+                                    &wins[history_selection.start()..],
+                                    history_mouse,
+                                )
+                                .map(|i| i + history_selection.start())
                             })
                             .flatten()
                         {
@@ -5850,7 +5900,7 @@ async fn main() {
                         } else if shortcut(
                             is_key_pressed(KeyCode::Enter),
                             left_pressed,
-                            mouse,
+                            history_mouse,
                             history_replay::BUTTON,
                         ) {
                             history_selection.request(wins).map(|(profile, seed)| {
@@ -5923,21 +5973,15 @@ async fn main() {
             }
             if deal_input {
                 if let Some(dialog) = &picker {
-                    dialog.draw(
-                        deal_picker::next_title(active_variant, table.next_scoring()),
-                        mouse,
-                    );
+                    dialog.draw(deal_picker::next_title(
+                        active_variant,
+                        table.next_scoring(),
+                    ));
                 } else if let Some(message) = checkpoint_status {
                     checkpoint_message(message);
                 }
             } else if let Some(loaded) = &recent {
-                render_history(
-                    &stats,
-                    loaded,
-                    history_summary.as_ref(),
-                    &history_selection,
-                    mouse,
-                );
+                render_history(&stats, loaded, history_summary.as_ref(), &history_selection);
             }
             present().await;
             continue;
@@ -7483,6 +7527,76 @@ mod shortcut_tests {
     }
 
     #[test]
+    fn history_and_checkpoint_screens_fit_every_window_shape() {
+        let inside = |panel: Rect, parts: &[Rect]| {
+            for part in parts {
+                assert!(
+                    panel.contains(part.point()) && panel.contains(part.point() + part.size()),
+                    "{part:?} leaves {panel:?}"
+                );
+            }
+        };
+        let mut history = vec![
+            HISTORY_CLOSE,
+            HISTORY_VIEW,
+            history_replay::BUTTON,
+            statistics::RESET,
+            statistics::ALL,
+            statistics::row(0),
+            statistics::row(statistics::ROWS - 1),
+            history_replay::row(0),
+            history_replay::row(history_replay::PAGE - 1),
+        ];
+        inside(HISTORY_PANEL, &history);
+        history.push(HISTORY_PANEL);
+        viewport::assert_modal_fits(
+            |client| {
+                viewport::ModalFrame::at(
+                    client,
+                    HISTORY_PANEL.size(),
+                    HISTORY_PANEL.h,
+                    HISTORY_PANEL.point(),
+                )
+            },
+            &history,
+        );
+        let checkpoint = [CHECKPOINT_PANEL, CHECKPOINT_CANCEL, CHECKPOINT_CONFIRM];
+        inside(CHECKPOINT_PANEL, &checkpoint[1..]);
+        viewport::assert_modal_fits(
+            |client| {
+                viewport::ModalFrame::at(
+                    client,
+                    CHECKPOINT_PANEL.size(),
+                    CHECKPOINT_PANEL.h,
+                    CHECKPOINT_PANEL.point(),
+                )
+            },
+            &checkpoint,
+        );
+    }
+
+    #[test]
+    fn checkpoint_buttons_use_the_dialog_pointer_not_the_board_pointer() {
+        let confirm = CHECKPOINT_CONFIRM.center();
+        let outside = vec2(-50., -50.);
+        // A board-space point over Confirm does nothing if the dialog pointer is elsewhere.
+        let press = |mouse, dialog_mouse| {
+            let (command, cancelled) = checkpoint_input(
+                Some(CheckpointCommand::Save),
+                false,
+                false,
+                false,
+                true,
+                mouse,
+                dialog_mouse,
+            );
+            (command.is_some(), cancelled)
+        };
+        assert_eq!(press(confirm, outside), (false, true));
+        assert_eq!(press(outside, confirm), (true, false));
+    }
+
+    #[test]
     fn header_targets_never_overlap_toolbar_or_each_other() {
         let header = [
             MODE_RECT,
@@ -7510,10 +7624,19 @@ mod shortcut_tests {
             (RESUME_RECT, CheckpointCommand::Resume, false, true),
         ] {
             let press =
-                |pending, mouse| checkpoint_input(pending, false, false, false, true, mouse);
+                |pending, mouse| checkpoint_input(pending, false, false, false, true, mouse, mouse);
             let initial = press(None, center(rect));
             assert!(
-                initial == checkpoint_input(None, save_key, resume_key, false, false, Vec2::ZERO)
+                initial
+                    == checkpoint_input(
+                        None,
+                        save_key,
+                        resume_key,
+                        false,
+                        false,
+                        Vec2::ZERO,
+                        Vec2::ZERO
+                    )
             );
             assert!(initial == (Some(command), false));
             assert!(press(Some(command), center(CHECKPOINT_CONFIRM)) == initial);
@@ -7521,7 +7644,8 @@ mod shortcut_tests {
             assert!(press(Some(command), center(rect)) == (None, true));
             assert!(press(Some(command), vec2(30., 297.)) == (None, true));
             assert!(
-                checkpoint_input(None, false, false, false, false, center(rect)) == (None, false)
+                checkpoint_input(None, false, false, false, false, center(rect), center(rect))
+                    == (None, false)
             );
         }
     }

@@ -33,7 +33,7 @@ thread_local! {
 
 const PANEL: Rect = Rect::new(280., 210., 440., 268.);
 
-/// Floats at its nominal board position and shrinks to fit a small window,
+/// Floats centred at its design size and shrinks to fit a small window,
 /// with its own pointer mapping (#578).
 fn frame() -> crate::viewport::ModalFrame {
     crate::viewport::ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())

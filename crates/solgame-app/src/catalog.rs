@@ -1449,7 +1449,9 @@ mod tests {
 
     #[test]
     fn classic_stock_variants_search_preview_and_launch_from_opening_picker() {
-        use solgame_core::engine::forty_thieves::{DIPLOMAT, LIMITED, LUCAS, MARIA, NUMBER_TEN};
+        use solgame_core::engine::forty_thieves::{
+            DIPLOMAT, LIMITED, LUCAS, MARIA, NAPOLEONS_SHOULDER,
+        };
 
         let mut picker = Catalog::opening(Variant::DrawOne);
         let mut table = crate::Table::new(0);
@@ -1458,7 +1460,7 @@ mod tests {
             ("limited", LIMITED),
             ("lucas", LUCAS),
             ("maria", MARIA),
-            ("number ten", NUMBER_TEN),
+            ("napoleons shoulder", NAPOLEONS_SHOULDER),
             ("diplomat", DIPLOMAT),
         ] {
             picker.query = name.into();

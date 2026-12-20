@@ -6,7 +6,7 @@ use solgame_app::{
 };
 use solgame_core::{
     engine::{
-        forty_thieves::{DIPLOMAT, LIMITED, LUCAS, MARIA, NUMBER_TEN},
+        forty_thieves::{DIPLOMAT, LIMITED, LUCAS, MARIA, NAPOLEONS_SHOULDER},
         save::SaveGame,
         Action, Game as _, ZoneId, ZoneRole,
     },
@@ -33,7 +33,7 @@ fn desktop_opening_and_save_round_trip() -> std::io::Result<()> {
         (LIMITED, 12, 3, 3, 68, 0),
         (LUCAS, 13, 3, 3, 57, 8),
         (MARIA, 9, 4, 4, 68, 0),
-        (NUMBER_TEN, 10, 4, 2, 64, 0),
+        (NAPOLEONS_SHOULDER, 12, 4, 4, 56, 0),
         (DIPLOMAT, 8, 4, 4, 72, 0),
     ] {
         let mut table = GenericTable::new(id, 17)?;
@@ -121,12 +121,11 @@ fn distinct_tableau_links_and_pack_limits() -> std::io::Result<()> {
         (LIMITED, true, false, false, false),
         (LUCAS, true, false, false, true),
         (MARIA, false, false, true, false),
-        (NUMBER_TEN, false, false, true, true),
+        (NAPOLEONS_SHOULDER, true, true, true, false),
         (DIPLOMAT, true, true, true, false),
     ] {
         let mut witnessed = [false; 3];
         let mut witnessed_pack = false;
-        let mut witnessed_flip = false;
         for seed in 0..256 {
             let mut table = GenericTable::new(id, seed)?;
             let columns = table.game.spec().zones_of(ZoneRole::Tableau);
@@ -156,19 +155,6 @@ fn distinct_tableau_links_and_pack_limits() -> std::io::Result<()> {
                     }
                     let mut moved = table.game.clone();
                     moved.apply(single).unwrap();
-                    if id == NUMBER_TEN && moved.zone(from).len() == 3 {
-                        for move_next in moved.legal_actions() {
-                            if !matches!(move_next, Action::Move { from: next, count: 1, .. } if next == from)
-                            {
-                                continue;
-                            }
-                            let mut exposed = moved.clone();
-                            exposed.apply(move_next).unwrap();
-                            assert!(exposed.zone(from)[1].face_up);
-                            assert!(!exposed.zone(from)[0].face_up);
-                            witnessed_flip = true;
-                        }
-                    }
                     for &target in &columns {
                         if target == to {
                             continue;
@@ -221,16 +207,75 @@ fn distinct_tableau_links_and_pack_limits() -> std::io::Result<()> {
                     }
                 }
             }
-            if witnessed.into_iter().all(|seen| seen)
-                && witnessed_pack
-                && (id != NUMBER_TEN || witnessed_flip)
-            {
+            if witnessed.into_iter().all(|seen| seen) && witnessed_pack {
                 break;
             }
         }
         assert_eq!(witnessed, [true; 3], "{id}");
         assert!(witnessed_pack, "{id}");
-        assert!(id != NUMBER_TEN || witnessed_flip, "{id}");
     }
+    Ok(())
+}
+
+#[test]
+fn napoleon_vacancy_accepts_the_waste_but_not_another_tableau() -> std::io::Result<()> {
+    use solgame_core::engine::RuleGame;
+    fn empty_column(game: &mut RuleGame, source: ZoneId) -> bool {
+        if game.zone(source).is_empty() {
+            return true;
+        }
+        for action in game.legal_actions() {
+            if !matches!(action, Action::Move { from, count: 1, .. } if from == source) {
+                continue;
+            }
+            let mut next = game.clone();
+            next.apply(action).unwrap();
+            if empty_column(&mut next, source) {
+                *game = next;
+                return true;
+            }
+        }
+        false
+    }
+
+    let (game, vacancy) = (0..256)
+        .find_map(|seed| {
+            let table = GenericTable::new(NAPOLEONS_SHOULDER, seed).unwrap();
+            table
+                .game
+                .spec()
+                .zones_of(ZoneRole::Tableau)
+                .into_iter()
+                .find_map(|source| {
+                    let mut game = table.game.clone();
+                    empty_column(&mut game, source).then_some((game, source))
+                })
+        })
+        .expect("reachable opening with a cleared column");
+    let other = game
+        .spec()
+        .zones_of(ZoneRole::Tableau)
+        .into_iter()
+        .find(|&zone| !game.zone(zone).is_empty())
+        .unwrap();
+    let waste = game.spec().first_of(ZoneRole::Waste).unwrap();
+    let mut game = game;
+    game.apply(Action::Draw).unwrap();
+    let stock_card = game.zone(waste)[0].instance;
+    assert!(game
+        .check(Action::Move {
+            from: other,
+            to: vacancy,
+            count: 1
+        })
+        .is_err());
+    game.apply(Action::Move {
+        from: waste,
+        to: vacancy,
+        count: 1,
+    })
+    .unwrap();
+    assert_eq!(game.zone(vacancy)[0].instance, stock_card);
+    assert!(game.zone(waste).is_empty());
     Ok(())
 }

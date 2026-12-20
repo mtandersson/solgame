@@ -72,7 +72,7 @@ pub fn limited() -> Arc<GameSpec> {
     classic_stock_game(
         LIMITED,
         "Limited",
-        (12, 3, 3),
+        (12, 3),
         Link {
             rank: RankStep::Descending,
             colour: ColourRule::Any,
@@ -89,7 +89,7 @@ pub fn lucas() -> Arc<GameSpec> {
     classic_stock_game(
         LUCAS,
         "Lucas",
-        (13, 3, 3),
+        (13, 3),
         Link {
             rank: RankStep::Descending,
             colour: ColourRule::Any,
@@ -106,7 +106,7 @@ pub fn maria() -> Arc<GameSpec> {
     classic_stock_game(
         MARIA,
         "Maria",
-        (9, 4, 4),
+        (9, 4),
         Link {
             rank: RankStep::Descending,
             colour: ColourRule::Alternating,
@@ -117,21 +117,29 @@ pub fn maria() -> Arc<GameSpec> {
     )
 }
 
-pub const NUMBER_TEN: &str = "number-ten";
+pub const NAPOLEONS_SHOULDER: &str = "napoleons-shoulder";
 
-pub fn number_ten() -> Arc<GameSpec> {
-    classic_stock_game(
-        NUMBER_TEN,
-        "Number Ten",
-        (10, 4, 2),
+pub fn napoleons_shoulder() -> Arc<GameSpec> {
+    let mut game = classic_stock_game(
+        NAPOLEONS_SHOULDER,
+        "Napoleon's Shoulder",
+        (12, 4),
         Link {
             rank: RankStep::Descending,
-            colour: ColourRule::Alternating,
+            colour: ColourRule::Any,
             suit: SuitRule::Any,
         },
-        MaxRun::Unlimited,
+        MaxRun::One,
         false,
-    )
+    );
+    let spec = Arc::make_mut(&mut game);
+    for rule in &mut spec.rules {
+        if rule.from == ZoneRole::Tableau && rule.to == ZoneRole::Tableau {
+            rule.empty = EmptyAccepts::None;
+        }
+    }
+    spec.validate().expect("valid Napoleon's Shoulder rules");
+    game
 }
 
 pub const DIPLOMAT: &str = "diplomat";
@@ -140,7 +148,7 @@ pub fn diplomat() -> Arc<GameSpec> {
     classic_stock_game(
         DIPLOMAT,
         "Diplomat",
-        (8, 4, 4),
+        (8, 4),
         Link {
             rank: RankStep::Descending,
             colour: ColourRule::Any,
@@ -154,7 +162,7 @@ pub fn diplomat() -> Arc<GameSpec> {
 fn classic_stock_game(
     id: &str,
     title: &str,
-    (columns, height, face_up): (u8, u8, u8),
+    (columns, height): (u8, u8),
     build: Link,
     runs: MaxRun,
     aces_and_redeal: bool,
@@ -174,9 +182,8 @@ fn classic_stock_game(
     spec.deal[0] = DealStep::Heights {
         role: ZoneRole::Tableau,
         heights: vec![height; usize::from(columns)],
-        face_up_tail: face_up,
+        face_up_tail: height,
     };
-    spec.flip_exposed = face_up < height;
     for rule in spec
         .rules
         .iter_mut()

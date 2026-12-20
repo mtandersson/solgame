@@ -14,8 +14,8 @@ pub struct Pause {
     active: bool,
 }
 
-/// Nominal board position of the dialog; the modal frame keeps it there when
-/// the window is large enough and shrinks it to fit a small one.
+/// Design position and size of the dialog; the modal frame centres it in the
+/// window and shrinks it to fit a small one.
 const ORIGIN: Vec2 = vec2(350., 250.);
 const SIZE: Vec2 = vec2(300., 200.);
 pub const BUTTON: Rect = Rect::new(425., 352., 150., 44.);

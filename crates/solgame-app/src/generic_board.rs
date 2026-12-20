@@ -31,7 +31,8 @@ const CARD: (f32, f32) = (86., 108.);
 
 fn free_layout(game: &RuleGame) -> Option<Free> {
     use solgame_core::engine::{
-        accordion::ACCORDION, canfield::CANFIELD, clock::CLOCK, tripeaks::TRIPEAKS_NON_WRAPPING,
+        accordion::ACCORDION, black_hole::BLACK_HOLE, canfield::CANFIELD, clock::CLOCK,
+        tripeaks::TRIPEAKS_NON_WRAPPING,
     };
     let spec = game.spec();
     let place = |f: &dyn Fn(usize, ZoneRole, (u8, u8)) -> (f32, f32)| -> Vec<Rect> {
@@ -47,6 +48,19 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
     let order: Vec<ZoneId> = (0..spec.zones.len()).map(|i| ZoneId(i as u16)).collect();
     let fan_all = spec.id.as_str() == CLOCK;
     let (slots, step) = match spec.id.as_str() {
+        BLACK_HOLE => (
+            place(&|_, role, (column, row)| {
+                let column = f32::from(column);
+                if role == ZoneRole::Foundation {
+                    (457., 319.)
+                } else if row == 1 {
+                    (57. + column * 100., 131.)
+                } else {
+                    (107. + column * 100., 452.)
+                }
+            }),
+            (0., 24.),
+        ),
         CANFIELD => (
             place(&|_, _, (c, r)| (130. + f32::from(c) * 105., 108. + f32::from(r) * 190.)),
             (12., 28.),

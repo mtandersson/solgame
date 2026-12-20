@@ -13,6 +13,7 @@ mod card_flight;
 mod card_overview;
 mod catalog;
 mod chrome;
+mod daily;
 mod deal_motion;
 mod deal_picker;
 mod drop_targets;
@@ -4278,6 +4279,8 @@ async fn main() {
     };
     let mut manual_pause = pause::Pause::default();
     let mut overview = card_overview::Overview::default();
+    let mut daily_panel: Option<daily::Daily> = None;
+    let mut daily_launch = None;
     let mut last_loss = None;
     let mut last_played = None;
     let mut hints = Hints::default();
@@ -4292,6 +4295,7 @@ async fn main() {
         let question = std::mem::take(&mut window.question);
         let pause = manual_pause.frozen(
             overview.open()
+                || daily_panel.is_some()
                 || picker.is_some()
                 || !window.focused
                 || panel.is_some()
@@ -4517,6 +4521,30 @@ async fn main() {
             present().await;
             continue;
         }
+        // The daily patience calendar (#504) is modal like the overview.
+        if let Some(dialog) = &mut daily_panel {
+            match dialog.input(mouse, raw_press) {
+                daily::Outcome::Waiting => {}
+                daily::Outcome::Close => daily_panel = None,
+                daily::Outcome::Play(day) => {
+                    let (variant, seed) = daily::challenge(day);
+                    daily::note_attempt(day);
+                    daily_launch = variant.checkpoint_profile().map(|p| (p, seed, None));
+                    daily_panel = None;
+                }
+            }
+            down = None;
+            free_down = None;
+            spider_down = None;
+            generic_down = None;
+            held::take();
+            draw_board!();
+            if let Some(dialog) = &daily_panel {
+                dialog.draw(mouse);
+            }
+            present().await;
+            continue;
+        }
         // A click that skips a cascade cannot also activate New game.
         if win_dialog::pending() {
             let skip = raw_press || is_key_pressed(KeyCode::Escape);
@@ -4597,6 +4625,33 @@ async fn main() {
                 present().await;
                 continue;
             }
+        }
+        if menu.tool == Some(chrome::Tool::Daily) {
+            if may_interrupt {
+                let wins = history
+                    .as_ref()
+                    .ok()
+                    .and_then(|store| store.all_wins().ok())
+                    .unwrap_or_default();
+                daily_panel = Some(daily::Daily::new(
+                    daily::today(),
+                    daily::Record::new(
+                        daily::load_attempts(),
+                        wins.iter().map(|w| (w.deal.variant, w.deal.seed)).collect(),
+                    ),
+                ));
+                down = None;
+                free_down = None;
+                spider_down = None;
+                generic_down = None;
+                held::take();
+                hints.clear();
+            } else {
+                chrome::message("Can't open the daily patience right now.");
+            }
+            draw_board!();
+            present().await;
+            continue;
         }
         if pause_menu || (!menu.pauses_auto && pause::key_pressed()) {
             if manual_pause.request(may_interrupt) {
@@ -5362,6 +5417,7 @@ async fn main() {
         );
         let escape = is_key_pressed(KeyCode::Escape);
         if deal_input
+            || daily_launch.is_some()
             || recent.is_some()
             || (active_variant.checkpoint_profile().is_some()
                 && history_key
@@ -5374,8 +5430,10 @@ async fn main() {
             spider_down = None;
             generic_down = None;
             let cancelled_replay = escape && (stats.cancel() || history_selection.cancel());
-            let mut launch = None;
-            if deal_input {
+            let mut launch = daily_launch.take();
+            if launch.is_some() {
+                // A daily deal chosen in the calendar starts below.
+            } else if deal_input {
                 table.stop_finish();
                 let seed = golf
                     .as_ref()

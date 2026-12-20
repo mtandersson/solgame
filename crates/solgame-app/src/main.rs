@@ -2393,8 +2393,30 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> b
     *confirm = None;
     true
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PlayKeyEffect {
+    Unhandled,
+    KeepFocusVisibility,
+    ShowFocus,
+}
+
+impl PlayKeyEffect {
+    fn handled(self) -> bool {
+        self != Self::Unhandled
+    }
+
+    /// Return whether keyboard input consumed this frame, independently of
+    /// whether a keyboard focus border should appear.
+    fn apply_focus_visibility(self, keys: &mut bool) -> bool {
+        if self == Self::ShowFocus {
+            *keys = true;
+        }
+        self.handled()
+    }
+}
+
 /// At most one game action per keyboard frame, including simultaneous presses.
-fn play_keys(table: &mut Table, pressed: impl Fn(KeyCode) -> bool, shift: bool) -> bool {
+fn play_keys(table: &mut Table, pressed: impl Fn(KeyCode) -> bool, shift: bool) -> PlayKeyEffect {
     use KeyCode::*;
     if pressed(chrome::Tool::Finish.code()) {
         table.toggle_finish();
@@ -2412,29 +2434,74 @@ fn play_keys(table: &mut Table, pressed: impl Fn(KeyCode) -> bool, shift: bool) 
         if dispatch(table, SessionCommand::Draw).is_err() {
             table.report_draw_rejection();
         }
+        return PlayKeyEffect::KeepFocusVisibility;
     } else {
-        return false;
+        return PlayKeyEffect::Unhandled;
     }
-    true
+    PlayKeyEffect::ShowFocus
 }
 
 #[cfg(test)]
 mod input_tests {
     use super::*;
+
+    #[test]
+    fn stock_shortcut_keeps_the_existing_focus_visibility_and_draws_once() {
+        for initial in [false, true] {
+            let mut table = Table::with_draw_profile(5, DrawProfile::Three);
+            let stock = table.game.stock_len();
+            let focus = Spot::Column(2, 2);
+            table.focus = focus;
+            let mut keys = initial;
+            let effect = play_keys(&mut table, |k| k == KeyCode::D, false);
+            assert!(effect.apply_focus_visibility(&mut keys));
+            assert_eq!(effect, PlayKeyEffect::KeepFocusVisibility);
+            assert_eq!(keys, initial);
+            assert_eq!(table.focus, focus);
+            assert_eq!(table.game.move_count(), 1);
+            assert_eq!(table.game.stock_len(), stock - 3);
+        }
+    }
+
+    #[test]
+    fn rejected_stock_shortcut_is_handled_without_showing_unrelated_focus() {
+        let mut table = Table::classic(5, DrawProfile::Three, ScoringMode::Vegas);
+        for _ in 0..26 {
+            table.draw();
+        }
+        assert!(table.vegas_stock_exhausted());
+        let focus = Spot::Column(2, 2);
+        table.focus = focus;
+        let mut keys = false;
+        let effect = play_keys(&mut table, |k| k == KeyCode::D, false);
+        assert!(effect.apply_focus_visibility(&mut keys));
+        assert_eq!(effect, PlayKeyEffect::KeepFocusVisibility);
+        assert!(!keys);
+        assert_eq!(table.focus, focus);
+        assert_eq!(table.game.move_count(), 26);
+        assert_eq!(table.message, "All Vegas stock passes used.");
+    }
+
     #[test]
     fn concurrent_play_keys_cannot_draw_a_second_card() {
         let mut table = Table::new(5);
         let stock = table.game.stock_len();
         table.focus = Spot::Column(2, 2);
-        play_keys(&mut table, |k| matches!(k, KeyCode::Q | KeyCode::D), false);
+        let effect = play_keys(&mut table, |k| matches!(k, KeyCode::Q | KeyCode::D), false);
+        let mut keys = false;
+        assert!(effect.apply_focus_visibility(&mut keys));
+        assert!(keys);
         assert_eq!(table.game.move_count(), 1);
         assert_eq!(table.game.stock_len(), stock);
         table.focus = Spot::Stock;
-        play_keys(
+        let effect = play_keys(
             &mut table,
             |k| matches!(k, KeyCode::Enter | KeyCode::D),
             false,
         );
+        let mut keys = false;
+        assert!(effect.apply_focus_visibility(&mut keys));
+        assert!(keys);
         assert_eq!(table.game.move_count(), 2);
         assert_eq!(table.game.stock_len(), stock - 1);
     }
@@ -5422,7 +5489,7 @@ async fn main() {
         if celebration_active {
             down = None;
         }
-        let mut keyboard_handled = false;
+        let mut key_effect = PlayKeyEffect::Unhandled;
         let change_draw = matches!(table.game.layout(), KlondikeLayout::Classic)
             && is_key_pressed(chrome::Tool::Draw.code());
         if skip {
@@ -5430,17 +5497,17 @@ async fn main() {
             table.cancel();
             confirm = None;
             down = None;
-            keyboard_handled = true;
+            key_effect = PlayKeyEffect::ShowFocus;
         } else if redo_pressed() {
             command(&mut table, Action::Redo, &mut confirm);
-            keyboard_handled = true;
+            key_effect = PlayKeyEffect::ShowFocus;
         } else if is_key_pressed(KeyCode::U)
             || ((is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl))
                 && is_key_pressed(chrome::Tool::Undo.code()))
         {
             command(&mut table, Action::Undo, &mut confirm);
             suppress_foundation_motion = true;
-            keyboard_handled = true;
+            key_effect = PlayKeyEffect::ShowFocus;
         } else if is_key_pressed(KeyCode::R) || is_key_pressed(KeyCode::N) || (change_draw) {
             if command(
                 &mut table,
@@ -5458,20 +5525,17 @@ async fn main() {
                 card_flight::with(|f| f.reset());
                 suppress_foundation_motion = true;
             }
-            keyboard_handled = true;
-        } else if table.accepts_moves()
-            && board_enabled(confirm, celebration_active)
-            && play_keys(
+            key_effect = PlayKeyEffect::ShowFocus;
+        } else if table.accepts_moves() && board_enabled(confirm, celebration_active) {
+            key_effect = play_keys(
                 &mut table,
                 is_key_pressed,
                 is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift),
-            )
-        {
-            keyboard_handled = true;
+            );
         }
+        let keyboard_handled = key_effect.apply_focus_visibility(&mut keys);
         if keyboard_handled {
             down = None;
-            keys = true;
         }
         if !keyboard_handled && right_click_klondike(&mut table, mouse, right_foundation) {
             keys = false;
@@ -5906,7 +5970,10 @@ mod tests {
             if key == KeyCode::Q {
                 table.activate(Spot::Column(2, 2)); // Exposed heart ace.
             }
-            assert!(play_keys(&mut table, |pressed| pressed == key, false));
+            assert_eq!(
+                play_keys(&mut table, |pressed| pressed == key, false),
+                PlayKeyEffect::ShowFocus
+            );
             if key == KeyCode::F7 {
                 pulse.observe(before, FoundationMotion::lengths(&table.game), 1.0);
                 assert_eq!(pulse.active(1.0).count(), 0); // Toggle alone is not a placement.
@@ -6428,7 +6495,10 @@ mod session_autoplay_tests {
             .unwrap();
         let mut table = Table::new(seed);
         let mut confirm = None;
-        assert!(play_keys(&mut table, |key| key == KeyCode::F7, false));
+        assert_eq!(
+            play_keys(&mut table, |key| key == KeyCode::F7, false),
+            PlayKeyEffect::ShowFocus
+        );
         assert!(table.autoplay_enabled() && table.autoplay);
         let old_attempt = table.attempt_state().0;
         assert!(!command(&mut table, Action::New, &mut confirm));

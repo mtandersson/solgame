@@ -509,6 +509,33 @@ mod tests {
     }
 
     #[test]
+    fn golf_lands_on_the_geometry_the_native_golf_table_used() {
+        let game = generic("golf-non-wrapping", 11);
+        let board = GenericBoard::for_game(&game);
+        let native = crate::golf_table::LAYOUT;
+        let spec = game.spec();
+        let stock = spec.first_of(ZoneRole::Stock).unwrap();
+        let waste = spec.first_of(ZoneRole::Waste).unwrap();
+        assert_rect(
+            board.slot(stock).unwrap(),
+            native.slot(Zone::Stock).unwrap(),
+        );
+        assert_rect(
+            board.slot(waste).unwrap(),
+            native.slot(Zone::Waste).unwrap(),
+        );
+        let old = crate::golf_game::GolfGame::new(11, solgame_core::golf::Profile::NonWrapping);
+        for (column, zone) in spec.zones_of(ZoneRole::Tableau).into_iter().enumerate() {
+            let rects = board.card_rects(&game, zone);
+            let expected = native.column(&old, column);
+            assert_eq!(rects.len(), expected.len(), "column {column}");
+            for (got, want) in rects.into_iter().zip(expected) {
+                assert_rect(got, want);
+            }
+        }
+    }
+
+    #[test]
     fn pocket_parade_maps_every_cell_and_foundation() {
         let game = generic("pocket-parade", 33);
         let board = GenericBoard::new(&game, BoardLayout::STOCK_WITH_CELLS);

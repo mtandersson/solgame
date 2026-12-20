@@ -1598,7 +1598,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
     let said: String = if confirm.is_some() {
         "Repeat the command to confirm or Esc to cancel.".into()
     } else if active.game.outcome() == GenericOutcome::Won {
-        "You won!".into()
+        format!("You won! {}", active.announcement())
     } else if active.game.outcome() == GenericOutcome::Stuck {
         if look.show_stuck {
             chrome::STUCK.into()

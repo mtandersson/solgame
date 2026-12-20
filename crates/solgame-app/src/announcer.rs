@@ -116,33 +116,59 @@ pub fn focus_phrase(game: &RuleGame, zone: ZoneId, index: usize, selected: bool)
 
 /// A sentence for what a move just did, from the engine's events.
 pub fn move_phrase(game: &RuleGame, events: &[Event]) -> Option<String> {
+    let role = |z: ZoneId| game.spec().zones.get(z.index()).map(|z| z.role);
+    // A deal puts one card on each of several piles: say it once.
+    let dealt: usize = events
+        .iter()
+        .filter_map(|e| match *e {
+            Event::CardsMoved { from, to, count }
+                if role(from) == Some(ZoneRole::Stock) && role(to) != Some(ZoneRole::Waste) =>
+            {
+                Some(usize::from(count))
+            }
+            _ => None,
+        })
+        .sum();
     let mut parts = Vec::new();
+    if dealt > 1 {
+        parts.push(format!("Dealt {}", plural(dealt, "card", "cards")));
+    }
     for event in events {
         match *event {
             Event::CardsMoved { from, to, count } => {
-                let to_role = game.spec().zones.get(to.index()).map(|z| z.role);
-                let from_role = game.spec().zones.get(from.index()).map(|z| z.role);
-                let top = game.zone(to).last().filter(|c| c.face_up);
-                let text = if from_role == Some(ZoneRole::Stock) && to_role == Some(ZoneRole::Waste)
+                if role(from) == Some(ZoneRole::Stock)
+                    && role(to) != Some(ZoneRole::Waste)
+                    && dealt > 1
                 {
-                    match top {
-                        Some(c) => format!("Drew {}", card_name(c.card)),
-                        None => "Drew a card".into(),
-                    }
-                } else if count == 1 {
-                    match top {
-                        Some(c) => {
-                            format!("Moved {} to {}", card_name(c.card), zone_phrase(game, to))
+                    continue;
+                }
+                // The moved run ends at the top of `to`, unless a sweep took it away.
+                let cards = game.zone(to);
+                let moved = cards
+                    .len()
+                    .checked_sub(usize::from(count))
+                    .and_then(|i| cards.get(i))
+                    .filter(|c| c.face_up);
+                let text =
+                    if role(from) == Some(ZoneRole::Stock) && role(to) == Some(ZoneRole::Waste) {
+                        match cards.last().filter(|c| c.face_up) {
+                            Some(c) => format!("Drew {}", card_name(c.card)),
+                            None => "Drew a card".into(),
                         }
-                        None => format!("Moved to {}", zone_phrase(game, to)),
-                    }
-                } else {
-                    format!(
-                        "Moved {} to {}",
-                        plural(usize::from(count), "card", "cards"),
-                        zone_phrase(game, to)
-                    )
-                };
+                    } else if count == 1 {
+                        match moved {
+                            Some(c) => {
+                                format!("Moved {} to {}", card_name(c.card), zone_phrase(game, to))
+                            }
+                            None => format!("Moved a card to {}", zone_phrase(game, to)),
+                        }
+                    } else {
+                        format!(
+                            "Moved {} to {}",
+                            plural(usize::from(count), "card", "cards"),
+                            zone_phrase(game, to)
+                        )
+                    };
                 parts.push(text);
             }
             Event::CardFlipped {
@@ -276,6 +302,17 @@ mod tests {
             "{said}"
         );
         assert!(said.contains("Turned up"), "{said}");
+    }
+
+    #[test]
+    fn a_stock_deal_is_one_sentence() {
+        let mut g = registry::lookup_str("spider-1suit")
+            .unwrap()
+            .start(5)
+            .unwrap();
+        // Deal a row from the stock: ten cards, one sentence.
+        let events = g.apply(Action::DealRow).unwrap();
+        assert_eq!(move_phrase(&g, &events).as_deref(), Some("Dealt 10 cards"));
     }
 
     #[test]

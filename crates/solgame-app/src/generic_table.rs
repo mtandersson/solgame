@@ -22,6 +22,13 @@ pub struct Spot {
     pub index: usize,
 }
 
+/// A move's sentence, valid while the move count and (once known) the focus are unchanged.
+struct LastMove {
+    moves: usize,
+    focus: Option<Spot>,
+    text: String,
+}
+
 pub struct GenericTable {
     pub game: RuleGame,
     attempt: Attempt,
@@ -36,7 +43,9 @@ pub struct GenericTable {
     stalled_at: Option<usize>,
     announcer: std::cell::RefCell<Announcer>,
     /// The last move's sentence, with the move count and focus it was made at.
-    last_move: Option<(usize, Spot, String)>,
+    last_move: std::cell::RefCell<Option<LastMove>>,
+    /// Bumped on every move, undo and redo so a cached sentence never outlives its board.
+    serial: u64,
     finish: VecDeque<Action>,
     pub focus: Spot,
     pub selected: Option<Spot>,
@@ -88,7 +97,8 @@ impl GenericTable {
             interrupted: false,
             stalled_at: None,
             announcer: Default::default(),
-            last_move: None,
+            last_move: Default::default(),
+            serial: 0,
             finish: VecDeque::new(),
             focus: Spot {
                 zone: piles[0],
@@ -314,8 +324,13 @@ impl GenericTable {
     pub fn execute(&mut self, action: Action) -> Result<(), solgame_core::engine::IllegalMove> {
         let events = self.game.apply(action)?;
         crate::feedback::applied(&self.game, &events);
-        self.last_move = announcer::move_phrase(&self.game, &events)
-            .map(|text| (self.game.move_count(), self.focus, text));
+        self.serial += 1;
+        *self.last_move.borrow_mut() =
+            announcer::move_phrase(&self.game, &events).map(|text| LastMove {
+                moves: self.game.move_count(),
+                focus: None,
+                text,
+            });
         if self.game.move_count() == 1 {
             self.attempt.set_clock_paused(false);
         }
@@ -624,6 +639,7 @@ impl GenericTable {
     }
 
     pub fn undo(&mut self) {
+        self.serial += 1;
         self.stop_finish();
         self.pause_autoplay();
         self.selected = None;
@@ -635,6 +651,7 @@ impl GenericTable {
         self.focus = self.at(self.ordinal(self.focus));
     }
     pub fn redo(&mut self) {
+        self.serial += 1;
         self.stop_finish();
         self.pause_autoplay();
         self.selected = None;
@@ -653,18 +670,26 @@ impl GenericTable {
     /// fresh, then where focus is. Rebuilt only when focus, selection or the
     /// board changes, so redraws and animation frames never repeat it.
     pub fn announcement(&self) -> String {
-        let fresh = self
-            .last_move
-            .as_ref()
-            .filter(|(moves, focus, _)| *moves == self.game.move_count() && *focus == self.focus);
+        // The sentence belongs to the focus the player had when the move finished;
+        // the first read pins it, and any later focus change retires it.
+        let moved = {
+            let mut last = self.last_move.borrow_mut();
+            match last.as_mut() {
+                Some(m) if m.moves == self.game.move_count() => {
+                    let pinned = *m.focus.get_or_insert(self.focus);
+                    (pinned == self.focus).then(|| m.text.clone())
+                }
+                _ => None,
+            }
+        };
         let key = [
+            self.serial,
             self.focus.zone.index() as u64,
             self.focus.index as u64,
             self.game.move_count() as u64,
-            u64::from(self.selected.is_some()),
-            u64::from(fresh.is_some()),
-            self.game.redeals_used().into(),
             self.selected.map_or(0, |s| s.zone.index() as u64 + 1),
+            self.selected.map_or(0, |s| s.index as u64 + 1),
+            u64::from(moved.is_some()),
         ]
         .into_iter()
         .fold(0xcbf2_9ce4_8422_2325_u64, |h, v| {
@@ -673,15 +698,32 @@ impl GenericTable {
         let mut announcer = self.announcer.borrow_mut();
         announcer
             .text(key, || {
-                let spot = self.selected.unwrap_or(self.focus);
-                let here = announcer::focus_phrase(
-                    &self.game,
-                    spot.zone,
-                    spot.index,
-                    self.selected.is_some(),
-                );
-                match fresh {
-                    Some((_, _, moved)) => format!("{moved}. {here}"),
+                let here = match self.selected {
+                    // Holding a card: say where focus is, and what is being carried.
+                    Some(held) if held.zone != self.focus.zone => {
+                        let card = self
+                            .game
+                            .zone(held.zone)
+                            .get(held.index)
+                            .map_or(String::new(), |c| announcer::card_name(c.card));
+                        let there = announcer::focus_phrase(
+                            &self.game,
+                            self.focus.zone,
+                            self.focus.index,
+                            false,
+                        );
+                        format!("{there}, holding {card}")
+                    }
+                    Some(held) => announcer::focus_phrase(&self.game, held.zone, held.index, true),
+                    None => announcer::focus_phrase(
+                        &self.game,
+                        self.focus.zone,
+                        self.focus.index,
+                        false,
+                    ),
+                };
+                match moved {
+                    Some(text) => format!("{text}. {here}"),
                     None => here,
                 }
             })
@@ -839,6 +881,40 @@ mod tests {
         assert!(said.contains("Turned up"), "{said}");
         t.change_pile(1);
         assert!(!t.announcement().starts_with("Moved"));
+    }
+
+    #[test]
+    fn announcement_never_reuses_a_sentence_across_undo_and_holds_say_where_focus_is() {
+        let mut t = table(5);
+        let ace = column(&t, 2, 2);
+        let foundation = t.game.spec().zones_of(ZoneRole::Foundation)[2];
+        t.activate(ace);
+        t.activate(Spot {
+            zone: foundation,
+            index: 0,
+        });
+        let first = t.announcement();
+        assert!(first.starts_with("Moved Ace of hearts"), "{first}");
+        t.undo();
+        // A different move at the same move count and focus is described afresh.
+        t.activate(column(&t, 1, 1)); // Three of diamonds
+        t.change_pile(0);
+        let held = t.announcement();
+        assert!(held.contains("selected"), "{held}");
+        // Carrying a card, moving focus says where focus is and what is held.
+        t.change_pile(1);
+        let carried = t.announcement();
+        assert!(
+            carried.ends_with(", holding Three of diamonds"),
+            "{carried}"
+        );
+        assert_ne!(carried, held);
+        // Picking up a different card in the same pile is announced too.
+        t.cancel();
+        t.activate(column(&t, 4, 4));
+        let queen = t.announcement();
+        assert!(queen.starts_with("Queen of diamonds"), "{queen}");
+        assert_ne!(queen, first);
     }
 
     fn double_klondike(seed: u64) -> GenericTable {

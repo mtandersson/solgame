@@ -4,8 +4,17 @@ use super::spec::*;
 use crate::{Rank, Suit};
 
 pub const FLOWER_GARDEN: &str = "flower-garden";
+pub const WILDFLOWER: &str = "wildflower";
 
 pub fn flower_garden() -> Arc<GameSpec> {
+    build_garden(FLOWER_GARDEN, "Flower Garden", false)
+}
+
+pub fn wildflower() -> Arc<GameSpec> {
+    build_garden(WILDFLOWER, "Wildflower", true)
+}
+
+fn build_garden(id: &str, title: &str, tableau_runs: bool) -> Arc<GameSpec> {
     let mut zones = (0..6)
         .map(|column| {
             ZoneSpec::new(
@@ -44,12 +53,25 @@ pub fn flower_garden() -> Arc<GameSpec> {
     let rules = [ZoneRole::Tableau, ZoneRole::Reserve]
         .into_iter()
         .flat_map(|from| {
+            let allows_run = from == ZoneRole::Tableau && tableau_runs;
             [
                 MoveRule {
                     from,
                     to: ZoneRole::Tableau,
-                    max_run: MaxRun::One,
-                    run: link,
+                    max_run: if allows_run {
+                        MaxRun::Unlimited
+                    } else {
+                        MaxRun::One
+                    },
+                    run: if allows_run {
+                        Link {
+                            rank: RankStep::Descending,
+                            suit: SuitRule::Same,
+                            ..link
+                        }
+                    } else {
+                        link
+                    },
                     onto: Link {
                         rank: RankStep::Descending,
                         ..link
@@ -72,8 +94,8 @@ pub fn flower_garden() -> Arc<GameSpec> {
         })
         .collect();
     let spec = GameSpec {
-        id: GameId::new(FLOWER_GARDEN),
-        title: "Flower Garden".into(),
+        id: GameId::new(id),
+        title: title.into(),
         rules_revision: 1,
         shuffle_revision: 1,
         decks: 1,
@@ -102,6 +124,6 @@ pub fn flower_garden() -> Arc<GameSpec> {
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
     spec.validate()
-        .expect("built-in Flower Garden rules are valid");
+        .expect("built-in garden game rules are valid");
     Arc::new(spec)
 }

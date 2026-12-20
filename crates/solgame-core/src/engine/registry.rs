@@ -14,7 +14,7 @@ use super::{
     corner_suite::{corner_suite, CORNER_SUITE},
     double_klondike::{double_klondike, DOUBLE_KLONDIKE},
     fan::{fan, shamrocks, FAN, SHAMROCKS},
-    flower_garden::{flower_garden, FLOWER_GARDEN},
+    flower_garden::{flower_garden, wildflower, FLOWER_GARDEN, WILDFLOWER},
     forty_thieves::{
         amber_lock, archipelago, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
         echo_chamber, emperor, evening_star, forty_and_eight, forty_thieves, garden_maze,
@@ -137,7 +137,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 83] = [
+const DEFINITIONS: [Definition; 84] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2185,6 +2185,30 @@ const DEFINITIONS: [Definition; 83] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: WILDFLOWER,
+        factory: wildflower,
+        metadata: Metadata {
+            name: "Wildflower",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build four foundations with a bouquet, and move suited runs between columns.",
+                layout: "Six columns each start with six open cards. Sixteen more sit one by one in the bouquet.",
+                stock: "There is no stock or waste.",
+                tip: "A run can land on a different suit, but a change of suit breaks the larger run.",
+                objective: "Move all 52 cards to their suited Ace-to-King foundations.",
+                moves: &[
+                    "Build columns down one rank in any suit. An empty column accepts any single card or legal run.",
+                    "Move a descending same-suit sequence as one unit between columns.",
+                    "Any card in the bouquet can move on its own. Foundations take single cards, and no card moves back to the bouquet.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["bouquet", "open tableau", "suited runs", "no stock"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2351,6 +2375,7 @@ mod tests {
                 "aces-up",
                 "fan",
                 "shamrocks",
+                "wildflower",
             ]
         );
         for entry in entries() {
@@ -2463,6 +2488,7 @@ mod tests {
             aces_up(),
             fan(),
             shamrocks(),
+            wildflower(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

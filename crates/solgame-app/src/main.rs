@@ -2276,6 +2276,67 @@ fn replace_catalog_deal(
 
 #[cfg(test)]
 #[test]
+fn closing_keeps_the_deal_and_launch_reopens_that_game() -> std::io::Result<()> {
+    let dir = std::env::temp_dir().join(format!("solgame-close-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let history = Ok(History::new(dir.join("history")));
+    let slot = |id: &str| Store::in_dir(&dir.join("saves"), id);
+    let last = dir.join("last-game");
+    let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+    let mut table = Table::new(8);
+    // A fresh deal keeps nothing and leaves launch alone.
+    assert!(!autosave_on_close(
+        &table, &free, &spider, &pyramid, &golf, &slot, &last
+    ));
+    assert!(!restore_last_game(
+        &mut table,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        &mut golf,
+        &history,
+        &slot,
+        &last
+    ));
+    table.draw();
+    let before = current_save(&table, &free, &spider, &pyramid, &golf).unwrap();
+    assert!(autosave_on_close(
+        &table, &free, &spider, &pyramid, &golf, &slot, &last
+    ));
+    let mut reopened = Table::new(99);
+    assert!(restore_last_game(
+        &mut reopened,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        &mut golf,
+        &history,
+        &slot,
+        &last
+    ));
+    assert_eq!(
+        current_save(&reopened, &free, &spider, &pyramid, &golf).unwrap(),
+        before
+    );
+    assert!(!last.exists(), "marker is consumed");
+    assert!(!slot(before.deal.game.as_str())?.exists());
+    // A marker pointing outside the slots is ignored.
+    std::fs::write(&last, "../../etc/passwd")?;
+    assert!(!restore_last_game(
+        &mut reopened,
+        &mut free,
+        &mut spider,
+        &mut pyramid,
+        &mut golf,
+        &history,
+        &slot,
+        &last
+    ));
+    std::fs::remove_dir_all(dir)
+}
+
+#[cfg(test)]
+#[test]
 fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> std::io::Result<()> {
     let dir = std::env::temp_dir().join(format!("solgame-autosave-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -2505,6 +2566,92 @@ fn active_attempt_state(
         active.attempt_state()
     } else {
         table.attempt_state()
+    }
+}
+
+/// Keep the deal in progress for the next launch. Returns whether a deal was kept;
+/// `last` then names its game, otherwise `last` is removed so launch starts fresh.
+fn autosave_on_close(
+    table: &Table,
+    free: &Option<FreeTable>,
+    spider: &Option<SpiderTable>,
+    pyramid: &Option<PyramidTable>,
+    golf: &Option<GolfTable>,
+    slot: &dyn Fn(&str) -> std::io::Result<Store>,
+    last: &std::path::Path,
+) -> bool {
+    let unfinished = active_attempt_state(table, free, spider, pyramid, golf)
+        .1
+        .is_some();
+    let kept = current_save(table, free, spider, pyramid, golf)
+        .ok()
+        .filter(|save| unfinished && !save.actions.is_empty())
+        .and_then(|save| {
+            let id = save.deal.game.as_str().to_owned();
+            match slot(&id).and_then(|store| store.save_generic(&save)) {
+                Ok(()) => Some(id),
+                Err(error) => {
+                    eprintln!("Could not save the deal in progress: {error}");
+                    None
+                }
+            }
+        });
+    let written = match &kept {
+        Some(id) => last
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|()| std::fs::write(last, id)),
+        None => match std::fs::remove_file(last) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        },
+    };
+    if let Err(error) = written {
+        eprintln!("Could not update the last game marker: {error}");
+    }
+    kept.is_some()
+}
+
+/// Reopen the deal that `autosave_on_close` kept, if any. Whatever is wrong with
+/// the marker or the slot, the app starts as usual and the slot is left alone.
+#[allow(clippy::too_many_arguments)]
+fn restore_last_game(
+    table: &mut Table,
+    free: &mut Option<FreeTable>,
+    spider: &mut Option<SpiderTable>,
+    pyramid: &mut Option<PyramidTable>,
+    golf: &mut Option<GolfTable>,
+    history: &std::io::Result<History>,
+    slot: &dyn Fn(&str) -> std::io::Result<Store>,
+    last: &std::path::Path,
+) -> bool {
+    use std::io::Read;
+    let mut id = String::new();
+    if std::fs::File::open(last)
+        .and_then(|file| file.take(65).read_to_string(&mut id))
+        .is_err()
+    {
+        return false;
+    }
+    let Ok(store) = slot(id.trim()) else {
+        return false;
+    };
+    if !store.exists() {
+        return false;
+    }
+    match PreparedCheckpoint::load(&store, history, false) {
+        Ok(saved) => {
+            saved.install(table, free, spider, pyramid, golf);
+            if let Err(error) = store.clear() {
+                eprintln!("Could not clear the resumed save slot: {error}");
+            }
+            let _ = std::fs::remove_file(last);
+            true
+        }
+        Err(error) => {
+            eprintln!("Saved deal not resumed at launch: {error}");
+            false
+        }
     }
 }
 
@@ -2966,6 +3113,31 @@ async fn main() {
     let mut next_auto = 0.;
     let mut session_auto = look.auto_move;
     table.inherit_autoplay(session_auto, true);
+    let slot_for = |id: &str| Store::for_game(id);
+    let last_game = Store::last_game_file();
+    if let Ok(last) = &last_game {
+        if restore_last_game(
+            &mut table,
+            &mut free,
+            &mut spider,
+            &mut pyramid,
+            &mut golf,
+            &history,
+            &slot_for,
+            last,
+        ) {
+            inherit_active_autoplay(
+                &mut table,
+                free.as_mut(),
+                spider.is_some() || pyramid.is_some() || golf.is_some(),
+                session_auto,
+                false,
+            );
+            // A resumed deal appears as it was left, without the opening deal.
+            deal_motion = DealMotion::default();
+        }
+    }
+    macroquad::input::prevent_quit();
     let mut down: Option<(Spot, Vec2)> = None;
     let mut last_click: Option<(f64, Vec2)> = None;
     let subscriber = macroquad::input::utils::register_input_subscriber();
@@ -2973,6 +3145,13 @@ async fn main() {
     let mut last_loss = None;
     let mut last_played = None;
     loop {
+        if macroquad::input::is_quit_requested() {
+            if let Ok(last) = &last_game {
+                autosave_on_close(&table, &free, &spider, &pyramid, &golf, &slot_for, last);
+            }
+            // Skip teardown on purpose: GL objects must not be dropped after the context.
+            std::process::exit(0);
+        }
         macroquad::input::utils::repeat_all_miniquad_input(&mut focus, subscriber);
         let pause = picker.is_some()
             || !focus.0

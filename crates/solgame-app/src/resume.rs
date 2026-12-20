@@ -690,6 +690,11 @@ impl Store {
         Ok(Self::new(dir.join(format!("{game_id}.bin"))))
     }
 
+    /// Where the id of the game to reopen at launch is kept.
+    pub fn last_game_file() -> io::Result<PathBuf> {
+        Ok(Self::for_user()?.0.with_file_name("last-game"))
+    }
+
     pub fn exists(&self) -> bool {
         fs::symlink_metadata(&self.0).is_ok()
     }

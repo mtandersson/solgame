@@ -2401,13 +2401,17 @@ enum PlayKeyEffect {
 }
 
 impl PlayKeyEffect {
+    fn handled(self) -> bool {
+        self != Self::Unhandled
+    }
+
     /// Return whether keyboard input consumed this frame, independently of
     /// whether a keyboard focus border should appear.
     fn apply_focus_visibility(self, keys: &mut bool) -> bool {
         if self == Self::ShowFocus {
             *keys = true;
         }
-        self != Self::Unhandled
+        self.handled()
     }
 }
 

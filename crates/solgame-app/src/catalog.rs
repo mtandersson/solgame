@@ -1618,7 +1618,7 @@ mod tests {
         assert!(confirm.is_none());
         for width in [7, 7, 7, 7, 3] {
             let from = table.game.stock_len();
-            assert!(play_keys(&mut table, |key| key == KeyCode::D, false));
+            assert!(play_keys(&mut table, |key| key == KeyCode::D, false).handled());
             assert_eq!(table.game.stock_len(), from - width);
             assert!(table.game.waste().is_empty());
         }
@@ -1763,7 +1763,7 @@ mod tests {
                 .count(),
             4
         );
-        assert!(!play_keys(&mut table, |key| key == KeyCode::D, false));
+        assert!(!play_keys(&mut table, |key| key == KeyCode::D, false).handled());
 
         assert!(klondike_held(&table, Spot::Column(2, 1), Vec2::ZERO).is_none());
         assert!(klondike_held(&table, Spot::Column(2, 2), Vec2::ZERO).is_some());

@@ -9,6 +9,7 @@ mod art;
 mod autosave;
 mod board_render;
 mod card_flight;
+mod card_overview;
 mod catalog;
 mod chrome;
 mod deal_motion;
@@ -736,6 +737,7 @@ fn render_free(
         game,
         &GenericBoard::new(game, layout),
         &board_render::Paint {
+            locate: card_overview::locating(),
             look,
             motion,
             keys,
@@ -974,6 +976,7 @@ fn render_spider(
         game,
         &GenericBoard::new(game, layout),
         &board_render::Paint {
+            locate: card_overview::locating(),
             look,
             motion,
             keys,
@@ -1158,6 +1161,7 @@ fn render(
         game,
         &GenericBoard::new(game, LAYOUT),
         &board_render::Paint {
+            locate: card_overview::locating(),
             look,
             motion,
             keys,
@@ -1549,6 +1553,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         game,
         &b,
         &board_render::Paint {
+            locate: card_overview::locating(),
             look,
             motion: DealMotion::default(),
             keys,
@@ -1701,6 +1706,7 @@ fn render_golf(
         rules,
         &board,
         &board_render::Paint {
+            locate: card_overview::locating(),
             look,
             motion,
             keys,
@@ -3657,6 +3663,7 @@ async fn main() {
     let subscriber = macroquad::input::utils::register_input_subscriber();
     let mut focus = WindowFocus(true);
     let mut manual_pause = pause::Pause::default();
+    let mut overview = card_overview::Overview::default();
     let mut last_loss = None;
     let mut last_played = None;
     let mut hints = Hints::default();
@@ -3667,7 +3674,8 @@ async fn main() {
         }
         macroquad::input::utils::repeat_all_miniquad_input(&mut focus, subscriber);
         let pause = manual_pause.frozen(
-            picker.is_some()
+            overview.open()
+                || picker.is_some()
                 || !focus.0
                 || panel.is_some()
                 || catalog.is_some()
@@ -3841,6 +3849,26 @@ async fn main() {
             present().await;
             continue;
         }
+        // The card overview (#497) shows the board with the chosen card outlined;
+        // like Pause it is modal, so no gesture can fire while it is open.
+        if overview.open() {
+            if overview.input(mouse) {
+                overview.close();
+            } else {
+                overview.locate();
+            }
+            down = None;
+            free_down = None;
+            spider_down = None;
+            generic_down = None;
+            held::take();
+            draw_board!();
+            if overview.open() {
+                overview.draw(live_rules(&table, &free, &spider, &pyramid, &golf));
+            }
+            present().await;
+            continue;
+        }
         // A click that skips a cascade cannot also activate New game.
         if win_dialog::pending() {
             let skip = raw_press || is_key_pressed(KeyCode::Escape);
@@ -3895,14 +3923,35 @@ async fn main() {
             (!pause || confirm.is_some()) && !victory_busy && face_picker.is_none(),
         );
         let pause_menu = menu.tool == Some(chrome::Tool::Pause);
+        let overview_menu = menu.tool == Some(chrome::Tool::Overview);
+        let may_interrupt = !pause
+            && !victory_busy
+            && !deal_motion.active()
+            && !cascade.active()
+            && stuck.is_none()
+            && face_picker.is_none();
+        if overview_menu || (!menu.pauses_auto && card_overview::Overview::key_pressed()) {
+            if overview.request(may_interrupt) {
+                overview.locate();
+                down = None;
+                free_down = None;
+                spider_down = None;
+                generic_down = None;
+                held::take();
+                hints.clear();
+                draw_board!();
+                present().await;
+                continue;
+            }
+            if overview_menu {
+                draw_board!();
+                chrome::message("Can't open the card overview right now.");
+                present().await;
+                continue;
+            }
+        }
         if pause_menu || (!menu.pauses_auto && pause::key_pressed()) {
-            let allowed = !pause
-                && !victory_busy
-                && !deal_motion.active()
-                && !cascade.active()
-                && stuck.is_none()
-                && face_picker.is_none();
-            if manual_pause.request(allowed) {
+            if manual_pause.request(may_interrupt) {
                 down = None;
                 free_down = None;
                 spider_down = None;

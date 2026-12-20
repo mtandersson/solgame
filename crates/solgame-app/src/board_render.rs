@@ -40,9 +40,12 @@ pub struct Paint<'a> {
     pub spread: &'a dyn Fn(ZoneId, usize) -> Option<Rect>,
     /// The outline of an empty pile: `None` draws nothing, `Some(label)` an outline.
     pub empty: &'a dyn Fn(ZoneId) -> Option<Option<&'static str>>,
+    /// Face-up copies of this card get an outline (the card overview, #497).
+    pub locate: Option<solgame_core::Card>,
 }
 
 const FOCUS: u32 = 0xa6e7dc;
+const LOCATE: u32 = 0xffd23f;
 
 /// Every pile of the table. Stacked piles show their top card only.
 pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
@@ -126,6 +129,20 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
         if !fanned && landed.last() == Some(&false) {
             if let Some(label) = (paint.empty)(zone) {
                 empty(slot, label);
+            }
+        }
+        if let Some(wanted) = paint.locate {
+            for (index, (state, &rect)) in cards.iter().zip(&rects).enumerate() {
+                if state.face_up && state.card == wanted && landed[index] {
+                    // On a fanned pile only the band above the next card shows.
+                    let shown = rects
+                        .get(index + 1)
+                        .filter(|_| fanned)
+                        .map_or(rect, |next| {
+                            Rect::new(rect.x, rect.y, rect.w, next.y - rect.y)
+                        });
+                    focus_frame(shown, rgb(LOCATE));
+                }
             }
         }
         let frames = [

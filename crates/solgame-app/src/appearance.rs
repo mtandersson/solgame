@@ -84,7 +84,6 @@ impl Appearance {
             match line {
                 "style=Classic" => result.style = Style::Classic,
                 "style=Dark" => result.style = Style::Dark,
-                "style=Contrast" => result.style = Style::HighContrast,
                 "draw=3" => result.draw = DrawProfile::Three,
                 "table=felt" => result.table = TableTheme::Felt,
                 "table=midnight" => result.table = TableTheme::Midnight,
@@ -154,6 +153,15 @@ impl Appearance {
             .and_then(|path| std::fs::File::open(path).ok())
             .is_some_and(|file| file.take(1024).read_to_string(&mut input).is_ok())
         {
+            // The old 'Contrast' window style is now the High contrast setting.
+            if uses_legacy_contrast(&input) {
+                let migrated = Self::parse(&input);
+                // Rewrite first: if that fails the old line would turn contrast back on every launch.
+                if migrated.save().is_ok() {
+                    crate::view_options::enable_contrast();
+                }
+                return migrated;
+            }
             Self::parse(&input)
         } else {
             Self::default()
@@ -167,6 +175,11 @@ impl Appearance {
         }
         atomic_save(&path, self.encode().as_bytes())
     }
+}
+
+/// Whether the file still holds the retired 'Contrast' window style.
+fn uses_legacy_contrast(input: &str) -> bool {
+    input.lines().any(|line| line.trim() == "style=Contrast")
 }
 
 pub(crate) fn atomic_save(path: &std::path::Path, contents: &[u8]) -> std::io::Result<()> {
@@ -251,6 +264,17 @@ mod tests {
             ..Appearance::default()
         };
         assert_eq!(Appearance::parse(&vegas.encode()), vegas);
+    }
+
+    #[test]
+    fn legacy_contrast_style_is_detected_and_parsed_as_the_default_style() {
+        assert!(uses_legacy_contrast("table=felt\nstyle=Contrast\r\n"));
+        assert!(!uses_legacy_contrast("style=Dark\n"));
+        assert_eq!(
+            Appearance::parse("style=Contrast\ntable=walnut").style,
+            Style::Light
+        );
+        assert!(Style::ALL.iter().all(|s| s.name() != "Contrast"));
     }
 
     #[test]

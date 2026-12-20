@@ -19,9 +19,16 @@ const CELL_H: f32 = 19.;
 const LABEL_W: f32 = 84.;
 const PANEL_W: f32 = LABEL_W + 13. * CELL_W + 16.;
 const PANEL_H: f32 = 140.;
-const PANEL_X: f32 = 500. - PANEL_W / 2.;
-const BOTTOM: Rect = Rect::new(PANEL_X, 500., PANEL_W, PANEL_H);
-const TOP: Rect = Rect::new(PANEL_X, 90., PANEL_W, PANEL_H);
+/// Screen pixels kept clear of the menu bar and toolbar above, and of the
+/// status strip below, so the panel never covers them.
+const TOP_INSET: f32 = 90.;
+const BOTTOM_INSET: f32 = 56.;
+
+/// A capped frame for the panel (#578): it keeps its size in a large window,
+/// shrinks in a small one, and keeps its own pointer mapping.
+fn frame() -> crate::viewport::ModalFrame {
+    crate::viewport::ModalFrame::for_window(vec2(PANEL_W, PANEL_H), PANEL_H, Vec2::ZERO)
+}
 
 /// Rows top to bottom, in the order the engine lists suits.
 const SUITS: [Suit; 4] = [Suit::Spades, Suit::Hearts, Suit::Diamonds, Suit::Clubs];
@@ -84,12 +91,16 @@ fn card_at(rank: usize, suit: usize) -> Card {
     }
 }
 
-fn panel(top: bool) -> Rect {
-    if top {
-        TOP
+/// The panel, centred across the window and docked below the toolbar or above
+/// the status strip.
+fn panel(top: bool, frame: crate::viewport::ModalFrame) -> Rect {
+    let b = frame.bounds();
+    let y = if top {
+        b.y + TOP_INSET / frame.scale()
     } else {
-        BOTTOM
-    }
+        b.bottom() - PANEL_H - BOTTOM_INSET / frame.scale()
+    };
+    Rect::new(0., y, PANEL_W, PANEL_H)
 }
 
 fn cell(panel: Rect, rank: usize, suit: usize) -> Rect {
@@ -154,9 +165,11 @@ impl Overview {
 
     /// One frame of input while open; true when it should close. A click
     /// outside the panel closes it, so it can never trap the pointer.
-    pub fn input(&mut self, mouse: Vec2, clicked: bool) -> bool {
+    pub fn input(&mut self, clicked: bool) -> bool {
         use KeyCode::*;
-        let panel = panel(self.top);
+        let frame = frame();
+        let mouse = frame.cursor();
+        let panel = panel(self.top, frame);
         if is_key_pressed(Escape) || Self::key_pressed() || (clicked && !panel.contains(mouse)) {
             return true;
         }
@@ -192,8 +205,13 @@ impl Overview {
     }
 
     pub fn draw(&self, game: &RuleGame) {
+        let frame = frame();
+        let panel = panel(self.top, frame);
+        frame.paint(|| self.paint(game, panel));
+    }
+
+    fn paint(&self, game: &RuleGame, panel: Rect) {
         let census = census(game);
-        let panel = panel(self.top);
         plate(panel, 8., Color::new(0.97, 0.98, 0.99, 0.96));
         words(
             "Card overview",
@@ -351,17 +369,43 @@ mod tests {
     }
 
     #[test]
-    fn cells_fit_the_panel_and_stay_in_the_virtual_canvas() {
-        for top in [false, true] {
-            let panel = panel(top);
-            for rank in 0..13 {
-                for suit in 0..4 {
-                    let r = cell(panel, rank, suit);
-                    assert!(r.x >= panel.x && r.right() <= panel.right());
-                    assert!(r.y >= panel.y && r.bottom() <= panel.bottom());
+    fn panel_and_cells_stay_inside_every_window_shape() {
+        for client in [
+            vec2(1000., 685.),
+            vec2(667., 457.),
+            vec2(500., 343.),
+            vec2(2048., 1430.),
+            vec2(3440., 1440.),
+            vec2(720., 1100.),
+            vec2(640., 360.),
+        ] {
+            let frame = crate::viewport::ModalFrame::at(
+                client,
+                vec2(PANEL_W, PANEL_H),
+                PANEL_H,
+                Vec2::ZERO,
+            );
+            let margin = (client.min_element() / 30.).min(24.) / frame.scale();
+            let b = frame.bounds();
+            for top in [false, true] {
+                let panel = panel(top, frame);
+                assert!(
+                    panel.x >= b.x + margin - 0.01 && panel.right() <= b.right() - margin + 0.01
+                );
+                assert!(
+                    panel.y >= b.y && panel.bottom() <= b.bottom(),
+                    "{client:?} {top}"
+                );
+                for rank in 0..13 {
+                    for suit in 0..4 {
+                        let r = cell(panel, rank, suit);
+                        assert!(r.x >= panel.x && r.right() <= panel.right());
+                        assert!(r.y >= panel.y && r.bottom() <= panel.bottom());
+                    }
                 }
             }
-            assert!(panel.x >= 0. && panel.right() <= 1000. && panel.bottom() <= 660.);
+            // The two docks never overlap each other, so Tab always moves it.
+            assert!(panel(true, frame).bottom() <= panel(false, frame).y || client.y < 400.);
         }
     }
 }

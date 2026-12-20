@@ -190,6 +190,22 @@ impl BoardLayout {
         ..Self::SPIDER
     };
 
+    /// Nine tableau columns and a separately centred row of ten top slots.
+    pub const DOUBLE_KLONDIKE: Self = Self {
+        card_width: 100.,
+        card_height: 126.,
+        left: 26.,
+        gap: 106.,
+        columns: 9,
+        top_strip: Some(TopStrip {
+            width: 84.,
+            height: 106.,
+            pitch: 96.,
+        }),
+        compact_hidden_first: true,
+        ..Self::FORTY_THIEVES
+    };
+
     pub const SPIDERETTE: Self = Self {
         card_width: 117.,
         card_height: 145.,

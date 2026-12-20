@@ -9,6 +9,7 @@ pub mod assist;
 pub mod australian_patience;
 pub mod canfield;
 pub mod clock;
+pub mod double_klondike;
 pub mod forty_thieves;
 pub mod freecell;
 pub mod golf;

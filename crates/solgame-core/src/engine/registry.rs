@@ -8,6 +8,7 @@ use super::{
     australian_patience::{australian_patience, AUSTRALIAN_PATIENCE},
     canfield::{canfield, CANFIELD},
     clock::{clock, CLOCK},
+    double_klondike::{double_klondike, DOUBLE_KLONDIKE},
     forty_thieves::{
         amber_lock, archipelago, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
         echo_chamber, evening_star, forty_thieves, garden_maze, glass_arcade, harbor_lights,
@@ -124,7 +125,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 66] = [
+const DEFINITIONS: [Definition; 67] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -1762,6 +1763,32 @@ const DEFINITIONS: [Definition; 66] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: DOUBLE_KLONDIKE,
+        factory: double_klondike,
+        metadata: Metadata {
+            name: "Double Klondike",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Play with two decks, building eight foundations in suit.",
+                layout: "Nine columns hold one through nine cards with only their tips open. The remaining 59 cards form the stock.",
+                stock: "Draw one card at a time onto the waste. When the stock runs out, the waste may be recycled once.",
+                tip: "Keep both foundation piles of a suit within reach so either copy of its next card has a home.",
+                objective: "Build eight foundations from Ace through King, two in each suit.",
+                moves: &[
+                    ALTERNATE,
+                    KINGS,
+                    "Carry an exposed descending run in alternating colours, or play just the top card of the waste.",
+                    "Start an empty foundation with any Ace, then build up in that suit. The other Ace of that suit starts a separate foundation.",
+                    "Turn up any hidden card you uncover. Foundation cards stay where they are.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "alternating colors", "draw one", "one redeal"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -1911,6 +1938,7 @@ mod tests {
                 "simple-simon",
                 "australian-patience",
                 "alaska",
+                "double-klondike",
             ]
         );
         for entry in entries() {
@@ -2006,6 +2034,7 @@ mod tests {
             simple_simon(),
             australian_patience(),
             alaska(),
+            double_klondike(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

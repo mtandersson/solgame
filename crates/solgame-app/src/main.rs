@@ -1517,9 +1517,10 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
             chrome::Tool::Undo,
             chrome::Tool::Redo,
             chrome::Tool::Hint,
+            chrome::Tool::Auto,
         ],
         confirm,
-        AutoIndicator::Off,
+        AutoIndicator::new(active.autoplay_enabled(), active.autoplay),
         false,
         None,
     );
@@ -2491,7 +2492,7 @@ fn start_seed() -> u64 {
         .as_secs()
 }
 /// Only a currently active supported table receives the session's explicit
-/// choice. Unsupported games neither run nor overwrite it.
+/// choice. Unsupported native tables neither run nor overwrite it.
 fn inherit_active_autoplay(
     klondike: &mut Table,
     free: Option<&mut FreeTable>,
@@ -2508,6 +2509,9 @@ fn inherit_active_autoplay(
     );
     if let Some(free) = free {
         free.inherit_autoplay(choice, new_deal);
+    }
+    if let Some(active) = &mut klondike.forty {
+        active.inherit_autoplay(choice, new_deal);
     }
 }
 
@@ -3564,6 +3568,9 @@ async fn main() {
         };
         if let Some(active) = &mut table.forty {
             active.set_clock_paused(pause || stuck.is_some());
+            if pause || stuck.is_some() {
+                active.advance_autoplay(get_time(), true);
+            }
         } else if let Some(active) = &mut golf {
             active.set_clock_paused(pause || stuck.is_some());
         } else if let Some(active) = &mut pyramid {
@@ -3761,6 +3768,20 @@ async fn main() {
             _ => {}
         }
         if menu.pauses_auto {
+            // Menus consume the entire frame, including dismissal; their Auto
+            // command is explicit, but may not move a card on that frame.
+            if let Some(active) = &mut table.forty {
+                if menu.tool == Some(chrome::Tool::Auto)
+                    && !pause
+                    && !deal_motion.active()
+                    && !victory_busy
+                    && face_picker.is_none()
+                {
+                    active.toggle_autoplay();
+                    session_auto = active.autoplay_enabled();
+                }
+                active.advance_autoplay(get_time(), true);
+            }
             down = None;
             free_down = None;
             spider_down = None;
@@ -3904,6 +3925,14 @@ async fn main() {
                 } else {
                     active.pause_autoplay_timer();
                 }
+            }
+        }
+        // Preserve the pre-interruption motion state and physical input even
+        // when an overlay or another shortcut consumes it before the board.
+        let generic_auto_motion = deal_motion.active() || victory_busy || face_picker.is_some();
+        if generic_auto_motion || interrupted || raw_hold || raw_release {
+            if let Some(active) = &mut table.forty {
+                active.advance_autoplay(get_time(), true);
             }
         }
         deal_motion.advance(get_frame_time(), interrupted);
@@ -4284,12 +4313,15 @@ async fn main() {
                         // The attempt moved to a save slot; it was not abandoned.
                         open_attempt = None;
                     }
+                    // Shared resume preserves the setting without arming Auto.
+                    // Keep the existing behavior of the specialized controllers.
+                    let arm_auto = table.forty.is_none() || !switched.resumed;
                     inherit_active_autoplay(
                         &mut table,
                         free.as_mut(),
                         spider.is_some() || pyramid.is_some() || golf.is_some(),
                         session_auto,
-                        true,
+                        arm_auto,
                     );
                     foundation_motion.clear();
                     deal_motion.begin(reduced_motion || switched.resumed);
@@ -4637,7 +4669,23 @@ async fn main() {
             let undo = pressed(U)
                 || ((is_key_down(LeftControl) || is_key_down(RightControl))
                     && pressed(chrome::Tool::Undo.code()));
-            let action = if redo_pressed() {
+            let was_holding = prev_held.is_some();
+            let auto_toggle = !pause
+                && !generic_auto_motion
+                && !other_pointer_input
+                && !raw_release
+                && !was_holding
+                && generic_down.is_none()
+                && ((keys_pressed.len() == 1
+                    && pressed(chrome::Tool::Auto.code())
+                    && !raw_press
+                    && !raw_hold)
+                    || (keys_pressed.is_empty()
+                        && left_pressed
+                        && chrome::Tool::Auto.rect().contains(mouse)));
+            let action = if auto_toggle {
+                Some(Action::Auto)
+            } else if redo_pressed() {
                 Some(Action::Redo)
             } else if undo {
                 Some(Action::Undo)
@@ -4668,6 +4716,7 @@ async fn main() {
                 }
             } else if let Some(action) = action {
                 match action {
+                    Action::Auto => active.toggle_autoplay(),
                     Action::Undo => {
                         active.undo();
                         confirm = None;
@@ -4681,8 +4730,10 @@ async fn main() {
                             .game
                             .seed()
                             .wrapping_add(u64::from(action == Action::New));
+                        let choice = active.autoplay_enabled();
                         **active = GenericTable::new(active.game.spec().id.as_str(), seed)
-                            .expect("registered ten-column game");
+                            .expect("registered shared game");
+                        active.inherit_autoplay(choice, true);
                         // A new deal is not a move: nothing glides from the old layout.
                         card_flight::with(|f| f.reset());
                         confirm = None;
@@ -4743,6 +4794,20 @@ async fn main() {
                     |press| generic_down.and_then(|(spot, _)| generic_held(active, spot, press)),
                 ));
             }
+            active.advance_autoplay(
+                get_time(),
+                pause
+                    || generic_auto_motion
+                    || interrupted
+                    || raw_hold
+                    || raw_release
+                    || left_pressed
+                    || was_holding
+                    || generic_down.is_some()
+                    || request_hint
+                    || confirm.is_some(),
+            );
+            session_auto = active.autoplay_enabled();
             if let Some(win) = active.observe_win() {
                 cascade = victory::PileCascade::new(
                     &active.game,
@@ -6446,6 +6511,36 @@ mod session_autoplay_tests {
         free.toggle_autoplay(102.);
         assert!(free.autoplay_enabled() && free.autoplay());
         Ok(())
+    }
+
+    #[test]
+    fn shared_catalog_launch_inherits_auto_but_shared_resume_does_not_arm_it() {
+        let mut table = Table::new(0);
+        let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+        let variant =
+            CatalogVariant::Spec(solgame_app::spec_game::SpecGame::from_id("alaska").unwrap());
+        replace_catalog_deal(
+            &mut table,
+            &mut free,
+            &mut spider,
+            &mut pyramid,
+            &mut golf,
+            variant,
+        );
+        inherit_active_autoplay(&mut table, None, false, true, true);
+        let active = table.forty.as_ref().unwrap();
+        assert!(active.autoplay_enabled() && active.autoplay);
+        assert!(
+            AutoIndicator::new(active.autoplay_enabled(), active.autoplay) == AutoIndicator::On
+        );
+        inherit_active_autoplay(&mut table, None, false, true, false);
+        let active = table.forty.as_mut().unwrap();
+        active.advance_autoplay(100., false);
+        assert!(active.autoplay_enabled() && !active.autoplay);
+        assert_eq!(active.game.move_count(), 0);
+        assert!(
+            AutoIndicator::new(active.autoplay_enabled(), active.autoplay) == AutoIndicator::Paused
+        );
     }
 
     #[test]

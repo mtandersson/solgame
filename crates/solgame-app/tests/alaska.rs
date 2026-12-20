@@ -302,3 +302,41 @@ fn alaska_ascending_packet_flips_a_card_and_wins_through_the_shared_board() -> s
     assert!(table.observe_win().is_none());
     Ok(())
 }
+
+#[test]
+fn alaska_does_not_auto_play_a_legal_ace_before_a_proven_finish() -> std::io::Result<()> {
+    use solgame_core::engine::assist;
+    let mut table = GenericTable::new(ALASKA, 0)?;
+    let columns = table.game.spec().zones_of(ZoneRole::Tableau);
+    let mut destinations = columns.clone();
+    destinations.extend(table.game.spec().zones_of(ZoneRole::Foundation));
+    assert!(assist::foundation_action(&table.game, columns[3]).is_some());
+    let before = table.game.clone();
+    table.toggle_autoplay();
+    table.advance_autoplay(0., false);
+    assert_eq!(table.game, before);
+    assert!(table.autoplay_enabled() && !table.autoplay);
+
+    for &(from, to, count) in &WIN[..WIN.len() - 1] {
+        table
+            .execute(transfer(columns[from], destinations[to], count))
+            .unwrap();
+    }
+    let count = table.game.move_count();
+    assert_eq!(assist::finish_plan(&table.game).unwrap().len(), 1);
+    table.inherit_autoplay(true, true);
+    // The source is selected, so Auto must pause without committing it.
+    let (from, _, _) = WIN[WIN.len() - 1];
+    let column = columns[from];
+    table.selected = Some(Spot {
+        zone: column,
+        index: table.game.zone(column).len() - 1,
+    });
+    table.advance_autoplay(1., false);
+    assert_eq!(table.game.move_count(), count);
+    table.selected = None;
+    table.advance_autoplay(1.23, false);
+    assert!(table.game.is_won());
+    assert!(table.autoplay_enabled() && !table.autoplay);
+    Ok(())
+}

@@ -103,13 +103,39 @@ mod tests {
 
     #[test]
     fn the_shared_board_fans_tighter_or_looser_with_the_setting() {
+        struct Reset;
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                set(Spacing::Standard);
+            }
+        }
+        let _reset = Reset;
         let (compact, standard, roomy) = (
             column_gap(Spacing::Compact),
             column_gap(Spacing::Standard),
             column_gap(Spacing::Roomy),
         );
-        set(Spacing::Standard);
         assert!(compact < standard && standard < roomy);
         assert_eq!(standard, 25.);
+    }
+
+    #[test]
+    fn roomy_never_squeezes_a_stack_tighter_than_standard() {
+        struct Reset;
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                set(Spacing::Standard);
+            }
+        }
+        let _reset = Reset;
+        let board = crate::board::BoardLayout::KLONDIKE;
+        let game = crate::klondike_game::KlondikeGame::new(3);
+        let hidden_gap = |spacing: Spacing| {
+            set(spacing);
+            let rects = board.column(&game, 6);
+            rects[1].y - rects[0].y
+        };
+        assert!(hidden_gap(Spacing::Roomy) >= hidden_gap(Spacing::Standard));
+        assert!(hidden_gap(Spacing::Compact) <= hidden_gap(Spacing::Standard));
     }
 }

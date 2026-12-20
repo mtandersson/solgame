@@ -508,6 +508,18 @@ impl BoardLayout {
 
     fn overlap_steps(self, visible: usize, hidden: usize, room: f32) -> (f32, f32) {
         let spacing = crate::card_spacing::factor();
+        let fits = |spacing: f32| (visible as f32 * 25. + hidden as f32 * 13.) * spacing <= room;
+        // Roomy only spends spare room: a stack that no longer fits is laid out
+        // exactly as at Standard, never tighter than the default.
+        self.steps_at(
+            spacing.min(if fits(spacing) { spacing } else { 1. }),
+            visible,
+            hidden,
+            room,
+        )
+    }
+
+    fn steps_at(self, spacing: f32, visible: usize, hidden: usize, room: f32) -> (f32, f32) {
         let open = 25. * spacing;
         let hidden_step = 13. * spacing;
         const HIDDEN_MIN: f32 = 4.;

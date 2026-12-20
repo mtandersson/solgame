@@ -1061,11 +1061,12 @@ mod tests {
 
     #[test]
     fn menu_labels_leave_room_for_their_shortcut() {
-        // The dropdown is 250 wide at 14 px: about 32 characters plus a shortcut.
+        // A rough proxy, not a measurement: the dropdown is 250 wide at 14 px, which
+        // holds about 26 average characters beside a shortcut. Check wide labels by eye.
         for &tool in MENUS.iter().flat_map(|(_, tools)| *tools) {
             let label = item_label(tool);
             assert!(
-                label.chars().count() <= 32,
+                label.chars().count() <= 26,
                 "{label:?} is too long for the menu"
             );
         }
@@ -1074,7 +1075,7 @@ mod tests {
             crate::auto_policy::Policy::PerGame,
             crate::auto_policy::Policy::StartOff,
         ] {
-            assert!(policy.label().chars().count() <= 32, "{}", policy.label());
+            assert!(policy.label().chars().count() <= 26, "{}", policy.label());
         }
     }
 

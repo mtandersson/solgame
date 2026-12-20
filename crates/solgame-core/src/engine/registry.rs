@@ -15,7 +15,7 @@ use super::{
     clock::{clock, CLOCK},
     corner_suite::{corner_suite, CORNER_SUITE},
     double_klondike::{double_klondike, DOUBLE_KLONDIKE},
-    fan::{fan, shamrocks, trefoil, FAN, SHAMROCKS, TREFOIL},
+    fan::{cruel, fan, shamrocks, trefoil, CRUEL, FAN, SHAMROCKS, TREFOIL},
     five_piles::{five_piles, FIVE_PILES},
     flower_garden::{flower_garden, wildflower, FLOWER_GARDEN, WILDFLOWER},
     forty_thieves::{
@@ -148,7 +148,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 99] = [
+const DEFINITIONS: [Definition; 100] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2581,6 +2581,30 @@ const DEFINITIONS: [Definition; 99] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: CRUEL,
+        factory: cruel,
+        metadata: Metadata {
+            name: "Cruel",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build down in suit, and redeal the twelve fans without changing the order of the cards.",
+                layout: "The Aces start at home, and the other cards form twelve open fans of four.",
+                stock: "Redeal (D) whenever it would change the fans. There is no shuffle, draw pile or limit on redeals.",
+                tip: "Removing a top card changes how the next redeal breaks the remaining cards into groups of four.",
+                objective: "Move all 52 cards to the four suited Ace-to-King foundations.",
+                moves: &[
+                    "Move one top card onto a card exactly one rank higher of the same suit.",
+                    "Empty fans cannot be filled by a move.",
+                    "A redeal reads each fan from the top, working left to right, then repartitions that sequence into fans of four.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["fans", "open tableau", "aces home", "ordered redeal"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2763,6 +2787,7 @@ mod tests {
                 "trefoil",
                 "sir-tommy",
                 "deuces",
+                "cruel",
             ]
         );
         for entry in entries() {
@@ -2891,6 +2916,7 @@ mod tests {
             trefoil(),
             sir_tommy(),
             deuces(),
+            cruel(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

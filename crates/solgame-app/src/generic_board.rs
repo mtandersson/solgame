@@ -37,7 +37,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
         black_hole::BLACK_HOLE,
         canfield::CANFIELD,
         clock::CLOCK,
-        fan::{FAN, SHAMROCKS, TREFOIL},
+        fan::{CRUEL, FAN, SHAMROCKS, TREFOIL},
         five_piles::FIVE_PILES,
         flower_garden::{FLOWER_GARDEN, WILDFLOWER},
         gaps::GAPS,
@@ -75,17 +75,17 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
             }),
             (0., 24.),
         ),
-        FAN | SHAMROCKS | TREFOIL => (
+        FAN | SHAMROCKS | TREFOIL | CRUEL => (
             place(&|_, role, (column, row)| {
                 let x = f32::from(column);
                 match role {
                     ZoneRole::Stock => (107., 96.),
                     ZoneRole::Foundation => (307. + x * 100., 96.),
                     _ => {
-                        let left = if spec.id.as_str() == TREFOIL {
-                            107.
-                        } else {
-                            57.
+                        let left = match spec.id.as_str() {
+                            CRUEL => 207.,
+                            TREFOIL => 107.,
+                            _ => 57.,
                         };
                         (left + x * 100., 222. + f32::from(row) * 204.)
                     }
@@ -207,7 +207,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
         order,
         step,
         fan_all,
-        fan_height: matches!(spec.id.as_str(), FAN | SHAMROCKS | TREFOIL).then_some(190.),
+        fan_height: matches!(spec.id.as_str(), FAN | SHAMROCKS | TREFOIL | CRUEL).then_some(190.),
     })
 }
 

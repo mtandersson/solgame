@@ -66,6 +66,160 @@ pub fn forty_and_eight() -> Arc<GameSpec> {
     Arc::new(spec)
 }
 
+pub const LIMITED: &str = "limited";
+
+pub fn limited() -> Arc<GameSpec> {
+    classic_stock_game(
+        LIMITED,
+        "Limited",
+        (12, 3),
+        Link {
+            rank: RankStep::Descending,
+            colour: ColourRule::Any,
+            suit: SuitRule::Same,
+        },
+        MaxRun::One,
+        false,
+    )
+}
+
+pub const LUCAS: &str = "lucas";
+
+pub fn lucas() -> Arc<GameSpec> {
+    classic_stock_game(
+        LUCAS,
+        "Lucas",
+        (13, 3),
+        Link {
+            rank: RankStep::Descending,
+            colour: ColourRule::Any,
+            suit: SuitRule::Same,
+        },
+        MaxRun::Unlimited,
+        true,
+    )
+}
+
+pub const MARIA: &str = "maria";
+
+pub fn maria() -> Arc<GameSpec> {
+    classic_stock_game(
+        MARIA,
+        "Maria",
+        (9, 4),
+        Link {
+            rank: RankStep::Descending,
+            colour: ColourRule::Alternating,
+            suit: SuitRule::Any,
+        },
+        MaxRun::One,
+        false,
+    )
+}
+
+pub const NAPOLEONS_SHOULDER: &str = "napoleons-shoulder";
+
+pub fn napoleons_shoulder() -> Arc<GameSpec> {
+    let mut game = classic_stock_game(
+        NAPOLEONS_SHOULDER,
+        "Napoleon's Shoulder",
+        (12, 4),
+        Link {
+            rank: RankStep::Descending,
+            colour: ColourRule::Any,
+            suit: SuitRule::Any,
+        },
+        MaxRun::One,
+        false,
+    );
+    let spec = Arc::make_mut(&mut game);
+    for rule in &mut spec.rules {
+        if rule.from == ZoneRole::Tableau && rule.to == ZoneRole::Tableau {
+            rule.empty = EmptyAccepts::None;
+        }
+    }
+    spec.validate().expect("valid Napoleon's Shoulder rules");
+    game
+}
+
+pub const DIPLOMAT: &str = "diplomat";
+
+pub fn diplomat() -> Arc<GameSpec> {
+    classic_stock_game(
+        DIPLOMAT,
+        "Diplomat",
+        (8, 4),
+        Link {
+            rank: RankStep::Descending,
+            colour: ColourRule::Any,
+            suit: SuitRule::Any,
+        },
+        MaxRun::One,
+        false,
+    )
+}
+
+fn classic_stock_game(
+    id: &str,
+    title: &str,
+    (columns, height): (u8, u8),
+    build: Link,
+    runs: MaxRun,
+    aces_and_redeal: bool,
+) -> Arc<GameSpec> {
+    let mut spec = base();
+    spec.id = GameId::new(id);
+    spec.title = title.into();
+    spec.zones.retain(|zone| zone.role != ZoneRole::Tableau);
+    spec.zones.extend((0..columns).map(|index| {
+        ZoneSpec::new(
+            format!("tableau{}", index + 1),
+            ZoneRole::Tableau,
+            Layout::FanDown,
+            (index, 1),
+        )
+    }));
+    spec.deal[0] = DealStep::Heights {
+        role: ZoneRole::Tableau,
+        heights: vec![height; usize::from(columns)],
+        face_up_tail: height,
+    };
+    for rule in spec
+        .rules
+        .iter_mut()
+        .filter(|rule| rule.to == ZoneRole::Tableau)
+    {
+        rule.onto = build;
+        if rule.from == ZoneRole::Tableau {
+            rule.run = build;
+            rule.max_run = runs;
+        }
+    }
+    if aces_and_redeal {
+        for (foundation, suit) in spec
+            .zones
+            .iter_mut()
+            .filter(|zone| zone.role == ZoneRole::Foundation)
+            .zip(Suit::ALL.into_iter().cycle())
+        {
+            foundation.fixed_suit = Some(suit);
+        }
+        spec.deal.insert(
+            0,
+            DealStep::RankToSuitPiles {
+                role: ZoneRole::Foundation,
+                rank: Rank::Ace,
+            },
+        );
+        spec.stock = Some(StockPolicy {
+            draw: 1,
+            redeals: Redeals::Limited(1),
+        });
+    }
+    spec.validate().expect("valid classic two-deck stock game");
+    Arc::new(spec)
+}
+
 pub const COPPER_GATE: &str = "copper-gate";
 
 pub fn copper_gate() -> Arc<GameSpec> {

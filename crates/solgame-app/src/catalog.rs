@@ -1448,6 +1448,48 @@ mod tests {
     }
 
     #[test]
+    fn classic_stock_variants_search_preview_and_launch_from_opening_picker() {
+        use solgame_core::engine::forty_thieves::{
+            DIPLOMAT, LIMITED, LUCAS, MARIA, NAPOLEONS_SHOULDER,
+        };
+
+        let mut picker = Catalog::opening(Variant::DrawOne);
+        let mut table = crate::Table::new(0);
+        let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+        for (name, id) in [
+            ("limited", LIMITED),
+            ("lucas", LUCAS),
+            ("maria", MARIA),
+            ("napoleons shoulder", NAPOLEONS_SHOULDER),
+            ("diplomat", DIPLOMAT),
+        ] {
+            picker.query = name.into();
+            picker.rebuild();
+            assert_eq!(picker.matches.len(), 1, "{name}");
+            assert!(picker.preview_input(true, false));
+            let preview = picker.preview.unwrap();
+            assert!(crate::active_rules(preview, Mode::Standard)
+                .objective
+                .contains("104"));
+            assert!(picker.preview_input(false, true));
+            let chosen = picker.start().unwrap();
+            assert_eq!(chosen, preview);
+            crate::replace_catalog_deal(
+                &mut table,
+                &mut free,
+                &mut spider,
+                &mut pyramid,
+                &mut golf,
+                chosen,
+            );
+            assert_eq!(
+                table.forty.as_ref().unwrap().game.deal_id().game.as_str(),
+                id
+            );
+        }
+    }
+
+    #[test]
     fn four_suit_catalog_save_continue_and_history_replay_share_one_profile() -> io::Result<()> {
         use crate::{
             accept_checkpoint, launch_deal, replace_catalog_deal, CheckpointCommand,

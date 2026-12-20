@@ -292,6 +292,21 @@ impl BoardLayout {
         ..Self::SPIDER
     };
 
+    /// A compact tableau with the same stock, waste and eight home slots.
+    pub const fn wide_stock(columns: u8) -> Self {
+        let span = columns as f32;
+        let gap = 950. / span;
+        let card_width = gap - 7.;
+        Self {
+            card_width,
+            card_height: card_width * 1.26,
+            left: (1000. - ((span - 1.) * gap + card_width)) / 2.,
+            gap,
+            columns: columns as _,
+            ..Self::FORTY_THIEVES
+        }
+    }
+
     /// Nine tableau columns and a separately centred row of ten top slots.
     pub const DOUBLE_KLONDIKE: Self = Self {
         card_width: 100.,

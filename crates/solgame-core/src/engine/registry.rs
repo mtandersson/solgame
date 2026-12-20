@@ -34,7 +34,10 @@ use super::{
         SUN_VAULT, SWITCHBACK, THREE_KEYS, TIDAL_RING, TURNING_MILL, TWIN_FALLS,
     },
     fourteen_out::{fourteen_out, FOURTEEN_OUT},
-    freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
+    freecell::{
+        bakers, eight_off, forecell, freecell, seahaven, BAKERS, EIGHT_OFF, FORECELL, FREECELL,
+        SEAHAVEN,
+    },
     golf::{golf, golf_rush, GOLF_NON_WRAPPING, GOLF_RUSH},
     klondike::{
         alaska, easthaven, klondike, russian, thoughtful, whitehead, yukon, ALASKA, EASTHAVEN,
@@ -139,7 +142,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 86] = [
+const DEFINITIONS: [Definition; 87] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2259,6 +2262,31 @@ const DEFINITIONS: [Definition; 86] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: FORECELL,
+        factory: forecell,
+        metadata: Metadata {
+            name: "ForeCell",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build four foundations with all four holding cells occupied at the start.",
+                layout: "Eight columns hold six open cards each, and every cell starts with one card.",
+                stock: "The entire deck starts face up on the board, with no stock or redeal.",
+                tip: "Free a cell early to make moving ordered runs possible.",
+                objective: "Move all 52 cards to the four suited Ace-to-King foundations.",
+                moves: &[
+                    "Build columns downward by one rank, alternating red and black.",
+                    "Only a King or a legal King-led run can fill an empty column.",
+                    "An ordered run may contain one more card than the number of empty cells. Empty columns never increase that limit.",
+                    "Cells hold one card at a time, and foundations take single cards in suit.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["filled cells", "king vacancies", "alternating colors", "no stock"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2428,6 +2456,7 @@ mod tests {
                 "wildflower",
                 "five-piles",
                 "bakers-dozen",
+                "forecell",
             ]
         );
         for entry in entries() {
@@ -2543,6 +2572,7 @@ mod tests {
             wildflower(),
             five_piles(),
             bakers_dozen(),
+            forecell(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

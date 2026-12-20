@@ -7,12 +7,17 @@ use super::spec::*;
 use crate::{freecell::Profile, Rank, Suit};
 
 pub const FREECELL: &str = "freecell";
+pub const FORECELL: &str = "forecell";
 pub const BAKERS: &str = "bakers";
 pub const EIGHT_OFF: &str = "eight-off";
 pub const SEAHAVEN: &str = "seahaven-towers";
 
 pub fn freecell() -> Arc<GameSpec> {
     build(Profile::Classic, FREECELL, "FreeCell")
+}
+
+pub fn forecell() -> Arc<GameSpec> {
+    build(Profile::Classic, FORECELL, "ForeCell")
 }
 
 pub fn bakers() -> Arc<GameSpec> {
@@ -28,6 +33,7 @@ pub fn seahaven() -> Arc<GameSpec> {
 }
 
 fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
+    let forecell = id == FORECELL;
     let mut zones = Vec::new();
     for i in 0..profile.cell_count() as u8 {
         zones.push(
@@ -76,7 +82,11 @@ fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
         max_run,
         run: build_down,
         onto: build_down,
-        empty: profile.vacancy(),
+        empty: if forecell {
+            EmptyAccepts::Rank(Rank::King)
+        } else {
+            profile.vacancy()
+        },
     };
     let to_foundation = |from| MoveRule {
         from,
@@ -95,13 +105,20 @@ fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
         empty: EmptyAccepts::Any,
     };
     let mut rules = vec![
-        to_tableau(ZoneRole::Tableau, profile.max_tableau_run()),
+        to_tableau(
+            ZoneRole::Tableau,
+            if forecell {
+                MaxRun::FreeCellsOnly
+            } else {
+                profile.max_tableau_run()
+            },
+        ),
         to_tableau(ZoneRole::Cell, MaxRun::One),
         to_cell(ZoneRole::Tableau),
         to_foundation(ZoneRole::Tableau),
         to_foundation(ZoneRole::Cell),
     ];
-    if profile == Profile::Seahaven {
+    if forecell || profile == Profile::Seahaven {
         rules.push(to_cell(ZoneRole::Cell));
     }
     let spec = GameSpec {
@@ -112,7 +129,11 @@ fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
         decks: 1,
         run_suits: None,
         zones,
-        deal: if let Some(height) = profile.opening_height() {
+        deal: if let Some(height) = if forecell {
+            Some(6)
+        } else {
+            profile.opening_height()
+        } {
             vec![
                 DealStep::Heights {
                     role: ZoneRole::Tableau,

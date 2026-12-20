@@ -167,14 +167,16 @@ impl GenericBoard {
         use solgame_core::engine::{
             aces_up::ACES_UP, australian_patience::AUSTRALIAN_PATIENCE, bakers_dozen::BAKERS_DOZEN,
             batsford::BATSFORD, corner_suite::CORNER_SUITE, double_klondike::DOUBLE_KLONDIKE,
-            forty_thieves::FORTY_AND_EIGHT, fourteen_out::FOURTEEN_OUT, golf::GOLF_RUSH,
-            klondike::ALASKA, links::LINKS, robert::ROBERT, scorpion::SCORPION,
+            forty_thieves::FORTY_AND_EIGHT, fourteen_out::FOURTEEN_OUT, freecell::FORECELL,
+            golf::GOLF_RUSH, klondike::ALASKA, links::LINKS, robert::ROBERT, scorpion::SCORPION,
             thirteens::THIRTEENS,
         };
         if game.spec().id.as_str() == ACES_UP {
             BoardLayout::ACES_UP
         } else if game.spec().id.as_str() == THIRTEENS {
             BoardLayout::THIRTEENS
+        } else if game.spec().id.as_str() == FORECELL {
+            BoardLayout::FREECELL
         } else if game.spec().id.as_str() == BAKERS_DOZEN {
             BoardLayout::BAKERS_DOZEN
         } else if game.spec().id.as_str() == FOURTEEN_OUT {

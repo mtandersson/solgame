@@ -374,7 +374,9 @@ fn practice_preserves_live_attempt() {
     run("whitehead", 5, |w, g| {
         w.input("key d");
         g.apply(Action::Draw).unwrap();
-        for key in ["b", "Right", "space", "space", "d", "Escape", "d"] {
+        for key in [
+            "b", "Right", "space", "r", "Right", "Escape", "d", "Escape", "d",
+        ] {
             w.input(&format!("key {key}"));
         }
         g.apply(Action::Draw).unwrap();

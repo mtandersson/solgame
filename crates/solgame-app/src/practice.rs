@@ -1,7 +1,7 @@
 //! A short Klondike lesson. A standalone engine has no attempt ID, clock,
 //! autosave or history, even if the player is already playing this deal.
 use crate::{
-    art::{centered, plate, rgb},
+    art::{centered, face_ink, pip, plate, rank_label, rgb},
     board_render, draw_hint,
     variant::Variant,
     viewport::ModalFrame,
@@ -13,7 +13,7 @@ use solgame_app::{
     generic_board::GenericBoard,
     stock_display::StockAmounts,
 };
-use solgame_core::engine::{assist, registry, Action, Game as _, RuleGame, ZoneRole};
+use solgame_core::engine::{assist, registry, Action, CardState, Game as _, RuleGame, ZoneRole};
 
 pub fn shortcut() -> bool {
     is_key_pressed(KeyCode::B)
@@ -67,6 +67,7 @@ pub struct Practice {
     step: usize,
     playing: bool,
     elapsed: f32,
+    revealing: bool,
 }
 impl Practice {
     pub fn new() -> Self {
@@ -79,6 +80,7 @@ impl Practice {
             step: 0,
             playing: false,
             elapsed: 0.,
+            revealing: false,
         }
     }
     fn hint(&self) -> Option<Action> {
@@ -127,49 +129,135 @@ impl Practice {
             }
         }
     }
+    fn set_reveal(&mut self, visible: bool) {
+        self.revealing = visible;
+        self.playing = false;
+        self.elapsed = 0.;
+    }
+
+    // Only the fixed practice deal reaches this view. Read top first without
+    // turning any cards in the engine or exposing them to the live hint cache.
+    fn rows(&self) -> impl Iterator<Item = (String, &[CardState])> {
+        [
+            ZoneRole::Tableau,
+            ZoneRole::Waste,
+            ZoneRole::Foundation,
+            ZoneRole::Stock,
+        ]
+        .into_iter()
+        .flat_map(move |role| {
+            self.game
+                .spec()
+                .zones_of(role)
+                .into_iter()
+                .enumerate()
+                .filter_map(move |(i, id)| {
+                    let cards = self.game.zone(id);
+                    let name = match role {
+                        ZoneRole::Tableau => format!("Column {}", i + 1),
+                        ZoneRole::Waste => "Waste".into(),
+                        ZoneRole::Foundation if cards.is_empty() => return None,
+                        ZoneRole::Foundation => "Foundation".into(),
+                        ZoneRole::Stock => "Stock".into(),
+                        _ => unreachable!(),
+                    };
+                    Some((name, cards))
+                })
+        })
+    }
+
+    fn overview(&self, look: Appearance) {
+        centered(
+            "Klondike practice   /   Hidden cards revealed",
+            500.,
+            35.,
+            27.,
+            rgb(0xffdc92),
+        );
+        centered(
+            "Read each pile from the top, left to right. Gold cards are face down in the lesson.",
+            500.,
+            66.,
+            20.,
+            WHITE,
+        );
+        let mut y = 86.;
+        for (name, cards) in self.rows() {
+            centered(&name, 94., y + 29., 19., WHITE);
+            if cards.is_empty() {
+                centered("Empty", 203., y + 29., 17., LIGHTGRAY);
+            }
+            for (i, c) in cards.iter().rev().enumerate() {
+                if i > 0 && i % 12 == 0 {
+                    y += 49.;
+                }
+                let x = 170. + (i % 12) as f32 * 66.;
+                let ink = face_ink(c.card.suit, look.face);
+                plate(
+                    Rect::new(x, y, 60., 41.),
+                    6.,
+                    if c.face_up { WHITE } else { rgb(0xffdc92) },
+                );
+                centered(rank_label(c.card.rank as u8), x + 17., y + 28., 22., ink);
+                pip(c.card.suit, x + 43., y + 20., 8., ink);
+            }
+            y += 49.;
+        }
+    }
+
     pub fn frame(&mut self, look: Appearance, focused: bool) -> bool {
         let frame = ModalFrame::for_window(vec2(1000., 710.), 710., Vec2::ZERO);
         let mouse = frame.cursor();
-        let buttons = [220., 415., 610.].map(|x| Rect::new(x, 645., 170., 44.));
+        let buttons = [35., 270., 505., 740.].map(|x| Rect::new(x, 645., 225., 44.));
         let pressed = |i: usize, key| {
             focused
                 && (is_key_pressed(key)
                     || (is_mouse_button_pressed(MouseButton::Left) && buttons[i].contains(mouse)))
         };
-        if !focused {
-            self.playing = false;
+        let back = pressed(3, KeyCode::Escape);
+        let close = back && !self.revealing;
+        let reveal = pressed(2, KeyCode::R);
+        if !focused || back {
+            self.set_reveal(false);
+        } else if reveal {
+            self.set_reveal(!self.revealing);
+        } else if !self.revealing {
+            self.update(
+                pressed(0, KeyCode::Space),
+                pressed(1, KeyCode::Right),
+                get_frame_time().min(0.1),
+            );
         }
-        self.update(
-            pressed(0, KeyCode::Space),
-            pressed(1, KeyCode::Right),
-            get_frame_time().min(0.1),
-        );
         board::set_visible_span(0., 1000.);
         board::set_extra_height(0.);
         frame.paint(|| {
             frame.scrim(rgb(0x103d35));
             let done = self.step == LESSON.len();
-            centered("Klondike practice   /   Draw one", 500., 28., 26., WHITE);
-            centered(
+            if self.revealing {
+                self.overview(look);
+            } else {
+                centered("Klondike practice   /   Draw one", 500., 28., 26., WHITE);
+                centered(
                 "This example teaches the rules. Play may be suboptimal. No scores are recorded.",
                 500.,
                 55.,
                 18.,
                 rgb(0xbde3d5),
             );
-            self.board(look);
-            let line = if done {
-                "Example complete. Stop to return to your game, then press N for a new deal."
-                    .to_owned()
-            } else {
-                format!(
-                    "{} / {}     {}",
-                    self.step + 1,
-                    LESSON.len(),
-                    LESSON[self.step].1
-                )
-            };
-            centered(&line, 500., 616., 22., WHITE);
+                self.board(look);
+                let line = if done {
+                    "Example complete. Stop to return to your game, then press N for a new deal."
+                        .to_owned()
+                } else {
+                    format!(
+                        "{} / {}     {}",
+                        self.step + 1,
+                        LESSON.len(),
+                        LESSON[self.step].1
+                    )
+                };
+                centered(&line, 500., 616., 22., WHITE);
+            }
             let play = if done {
                 "Replay"
             } else if self.playing {
@@ -182,11 +270,22 @@ impl Practice {
                 .zip([
                     format!("{play}  [Space]"),
                     "Step  [Right]".into(),
-                    "Stop  [Esc]".into(),
+                    if self.revealing {
+                        "Hide cards  [R]"
+                    } else {
+                        "Reveal cards  [R]"
+                    }
+                    .into(),
+                    if self.revealing {
+                        "Back  [Esc]"
+                    } else {
+                        "Stop  [Esc]"
+                    }
+                    .into(),
                 ])
                 .enumerate()
             {
-                let disabled = i == 1 && done;
+                let disabled = (i == 1 && done) || (self.revealing && i < 2);
                 plate(
                     r,
                     9.,
@@ -201,11 +300,11 @@ impl Practice {
                     r.x + r.w / 2.,
                     r.y + 28.,
                     19.,
-                    if disabled { LIGHTGRAY } else { WHITE },
+                    if disabled { rgb(0x9cadab) } else { WHITE },
                 );
             }
         });
-        pressed(2, KeyCode::Escape)
+        close
     }
     fn board(&self, look: Appearance) {
         let game = &self.game;
@@ -259,4 +358,30 @@ fn practice_controls_follow_legal_hints() {
     p.update(true, false, 0.);
     assert_eq!(p.step, 0);
     assert!(p.playing);
+}
+
+#[test]
+fn practice_reveal_is_read_only_and_fits_each_lesson_position() {
+    let mut p = Practice::new();
+    for step in 0..=LESSON.len() {
+        assert!(!p.revealing);
+        let game = p.game.clone();
+        let hint = p.hint();
+        p.playing = true;
+        p.set_reveal(true);
+        assert!(!p.playing);
+        assert_eq!(p.rows().map(|(_, cards)| cards.len()).sum::<usize>(), 52);
+        assert!(
+            p.rows()
+                .map(|(_, cards)| cards.len().div_ceil(12).max(1))
+                .sum::<usize>()
+                <= 11
+        );
+        assert!(p.rows().any(|(_, cards)| cards.iter().any(|c| !c.face_up)));
+        p.set_reveal(false);
+        assert_eq!(p.game, game);
+        assert_eq!(p.hint(), hint);
+        assert_eq!(p.step, step);
+        p.update(false, true, 0.);
+    }
 }

@@ -195,3 +195,8 @@ and pauses. At the end, replay with Space or stop with Esc. Check that the
 original game, move count, clock and undo history resume where you left off
 and no practice result appears in statistics. Press N after leaving to start
 a normal deal through the usual confirmation.
+
+During practice, press R or click Reveal cards. Verify that playback
+pauses, face-down cards appear in gold and each pile starts with its top card.
+Right and Space should leave the overview unchanged. R or Esc returns to
+the same step with cards hidden. Switching windows also hides the overview.

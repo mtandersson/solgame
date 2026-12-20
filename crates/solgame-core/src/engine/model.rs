@@ -23,6 +23,8 @@ pub struct CardState {
 pub enum Action {
     /// Move the top `count` cards of `from` (kept in order) onto `to`.
     Move { from: ZoneId, count: u8, to: ZoneId },
+    /// A rank-descending mixed run proved by ordinary moves through empty buffers.
+    CompoundMove { from: ZoneId, count: u8, to: ZoneId },
     /// Stock to waste, or recycle the waste when the stock is empty.
     Draw,
     /// Remove the playable top card of a zone (a lone king in Pyramid).

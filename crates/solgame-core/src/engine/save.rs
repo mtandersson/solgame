@@ -10,7 +10,8 @@
 //!       | u8 shuffle_revision | u64 seed | u8 attempt_len, attempt bytes (<= 32) | u64 elapsed_ms
 //!       | u32 action_count | actions
 //! action: u8 tag, then 1 Move{u16 from, u16 to, u8 count} | 2 Draw
-//!       | 3 DealRow | 4 Remove{u16} | 5 Pair{u16, u16}
+//!       | 3 DealRow | 4 Remove{u16} | 5 Pair{u16, u16} | 6 Fill | 7 Redeal
+//!       | 8 CompoundMove{u16 from, u16 to, u8 count}
 //! ```
 //!
 //! The schema version is independent of game rule revisions: a save names the
@@ -137,6 +138,13 @@ impl SaveGame {
                     body.extend(to.0.to_le_bytes());
                     body.push(count);
                 }
+                Action::CompoundMove { from, count, to } => {
+                    // New intent only; tag 1 and the underlying deal revision are unchanged.
+                    body.push(8);
+                    body.extend(from.0.to_le_bytes());
+                    body.extend(to.0.to_le_bytes());
+                    body.push(count);
+                }
                 Action::Draw => body.push(2),
                 Action::DealRow => body.push(3),
                 Action::Fill => body.push(6),
@@ -228,6 +236,15 @@ impl SaveGame {
                 5 => Action::Pair(ZoneId(r.u16()?), ZoneId(r.u16()?)),
                 6 => Action::Fill,
                 7 => Action::Redeal,
+                8 => {
+                    let from = ZoneId(r.u16()?);
+                    let to = ZoneId(r.u16()?);
+                    Action::CompoundMove {
+                        from,
+                        to,
+                        count: r.u8()?,
+                    }
+                }
                 _ => return Err(SaveError::Malformed("unknown action")),
             });
         }

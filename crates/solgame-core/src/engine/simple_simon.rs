@@ -48,7 +48,7 @@ pub fn simple_simon() -> Arc<GameSpec> {
         rules: vec![MoveRule {
             from: ZoneRole::Tableau,
             to: ZoneRole::Tableau,
-            max_run: MaxRun::Unlimited,
+            max_run: MaxRun::UnlimitedWithEmptyBuffers,
             run: same_suit_down,
             onto: Link {
                 suit: SuitRule::Any,

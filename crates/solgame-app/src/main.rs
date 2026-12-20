@@ -1582,7 +1582,7 @@ fn hint_rects(
     };
     let stock = || game.spec().first_of(ZoneRole::Stock).and_then(top);
     match hint {
-        EngineAction::Move { from, count, to } => {
+        EngineAction::Move { from, count, to } | EngineAction::CompoundMove { from, count, to } => {
             if count == 1 {
                 return top(from).into_iter().chain(top(to)).collect();
             }
@@ -3449,6 +3449,48 @@ fn launch_deal(
         CheckpointProfile::Russian => *table = Table::russian(seed),
     }
     table.set_next_scoring(scoring);
+}
+
+#[cfg(test)]
+#[test]
+fn simple_simon_compound_move_uses_native_drag_and_enter_routes() {
+    let (from, to, parked) = (ZoneId(0), ZoneId(8), ZoneId(9));
+    let setup = EngineAction::Move {
+        from: parked,
+        to: from,
+        count: 1,
+    };
+    let mixed = EngineAction::CompoundMove { from, to, count: 2 };
+    for keyboard in [false, true] {
+        let mut active = GenericTable::new("simple-simon", 1).unwrap();
+        active.execute(setup).unwrap();
+        let board = GenericBoard::new(&active.game, generic_layout(&active));
+        let source_cards = board.card_rects(&active.game, from);
+        let start = source_cards[source_cards.len() - 2].point() + vec2(5., 5.);
+        let end = board.card_rects(&active.game, to).last().unwrap().center();
+        let source = generic_hit(&active, start).unwrap();
+        let target = generic_hit(&active, end).unwrap();
+        assert_eq!((source.zone, target.zone), (from, to));
+        if keyboard {
+            for spot in [source, target] {
+                active.focus = spot;
+                assert_eq!(
+                    shared_keys(&mut active, |key| key == KeyCode::Enter, false),
+                    PlayKeyEffect::ShowFocus
+                );
+            }
+        } else {
+            let lifted = generic_held(&active, source, start).unwrap();
+            assert_eq!(lifted.rects().len(), 2);
+            match release(Some((source, start)), end, Some(&lifted), |p| {
+                generic_hit(&active, p)
+            }) {
+                Some(Gesture::Transfer(source, target)) => active.transfer(source, target),
+                _ => panic!("a visible mixed run should use the normal drag release"),
+            }
+        }
+        assert_eq!(active.save().unwrap().actions, [setup, mixed]);
+    }
 }
 
 #[cfg(test)]

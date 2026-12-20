@@ -307,3 +307,143 @@ fn shared_auto_waits_for_a_complete_simon_finish_and_respects_cadence() -> std::
     }
     panic!("expected Auto to finish this seeded deal");
 }
+
+#[test]
+fn compound_drag_matches_a_real_primitive_sequence_and_saves_as_one_move() -> std::io::Result<()> {
+    let dir = std::env::temp_dir().join(format!(
+        "solgame-simple-simon-compound-{}",
+        std::process::id()
+    ));
+    let history = History::new(dir.join("history"));
+    let mut table = GenericTable::new(SIMPLE_SIMON, 1)?;
+    let setup = transfer(ZoneId(9), ZoneId(0), 1);
+    table.execute(setup).unwrap();
+    let old = table.save()?.encode().unwrap();
+    // The existing revision-1 primitive record (tag, from LE, to LE, count).
+    assert!(old.ends_with(&[1, 9, 0, 0, 0, 1]));
+    assert_eq!(
+        SaveGame::decode(&old).unwrap().replay().unwrap(),
+        table.game
+    );
+    let initial = table.game.clone();
+    let (from, to, parking) = (ZoneId(0), ZoneId(8), ZoneId(9));
+    let count = 2;
+    let ordinary = transfer(from, to, count);
+    assert!(!table.game.can_lift(from, count.into()));
+    assert!(!table.game.can_apply(ordinary));
+    assert!(table.game.can_lift_compound(from, count.into()));
+    assert!(!table
+        .game
+        .legal_actions()
+        .iter()
+        .any(|a| matches!(a, Action::CompoundMove { .. })));
+    for illegal_target in [from, parking, ZoneId(7), ZoneId(12), ZoneId(999)] {
+        let illegal = Action::CompoundMove {
+            from,
+            to: illegal_target,
+            count,
+        };
+        assert!(!table.game.can_apply(illegal), "{illegal_target:?}");
+        assert!(table.execute(illegal).is_err());
+        assert_eq!(table.game, initial);
+        assert_eq!(table.save()?.actions, [setup]);
+    }
+    let board = GenericBoard::for_game(&table.game);
+    let cards = board.card_rects(&table.game, from);
+    let source = board
+        .hit(
+            &table.game,
+            cards[cards.len() - 2].point() + macroquad::math::vec2(4., 4.),
+        )
+        .unwrap();
+    let target = board
+        .hit(
+            &table.game,
+            board.card_rects(&table.game, to).last().unwrap().center(),
+        )
+        .unwrap();
+    let source = Spot {
+        zone: source.zone,
+        index: source.index,
+    };
+    let target = Spot {
+        zone: target.zone,
+        index: target.index,
+    };
+    assert_eq!(
+        table.lift(source),
+        Some((from, table.game.zone(from).len() - 2))
+    );
+    let mut primitive = initial.clone();
+    for action in [
+        transfer(from, parking, 1),
+        transfer(from, to, 1),
+        transfer(parking, to, 1),
+    ] {
+        primitive.apply(action).unwrap();
+    }
+    table.transfer(source, target);
+    let compound = Action::CompoundMove { from, to, count };
+    assert_eq!(table.game.move_count(), 2);
+    assert_eq!(table.game.view(), primitive.view());
+    assert_eq!(
+        table
+            .game
+            .zone(to)
+            .iter()
+            .map(|card| card.instance.0)
+            .collect::<Vec<_>>(),
+        [0, 4, 16, 41]
+    );
+    let save = table.save()?;
+    assert_eq!(save.actions, [setup, compound]);
+    assert_eq!(save.deal, initial.deal_id());
+    assert_eq!(save.deal.rules_revision, 1);
+    let data = save.encode().unwrap();
+    assert!(data.ends_with(&[8, 0, 0, 8, 0, 2]));
+    let restored = GenericTable::from_save(SaveGame::decode(&data).unwrap(), &history)?;
+    assert_eq!(restored.game, table.game);
+    table.undo();
+    assert_eq!(table.game.view(), initial.view());
+    assert_eq!(table.save()?.actions, [setup]);
+    table.redo();
+    assert_eq!(table.game, restored.game);
+    let mut invalid = save;
+    invalid.actions[1] = Action::CompoundMove {
+        from,
+        to: parking,
+        count,
+    };
+    assert!(SaveGame::decode(&invalid.encode().unwrap())
+        .unwrap()
+        .replay()
+        .is_err());
+    Ok(())
+}
+
+#[test]
+fn compound_three_suited_groups_restore_two_parking_columns_in_order() -> std::io::Result<()> {
+    let mut table = GenericTable::new(SIMPLE_SIMON, 1)?;
+    for &(from, to, count) in &WIN[..13] {
+        table
+            .execute(transfer(ZoneId(from), ZoneId(to), count))
+            .unwrap();
+    }
+    let mut primitive = table.game.clone();
+    for (from, to) in [(0, 7), (0, 9), (0, 8), (9, 8), (7, 8)] {
+        primitive
+            .apply(transfer(ZoneId(from), ZoneId(to), 1))
+            .unwrap();
+    }
+    table
+        .execute(Action::CompoundMove {
+            from: ZoneId(0),
+            to: ZoneId(8),
+            count: 3,
+        })
+        .unwrap();
+    assert_eq!(table.game.view(), primitive.view());
+    assert_eq!(table.game.move_count(), 14);
+    assert!(table.game.zone(ZoneId(7)).is_empty() && table.game.zone(ZoneId(9)).is_empty());
+    Ok(())
+}

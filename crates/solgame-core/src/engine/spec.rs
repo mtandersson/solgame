@@ -193,6 +193,8 @@ pub enum EmptyAccepts {
 pub enum MaxRun {
     One,
     Unlimited,
+    /// Unlimited ordinary runs, with an explicit shortcut using empty tableau buffers.
+    UnlimitedWithEmptyBuffers,
     /// (empty cells + 1) << (other empty zones of the destination's role).
     FreeCells,
     /// Number of empty cells plus one; vacant columns provide no capacity.

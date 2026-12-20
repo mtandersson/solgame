@@ -48,7 +48,7 @@ fn gesture(table: &mut GenericTable, action: Action) {
     }
     match action {
         Action::Draw | Action::DealRow | Action::Fill | Action::Redeal => table.draw(),
-        Action::Move { from, to, count } => {
+        Action::Move { from, to, count } | Action::CompoundMove { from, to, count } => {
             let (a, b) = (spot(table, from, count as usize), spot(table, to, 0));
             // Reserve/waste/cell cards are lifted by their top card.
             table.transfer(

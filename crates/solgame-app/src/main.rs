@@ -1608,9 +1608,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                         ZoneRole::Foundation => foundation_label(active),
                         ZoneRole::Cell => "Cell",
                         ZoneRole::Stock if game.spec().compaction.is_some() => "Fill (D)",
-                        ZoneRole::Stock if game.spec().manual_redeal_limit().is_some() => {
-                            "Redeal (D)"
-                        }
+                        ZoneRole::Stock if game.spec().has_manual_redeal() => "Redeal (D)",
                         ZoneRole::Stock => "Stock",
                         ZoneRole::Waste => "Waste",
                         ZoneRole::Discard => "Discard",
@@ -1670,12 +1668,22 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         (
             if redeals.is_some() {
                 "Redeals left"
+            } else if game.spec().has_unlimited_redeal() {
+                "In fans"
             } else if game.spec().compaction.is_some() {
                 "Fill (D)"
             } else {
                 "Stock"
             },
-            redeals.map_or(stock, usize::from),
+            if game.spec().has_unlimited_redeal() {
+                game.spec()
+                    .zones_of(ZoneRole::Tableau)
+                    .into_iter()
+                    .map(|zone| game.zone(zone).len())
+                    .sum()
+            } else {
+                redeals.map_or(stock, usize::from)
+            },
         ),
         look.show_timer,
     );

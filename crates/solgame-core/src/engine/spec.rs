@@ -244,6 +244,8 @@ pub enum DealStep {
     /// Fill the tableau in contiguous open fans. When blocked, return only the
     /// tableau cards to a seeded shuffle and deal the same batch size again.
     ShuffledFans { batch: u8, redeals: u8 },
+    /// Deal open fans; later repartition their top-first stream without a shuffle.
+    OrderedFans { batch: u8 },
     /// One standard deck, eight open columns of six with distinct ranks in
     /// each column. Conflicting cards rotate; a full rotation has a bounded repair.
     RankDistinctEightBySix { role: ZoneRole },
@@ -460,7 +462,7 @@ impl GameSpec {
         self.stock.is_some()
             || self.deal_row.is_some()
             || self.compaction.is_some()
-            || self.manual_redeal_limit().is_some()
+            || self.has_manual_redeal()
     }
 
     pub fn gap_redeals(&self) -> Option<u8> {
@@ -477,7 +479,22 @@ impl GameSpec {
         })
     }
 
-    /// Maximum explicit redeals in a no-draw game.
+    pub(crate) fn ordered_fans(&self) -> Option<u8> {
+        self.deal.iter().find_map(|step| match *step {
+            DealStep::OrderedFans { batch } => Some(batch),
+            _ => None,
+        })
+    }
+
+    pub fn has_unlimited_redeal(&self) -> bool {
+        self.ordered_fans().is_some()
+    }
+
+    pub fn has_manual_redeal(&self) -> bool {
+        self.has_unlimited_redeal() || self.manual_redeal_limit().is_some()
+    }
+
+    /// Maximum explicit redeals in a finite no-draw game.
     pub fn manual_redeal_limit(&self) -> Option<u8> {
         self.gap_redeals()
             .or_else(|| self.shuffled_fans().map(|(_, limit)| limit))
@@ -589,16 +606,27 @@ impl GameSpec {
                 return err("a pair rule needs a destination zone");
             }
         }
-        if let Some((batch, limit)) = self.shuffled_fans() {
+        if let Some(batch) = self
+            .ordered_fans()
+            .or_else(|| self.shuffled_fans().map(|(batch, _)| batch))
+        {
             if batch == 0
-                || limit == 0
+                || self.shuffled_fans().is_some_and(|(_, limit)| limit == 0)
                 || self
                     .deal
                     .iter()
-                    .filter(|step| matches!(step, DealStep::ShuffledFans { .. }))
+                    .filter(|step| {
+                        matches!(
+                            step,
+                            DealStep::ShuffledFans { .. } | DealStep::OrderedFans { .. }
+                        )
+                    })
                     .count()
                     != 1
-                || !matches!(self.deal.last(), Some(DealStep::ShuffledFans { .. }))
+                || !matches!(
+                    self.deal.last(),
+                    Some(DealStep::ShuffledFans { .. } | DealStep::OrderedFans { .. })
+                )
                 || !self.zones.iter().any(|z| z.role == ZoneRole::Tableau)
                 || self.zones_of(ZoneRole::Stock).len() != 1
                 || self.first_of(ZoneRole::Waste).is_some()
@@ -611,7 +639,7 @@ impl GameSpec {
                         && (z.capacity.is_some() || !z.blocked_by.is_empty())
                 })
             {
-                return err("shuffled fans need a final positive batch, uncapped tableau and a separate redeal control");
+                return err("redealt fans need a final positive batch, uncapped tableau and a separate redeal control");
             }
         }
         for step in &self.deal {
@@ -635,7 +663,7 @@ impl GameSpec {
                 }
             }
             let role = match step {
-                DealStep::ShuffledFans { .. } => ZoneRole::Tableau,
+                DealStep::ShuffledFans { .. } | DealStep::OrderedFans { .. } => ZoneRole::Tableau,
                 DealStep::Staircase(r)
                 | DealStep::OpenStaircase(r)
                 | DealStep::OneEach { role: r, .. }

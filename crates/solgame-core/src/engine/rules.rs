@@ -683,6 +683,13 @@ impl RuleGame {
     }
 
     fn check_redeal(&self) -> Result<(), IllegalMove> {
+        if let Some(batch) = self.spec.ordered_fans() {
+            return if self.ordered_fans_change(usize::from(batch)) {
+                Ok(())
+            } else {
+                Err(IllegalMove::NotPlayable)
+            };
+        }
         let limit = self.spec.manual_redeal_limit().ok_or(IllegalMove::NoRule)?;
         if self.state.redeals_used >= limit {
             return Err(IllegalMove::NoRedeals);
@@ -735,6 +742,34 @@ impl RuleGame {
         debug_assert!(loose.len() <= fans.len() * batch);
         for (fan, cards) in fans.into_iter().zip(loose.chunks(batch)) {
             self.state.zones[fan.index()].extend_from_slice(cards);
+        }
+    }
+
+    fn ordered_fans_change(&self, batch: usize) -> bool {
+        let fans = self.spec.zones_of(ZoneRole::Tableau);
+        let mut remaining = fans.iter().map(|&fan| self.zone(fan).len()).sum::<usize>();
+        if remaining > fans.len() * batch {
+            return false;
+        }
+        // Repartitioning leaves the global top-first stream unchanged. It can
+        // change the board only if at least one fan's length changes.
+        fans.into_iter().any(|fan| {
+            let count = remaining.min(batch);
+            remaining -= count;
+            self.zone(fan).len() != count
+        })
+    }
+
+    fn redeal_ordered_fans(&mut self, batch: usize) {
+        let fans = self.spec.zones_of(ZoneRole::Tableau);
+        let mut loose = Vec::new();
+        for &fan in &fans {
+            loose.extend(self.state.zones[fan.index()].drain(..).rev());
+        }
+        // The global stream and batch order are top-first, but stored piles
+        // are bottom-first. This deliberately does not touch the finite counter.
+        for (fan, cards) in fans.into_iter().zip(loose.chunks(batch)) {
+            self.state.zones[fan.index()].extend(cards.iter().rev().copied());
         }
     }
 
@@ -878,11 +913,15 @@ impl Game for RuleGame {
             return Vec::new();
         }
         let mut out = self.actions_without_redeal();
-        if out.is_empty()
-            && self
-                .spec
-                .manual_redeal_limit()
-                .is_some_and(|limit| self.state.redeals_used < limit)
+        if self
+            .spec
+            .ordered_fans()
+            .is_some_and(|batch| self.ordered_fans_change(usize::from(batch)))
+            || (out.is_empty()
+                && self
+                    .spec
+                    .manual_redeal_limit()
+                    .is_some_and(|limit| self.state.redeals_used < limit))
         {
             out.push(Action::Redeal);
         }
@@ -910,7 +949,9 @@ impl Game for RuleGame {
         let mut events = Events::new();
         match action {
             Action::Redeal => {
-                if let Some((batch, _)) = self.spec.shuffled_fans() {
+                if let Some(batch) = self.spec.ordered_fans() {
+                    self.redeal_ordered_fans(usize::from(batch));
+                } else if let Some((batch, _)) = self.spec.shuffled_fans() {
                     self.redeal_fans(usize::from(batch));
                 } else {
                     self.redeal_gap_rows();
@@ -1184,15 +1225,12 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                     }
                 }
             }
-            DealStep::ShuffledFans { batch, .. } => {
+            DealStep::ShuffledFans { batch, .. } | DealStep::OrderedFans { batch } => {
                 let fans = spec.zones_of(ZoneRole::Tableau);
                 if deck.len() > fans.len() * usize::from(*batch)
                     || fans.iter().any(|fan| !zones[fan.index()].is_empty())
                 {
-                    return Err(SpecError(format!(
-                        "{}: shuffled fans cannot fit the deal",
-                        spec.id
-                    )));
+                    return Err(SpecError(format!("{}: fans cannot fit the deal", spec.id)));
                 }
                 for id in fans {
                     for _ in 0..*batch {

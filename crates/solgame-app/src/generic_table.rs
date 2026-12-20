@@ -485,7 +485,7 @@ impl GenericTable {
         if !spec.has_manual_stock() {
             return;
         }
-        let fallback = if spec.manual_redeal_limit().is_some() {
+        let fallback = if spec.has_manual_redeal() {
             Action::Redeal
         } else if spec.compaction.is_some() {
             Action::Fill
@@ -497,6 +497,7 @@ impl GenericTable {
         self.selected = None;
         self.message = if self.apply(action) {
             if self.role(self.focus.zone) == ZoneRole::Waste
+                || action == Action::Redeal
                 || (self.game.spec().pair.is_some() && action == Action::DealRow)
             {
                 self.focus = self.at(self.ordinal(self.focus));
@@ -515,6 +516,9 @@ impl GenericTable {
                     if self.game.spec().manual_redeal_limit() == Some(self.game.redeals_used()) =>
                 {
                     "No redeals left."
+                }
+                Action::Redeal if self.game.spec().has_unlimited_redeal() => {
+                    "Redeal would leave the fans unchanged."
                 }
                 Action::Redeal => "Play the available moves before redealing.",
                 _ => "No cards to draw.",

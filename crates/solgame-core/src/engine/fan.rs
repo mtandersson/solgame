@@ -5,6 +5,7 @@ use crate::{Rank, Suit};
 
 pub const FAN: &str = "fan";
 pub const TREFOIL: &str = "trefoil";
+pub const CRUEL: &str = "cruel";
 pub const SHAMROCKS: &str = "shamrocks";
 
 struct FanRules {
@@ -13,7 +14,7 @@ struct FanRules {
     empty: EmptyAccepts,
     capacity: Option<u8>,
     opening_bottom: Option<Rank>,
-    shuffled_redeals: Option<u8>,
+    redeal: Option<DealStep>,
 }
 
 pub fn fan() -> Arc<GameSpec> {
@@ -26,7 +27,7 @@ pub fn fan() -> Arc<GameSpec> {
             empty: EmptyAccepts::Rank(Rank::King),
             capacity: None,
             opening_bottom: None,
-            shuffled_redeals: None,
+            redeal: None,
         },
     )
 }
@@ -41,7 +42,7 @@ pub fn shamrocks() -> Arc<GameSpec> {
             empty: EmptyAccepts::None,
             capacity: Some(3),
             opening_bottom: Some(Rank::King),
-            shuffled_redeals: None,
+            redeal: None,
         },
     )
 }
@@ -56,16 +57,34 @@ pub fn trefoil() -> Arc<GameSpec> {
             empty: EmptyAccepts::None,
             capacity: None,
             opening_bottom: None,
-            shuffled_redeals: Some(2),
+            redeal: Some(DealStep::ShuffledFans {
+                batch: 3,
+                redeals: 2,
+            }),
+        },
+    )
+}
+
+pub fn cruel() -> Arc<GameSpec> {
+    build_fan(
+        CRUEL,
+        "Cruel",
+        FanRules {
+            rank: RankStep::Descending,
+            suit: SuitRule::Same,
+            empty: EmptyAccepts::None,
+            capacity: None,
+            opening_bottom: None,
+            redeal: Some(DealStep::OrderedFans { batch: 4 }),
         },
     )
 }
 
 fn build_fan(id: &str, title: &str, profile: FanRules) -> Arc<GameSpec> {
-    let row = if profile.shuffled_redeals.is_some() {
-        8
-    } else {
-        9
+    let row = match profile.redeal {
+        Some(DealStep::OrderedFans { .. }) => 6,
+        Some(_) => 8,
+        None => 9,
     };
     let mut zones = (0..row * 2)
         .map(|column| {
@@ -122,7 +141,7 @@ fn build_fan(id: &str, title: &str, profile: FanRules) -> Arc<GameSpec> {
             empty: EmptyAccepts::Rank(Rank::Ace),
         },
     ];
-    let mut deal = if let Some(redeals) = profile.shuffled_redeals {
+    let mut deal = if let Some(redeal) = profile.redeal {
         zones.push(ZoneSpec::new(
             "redeal",
             ZoneRole::Stock,
@@ -134,7 +153,7 @@ fn build_fan(id: &str, title: &str, profile: FanRules) -> Arc<GameSpec> {
                 role: ZoneRole::Foundation,
                 rank: Rank::Ace,
             },
-            DealStep::ShuffledFans { batch: 3, redeals },
+            redeal,
         ]
     } else {
         vec![DealStep::Heights {

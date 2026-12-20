@@ -1945,7 +1945,7 @@ static DEFINITIONS: &[Definition] = &[
                 objective: "Clear eight complete suited 13-card runs; any starting rank is allowed.",
                 moves: &[
                     "Build down regardless of suit, including King on Ace. Move an exposed descending group in one suit; it may wrap.",
-                    "Any movable card or group may go into a gap. Turn up hidden cards left uncovered.",
+                    "Use a movable card or suited group to fill a gap.",
                     "A continuous 13-card run in one suit clears automatically, even if it wraps.",
                 ],
             },

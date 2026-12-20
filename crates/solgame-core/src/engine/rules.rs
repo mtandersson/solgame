@@ -1698,6 +1698,43 @@ mod tests {
     }
 
     #[test]
+    fn relaxed_spider_does_not_transfer_mixed_runs_through_a_spare_column() {
+        use crate::engine::spider::relaxed_spider;
+        use Rank::{Eight, Nine, Queen, Seven, Six};
+        use Suit::{Clubs, Diamonds, Hearts, Spades};
+        let rows: &[SpiderFixtureRow<'_>] = &[
+            (0, &[(Seven, Hearts), (Six, Diamonds)]),
+            (1, &[(Queen, Spades)]),
+            (2, &[(Eight, Clubs)]),
+            (4, &[(Queen, Clubs)]),
+            (5, &[(Queen, Diamonds)]),
+            (6, &[(Queen, Hearts)]),
+            (7, &[(Nine, Clubs)]),
+            (8, &[(Nine, Hearts)]),
+            (9, &[(Nine, Spades)]),
+        ];
+        let classic = arrange_spider(spider_with_profile(SpiderProfile::FourSuit), rows);
+        let mut relaxed = arrange_spider(relaxed_spider(), rows);
+        let cols = relaxed.spec.zones_of(ZoneRole::Tableau);
+        assert!(relaxed.zone(cols[3]).is_empty());
+        assert_eq!(
+            cols.iter()
+                .filter(|&&col| relaxed.zone(col).is_empty())
+                .count(),
+            1
+        );
+        let compound = Action::CompoundMove {
+            from: cols[0],
+            count: 2,
+            to: cols[2],
+        };
+        assert!(classic.can_apply(compound), "the control may use the spare");
+        let before = relaxed.clone();
+        assert!(relaxed.apply(compound).is_err());
+        assert_eq!(relaxed, before);
+    }
+
+    #[test]
     fn wrapped_collection_keeps_suits_and_undoes_as_one_move() {
         use crate::engine::spider::grounds_for_a_divorce;
         use Rank::*;

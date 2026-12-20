@@ -4,6 +4,7 @@ use crate::art::{rgb, text_width, words};
 use macroquad::prelude::{draw_rectangle, Rect, Vec2};
 use solgame_app::board::Zone;
 use solgame_app::klondike_game::KlondikeGame as Game;
+use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
 use solgame_core::{freecell, DrawProfile, KlondikeLayout};
 
 #[derive(Debug, Default)]
@@ -94,6 +95,24 @@ pub fn show(board: Board<'_>, mut context: Context) {
     if context.keyboard_focus.is_some() && MODALITY.with(|mode| mode.borrow().keyboard) {
         context.hover = None;
     }
+    draw(|help| help.guidance(board, context));
+}
+
+/// Pile help for a spec-driven patience (#494): the pile under the pointer, or
+/// under keyboard focus while the keyboard is in use. Counts only; it never
+/// reads a face-down card.
+pub fn show_generic(game: &RuleGame, mut hover: Option<ZoneId>, focus: Option<ZoneId>) {
+    if focus.is_some() && MODALITY.with(|mode| mode.borrow().keyboard) {
+        hover = None;
+    }
+    draw(|help| {
+        help.enabled()
+            .then(|| generic(game, hover.or(focus)?))
+            .flatten()
+    });
+}
+
+fn draw(guidance: impl FnOnce(&PileHelp) -> Option<Guidance>) {
     SESSION.with(|help| {
         let help = help.borrow();
         if !help.enabled() || !crate::view_options::current().status {
@@ -106,7 +125,7 @@ pub fn show(board: Board<'_>, mut context: Context) {
             visible.w - 557.,
             18.,
         );
-        if let Some(guidance) = help.guidance(board, context) {
+        if let Some(guidance) = guidance(&help) {
             guidance.draw(strip);
         } else {
             words(
@@ -129,19 +148,19 @@ pub struct Context {
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Guidance {
-    name: &'static str,
+    name: String,
     count: usize,
     units: &'static str,
-    rule: &'static str,
+    rule: String,
 }
 
 impl Guidance {
-    fn new(name: &'static str, count: usize, units: &'static str, rule: &'static str) -> Self {
+    fn new(name: &str, count: usize, units: &'static str, rule: &str) -> Self {
         Self {
-            name,
+            name: name.to_owned(),
             count,
             units,
-            rule,
+            rule: rule.to_owned(),
         }
     }
 
@@ -190,6 +209,79 @@ fn fit(text: &str, budget: f32, measure: impl Fn(&str) -> f32) -> String {
         }
     }
     "…".into()
+}
+
+/// What every spec-driven patience can honestly say about a pile: its role,
+/// how many cards it holds and what that role is for, from the spec alone.
+fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
+    let spec = game.spec().zones.get(zone.index())?;
+    let cards = game.zone(zone);
+    let count = cards.len();
+    let face_up = cards.iter().filter(|card| card.face_up).count();
+    let (name, units, count, mut rule) = match spec.role {
+        ZoneRole::Stock => ("Stock", "remaining", count, "Draw from here.".to_owned()),
+        ZoneRole::Waste => (
+            "Waste",
+            "cards",
+            count,
+            "The top card can be played.".to_owned(),
+        ),
+        ZoneRole::Foundation => (
+            "Foundation",
+            "cards",
+            count,
+            match spec.fixed_suit {
+                Some(suit) => format!("Collects {} only.", format!("{suit:?}").to_lowercase()),
+                None => "Cards are collected here.".to_owned(),
+            },
+        ),
+        ZoneRole::Tableau => (
+            "Tableau",
+            "face up",
+            face_up,
+            if count == 0 {
+                "Empty pile.".to_owned()
+            } else {
+                "Build on its top card.".to_owned()
+            },
+        ),
+        ZoneRole::Reserve => (
+            "Reserve",
+            "cards",
+            count,
+            "The top card can be played.".to_owned(),
+        ),
+        ZoneRole::Cell => (
+            "Cell",
+            "cards",
+            count,
+            match spec.capacity {
+                Some(1) => "Holds one card.".to_owned(),
+                Some(limit) => format!("Holds up to {limit} cards."),
+                None => "Holds cards temporarily.".to_owned(),
+            },
+        ),
+        ZoneRole::Discard => (
+            "Discard",
+            "cards",
+            count,
+            "Played cards rest here.".to_owned(),
+        ),
+        ZoneRole::Pyramid => (
+            "Pyramid",
+            "cards",
+            count,
+            "Only uncovered cards can be played.".to_owned(),
+        ),
+    };
+    if let Some(cover) = spec
+        .blocked_by
+        .first()
+        .and_then(|id| game.spec().zones.get(id.index()))
+    {
+        rule = format!("{rule} Covered by {}.", cover.name.to_lowercase());
+    }
+    Some(Guidance::new(name, count, units, &rule))
 }
 
 fn klondike(game: &Game, zone: Zone) -> Option<Guidance> {
@@ -351,6 +443,32 @@ mod tests {
             .guidance(Board::Klondike(&game), focus(Zone::Cell(0)))
             .is_none());
         assert_eq!(game, before);
+    }
+
+    #[test]
+    fn every_pile_of_every_spec_patience_has_honest_help() {
+        for entry in solgame_core::engine::registry::entries() {
+            let game = entry.start(7).expect("registry deals every game");
+            let before = game.clone();
+            for index in 0..game.spec().zones.len() {
+                let zone = ZoneId(index as u16);
+                let info = generic(&game, zone).expect("every zone is explained");
+                let cards = game.zone(zone);
+                assert!(
+                    info.count <= cards.len(),
+                    "{}: {}",
+                    entry.id().as_str(),
+                    info.line()
+                );
+                if game.spec().zones[index].role == ZoneRole::Tableau {
+                    // Only the face-up cards are counted, never face-down ones.
+                    assert_eq!(info.count, cards.iter().filter(|c| c.face_up).count());
+                }
+                assert!(!info.line().is_empty());
+            }
+            assert!(generic(&game, ZoneId(u16::MAX)).is_none());
+            assert_eq!(game, before);
+        }
     }
 
     #[test]

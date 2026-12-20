@@ -1211,6 +1211,16 @@ fn render_spider(
     if look.drop_hints {
         drop_targets::spider(table);
     }
+    chrome::note_shown(chrome::Tool::PileHelp);
+    if confirm.is_none() && !switching && !motion.active() {
+        let rules = table.game.rules();
+        let zone_at = |zone| solgame_app::announcer::at(rules, zone, None).map(|(id, _)| id);
+        pile_help::show_generic(
+            rules,
+            spider_hit(table, pointer()).and_then(|spot| zone_at(spot.0)),
+            keys.then(|| zone_at(table.focus.0)).flatten(),
+        );
+    }
     run_clear::draw(get_time(), look);
     held::draw(look);
 }
@@ -1794,6 +1804,19 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         },
         look.show_timer,
     );
+    chrome::note_shown(chrome::Tool::PileHelp);
+    if confirm.is_none() && !victory_busy_generic(active) {
+        pile_help::show_generic(
+            game,
+            generic_hit(active, pointer()).map(|spot| spot.zone),
+            keys.then_some(active.focus.zone),
+        );
+    }
+}
+
+/// A finished deal has nothing left to explain.
+fn victory_busy_generic(active: &GenericTable) -> bool {
+    active.game.outcome() == GenericOutcome::Won
 }
 
 fn render_golf(
@@ -1910,6 +1933,14 @@ fn render_golf(
         None, // The draw count is already shown at the stock.
         look.show_timer,
     );
+    chrome::note_shown(chrome::Tool::PileHelp);
+    if confirm.is_none() {
+        pile_help::show_generic(
+            rules,
+            board.hit(rules, pointer()).map(|hit| hit.zone),
+            keys.then_some(focus).flatten().map(|(zone, _)| zone),
+        );
+    }
 }
 
 const PYRAMID_PILE_NAME_SIZE: f32 = 15.;

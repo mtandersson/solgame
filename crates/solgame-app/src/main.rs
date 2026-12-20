@@ -309,14 +309,6 @@ fn right_click_klondike(table: &mut Table, point: Vec2, allowed: bool) -> bool {
     allowed && hit(table, point).is_some_and(|spot| table.quick_move_at(spot))
 }
 
-fn outline(table: &Table, s: Spot, r: Rect, keys: bool) {
-    if table.selected == Some(s) {
-        art::selection_frame(r);
-    }
-    if keys && s == table.focus {
-        focus_frame(r, rgb(0xa6e7dc));
-    }
-}
 fn empty(r: Rect, caption: Option<&str>) {
     if view_options::current().contrast {
         plate(r, 5., WHITE);
@@ -564,34 +556,6 @@ fn paint_dealt(
     }
 }
 
-/// One tableau card of a deal: hidden until it leaves the deck, drawn above
-/// the board while it flies, and a normal tableau card once it has landed.
-#[allow(clippy::too_many_arguments)]
-fn dealt_card(
-    motion: DealMotion,
-    origin: Rect,
-    (lens, total): (&[usize], usize),
-    (column, index): (usize, usize),
-    card: solgame_core::Card,
-    face_up: bool,
-    rect: Rect,
-    next: Option<&Rect>,
-    look: Appearance,
-    track: bool,
-) {
-    if paint_dealt(
-        motion,
-        origin,
-        (DealMotion::rank(lens, column, index), total),
-        rect,
-        card,
-        face_up,
-    ) {
-        let next = next.filter(|_| motion.landed(DealMotion::rank(lens, column, index + 1), total));
-        tableau_card(card, face_up, rect, next, look, track);
-    }
-}
-
 /// Draw the cards flying out of the deck above everything else.
 fn draw_dealing(look: Appearance) {
     for (rect, card, face_up) in DEALING.with(|d| std::mem::take(&mut *d.borrow_mut())) {
@@ -600,31 +564,6 @@ fn draw_dealing(look: Appearance) {
         } else {
             card_back_themed(rect, look.back);
         }
-    }
-}
-
-fn tableau_card(
-    card: solgame_core::Card,
-    face_up: bool,
-    rect: Rect,
-    next: Option<&Rect>,
-    look: Appearance,
-    track: bool,
-) {
-    if !face_up {
-        card_flight::with(|f| f.note_down(rect));
-        card_back_themed(rect, look.back);
-    } else if let Some(next) = next {
-        let band = Rect::new(rect.x, rect.y, rect.w, next.y - rect.y);
-        if track {
-            board_band(band, card, look.face);
-        } else {
-            art::face_turning(band, |r| face_band(r, card, look.face));
-        }
-    } else if track {
-        board_face(rect, card, look.face);
-    } else {
-        art::face_turning(rect, |r| face_themed(r, card, look.face));
     }
 }
 
@@ -801,6 +740,7 @@ fn render_free(
             },
             deal_total: total,
             track: true,
+            waste_from_stock: false,
             // Dragged cards follow the pointer; won foundations empty one by one.
             shown: &|zone, len| {
                 if let Some(column) = position(zone, &columns) {
@@ -816,6 +756,7 @@ fn render_free(
                     len
                 }
             },
+            spread: &|_, _| None,
             empty: &|zone| match spec.zones[zone.index()].role {
                 ZoneRole::Tableau => Some(king_vacancy),
                 ZoneRole::Cell | ZoneRole::Foundation => Some(None),
@@ -1044,7 +985,9 @@ fn render_spider(
             },
             // Spider deals many decks, and a glide follows a card by its face.
             track: false,
+            waste_from_stock: false,
             shown: &held::zone_shown,
+            spread: &|_, _| None,
             empty: &|zone| match game.spec().zones[zone.index()].role {
                 ZoneRole::Stock => Some(Some("Empty")),
                 ZoneRole::Tableau => Some(None),
@@ -1163,77 +1106,117 @@ fn render(
         table.is_finishing(),
         Some(table.game.draw_profile()),
     );
-    for s in klondike_top_spots(&table.game) {
-        let r = if s == Spot::Waste {
-            waste_top(&table.game)
-        } else {
-            slot(s)
-        };
-        match s {
-            Spot::Stock => {
-                if table.game.stock_len() > 0 {
-                    card_back_themed(r, look.back);
-                } else if table.vegas_stock_exhausted() {
-                    empty(r, Some("No passes"));
-                } else if !table.game.can_apply(Move::Draw) {
-                    empty(r, Some("Empty"));
+    let game = table.game.rules();
+    let spec = game.spec();
+    let (columns, foundations) = (
+        spec.zones_of(ZoneRole::Tableau),
+        spec.zones_of(ZoneRole::Foundation),
+    );
+    let (stock, waste) = (
+        spec.first_of(ZoneRole::Stock),
+        spec.first_of(ZoneRole::Waste),
+    );
+    let foundation_of = |zone: ZoneId| {
+        Suit::ALL
+            .iter()
+            .position(|&suit| spec.zones[zone.index()].fixed_suit == Some(suit))
+    };
+    let zone_of = |spot: Spot| match spot {
+        Spot::Stock => Some((stock?, 0)),
+        Spot::Waste => Some((waste?, 0)),
+        Spot::Base(suit) => foundations
+            .iter()
+            .find(|&&z| spec.zones[z.index()].fixed_suit == Some(suit))
+            .map(|&z| (z, 0)),
+        Spot::Column(c, i) => Some((*columns.get(c)?, i)),
+    };
+    let column_of = |zone: ZoneId| columns.iter().position(|&z| z == zone);
+    let lens: Vec<usize> = (0..7).map(|c| table.game.column(c).len()).collect();
+    let whitehead = table.game.is_whitehead();
+    let stock_label = if table.vegas_stock_exhausted() {
+        "No passes"
+    } else if !table.game.can_apply(Move::Draw) {
+        "Empty"
+    } else {
+        "Recycle"
+    };
+    board_render::draw_cards(
+        game,
+        &GenericBoard::new(game, LAYOUT),
+        &board_render::Paint {
+            look,
+            motion,
+            keys,
+            focus: zone_of(table.focus),
+            selected: table.selected.and_then(zone_of),
+            deal_from: slot(Spot::Stock),
+            deal_order: &|zone, index| {
+                column_of(zone).map(|column| DealMotion::rank(&lens, column, index))
+            },
+            deal_total: lens.iter().sum(),
+            track: true,
+            // A card bared by dragging the waste top was not just drawn.
+            waste_from_stock: !held::hides(held::Source::Waste),
+            // Dragged cards follow the pointer; won foundations empty one by one.
+            shown: &|zone, len| {
+                if let Some(column) = column_of(zone) {
+                    (0..len)
+                        .find(|&i| held::hides_column(column, i))
+                        .unwrap_or(len)
+                } else if Some(zone) == waste {
+                    len - usize::from(len > 0 && held::hides(held::Source::Waste))
+                } else if let Some(at) = foundation_of(zone) {
+                    len.saturating_sub(victory.departed(at))
                 } else {
-                    empty(r, Some("Recycle"));
+                    len
                 }
-                centered(
-                    &format!("STOCK  {}", table.game.stock_len()),
-                    r.x + CW / 2.,
-                    r.y + CH + 21.,
-                    17.,
-                    rgb(0xc3d4c2),
-                );
-            }
-            Spot::Waste => {
+            },
+            // Draw three fans the last three waste cards downwards.
+            spread: &|zone, index| {
+                let len = table.game.waste().len();
                 let count = waste_count(&table.game);
-                if count == 0 {
-                    empty(r, None);
-                }
-                let cards = table.game.waste();
-                card_flight::with(|f| f.spawn_from(Some(slot(Spot::Stock))));
-                for (i, &card) in cards[cards.len() - count..].iter().enumerate() {
-                    if i + 1 == count && held::hides(held::Source::Waste) {
-                        empty(waste_rect(&table.game, i), None);
-                        continue;
-                    }
-                    board_face(waste_rect(&table.game, i), card, look.face);
-                }
-                card_flight::with(|f| f.spawn_from(None));
-                centered(
-                    "WASTE",
-                    r.x + CW / 2.,
-                    (r.y + CH + 21.).min(294.),
-                    15.,
-                    rgb(0xc3d4c2),
-                );
-            }
-            Spot::Base(suit) => {
-                let cards = table.game.foundation(suit);
-                let index = Suit::ALL.iter().position(|v| *v == suit).unwrap();
-                if let Some(&c) = cards.iter().rev().nth(victory.departed(index)) {
-                    board_face(r, c, look.face);
-                } else {
-                    empty(r, None);
-                    pip(
-                        suit,
-                        r.x + CW / 2.,
-                        r.y + CH / 2.,
-                        15.,
-                        if view_options::current().contrast {
-                            WHITE
-                        } else {
-                            rgb(0x6a9080)
-                        },
-                    );
-                }
-            }
-            _ => unreachable!(),
+                (Some(zone) == waste && index + count >= len && index < len)
+                    .then(|| waste_rect(&table.game, index + count - len))
+            },
+            empty: &|zone| match spec.zones[zone.index()].role {
+                ZoneRole::Stock => Some(Some(stock_label)),
+                ZoneRole::Tableau => Some((!whitehead).then_some("K")),
+                ZoneRole::Waste | ZoneRole::Foundation => Some(None),
+                _ => None,
+            },
+        },
+    );
+    let stock_slot = slot(Spot::Stock);
+    if table.game.has_stock() {
+        centered(
+            &format!("STOCK  {}", table.game.stock_len()),
+            stock_slot.x + CW / 2.,
+            stock_slot.y + CH + 21.,
+            17.,
+            rgb(0xc3d4c2),
+        );
+    }
+    let waste_slot = waste_top(&table.game);
+    if table.game.has_waste() {
+        centered(
+            "WASTE",
+            waste_slot.x + CW / 2.,
+            (waste_slot.y + CH + 21.).min(294.),
+            15.,
+            rgb(0xc3d4c2),
+        );
+    }
+    // An empty foundation shows the suit it takes.
+    for (at, &suit) in Suit::ALL.iter().enumerate() {
+        if table.game.foundation(suit).len() <= victory.departed(at) {
+            let r = slot(Spot::Base(suit));
+            let colour = if view_options::current().contrast {
+                WHITE
+            } else {
+                rgb(0x6a9080)
+            };
+            pip(suit, r.x + CW / 2., r.y + CH / 2., 15., colour);
         }
-        outline(table, s, r, keys);
     }
     words(
         "FOUNDATIONS",
@@ -1242,36 +1225,6 @@ fn render(
         17.,
         rgb(0xc3d4c2),
     );
-    let lens: Vec<usize> = (0..7).map(|c| table.game.column(c).len()).collect();
-    for c in 0..7 {
-        let cards = table.game.column(c);
-        if cards.is_empty() {
-            let s = Spot::Column(c, 0);
-            let r = slot(s);
-            empty(r, (!table.game.is_whitehead()).then_some("K"));
-            outline(table, s, r, keys);
-        } else {
-            let rects = column_layout(&table.game, c);
-            for (i, (&v, &r)) in cards.iter().zip(&rects).enumerate() {
-                if held::hides_column(c, i) {
-                    continue;
-                }
-                dealt_card(
-                    motion,
-                    slot(Spot::Stock),
-                    (&lens, lens.iter().sum()),
-                    (c, i),
-                    v.card,
-                    v.face_up,
-                    r,
-                    rects.get(i + 1).filter(|_| !held::hides_column(c, i + 1)),
-                    look,
-                    true,
-                );
-                outline(table, Spot::Column(c, i), r, keys);
-            }
-        }
-    }
     for (index, label) in [
         format!("{} · F2", look.table.label()).as_str(),
         &format!("{} · F3", look.face.label()),
@@ -1583,7 +1536,9 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
             deal_total: 0,
             // Glides follow a card by its face, so two-deck games cannot use them yet.
             track: game.spec().decks == 1,
+            waste_from_stock: false,
             shown: &held::zone_shown,
+            spread: &|_, _| None,
             empty: &|zone| {
                 b.shows_empty(game, zone).then(|| {
                     Some(match game.spec().zones[zone.index()].role {
@@ -1739,7 +1694,9 @@ fn render_golf(
             },
             deal_total: waste_rank + 1,
             track: true,
+            waste_from_stock: false,
             shown: &held::zone_shown,
+            spread: &|_, _| None,
             empty: &|zone| {
                 if Some(zone) == stock_zone {
                     Some(Some("Empty"))

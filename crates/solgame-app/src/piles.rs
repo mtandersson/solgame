@@ -31,19 +31,15 @@ pub fn lines(game: &RuleGame) -> Vec<String> {
         .enumerate()
         .map(|(index, zone)| {
             let cards = game.zone(ZoneId(index as u16));
-            let count = if zone.role == ZoneRole::Tableau {
-                cards.iter().filter(|card| card.face_up).count()
+            let total = cards.len();
+            let word = if total == 1 { "card" } else { "cards" };
+            let up = cards.iter().filter(|card| card.face_up).count();
+            // Face-down cards are only counted, never named.
+            if zone.role == ZoneRole::Tableau && up < total {
+                format!("{} · {total} {word}, {up} up", pretty(&zone.name))
             } else {
-                cards.len()
-            };
-            let what = if zone.role == ZoneRole::Tableau {
-                "face up"
-            } else if count == 1 {
-                "card"
-            } else {
-                "cards"
-            };
-            format!("{} · {count} {what}", pretty(&zone.name))
+                format!("{} · {total} {word}", pretty(&zone.name))
+            }
         })
         .collect()
 }
@@ -143,7 +139,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_game_lists_each_pile_and_never_more_than_the_hand_holds() {
+    fn every_game_lists_each_pile_and_they_all_fit_the_panel() {
         let mut most = 0;
         for entry in solgame_core::engine::registry::entries() {
             let game = entry.start(11).expect("registry deals every game");
@@ -154,7 +150,7 @@ mod tests {
             assert_eq!(game, before);
             most = most.max(lines.len());
         }
-        eprintln!("most piles: {most}");
+        assert!(most <= ROWS * COLUMNS, "{most} piles do not fit the panel");
     }
 
     #[test]

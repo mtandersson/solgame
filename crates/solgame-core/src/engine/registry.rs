@@ -4255,6 +4255,10 @@ mod tests {
             royal_east(),
             eagle_wing(),
             auld_lang_syne(),
+            calculation(),
+            betsy_ross(),
+            aces_and_kings(),
+            odd_and_even(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

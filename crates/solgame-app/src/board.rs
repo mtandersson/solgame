@@ -19,6 +19,7 @@ const BOARD_WIDTH: f32 = 1000.;
 const MAX_GAP_GROWTH: f32 = 1.6;
 
 thread_local! {
+    static EXTRA_HEIGHT: std::cell::Cell<f32> = const { std::cell::Cell::new(0.) };
     static SPAN: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((0., BOARD_WIDTH)) };
 }
 
@@ -26,6 +27,15 @@ thread_local! {
 /// than the nominal board, the piles spread apart (up to a limit) and stay centred.
 pub fn set_visible_span(x: f32, width: f32) {
     SPAN.with(|span| span.set((x, width.max(BOARD_WIDTH))));
+}
+
+/// Additional logical board height made available by a taller client.
+pub fn set_extra_height(extra: f32) {
+    EXTRA_HEIGHT.set(extra.max(0.));
+}
+
+pub fn extra_height() -> f32 {
+    EXTRA_HEIGHT.get()
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -283,7 +293,7 @@ impl BoardLayout {
         let covered = face_up.len().saturating_sub(1);
         let visible = face_up.take(covered).filter(|&up| up).count();
         let hidden = covered - visible;
-        let last_y = self.bottom - self.card_height;
+        let last_y = self.bottom + extra_height() - self.card_height;
         let room = last_y - self.row;
         let (open_step, hidden_step) = self.overlap_steps(visible, hidden, room);
         let mut y = self.row;

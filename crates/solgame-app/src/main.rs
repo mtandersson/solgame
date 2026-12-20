@@ -1474,8 +1474,8 @@ fn hint_rects(
                 .or_else(|| board.slot(zone));
         }
         match game.spec().zones[zone.index()].role {
-            ZoneRole::Stock => Some(pyramid_board::STOCK_RECT),
-            ZoneRole::Waste => Some(pyramid_board::WASTE_RECT),
+            ZoneRole::Stock => Some(pyramid_board::stock_rect()),
+            ZoneRole::Waste => Some(pyramid_board::waste_rect()),
             _ => game
                 .spec()
                 .zones_of(ZoneRole::Pyramid)
@@ -1775,7 +1775,7 @@ fn render_pyramid(
             if let PyramidSpot::Card(solgame_core::pyramid::Source::Pyramid(position)) = tile.spot {
                 if !paint_dealt(
                     motion,
-                    pyramid_board::STOCK_RECT,
+                    pyramid_board::stock_rect(),
                     (position.index(), solgame_core::pyramid::CELLS),
                     tile.rect,
                     card,
@@ -1813,10 +1813,10 @@ fn render_pyramid(
             }
         }
     }
-    render_pyramid_pile_label(pyramid_board::STOCK_RECT, "Stock", view.stock_count);
-    render_pyramid_pile_label(pyramid_board::WASTE_RECT, "Waste", view.waste_count);
+    render_pyramid_pile_label(pyramid_board::stock_rect(), "Stock", view.stock_count);
+    render_pyramid_pile_label(pyramid_board::waste_rect(), "Waste", view.waste_count);
     if view.removed_count > 0 {
-        let rect = pyramid_board::REMOVED_RECT;
+        let rect = pyramid_board::removed_rect();
         card_back_themed(rect, look.back);
         render_pyramid_pile_label(rect, "Removed", view.removed_count);
     }
@@ -1886,7 +1886,7 @@ fn render_help(
     mouse: Vec2,
 ) {
     use rules_help::Tab;
-    draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
+    crate::viewport::scrim(Color::new(0.03, 0.06, 0.04, 0.83));
     plate(
         Rect::new(152., 85., 696., 525.),
         12.,
@@ -1936,7 +1936,7 @@ fn render_history(
     replay: &history_replay::Selection,
     mouse: Vec2,
 ) {
-    draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
+    crate::viewport::scrim(Color::new(0.03, 0.06, 0.04, 0.83));
     plate(Rect::new(38., 94., 924., 492.), 12., rgb(palette().surface));
     let title = if summary.is_some() {
         "Statistics"
@@ -2247,7 +2247,7 @@ fn checkpoint_input(
 }
 
 fn checkpoint_dialog(request: CheckpointCommand, mouse: Vec2) {
-    draw_rectangle(0., 0., W, H, Color::new(0.03, 0.06, 0.04, 0.83));
+    crate::viewport::scrim(Color::new(0.03, 0.06, 0.04, 0.83));
     plate(CHECKPOINT_PANEL, 12., rgb(palette().surface));
     let (heading, keys, confirm) = match request {
         CheckpointCommand::Save => (
@@ -4074,7 +4074,7 @@ async fn main() {
                     if let Some(picker) = face_picker {
                         picker.draw(look, mouse);
                     } else {
-                        appearance_panel::draw(look, appearance_focus, mouse, W, H);
+                        appearance_panel::draw(look, appearance_focus, mouse);
                     }
                 }
                 None => {}
@@ -5717,7 +5717,7 @@ mod tests {
         let mut motion = DealMotion::default();
         motion.begin(false);
         motion.advance(0.005, false);
-        let stock = pyramid_board::STOCK_RECT;
+        let stock = pyramid_board::stock_rect();
         let apex = tiles[0].1;
         let Dealt::Flying(rect) = motion.place(stock, 0, tiles.len(), apex) else {
             panic!("first flight should target the apex");
@@ -5781,8 +5781,8 @@ mod tests {
 
     #[test]
     fn pyramid_pile_labels_have_room_below_each_slot() {
-        let stock = pyramid_board::STOCK_RECT;
-        let waste = pyramid_board::WASTE_RECT;
+        let stock = pyramid_board::stock_rect();
+        let waste = pyramid_board::waste_rect();
         assert!(stock.right() < waste.left());
         let (name_y, count_y) = pyramid_pile_label_baselines(stock);
         assert_eq!(pyramid_pile_label_baselines(waste), (name_y, count_y));
@@ -5907,7 +5907,7 @@ mod shortcut_tests {
             ] {
                 assert!(layout.top > chrome::HEADER);
                 let last = layout.column(&Dense, 0)[12];
-                assert!(last.bottom() < chrome::MESSAGE_TOP);
+                assert!(last.bottom() < chrome::message_top());
                 let near_bottom = vec2(last.center().x, last.bottom() - 0.5);
                 assert_eq!(
                     layout.hit_tableau(&Dense, viewport.pointer(screen_point(near_bottom))),
@@ -5915,7 +5915,7 @@ mod shortcut_tests {
                 );
             }
             assert!(pyramid_board::pyramid_rects().all(|(_, card)| {
-                card.top() > chrome::HEADER && card.bottom() < chrome::MESSAGE_TOP
+                card.top() > chrome::HEADER && card.bottom() < chrome::message_top()
             }));
         }
     }

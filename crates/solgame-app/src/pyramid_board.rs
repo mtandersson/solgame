@@ -23,17 +23,49 @@ const ROW_STEP: f32 = 36.;
 const CENTRE: f32 = 500.;
 const TOP: f32 = 100.;
 
-pub const STOCK_RECT: Rect = Rect::new(30., 119., CARD_WIDTH, CARD_HEIGHT);
-pub const WASTE_RECT: Rect = Rect::new(105., 119., CARD_WIDTH, CARD_HEIGHT);
-pub const REMOVED_RECT: Rect = Rect::new(845., 119., CARD_WIDTH, CARD_HEIGHT);
+const PILE_Y: f32 = 119.;
+const PILE_LEFT: f32 = 30.;
+const PILE_RIGHT: f32 = 898.;
+const PILE_GAP: f32 = 75.;
+
+fn table_scale() -> f32 {
+    1. + (crate::board::extra_height() / 375.).min(0.85)
+}
+
+fn pile_rect(x: f32, scale: f32) -> Rect {
+    Rect::new(x, PILE_Y, CARD_WIDTH * scale, CARD_HEIGHT * scale)
+}
+
+pub fn stock_rect() -> Rect {
+    pile_rect(PILE_LEFT, table_scale())
+}
+
+pub fn waste_rect() -> Rect {
+    let scale = table_scale();
+    pile_rect(PILE_LEFT + PILE_GAP * scale, scale)
+}
+
+pub fn removed_rect() -> Rect {
+    let scale = table_scale();
+    pile_rect(PILE_RIGHT - CARD_WIDTH * scale, scale)
+}
 
 pub fn pyramid_rects() -> impl Iterator<Item = (Position, Rect)> {
-    (0..solgame_core::pyramid::ROWS).flat_map(|row| {
+    // At nominal height retain the classic tight overlap. Uniform scaling
+    // preserves card aspect and the parent/child-only overlap invariant.
+    let extra = crate::board::extra_height();
+    let scale = table_scale();
+    let pile_height = 6. * ROW_STEP + CARD_HEIGHT;
+    let top = TOP + (extra - pile_height * (scale - 1.)).max(0.) * 0.35;
+    (0..solgame_core::pyramid::ROWS).flat_map(move |row| {
         (0..=row).map(move |col| {
             let position = Position::new(row, col).expect("position from valid row and column");
-            let x = CENTRE + (col as f32 - row as f32 * 0.5) * COL_STEP - CARD_WIDTH / 2.;
-            let y = TOP + row as f32 * ROW_STEP;
-            (position, Rect::new(x, y, CARD_WIDTH, CARD_HEIGHT))
+            let x = CENTRE + ((col as f32 - row as f32 * 0.5) * COL_STEP - CARD_WIDTH / 2.) * scale;
+            let y = top + row as f32 * ROW_STEP * scale;
+            (
+                position,
+                Rect::new(x, y, CARD_WIDTH * scale, CARD_HEIGHT * scale),
+            )
         })
     })
 }
@@ -51,13 +83,13 @@ pub fn tiles(view: &View) -> impl Iterator<Item = CardTile> + '_ {
     [
         CardTile {
             spot: Spot::Stock,
-            rect: STOCK_RECT,
+            rect: stock_rect(),
             card: None,
             interactive: view.stock_count > 0,
         },
         CardTile {
             spot: Spot::Card(Source::Waste),
-            rect: WASTE_RECT,
+            rect: waste_rect(),
             card: view.waste_top,
             interactive: view.waste_top.is_some(),
         },
@@ -536,7 +568,7 @@ mod tests {
     fn component_rects_fit_default_viewport_and_do_not_overlap() {
         let mut rects: Vec<_> = pyramid_rects().map(|(_, rect)| rect).collect();
         assert_eq!(rects.len(), 28);
-        rects.extend([STOCK_RECT, WASTE_RECT]);
+        rects.extend([stock_rect(), waste_rect()]);
         for rect in &rects {
             assert!(rect.x >= 0. && rect.x + rect.w <= 1000.);
             assert!(rect.y >= 87. && rect.y + rect.h < 626.);
@@ -549,7 +581,7 @@ mod tests {
                 .skip(i + 1)
                 .all(|(_, rb)| ra.y != rb.y || !ra.overlaps(rb)));
         }
-        for slot in [STOCK_RECT, WASTE_RECT] {
+        for slot in [stock_rect(), waste_rect()] {
             assert!(flat.iter().all(|(_, r)| !r.overlaps(&slot)));
         }
         let game = PyramidTable::new(42);

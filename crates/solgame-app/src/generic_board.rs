@@ -618,14 +618,22 @@ mod tests {
             assert!(matches!(variant, Variant::Spec(_)), "{key}");
             let game = generic(key, 17);
             let board = GenericBoard::for_game(&game);
-            assert_eq!(game.spec().zones_of(ZoneRole::Tableau).len(), columns, "{key}");
+            assert_eq!(
+                game.spec().zones_of(ZoneRole::Tableau).len(),
+                columns,
+                "{key}"
+            );
             for i in 0..game.spec().zones.len() {
                 let zone = ZoneId(i as u16);
                 let slot = board.slot(zone).expect("every pile has a slot");
                 assert!(slot.x >= 0. && slot.right() <= 1000., "{key} slot {i}");
                 let rects = board.card_rects(&game, zone);
                 let point = rects.last().copied().unwrap_or(slot).center();
-                assert_eq!(board.hit(&game, point).unwrap().zone, zone, "{key} slot {i}");
+                assert_eq!(
+                    board.hit(&game, point).unwrap().zone,
+                    zone,
+                    "{key} slot {i}"
+                );
             }
         }
     }

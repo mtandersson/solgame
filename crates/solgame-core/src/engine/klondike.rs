@@ -444,7 +444,14 @@ mod catalog_opening_tests {
             (THUMB_AND_POUCH, &[1, 2, 3, 4, 5, 6, 7], &[1; 7], 24, 4, 0),
             (BLIND_ALLEYS, &[3; 6], &[1; 6], 34, 4, 1),
             (EASTCLIFF, &[3; 7], &[1; 7], 31, 4, 0),
-            (BIG_HARP, &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], &[1; 10], 49, 8, 0),
+            (
+                BIG_HARP,
+                &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+                &[1; 10],
+                49,
+                8,
+                0,
+            ),
             (AUNT_MARY, &[6; 6], &[6, 5, 4, 3, 2, 1], 16, 4, 0),
         ];
         for (id, heights, tails, stock_count, homes, recycles) in cases {
@@ -482,12 +489,20 @@ mod catalog_opening_tests {
                     assert!(game.zone(waste).is_empty(), "{id}");
                 }
             }
-            assert_eq!(game.check(Action::Draw), Err(IllegalMove::NoRedeals), "{id}");
+            assert_eq!(
+                game.check(Action::Draw),
+                Err(IllegalMove::NoRedeals),
+                "{id}"
+            );
             assert_eq!(game.redeals_used(), recycles, "{id}");
             assert!(game.undo());
             assert!(game.can_apply(Action::Draw));
             assert!(game.redo());
-            assert_eq!(game.check(Action::Draw), Err(IllegalMove::NoRedeals), "{id}");
+            assert_eq!(
+                game.check(Action::Draw),
+                Err(IllegalMove::NoRedeals),
+                "{id}"
+            );
             let replay = SaveGame::decode(&save.encode().unwrap())
                 .unwrap()
                 .replay()

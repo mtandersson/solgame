@@ -133,8 +133,10 @@ fn read(path: &Path) -> Option<(Policy, BTreeMap<String, bool>)> {
     let policy = Policy::from_key(lines.next()?)?;
     let mut memory = BTreeMap::new();
     for line in lines {
-        let (patience, state) = line.split_once('=')?;
-        memory.insert(patience.to_string(), state == "on");
+        // A line this version cannot read is skipped, not fatal.
+        if let Some((patience, state @ ("on" | "off"))) = line.split_once('=') {
+            memory.insert(patience.to_string(), state == "on");
+        }
     }
     Some((policy, memory))
 }
@@ -215,6 +217,18 @@ mod tests {
         assert_eq!(read(&path), Some((Policy::PerGame, memory)));
         std::fs::write(&path, "solgame-auto-start-v1\nwarp\n")?;
         assert_eq!(read(&path), None);
+        // Unreadable memory lines are skipped without losing the policy.
+        std::fs::write(
+            &path,
+            "solgame-auto-start-v1\nstart-off\n\n# hi\ngolf=on\nyukon=maybe\n",
+        )?;
+        assert_eq!(
+            read(&path),
+            Some((
+                Policy::StartOff,
+                BTreeMap::from([("golf".to_string(), true)])
+            ))
+        );
         std::fs::remove_dir_all(dir)
     }
 }

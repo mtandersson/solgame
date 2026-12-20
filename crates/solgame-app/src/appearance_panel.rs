@@ -546,7 +546,7 @@ mod tests {
 
     #[test]
     fn keyboard_order_visits_every_control_once_and_both_ways() {
-        let mut seen = vec![false; COUNT];
+        let mut seen = [false; COUNT];
         let mut focus = 0;
         for _ in 0..COUNT {
             assert!(!seen[focus], "control {focus} visited twice");

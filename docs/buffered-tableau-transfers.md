@@ -8,6 +8,8 @@ Simple Simon, Wildflower and the applicable Spider-family profiles use the suite
 
 Chessboard uses its own bidirectional, suited adjacency, including Ace–King. Citadel’s foundation promotions are opening-deal only. Castles in Spain still reveals exactly the originally covered card as the last selected source card leaves. Stronghold’s single holding cell remains a one-card space and is not compound parking. None of these shortcuts uses or changes a foundation.
 
+Bear River opts in only its three short starting fans as temporary space. An empty long fan stays closed; the destination is never a buffer. Every ordinary step still follows suited adjacency in either direction, including Ace–King, and the three-card pile limit.
+
 FreeCell-family games retain their existing free-cell capacity and rules.
 
 Closed gaps and King-only gaps are not freely reusable buffers. Games that already let a legal run move directly do not need this single-card shortcut. Variants with mandatory gap refills remain separate review work. A separate profile is not enabled by name or by similarity to a related game.

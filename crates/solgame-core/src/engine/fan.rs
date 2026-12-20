@@ -245,7 +245,11 @@ fn build_fan(id: &str, title: &str, profile: FanRules) -> Arc<GameSpec> {
         MoveRule {
             from: ZoneRole::Tableau,
             to: ZoneRole::Tableau,
-            max_run: MaxRun::One,
+            max_run: if matches!(profile.opening, FanOpening::DealtHomeBase) {
+                MaxRun::OneWithZoneBuffers
+            } else {
+                MaxRun::One
+            },
             run: link,
             onto: Link {
                 rank: profile.rank,

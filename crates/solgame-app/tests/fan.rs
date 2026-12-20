@@ -6,7 +6,11 @@ use solgame_app::{
     history::History,
 };
 use solgame_core::{
-    engine::{fan::FAN, save::SaveGame, Action, Game as _, ZoneId, ZoneRole},
+    engine::{
+        fan::{BEAR_RIVER, FAN},
+        save::SaveGame,
+        Action, Game as _, IllegalMove, ZoneId, ZoneRole,
+    },
     Rank, Suit,
 };
 
@@ -241,5 +245,117 @@ fn fan_seed_23_wins_and_long_fans_leave_the_next_row_hittable() -> std::io::Resu
     assert!(piles[18..]
         .iter()
         .all(|&zone| table.game.zone(zone).len() == 13));
+    Ok(())
+}
+
+#[test]
+fn bear_river_parks_only_in_short_fans_for_shared_input_and_replay() -> std::io::Result<()> {
+    let (from, to, short, long) = (ZoneId(15), ZoneId(14), ZoneId(16), ZoneId(1));
+    let prefix = [
+        (1, 15),
+        (4, 18),
+        (1, 18),
+        (1, 4),
+        (16, 19),
+        (17, 20),
+        (16, 21),
+        (14, 19),
+        (14, 20),
+    ];
+    let compound = Action::CompoundMove { from, to, count: 2 };
+    for drag in [false, true] {
+        let mut table = GenericTable::new(BEAR_RIVER, 60)?;
+        for (src, dst) in prefix {
+            table.execute(one(ZoneId(src), ZoneId(dst))).unwrap();
+        }
+        let before = table.game.clone();
+        let before_count = before.move_count();
+        assert!(short.index() > long.index());
+        assert!(before.zone(long).is_empty() && before.zone(short).is_empty());
+        assert_eq!(before.zone(to).len(), 1);
+        assert_eq!(before.check(one(from, long)), Err(IllegalMove::DoesNotFit));
+        assert_eq!(
+            before.check(Action::CompoundMove {
+                from,
+                to: short,
+                count: 2,
+            }),
+            Err(IllegalMove::RunTooLong)
+        );
+        assert!(!before.legal_actions().contains(&compound));
+        let mut blocked = before.clone();
+        blocked.apply(one(ZoneId(0), short)).unwrap();
+        assert!(blocked.zone(long).is_empty());
+        assert!(!blocked.can_lift_compound(from, 2));
+        assert_eq!(blocked.check(compound), Err(IllegalMove::RunTooLong));
+
+        let mut proof = before.clone();
+        for action in [one(from, short), one(from, to), one(short, to)] {
+            proof.apply(action).unwrap();
+        }
+        let board = GenericBoard::for_game(&table.game);
+        let index = before.zone(from).len() - 2;
+        let area = board.card_rects(&table.game, from)[index];
+        let hit = board
+            .hit(&table.game, vec2(area.x + 4., area.y + 4.))
+            .unwrap();
+        assert_eq!((hit.zone, hit.index), (from, index));
+        let source = Spot { zone: from, index };
+        let target = top(&table, &board, to);
+        assert_eq!(table.lift(source), Some((from, index)));
+        if drag {
+            table.transfer(source, target);
+        } else {
+            table.activate(source);
+            table.activate(target);
+        }
+
+        assert_eq!(table.game.view(), proof.view());
+        assert_eq!(table.game.move_count(), before_count + 1);
+        assert_eq!(table.game.zone(to).len(), 3);
+        assert!(table.game.zone(long).is_empty() && table.game.zone(short).is_empty());
+        let saved = table.save()?;
+        assert_eq!(saved.actions.last(), Some(&compound));
+        let history = History::new(std::env::temp_dir().join("solgame-bear-river-history"));
+        let mut restored = GenericTable::from_save(
+            SaveGame::decode(&saved.encode().unwrap()).unwrap(),
+            &history,
+        )?;
+        assert_eq!(restored.game, table.game);
+        restored.undo();
+        assert_eq!(restored.game.view(), before.view());
+        restored.redo();
+        assert_eq!(restored.game.view(), proof.view());
+    }
+    Ok(())
+}
+
+#[test]
+fn bear_river_compound_move_cannot_overfill_a_three_card_fan() -> std::io::Result<()> {
+    let mut table = GenericTable::new(BEAR_RIVER, 2)?;
+    for (from, to) in [
+        (8, 15),
+        (8, 19),
+        (3, 18),
+        (2, 3),
+        (16, 8),
+        (9, 20),
+        (16, 20),
+    ] {
+        table.execute(one(ZoneId(from), ZoneId(to))).unwrap();
+    }
+    let (from, to, spare) = (ZoneId(8), ZoneId(2), ZoneId(16));
+    let before = table.game.clone();
+    assert!(before.zone(spare).is_empty() && before.can_lift_compound(from, 2));
+    assert_eq!(before.zone(to).len(), 2);
+
+    let mut proof = before.clone();
+    proof.apply(one(from, spare)).unwrap();
+    proof.apply(one(from, to)).unwrap();
+    assert_eq!(proof.zone(to).len(), 3);
+    assert_eq!(proof.check(one(spare, to)), Err(IllegalMove::DoesNotFit));
+    let compound = Action::CompoundMove { from, to, count: 2 };
+    assert_eq!(table.execute(compound), Err(IllegalMove::DoesNotFit));
+    assert_eq!(table.game, before);
     Ok(())
 }

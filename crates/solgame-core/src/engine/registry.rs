@@ -76,6 +76,10 @@ use super::{
     thirteens::{simple_pairs, thirteens, SIMPLE_PAIRS, THIRTEENS},
     tripeaks::{tripeaks, TRIPEAKS_NON_WRAPPING},
     trusty_twelve::{trusty_twelve, TRUSTY_TWELVE},
+    yukon::{
+        double_yukon, hawaiian, odessa, russian_point, yukon_cells, DOUBLE_YUKON, HAWAIIAN, ODESSA,
+        RUSSIAN_POINT, YUKON_CELLS,
+    },
     GameId, GameSpec, Redeals, RuleGame, SpecError,
 };
 use crate::DrawProfile;
@@ -121,6 +125,7 @@ pub enum Strip {
     FourDiscard,
     TenDiscard,
     Cells,
+    TwoCellsSeven,
     ThirteenHomes,
     TwelveStock,
     WideStock(u8),
@@ -3515,6 +3520,141 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: ODESSA,
+        factory: odessa,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SevenSuited),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Odessa",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Uncover cards from a mirrored tableau by moving exposed tails in the same suit.",
+                layout: "Each column starts with three hidden cards. The two outside columns have three open cards; each middle column has five.",
+                stock: "There is no stock or redeal.",
+                tip: "Choose a move that clears the whole visible tail when you need the hidden card beneath it.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "A fully face-up tail can travel even when its own cards are out of sequence.",
+                    "The tail's bottom card must sit one rank below a card of its own suit, or be a King to fill a gap.",
+                    "Only a top card can go home. Home cards stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["Yukon", "suit building", "mirrored opening"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: DOUBLE_YUKON,
+        factory: double_yukon,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::WideStock(10)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Double Yukon",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Free the hidden cards across ten columns in a two-deck Yukon deal.",
+                layout: "Each column starts with six open cards; hidden cards form a staircase from zero through eight, with eight in both rightmost columns.",
+                stock: "There is no stock or redeal.",
+                tip: "The two rightmost columns hide the most cards. Try to free a useful tail from either side.",
+                objective: "Move all 104 cards home in eight suited Ace-to-King piles, two per suit.",
+                moves: &[
+                    "Carry any face-up tail even when its cards do not make a sequence.",
+                    "Build down in alternating colours, or lead an empty column with a King.",
+                    "Only a top card can go home. Home cards stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["Yukon", "two decks", "ten columns"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: YUKON_CELLS,
+        factory: yukon_cells,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::TwoCellsSeven),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Yukon Cells",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Give a trapped top card a temporary home in one of two cells.",
+                layout: "The seven columns use the regular Yukon deal. The two cells and four foundations start empty.",
+                stock: "There is no stock or redeal.",
+                tip: "Keep a cell free when you need to lift the top card to expose a useful tail.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Each cell holds one card. A card from a cell can go to a column, an empty cell or a foundation.",
+                    "A face-up tail can move between columns even if unsorted. Match down a rank in the opposite colour or lead a gap with a King.",
+                    "A free cell does not limit the size of a face-up tail. Home cards stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["Yukon", "two cells", "open suffix"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: RUSSIAN_POINT,
+        factory: russian_point,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SevenSuited),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Russian Point",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Open a pointed layout by mixing same-suit tail moves with four stock rounds.",
+                layout: "Seven columns start at heights 1, 3, 5, 7, 5, 3 and 1. Only each column's top card is face up. The stock holds the other 27 cards.",
+                stock: "Deal one card face up per column, including gaps. The last row contains only six cards. There is no redeal.",
+                tip: "Try moving useful tails before a fresh row covers them.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move any face-up tail onto a card exactly one rank higher of the same suit.",
+                    "Only a King-led tail can fill a gap in an ordinary move. A stock row may deal into gaps.",
+                    "Only a top card can go home. Home cards stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["Yukon", "suited building", "partial last row"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: HAWAIIAN,
+        factory: hawaiian,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::TenReserve),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Hawaiian",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Work through an open reserve while building ten columns from two decks.",
+                layout: "Ten columns receive five open cards each. A single open reserve holds the other 54 cards, with eight empty foundations.",
+                stock: "There is no stock or redeal. Play the reserve's top card rather than drawing from it.",
+                tip: "An open column is a useful parking place for the next reserve card.",
+                objective: "Move all 104 cards home in eight suited Ace-to-King piles, two per suit.",
+                moves: &[
+                    "Carry any face-up tail onto a card one rank higher of the opposite colour, even when the tail is out of order.",
+                    "Any tail or reserve top card can fill an empty column. Nothing can be placed back in the reserve.",
+                    "Only one exposed top card travels to a foundation. Home cards stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["Yukon", "two decks", "reserve"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -3871,6 +4011,11 @@ mod tests {
             super_flower_garden(),
             bear_river(),
             three_shuffles_and_a_draw(),
+            odessa(),
+            double_yukon(),
+            yukon_cells(),
+            russian_point(),
+            hawaiian(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

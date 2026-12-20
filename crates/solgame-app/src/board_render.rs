@@ -7,8 +7,9 @@ use crate::{
     art, board_band, board_face, card_back_themed, card_flight, empty, face_band, face_themed,
     focus_frame, paint_dealt, rgb, Appearance, DealMotion,
 };
-use macroquad::prelude::Rect;
+use macroquad::prelude::{draw_line, Rect, WHITE};
 use solgame_app::generic_board::GenericBoard;
+use solgame_app::stock_display::StockDisplay;
 use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
 
 /// What the caller decides about one drawing of the table.
@@ -47,9 +48,87 @@ pub struct Paint<'a> {
 const FOCUS: u32 = 0xa6e7dc;
 const LOCATE: u32 = 0xffd23f;
 
+/// Paint only the actionable outline; callers continue to render physical cards
+/// and keep their original hitboxes, even when the supply is exhausted.
+pub fn empty_stock(slot: Rect, display: StockDisplay) {
+    let (label, exhausted, ready) = match display {
+        StockDisplay::Cards => {
+            empty(slot, None);
+            return;
+        }
+        StockDisplay::Ready(label) => (label, false, true),
+        StockDisplay::Waiting(label) | StockDisplay::Blocked(label) => (label, false, false),
+        StockDisplay::Exhausted(label) => (label, true, false),
+        StockDisplay::PassiveEmpty => ("Empty", true, false),
+    };
+    let contrast = crate::view_options::current().contrast;
+    empty(slot, None);
+    if exhausted {
+        // An inset, subdued slot with a strike below the caption stands out
+        // from the interactive outline, even without color or motion.
+        if !contrast {
+            crate::art::plate(
+                Rect::new(slot.x + 2., slot.y + 2., slot.w - 4., slot.h - 4.),
+                4.,
+                rgb(0x182b29),
+            );
+        }
+        let center = slot.center();
+        let half = 9_f32.min(slot.w * 0.18);
+        draw_line(
+            center.x - half,
+            center.y + 14.,
+            center.x + half,
+            center.y + 14.,
+            2.,
+            if contrast { WHITE } else { rgb(0x9caeaa) },
+        );
+    }
+    let text_room = (slot.w - 8.).max(1.);
+    let size = (17. * text_room / art::text_width(label, 17.).max(1.))
+        .min(17.)
+        .floor();
+    crate::centered(
+        label,
+        slot.center().x,
+        slot.center().y + if exhausted { 1. } else { 5. },
+        size,
+        if contrast {
+            WHITE
+        } else if ready {
+            rgb(0xe4f6ed)
+        } else {
+            rgb(0xc9d8d1)
+        },
+    );
+}
+
+fn blocked_stock(slot: Rect, label: &str) {
+    // Keep the card back visible around the note so this cannot be mistaken
+    // for an exhausted stock. Contrast and text both signal the temporary block.
+    let contrast = crate::view_options::current().contrast;
+    let band = Rect::new(slot.x + 3., slot.center().y - 10., slot.w - 6., 20.);
+    if contrast {
+        art::plate(band, 3., WHITE);
+        art::plate(
+            Rect::new(band.x + 1., band.y + 1., band.w - 2., band.h - 2.),
+            3.,
+            macroquad::prelude::BLACK,
+        );
+    } else {
+        art::plate(band, 3., rgb(0x182b29));
+    }
+    let size = (15. * (band.w - 6.).max(1.) / art::text_width(label, 15.).max(1.))
+        .min(15.)
+        .floor();
+    crate::centered(label, band.center().x, band.center().y + 4., size, WHITE);
+}
+
 /// Every pile of the table. Stacked piles show their top card only.
 pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
     let total = paint.deal_total;
+    let stock = game.spec().first_of(ZoneRole::Stock);
+    let stock_display = StockDisplay::for_game(game);
     for zone in board.draw_order(game) {
         let Some(slot) = board.slot(zone) else {
             continue;
@@ -71,7 +150,13 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
         }
         if cards.is_empty() {
             if let Some(label) = (paint.empty)(zone) {
-                empty(slot, label);
+                if Some(zone) == stock {
+                    if let Some(display) = stock_display {
+                        empty_stock(slot, display);
+                    }
+                } else {
+                    empty(slot, label);
+                }
             }
         }
         if fanned {
@@ -129,6 +214,13 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
         if !fanned && landed.last() == Some(&false) {
             if let Some(label) = (paint.empty)(zone) {
                 empty(slot, label);
+            }
+        }
+        if Some(zone) == stock && landed.last() == Some(&true) {
+            if let Some(StockDisplay::Blocked(label)) = stock_display {
+                if let Some(&rect) = rects.last() {
+                    blocked_stock(rect, label);
+                }
             }
         }
         if let Some(wanted) = paint.locate {

@@ -1,4 +1,5 @@
 use macroquad::math::vec2;
+use solgame_app::stock_display::StockDisplay;
 use solgame_app::{
     board,
     generic_board::GenericBoard,
@@ -119,6 +120,10 @@ fn gaps_checks_rank_suit_left_edge_and_real_input() -> std::io::Result<()> {
 #[test]
 fn gaps_only_redeals_when_stuck_and_keeps_only_correct_prefixes() -> std::io::Result<()> {
     let mut table = GenericTable::new(GAPS, 45668)?;
+    assert_eq!(
+        StockDisplay::for_game(&table.game),
+        Some(StockDisplay::Waiting("Play cards"))
+    );
     for [from, to] in [
         [17, 0],
         [16, 11],
@@ -159,6 +164,10 @@ fn gaps_only_redeals_when_stuck_and_keeps_only_correct_prefixes() -> std::io::Re
     }
     assert_eq!(holes(&table), [17, 18, 19, 51]);
     assert_eq!(table.game.legal_actions(), [Action::Redeal]);
+    assert_eq!(
+        StockDisplay::for_game(&table.game),
+        Some(StockDisplay::Ready("Redeal (D)"))
+    );
     assert_eq!(assist::hints(&table.game), [Action::Redeal]);
     let before = table.game.clone();
     table.toggle_autoplay();
@@ -201,7 +210,20 @@ fn gaps_only_redeals_when_stuck_and_keeps_only_correct_prefixes() -> std::io::Re
         let next = table.game.legal_actions()[0];
         match next {
             Action::Move { from, to, .. } => transfer(&mut table, from.0, to.0),
-            Action::Redeal => table.draw(),
+            Action::Redeal => {
+                let ready = Some(StockDisplay::Ready("Redeal (D)"));
+                let exhausted = Some(StockDisplay::Exhausted("No redeals"));
+                assert_eq!(StockDisplay::for_game(&table.game), ready);
+                table.draw();
+                assert_eq!(table.game.redeals_used(), 2);
+                // The appearance changes immediately, not when the board is lost.
+                assert_eq!(StockDisplay::for_game(&table.game), exhausted);
+                assert_eq!(StockDisplay::for_game(&restore(&table).game), exhausted);
+                table.undo();
+                assert_eq!(StockDisplay::for_game(&table.game), ready);
+                table.redo();
+                assert_eq!(StockDisplay::for_game(&table.game), exhausted);
+            }
             _ => panic!("unexpected action"),
         }
     }

@@ -1,4 +1,5 @@
 use macroquad::math::vec2;
+use solgame_app::stock_display::StockDisplay;
 use solgame_app::{
     board,
     generic_board::GenericBoard,
@@ -82,6 +83,10 @@ fn cruel_preserves_top_first_order_and_allows_early_meaningful_redeal() -> std::
     );
     assert_eq!(t.game.check(Action::Draw), Err(IllegalMove::NoStock));
     assert_eq!(t.game.check(Action::Redeal), Err(IllegalMove::NotPlayable));
+    assert_eq!(
+        StockDisplay::for_game(&t.game),
+        Some(StockDisplay::Waiting("No change"))
+    );
     assert!(t.game.check(action(0, 2, 13)).is_err());
     t.draw();
     assert_eq!(t.game.move_count(), 0);
@@ -91,6 +96,10 @@ fn cruel_preserves_top_first_order_and_allows_early_meaningful_redeal() -> std::
     assert!(t.game.can_apply(action(1, 1, 15)));
     assert!(t.game.legal_actions().contains(&Action::Redeal));
     assert!(assist::hints(&t.game).contains(&Action::Redeal));
+    assert_eq!(
+        StockDisplay::for_game(&t.game),
+        Some(StockDisplay::Ready("Redeal (D)"))
+    );
     let button = top(&t, &b, 16);
     t.change_pile(t.ordinal(button) as i32 - t.ordinal(t.focus) as i32);
     assert_eq!(t.focus, button);

@@ -1,5 +1,6 @@
 use solgame_app::generic_board::GenericBoard;
 use solgame_app::generic_table::{GenericTable, Spot as GenericSpot};
+use solgame_app::stock_display::StockDisplay;
 use solgame_core::engine::{
     Action as EngineAction, Game as _, Outcome as GenericOutcome, RuleGame, ZoneId, ZoneRole,
 };
@@ -65,7 +66,7 @@ use solgame_app::resume::{Profile as CheckpointProfile, Resumed, Store};
 use solgame_app::session::{dispatch, Command as SessionCommand};
 use solgame_app::table::{Spot, Table};
 use solgame_core::scoring::Mode as ScoringMode;
-use solgame_core::{DrawProfile, KlondikeLayout, Move, Suit};
+use solgame_core::{DrawProfile, KlondikeLayout, Suit};
 use spider_table::{SpiderTable, Spot as SpiderSpot};
 use variant::Variant as CatalogVariant;
 use victory::{FreeVictory, Victory};
@@ -1145,7 +1146,7 @@ fn render_spider(
             shown: &held::zone_shown,
             spread: &|_, _| None,
             empty: &|zone| match game.spec().zones[zone.index()].role {
-                ZoneRole::Stock => Some(Some("Empty")),
+                ZoneRole::Stock => Some(None),
                 ZoneRole::Tableau => Some(None),
                 _ => None,
             },
@@ -1291,13 +1292,6 @@ fn render(
     let column_of = |zone: ZoneId| columns.iter().position(|&z| z == zone);
     let lens: Vec<usize> = (0..7).map(|c| table.game.column(c).len()).collect();
     let whitehead = table.game.is_whitehead();
-    let stock_label = if table.vegas_stock_exhausted() {
-        "No passes"
-    } else if !table.game.can_apply(Move::Draw) {
-        "Empty"
-    } else {
-        "Recycle"
-    };
     board_render::draw_cards(
         game,
         &GenericBoard::new(game, LAYOUT),
@@ -1338,9 +1332,8 @@ fn render(
                     .then(|| waste_rect(&table.game, index + count - len))
             },
             empty: &|zone| match spec.zones[zone.index()].role {
-                ZoneRole::Stock => Some(Some(stock_label)),
                 ZoneRole::Tableau => Some((!whitehead).then_some("K")),
-                ZoneRole::Waste | ZoneRole::Foundation => Some(None),
+                ZoneRole::Stock | ZoneRole::Waste | ZoneRole::Foundation => Some(None),
                 _ => None,
             },
         },
@@ -1686,9 +1679,8 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                         ZoneRole::Foundation if b.places_own_zones() && feed.is_none() => "",
                         ZoneRole::Foundation => foundation_label(active),
                         ZoneRole::Cell => "Cell",
-                        ZoneRole::Stock if game.spec().compaction.is_some() => "Fill (D)",
-                        ZoneRole::Stock if game.spec().has_manual_redeal() => "Redeal (D)",
-                        ZoneRole::Stock => "Stock",
+                        // Board paint supplies the same stock status as native games.
+                        ZoneRole::Stock => "",
                         ZoneRole::Waste => "Waste",
                         ZoneRole::Discard => "Discard",
                         ZoneRole::Reserve
@@ -1751,7 +1743,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                 "Redeals left"
             } else if game.spec().has_unlimited_redeal() {
                 "In fans"
-            } else if game.spec().compaction.is_some() {
+            } else if StockDisplay::shows_fill_shortcut(game) {
                 "Fill (D)"
             } else {
                 "Stock"
@@ -1842,15 +1834,7 @@ fn render_golf(
             waste_from_stock: false,
             shown: &held::zone_shown,
             spread: &|_, _| None,
-            empty: &|zone| {
-                if Some(zone) == stock_zone {
-                    Some(Some("Empty"))
-                } else if tableau.contains(&zone) {
-                    Some(None)
-                } else {
-                    None
-                }
-            },
+            empty: &|zone| (Some(zone) == stock_zone || tableau.contains(&zone)).then_some(None),
         },
     );
     centered(
@@ -1939,6 +1923,7 @@ fn render_pyramid(
         None,
     );
     let view = active.game().view();
+    let stock_display = StockDisplay::for_game(active.rules());
     for tile in pyramid_board::tiles(&view) {
         if let Some(card) = tile.card {
             if let PyramidSpot::Card(solgame_core::pyramid::Source::Pyramid(position)) = tile.spot {
@@ -1963,8 +1948,12 @@ fn render_pyramid(
                     Color::new(0.09, 0.21, 0.17, 0.21),
                 );
             }
-        } else if tile.spot == PyramidSpot::Stock && tile.interactive {
-            card_back_themed(tile.rect, look.back);
+        } else if tile.spot == PyramidSpot::Stock {
+            if tile.interactive {
+                card_back_themed(tile.rect, look.back);
+            } else if let Some(display) = stock_display {
+                board_render::empty_stock(tile.rect, display);
+            }
         } else {
             empty(tile.rect, None);
         }

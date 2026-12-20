@@ -181,7 +181,7 @@ impl GenericBoard {
             batsford::BATSFORD, corner_suite::CORNER_SUITE, double_klondike::DOUBLE_KLONDIKE,
             forty_thieves::FORTY_AND_EIGHT, fourteen_out::FOURTEEN_OUT, freecell::FORECELL,
             golf::GOLF_RUSH, klondike::ALASKA, links::LINKS, robert::ROBERT, scorpion::SCORPION,
-            thirteens::THIRTEENS,
+            thirteens::THIRTEENS, trusty_twelve::TRUSTY_TWELVE,
         };
         if game.spec().id.as_str() == ACES_UP {
             BoardLayout::ACES_UP
@@ -191,6 +191,8 @@ impl GenericBoard {
             BoardLayout::FREECELL
         } else if game.spec().id.as_str() == BAKERS_DOZEN {
             BoardLayout::BAKERS_DOZEN
+        } else if game.spec().id.as_str() == TRUSTY_TWELVE {
+            BoardLayout::TRUSTY_TWELVE
         } else if game.spec().id.as_str() == FOURTEEN_OUT {
             BoardLayout::FOURTEEN_OUT
         } else if game.spec().id.as_str() == LINKS {
@@ -369,10 +371,11 @@ impl GenericBoard {
         let allows_input = |zone: ZoneId| {
             let spec = game.spec();
             let role = spec.zones[zone.index()].role;
+            if role == ZoneRole::Stock {
+                return spec.has_manual_stock();
+            }
             spec.pair.as_ref().is_none_or(|rule| {
-                rule.from.contains(&role)
-                    || (role == ZoneRole::Stock && spec.has_manual_stock())
-                    || (role == rule.to && rule.requires_discard_target())
+                rule.from.contains(&role) || (role == rule.to && rule.requires_discard_target())
             })
         };
         if let Some(free) = &self.free {

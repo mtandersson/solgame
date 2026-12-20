@@ -183,6 +183,12 @@ impl BoardLayout {
         ..Self::SPIDER
     };
 
+    /// Twelve compact columns next to a visible, read-only replacement stock.
+    pub const TRUSTY_TWELVE: Self = Self {
+        top_zones: &[Zone::Stock],
+        ..Self::FOURTEEN_OUT
+    };
+
     /// Thirteen compact columns below four suited foundations.
     pub const BAKERS_DOZEN: Self = Self {
         card_width: 66.,

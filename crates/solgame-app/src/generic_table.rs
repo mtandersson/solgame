@@ -54,15 +54,15 @@ impl GenericTable {
             .iter()
             .enumerate()
             .filter(|(_, z)| {
-                if let Some(rule) = &spec.pair {
+                if z.role == ZoneRole::Stock {
+                    spec.has_manual_stock()
+                } else if let Some(rule) = &spec.pair {
                     rule.from.contains(&z.role)
-                        || (z.role == ZoneRole::Stock && spec.has_manual_stock())
                         || (z.role == rule.to && rule.requires_discard_target())
                 } else {
                     matches!(
                         z.role,
-                        ZoneRole::Stock
-                            | ZoneRole::Waste
+                        ZoneRole::Waste
                             | ZoneRole::Foundation
                             | ZoneRole::Cell
                             | ZoneRole::Reserve
@@ -476,8 +476,7 @@ impl GenericTable {
 
     pub fn draw(&mut self) {
         let spec = self.game.spec();
-        let automatic_reserve = spec.pair.is_some() && !spec.has_manual_stock();
-        if !self.has_stock() || automatic_reserve {
+        if !spec.has_manual_stock() {
             return;
         }
         let fallback = if spec.compaction.is_some() {
@@ -536,8 +535,11 @@ impl GenericTable {
     }
 
     pub fn activate(&mut self, spot: Spot) {
+        if self.role(spot.zone) == ZoneRole::Stock && !self.game.spec().has_manual_stock() {
+            return;
+        }
         if self.uses_pair_gestures() {
-            if self.role(spot.zone) == ZoneRole::Stock && self.game.spec().has_manual_stock() {
+            if self.role(spot.zone) == ZoneRole::Stock {
                 self.focus = self.at(self.ordinal(spot));
                 self.draw();
             } else {

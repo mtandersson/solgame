@@ -4,7 +4,7 @@ use crate::{
     shortcut_button,
 };
 use macroquad::prelude::*;
-use solgame_app::history::{History, Summary, Variant, Win, WinStats};
+use solgame_app::history::{History, Outcome, Summary, Variant, Win, WinStats};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub(crate) const RESET: Rect = Rect::new(386., 528., 160., 35.);
@@ -16,7 +16,12 @@ pub struct Statistics {
     selected: usize,
     armed: Option<Option<Variant>>,
     failed: bool,
+    /// Start date (UTC) of each listed attempt.
     pub dates: Vec<String>,
+    /// How each listed attempt ended, parallel to the loaded list.
+    pub outcomes: Vec<Outcome>,
+    /// Which outcomes the past-deals list shows (None = all).
+    pub filter: Option<Outcome>,
 }
 
 fn date(time: Option<SystemTime>) -> String {
@@ -46,13 +51,29 @@ impl Statistics {
             ..Self::default()
         };
     }
+    /// The attempts to list under the current filter, newest start first.
     pub fn load(&mut self, history: &History) -> Result<Vec<Win>, String> {
-        let wins = history.all_wins().map_err(|e| e.to_string())?;
-        self.dates = wins
+        let attempts = history.attempts(self.filter).map_err(|e| e.to_string())?;
+        self.dates = attempts
             .iter()
-            .map(|w| date(history.win_date(w.attempt)))
+            .map(|(w, _)| date(Some(w.attempt.started())))
             .collect();
-        Ok(wins)
+        self.outcomes = attempts.iter().map(|(_, o)| *o).collect();
+        Ok(attempts.into_iter().map(|(w, _)| w).collect())
+    }
+
+    /// All, then wins, losses and abandoned deals, then back to all.
+    pub fn cycle_filter(&mut self) {
+        self.filter = match self.filter {
+            None => Some(Outcome::Won),
+            Some(Outcome::Won) => Some(Outcome::Lost),
+            Some(Outcome::Lost) => Some(Outcome::Abandoned),
+            Some(Outcome::Abandoned) => None,
+        };
+    }
+
+    pub fn filter_label(&self) -> String {
+        format!("Show: {} (F)", self.filter.map_or("All", Outcome::label))
     }
     pub fn cancel(&mut self) -> bool {
         self.armed.take().is_some()

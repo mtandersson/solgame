@@ -64,7 +64,7 @@ use golf_table::{GolfTable, Spot as GolfSpot};
 use macroquad::prelude::*;
 #[cfg(test)]
 use solgame_app::history::Variant;
-use solgame_app::history::{AttemptId, History, RecordedScore, Summary, Win};
+use solgame_app::history::{AttemptId, History, Outcome, RecordedScore, Summary, Win};
 use solgame_app::klondike_game::KlondikeGame as Game;
 use solgame_app::pyramid_board::{self, PyramidTable, Spot as PyramidSpot};
 use solgame_app::resume::{Profile as CheckpointProfile, Resumed, Store};
@@ -674,6 +674,7 @@ const HISTORY_CLOSE: Rect = Rect::new(707., 528., 102., 35.);
 const HISTORY_PANEL: Rect = Rect::new(38., 94., 924., 492.);
 
 const HISTORY_VIEW: Rect = Rect::new(632., 124., 177., 36.);
+const HISTORY_FILTER: Rect = Rect::new(432., 124., 190., 36.);
 
 const SAVE_RECT: Rect = chrome::Tool::Save.rect();
 const RESUME_RECT: Rect = chrome::Tool::Resume.rect();
@@ -2329,14 +2330,14 @@ fn history_body(
     let title = if summary.is_some() {
         "Statistics"
     } else {
-        "Recent wins"
+        "Past deals"
     };
     words(title, 183., 148., 36., rgb(palette().accent));
     words("Local history only", 184., 178., 18., rgb(palette().muted));
     shortcut_button(
         HISTORY_VIEW,
         if summary.is_some() {
-            "Recent wins (Tab)"
+            "Past deals (Tab)"
         } else {
             "Summary (Tab)"
         },
@@ -2348,10 +2349,11 @@ fn history_body(
         shortcut_button(HISTORY_CLOSE, "Close", 20., mouse);
         return;
     } else {
+        shortcut_button(HISTORY_FILTER, &statistics.filter_label(), 18., mouse);
         match recent {
             Ok(wins) if wins.is_empty() => {
                 words(
-                    "No finished wins recorded yet.",
+                    "No recorded deals here yet.",
                     184.,
                     240.,
                     24.,
@@ -2361,10 +2363,10 @@ fn history_body(
             Ok(wins) => {
                 words("Game", 184., 220., 20., rgb(palette().accent));
                 words("Deal", 370., 220., 20., rgb(palette().accent));
-                words("Time", 663., 220., 20., rgb(palette().accent));
-                words("Moves", 748., 220., 20., rgb(palette().accent));
-                words("Date (UTC)", 539., 220., 18., rgb(palette().accent));
-                words("Score mode / pts", 812., 220., 16., rgb(palette().accent));
+                words("Time", 663., 220., 18., rgb(palette().accent));
+                words("Moves", 748., 220., 17., rgb(palette().accent));
+                words("Started (UTC)", 539., 220., 16., rgb(palette().accent));
+                words("Result / score", 812., 220., 16., rgb(palette().accent));
                 let start = replay.start();
                 for (index, win) in wins
                     .iter()
@@ -2407,7 +2409,13 @@ fn history_body(
                         rgb(palette().ink),
                     );
                     words(&win.moves.to_string(), 748., y, 18., rgb(palette().ink));
-                    let score = win.score.map_or("—".into(), RecordedScore::label);
+                    let outcome = statistics.outcomes.get(index).copied();
+                    let score = match outcome {
+                        Some(Outcome::Lost | Outcome::Abandoned) => {
+                            outcome.map(|o| o.label().to_owned()).unwrap_or_default()
+                        }
+                        _ => win.score.map_or("Won".into(), RecordedScore::label),
+                    };
                     let size =
                         (16. * (128. / art::text_width(&score, 16.).max(1.)).min(1.)).floor();
                     words(&score, 812., y, size, rgb(palette().ink));
@@ -2450,7 +2458,7 @@ fn history_body(
                     "Replace the current deal? Esc cancels."
                 } else {
                     page_hint = format!(
-                        "↑ ↓ or scroll · Win {} of {}",
+                        "↑ ↓ or scroll · Deal {} of {}",
                         replay.index() + 1,
                         wins.len()
                     );
@@ -5963,6 +5971,18 @@ async fn main() {
                     }
                 }
             } else if history_summary.is_none() && !escape {
+                if shortcut(
+                    is_key_pressed(KeyCode::F),
+                    left_pressed,
+                    history_mouse,
+                    HISTORY_FILTER,
+                ) {
+                    stats.cycle_filter();
+                    history_selection = history_replay::Selection::default();
+                    if let Ok(store) = &history {
+                        recent = Some(stats.load(store));
+                    }
+                }
                 if let Some(Ok(wins)) = &recent {
                     let up = is_key_pressed(KeyCode::Up) || mouse_wheel().1 > 0.;
                     let down_key = is_key_pressed(KeyCode::Down) || mouse_wheel().1 < 0.;
@@ -7627,6 +7647,7 @@ mod shortcut_tests {
         let mut history = vec![
             HISTORY_CLOSE,
             HISTORY_VIEW,
+            HISTORY_FILTER,
             history_replay::BUTTON,
             statistics::RESET,
             statistics::ALL,

@@ -35,10 +35,20 @@ pub fn copper_gate() -> Arc<GameSpec> {
 
 pub const EMPEROR: &str = "emperor";
 
+pub const RANK_AND_FILE: &str = "rank-and-file";
+
 pub fn emperor() -> Arc<GameSpec> {
+    emperor_family(EMPEROR, "Emperor", MaxRun::One)
+}
+
+pub fn rank_and_file() -> Arc<GameSpec> {
+    emperor_family(RANK_AND_FILE, "Rank and File", MaxRun::Unlimited)
+}
+
+fn emperor_family(id: &str, title: &str, runs: MaxRun) -> Arc<GameSpec> {
     build_table(
-        EMPEROR,
-        "Emperor",
+        id,
+        title,
         TableRules {
             cells: 0,
             build: Link {
@@ -46,7 +56,7 @@ pub fn emperor() -> Arc<GameSpec> {
                 colour: ColourRule::Alternating,
                 suit: SuitRule::Any,
             },
-            runs: MaxRun::One,
+            runs,
             empty: EmptyAccepts::Any,
             heights: [4; 10],
             visible: 1,

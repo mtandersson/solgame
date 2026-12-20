@@ -94,6 +94,7 @@ pub struct StockAmounts {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StockAmount {
+    Cards(usize),
     Draws(usize),
     DrawsThisPass(usize),
     Rows(usize),
@@ -104,7 +105,8 @@ pub enum StockAmount {
 impl StockAmount {
     pub const fn count(self) -> usize {
         match self {
-            Self::Draws(n)
+            Self::Cards(n)
+            | Self::Draws(n)
             | Self::DrawsThisPass(n)
             | Self::Rows(n)
             | Self::Redeals(n)
@@ -115,6 +117,7 @@ impl StockAmount {
     pub fn caption(self) -> String {
         let n = self.count();
         let (singular, end) = match self {
+            Self::Cards(_) => ("card", " left"),
             Self::Draws(_) => ("draw", " left"),
             Self::DrawsThisPass(_) => ("draw", " this pass"),
             Self::Rows(_) => ("row", " left"),
@@ -173,10 +176,10 @@ impl StockAmounts {
                 }
                 let remaining = cards.div_ceil(draw);
                 return Self {
-                    current: Some(if limit == 0 {
-                        StockAmount::Draws(remaining)
-                    } else {
-                        StockAmount::DrawsThisPass(remaining)
+                    current: Some(match (limit, draw) {
+                        (0, 1) => StockAmount::Cards(cards),
+                        (0, _) => StockAmount::Draws(remaining),
+                        _ => StockAmount::DrawsThisPass(remaining),
                     }),
                     recycles: (limit > 0)
                         .then(|| StockAmount::Recycles(usize::from(limit.saturating_sub(used)))),
@@ -280,13 +283,26 @@ mod tests {
         for (id, draws) in [(VEGAS_DRAW1, 24), (GOLF_NON_WRAPPING, 16), (PYRAMID, 24)] {
             let mut once = started(id);
             let one_pass = |n| StockAmounts {
-                current: Some(StockAmount::Draws(n)),
+                current: Some(StockAmount::Cards(n)),
                 recycles: None,
             };
             assert_eq!(StockAmounts::for_game(&once), one_pass(draws));
             once.apply(Action::Draw).unwrap();
             assert_eq!(StockAmounts::for_game(&once), one_pass(draws - 1));
         }
+    }
+
+    #[test]
+    fn single_pass_multiple_cards_per_action_still_counts_draws() {
+        let mut game = started(solgame_core::engine::forty_thieves::CROWN_RELAY);
+        let n = game.zone(stock(&game)).len().div_ceil(3);
+        let expected = |n| StockAmounts {
+            current: Some(StockAmount::Draws(n)),
+            recycles: None,
+        };
+        assert_eq!(StockAmounts::for_game(&game), expected(n));
+        game.apply(Action::Draw).unwrap();
+        assert_eq!(StockAmounts::for_game(&game), expected(n - 1));
     }
 
     #[test]

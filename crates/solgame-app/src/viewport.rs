@@ -5,6 +5,15 @@ thread_local! {
     static VISIBLE: Cell<Rect> = const { Cell::new(Rect { x: 0., y: 0., w: 1000., h: 685. }) };
 }
 
+thread_local! {
+    static PROJECTED: Cell<Rect> = const { Cell::new(Rect { x: 0., y: 0., w: 1000., h: 685. }) };
+}
+
+/// Currently visible world coordinates after magnification and panning.
+pub fn projected() -> Rect {
+    PROJECTED.with(Cell::get)
+}
+
 /// Unzoomed client bounds in shared logical coordinates. Render and input
 /// first lay out this same canvas; optional magnification then pans that canvas.
 pub fn visible() -> Rect {
@@ -78,10 +87,12 @@ impl Viewport {
         let full = full / zoom;
         let pan = PAN.get().clamp(Vec2::ZERO, Vec2::splat(zoom - 1.));
         PAN.set(pan);
+        let origin = visible.point() + pan * full;
+        PROJECTED.with(|v| v.set(Rect::new(origin.x, origin.y, full.x, full.y)));
         Self {
             scale: scale * zoom,
             full,
-            offset: -visible.point() - pan * full,
+            offset: -origin,
         }
     }
 
@@ -153,6 +164,27 @@ mod tests {
     fn projected(camera: Camera2D, screen: Vec2, board_point: Vec2) -> Vec2 {
         let clip = camera.matrix().transform_point3(board_point.extend(0.));
         vec2((clip.x + 1.) * screen.x / 2., (1. - clip.y) * screen.y / 2.)
+    }
+
+    #[test]
+    fn projected_bounds_follow_a_panned_200_percent_board() {
+        let board = vec2(1000., 685.);
+        let view = crate::view_options::View {
+            zoom: 200,
+            ..crate::view_options::View::default()
+        };
+        PAN.set(vec2(0.1, 0.));
+        let viewport = Viewport::with_view(board, board, view);
+        let clipped = super::projected();
+        assert!((clipped.x - 50.).abs() < 0.01);
+        assert!(visible().x < clipped.x);
+        assert_eq!(viewport.pointer(Vec2::ZERO), clipped.point());
+        assert_eq!(
+            viewport.pointer(board),
+            vec2(clipped.right(), clipped.bottom())
+        );
+        PAN.set(Vec2::ZERO);
+        let _viewport = Viewport::new(board, board);
     }
 
     fn assert_close(actual: Vec2, expected: Vec2) {

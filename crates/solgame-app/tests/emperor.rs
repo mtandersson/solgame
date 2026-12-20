@@ -2,6 +2,7 @@ use solgame_app::{
     generic_board::GenericBoard,
     generic_table::{GenericTable, Spot},
     history::History,
+    stock_display::StockAmounts,
 };
 use solgame_core::{
     engine::{
@@ -117,5 +118,34 @@ fn emperor_accepts_non_kings_in_gaps_and_never_redeals() -> std::io::Result<()> 
     let done = table.game.clone();
     table.activate(top(&table, &board, stock));
     assert_eq!(table.game, done);
+    Ok(())
+}
+
+#[test]
+fn emperor_labels_remaining_cards_after_a_real_stock_action() -> std::io::Result<()> {
+    let mut table = GenericTable::new(EMPEROR, 25)?;
+    let stock = table.game.spec().first_of(ZoneRole::Stock).unwrap();
+    let board = GenericBoard::for_game(&table.game);
+    let spot = top(&table, &board, stock);
+    let caption = |table: &GenericTable| {
+        StockAmounts::for_game(&table.game)
+            .captions()
+            .next()
+            .unwrap()
+    };
+    assert_eq!(caption(&table), "64 cards left");
+    table.activate(spot);
+    assert_eq!(caption(&table), "63 cards left");
+    table.undo();
+    assert_eq!(caption(&table), "64 cards left");
+    table.redo();
+    assert_eq!(caption(&table), "63 cards left");
+    for _ in 0..62 {
+        table.activate(spot);
+    }
+    assert_eq!(caption(&table), "1 card left");
+    table.activate(spot);
+    assert_eq!(StockAmounts::for_game(&table.game).captions().next(), None);
+    assert_eq!(table.game.check(Action::Draw), Err(IllegalMove::NoRedeals));
     Ok(())
 }

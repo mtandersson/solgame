@@ -34,6 +34,7 @@ use super::{
     },
     links::{links, LINKS},
     pyramid::{pyramid, PYRAMID},
+    scorpion::{scorpion, SCORPION},
     simple_simon::{simple_simon, SIMPLE_SIMON},
     spider::{
         spider, spider_with_profile, SpiderProfile, SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT,
@@ -129,7 +130,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 72] = [
+const DEFINITIONS: [Definition; 73] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -1913,6 +1914,30 @@ const DEFINITIONS: [Definition; 72] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: SCORPION,
+        factory: scorpion,
+        metadata: Metadata {
+            name: "Scorpion",
+            family: Family::Spider,
+            rules: RuleText {
+                summary: "Carry any exposed tail, even when the cards in it are out of order.",
+                layout: "Seven columns hold seven cards each. Only the first four columns hide their bottom three cards.",
+                stock: "The three stock cards are dealt together onto the three leftmost columns. There is only one stock deal.",
+                tip: "Uncover a hidden card when you can; a misplaced card can pin a whole column.",
+                objective: "Clear all four suits by building a descending King-to-Ace run in each suit.",
+                moves: &[
+                    "Move any exposed card with every card covering it. The two joining cards must be consecutive and of the same suit.",
+                    "Only a King, alone or heading an exposed tail, can start an empty column.",
+                    "Newly uncovered cards turn face up, and a completed suited run is set aside automatically.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["unordered groups", "same suit", "single stock row", "auto collection"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2068,6 +2093,7 @@ mod tests {
                 "links",
                 "rank-and-file",
                 "corner-suite",
+                "scorpion",
             ]
         );
         for entry in entries() {
@@ -2169,6 +2195,7 @@ mod tests {
             links(),
             rank_and_file(),
             corner_suite(),
+            scorpion(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

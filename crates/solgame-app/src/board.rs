@@ -169,6 +169,17 @@ impl BoardLayout {
         ..Self::KLONDIKE
     };
 
+    pub const SCORPION: Self = Self {
+        top_zones: &[
+            Zone::Stock,
+            Zone::FoundationPile(0),
+            Zone::FoundationPile(1),
+            Zone::FoundationPile(2),
+            Zone::FoundationPile(3),
+        ],
+        ..Self::KLONDIKE
+    };
+
     pub const STOCK_WITH_CELLS: Self = Self {
         top_zones: &[
             Zone::Stock,

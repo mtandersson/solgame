@@ -105,14 +105,21 @@ fn high_contrast_text_meets_aaa() {
     let lum = |c: u32| {
         let l = |s: u32| {
             let v = f64::from((c >> s) & 255) / 255.;
-            if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
         };
         0.2126 * l(16) + 0.7152 * l(8) + 0.0722 * l(0)
     };
     for bg in [p.surface, p.bar, p.selected] {
         for fg in [p.ink, p.muted, p.accent] {
             let (a, b) = (lum(fg), lum(bg));
-            assert!((a.max(b) + 0.05) / (a.min(b) + 0.05) >= 7., "{fg:x} on {bg:x}");
+            assert!(
+                (a.max(b) + 0.05) / (a.min(b) + 0.05) >= 7.,
+                "{fg:x} on {bg:x}"
+            );
         }
     }
 }

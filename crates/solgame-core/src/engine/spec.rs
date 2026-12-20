@@ -192,6 +192,8 @@ pub enum EmptyAccepts {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MaxRun {
     One,
+    /// Ordinary moves are singles; an explicit compound move may certify a run using empty tableau buffers.
+    OneWithEmptyBuffers,
     Unlimited,
     /// Unlimited ordinary runs, with an explicit shortcut using empty tableau buffers.
     UnlimitedWithEmptyBuffers,

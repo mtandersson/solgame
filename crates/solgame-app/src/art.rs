@@ -464,7 +464,7 @@ const PIPS: [&[(u8, f32)]; 10] = [
         (2, 1.),
     ],
 ];
-fn face_ink(suit: Suit, theme: FaceTheme) -> Color {
+pub(crate) fn face_ink(suit: Suit, theme: FaceTheme) -> Color {
     suit_ink(suit, theme, crate::appearance::four_colour_suits())
 }
 fn suit_ink(suit: Suit, theme: FaceTheme, four: bool) -> Color {
@@ -487,7 +487,7 @@ fn suit_ink(suit: Suit, theme: FaceTheme, four: bool) -> Color {
     })
 }
 
-fn rank_label(rank: u8) -> &'static str {
+pub(crate) fn rank_label(rank: u8) -> &'static str {
     match rank {
         1 => "A",
         2 => "2",

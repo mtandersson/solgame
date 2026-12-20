@@ -6,8 +6,8 @@ use super::model::{
     Action, CardInstanceId, CardState, Event, Events, Game, IllegalMove, Outcome, View, ZoneView,
 };
 use super::spec::{
-    ClockRule, DealId, DealStep, EmptyAccepts, GameSpec, MaxRun, MoveRule, Redeals, SingleRemoval,
-    SpecError, WinRule, ZoneId, ZoneRole,
+    ClockRule, DealId, DealRowWidth, DealStep, EmptyAccepts, GameSpec, MaxRun, MoveRule, Redeals,
+    SingleRemoval, SpecError, WinRule, ZoneId, ZoneRole,
 };
 use crate::{Card, DealRng, Rank, Suit};
 
@@ -184,27 +184,38 @@ impl RuleGame {
                 })
     }
 
-    fn check_deal_row(&self) -> Result<(), IllegalMove> {
+    fn deal_row_plan(&self) -> Result<(ZoneId, Vec<ZoneId>), IllegalMove> {
         let rule = self.spec.deal_row.ok_or(IllegalMove::NoStock)?;
         let stock = self
             .spec
             .first_of(ZoneRole::Stock)
             .ok_or(IllegalMove::NoStock)?;
-        if self.zone(stock).is_empty() {
+        let remaining = self.zone(stock).len();
+        if remaining == 0 {
             return Err(IllegalMove::Empty);
         }
-        let targets = self.spec.zones_of(rule.to);
-        if rule
+        let mut targets = self.spec.zones_of(rule.to);
+        if let DealRowWidth::DivertFinalPartial { to } = rule.width {
+            if remaining < targets.len() {
+                let alternate = self.spec.zones_of(to);
+                if remaining != alternate.len() {
+                    return Err(IllegalMove::CountOutOfRange);
+                }
+                if alternate.iter().any(|&zone| !self.zone(zone).is_empty()) {
+                    return Err(IllegalMove::DoesNotFit);
+                }
+                return Ok((stock, alternate));
+            }
+        }
+        let count = rule
             .width
-            .count(self.zone(stock).len(), targets.len())
-            .is_none()
-        {
-            return Err(IllegalMove::Empty);
-        }
+            .count(remaining, targets.len())
+            .ok_or(IllegalMove::Empty)?;
         if rule.require_no_empty && targets.iter().any(|&t| self.zone(t).is_empty()) {
             return Err(IllegalMove::BlockedByEmptyZone);
         }
-        Ok(())
+        targets.truncate(count);
+        Ok((stock, targets))
     }
 
     /// Collect finished runs and expose the cards beneath them, to a fixpoint.
@@ -609,7 +620,7 @@ impl Game for RuleGame {
                 }
             }
         }
-        if self.check_deal_row().is_ok() {
+        if self.deal_row_plan().is_ok() {
             out.push(Action::DealRow);
         }
         let n = self.spec.zones.len() as u16;
@@ -651,7 +662,7 @@ impl Game for RuleGame {
             Action::Remove(z) => self.check_remove(&[z]),
             Action::Pair(a, b) => self.check_remove(&[a, b]),
             Action::Draw => self.check_draw(),
-            Action::DealRow => self.check_deal_row(),
+            Action::DealRow => self.deal_row_plan().map(|_| ()),
             Action::Move { from, count, to } => self.check_move(from, count, to),
         }
     }
@@ -720,14 +731,8 @@ impl Game for RuleGame {
                 self.flip_uncovered(&mut events);
             }
             Action::DealRow => {
-                let rule = self.spec.deal_row.expect("checked");
-                let stock = self.spec.first_of(ZoneRole::Stock).expect("checked");
-                let targets = self.spec.zones_of(rule.to);
-                let count = rule
-                    .width
-                    .count(self.zone(stock).len(), targets.len())
-                    .expect("checked");
-                for to in targets.into_iter().take(count) {
+                let (stock, targets) = self.deal_row_plan().expect("checked");
+                for to in targets {
                     let mut c = self.state.zones[stock.index()].pop().expect("checked");
                     c.face_up = true;
                     self.state.zones[to.index()].push(c);

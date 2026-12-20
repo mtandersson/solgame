@@ -484,7 +484,9 @@ impl GenericTable {
         self.stop_finish();
         self.selected = None;
         self.message = if self.apply(action) {
-            if self.game.spec().pair.is_some() && self.role(self.focus.zone) == ZoneRole::Waste {
+            if self.game.spec().pair.is_some()
+                && (action == Action::DealRow || self.role(self.focus.zone) == ZoneRole::Waste)
+            {
                 self.focus = self.at(self.ordinal(self.focus));
             }
             if action == Action::DealRow {

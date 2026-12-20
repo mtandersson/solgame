@@ -15,6 +15,7 @@ pub mod clock;
 pub mod corner_suite;
 pub mod double_klondike;
 pub mod fan;
+pub mod five_piles;
 pub mod flower_garden;
 pub mod forty_thieves;
 pub mod fourteen_out;

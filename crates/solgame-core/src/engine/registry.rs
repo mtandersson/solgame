@@ -14,6 +14,7 @@ use super::{
     corner_suite::{corner_suite, CORNER_SUITE},
     double_klondike::{double_klondike, DOUBLE_KLONDIKE},
     fan::{fan, shamrocks, FAN, SHAMROCKS},
+    five_piles::{five_piles, FIVE_PILES},
     flower_garden::{flower_garden, wildflower, FLOWER_GARDEN, WILDFLOWER},
     forty_thieves::{
         amber_lock, archipelago, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
@@ -137,7 +138,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 84] = [
+const DEFINITIONS: [Definition; 85] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2209,6 +2210,30 @@ const DEFINITIONS: [Definition; 84] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: FIVE_PILES,
+        factory: five_piles,
+        metadata: Metadata {
+            name: "Five Piles",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Discard matching pairs from five columns, with two grace cards at the end.",
+                layout: "Each column starts with one open card. Two spaces are set aside for the last cards.",
+                stock: "Deal a five-card row whenever you like, including onto vacant columns. The final two cards go to the separate grace spaces; there is no redeal.",
+                tip: "When two pairings are possible, prefer the one that uncovers a card in a deeper column.",
+                objective: "Discard all 52 cards.",
+                moves: &[
+                    "Match two exposed cards totaling 13, with Ace counting as 1, Jack as 11 and Queen as 12.",
+                    "Discard an exposed King by itself.",
+                    "A grace card is playable once revealed, like the top of a column. Cards never move back to a column or grace space.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["baroness", "sum 13", "grace cards", "stock rows"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2376,6 +2401,7 @@ mod tests {
                 "fan",
                 "shamrocks",
                 "wildflower",
+                "five-piles",
             ]
         );
         for entry in entries() {
@@ -2489,6 +2515,7 @@ mod tests {
             fan(),
             shamrocks(),
             wildflower(),
+            five_piles(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

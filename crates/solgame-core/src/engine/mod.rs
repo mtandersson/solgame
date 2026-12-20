@@ -34,7 +34,6 @@ pub mod registry;
 pub mod robert;
 mod rules;
 pub mod save;
-mod scoring;
 pub mod scorpion;
 pub mod simple_simon;
 pub mod sir_tommy;
@@ -47,5 +46,4 @@ pub mod trusty_twelve;
 
 pub use model::*;
 pub use rules::RuleGame;
-pub use scoring::*;
 pub use spec::*;

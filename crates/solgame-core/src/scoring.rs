@@ -15,8 +15,11 @@
 //! cumulative bankrolls, storage, and display are the caller's responsibility.
 
 use crate::engine::{
+    golf::GOLF_NON_WRAPPING,
     klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3, VEGAS_DRAW1, VEGAS_DRAW3},
-    Event, GameSpec, ZoneId, ZoneRole,
+    pyramid::PYRAMID,
+    spider::{SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
+    Event, GameSpec, View, ZoneId, ZoneRole,
 };
 use std::time::Duration;
 
@@ -153,6 +156,58 @@ impl Score {
     }
 }
 
+/// Scores that belong to the game itself rather than to a chosen mode. They
+/// are read from the table and the move count, so undo and redo need no
+/// bookkeeping.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Natural {
+    /// 500, minus one per move, plus 100 per completed run.
+    Spider,
+    /// Cards left in the tableau; lower is better.
+    Golf,
+    /// Five points per card cleared from the pyramid (waste cards don't count).
+    Pyramid,
+}
+
+impl Natural {
+    pub fn from_spec(spec: &GameSpec) -> Option<Self> {
+        match spec.id.as_str() {
+            SPIDER_1SUIT | SPIDER_2SUIT | SPIDER_4SUIT | SPIDERETTE => Some(Self::Spider),
+            GOLF_NON_WRAPPING => Some(Self::Golf),
+            PYRAMID => Some(Self::Pyramid),
+            _ => None,
+        }
+    }
+
+    /// Whether a lower score is the better one (for best-score records).
+    pub const fn lower_is_better(self) -> bool {
+        matches!(self, Self::Golf)
+    }
+
+    /// The score for the table in `view` after `moves` applied actions.
+    pub fn points(self, view: &View<'_>, moves: usize) -> i64 {
+        let cards = |role: ZoneRole| -> i64 {
+            view.zones
+                .iter()
+                .filter(|zone| zone.role == role)
+                .map(|zone| zone.cards.len() as i64)
+                .sum()
+        };
+        match self {
+            Self::Spider => 500 - moves as i64 + 100 * (cards(ZoneRole::Foundation) / 13),
+            Self::Golf => cards(ZoneRole::Tableau),
+            Self::Pyramid => {
+                let cells = view
+                    .zones
+                    .iter()
+                    .filter(|zone| zone.role == ZoneRole::Pyramid)
+                    .count() as i64;
+                5 * (cells - cards(ZoneRole::Pyramid))
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -204,5 +259,50 @@ mod tests {
         assert_eq!(points, [(10, -47), (0, -52), (10, -47)]);
         assert!(Score::start(&spec, Mode::None).is_none());
         assert!(Score::start(&golf(), Mode::Standard).is_none());
+    }
+
+    #[test]
+    fn natural_scores_read_the_table() {
+        use crate::engine::{registry, Action, Game as _, RuleGame};
+
+        let lookup = |id| registry::lookup_str(id).unwrap();
+        assert_eq!(Natural::from_spec(&klondike(1)), None);
+
+        let spider = lookup(SPIDER_1SUIT);
+        let game = spider.start(5).unwrap();
+        let natural = Natural::from_spec(spider.spec()).unwrap();
+        assert_eq!(natural, Natural::Spider);
+        assert_eq!(natural.points(&game.view(), 0), 500);
+        assert_eq!(natural.points(&game.view(), 2), 498);
+
+        let golf_entry = lookup(GOLF_NON_WRAPPING);
+        let game = golf_entry.start(5).unwrap();
+        let natural = Natural::from_spec(golf_entry.spec()).unwrap();
+        assert_eq!(natural.points(&game.view(), 0), 35);
+        assert!(natural.lower_is_better());
+        assert_eq!(Natural::from_spec(&golf()), Some(Natural::Golf));
+
+        let pyramid = lookup(PYRAMID);
+        let mut game: RuleGame = pyramid.start(5).unwrap();
+        let natural = Natural::from_spec(pyramid.spec()).unwrap();
+        assert_eq!(natural.points(&game.view(), 0), 0);
+        let left = |g: &RuleGame| -> i64 {
+            g.view()
+                .zones
+                .iter()
+                .filter(|z| z.role == ZoneRole::Pyramid)
+                .map(|z| z.cards.len() as i64)
+                .sum()
+        };
+        for _ in 0..60 {
+            let Some(action): Option<Action> = game.legal_actions().into_iter().next() else {
+                break;
+            };
+            game.apply(action).unwrap();
+            assert_eq!(
+                natural.points(&game.view(), game.move_count()),
+                5 * (28 - left(&game))
+            );
+        }
     }
 }

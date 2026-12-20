@@ -41,6 +41,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
         five_piles::FIVE_PILES,
         flower_garden::{FLOWER_GARDEN, WILDFLOWER},
         monte_carlo::MONTE_CARLO,
+        nestor::NESTOR,
         tripeaks::TRIPEAKS_NON_WRAPPING,
     };
     let spec = game.spec();
@@ -88,6 +89,17 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
                     ZoneRole::Reserve => (107. + x * 100., 104. + f32::from(row) * 114.),
                     ZoneRole::Foundation => (606. + x * 97., 347.),
                     _ => (24. + x * 97., 347.),
+                }
+            }),
+            (0., 22.),
+        ),
+        NESTOR => (
+            place(&|_, role, (column, _)| {
+                let x = f32::from(column);
+                match role {
+                    ZoneRole::Reserve => (291. + x * 110., 91.),
+                    ZoneRole::Discard => (840., 91.),
+                    _ => (75. + x * 109., 234.),
                 }
             }),
             (0., 22.),

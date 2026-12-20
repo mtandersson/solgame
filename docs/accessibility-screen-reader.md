@@ -31,6 +31,15 @@ Do option 3 first, then option 1 once Miniquad access is confirmed.
   node fed by the announcer. Only then model piles and cards as nodes.
 - Keep everything optional and off the hot path; no change to game rules.
 
+## Status
+
+Step 1 is in: `announcer.rs` builds the sentences (card names, "column 3", "hearts
+foundation", "Moved Ace of hearts to hearts foundation", face-down cards named by place
+only) from the engine's `RuleGame` and `Event`s. `GenericTable::announcement()` returns
+the last move while it is fresh followed by where focus is, rebuilt only when focus,
+selection or the board changes, and the status bar shows it after the usual message.
+The native Klondike, FreeCell, Spider, Golf and Pyramid tables do not use it yet.
+
 ## Follow-up tickets
 1. Announcer + status-bar text for focus and moves.
 2. AccessKit spike (Linux/AT-SPI first, since Linux is the primary platform).

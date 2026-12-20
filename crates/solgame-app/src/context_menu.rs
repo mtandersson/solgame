@@ -97,17 +97,24 @@ impl ContextMenu {
                 self.focus = i;
             }
         }
+        // Any press outside the menu dismisses it, whichever button made it.
+        let outside_press = (pressed
+            || is_mouse_button_pressed(MouseButton::Right)
+            || is_mouse_button_pressed(MouseButton::Middle))
+            && !self.rect().contains(mouse);
+        if outside_press {
+            return Outcome::Close;
+        }
         let chosen = if is_key_pressed(Enter) || is_key_pressed(Space) {
             Some(self.focus)
         } else if pressed {
-            if !self.rect().contains(mouse) {
-                return Outcome::Close;
-            }
             (0..ITEMS.len()).find(|&i| self.row(i).contains(mouse))
         } else {
             None
         };
         match chosen {
+            // A command the menu bar would not offer right now stays put.
+            Some(i) if !chrome::available(ITEMS[i]) => Outcome::Open,
             Some(i) => {
                 chrome::invoke(ITEMS[i]);
                 Outcome::Close
@@ -131,7 +138,12 @@ impl ContextMenu {
                 plate(row, 4., rgb(p.selected));
             }
             let (label, key) = chrome::menu_text(*tool);
-            words(label, row.x + 8., row.y + 19., 15., rgb(p.ink));
+            let ink = if chrome::available(*tool) {
+                p.ink
+            } else {
+                p.muted
+            };
+            words(label, row.x + 8., row.y + 19., 15., rgb(ink));
             let w = crate::art::text_width(&key, 12.);
             words(&key, row.x + row.w - w - 8., row.y + 19., 12., rgb(p.muted));
         }
@@ -157,7 +169,7 @@ mod tests {
     }
 
     #[test]
-    fn every_listed_command_has_menu_text_and_none_steals_plain_keys() {
+    fn every_listed_command_has_menu_text() {
         for tool in ITEMS {
             let (label, key) = chrome::menu_text(tool);
             assert!(!label.is_empty() && !key.is_empty());

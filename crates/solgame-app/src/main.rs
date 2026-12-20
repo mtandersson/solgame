@@ -102,10 +102,7 @@ fn waste_rect(game: &Game, index: usize) -> Rect {
 }
 
 fn waste_count(game: &Game) -> usize {
-    game.waste().len().min(match game.draw_profile() {
-        DrawProfile::One => 1,
-        DrawProfile::Three => 3,
-    })
+    game.waste_fan()
 }
 
 fn waste_top(game: &Game) -> Rect {

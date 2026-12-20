@@ -3874,6 +3874,63 @@ fn maria_buffered_stack_uses_native_input_and_replays() -> std::io::Result<()> {
 
 #[cfg(test)]
 #[test]
+fn castles_in_spain_uses_shared_drag_and_keyboard_with_source_reveal() -> std::io::Result<()> {
+    use solgame_core::engine::{streets_and_alleys::CASTLES_IN_SPAIN, ZoneId};
+
+    let (from, spare, to) = (ZoneId(5), ZoneId(10), ZoneId(12));
+    let single = |from, to| EngineAction::Move { from, to, count: 1 };
+    for keyboard in [false, true] {
+        let mut active = GenericTable::new(CASTLES_IN_SPAIN, 50)?;
+        for dest in [ZoneId(15), ZoneId(5), ZoneId(9), to] {
+            active.execute(single(spare, dest)).unwrap();
+        }
+        let before = active.game.clone();
+        let at = before.zone(from).len() - 2;
+        assert!(!before.zone(from)[at - 1].face_up);
+        let mut proof = before.clone();
+        for action in [single(from, spare), single(from, to), single(spare, to)] {
+            proof.apply(action).unwrap();
+        }
+        let board = GenericBoard::new(&active.game, generic_layout(&active));
+        let start = board.card_rects(&active.game, from)[at].point() + vec2(5., 5.);
+        let end = board.card_rects(&active.game, to).last().unwrap().center();
+        let source = generic_hit(&active, start).unwrap();
+        let target = generic_hit(&active, end).unwrap();
+        assert_eq!((source.zone, source.index, target.zone), (from, at, to));
+        if keyboard {
+            for spot in [source, target] {
+                active.focus = spot;
+                assert_eq!(
+                    shared_keys(&mut active, |key| key == KeyCode::Enter, false),
+                    PlayKeyEffect::ShowFocus
+                );
+            }
+        } else {
+            let lifted = generic_held(&active, source, start).unwrap();
+            assert_eq!(lifted.rects().len(), 2);
+            match release(Some((source, start)), end, Some(&lifted), |p| {
+                generic_hit(&active, p)
+            }) {
+                Some(Gesture::Transfer(source, target)) => active.transfer(source, target),
+                _ => panic!("a supported Castle run should reach the shared drag release"),
+            }
+        }
+        assert_eq!(active.game.view(), proof.view());
+        assert!(active.game.zone(from)[at - 1].face_up);
+        assert_eq!(
+            active.save()?.actions.last(),
+            Some(&EngineAction::CompoundMove { from, to, count: 2 })
+        );
+        active.undo();
+        assert_eq!(active.game.view(), before.view());
+        active.redo();
+        assert_eq!(active.game.view(), proof.view());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
 fn whitehead_uses_native_drag_and_enter_for_one_verified_buffered_move() -> std::io::Result<()> {
     use solgame_core::engine::save::SaveGame;
     use solgame_core::{Destination, Move, Rank, Source};

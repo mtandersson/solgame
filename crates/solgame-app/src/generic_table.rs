@@ -255,7 +255,8 @@ impl GenericTable {
         }
     }
 
-    /// One press plays a column's top card on the pile the rules allow.
+    /// One press plays a column's top card on the pile the rules allow. Meant for
+    /// games with a single target pile and one-card moves (Golf).
     fn play_on_click(&mut self, spot: Spot) {
         self.selected = None;
         let zone = spot.zone;
@@ -264,11 +265,10 @@ impl GenericTable {
             self.message = "Only the top card of a column can be played.";
             return;
         }
-        let action = self
-            .game
-            .legal_actions()
-            .into_iter()
-            .find(|action| matches!(action, Action::Move { from, .. } if *from == zone));
+        let action =
+            self.game.legal_actions().into_iter().find(
+                |action| matches!(action, Action::Move { from, count: 1, .. } if *from == zone),
+            );
         if action.is_some_and(|action| self.apply(action)) {
             self.message = "Card moved.";
         } else {
@@ -963,13 +963,22 @@ mod tests {
             zone: columns[c],
             index: t.game.zone(columns[c]).len() - 1,
         };
-        // Column 5 holds the card the seed-0 replay plays first.
-        let before = t.game.zone(columns[5]).len();
-        let spot = top(&t, 5);
+        let playable = |t: &GenericTable| {
+            t.game
+                .legal_actions()
+                .into_iter()
+                .find_map(|action| match action {
+                    Action::Move { from, .. } => columns.iter().position(|&c| c == from),
+                    _ => None,
+                })
+        };
+        let column = playable(&t).expect("some column card can play on the first waste card");
+        let before = t.game.zone(columns[column]).len();
+        let spot = top(&t, column);
         assert_eq!(t.lift(spot), None, "no dragging in Golf");
         t.activate(spot);
         assert_eq!(t.game.move_count(), 1);
-        assert_eq!(t.game.zone(columns[5]).len(), before - 1);
+        assert_eq!(t.game.zone(columns[column]).len(), before - 1);
         assert!(t.selected.is_none());
         // A buried card does not play.
         let buried = Spot {

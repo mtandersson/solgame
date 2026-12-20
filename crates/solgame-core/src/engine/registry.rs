@@ -26,8 +26,8 @@ use super::{
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
     klondike::{
-        easthaven, klondike, russian, thoughtful, whitehead, yukon, EASTHAVEN, KLONDIKE_DRAW1,
-        KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
+        alaska, easthaven, klondike, russian, thoughtful, whitehead, yukon, ALASKA, EASTHAVEN,
+        KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
     },
     pyramid::{pyramid, PYRAMID},
     simple_simon::{simple_simon, SIMPLE_SIMON},
@@ -124,7 +124,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 65] = [
+const DEFINITIONS: [Definition; 66] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -1737,6 +1737,31 @@ const DEFINITIONS: [Definition; 65] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: ALASKA,
+        factory: alaska,
+        metadata: Metadata {
+            name: "Alaska",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build one rank higher or lower in the same suit.",
+                layout: "The first column holds one open card. The next six hold one through six hidden cards, with five open cards on each.",
+                stock: "All 52 cards start in the tableau; there is no stock or waste.",
+                tip: "Look in both directions for a move that uncovers a hidden card.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Pick an exposed card and carry every card above it, regardless of their order or suits.",
+                    "The first card in the packet must be one rank higher or lower in the same suit. Ace and King do not connect.",
+                    "Only a King or a packet led by a King can fill an empty column. Reveal any hidden card left uncovered.",
+                    "Send single top cards to ascending suit foundations. Cards do not return from foundations.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["foundations", "unordered groups", "same suit", "both directions", "no stock"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -1885,6 +1910,7 @@ mod tests {
                 "streets-and-alleys",
                 "simple-simon",
                 "australian-patience",
+                "alaska",
             ]
         );
         for entry in entries() {
@@ -1979,6 +2005,7 @@ mod tests {
             streets_and_alleys(),
             simple_simon(),
             australian_patience(),
+            alaska(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

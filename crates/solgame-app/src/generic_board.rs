@@ -113,8 +113,8 @@ impl GenericBoard {
 
     /// Resolve the shared layout for the desktop and headless geometry alike.
     pub fn layout_for_game(game: &RuleGame) -> BoardLayout {
-        use solgame_core::engine::australian_patience::AUSTRALIAN_PATIENCE;
-        if game.spec().id.as_str() == AUSTRALIAN_PATIENCE {
+        use solgame_core::engine::{australian_patience::AUSTRALIAN_PATIENCE, klondike::ALASKA};
+        if matches!(game.spec().id.as_str(), ALASKA | AUSTRALIAN_PATIENCE) {
             BoardLayout::KLONDIKE
         } else if game.spec().first_of(ZoneRole::Cell).is_some() {
             BoardLayout::STOCK_WITH_CELLS

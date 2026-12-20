@@ -94,6 +94,7 @@ pub fn stronghold() -> Arc<GameSpec> {
     spec.rules.extend([
         MoveRule {
             to: ZoneRole::Cell,
+            max_run: MaxRun::One,
             empty: EmptyAccepts::Any,
             onto: Link {
                 rank: RankStep::Never,
@@ -103,6 +104,7 @@ pub fn stronghold() -> Arc<GameSpec> {
         },
         MoveRule {
             from: ZoneRole::Cell,
+            max_run: MaxRun::One,
             ..tableau
         },
         MoveRule {
@@ -133,8 +135,6 @@ fn suited_castle(id: &str, title: &str) -> GameSpec {
 
 fn with_suited_homes(spec: Arc<GameSpec>) -> GameSpec {
     let mut spec = Arc::unwrap_or_clone(spec);
-    // These profiles stay single-card even when the shared template opts in.
-    spec.rules[0].max_run = MaxRun::One;
     for (home, suit) in spec
         .zones
         .iter_mut()
@@ -240,7 +240,7 @@ fn open_castle(
 #[cfg(test)]
 mod castle_tests {
     use super::*;
-    use crate::engine::{assist, registry, save::SaveGame, Action, Game as _, RuleGame};
+    use crate::engine::{assist, registry, save::SaveGame, Action, Event, Game as _, RuleGame};
     use crate::Card;
 
     fn start(id: &str, seed: u64) -> RuleGame {
@@ -261,7 +261,11 @@ mod castle_tests {
             (STRONGHOLD, vec![7, 7, 7, 7, 6, 6, 6, 6], [0; 4]),
         ] {
             let mut game = start(id, 17);
-            assert_eq!(game.spec().rules[0].max_run, MaxRun::One, "{id}");
+            assert_eq!(
+                game.spec().rules[0].max_run,
+                MaxRun::OneWithEmptyBuffers,
+                "{id}"
+            );
             let columns = game.spec().zones_of(ZoneRole::Tableau);
             let homes = game.spec().zones_of(ZoneRole::Foundation);
             assert!(game.spec().first_of(ZoneRole::Stock).is_none());
@@ -306,6 +310,145 @@ mod castle_tests {
                 .unwrap();
             assert_eq!(replay.deal_id(), game.deal_id());
             assert_eq!(replay.view(), game.view());
+        }
+    }
+
+    #[test]
+    fn buffered_castle_transfers_match_reachable_single_moves() {
+        // Each prefix uses ordinary single moves from a numbered deal. The
+        // Chessboard prefix leaves A♠ on K♠; Spain leaves a hidden source card.
+        let cases: [(&str, u64, &[(u16, u16)], (u16, u16, u16)); 5] = [
+            (
+                BELEAGUERED_CASTLE,
+                234,
+                &[
+                    (3, 1),
+                    (0, 6),
+                    (7, 10),
+                    (4, 0),
+                    (7, 11),
+                    (7, 0),
+                    (7, 8),
+                    (7, 4),
+                    (7, 11),
+                ],
+                (6, 7, 3),
+            ),
+            (CITADEL, 99, &[(3, 0), (3, 7), (3, 5)], (5, 3, 1)),
+            (
+                CHESSBOARD,
+                51,
+                &[(7, 6), (5, 8), (5, 3), (5, 10), (5, 12), (5, 12)],
+                (6, 5, 1),
+            ),
+            (
+                CASTLES_IN_SPAIN,
+                50,
+                &[(10, 15), (10, 5), (10, 9), (10, 12)],
+                (5, 10, 12),
+            ),
+            (
+                STRONGHOLD,
+                96,
+                &[
+                    (7, 1),
+                    (7, 12),
+                    (3, 6),
+                    (2, 6),
+                    (0, 2),
+                    (1, 0),
+                    (7, 8),
+                    (5, 1),
+                    (7, 3),
+                    (5, 10),
+                    (7, 6),
+                    (3, 4),
+                    (5, 1),
+                    (7, 5),
+                ],
+                (3, 7, 2),
+            ),
+        ];
+        for (id, seed, steps, (from, spare, to)) in cases {
+            let (from, spare, to) = (ZoneId(from), ZoneId(spare), ZoneId(to));
+            let mut game = start(id, seed);
+            let mut prefix = Vec::new();
+            for &(a, b) in steps {
+                let action = single(ZoneId(a), ZoneId(b));
+                game.apply(action)
+                    .unwrap_or_else(|error| panic!("{id} {action:?} {error:?}"));
+                prefix.push(action);
+            }
+            assert!(game.zone(spare).is_empty(), "{id}");
+            let before = game.clone();
+            if id == CHESSBOARD {
+                let source = game.zone(from);
+                assert_eq!(source[source.len() - 2].card.rank, Rank::King);
+                assert_eq!(source.last().unwrap().card.rank, Rank::Ace);
+            }
+            let shortcut = Action::CompoundMove { from, to, count: 2 };
+            let direct = Action::Move { from, to, count: 2 };
+            assert!(game.can_lift_compound(from, 2), "{id}");
+            assert!(!game.can_lift(from, 2), "{id}");
+            assert!(!game.can_apply(direct), "{id}");
+            assert!(!game.legal_actions().contains(&shortcut), "{id}");
+            if id == STRONGHOLD {
+                let cell = game.spec().first_of(ZoneRole::Cell).unwrap();
+                assert_eq!(game.zone(cell).len(), 1);
+                assert!(!game.can_apply(Action::CompoundMove {
+                    from,
+                    to: cell,
+                    count: 2
+                }));
+                assert!(!game.can_apply(Action::Move {
+                    from,
+                    to: cell,
+                    count: 2
+                }));
+            }
+            assert!(
+                !game.can_apply(Action::CompoundMove {
+                    from,
+                    to: spare,
+                    count: 2,
+                }),
+                "{id}: the destination cannot double as parking"
+            );
+            let mut proof = game.clone();
+            for action in [single(from, spare), single(from, to), single(spare, to)] {
+                proof.apply(action).unwrap();
+            }
+            let events = game.apply(shortcut).unwrap();
+            let moved = Event::CardsMoved { from, to, count: 2 };
+            if id == CASTLES_IN_SPAIN {
+                assert_eq!(
+                    events.as_slice(),
+                    [
+                        moved,
+                        Event::CardFlipped {
+                            zone: from,
+                            index: (before.zone(from).len() - 3) as u16,
+                            face_up: true,
+                        }
+                    ]
+                );
+            } else {
+                assert_eq!(events.as_slice(), [moved]);
+            }
+            assert_eq!(game.view(), proof.view(), "{id}");
+            assert!(game.undo());
+            assert_eq!(game.view(), before.view(), "{id}");
+            assert!(game.redo());
+            assert_eq!(game.view(), proof.view(), "{id}");
+
+            let mut save = SaveGame::new(game.deal_id());
+            prefix.push(shortcut);
+            save.actions = prefix;
+            let replay = SaveGame::decode(&save.encode().unwrap())
+                .unwrap()
+                .replay()
+                .unwrap();
+            assert_eq!(replay.view(), proof.view(), "{id}");
         }
     }
 

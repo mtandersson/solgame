@@ -2915,6 +2915,43 @@ fn active_autoplay(
     }
 }
 
+/// Give a fresh deal the Auto choice the player's policy asks for (#506).
+fn apply_auto_policy(
+    table: &mut Table,
+    free: &mut Option<FreeTable>,
+    spider: &mut Option<SpiderTable>,
+    pyramid: &mut Option<PyramidTable>,
+    golf: &mut Option<GolfTable>,
+    session_auto: &mut bool,
+) {
+    let patience = patience_of(
+        table,
+        free.as_ref(),
+        golf.as_ref(),
+        pyramid.as_ref(),
+        spider.as_ref(),
+    );
+    let current = active_autoplay(
+        table,
+        free.as_ref(),
+        golf.as_ref(),
+        pyramid.as_ref(),
+        spider.as_ref(),
+    );
+    if let Some(wanted) = auto_policy::change_for_new_deal(patience.favorite_key(), current) {
+        *session_auto = wanted;
+        inherit_active_autoplay(
+            table,
+            free.as_mut(),
+            golf.as_mut(),
+            pyramid.as_mut(),
+            spider.as_mut(),
+            wanted,
+            true,
+        );
+    }
+}
+
 /// Only the currently active table receives the armed session preference.
 fn inherit_active_autoplay(
     klondike: &mut Table,
@@ -4318,6 +4355,16 @@ async fn main() {
         session_auto,
         !quiet_resume,
     );
+    if !quiet_resume {
+        apply_auto_policy(
+            &mut table,
+            &mut free,
+            &mut spider,
+            &mut pyramid,
+            &mut golf,
+            &mut session_auto,
+        );
+    }
     let mut down: Option<(Spot, Vec2)> = None;
     let mut clicks = table_input::Clicks::default();
     let subscriber = macroquad::input::utils::register_input_subscriber();
@@ -4329,7 +4376,7 @@ async fn main() {
     let mut overview = card_overview::Overview::default();
     let mut daily_panel: Option<daily::Daily> = None;
     let mut daily_launch = None;
-    let mut last_auto_patience = None;
+    let mut last_auto = None;
     let mut last_loss = None;
     let mut last_played = None;
     let mut hints = Hints::default();
@@ -4407,20 +4454,21 @@ async fn main() {
             pyramid.as_ref(),
             spider.as_ref(),
         );
-        // Per-patience Auto memory (#506): skip the frame a patience changes,
-        // when its table has not yet taken the remembered choice.
-        if last_auto_patience.replace(active_variant) == Some(active_variant) {
-            auto_policy::remember(
-                active_variant.favorite_key(),
-                active_autoplay(
-                    &table,
-                    free.as_ref(),
-                    golf.as_ref(),
-                    pyramid.as_ref(),
-                    spider.as_ref(),
-                ),
-            );
+        // Per-patience Auto memory (#506): note only a change the player made on
+        // the same patience, never what a table merely started with.
+        let auto_now = active_autoplay(
+            &table,
+            free.as_ref(),
+            golf.as_ref(),
+            pyramid.as_ref(),
+            spider.as_ref(),
+        );
+        if let Some((patience, before)) = last_auto {
+            if patience == active_variant && before != auto_now {
+                auto_policy::remember(active_variant.favorite_key(), auto_now);
+            }
         }
+        last_auto = Some((active_variant, auto_now));
         recent_games::observe_launch(&mut last_played, active_variant);
         // A deal replaced after at least one move, unwon, is recorded as abandoned.
         let state = Some(active_attempt_state(
@@ -4461,27 +4509,14 @@ async fn main() {
         // resumed with moves keep what they saved.
         if let (Some((id, _)), Some((old, _))) = (state, open_attempt) {
             if id != old && live_rules(&table, &free, &spider, &pyramid, &golf).move_count() == 0 {
-                let current = active_autoplay(
-                    &table,
-                    free.as_ref(),
-                    golf.as_ref(),
-                    pyramid.as_ref(),
-                    spider.as_ref(),
+                apply_auto_policy(
+                    &mut table,
+                    &mut free,
+                    &mut spider,
+                    &mut pyramid,
+                    &mut golf,
+                    &mut session_auto,
                 );
-                if let Some(wanted) =
-                    auto_policy::change_for_new_deal(active_variant.favorite_key(), current)
-                {
-                    session_auto = wanted;
-                    inherit_active_autoplay(
-                        &mut table,
-                        free.as_mut(),
-                        golf.as_mut(),
-                        pyramid.as_mut(),
-                        spider.as_mut(),
-                        wanted,
-                        true,
-                    );
-                }
             }
         }
         open_attempt = state;

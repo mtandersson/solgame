@@ -6,6 +6,8 @@ pub mod board;
 mod desktop;
 pub mod feedback;
 pub mod freecell_game;
+#[doc(hidden)]
+pub mod freecell_motion;
 pub mod freecell_session;
 pub mod freecell_table;
 pub mod generic_board;

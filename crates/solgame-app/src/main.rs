@@ -808,8 +808,12 @@ fn render_free(
         let rect = layout.slot(zone).expect("FreeCell header zone");
         words(title, rect.x, rect.bottom() + 23., 17., rgb(0xc3d4c2));
     }
-    let game = table.game.rules();
+    let flight = table.supermove_frame();
+    let game = flight
+        .as_ref()
+        .map_or_else(|| table.game.rules(), |step| step.before);
     let spec = game.spec();
+    let board = GenericBoard::new(game, layout);
     let (columns, cells, foundations) = (
         spec.zones_of(ZoneRole::Tableau),
         spec.zones_of(ZoneRole::Cell),
@@ -825,14 +829,22 @@ fn render_free(
     let king_vacancy = table.game.profile().king_vacancy().then_some("K");
     board_render::draw_cards(
         game,
-        &GenericBoard::new(game, layout),
+        &board,
         &board_render::Paint {
             locate: card_overview::locating(),
             look,
             motion,
             keys,
-            focus: zone_of(table.focus),
-            selected: table.selected.and_then(zone_of),
+            focus: if flight.is_none() {
+                zone_of(table.focus)
+            } else {
+                None
+            },
+            selected: if flight.is_none() {
+                table.selected.and_then(zone_of)
+            } else {
+                None
+            },
             deal_from: deck,
             deal_order: &|zone, index| match position(zone, &columns) {
                 Some(column) => Some(DealMotion::rank(&lens, column, index)),
@@ -840,10 +852,14 @@ fn render_free(
                     .filter(|_| index == 0),
             },
             deal_total: total,
-            track: true,
+            track: flight.is_none(),
             waste_from_stock: false,
-            // Dragged cards follow the pointer; won foundations empty one by one.
+            // The one flying card is drawn once above the stage's other cards.
             shown: &|zone, len| {
+                if let Some(step) = &flight {
+                    return len.saturating_sub(usize::from(zone == step.from));
+                }
+                // Dragged cards follow the pointer; won foundations empty one by one.
                 if let Some(column) = position(zone, &columns) {
                     (0..len)
                         .find(|&i| held::hides_column(column, i))
@@ -887,6 +903,11 @@ fn render_free(
             face_themed(r, face, look.face);
         }
     }
+    if let Some(step) = &flight {
+        if let Some(rect) = free_supermove_rect(step, layout) {
+            face_themed(rect, step.card, look.face);
+        }
+    }
     let spoken = said(table.message, table.announcement());
     chrome::message(if switching {
         "Start a new Spider deal? Press F9 again or Esc to cancel."
@@ -918,7 +939,12 @@ fn render_free(
     let board = pile_help::Board::FreeCell(&table.game);
     if board.supported() {
         chrome::note_shown(chrome::Tool::PileHelp);
-        if confirm.is_none() && !switching && !motion.active() && !victory.active() {
+        if confirm.is_none()
+            && !switching
+            && !motion.active()
+            && !victory.active()
+            && flight.is_none()
+        {
             pile_help::show(
                 board,
                 pile_help::Context {
@@ -929,11 +955,31 @@ fn render_free(
         }
     }
 
-    if look.drop_hints {
-        drop_targets::free(table);
+    if flight.is_none() {
+        if look.drop_hints {
+            drop_targets::free(table);
+        }
+        held::draw(look);
     }
-    held::draw(look);
 }
+
+fn free_supermove_rect(
+    step: &solgame_app::freecell_motion::Frame<'_>,
+    layout: solgame_app::board::BoardLayout,
+) -> Option<Rect> {
+    let source = GenericBoard::new(step.before, layout);
+    let target = GenericBoard::new(step.after, layout);
+    let from = *source.card_rects(step.before, step.from).last()?;
+    let to = *target.card_rects(step.after, step.to).last()?;
+    let t = step.phase * step.phase * (3. - 2. * step.phase);
+    Some(Rect::new(
+        from.x + (to.x - from.x) * t,
+        from.y + (to.y - from.y) * t,
+        from.w + (to.w - from.w) * t,
+        from.h + (to.h - from.h) * t,
+    ))
+}
+
 /// Only New may skip the abandon prompt. Use the engine outcome rather than
 /// the advisory stuck banner: a stock recycle can still be legal.
 fn replacement_allowed(game: &RuleGame, action: Action, confirm: Option<Action>) -> bool {
@@ -3991,6 +4037,37 @@ async fn main() {
                 }
             }};
         }
+        // The scratch board has deliberately different hitboxes. Any pointer
+        // gesture begun on it may dismiss the animation but never play a card.
+        // Keyboard commands can continue immediately against the settled board.
+        if let Some(active) = &mut free {
+            if active.supermove_frame().is_some() {
+                let hold = is_mouse_button_down(MouseButton::Left);
+                let release = is_mouse_button_released(MouseButton::Left);
+                let pointer = raw_press
+                    || hold
+                    || release
+                    || is_mouse_button_pressed(MouseButton::Right)
+                    || is_mouse_button_pressed(MouseButton::Middle)
+                    || mouse_wheel().1 != 0.;
+                let skip = pointer
+                    || pause
+                    || reduced_motion
+                    || !motion_speed::animated()
+                    || !get_keys_pressed().is_empty();
+                active.advance_supermove(get_frame_time(), skip);
+                if pointer || active.supermove_frame().is_some() {
+                    let _ = deal_pointer.filter_left(true, raw_press, hold, release);
+                    free_down = None;
+                    held::take();
+                    clicks = table_input::Clicks::default();
+                    draw_board!();
+                    present().await;
+                    continue;
+                }
+            }
+        }
+
         // The player's own Pause (#493): nothing but Resume is dispatched, so the
         // resuming press can never also move a card.
         if manual_pause.active() {
@@ -5613,6 +5690,11 @@ async fn main() {
             use KeyCode::*;
             let before_move = free.progress();
             let was_won = free.game.is_won();
+            free.set_supermove_speed(if reduced_motion || deal_motion.active() {
+                0.
+            } else {
+                motion_speed::scale()
+            });
             for (index, key) in [F2, F3, F4].into_iter().enumerate() {
                 if is_key_pressed(key) {
                     cycle_appearance(&mut look, index);
@@ -5745,9 +5827,16 @@ async fn main() {
             if !free.game.is_won() {
                 free_victory.update(was_won, false, false, reduced_motion, 0.0);
             }
-            let gliding =
-                !(reduced_motion || deal_motion.active() || free_victory.cascade.active());
+            let staged = free.supermove_frame().is_some();
+            let gliding = !(reduced_motion
+                || deal_motion.active()
+                || free_victory.cascade.active()
+                || staged);
             card_flight::with(|f| {
+                if staged {
+                    // Discard the usual slab glide, including any drag release.
+                    f.reset();
+                }
                 f.set_back(look.back);
                 f.begin(get_time(), gliding);
             });
@@ -5777,7 +5866,11 @@ async fn main() {
             if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
-            hints.render(request_hint, free.game.rules(), Some(free.layout()), None);
+            if staged {
+                hints.clear();
+            } else {
+                hints.render(request_hint, free.game.rules(), Some(free.layout()), None);
+            }
             present().await;
             continue;
         }

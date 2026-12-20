@@ -379,11 +379,11 @@ impl GenericBoard {
                 cards
                     .iter()
                     .map(|card| {
-                        if card.face_up {
+                        (if card.face_up {
                             free.step.1
                         } else {
                             free.step.0
-                        }
+                        }) * crate::card_spacing::factor()
                     })
                     .collect()
             } else {

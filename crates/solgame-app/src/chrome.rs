@@ -68,6 +68,7 @@ pub enum Tool {
     Pause,
     /// Menu only: cycles the animation speed.
     Speed,
+    Spacing,
     /// Menu only: the rank-by-suit overview of visible cards.
     Overview,
     /// Menu only: the daily patience calendar.
@@ -120,6 +121,7 @@ impl Tool {
             Self::Contrast => ("High contrast", KeyCode::K, true),
             Self::Pause => ("Pause", KeyCode::P, false),
             Self::Speed => ("Animation speed", KeyCode::J, true),
+            Self::Spacing => ("Card spacing", KeyCode::V, true),
             Self::Overview => ("Card overview", KeyCode::O, false),
             Self::Daily => ("Daily patience…", KeyCode::E, true),
             Self::AutoStart => ("Auto on new deals", KeyCode::W, true),
@@ -162,6 +164,7 @@ pub fn header() {
         Tool::Sound,
         Tool::Volume,
         Tool::Speed,
+        Tool::Spacing,
         Tool::AutoStart,
         Tool::Autosave,
         Tool::Contrast,
@@ -259,6 +262,7 @@ const MENUS: [(&str, &[Tool]); 5] = [
             Tool::Sound,
             Tool::Volume,
             Tool::Speed,
+            Tool::Spacing,
             Tool::AutoStart,
             Tool::Autosave,
         ],
@@ -356,6 +360,7 @@ fn item_label(tool: Tool) -> &'static str {
         }
         Tool::Volume => crate::sound::label(true),
         Tool::Speed => crate::motion_speed::current().label(),
+        Tool::Spacing => solgame_app::card_spacing::current().label(),
         Tool::AutoStart => crate::auto_policy::current().label(),
         Tool::History => "Statistics",
         Tool::Games => "Choose game…",
@@ -747,6 +752,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::About
         | Tool::Pause
         | Tool::Speed
+        | Tool::Spacing
         | Tool::AutoStart
         | Tool::Notes
         | Tool::Overview

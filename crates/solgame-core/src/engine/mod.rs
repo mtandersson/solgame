@@ -37,6 +37,7 @@ pub mod save;
 mod scoring;
 pub mod scorpion;
 pub mod simple_simon;
+pub mod sir_tommy;
 mod spec;
 pub mod spider;
 pub mod streets_and_alleys;

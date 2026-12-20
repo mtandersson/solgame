@@ -44,6 +44,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
         monte_carlo::MONTE_CARLO,
         nestor::NESTOR,
         pyramid::GIZA,
+        sir_tommy::SIR_TOMMY,
         thirteens::SIMPLE_PAIRS,
         tripeaks::TRIPEAKS_NON_WRAPPING,
     };
@@ -139,6 +140,18 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
                 })
                 .collect(),
             (0., 0.),
+        ),
+        SIR_TOMMY => (
+            place(&|_, role, (column, _)| {
+                let x = f32::from(column);
+                match role {
+                    ZoneRole::Stock => (138., 142.),
+                    ZoneRole::Reserve => (252., 142.),
+                    ZoneRole::Foundation => (438. + x * 106., 142.),
+                    _ => (298. + x * 106., 325.),
+                }
+            }),
+            (0., 22.),
         ),
         SIMPLE_PAIRS => (
             place(&|_, role, (column, row)| {

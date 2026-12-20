@@ -9,7 +9,7 @@ use crate::{
 };
 use macroquad::prelude::Rect;
 use solgame_app::generic_board::GenericBoard;
-use solgame_core::engine::{RuleGame, ZoneId};
+use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
 
 /// What the caller decides about one drawing of the table.
 pub struct Paint<'a> {
@@ -30,9 +30,14 @@ pub struct Paint<'a> {
     /// Report cards to the shared glide queue, so moves glide and turns flip.
     /// The caller brackets the frame with `card_flight` begin and `draw_flights`.
     pub track: bool,
+    /// Cards newly shown on the waste glide in from the stock (Klondike's draw).
+    pub waste_from_stock: bool,
     /// How many of a zone's cards (it holds the second argument) stay on the
     /// board; the rest are dragged or flying off. Usually `held::zone_shown`.
     pub shown: &'a dyn Fn(ZoneId, usize) -> usize,
+    /// Where a card of a stacked pile shows apart from the stack, as in a
+    /// draw-three waste fan; `None` keeps it hidden under the top card.
+    pub spread: &'a dyn Fn(ZoneId, usize) -> Option<Rect>,
     /// The outline of an empty pile: `None` draws nothing, `Some(label)` an outline.
     pub empty: &'a dyn Fn(ZoneId) -> Option<Option<&'static str>>,
 }
@@ -52,16 +57,30 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
         let mut rects = board.card_rects(game, zone);
         rects.truncate(cards.len());
         let fanned = board.fanned(game, zone);
+        let mut start = cards.len().saturating_sub(1);
+        if !fanned {
+            for (index, rect) in rects.iter_mut().enumerate() {
+                if let Some(spread) = (paint.spread)(zone, index) {
+                    *rect = spread;
+                    start = start.min(index);
+                }
+            }
+        }
         if cards.is_empty() {
             if let Some(label) = (paint.empty)(zone) {
                 empty(slot, label);
             }
         }
-        let start = if fanned {
-            0
-        } else {
-            cards.len().saturating_sub(1)
-        };
+        if fanned {
+            start = 0;
+        }
+        let from_stock = paint.track
+            && paint.waste_from_stock
+            && game.spec().zones[zone.index()].role == ZoneRole::Waste;
+        if from_stock {
+            let stock = game.spec().first_of(ZoneRole::Stock);
+            card_flight::with(|f| f.spawn_from(stock.and_then(|z| board.slot(z))));
+        }
         let mut landed = vec![true; cards.len()];
         for (index, (state, &rect)) in cards.iter().zip(&rects).enumerate().skip(start) {
             let ordinal = (paint.deal_order)(zone, index);
@@ -100,6 +119,9 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                 }
             }
         }
+        if from_stock {
+            card_flight::with(|f| f.spawn_from(None));
+        }
         // A stacked pile whose card is still on its way shows its outline.
         if !fanned && landed.last() == Some(&false) {
             if let Some(label) = (paint.empty)(zone) {
@@ -128,7 +150,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
             let rect = if fanned {
                 rects.get(index).copied().unwrap_or(slot)
             } else {
-                slot
+                rects.last().copied().unwrap_or(slot)
             };
             if selected {
                 art::selection_frame(rect);

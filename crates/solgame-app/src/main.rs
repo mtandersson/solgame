@@ -2524,6 +2524,10 @@ fn board_enabled(confirm: Option<Action>, celebration_active: bool) -> bool {
     confirm.is_none() && !celebration_active
 }
 
+/// Display and grouping identity of the window on Linux; a desktop entry should
+/// use the same value as `StartupWMClass`.
+const APP_ID: &str = "Solgame";
+
 fn settings() -> Conf {
     let (window_width, window_height) = window_size::initial_size();
     Conf {
@@ -2533,6 +2537,9 @@ fn settings() -> Conf {
         window_resizable: true,
         high_dpi: true,
         platform: macroquad::miniquad::conf::Platform {
+            // X11 WM_CLASS and Wayland app_id: what panels, docks and task switchers
+            // show and group by. Miniquad's default is "miniquad-application".
+            linux_wm_class: APP_ID,
             linux_backend: if std::env::var_os("DISPLAY").is_none()
                 && std::env::var_os("WAYLAND_DISPLAY").is_some()
             {
@@ -6915,4 +6922,16 @@ fn rejected_move_and_stock_only_escape_preserve_new_deal_confirmation() {
 #[cfg(test)]
 fn forty_thieves() -> solgame_app::spec_game::SpecGame {
     solgame_app::spec_game::SpecGame::from_id("forty-thieves").expect("registered")
+}
+
+#[cfg(test)]
+mod identity_tests {
+    use super::*;
+
+    #[test]
+    fn the_window_identifies_itself_as_solgame_everywhere_it_can() {
+        let conf = settings();
+        assert_eq!(conf.window_title, "Solgame");
+        assert_eq!(conf.platform.linux_wm_class, "Solgame");
+    }
 }

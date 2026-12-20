@@ -34,6 +34,16 @@ X11/Wayland/OpenGL/audio libraries on x86-64 and AArch64. This is a development
 shell, not a system-wide Rust installation. Playing still requires a graphical
 Linux desktop and working graphics drivers; the rules tests need no display.
 
+### Window name in development builds
+
+The window title is `Solgame`. On Linux the window also sets its X11 `WM_CLASS`
+(instance and class) and Wayland `app_id` to `Solgame`, so panels, docks and task
+switchers show and group it under that name instead of Miniquad's default
+`miniquad-application`. A desktop entry for a packaged build should use
+`StartupWMClass=Solgame`. Checked on X11 (Xvfb, reading `WM_CLASS`); not yet checked on
+a real Wayland session, GNOME, KDE, macOS or Windows, where the app name still comes from
+the executable or bundle (`solgame`) and is unchanged.
+
 ## Structure
 
 - `crates/solgame-core`: cards, legal moves, deterministic deals and undo.

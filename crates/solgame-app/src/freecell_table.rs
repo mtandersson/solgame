@@ -1,5 +1,6 @@
 use crate::board::{BoardLayout, Zone};
 pub use crate::freecell_game::FreecellGame as Game;
+use crate::freecell_motion::{Frame, Supermove};
 use crate::history::{AttemptId, Win};
 use crate::resume::{Action as SavedAction, Checkpoint, HistoryProfile, Profile, Timeline};
 use solgame_core::freecell::{Move, Pile, Profile as RulesProfile};
@@ -34,6 +35,8 @@ pub struct FreeTable {
     pub selected: Option<Spot>,
     pub message: &'static str,
     voice: crate::announcer::Voice,
+    supermove: Option<Supermove>,
+    supermove_speed: f32,
 }
 
 fn pile(zone: Zone) -> Option<Pile> {
@@ -73,6 +76,8 @@ impl FreeTable {
             selected: None,
             message: "Ready to play.",
             voice: Default::default(),
+            supermove: None,
+            supermove_speed: 0.,
         }
     }
 
@@ -176,6 +181,7 @@ impl FreeTable {
     }
 
     pub fn cancel(&mut self) {
+        self.supermove = None;
         self.stop_autoplay();
         self.selected = None;
     }
@@ -273,6 +279,9 @@ impl FreeTable {
     }
 
     pub fn tick_autoplay(&mut self, now: f64) {
+        if self.supermove.is_some() {
+            return;
+        }
         if std::mem::take(&mut self.autoplay_new_deal) {
             // Arm only once the real frame loop reports an idle, landed board;
             // the expired timer from the previous deal is never reused.
@@ -364,11 +373,30 @@ impl FreeTable {
             self.message = "That move is not legal.";
         }
     }
+    /// The desktop arms motion only when it can animate a settled board.
+    pub fn set_supermove_speed(&mut self, scale: f32) {
+        self.supermove_speed = scale;
+    }
+
+    pub fn supermove_frame(&self) -> Option<Frame<'_>> {
+        self.supermove.as_ref()?.frame(self.game.rules())
+    }
+
+    pub fn advance_supermove(&mut self, dt: f32, skip: bool) {
+        if let Some(motion) = &mut self.supermove {
+            if skip || !motion.advance(dt) {
+                self.supermove = None;
+            }
+        }
+    }
+
     /// Typed transfers use the same timeline and focus updates as pointer play.
     pub(crate) fn try_move(&mut self, mv: Move) -> bool {
+        let motion = Supermove::plan(&self.game, mv, self.supermove_speed);
         if !self.apply(mv) {
             return false;
         }
+        self.supermove = motion.filter(|plan| plan.matches(self.game.rules()));
         self.stop_autoplay();
         let target = Spot(
             match mv.to {
@@ -391,6 +419,223 @@ impl FreeTable {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn seeded(seed: u64, prep: &[(usize, usize)]) -> FreeTable {
+        let pile = |n: usize| match n {
+            0..=7 => Pile::Column(n),
+            8..=11 => Pile::Cell(n - 8),
+            _ => Pile::Foundation(solgame_core::Suit::ALL[n - 12]),
+        };
+        let mut table = FreeTable::new(seed);
+        for &(from, to) in prep {
+            assert!(
+                table.try_move(Move {
+                    from: pile(from),
+                    to: pile(to),
+                    count: 1,
+                }),
+                "seed {seed}: {from} -> {to}"
+            );
+            assert!(table.supermove_frame().is_none());
+        }
+        table.set_supermove_speed(1.);
+        table
+    }
+
+    fn assert_steps(table: &mut FreeTable, expected: &[(Pile, Pile)]) {
+        use solgame_core::engine::Action;
+        let rules = table.game.rules().clone();
+        let checkpoint = table.checkpoint().unwrap().actions;
+        for (i, &(from, to)) in expected.iter().enumerate() {
+            let frame = table.supermove_frame().expect("visible flight stage");
+            assert_eq!(
+                table.game.action_for(Move { from, to, count: 1 }),
+                Some(Action::Move {
+                    from: frame.from,
+                    to: frame.to,
+                    count: 1,
+                })
+            );
+            assert_eq!(
+                frame.before.zone(frame.from).last().unwrap().card,
+                frame.card
+            );
+            assert_eq!(frame.after.zone(frame.to).last().unwrap().card, frame.card);
+            assert_eq!(&rules, table.game.rules(), "stage {i}");
+            assert_eq!(checkpoint, table.checkpoint().unwrap().actions);
+            table.advance_supermove(0.1001, false);
+        }
+        assert!(table.supermove_frame().is_none());
+    }
+
+    #[test]
+    fn free_supermove_activation_has_five_stages_but_one_undo_and_save_action() {
+        use Pile::{Cell, Column};
+        let mut table = seeded(7, &[(3, 2), (0, 2)]);
+        let before = table.game.clone();
+        let mv = Move {
+            from: Column(2),
+            to: Column(4),
+            count: 3,
+        };
+        let from = Spot(Zone::Column(2), table.game.columns()[2].len() - mv.count);
+        let to = Spot(Zone::Column(4), table.game.columns()[4].len() - 1);
+        table.activate(from);
+        table.activate(to);
+        assert_eq!(before.move_count() + 1, table.game.move_count());
+        assert_eq!(
+            table.checkpoint().unwrap().actions.last(),
+            Some(&SavedAction::FreeCell(mv))
+        );
+        assert_steps(
+            &mut table,
+            &[
+                (Column(2), Cell(0)),
+                (Column(2), Cell(1)),
+                (Column(2), Column(4)),
+                (Cell(1), Column(4)),
+                (Cell(0), Column(4)),
+            ],
+        );
+        table.undo();
+        assert_eq!(table.game.columns(), before.columns());
+        assert_eq!(table.game.cells(), before.cells());
+        assert_eq!(table.game.move_count(), before.move_count());
+        assert!(table.supermove_frame().is_none());
+        table.redo();
+        assert_eq!(table.game.move_count(), before.move_count() + 1);
+        assert!(table.supermove_frame().is_none());
+    }
+
+    #[test]
+    fn free_supermove_transfer_really_uses_the_spare_column_with_no_free_cells() {
+        use Pile::Column;
+        let mut table = seeded(
+            3,
+            &[
+                (3, 13),
+                (4, 14),
+                (4, 10),
+                (4, 14),
+                (3, 14),
+                (4, 1),
+                (5, 1),
+                (5, 9),
+                (4, 8),
+                (4, 11),
+                (6, 2),
+            ],
+        );
+        assert!(table.game.cells().iter().all(Option::is_some));
+        assert!(table.game.columns()[4].is_empty());
+        table.transfer(
+            Spot(Zone::Column(2), table.game.columns()[2].len() - 2),
+            Spot(Zone::Column(5), 0),
+        );
+        assert_steps(
+            &mut table,
+            &[
+                (Column(2), Column(4)),
+                (Column(2), Column(5)),
+                (Column(4), Column(5)),
+            ],
+        );
+        assert!(table.game.columns()[4].is_empty());
+    }
+
+    #[test]
+    fn free_supermove_empty_destination_is_not_used_as_scratch_and_skip_keeps_move() {
+        use Pile::{Cell, Column};
+        let mut table = seeded(
+            1,
+            &[
+                (0, 2),
+                (6, 4),
+                (1, 9),
+                (6, 10),
+                (9, 4),
+                (6, 11),
+                (6, 1),
+                (6, 0),
+                (6, 9),
+            ],
+        );
+        let mv = Move {
+            from: Column(0),
+            to: Column(6),
+            count: 2,
+        };
+        assert!(table.try_move(mv));
+        let frame = table.supermove_frame().unwrap();
+        let action = table
+            .game
+            .action_for(Move {
+                from: Column(0),
+                to: Cell(0),
+                count: 1,
+            })
+            .unwrap();
+        assert_eq!(
+            action,
+            solgame_core::engine::Action::Move {
+                from: frame.from,
+                to: frame.to,
+                count: 1
+            }
+        );
+        let after = table.game.clone();
+        table.inherit_autoplay(true, true);
+        table.tick_autoplay(100.);
+        assert!(
+            !table.autoplay(),
+            "first Auto timer must not arm mid-flight"
+        );
+        table.advance_supermove(0., true);
+        assert!(table.supermove_frame().is_none());
+        assert_eq!(table.game, after);
+        table.tick_autoplay(101.);
+        assert!(table.autoplay());
+    }
+
+    #[test]
+    fn free_supermove_quick_tableau_respects_the_slow_duration_cap() {
+        let mut table = seeded(7, &[(3, 2), (0, 2)]);
+        table.set_supermove_speed(2.);
+        let from = Spot(Zone::Column(2), table.game.columns()[2].len() - 3);
+        assert!(table.quick_at(from, false, true));
+        let actions = table.checkpoint().unwrap().actions;
+        assert!(matches!(
+            actions.last(),
+            Some(SavedAction::FreeCell(Move { count: 3, .. }))
+        ));
+        table.advance_supermove(0.899, false);
+        assert!(table.supermove_frame().is_some());
+        table.advance_supermove(0.002, false);
+        assert!(table.supermove_frame().is_none());
+        assert_eq!(table.checkpoint().unwrap().actions, actions);
+    }
+
+    #[test]
+    fn free_supermove_motion_off_and_illegal_transfer_do_not_animate() {
+        use Pile::Column;
+        let mut table = seeded(7, &[(3, 2), (0, 2)]);
+        let before = table.game.clone();
+        assert!(!table.try_move(Move {
+            from: Column(2),
+            to: Column(2),
+            count: 3
+        }));
+        assert_eq!(table.game, before);
+        assert!(table.supermove_frame().is_none());
+        table.set_supermove_speed(0.);
+        assert!(table.try_move(Move {
+            from: Column(2),
+            to: Column(4),
+            count: 3
+        }));
+        assert!(table.supermove_frame().is_none());
+        assert_eq!(table.game.move_count(), before.move_count() + 1);
+    }
+
     fn two_aces() -> (FreeTable, [Spot; 2]) {
         use solgame_core::Rank;
         (0..256)

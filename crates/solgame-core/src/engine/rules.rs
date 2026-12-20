@@ -6,9 +6,8 @@ use super::model::{
     Action, CardInstanceId, CardState, Event, Events, Game, IllegalMove, Outcome, View, ZoneView,
 };
 use super::spec::{
-    ClockRule, ColourRule, DealId, DealRowWidth, DealStep, EmptyAccepts, GameSpec, MaxRun,
-    MoveRule, PairMatch, PairReach, RankStep, Redeals, SingleRemoval, SpecError, SuitRule, WinRule,
-    ZoneId, ZoneRole,
+    ClockRule, DealId, DealRowWidth, DealStep, EmptyAccepts, GameSpec, MaxRun, MoveRule, PairMatch,
+    PairReach, RankStep, Redeals, SingleRemoval, SpecError, SuitRule, WinRule, ZoneId, ZoneRole,
 };
 use crate::{Card, DealRng, Rank, Suit};
 
@@ -285,14 +284,20 @@ impl RuleGame {
                 })
     }
 
-    /// Match a visible descending run and split it into ordinary legal units.
+    /// Match a visible linked run and split it into ordinary legal units.
     fn buffered_chunks(&self, from: ZoneId, count: usize) -> Option<Vec<u8>> {
         let rule = self.rule_for(ZoneRole::Tableau, ZoneRole::Tableau)?;
         let singles = match rule.max_run {
             MaxRun::OneWithEmptyBuffers
-                if rule.onto.rank == RankStep::Descending
-                    && rule.onto.colour == ColourRule::Alternating
-                    && rule.onto.suit == SuitRule::Any =>
+                if matches!(
+                    rule.onto.rank,
+                    RankStep::Descending
+                        | RankStep::Ascending
+                        | RankStep::Adjacent
+                        | RankStep::DescendingWrap
+                        | RankStep::AscendingWrap
+                        | RankStep::AdjacentWrap
+                ) =>
             {
                 true
             }
@@ -1645,6 +1650,181 @@ mod tests {
         assert!(!simon.can_lift_compound(ZoneId(0), 2));
         assert!(simon.apply(shortcut).is_err());
         assert_eq!(simon, before);
+    }
+
+    #[test]
+    fn opted_in_single_card_profiles_equal_the_ordinary_buffered_moves() {
+        use crate::engine::registry;
+
+        // Explicit audited profiles: each keeps its particular card-link law,
+        // ordinary one-card limit, and existing automatic turn-over behavior.
+        for id in [
+            "emperor",
+            "forty-thieves",
+            "forty-and-eight",
+            "deuces",
+            "limited",
+            "maria",
+            "diplomat",
+            "switchback",
+            "high-meadow",
+            "pocket-parade",
+            "silver-spire",
+            "north-wind",
+            "river-junction",
+            "dawn-chorus",
+            "autumn-loop",
+            "streets-and-alleys",
+            "fortress",
+            "flower-garden",
+        ] {
+            let mut game = registry::lookup_str(id).unwrap().start(17).unwrap();
+            let columns = game.spec.zones_of(ZoneRole::Tableau);
+            let (source, spare, target) = (columns[0], columns[1], columns[2]);
+            let link = game
+                .rule_for(ZoneRole::Tableau, ZoneRole::Tableau)
+                .unwrap()
+                .onto;
+            let cards: Vec<_> = Suit::ALL
+                .into_iter()
+                .flat_map(|suit| Rank::ALL.into_iter().map(move |rank| Card { rank, suit }))
+                .collect();
+            let (top, bottom, parent) = cards
+                .iter()
+                .find_map(|&parent| {
+                    let pick = |lower, except| {
+                        cards
+                            .iter()
+                            .copied()
+                            .find(|&upper| upper != except && link.holds(upper, lower))
+                    };
+                    let bottom = pick(parent, parent)?;
+                    let top = pick(bottom, parent)?;
+                    Some((top, bottom, parent))
+                })
+                .unwrap();
+            let mut deck: Vec<_> = game
+                .state
+                .zones
+                .iter_mut()
+                .flat_map(|pile| pile.drain(..))
+                .collect();
+            let position = |deck: &mut Vec<CardState>, card: Card| {
+                let at = deck.iter().position(|state| state.card == card).unwrap();
+                CardState {
+                    face_up: true,
+                    ..deck.swap_remove(at)
+                }
+            };
+            let bottom = position(&mut deck, bottom);
+            let top = position(&mut deck, top);
+            let parent = position(&mut deck, parent);
+            let wrong_parent_at = deck
+                .iter()
+                .position(|state| !link.holds(bottom.card, state.card))
+                .unwrap();
+            let wrong_parent = CardState {
+                face_up: true,
+                ..deck.swap_remove(wrong_parent_at)
+            };
+            for &column in &columns[3..] {
+                game.state.zones[column.index()].push(CardState {
+                    face_up: true,
+                    ..deck.pop().unwrap()
+                });
+            }
+            if game.spec.flip_exposed {
+                game.state.zones[source.index()].push(CardState {
+                    face_up: false,
+                    ..deck.pop().unwrap()
+                });
+            }
+            game.state.zones[source.index()].extend([bottom, top]);
+            game.state.zones[target.index()].push(parent);
+            let filler = columns[3].index();
+            game.state.zones[filler].push(wrong_parent);
+            // Retain every original card identity. Unused fixture cards live
+            // under a filler pile when the profile has no stock.
+            if let Some(stock) = game.spec.first_of(ZoneRole::Stock) {
+                for card in &mut deck {
+                    card.face_up = false;
+                }
+                game.state.zones[stock.index()] = deck;
+            } else {
+                for card in &mut deck {
+                    card.face_up = true;
+                }
+                drop(game.state.zones[filler].splice(0..0, deck));
+            }
+
+            let single = |from, to| Action::Move { from, to, count: 1 };
+            let action = Action::CompoundMove {
+                from: source,
+                to: target,
+                count: 2,
+            };
+            let direct = Action::Move {
+                from: source,
+                to: target,
+                count: 2,
+            };
+            assert!(game.can_lift_compound(source, 2), "{id}");
+            assert!(!game.can_lift(source, 2), "{id}");
+            assert!(!game.can_apply(direct), "{id}");
+            assert!(!game.legal_actions().contains(&action), "{id}");
+            assert!(
+                !game.can_apply(Action::CompoundMove {
+                    from: source,
+                    to: spare,
+                    count: 2
+                }),
+                "{id}"
+            );
+            let mut proof = game.clone();
+            for step in [
+                single(source, spare),
+                single(source, target),
+                single(spare, target),
+            ] {
+                proof
+                    .apply(step)
+                    .unwrap_or_else(|e| panic!("{id}: {step:?}: {e:?}"));
+            }
+            let mut no_spare = game.clone();
+            let wrong_parent = no_spare.state.zones[filler].pop().unwrap();
+            no_spare.state.zones[spare.index()].push(wrong_parent);
+            assert!(!no_spare.can_apply(action), "{id}");
+            let mut wrong_link = game.clone();
+            let wrong_parent = wrong_link.state.zones[filler].pop().unwrap();
+            let original_parent =
+                std::mem::replace(&mut wrong_link.state.zones[target.index()][0], wrong_parent);
+            wrong_link.state.zones[filler].push(original_parent);
+            assert!(!wrong_link.can_apply(action), "{id}");
+            let mut hidden = game.clone();
+            hidden.state.zones[source.index()]
+                .last_mut()
+                .unwrap()
+                .face_up = false;
+            assert!(!hidden.can_apply(action), "{id}");
+
+            let before = game.clone();
+            let events = game.apply(action).unwrap_or_else(|e| panic!("{id}: {e:?}"));
+            assert_eq!(
+                events[0],
+                Event::CardsMoved {
+                    from: source,
+                    to: target,
+                    count: 2
+                },
+                "{id}"
+            );
+            assert_eq!(game.state, proof.state, "{id}");
+            assert_eq!(game.move_count(), 1, "{id}");
+            assert!(game.undo());
+            assert_eq!(game.state, before.state, "{id}");
+            assert!(game.redo());
+            assert_eq!(game.state, proof.state, "{id}");
+        }
     }
 
     #[test]

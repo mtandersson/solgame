@@ -81,7 +81,7 @@ fn open_castle(
             MoveRule {
                 from: ZoneRole::Tableau,
                 to: ZoneRole::Tableau,
-                max_run: MaxRun::One,
+                max_run: MaxRun::OneWithEmptyBuffers,
                 run,
                 onto: Link { rank, suit, ..run },
                 empty: EmptyAccepts::Any,

@@ -773,6 +773,7 @@ static DEFINITIONS: &[Definition] = &[
                 moves: &[
                     "Build up in suit.",
                     "Move single cards. Any card can lead into a space.",
+                    "With no cards in the stock, an ordered suited group may move through enough spare spaces.",
                     "Stock fills gaps first. Park a column or waste card in a cell.",
                     "Build foundations by suit from King down to Ace.",
                 ],
@@ -948,6 +949,7 @@ static DEFINITIONS: &[Definition] = &[
                 moves: &[
                     "Build up or down in suit.",
                     "Move single cards. Any card can lead into a space.",
+                    "With no cards in the waste, an ordered suited group may move through enough spare spaces.",
                     "Waste fills gaps first. Park a column or waste card in a cell.",
                     "Build foundations by suit from Ace up to King.",
                 ],
@@ -3170,6 +3172,7 @@ static DEFINITIONS: &[Definition] = &[
                 moves: &[
                     "Place a card one rank lower on any suit; Kings can only go into empty columns.",
                     "Move a single card or an exposed descending group of one suit.",
+                    "You can move a mixed descending sequence when enough spare empty columns are available.",
                     "Any movable card or group may go into a gap. Turn up hidden cards left uncovered.",
                     "A complete King-to-Ace run in one suit clears automatically.",
                 ],
@@ -3198,6 +3201,7 @@ static DEFINITIONS: &[Definition] = &[
                 moves: &[
                     "Place a card one rank lower on any suit; Kings can only go into empty columns.",
                     "Move a single card or an exposed descending group of one suit.",
+                    "You can move a mixed descending sequence when enough spare empty columns are available.",
                     "Any movable card or group may go into a gap. Turn up hidden cards left uncovered.",
                     "A complete King-to-Ace run in one suit clears automatically.",
                 ],

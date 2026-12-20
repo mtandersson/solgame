@@ -12,7 +12,7 @@ Bear River opts in only its three short starting fans as temporary space. An emp
 
 FreeCell-family games retain their existing free-cell capacity and rules.
 
-Closed gaps and King-only gaps are not freely reusable buffers. Games that already let a legal run move directly do not need this single-card shortcut. Variants with mandatory gap refills remain separate review work. A separate profile is not enabled by name or by similarity to a related game.
+Closed gaps and King-only gaps are not freely reusable buffers. Games that already let a legal run move directly do not need this single-card shortcut. Archipelago and Evening Star use the single-card proof only while their automatic gap-refill supply is empty (waste and stock, respectively). A later draw may re-enable refill and disable buffered moves. The engine checks only whether the supply contains cards. Other mandatory-refill variants do not share these opt-ins. A separate profile is not enabled by name or by similarity to a related game.
 
 ## Deferred cases
 

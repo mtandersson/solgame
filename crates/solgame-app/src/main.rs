@@ -5137,7 +5137,7 @@ async fn main() {
             chrome::set_bookmark(active_variant.checkpoint_profile().is_some(), marked);
         }
         if menu.tool == Some(chrome::Tool::Mark) {
-            if may_interrupt {
+            if may_interrupt && active_variant.checkpoint_profile().is_some() {
                 let attempt = active_attempt_state(&table, &free, &spider, &pyramid, &golf).0;
                 chrome::message(
                     match current_save(&table, &free, &spider, &pyramid, &golf) {
@@ -5159,6 +5159,9 @@ async fn main() {
             let result: Result<(), String> = if may_interrupt {
                 (|| {
                     let (attempt, saved) = bookmark.clone().ok_or("No mark on this deal")?;
+                    if active_attempt_state(&table, &free, &spider, &pyramid, &golf).0 != attempt {
+                        return Err("The mark belongs to another deal".to_owned());
+                    }
                     let here = current_save(&table, &free, &spider, &pyramid, &golf)?;
                     PreparedCheckpoint::prepare(
                         solgame_app::resume::Saved::Generic(saved),

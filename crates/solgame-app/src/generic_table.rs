@@ -11,7 +11,7 @@ use solgame_core::engine::registry::Activation;
 use solgame_core::engine::{
     assist, registry,
     save::{SaveGame, MAX_ACTIONS},
-    Action, Game as _, Layout, RuleGame, ZoneId, ZoneRole,
+    Action, Game as _, GroupSlots, Layout, RuleGame, ZoneId, ZoneRole, MAX_GROUP_SLOTS,
 };
 use std::collections::VecDeque;
 use std::io;
@@ -46,6 +46,7 @@ pub struct GenericTable {
     finish: VecDeque<Action>,
     pub focus: Spot,
     pub selected: Option<Spot>,
+    group: Vec<ZoneId>,
     pub message: &'static str,
     variant: Variant,
     /// Zones that keyboard focus visits, in order.
@@ -100,6 +101,7 @@ impl GenericTable {
                 index: 0,
             },
             selected: None,
+            group: Vec::new(),
             message: "Ready to play.",
             variant,
             piles,
@@ -135,12 +137,24 @@ impl GenericTable {
     }
 
     /// The spot for pile `n`; stacked sources focus their playable top card.
+    fn cell_has_depth(&self, zone: ZoneId) -> bool {
+        self.game
+            .spec()
+            .zones
+            .get(zone.index())
+            .is_some_and(|spec| {
+                spec.role == ZoneRole::Cell
+                    && matches!(spec.layout, Layout::FanDown | Layout::FanRight)
+            })
+    }
+
     pub fn at(&self, n: usize) -> Spot {
         let zone = self.piles[n % self.piles.len()];
         let index = if matches!(
             self.role(zone),
             ZoneRole::Tableau | ZoneRole::Waste | ZoneRole::Reserve
-        ) {
+        ) || self.cell_has_depth(zone)
+        {
             self.game.zone(zone).len().saturating_sub(1)
         } else {
             0
@@ -180,6 +194,9 @@ impl GenericTable {
                 len
             }
             ZoneRole::Tableau => len.checked_sub(spot.index).filter(|&c| c > 0)?,
+            ZoneRole::Cell if self.cell_has_depth(spot.zone) => {
+                len.checked_sub(spot.index).filter(|&c| c > 0)?
+            }
             ZoneRole::Stock => return None,
             ZoneRole::Reserve if len.checked_sub(1) != Some(spot.index) => return None,
             ZoneRole::Waste
@@ -273,7 +290,7 @@ impl GenericTable {
             self.message = "Card moved.";
         } else {
             crate::feedback::rejected();
-            self.message = "That card cannot be played now.";
+            self.message = "Choose a card one rank above or below the waste.";
         }
     }
 
@@ -289,8 +306,61 @@ impl GenericTable {
             .is_some_and(|rule| rule.requires_discard_target() && self.role(spot.zone) == rule.to)
     }
 
+    pub fn uses_group_selection(&self) -> bool {
+        self.game.spec().group_rule().is_some()
+    }
+
+    pub fn group_selection(&self) -> &[ZoneId] {
+        &self.group
+    }
+
+    pub fn group_ready(&self) -> bool {
+        GroupSlots::new(&self.group)
+            .is_some_and(|group| self.game.can_apply(Action::RemoveGroup(group)))
+    }
+
+    /// This is deliberately separate from selecting a card, for mouse and keyboard.
+    pub fn confirm_group(&mut self) {
+        if !self.uses_group_selection() {
+            return;
+        }
+        self.stop_autoplay();
+        self.stop_finish();
+        if self.group_ready()
+            && self.apply(Action::RemoveGroup(
+                GroupSlots::new(&self.group).expect("checked"),
+            ))
+        {
+            self.message = "Group removed.";
+        } else {
+            crate::feedback::rejected();
+            self.message = "That group is not legal. Change the selection or press Esc.";
+        }
+    }
+
+    fn select_group_card(&mut self, spot: Spot) {
+        self.focus = spot;
+        if self.role(spot.zone) == ZoneRole::Discard {
+            self.confirm_group();
+        } else if spot.index == 0 && self.game.can_pick_group(spot.zone) {
+            if let Some(at) = self.group.iter().position(|&zone| zone == spot.zone) {
+                self.group.remove(at);
+            } else if self.group.len() < MAX_GROUP_SLOTS {
+                self.group.push(spot.zone);
+            }
+            self.message = if self.group_ready() {
+                "Group ready. Click the discard pile or press Enter."
+            } else {
+                "Choose cards to make a group. Esc clears the selection."
+            };
+        }
+    }
+
     /// The zone and first card index a drag from `spot` would carry, if any.
     pub fn lift(&self, spot: Spot) -> Option<(ZoneId, usize)> {
+        if self.uses_group_selection() {
+            return None;
+        }
         if self.uses_pair_gestures() {
             return self.pair_card(spot).then_some((spot.zone, spot.index));
         }
@@ -302,6 +372,57 @@ impl GenericTable {
         }
         let (zone, count) = self.source(spot)?;
         Some((zone, self.game.zone(zone).len() - count))
+    }
+
+    /// Keep mandatory click actions (including lone removals) in drag mode.
+    pub fn needs_drag(&self, spot: Spot) -> bool {
+        if self.role(spot.zone) == ZoneRole::Stock {
+            return false;
+        }
+        if let Some(selected) = self.selected {
+            return self.buried_draw_index(selected).is_none();
+        }
+        self.lift(spot).is_some()
+            && !(self.uses_pair_gestures() && self.game.can_apply(Action::Remove(spot.zone)))
+    }
+
+    /// Probe the same source and destination as activate, without committing
+    /// any speculative moves. Count destinations, not paths to the same pile.
+    pub fn only_target(&self) -> Option<Spot> {
+        let picked = self.selected?;
+        let from = picked.zone;
+        let mut targets = (0..self.piles.len()).map(|i| self.at(i)).filter(|&target| {
+            let to = target.zone;
+            if from == to {
+                return false;
+            }
+            if self.uses_pair_gestures() {
+                let pair = if from.index() < to.index() {
+                    Action::Pair(from, to)
+                } else {
+                    Action::Pair(to, from)
+                };
+                return self.pair_card(target) && self.game.can_apply(pair);
+            }
+            if self.is_discard_target(target) {
+                return self.game.can_apply(Action::Remove(from));
+            }
+            if let Some(index) = self.buried_draw_index(picked) {
+                return self
+                    .game
+                    .can_apply(Action::ExtractBuried { from, index, to });
+            }
+            self.source(picked).is_some_and(|(_, n)| {
+                let count = n as u8;
+                self.game.can_apply(Action::Move { from, count, to })
+                    || (self.game.can_lift_compound(from, n)
+                        && self
+                            .game
+                            .can_apply(Action::CompoundMove { from, count, to }))
+            })
+        });
+        let first = targets.next()?;
+        targets.next().is_none().then_some(first)
     }
 
     /// A drag from one pile dropped on another: pick up `from` and play it on
@@ -342,6 +463,7 @@ impl GenericTable {
     /// used by the desktop controller. Invalid actions leave it untouched.
     pub fn execute(&mut self, action: Action) -> Result<(), solgame_core::engine::IllegalMove> {
         let events = self.game.apply(action)?;
+        self.group.clear();
         crate::feedback::applied(&self.game, &events);
         self.serial += 1;
         *self.last_move.borrow_mut() =
@@ -470,7 +592,8 @@ impl GenericTable {
     }
 
     pub fn change_depth(&mut self, step: i32) {
-        if self.role(self.focus.zone) != ZoneRole::Tableau {
+        if self.role(self.focus.zone) != ZoneRole::Tableau && !self.cell_has_depth(self.focus.zone)
+        {
             return;
         }
         let cards = self.game.zone(self.focus.zone);
@@ -557,7 +680,7 @@ impl GenericTable {
         if self.auto.ready(
             &mut self.autoplay,
             now,
-            blocked || self.selected.is_some(),
+            blocked || self.selected.is_some() || !self.group.is_empty(),
             self.game.is_won(),
         ) {
             self.tick_autoplay();
@@ -568,6 +691,7 @@ impl GenericTable {
         if self.is_finishing()
             || !self.autoplay
             || self.selected.is_some()
+            || !self.group.is_empty()
             || self.auto.stalled(self.game.move_count())
         {
             return;
@@ -715,6 +839,7 @@ impl GenericTable {
     }
 
     pub fn cancel(&mut self) {
+        self.group.clear();
         self.stop_autoplay();
         self.stop_finish();
         self.selected = None;
@@ -729,7 +854,7 @@ impl GenericTable {
         }
         let fallback = if spec.has_manual_redeal() {
             Action::Redeal
-        } else if spec.compaction.is_some() {
+        } else if spec.has_manual_fill() {
             Action::Fill
         } else {
             Action::Draw
@@ -769,6 +894,7 @@ impl GenericTable {
     }
 
     pub fn undo(&mut self) {
+        self.group.clear();
         self.serial += 1;
         self.auto.clear_stall();
         self.stop_finish();
@@ -782,6 +908,7 @@ impl GenericTable {
         self.focus = self.at(self.ordinal(self.focus));
     }
     pub fn redo(&mut self) {
+        self.group.clear();
         self.serial += 1;
         self.auto.clear_stall();
         self.stop_finish();
@@ -822,6 +949,9 @@ impl GenericTable {
             self.selected.map_or(0, |s| s.zone.index() as u64 + 1),
             self.selected.map_or(0, |s| s.index as u64 + 1),
             u64::from(moved.is_some()),
+            self.group.iter().fold(0_u64, |key, zone| {
+                key.rotate_left(7) ^ (zone.index() as u64 + 1)
+            }),
         ]
         .into_iter()
         .fold(0xcbf2_9ce4_8422_2325_u64, |h, v| {
@@ -833,7 +963,13 @@ impl GenericTable {
                 let here = announcer::here_phrase(
                     &self.game,
                     (self.focus.zone, self.focus.index),
-                    self.selected.map(|held| (held.zone, held.index)),
+                    self.selected
+                        .map(|held| (held.zone, held.index))
+                        .or_else(|| {
+                            self.group
+                                .contains(&self.focus.zone)
+                                .then_some((self.focus.zone, 0))
+                        }),
                 );
                 match moved {
                     Some(text) => format!("{text}. {here}"),
@@ -843,8 +979,19 @@ impl GenericTable {
             .to_owned()
     }
 
+    fn buried_draw_index(&self, spot: Spot) -> Option<u16> {
+        let index = u16::try_from(spot.index).ok()?;
+        self.game
+            .can_extract_buried(spot.zone, index)
+            .then_some(index)
+    }
+
     pub fn activate(&mut self, spot: Spot) {
         self.stop_autoplay();
+        if self.uses_group_selection() {
+            self.select_group_card(spot);
+            return;
+        }
         if self.role(spot.zone) == ZoneRole::Stock && !self.game.spec().has_manual_stock() {
             return;
         }
@@ -862,6 +1009,11 @@ impl GenericTable {
         }
         self.stop_finish();
         self.focus = spot;
+        let turn = Action::TurnLastReserve(spot.zone);
+        if self.selected.is_none() && self.game.can_apply(turn) && self.apply(turn) {
+            self.message = "Last reserve card turned.";
+            return;
+        }
         // A clock-style game has one forced move: any press plays it.
         if self.activation == Activation::Forced {
             self.selected = None;
@@ -899,6 +1051,9 @@ impl GenericTable {
             if self.source(spot).is_some() {
                 self.selected = Some(spot);
                 self.message = "Choose a destination.";
+            } else if self.buried_draw_index(spot).is_some() {
+                self.selected = Some(spot);
+                self.message = "Buried draw: choose a destination. Esc cancels.";
             } else {
                 self.message = "No face-up card here.";
             }
@@ -906,6 +1061,21 @@ impl GenericTable {
         };
         if Self::same_pile(picked, spot) {
             self.cancel();
+            return;
+        }
+        if let Some(index) = self.buried_draw_index(picked) {
+            if self.apply(Action::ExtractBuried {
+                from: picked.zone,
+                index,
+                to: spot.zone,
+            }) {
+                self.selected = None;
+                self.focus = self.at(self.ordinal(spot));
+                self.message = "Buried draw used.";
+            } else {
+                crate::feedback::rejected();
+                self.message = "No draw used. Choose another destination or press Esc.";
+            }
             return;
         }
         if let Some((from, count)) = self.source(picked) {
@@ -951,6 +1121,42 @@ mod tests {
         t.game
             .zone(t.game.spec().zones_of(ZoneRole::Foundation)[n])
             .len()
+    }
+
+    #[test]
+    fn golf_golden_saves_resume_and_undo_without_rewriting() -> io::Result<()> {
+        use crate::resume::{Saved, Store};
+        // Both files were written by 335ee76 with the same fixed attempt ID.
+        let root = std::env::temp_dir().join(format!("golf-golden-{}", std::process::id()));
+        std::fs::create_dir_all(&root)?;
+        let history = History::new(root.join("history"));
+        let path = root.join("save");
+        let store = Store::new(path.clone());
+        let current = include_bytes!("../tests/fixtures/golf.v3");
+        for bytes in [
+            include_bytes!("../tests/fixtures/golf.v2").as_slice(),
+            current.as_slice(),
+        ] {
+            std::fs::write(&path, bytes)?;
+            let Some(Saved::Generic(save)) = store.load_any()? else {
+                panic!("missing save")
+            };
+            assert_eq!(save.encode().unwrap(), current);
+            let mut table = GenericTable::from_save(save, &history)?;
+            assert_eq!(table.progress().moves, 2);
+            assert_eq!(table.progress().attempt.to_bytes(), [1; 28]);
+            assert!(table.progress().elapsed_ms >= 1234);
+            table.undo();
+            assert_eq!(table.game.move_count(), 1);
+            table.redo();
+            assert_eq!(table.save()?.actions.len(), 2);
+            assert_eq!(std::fs::read(&path)?, bytes);
+            let truncated = &bytes[..bytes.len() - 1];
+            std::fs::write(&path, truncated)?;
+            assert!(store.load_any().is_err());
+            assert_eq!(std::fs::read(&path)?, truncated);
+        }
+        std::fs::remove_dir_all(root)
     }
 
     #[test]

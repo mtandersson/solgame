@@ -5,31 +5,7 @@ use macroquad::prelude::*;
 
 pub const DRAG_DISTANCE: f32 = 7.;
 
-#[derive(Debug, PartialEq, Eq)]
-pub enum Navigation {
-    Pile(i32),
-    Depth(i32),
-    Activate,
-}
-
-pub fn navigation(pressed: impl Fn(KeyCode) -> bool, shift: bool) -> Option<Navigation> {
-    use KeyCode::*;
-    if pressed(Enter) || pressed(Space) {
-        Some(Navigation::Activate)
-    } else if pressed(Tab) || pressed(Left) || pressed(Right) {
-        Some(Navigation::Pile(
-            if pressed(Left) || pressed(Tab) && shift {
-                -1
-            } else {
-                1
-            },
-        ))
-    } else if pressed(Up) || pressed(Down) {
-        Some(Navigation::Depth(if pressed(Up) { -1 } else { 1 }))
-    } else {
-        None
-    }
-}
+pub use solgame_app::host::{navigation, Navigation};
 
 pub trait PileSpot: Copy {
     fn same(self, other: Self) -> bool;
@@ -142,15 +118,41 @@ pub enum BoardCard {
 #[derive(Default)]
 pub struct Clicks {
     previous: Option<(BoardCard, f64, Vec2)>,
+    moved: Option<(f64, Vec2)>,
     press: Option<(f64, Vec2)>,
 }
 
 impl Clicks {
+    // A second press can now hit a different card uncovered by the first.
+    pub fn is_click(&self) -> bool {
+        self.press.is_some()
+    }
+    pub fn committed(&mut self) {
+        let moved = self
+            .press
+            .or_else(|| self.previous.map(|(_, at, pos)| (at, pos)));
+        *self = Self {
+            moved,
+            ..Self::default()
+        };
+    }
+    pub fn repeats_move(&mut self, now: f64, point: Vec2) -> bool {
+        let repeated = self
+            .moved
+            .take()
+            .is_some_and(|(at, pos)| now - at < 0.35 && pos.distance(point) < 8.);
+        if repeated {
+            self.press = None;
+        }
+        repeated
+    }
+
     pub fn update(&mut self, now: f64, point: Vec2, pressed: bool, blocked: bool) {
         if blocked
-            || self
-                .press
-                .is_some_and(|(_, origin)| origin.distance(point) > DRAG_DISTANCE)
+            || !pressed
+                && self
+                    .press
+                    .is_some_and(|(_, origin)| origin.distance(point) > DRAG_DISTANCE)
         {
             *self = Self::default();
         } else if pressed {

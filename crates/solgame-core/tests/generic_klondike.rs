@@ -86,8 +86,8 @@ fn assert_same_board(m: &Map, legacy: &Game, generic: &RuleGame) {
     for s in Suit::ALL {
         assert_eq!(cards(m.foundation[s as usize]), legacy.foundation(s));
     }
-    for c in 0..7 {
-        let g = generic.zone(z(m.tableau[c]));
+    for (c, &zone) in m.tableau.iter().enumerate() {
+        let g = generic.zone(z(zone));
         let l = legacy.column(c);
         assert_eq!(g.len(), l.len());
         for (a, b) in g.iter().zip(l) {

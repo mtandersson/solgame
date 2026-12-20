@@ -78,7 +78,7 @@ pub fn limited() -> Arc<GameSpec> {
             colour: ColourRule::Any,
             suit: SuitRule::Same,
         },
-        MaxRun::One,
+        MaxRun::OneWithEmptyBuffers,
         false,
     )
 }
@@ -112,7 +112,7 @@ pub fn maria() -> Arc<GameSpec> {
             colour: ColourRule::Alternating,
             suit: SuitRule::Any,
         },
-        MaxRun::One,
+        MaxRun::OneWithEmptyBuffers,
         false,
     )
 }
@@ -154,7 +154,7 @@ pub fn diplomat() -> Arc<GameSpec> {
             colour: ColourRule::Any,
             suit: SuitRule::Any,
         },
-        MaxRun::One,
+        MaxRun::OneWithEmptyBuffers,
         false,
     )
 }
@@ -252,7 +252,7 @@ pub const RANK_AND_FILE: &str = "rank-and-file";
 pub const WESTCLIFF: &str = "westcliff";
 
 pub fn emperor() -> Arc<GameSpec> {
-    emperor_family(EMPEROR, "Emperor", MaxRun::One)
+    emperor_family(EMPEROR, "Emperor", MaxRun::OneWithEmptyBuffers)
 }
 
 pub fn rank_and_file() -> Arc<GameSpec> {
@@ -443,7 +443,13 @@ fn base() -> GameSpec {
         rules.push(MoveRule {
             from,
             to: ZoneRole::Tableau,
-            max_run: MaxRun::One,
+            // The base tableau rule is used by Forty Thieves, Deuces and
+            // Forty and Eight. Derived rule profiles explicitly replace it.
+            max_run: if from == ZoneRole::Tableau {
+                MaxRun::OneWithEmptyBuffers
+            } else {
+                MaxRun::One
+            },
             run: suited(RankStep::Any),
             onto: suited(RankStep::Descending),
             empty: EmptyAccepts::Any,
@@ -533,7 +539,7 @@ pub fn switchback() -> Arc<GameSpec> {
                 colour: ColourRule::Alternating,
                 suit: SuitRule::Any,
             },
-            runs: MaxRun::One,
+            runs: MaxRun::OneWithEmptyBuffers,
             empty: EmptyAccepts::Any,
             heights: [2, 3, 4, 5, 6, 6, 5, 4, 3, 2],
             visible: 6,
@@ -633,7 +639,7 @@ pub fn high_meadow() -> Arc<GameSpec> {
                 colour: ColourRule::Any,
                 suit: SuitRule::Any,
             },
-            runs: MaxRun::One,
+            runs: MaxRun::OneWithEmptyBuffers,
             empty: EmptyAccepts::Any,
             heights: [7, 6, 5, 4, 3, 2, 3, 4, 5, 6],
             visible: 1,
@@ -733,7 +739,7 @@ pub fn pocket_parade() -> Arc<GameSpec> {
                 suit: SuitRule::Same,
             },
             cells: 2,
-            runs: MaxRun::One,
+            runs: MaxRun::OneWithEmptyBuffers,
             empty: EmptyAccepts::Any,
             heights: [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
             visible: 3,
@@ -858,7 +864,7 @@ pub fn silver_spire() -> Arc<GameSpec> {
                 suit: SuitRule::Same,
             },
             cells: 2,
-            runs: MaxRun::One,
+            runs: MaxRun::OneWithEmptyBuffers,
             empty: EmptyAccepts::Any,
             heights: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5],
             visible: 1,
@@ -933,7 +939,7 @@ pub fn north_wind() -> Arc<GameSpec> {
                 suit: SuitRule::Any,
             },
             cells: 4,
-            runs: MaxRun::One,
+            runs: MaxRun::OneWithEmptyBuffers,
             empty: EmptyAccepts::Any,
             heights: [6, 5, 4, 3, 2, 1, 1, 2, 3, 4],
             visible: 3,
@@ -1151,7 +1157,7 @@ pub fn river_junction() -> Arc<GameSpec> {
                 suit: SuitRule::Any,
             },
             cells: 1,
-            runs: MaxRun::One,
+            runs: MaxRun::OneWithEmptyBuffers,
             empty: EmptyAccepts::Any,
             heights: [1, 1, 2, 2, 3, 3, 2, 2, 1, 1],
             visible: 2,
@@ -1175,7 +1181,7 @@ pub fn dawn_chorus() -> Arc<GameSpec> {
                 suit: SuitRule::Any,
             },
             cells: 3,
-            runs: MaxRun::One,
+            runs: MaxRun::OneWithEmptyBuffers,
             empty: EmptyAccepts::Any,
             heights: [2, 3, 2, 3, 2, 3, 2, 3, 2, 3],
             visible: 1,
@@ -1199,7 +1205,7 @@ pub fn autumn_loop() -> Arc<GameSpec> {
                 suit: SuitRule::Any,
             },
             cells: 2,
-            runs: MaxRun::One,
+            runs: MaxRun::OneWithEmptyBuffers,
             empty: EmptyAccepts::Any,
             heights: [3, 4, 5, 4, 3, 3, 4, 5, 4, 3],
             visible: 2,
@@ -1216,6 +1222,7 @@ fn refill_table(source: ZoneRole, id: &str, title: &str, table: TableRules) -> A
     Arc::make_mut(&mut spec).refill = Some(RefillRule {
         from: source,
         to: ZoneRole::Tableau,
+        fallback: None,
     });
     spec.validate().expect("valid automatic refill");
     spec
@@ -1286,7 +1293,7 @@ pub fn archipelago() -> Arc<GameSpec> {
                 suit: SuitRule::Same,
             },
             cells: 4,
-            runs: MaxRun::One,
+            runs: MaxRun::OneWithEmptyBuffers,
             empty: EmptyAccepts::Any,
             heights: [1, 5, 1, 5, 1, 5, 1, 5, 1, 5],
             visible: 1,
@@ -1468,7 +1475,7 @@ pub fn evening_star() -> Arc<GameSpec> {
                 suit: SuitRule::Same,
             },
             cells: 3,
-            runs: MaxRun::One,
+            runs: MaxRun::OneWithEmptyBuffers,
             empty: EmptyAccepts::Any,
             heights: [1, 2, 3, 4, 3, 2, 1, 4, 3, 2],
             visible: 2,

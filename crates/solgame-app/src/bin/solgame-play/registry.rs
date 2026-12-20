@@ -49,6 +49,7 @@ fn label(game: &RuleGame, action: Action) -> String {
     let zone = |id: ZoneId| format!("Z{}", id.index());
     match action {
         Action::Draw => "draw".into(),
+        Action::TurnLastReserve(z) => format!("turn last reserve card at {}", zone(z)),
         Action::Fill => "fill grid".into(),
         Action::Redeal => "redeal loose cards".into(),
         Action::DealRow => "deal row".into(),
@@ -59,8 +60,25 @@ fn label(game: &RuleGame, action: Action) -> String {
         Action::CompoundMove { from, to, count } => {
             format!("compound move {} > {} ({count})", zone(from), zone(to))
         }
+        Action::ExtractBuried { from, index, to } => {
+            format!(
+                "buried draw {} card {} > {}",
+                zone(from),
+                index + 1,
+                zone(to)
+            )
+        }
         Action::Remove(z) => format!("remove {}", zone(z)),
         Action::Pair(a, b) => format!("pair {} + {}", zone(a), zone(b)),
+        Action::RemoveGroup(group) => format!(
+            "remove group {}",
+            group
+                .as_slice()
+                .iter()
+                .map(|&id| zone(id))
+                .collect::<Vec<_>>()
+                .join(" + ")
+        ),
     }
 }
 

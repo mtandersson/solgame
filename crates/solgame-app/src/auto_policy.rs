@@ -68,8 +68,16 @@ pub fn new_deal_choice(patience: &str, inherited: bool) -> bool {
     match current() {
         Policy::Keep => inherited,
         Policy::StartOff => false,
-        Policy::PerGame => MEMORY.with(|m| m.borrow().get(patience).copied().unwrap_or(inherited)),
+        Policy::PerGame => MEMORY.with(|m| remembered(&m.borrow(), patience).unwrap_or(inherited)),
     }
+}
+
+/// What was remembered for `patience`, also under a key an earlier build used.
+fn remembered(memory: &BTreeMap<String, bool>, patience: &str) -> Option<bool> {
+    memory.get(patience).copied().or_else(|| {
+        let game = solgame_app::spec_game::SpecGame::from_key(patience)?;
+        game.aliases().find_map(|alias| memory.get(alias).copied())
+    })
 }
 
 /// `Some(wanted)` when a new deal of `patience` must start with a different
@@ -161,6 +169,14 @@ pub fn set_for_test(policy: Policy) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_choice_remembered_under_golfs_old_key_still_applies() {
+        let memory = BTreeMap::from([("golf".to_string(), true)]);
+        assert_eq!(remembered(&memory, "golf-non-wrapping"), Some(true));
+        assert_eq!(remembered(&memory, "golf"), Some(true));
+        assert_eq!(remembered(&memory, "yukon"), None);
+    }
 
     #[test]
     fn keep_is_the_default_and_changes_nothing() {

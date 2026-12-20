@@ -173,3 +173,44 @@ two draws in the headless game.
 Compare [FreeCell with cells](help/freecell-800-after.png) and
 [Pyramid at 2000 × 1370](help/pyramid-2000-after.png). Press End on the Rules
 tab to read the board guide in text. Home returns to the objective.
+
+## Inspect a partly covered card
+
+In Whitehead, hold Ctrl and right-click the visible strip of a covered
+face-up card. The enlarged card stays up while the button is down and for
+at least 1.2 seconds unless dismissed. A click or Escape closes it. Elsewhere Ctrl+right-click opens the play-area menu. Plain
+right-click and double-click retain their configured quick moves.
+
+Press V to inspect by keyboard. Use the arrow keys to browse overlapping
+faces and Escape or V to return. Try the same in Pyramid and on a Draw Three
+waste fan. A back, a fully obscured card and an uncovered top card must never
+appear in the inspection list. The `peek_keeps_the_selected_freecell_card`
+window test checks that dismissal consumes the click and preserves a selection.
+
+## Klondike practice
+
+Make a move, then open Help → Klondike practice (B). Check that the arrow
+matches each explanation. Space plays or pauses and Right takes one step
+and pauses. At the end, replay with Space or stop with Esc. Check that the
+original game, move count, clock and undo history resume where you left off
+and no practice result appears in statistics. Press N after leaving to start
+a normal deal through the usual confirmation.
+
+During practice, press R or click Reveal cards. Verify that playback
+pauses, face-down cards appear in gold and each pile starts with its top card.
+Right and Space should leave the overview unchanged. R or Esc returns to
+the same step with cards hidden. Switching windows also hides the overview.
+
+## Card transfers
+
+Open Look (A). Under Card transfers choose Both (default), Drag only, or
+Click only. In FreeCell, confirm that only the chosen gestures move cards.
+Click only also accepts taps. Stock actions and games with mandatory clicks
+(such as Pyramid) stay available. Check keyboard selection and Undo in each
+mode. Save and reopen to verify that the settings persist.
+
+Enable “Click/tap to the only legal target” with Both or Click only.
+In Klondike Draw One seed 5, tap the ace of hearts in column 3 once.
+It should move home. Double-clicking it on a fresh deal should also make
+just one move. In FreeCell seed 5, tap column 4. With multiple cells
+available the card stays selected until you choose a destination.

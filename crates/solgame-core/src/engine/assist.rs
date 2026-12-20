@@ -36,13 +36,20 @@ pub fn foundation_action(game: &RuleGame, from: ZoneId) -> Option<Action> {
 /// tableau tops, in that order.
 pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
     let spec = game.spec();
-    // One-stack wrapping targets, Two-start wrapping piles and ascending mixed-suit
-    // foundations do not satisfy the ordinary Ace-first safety bound.
-    if spec.rules.iter().any(|rule| {
+    // Alternating or non-Ace wrapping targets and mixed-suit ascending foundations
+    // do not satisfy the ordinary Ace-first safety bound.
+    if spec.zones.iter().any(|zone| {
+        zone.role == ZoneRole::Foundation
+            && (zone.onto_override.is_some() || zone.foundation_indicator.is_some())
+    }) || spec.rules.iter().any(|rule| {
         rule.to == ZoneRole::Foundation
             && (rule.onto.rank == RankStep::AdjacentWrap
                 || (rule.onto.rank == RankStep::AscendingWrap
-                    && rule.empty == EmptyAccepts::Rank(Rank::Two))
+                    && (rule.onto.colour == ColourRule::Alternating
+                        || matches!(
+                            rule.empty,
+                            EmptyAccepts::Rank(Rank::Two) | EmptyAccepts::SharedFoundationBase
+                        )))
                 || (rule.onto.rank == RankStep::Ascending && rule.onto.suit == SuitRule::Any))
     }) {
         return None;
@@ -101,7 +108,8 @@ pub fn supports_final_fan_home(spec: &GameSpec) -> bool {
                 },
                 DealStep::ShuffledFans {
                     batch: 3,
-                    redeals: 2
+                    redeals: 2,
+                    one_buried_draw: false,
                 },
             ]
         )
@@ -233,10 +241,12 @@ pub fn removal_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     let mut sim = game.clone();
     let mut plan = Vec::new();
     for _ in 0..remaining {
-        let action = sim
-            .legal_actions()
-            .into_iter()
-            .find(|a| matches!(a, Action::Pair(..) | Action::Remove(_)))?;
+        let action = sim.legal_actions().into_iter().find(|a| {
+            matches!(
+                a,
+                Action::Pair(..) | Action::Remove(_) | Action::RemoveGroup(_)
+            )
+        })?;
         let discarded = sim.zone(discard).len();
         sim.apply(action).ok()?;
         if sim.zone(discard).len() <= discarded {
@@ -600,10 +610,12 @@ pub fn hints(game: &RuleGame) -> Vec<Action> {
     for action in game.legal_actions() {
         let score = match action {
             Action::CompoundMove { .. } => continue, // Manual shortcut, not a hint.
-            Action::Pair(..) => 95,
+            Action::ExtractBuried { .. } => 12,
+            Action::Pair(..) | Action::RemoveGroup(_) => 95,
             Action::Remove(_) => 90,
             Action::DealRow | Action::Fill | Action::Redeal => 15,
             Action::Draw => 5,
+            Action::TurnLastReserve(_) => 20,
             Action::Move { from, count, to } => {
                 let pile = game.zone(from);
                 let count = usize::from(count);

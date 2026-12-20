@@ -84,6 +84,7 @@ pub fn sir_tommy() -> Arc<GameSpec> {
         refill: Some(RefillRule {
             from: ZoneRole::Stock,
             to: ZoneRole::Reserve,
+            fallback: None,
         }),
         reach: None,
         clock: None,

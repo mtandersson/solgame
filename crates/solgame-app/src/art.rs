@@ -19,6 +19,12 @@ pub fn load_fonts() {
     let regular = load_ttf_font_from_bytes(include_bytes!("../assets/fonts/DejaVuSans.ttf"));
     let bold = load_ttf_font_from_bytes(include_bytes!("../assets/fonts/DejaVuSans-Bold.ttf"));
     if let (Ok(mut regular), Ok(mut bold)) = (regular, bold) {
+        // Grow the regular atlas before the first frame. Resizing it while
+        // drawing Options can invalidate queued glyphs on software GL.
+        let ascii: Vec<_> = (' '..='~').collect();
+        for size in [14, 16, 18, 20, 22, 24, 26, 28, 30] {
+            regular.populate_font_cache(&ascii, size);
+        }
         regular.set_filter(FilterMode::Linear);
         bold.set_filter(FilterMode::Linear);
         FONTS.with(|f| *f.borrow_mut() = Some(std::mem::ManuallyDrop::new((regular, bold))));
@@ -464,7 +470,7 @@ const PIPS: [&[(u8, f32)]; 10] = [
         (2, 1.),
     ],
 ];
-fn face_ink(suit: Suit, theme: FaceTheme) -> Color {
+pub(crate) fn face_ink(suit: Suit, theme: FaceTheme) -> Color {
     suit_ink(suit, theme, crate::appearance::four_colour_suits())
 }
 fn suit_ink(suit: Suit, theme: FaceTheme, four: bool) -> Color {
@@ -487,7 +493,7 @@ fn suit_ink(suit: Suit, theme: FaceTheme, four: bool) -> Color {
     })
 }
 
-fn rank_label(rank: u8) -> &'static str {
+pub(crate) fn rank_label(rank: u8) -> &'static str {
     match rank {
         1 => "A",
         2 => "2",

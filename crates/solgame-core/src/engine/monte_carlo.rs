@@ -59,6 +59,7 @@ pub fn monte_carlo() -> Arc<GameSpec> {
         }),
         compaction: Some(CompactionRule {
             to: ZoneRole::Tableau,
+            trigger: CompactionTrigger::ManualFill,
         }),
         refill: None,
         reach: None,

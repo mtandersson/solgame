@@ -134,3 +134,36 @@ After that: spec batches run in parallel, one family per thread.
 - Licensing: original names where needed, original rules text and art, no copied assets.
 
 See [Adding a patience with existing mechanics](adding-a-patience.md) for the current registry workflow.
+
+## Desktop host contract
+
+The current executable exercises `solgame_app::host` in its existing event
+loop. Platform adapters own their window, event loop and system dialogs.
+The contract uses Macroquad value types for keys, rectangles and vectors.
+It needs no graphics context. A native adapter translates its own events and
+paints the board in its own view.
+
+1. Build menus from `MENUS`. Supply the active window’s enabled commands and
+   toggle values to `Commands`. Resolve a menu notification and its accelerator
+   together, then dispatch the returned command once. Route table operations
+   through `TableCommand` and keyboard navigation through `shared_keys`.
+2. Allocate one `Dialogs` per owner with a stable, distinct `WindowId`.
+   Call `begin_frame` before events with monotonic time and the frame delta
+   in seconds. Pause the attempt clock and block Auto while the board is
+   disabled. Pass the original request back with Accept or Cancel. Ignore
+   stale results, restore focus to the returned owner and consume dismissal
+   input before the next frame. Only an accepted action may change storage.
+3. Fit the unzoomed client with `Projection::fit` and publish its bounds to
+   the board layout before constructing `GenericBoard`. Apply zoom and pan
+   to the camera. Convert client points to framebuffer units once, then use
+   `logical` for pointer input and `device` for painting. Use the same
+   `BoardView` for hit testing and pile order. The renderer owns artwork,
+   animation and overlays. Respect each card’s face-up flag.
+4. Use the same `GenericTable`, `resume::Store` and history as the existing
+   application. Save with `GenericTable::save` and `Store::save_generic`.
+   Keep the existing application directories, attempt identity and replay
+   checks. Platform-specific preferences must not fork the rules or timeline.
+
+Checkpoint confirmation is the first dialog using this boundary. Other
+dialogs and the existing per-family adapters remain in the current frontend
+until their respective migrations. Native rollout still needs desktop testing.

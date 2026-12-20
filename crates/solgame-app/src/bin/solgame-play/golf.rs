@@ -1,5 +1,5 @@
-use solgame_app::golf_table::GolfTable;
-use solgame_core::golf::{Action, Outcome};
+use solgame_app::golf_game::GolfGame;
+use solgame_core::golf::{Action, Outcome, Profile};
 use std::io::{self, BufRead, Write};
 
 pub const HELP: &str = "Golf: play 1 (or 1), draw (D), legal, show, undo, redo, restart, quit. Columns are 1–7; the last card is exposed.";
@@ -11,8 +11,7 @@ fn name(action: Action) -> String {
     }
 }
 
-fn show(table: &GolfTable, mut out: impl Write) -> io::Result<()> {
-    let game = table.game();
+fn show(game: &GolfGame, mut out: impl Write) -> io::Result<()> {
     let suffix = match game.outcome() {
         Outcome::InProgress => "",
         Outcome::Won => " · WON",
@@ -42,7 +41,7 @@ fn show(table: &GolfTable, mut out: impl Write) -> io::Result<()> {
 }
 
 pub fn run(seed: u64, input: impl BufRead, mut out: impl Write) -> io::Result<()> {
-    let mut table = GolfTable::new(seed);
+    let mut table = GolfGame::new(seed, Profile::NonWrapping);
     writeln!(out, "{HELP}")?;
     show(&table, &mut out)?;
     super::command_lines(input, out, |line, out| {
@@ -54,7 +53,6 @@ pub fn run(seed: u64, input: impl BufRead, mut out: impl Write) -> io::Result<()
                     out,
                     "Legal: {}",
                     table
-                        .game()
                         .legal_actions()
                         .into_iter()
                         .map(name)
@@ -71,7 +69,7 @@ pub fn run(seed: u64, input: impl BufRead, mut out: impl Write) -> io::Result<()
                 return show(&table, out);
             }
             "RESTART" => {
-                table.replay();
+                table = GolfGame::new(table.seed(), Profile::NonWrapping);
                 return show(&table, out);
             }
             _ => {}
@@ -87,7 +85,7 @@ pub fn run(seed: u64, input: impl BufRead, mut out: impl Write) -> io::Result<()
                 Action::Play { column }
             }
         };
-        match table.execute(action) {
+        match table.apply(action) {
             Ok(()) => show(&table, out),
             Err(error) => writeln!(out, "Rejected: {error:?}"),
         }

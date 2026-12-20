@@ -66,6 +66,12 @@ pub enum Layout {
     Row,
 }
 
+/// One marked card determines the next starting rank and caps its own home.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FoundationIndicator {
+    pub source: ZoneId,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ZoneSpec {
     pub name: String,
@@ -75,6 +81,15 @@ pub struct ZoneSpec {
     pub grid: (u8, u8),
     /// If set, only cards of this suit may be placed here (fixed-suit foundations).
     pub fixed_suit: Option<Suit>,
+    /// A target-specific rule for an unoccupied pile.
+    pub empty_override: Option<EmptyAccepts>,
+    /// A target-specific link for an occupied pile.
+    pub onto_override: Option<Link>,
+    /// A foundation takes this many copies of each rank, starting at Ace.
+    pub rank_groups: Option<std::num::NonZeroU8>,
+    pub foundation_indicator: Option<FoundationIndicator>,
+    /// A face-down last reserve card turns only on explicit player input.
+    pub manual_last_reveal: bool,
     /// Most cards the zone can hold (a free cell holds one).
     pub capacity: Option<u8>,
     /// Zones that cover this one: its cards are playable only once all of them are empty.
@@ -89,6 +104,11 @@ impl ZoneSpec {
             layout,
             grid,
             fixed_suit: None,
+            empty_override: None,
+            onto_override: None,
+            rank_groups: None,
+            foundation_indicator: None,
+            manual_last_reveal: false,
             capacity: None,
             blocked_by: Vec::new(),
         }
@@ -101,9 +121,48 @@ impl ZoneSpec {
         self.capacity = Some(capacity);
         self
     }
+    pub fn foundation_indicator(mut self, source: ZoneId) -> Self {
+        self.foundation_indicator = Some(FoundationIndicator { source });
+        self
+    }
+    pub fn rank_groups(mut self, copies: std::num::NonZeroU8) -> Self {
+        self.rank_groups = Some(copies);
+        self
+    }
+    pub fn onto_override(mut self, link: Link) -> Self {
+        self.onto_override = Some(link);
+        self
+    }
+    pub fn empty_override(mut self, rule: EmptyAccepts) -> Self {
+        self.empty_override = Some(rule);
+        self
+    }
+    pub fn manual_last_reveal(mut self) -> Self {
+        self.manual_last_reveal = true;
+        self
+    }
     pub fn fixed_suit(mut self, suit: Suit) -> Self {
         self.fixed_suit = Some(suit);
         self
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RankAdvance {
+    One,
+    Two,
+    Three,
+    Four,
+}
+
+impl RankAdvance {
+    const fn value(self) -> u8 {
+        match self {
+            Self::One => 1,
+            Self::Two => 2,
+            Self::Three => 3,
+            Self::Four => 4,
+        }
     }
 }
 
@@ -121,6 +180,8 @@ pub enum RankStep {
     DescendingWrap,
     /// As `Ascending`, and an ace lies on a king.
     AscendingWrap,
+    /// Advance by the declared number of ranks, wrapping after King.
+    Advance(RankAdvance),
     /// The ranks are equal, regardless of suit.
     Equal,
     /// The ranks are equal, or the suits are (Accordion's match).
@@ -140,6 +201,7 @@ pub enum ColourRule {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SuitRule {
     Same,
+    Different,
     Any,
 }
 
@@ -162,6 +224,7 @@ impl Link {
             RankStep::AdjacentWrap => matches!(u.abs_diff(l), 1 | 12),
             RankStep::DescendingWrap => u + 1 == l || (u == 13 && l == 1),
             RankStep::AscendingWrap => u == l + 1 || (u == 1 && l == 13),
+            RankStep::Advance(step) => u == (l - 1 + step.value()) % 13 + 1,
             RankStep::Equal => u == l,
             RankStep::SameRankOrSuit => u == l || upper.suit == lower.suit,
             RankStep::Any => true,
@@ -174,6 +237,7 @@ impl Link {
         };
         let suit_ok = match self.suit {
             SuitRule::Same => upper.suit == lower.suit,
+            SuitRule::Different => upper.suit != lower.suit,
             SuitRule::Any => true,
         };
         rank_ok && colour_ok && suit_ok
@@ -185,6 +249,8 @@ pub enum EmptyAccepts {
     Rank(Rank),
     /// The rank of the bottom card of the first foundation (Canfield's base card).
     FoundationBase,
+    /// Choose any opening rank when all homes are empty, then share it across their suits.
+    SharedFoundationBase,
     Any,
     None,
 }
@@ -192,6 +258,10 @@ pub enum EmptyAccepts {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MaxRun {
     One,
+    /// Ordinary moves are singles; an explicit compound move may certify a run using empty tableau buffers.
+    OneWithEmptyBuffers,
+    /// Ordinary singles; only zones that explicitly accept any card when empty may buffer.
+    OneWithZoneBuffers,
     Unlimited,
     /// Unlimited ordinary runs, with an explicit shortcut using empty tableau buffers.
     UnlimitedWithEmptyBuffers,
@@ -245,7 +315,11 @@ pub enum DealStep {
     },
     /// Fill the tableau in contiguous open fans. When blocked, return only the
     /// tableau cards to a seeded shuffle and deal the same batch size again.
-    ShuffledFans { batch: u8, redeals: u8 },
+    ShuffledFans {
+        batch: u8,
+        redeals: u8,
+        one_buried_draw: bool,
+    },
     /// Deal open fans; later repartition their top-first stream without a shuffle.
     OrderedFans { batch: u8 },
     /// One standard deck, eight open columns of six with distinct ranks in
@@ -257,16 +331,36 @@ pub enum DealStep {
         heights: Vec<u8>,
         face_up_tail: u8,
     },
+    /// Row-wise opening with independently configured height and open tail per zone.
+    OpenTails {
+        role: ZoneRole,
+        columns: Vec<(u8, u8)>,
+    },
     /// Deck order, one card at a time to each zone of the role in turn, until the deck is empty.
     RoundRobin { role: ZoneRole, face_up: bool },
+    /// Deal remaining cards to open columns, promoting each current next rank into its suited home.
+    RoundRobinWithFoundationPromotions { role: ZoneRole },
     /// Deal the first matching card to the first zone of the role without reordering any other cards.
     SpecificCard {
         role: ZoneRole,
         card: Card,
         face_up: bool,
     },
+    /// One matching open card of each listed rank to successive zones of the role.
+    /// The rest of the shuffled deck keeps its order.
+    RanksToPiles { role: ZoneRole, ranks: Vec<Rank> },
     /// Deal one card of this rank to each fixed-suit zone of the role.
     RankToSuitPiles { role: ZoneRole, rank: Rank },
+    /// Put the sole remaining card into its fixed-suit target pile.
+    LastCardToSuitPile { role: ZoneRole },
+    /// Deal the next card straight into the target of its suit.
+    FirstCardToSuitPile { role: ZoneRole },
+    /// Deal one card of each suit at the specified rank, without fixing target suits.
+    RankToUnsuitedPiles { role: ZoneRole, rank: Rank },
+    /// Distribute a standard deck by suit into the first four zones of this role.
+    OpenBySuit { role: ZoneRole },
+    /// Seed the first zone with a red card of this rank and the second with a black card.
+    RankToColourPiles { role: ZoneRole, rank: Rank },
     /// Move matching cards to the bottom of every already-dealt pile of the role,
     /// preserving order among matches and among all other cards.
     StableRankFirst { role: ZoneRole, rank: Rank },
@@ -279,6 +373,8 @@ pub enum DealStep {
 pub enum DealRowWidth {
     Full,
     AllowFinalPartial,
+    /// Deal to occupied target zones, or only the first target if all are empty.
+    OccupiedOnly,
     /// Send a final short row to distinct empty zones instead of the usual piles.
     DivertFinalPartial {
         to: ZoneRole,
@@ -331,11 +427,80 @@ pub enum PairMatch {
     Never,
     Sum(u8),
     EqualRank,
+    SameSuitNonAce,
+    /// Multi-selection only: the legacy Pair action is not accepted.
+    Group(GroupRule),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GroupRule {
+    pub total: u8,
+    pub highest_numeric: Rank,
+    pub numeric_min: u8,
+    pub numeric_max: u8,
+    pub special: SpecialGroup,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpecialGroup {
+    /// Exactly one card of each of these ranks, in any suit.
+    DistinctThree([Rank; 3]),
+    /// Exactly four cards of one rank, at or above the given rank.
+    SameRankFour(Rank),
+}
+
+impl GroupRule {
+    fn numeric_sum(&self, ranks: &[Rank]) -> Option<u16> {
+        ranks
+            .iter()
+            .all(|rank| rank.value() <= self.highest_numeric.value())
+            .then(|| ranks.iter().map(|rank| u16::from(rank.value())).sum())
+    }
+
+    fn special_prefix(&self, ranks: &[Rank]) -> bool {
+        match self.special {
+            SpecialGroup::DistinctThree(expected) => {
+                ranks.len() <= expected.len()
+                    && ranks
+                        .iter()
+                        .enumerate()
+                        .all(|(i, rank)| expected.contains(rank) && !ranks[..i].contains(rank))
+            }
+            SpecialGroup::SameRankFour(min) => {
+                ranks.len() <= 4
+                    && ranks.first().is_none_or(|first| {
+                        first.value() >= min.value() && ranks.iter().all(|rank| rank == first)
+                    })
+            }
+        }
+    }
+
+    fn special_len(&self) -> usize {
+        match self.special {
+            SpecialGroup::DistinctThree(_) => 3,
+            SpecialGroup::SameRankFour(_) => 4,
+        }
+    }
+
+    pub(crate) fn accepts(&self, ranks: &[Rank]) -> bool {
+        ((usize::from(self.numeric_min)..=usize::from(self.numeric_max)).contains(&ranks.len())
+            && self.numeric_sum(ranks) == Some(u16::from(self.total)))
+            || (ranks.len() == self.special_len() && self.special_prefix(ranks))
+    }
+
+    pub(crate) fn can_extend(&self, ranks: &[Rank]) -> bool {
+        (ranks.len() < usize::from(self.numeric_max)
+            && self
+                .numeric_sum(ranks)
+                .is_some_and(|sum| sum < u16::from(self.total)))
+            || (ranks.len() < self.special_len() && self.special_prefix(ranks))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PairReach {
     Any,
+    RowOrColumn,
     /// The two grid points share an edge or (when enabled) a corner.
     Neighbors {
         diagonal: bool,
@@ -360,10 +525,17 @@ impl PairRule {
 }
 
 /// Consolidate single-card slots in spec order, then deal into the trailing
-/// holes from stock. This needs an explicit Fill, even with no stock left.
+/// holes from stock, at the profile’s declared time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CompactionRule {
     pub to: ZoneRole,
+    pub trigger: CompactionTrigger,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CompactionTrigger {
+    ManualFill,
+    AfterRemoval,
 }
 
 /// After every move, an empty zone of role `to` takes the top card of the first
@@ -372,6 +544,8 @@ pub struct CompactionRule {
 pub struct RefillRule {
     pub from: ZoneRole,
     pub to: ZoneRole,
+    /// Optional supply used only after all preferred source piles are empty.
+    pub fallback: Option<ZoneRole>,
 }
 
 /// Moves between zones of one role reach only the first, third, ... nonempty zone
@@ -459,12 +633,24 @@ impl GameSpec {
         }
     }
 
+    pub fn group_rule(&self) -> Option<GroupRule> {
+        match self.pair.as_ref()?.matching {
+            PairMatch::Group(rule) => Some(rule),
+            _ => None,
+        }
+    }
+
     /// Whether this profile permits a manual stock action, even with no stock left.
     pub fn has_manual_stock(&self) -> bool {
         self.stock.is_some()
             || self.deal_row.is_some()
-            || self.compaction.is_some()
+            || self.has_manual_fill()
             || self.has_manual_redeal()
+    }
+
+    pub fn has_manual_fill(&self) -> bool {
+        self.compaction
+            .is_some_and(|rule| rule.trigger == CompactionTrigger::ManualFill)
     }
 
     pub fn gap_redeals(&self) -> Option<u8> {
@@ -476,8 +662,20 @@ impl GameSpec {
 
     pub(crate) fn shuffled_fans(&self) -> Option<(u8, u8)> {
         self.deal.iter().find_map(|step| match *step {
-            DealStep::ShuffledFans { batch, redeals } => Some((batch, redeals)),
+            DealStep::ShuffledFans { batch, redeals, .. } => Some((batch, redeals)),
             _ => None,
+        })
+    }
+
+    pub fn allows_buried_draw(&self) -> bool {
+        self.deal.iter().any(|step| {
+            matches!(
+                step,
+                DealStep::ShuffledFans {
+                    one_buried_draw: true,
+                    ..
+                }
+            )
         })
     }
 
@@ -523,6 +721,17 @@ impl GameSpec {
             .map(|i| ZoneId(i as u16))
     }
 
+    /// The one home this protected reserve may eventually complete.
+    pub(crate) fn indicator_home(&self, source: ZoneId) -> Option<ZoneId> {
+        self.zones
+            .iter()
+            .position(|zone| {
+                zone.foundation_indicator
+                    .is_some_and(|pair| pair.source == source)
+            })
+            .map(|index| ZoneId(index as u16))
+    }
+
     /// Structural checks; run once when a spec is built or loaded.
     pub fn validate(&self) -> Result<(), SpecError> {
         let err = |m: &str| Err(SpecError(format!("{}: {m}", self.id)));
@@ -532,6 +741,68 @@ impl GameSpec {
         for (i, z) in self.zones.iter().enumerate() {
             if self.zones[..i].iter().any(|o| o.name == z.name) {
                 return err("duplicate zone name");
+            }
+            if let Some(copies) = z.rank_groups {
+                if z.role != ZoneRole::Foundation
+                    || z.fixed_suit.is_some()
+                    || z.onto_override.is_some()
+                    || z.empty_override.is_some()
+                    || z.foundation_indicator.is_some()
+                    || copies.get().checked_mul(13) != z.capacity
+                    || z.capacity.is_none()
+                {
+                    return err("rank-group destination needs an unsuited foundation with one slot per copy of each rank");
+                }
+            }
+        }
+        if self
+            .zones
+            .iter()
+            .any(|zone| zone.foundation_indicator.is_some())
+        {
+            let protected = |role| matches!(role, ZoneRole::Reserve | ZoneRole::Foundation);
+            for (index, home) in self.zones.iter().enumerate() {
+                let Some(pair) = home.foundation_indicator else {
+                    continue;
+                };
+                if home.role != ZoneRole::Foundation
+                    || home.capacity != Some(13)
+                    || self.indicator_home(pair.source) != Some(ZoneId(index as u16))
+                    || self.zones.get(pair.source.index()).is_none_or(|marker| {
+                        marker.role != ZoneRole::Reserve
+                            || marker.capacity != Some(1)
+                            || marker.manual_last_reveal
+                    })
+                {
+                    return err("a paired foundation needs a unique one-card reserve indicator");
+                }
+            }
+            if self.rules.iter().any(|rule| {
+                rule.to == ZoneRole::Reserve
+                    || rule.from == ZoneRole::Foundation
+                    || (rule.from == ZoneRole::Reserve && rule.to != ZoneRole::Foundation)
+            }) || self.deal_row.is_some_and(|row| {
+                protected(row.to)
+                    || matches!(row.width, DealRowWidth::DivertFinalPartial { to } if protected(to))
+            }) || self
+                .compaction
+                .is_some_and(|compaction| protected(compaction.to))
+                || self.refill.is_some_and(|refill| {
+                    protected(refill.to)
+                        || protected(refill.from)
+                        || refill.fallback.is_some_and(protected)
+                })
+                || self.clock.is_some_and(|clock| protected(clock.role))
+                || self
+                    .collect
+                    .is_some_and(|collect| protected(collect.from) || protected(collect.to))
+                || self.pair.as_ref().is_some_and(|pair| {
+                    protected(pair.to) || pair.from.iter().copied().any(protected)
+                })
+            {
+                return err(
+                    "paired foundation indicators must remain untouched until their final move",
+                );
             }
         }
         if self.gap_redeals().is_some()
@@ -565,6 +836,20 @@ impl GameSpec {
                 "suited gap rows need a standard open grid and separate redeal and discard slots",
             );
         }
+        if self
+            .zones
+            .iter()
+            .any(|zone| zone.manual_last_reveal && zone.role != ZoneRole::Reserve)
+        {
+            return err("manual last-card reveal needs a reserve");
+        }
+        if let Some(rule) = self.refill {
+            if rule.fallback.is_some_and(|role| {
+                role == rule.from || role == rule.to || self.first_of(role).is_none()
+            }) {
+                return err("refill fallback needs a separate supply role");
+            }
+        }
         if let Some(policy) = self.stock {
             if policy.draw == 0 {
                 return err("stock draw count must be positive");
@@ -580,6 +865,9 @@ impl GameSpec {
             }
             if row.to == ZoneRole::Stock || self.first_of(row.to).is_none() {
                 return err("a deal-row rule needs a distinct nonempty target role");
+            }
+            if row.width == DealRowWidth::OccupiedOnly && row.require_no_empty {
+                return err("an occupied-only row cannot also forbid gaps");
             }
             if let DealRowWidth::DivertFinalPartial { to } = row.width {
                 let final_count = self.zones_of(to).len();
@@ -603,10 +891,38 @@ impl GameSpec {
             {
                 return err("compaction needs a stock and separate single-card slots");
             }
+            if compaction.trigger == CompactionTrigger::AfterRemoval
+                && (!self
+                    .pair
+                    .as_ref()
+                    .is_some_and(|rule| rule.from.contains(&compaction.to))
+                    || self.refill.is_some())
+            {
+                return err("automatic compaction needs a removal rule and no second refill");
+            }
         }
         if let Some(pair) = &self.pair {
             if self.first_of(pair.to).is_none() {
                 return err("a pair rule needs a destination zone");
+            }
+        }
+        if let Some(group) = self.group_rule() {
+            let pair = self.pair.as_ref().expect("group is a removal rule");
+            let tableau = self.zones_of(ZoneRole::Tableau);
+            if pair.from.as_slice() != [ZoneRole::Tableau]
+                || pair.to != ZoneRole::Discard
+                || pair.reach != PairReach::Any
+                || pair.single != SingleRemoval::Never
+                || tableau.is_empty()
+                || tableau.len() > 16
+                || tableau
+                    .iter()
+                    .any(|zone| self.zones[zone.index()].capacity != Some(1))
+                || !(2..=group.numeric_max).contains(&group.numeric_min)
+                || usize::from(group.numeric_max) > super::MAX_GROUP_SLOTS
+                || self.compaction.is_some()
+            {
+                return err("group removal needs a bounded, single-card tableau");
             }
         }
         if let Some(batch) = self
@@ -645,6 +961,16 @@ impl GameSpec {
                 return err("redealt fans need a final positive batch, uncapped tableau and a separate redeal control");
             }
         }
+        if self.allows_buried_draw()
+            && (self.reach.is_some()
+                || self.clock.is_some()
+                || self.pair.is_some()
+                || self.collect.is_some()
+                || self.refill.is_some()
+                || self.flip_exposed)
+        {
+            return err("a buried draw requires ordinary face-up fan placement");
+        }
         for step in &self.deal {
             if matches!(step, DealStep::BatchEach { count: 0, .. }) {
                 return err("deal batch count must be positive");
@@ -656,6 +982,17 @@ impl GameSpec {
                     );
                 }
             }
+            if let DealStep::RanksToPiles { role, ranks } = step {
+                let targets = self.zones_of(*role);
+                if ranks.is_empty()
+                    || ranks.len() != targets.len()
+                    || targets
+                        .iter()
+                        .any(|id| self.zones[id.index()].fixed_suit.is_some())
+                {
+                    return err("rank-list opening needs one rank per unsuited target");
+                }
+            }
             if let DealStep::RankToSuitPiles { role, .. } = step {
                 if self
                     .zones_of(*role)
@@ -663,6 +1000,76 @@ impl GameSpec {
                     .any(|zone| self.zones[zone.index()].fixed_suit.is_none())
                 {
                     return err("rank opening needs suited target piles");
+                }
+            }
+            if let DealStep::LastCardToSuitPile { role } | DealStep::FirstCardToSuitPile { role } =
+                step
+            {
+                let targets = self.zones_of(*role);
+                if targets.len() != Suit::ALL.len()
+                    || Suit::ALL.iter().any(|&suit| {
+                        !targets
+                            .iter()
+                            .any(|id| self.zones[id.index()].fixed_suit == Some(suit))
+                    })
+                {
+                    return err("single suited card opening needs one target for each suit");
+                }
+            }
+            if let DealStep::OpenBySuit { role } = step {
+                let targets = self.zones_of(*role);
+                if self.decks != 1
+                    || self.run_suits.is_some()
+                    || targets.len() < Suit::ALL.len()
+                    || targets
+                        .iter()
+                        .any(|id| self.zones[id.index()].fixed_suit.is_some())
+                {
+                    return err("open suit partition needs a standard deck and four or more unrestricted zones");
+                }
+            }
+            if let DealStep::RankToColourPiles { role, .. } = step {
+                let targets = self.zones_of(*role);
+                if targets.len() != 2
+                    || targets
+                        .iter()
+                        .any(|id| self.zones[id.index()].fixed_suit.is_some())
+                {
+                    return err("colour opening needs exactly two unsuited targets");
+                }
+            }
+            if let DealStep::RankToUnsuitedPiles { role, .. } = step {
+                let targets = self.zones_of(*role);
+                if self.decks != 1
+                    || self.run_suits.is_some()
+                    || targets.len() != Suit::ALL.len()
+                    || targets
+                        .iter()
+                        .any(|id| self.zones[id.index()].fixed_suit.is_some())
+                {
+                    return err("unsuited rank opening needs four unsuited targets and one deck");
+                }
+            }
+            if let DealStep::OpenTails { role, columns } = step {
+                if columns.len() != self.zones_of(*role).len()
+                    || columns.iter().any(|&(height, open)| open > height)
+                {
+                    return err("opening heights and tails must fit their target zones");
+                }
+            }
+            if let DealStep::RoundRobinWithFoundationPromotions { role } = step {
+                let homes = self.zones_of(ZoneRole::Foundation);
+                if self.decks != 1
+                    || self.run_suits.is_some()
+                    || *role != ZoneRole::Tableau
+                    || homes.len() != Suit::ALL.len()
+                    || Suit::ALL.iter().any(|&suit| {
+                        !homes
+                            .iter()
+                            .any(|id| self.zones[id.index()].fixed_suit == Some(suit))
+                    })
+                {
+                    return err("opening promotions need one standard deck and four suited homes");
                 }
             }
             let role = match step {
@@ -673,9 +1080,17 @@ impl GameSpec {
                 | DealStep::RankDistinctEightBySix { role: r }
                 | DealStep::BatchEach { role: r, .. }
                 | DealStep::Heights { role: r, .. }
+                | DealStep::OpenTails { role: r, .. }
                 | DealStep::RoundRobin { role: r, .. }
+                | DealStep::RoundRobinWithFoundationPromotions { role: r }
                 | DealStep::SpecificCard { role: r, .. }
+                | DealStep::RanksToPiles { role: r, .. }
                 | DealStep::RankToSuitPiles { role: r, .. }
+                | DealStep::LastCardToSuitPile { role: r }
+                | DealStep::FirstCardToSuitPile { role: r }
+                | DealStep::RankToUnsuitedPiles { role: r, .. }
+                | DealStep::OpenBySuit { role: r }
+                | DealStep::RankToColourPiles { role: r, .. }
                 | DealStep::StableRankFirst { role: r, .. }
                 | DealStep::Rest { role: r, .. } => *r,
             };

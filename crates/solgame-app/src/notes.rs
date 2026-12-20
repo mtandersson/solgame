@@ -36,6 +36,24 @@ fn path(key: &str, scope: Scope, seed: u64) -> Option<PathBuf> {
     })
 }
 
+/// The note of `key`; a game that earlier builds stored under another key
+/// (Golf was "golf") still shows the note written there until it is saved anew.
+fn load_for(key: &str, scope: Scope, seed: u64) -> String {
+    let own = path(key, scope, seed);
+    let found = own.as_ref().is_some_and(|p| p.exists());
+    if !found {
+        if let Some(game) = solgame_app::spec_game::SpecGame::from_key(key) {
+            for alias in game.aliases().filter(|alias| *alias != key) {
+                let old = path(alias, scope, seed);
+                if old.as_ref().is_some_and(|p| p.exists()) {
+                    return load(&old);
+                }
+            }
+        }
+    }
+    load(&own)
+}
+
 fn load(path: &Option<PathBuf>) -> String {
     use std::io::Read;
     let Some(path) = path else {
@@ -112,7 +130,7 @@ impl Notes {
             failed: false,
             dirty: false,
         };
-        notes.text = load(&notes.path());
+        notes.text = load_for(&notes.key, notes.scope, notes.seed);
         notes
     }
 
@@ -152,7 +170,7 @@ impl Notes {
     fn switch(&mut self, scope: Scope) {
         if scope != self.scope && self.save() {
             self.scope = scope;
-            self.text = load(&self.path());
+            self.text = load_for(&self.key, self.scope, self.seed);
         }
     }
 
@@ -354,6 +372,19 @@ mod tests {
         store(&file, "  \n")?;
         assert!(!file.as_ref().unwrap().exists());
         store(&file, "")?;
+        std::fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn golf_notes_written_under_the_old_key_still_open() -> std::io::Result<()> {
+        let dir = scratch("golf-old-key");
+        std::fs::create_dir_all(&dir)?;
+        // The loader falls back to the old key's file only when the new one is absent.
+        let old = Some(dir.join("golf.txt"));
+        std::fs::write(old.as_ref().unwrap(), "Draw early.")?;
+        assert_eq!(load(&old), "Draw early.");
+        assert!(solgame_app::spec_game::SpecGame::from_key("golf")
+            .is_some_and(|game| game.id() == "golf-non-wrapping"));
         std::fs::remove_dir_all(dir)
     }
 

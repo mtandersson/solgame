@@ -1,0 +1,217 @@
+use macroquad::math::vec2;
+use solgame_app::{
+    board,
+    generic_board::GenericBoard,
+    generic_table::{GenericTable, Spot},
+    history::History,
+};
+use solgame_core::engine::{
+    klondike::YUKON,
+    save::SaveGame,
+    yukon::{DOUBLE_YUKON, HAWAIIAN, ODESSA, RUSSIAN_POINT, YUKON_CELLS},
+    Action, Game as _, ZoneId, ZoneRole,
+};
+
+fn move_cards(from: ZoneId, count: u8, to: ZoneId) -> Action {
+    Action::Move { from, count, to }
+}
+
+fn hit(table: &GenericTable, zone: ZoneId, index: usize) -> Spot {
+    let board = GenericBoard::for_game(&table.game);
+    let rects = board.card_rects(&table.game, zone);
+    let rect = rects
+        .get(index)
+        .copied()
+        .unwrap_or_else(|| board.slot(zone).unwrap());
+    let point = if index + 1 < rects.len() {
+        vec2(rect.center().x, rect.y + 2.)
+    } else {
+        rect.center()
+    };
+    let hit = board.hit(&table.game, point).unwrap();
+    assert_eq!((hit.zone, hit.index), (zone, index));
+    Spot { zone, index }
+}
+
+fn transfer(table: &mut GenericTable, from: ZoneId, count: u8, to: ZoneId) {
+    let pick = hit(
+        table,
+        from,
+        table.game.zone(from).len() - usize::from(count),
+    );
+    let target = hit(table, to, table.game.zone(to).len().saturating_sub(1));
+    let n = table.game.move_count();
+    table.transfer(pick, target);
+    assert_eq!(table.game.move_count(), n + 1);
+}
+
+fn checkpoint(table: &GenericTable) -> std::io::Result<()> {
+    let history = History::new(std::env::temp_dir().join("solgame-yukon-family-checkpoint"));
+    let encoded = table.save()?.encode().unwrap();
+    let resumed = GenericTable::from_save(SaveGame::decode(&encoded).unwrap(), &history)?;
+    assert_eq!(resumed.game.deal_id(), table.game.deal_id());
+    assert_eq!(resumed.game.view(), table.game.view());
+    assert_eq!(resumed.game.move_count(), table.game.move_count());
+    Ok(())
+}
+
+#[test]
+fn shared_desktop_yukon_recipes_have_distinct_openings_and_reachable_piles() -> std::io::Result<()>
+{
+    type Opening = (
+        &'static str,
+        &'static [usize],
+        &'static [usize],
+        usize,
+        usize,
+    );
+    let cases: [Opening; 5] = [
+        (ODESSA, &[6, 8, 8, 8, 8, 8, 6], &[3, 5, 5, 5, 5, 5, 3], 4, 0),
+        (
+            DOUBLE_YUKON,
+            &[6, 7, 8, 9, 10, 11, 12, 13, 14, 14],
+            &[6; 10],
+            8,
+            0,
+        ),
+        (
+            YUKON_CELLS,
+            &[1, 6, 7, 8, 9, 10, 11],
+            &[1, 5, 5, 5, 5, 5, 5],
+            4,
+            0,
+        ),
+        (RUSSIAN_POINT, &[1, 3, 5, 7, 5, 3, 1], &[1; 7], 4, 27),
+        (HAWAIIAN, &[5; 10], &[5; 10], 8, 0),
+    ];
+    for (id, heights, exposed, homes, remaining_stock) in cases {
+        let table = GenericTable::new(id, 0)?;
+        let game = &table.game;
+        assert_eq!(game.deal_id().game.as_str(), id);
+        let columns = game.spec().zones_of(ZoneRole::Tableau);
+        assert_eq!(columns.len(), heights.len());
+        assert_eq!(game.spec().zones_of(ZoneRole::Foundation).len(), homes);
+        let stock = game.spec().first_of(ZoneRole::Stock);
+        assert_eq!(
+            stock.map_or(0, |zone| game.zone(zone).len()),
+            remaining_stock
+        );
+        for ((&zone, &len), &open) in columns.iter().zip(heights).zip(exposed) {
+            let cards = game.zone(zone);
+            assert_eq!(cards.len(), len);
+            assert!(cards[..len - open].iter().all(|card| !card.face_up));
+            assert!(cards[len - open..].iter().all(|card| card.face_up));
+        }
+        let view = game.view();
+        for (span_left, span_width) in [(0., 1000.), (-280., 1560.)] {
+            board::set_visible_span(span_left, span_width);
+            for zone in &view.zones {
+                let found = hit(&table, zone.id, zone.cards.len().saturating_sub(1));
+                assert_eq!(found.zone, zone.id);
+            }
+        }
+        board::set_visible_span(0., 1000.);
+    }
+    Ok(())
+}
+
+#[test]
+fn odessa_and_double_yukon_carry_mixed_tails_and_reveal_exact_hidden_card() -> std::io::Result<()> {
+    for (id, from, to, count) in [(ODESSA, 3, 1, 5), (DOUBLE_YUKON, 2, 7, 6)] {
+        let mut table = GenericTable::new(id, 0)?;
+        let columns = table.game.spec().zones_of(ZoneRole::Tableau);
+        let (from, to) = (columns[from], columns[to]);
+        let before = table.game.clone();
+        let hidden = before.zone(from).len() - usize::from(count);
+        let tail = &before.zone(from)[hidden..];
+        assert!(tail
+            .windows(2)
+            .any(|cards| cards[1].card.rank.value() + 1 != cards[0].card.rank.value()));
+        transfer(&mut table, from, count, to);
+        assert_eq!(&table.game.zone(to)[before.zone(to).len()..], tail);
+        let revealed = table.game.zone(from).last().unwrap();
+        assert_eq!(revealed.instance, before.zone(from)[hidden - 1].instance);
+        assert!(!before.zone(from)[hidden - 1].face_up && revealed.face_up);
+        table.undo();
+        assert_eq!(table.game.view(), before.view());
+        table.redo();
+        assert!(table.game.zone(from).last().unwrap().face_up);
+        checkpoint(&table)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn yukon_cells_keeps_the_yukon_deal_but_never_accepts_a_stack_in_a_cell() -> std::io::Result<()> {
+    let mut table = GenericTable::new(YUKON_CELLS, 0)?;
+    let legacy = GenericTable::new(YUKON, 0)?;
+    let spec = table.game.spec();
+    let cells = spec.zones_of(ZoneRole::Cell);
+    let columns = spec.zones_of(ZoneRole::Tableau);
+    let legacy_columns = legacy.game.spec().zones_of(ZoneRole::Tableau);
+    for (&now, old) in columns.iter().zip(legacy_columns) {
+        assert_eq!(table.game.zone(now), legacy.game.zone(old));
+    }
+    assert_eq!(cells.len(), 2);
+    let from = columns[1];
+    let card = *table.game.zone(from).last().unwrap();
+    let home = spec
+        .zones_of(ZoneRole::Foundation)
+        .into_iter()
+        .find(|&zone| spec.zones[zone.index()].fixed_suit == Some(card.card.suit))
+        .unwrap();
+    assert!(!table.game.can_apply(move_cards(from, 2, cells[0])));
+    transfer(&mut table, from, 1, cells[0]);
+    assert_eq!(table.game.zone(cells[0]), &[card]);
+    assert!(!table.game.can_apply(move_cards(columns[2], 1, cells[0])));
+    transfer(&mut table, cells[0], 1, cells[1]);
+    transfer(&mut table, cells[1], 1, home);
+    assert_eq!(table.game.zone(home), &[card]);
+    assert!(!table.game.can_apply(move_cards(home, 1, cells[0])));
+    checkpoint(&table)
+}
+
+#[test]
+fn russian_point_deals_three_full_rows_then_six_cards_and_never_recycles() -> std::io::Result<()> {
+    let mut table = GenericTable::new(RUSSIAN_POINT, 0)?;
+    let stock = table.game.spec().first_of(ZoneRole::Stock).unwrap();
+    let columns = table.game.spec().zones_of(ZoneRole::Tableau);
+    let seed_view = table.game.clone();
+    for remaining in [20, 13, 6, 0] {
+        let action = hit(&table, stock, table.game.zone(stock).len() - 1);
+        table.activate(action);
+        assert_eq!(table.game.zone(stock).len(), remaining);
+    }
+    for (i, &zone) in columns.iter().enumerate() {
+        assert_eq!(
+            table.game.zone(zone).len(),
+            seed_view.zone(zone).len() + if i < 6 { 4 } else { 3 }
+        );
+        assert!(table.game.zone(zone).last().unwrap().face_up);
+    }
+    assert_eq!(table.game.move_count(), 4);
+    assert!(!table.game.can_apply(Action::DealRow));
+    assert!(!table.game.can_apply(Action::Redeal));
+    table.undo();
+    assert_eq!(table.game.zone(stock).len(), 6);
+    table.redo();
+    assert!(table.game.zone(stock).is_empty());
+    assert_eq!(table.save()?.actions, [Action::DealRow; 4]);
+    checkpoint(&table)
+}
+
+#[test]
+fn hawaiian_plays_only_the_reserve_top_and_does_not_refill_it() -> std::io::Result<()> {
+    let mut table = GenericTable::new(HAWAIIAN, 0)?;
+    let reserve = table.game.spec().first_of(ZoneRole::Reserve).unwrap();
+    let columns = table.game.spec().zones_of(ZoneRole::Tableau);
+    let before = table.game.zone(reserve).to_vec();
+    assert_eq!(before.len(), 54);
+    assert!(before.iter().all(|card| card.face_up));
+    assert!(!table.game.can_apply(move_cards(reserve, 2, columns[6])));
+    transfer(&mut table, reserve, 1, columns[6]);
+    assert_eq!(table.game.zone(reserve), &before[..53]);
+    assert_eq!(table.game.zone(columns[6]).last(), before.last());
+    assert!(!table.game.can_apply(move_cards(columns[6], 1, reserve)));
+    checkpoint(&table)
+}

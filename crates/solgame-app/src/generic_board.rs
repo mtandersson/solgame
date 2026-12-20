@@ -38,7 +38,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
         canfield::CANFIELD,
         clock::CLOCK,
         fan::{FAN, SHAMROCKS},
-        flower_garden::FLOWER_GARDEN,
+        flower_garden::{FLOWER_GARDEN, WILDFLOWER},
         tripeaks::TRIPEAKS_NON_WRAPPING,
     };
     let spec = game.spec();
@@ -79,7 +79,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
             }),
             (0., 22.),
         ),
-        FLOWER_GARDEN => (
+        FLOWER_GARDEN | WILDFLOWER => (
             place(&|_, role, (column, row)| {
                 let x = f32::from(column);
                 match role {

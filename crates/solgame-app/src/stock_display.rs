@@ -18,7 +18,7 @@ pub enum StockDisplay {
 impl StockDisplay {
     /// Discoverability while the card back hides the label inside the slot.
     pub fn shows_fill_shortcut(game: &RuleGame) -> bool {
-        game.spec().compaction.is_some()
+        game.spec().has_manual_fill()
             && matches!(Self::for_game(game), Some(Self::Cards | Self::Ready(_)))
     }
 
@@ -55,7 +55,7 @@ impl StockDisplay {
                 Err(_) => Self::Waiting("Play cards"),
             });
         }
-        if spec.compaction.is_some() {
+        if spec.has_manual_fill() {
             // Monte Carlo may still compact its grid after the last stock card.
             return Some(if game.can_apply(Action::Fill) {
                 Self::Ready("Fill (D)")
@@ -171,7 +171,7 @@ impl StockAmounts {
                 recycles: None,
             };
         }
-        if spec.compaction.is_some() {
+        if spec.has_manual_fill() {
             return Self::default();
         }
         if let Some(policy) = spec.stock {

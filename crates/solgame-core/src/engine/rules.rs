@@ -243,9 +243,17 @@ impl RuleGame {
                     PairMatch::Never => false,
                     PairMatch::Sum(sum) => a.rank.value() + b.rank.value() == sum,
                     PairMatch::EqualRank => a.rank == b.rank,
+                    PairMatch::SameSuitNonAce => {
+                        a.suit == b.suit && a.rank != Rank::Ace && b.rank != Rank::Ace
+                    }
                 };
                 let reaches = match rule.reach {
                     PairReach::Any => true,
+                    PairReach::RowOrColumn => {
+                        let (ax, ay) = self.spec.zones[zones[0].index()].grid;
+                        let (bx, by) = self.spec.zones[zones[1].index()].grid;
+                        ax == bx || ay == by
+                    }
                     PairReach::Neighbors { diagonal } => {
                         let (ax, ay) = self.spec.zones[zones[0].index()].grid;
                         let (bx, by) = self.spec.zones[zones[1].index()].grid;
@@ -597,8 +605,7 @@ impl RuleGame {
         }
     }
 
-    fn fill(&mut self, events: &mut Events) {
-        let (stock, slots) = self.compaction_plan().expect("checked");
+    fn fill(&mut self, stock: ZoneId, slots: Vec<ZoneId>, events: &mut Events) {
         let piles = &mut self.state.zones;
         let mut next = 0;
         for &from in &slots {
@@ -1271,7 +1278,7 @@ impl RuleGame {
                 }
             }
         }
-        if self.compaction_plan().is_ok() {
+        if self.spec.has_manual_fill() && self.compaction_plan().is_ok() {
             out.push(Action::Fill);
         }
         if self.deal_row_plan().is_ok() {
@@ -1421,7 +1428,8 @@ impl Game for RuleGame {
             Action::Draw => self.check_draw(),
             Action::TurnLastReserve(zone) => self.check_turn_last_reserve(zone),
             Action::Redeal => self.check_redeal(),
-            Action::Fill => self.compaction_plan().map(|_| ()),
+            Action::Fill if self.spec.has_manual_fill() => self.compaction_plan().map(|_| ()),
+            Action::Fill => Err(IllegalMove::NoRule),
             Action::DealRow => self.deal_row_plan().map(|_| ()),
             Action::Move { from, count, to } => self.check_move(from, count, to),
             Action::ExtractBuried { from, index, to } => self.check_extract_buried(from, index, to),
@@ -1454,7 +1462,10 @@ impl Game for RuleGame {
                 }
                 events.push(Event::StockRecycled);
             }
-            Action::Fill => self.fill(&mut events),
+            Action::Fill => {
+                let (stock, slots) = self.compaction_plan().expect("checked");
+                self.fill(stock, slots, &mut events);
+            }
             Action::TurnLastReserve(zone) => {
                 self.state.zones[zone.index()][0].face_up = true;
                 events.push(Event::CardFlipped {
@@ -1519,6 +1530,13 @@ impl Game for RuleGame {
                     events.push(Event::CardsMoved { from, to, count: 1 });
                 }
                 self.flip_uncovered(&mut events);
+                if self.spec.compaction.is_some_and(|rule| {
+                    rule.trigger == super::spec::CompactionTrigger::AfterRemoval
+                }) {
+                    if let Ok((stock, slots)) = self.compaction_plan() {
+                        self.fill(stock, slots, &mut events);
+                    }
+                }
             }
             Action::DealRow => {
                 let (stock, targets) = self.deal_row_plan().expect("checked");

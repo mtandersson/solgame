@@ -9,7 +9,7 @@ use crate::{
 };
 use macroquad::prelude::{draw_line, Rect, WHITE};
 use solgame_app::generic_board::GenericBoard;
-use solgame_app::stock_display::StockDisplay;
+use solgame_app::stock_display::{StockAmounts, StockDisplay};
 use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
 
 /// What the caller decides about one drawing of the table.
@@ -28,6 +28,8 @@ pub struct Paint<'a> {
     /// A card's band shows once the card above it (index + 1) has landed.
     pub deal_order: &'a dyn Fn(ZoneId, usize) -> Option<usize>,
     pub deal_total: usize,
+    /// Finite amounts not already labeled by the variant next to this stock.
+    pub stock_amounts: StockAmounts,
     /// Report cards to the shared glide queue, so moves glide and turns flip.
     /// The caller brackets the frame with `card_flight` begin and `draw_flights`.
     pub track: bool,
@@ -50,7 +52,7 @@ const LOCATE: u32 = 0xffd23f;
 
 /// Paint only the actionable outline; callers continue to render physical cards
 /// and keep their original hitboxes, even when the supply is exhausted.
-pub fn empty_stock(slot: Rect, display: StockDisplay) {
+pub fn empty_stock(slot: Rect, display: StockDisplay, amounts: StockAmounts) {
     let (label, exhausted, ready) = match display {
         StockDisplay::Cards => {
             empty(slot, None);
@@ -84,15 +86,39 @@ pub fn empty_stock(slot: Rect, display: StockDisplay) {
             if contrast { WHITE } else { rgb(0x9caeaa) },
         );
     }
-    let text_room = (slot.w - 8.).max(1.);
-    let size = (17. * text_room / art::text_width(label, 17.).max(1.))
-        .min(17.)
-        .floor();
-    crate::centered(
+    let quantity = if exhausted {
+        None
+    } else {
+        amounts.captions().next()
+    };
+    if let Some((number, unit)) = quantity.as_deref().and_then(|text| text.split_once(' ')) {
+        if let Some([(action_y, action_size), (number_y, number_size), (unit_y, unit_size)]) =
+            compact_quantity_lines(slot)
+        {
+            let ink = if contrast || ready {
+                WHITE
+            } else {
+                rgb(0xc9d8d1)
+            };
+            stock_caption(slot, label, action_y, action_size, ink);
+            stock_caption(slot, number, number_y, number_size, ink);
+            stock_caption(slot, unit, unit_y, unit_size, ink);
+            return;
+        }
+    }
+    let center = slot.center();
+    stock_caption(
+        slot,
         label,
-        slot.center().x,
-        slot.center().y + if exhausted { 1. } else { 5. },
-        size,
+        center.y
+            + if quantity.is_some() {
+                -3.
+            } else if exhausted {
+                1.
+            } else {
+                5.
+            },
+        17.,
         if contrast {
             WHITE
         } else if ready {
@@ -101,6 +127,61 @@ pub fn empty_stock(slot: Rect, display: StockDisplay) {
             rgb(0xc9d8d1)
         },
     );
+    if let Some(quantity) = quantity {
+        stock_caption(
+            slot,
+            &quantity,
+            center.y + 13.,
+            15.,
+            if contrast { WHITE } else { rgb(0xc9d8d1) },
+        );
+    }
+}
+
+/// A tall, narrow empty control (such as Gaps) has more vertical than
+/// horizontal room. Keep the number large rather than squeezing three words
+/// onto one line.
+fn compact_quantity_lines(slot: Rect) -> Option<[(f32, f32); 3]> {
+    let center = slot.center().y;
+    (slot.w <= 72. && slot.h >= 64.).then_some([
+        (center - 17., 15.),
+        (center + 5., 23.),
+        (center + 22., 14.),
+    ])
+}
+
+/// Captions may also sit below a native pile; fit them to the same width.
+pub fn stock_caption(
+    slot: Rect,
+    label: &str,
+    y: f32,
+    nominal: f32,
+    ink: macroquad::prelude::Color,
+) {
+    let room = (slot.w - 8.).max(1.);
+    let size = (nominal * room / art::text_width(label, nominal).max(1.))
+        .clamp(1., nominal)
+        .floor();
+    crate::centered(label, slot.center().x, y, size, ink);
+}
+
+fn stock_amount_badges(slot: Rect, amounts: StockAmounts) {
+    // Separate from the center warning band. Counts are read-only, not buttons.
+    for (i, label) in amounts.captions().rev().enumerate() {
+        let y = slot.bottom() - 7. - 16. * i as f32;
+        let band = Rect::new(slot.x + 3., y - 11., slot.w - 6., 15.);
+        if crate::view_options::current().contrast {
+            art::plate(band, 3., WHITE);
+            art::plate(
+                Rect::new(band.x + 1., band.y + 1., band.w - 2., band.h - 2.),
+                3.,
+                macroquad::prelude::BLACK,
+            );
+        } else {
+            art::plate(band, 3., rgb(0x182b29));
+        }
+        stock_caption(slot, &label, y, 13., WHITE);
+    }
 }
 
 fn blocked_stock(slot: Rect, label: &str) {
@@ -152,7 +233,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
             if let Some(label) = (paint.empty)(zone) {
                 if Some(zone) == stock {
                     if let Some(display) = stock_display {
-                        empty_stock(slot, display);
+                        empty_stock(slot, display, paint.stock_amounts);
                     }
                 } else {
                     empty(slot, label);
@@ -217,10 +298,11 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
             }
         }
         if Some(zone) == stock && landed.last() == Some(&true) {
-            if let Some(StockDisplay::Blocked(label)) = stock_display {
-                if let Some(&rect) = rects.last() {
+            if let Some(&rect) = rects.last() {
+                if let Some(StockDisplay::Blocked(label)) = stock_display {
                     blocked_stock(rect, label);
                 }
+                stock_amount_badges(rect, paint.stock_amounts);
             }
         }
         if let Some(wanted) = paint.locate {
@@ -276,5 +358,22 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                 focus_frame(rect, rgb(FOCUS));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gaps_stock_reserves_a_large_digit_between_separate_action_and_unit_lines() {
+        let slot = Rect::new(33., 515., 66., 84.);
+        let [(action, action_size), (number, number_size), (unit, unit_size)] =
+            compact_quantity_lines(slot).unwrap();
+        assert!(action - action_size > slot.y);
+        assert!(action < number && number < unit && unit < slot.bottom());
+        assert!(number_size > action_size && number_size > unit_size);
+        assert!(compact_quantity_lines(Rect::new(0., 0., 66., 55.)).is_none());
+        assert!(compact_quantity_lines(Rect::new(0., 0., 117., 145.)).is_none());
     }
 }

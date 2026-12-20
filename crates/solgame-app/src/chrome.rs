@@ -787,7 +787,7 @@ fn clock(ms: u64) -> String {
 pub fn status(
     title: &str,
     progress: solgame_app::history::Win,
-    remaining: (&str, usize),
+    remaining: Option<(&str, usize)>,
     show_timer: bool,
 ) {
     if !crate::view_options::current().status {
@@ -812,7 +812,10 @@ pub fn status(
                 String::new()
             },
         ),
-        (0.14, format!("{} {}", remaining.0, remaining.1)),
+        (
+            0.14,
+            remaining.map_or_else(String::new, |(label, count)| format!("{label} {count}")),
+        ),
         (
             if score.is_some() { 0.12 } else { 0. },
             score.map(|score| score.label()).unwrap_or_default(),

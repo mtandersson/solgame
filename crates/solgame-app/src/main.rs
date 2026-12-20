@@ -1613,6 +1613,8 @@ impl Hints {
             );
             chrome::message(if hint == EngineAction::Fill {
                 "Hint: Fill the grid (D)."
+            } else if matches!(hint, EngineAction::TurnLastReserve(_)) {
+                "Hint: turn the last reserve card."
             } else if hint == EngineAction::Redeal {
                 "Hint: Redeal the loose cards (D)."
             } else if matches!(hint, EngineAction::ExtractBuried { .. }) {
@@ -1685,8 +1687,26 @@ fn hint_rects(
         EngineAction::Draw | EngineAction::DealRow | EngineAction::Fill | EngineAction::Redeal => {
             stock().into_iter().collect()
         }
-        EngineAction::Remove(z) => top(z).into_iter().collect(),
+        EngineAction::Remove(z) | EngineAction::TurnLastReserve(z) => top(z).into_iter().collect(),
         EngineAction::Pair(a, b) => top(a).into_iter().chain(top(b)).collect(),
+    }
+}
+
+fn stock_lattice_home_label(game: &RuleGame) -> &'static str {
+    use solgame_core::engine::EmptyAccepts;
+    const LABELS: [&str; 13] = [
+        "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K",
+    ];
+    if game.spec().rules.iter().any(|rule| {
+        rule.to == ZoneRole::Foundation && rule.empty == EmptyAccepts::SharedFoundationBase
+    }) {
+        game.spec()
+            .zones_of(ZoneRole::Foundation)
+            .into_iter()
+            .find_map(|zone| game.zone(zone).first())
+            .map_or("", |card| LABELS[usize::from(card.card.rank.value() - 1)])
+    } else {
+        "A"
     }
 }
 
@@ -1765,6 +1785,17 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
             empty: &|zone| {
                 b.shows_empty(game, zone).then(|| {
                     Some(match game.spec().zones[zone.index()].role {
+                        ZoneRole::Foundation
+                            if matches!(
+                                solgame_core::engine::registry::lookup(&game.spec().id)
+                                    .map(|entry| entry.metadata().desktop.board),
+                                Some(solgame_core::engine::registry::BoardProfile::Grid(
+                                    solgame_core::engine::registry::Grid::StockLattice { .. }
+                                ))
+                            ) =>
+                        {
+                            stock_lattice_home_label(game)
+                        }
                         ZoneRole::Foundation if b.places_own_zones() && feed.is_none() => "",
                         ZoneRole::Foundation => foundation_label(active),
                         ZoneRole::Cell => "Cell",

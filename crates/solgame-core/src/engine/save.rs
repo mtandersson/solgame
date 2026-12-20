@@ -13,6 +13,7 @@
 //!       | 3 DealRow | 4 Remove{u16} | 5 Pair{u16, u16} | 6 Fill | 7 Redeal
 //!       | 8 CompoundMove{u16 from, u16 to, u8 count}
 //!       | 9 ExtractBuried{u16 from, u16 to, u16 index}
+//!       | 10 TurnLastReserve{u16}
 //! ```
 //!
 //! The schema version is independent of game rule revisions: a save names the
@@ -166,6 +167,10 @@ impl SaveGame {
                     body.extend(index.to_le_bytes());
                 }
                 Action::Draw => body.push(2),
+                Action::TurnLastReserve(zone) => {
+                    body.push(10);
+                    body.extend(zone.0.to_le_bytes());
+                }
                 Action::DealRow => body.push(3),
                 Action::Fill => body.push(6),
                 Action::Redeal => body.push(7),
@@ -274,6 +279,7 @@ impl SaveGame {
                         to,
                     }
                 }
+                10 => Action::TurnLastReserve(ZoneId(r.u16()?)),
                 _ => return Err(SaveError::Malformed("unknown action")),
             });
         }

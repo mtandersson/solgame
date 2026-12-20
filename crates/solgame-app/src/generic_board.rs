@@ -140,6 +140,12 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
             }),
             (0., 22.),
         ),
+        Grid::StockLattice { .. } => (
+            place(&|_, _, (column, row)| {
+                (57. + f32::from(column) * 100., 84. + f32::from(row) * 132.)
+            }),
+            (0., 22.),
+        ),
         Grid::ThreeByThree => (
             place(&|_, role, (column, row)| {
                 let (column, row) = (f32::from(column), f32::from(row));
@@ -193,7 +199,11 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         order,
         step,
         fan_all,
-        fan_height: matches!(grid, Grid::Fans(_)).then_some(190.),
+        fan_height: match grid {
+            Grid::Fans(_) => Some(190.),
+            Grid::StockLattice { fan_height } => Some(f32::from(fan_height)),
+            _ => None,
+        },
     })
 }
 

@@ -1222,6 +1222,7 @@ fn refill_table(source: ZoneRole, id: &str, title: &str, table: TableRules) -> A
     Arc::make_mut(&mut spec).refill = Some(RefillRule {
         from: source,
         to: ZoneRole::Tableau,
+        fallback: None,
     });
     spec.validate().expect("valid automatic refill");
     spec

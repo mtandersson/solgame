@@ -40,6 +40,7 @@ pub mod sir_tommy;
 mod spec;
 pub mod spider;
 pub mod streets_and_alleys;
+pub mod supply;
 pub mod thirteens;
 pub mod tripeaks;
 pub mod trusty_twelve;

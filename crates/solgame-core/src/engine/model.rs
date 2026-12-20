@@ -34,6 +34,8 @@ pub enum Action {
     },
     /// Stock to waste, or recycle the waste when the stock is empty.
     Draw,
+    /// Explicitly turn the sole remaining face-down card of an opted-in reserve.
+    TurnLastReserve(ZoneId),
     /// Remove the playable top card of a zone (a lone king in Pyramid).
     Remove(ZoneId),
     /// Remove the playable top cards of two zones together.

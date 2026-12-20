@@ -297,16 +297,19 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
     let total = paint.deal_total;
     let stock = game.spec().first_of(ZoneRole::Stock);
     let stock_display = StockDisplay::for_game(game);
-    for zone in board.draw_order(game) {
-        let Some(slot) = board.slot(zone) else {
-            continue;
-        };
+    use solgame_app::host::{BoardView, Pile};
+    let view = BoardView { game, board };
+    for Pile {
+        zone,
+        slot,
+        mut rects,
+        fanned,
+    } in view.piles()
+    {
         let all = game.zone(zone);
         // Cards being dragged are drawn under the pointer, not on their pile.
         let cards = &all[..(paint.shown)(zone, all.len()).min(all.len())];
-        let mut rects = board.card_rects(game, zone);
         rects.truncate(cards.len());
-        let fanned = board.fanned(game, zone);
         let mut start = cards.len().saturating_sub(1);
         if !fanned {
             for (index, rect) in rects.iter_mut().enumerate() {

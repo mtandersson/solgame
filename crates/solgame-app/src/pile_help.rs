@@ -77,6 +77,9 @@ pub fn toggle() {
     SESSION.with(|help| help.borrow_mut().toggle());
 }
 
+pub fn enabled() -> bool {
+    SESSION.with(|help| help.borrow().enabled())
+}
 pub fn menu_label() -> &'static str {
     SESSION.with(|help| {
         if help.borrow().enabled() {

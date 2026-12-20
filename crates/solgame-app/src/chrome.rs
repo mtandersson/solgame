@@ -5,11 +5,8 @@ use crate::palette::palette;
 use macroquad::prelude::*;
 use std::cell::RefCell;
 
-const X0: f32 = 14.;
-const PITCH: f32 = 65.;
-const Y: f32 = 28.;
-pub const HEIGHT: f32 = 42.;
-const WIDTH: f32 = 63.;
+pub use solgame_app::host::{Command as Tool, HEIGHT};
+use solgame_app::host::{Commands, MENUS};
 /// Header band height; game boards start below it.
 pub const HEADER: f32 = 74.;
 const MENU_H: f32 = 24.;
@@ -28,132 +25,6 @@ pub fn status_top() -> f32 {
 
 pub fn message_top() -> f32 {
     status_top() - (STATUS_TOP - MESSAGE_TOP)
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Tool {
-    // Slot order is the declaration order. Buttons every game shows come first,
-    // then those only some games offer, so a game never has a gap in its toolbar.
-    Games,
-    Save,
-    Resume,
-    Help,
-    Look,
-    New,
-    Replay,
-    Undo,
-    Redo,
-    Hint,
-    History,
-    Change,
-    Auto,
-    Finish,
-    Draw,
-    PileHelp,
-    SelectDeal,
-    CopyDeal,
-    Toolbar,
-    Status,
-    Fullscreen,
-    About,
-    Exit,
-    Sound,
-    Volume,
-    Autosave,
-    Contrast,
-    ZoomIn,
-    ZoomOut,
-    ZoomReset,
-    /// Menu only: freezes the clock, Auto and gestures until resumed.
-    Pause,
-    /// Menu only: cycles the animation speed.
-    Speed,
-    Spacing,
-    Piles,
-    /// Menu only: the rank-by-suit overview of visible cards.
-    Overview,
-    Practice,
-    /// Menu only: the daily patience calendar.
-    Daily,
-    /// Menu only: cycles what Auto does on a new deal.
-    AutoStart,
-    /// Menu only: private notes on the patience or the deal.
-    Notes,
-    /// Keep the position of the deal on the board (#492).
-    Mark,
-    /// Go back to the marked position and keep where the player was as the new mark.
-    ReturnToMark,
-}
-
-impl Tool {
-    const fn index(self) -> usize {
-        self as usize
-    }
-
-    pub const fn rect(self) -> Rect {
-        Rect::new(X0 + PITCH * self.index() as f32, Y, WIDTH, HEIGHT)
-    }
-
-    const fn command(self) -> (&'static str, KeyCode, bool) {
-        match self {
-            Self::Games => ("Games", KeyCode::F10, false),
-            Self::Save => ("Save", KeyCode::F11, false),
-            Self::Resume => ("Continue", KeyCode::F12, false),
-            Self::Help => ("Help", KeyCode::F1, false),
-            Self::Look => ("Look", KeyCode::A, false),
-            Self::New => ("New", KeyCode::N, false),
-            Self::Replay => ("Replay", KeyCode::R, false),
-            Self::Undo => ("Undo", KeyCode::Z, true),
-            Self::Redo => ("Redo", KeyCode::Y, true),
-            Self::Hint => ("Hint", KeyCode::H, false),
-            Self::History => ("Stats", KeyCode::F5, false),
-            Self::Change => ("Change", KeyCode::F9, false),
-            Self::Auto => ("Auto", KeyCode::F7, false),
-            Self::Finish => ("Finish", KeyCode::F8, false),
-            Self::Draw => ("Draw", KeyCode::F6, false),
-            Self::PileHelp => ("Pile help", KeyCode::P, true),
-            Self::SelectDeal => ("Select deal…", KeyCode::G, true),
-            Self::CopyDeal => ("Copy deal", KeyCode::C, true),
-            Self::Toolbar => ("Toolbar", KeyCode::T, true),
-            Self::Status => ("Status bar", KeyCode::B, true),
-            Self::Fullscreen => ("Fullscreen", KeyCode::F, true),
-            Self::About => ("About Solgame", KeyCode::I, true),
-            Self::Sound => ("Sound", KeyCode::M, true),
-            Self::Autosave => ("Automatic saving", KeyCode::S, true),
-            Self::Volume => ("Volume", KeyCode::L, true),
-            Self::ZoomIn => ("Zoom in", KeyCode::Equal, true),
-            Self::ZoomOut => ("Zoom out", KeyCode::Minus, true),
-            Self::ZoomReset => ("Reset zoom", KeyCode::Key0, true),
-            Self::Contrast => ("High contrast", KeyCode::K, true),
-            Self::Pause => ("Pause", KeyCode::P, false),
-            Self::Speed => ("Animation speed", KeyCode::J, true),
-            Self::Spacing => ("Card spacing", KeyCode::R, true),
-            Self::Piles => ("Pile overview…", KeyCode::H, true),
-            Self::Overview => ("Card overview", KeyCode::O, false),
-            Self::Practice => ("Klondike practice", KeyCode::B, false),
-            Self::Daily => ("Daily patience…", KeyCode::E, true),
-            Self::AutoStart => ("Auto on new deals", KeyCode::W, true),
-            Self::Notes => ("Notes…", KeyCode::X, true),
-            Self::Mark => ("Mark position", KeyCode::D, true),
-            Self::ReturnToMark => ("Return to mark", KeyCode::U, true),
-            Self::Exit => ("Exit", KeyCode::Q, true),
-        }
-    }
-    fn label(self) -> &'static str {
-        self.command().0
-    }
-    pub const fn code(self) -> KeyCode {
-        self.command().1
-    }
-    fn key(self) -> String {
-        let (_, key, ctrl) = self.command();
-        match key {
-            KeyCode::Equal => "Ctrl++".into(),
-            KeyCode::Minus => "Ctrl+-".into(),
-            KeyCode::Key0 => "Ctrl+0".into(),
-            _ => format!("{}{:?}", if ctrl { "Ctrl+" } else { "" }, key),
-        }
-    }
 }
 
 pub fn menu_y(view: crate::view_options::View) -> f32 {
@@ -230,76 +101,6 @@ pub fn header() {
     }
 }
 
-/// Group commands once. A toolbar command uses the same slot when invoked from here.
-const MENUS: [(&str, &[Tool]); 5] = [
-    (
-        "Game",
-        &[
-            Tool::New,
-            Tool::Replay,
-            Tool::Daily,
-            Tool::Notes,
-            Tool::Pause,
-            Tool::SelectDeal,
-            Tool::CopyDeal,
-            Tool::Games,
-            Tool::Change,
-            Tool::Save,
-            Tool::Resume,
-            Tool::Exit,
-        ],
-    ),
-    (
-        "Edit",
-        &[
-            Tool::Undo,
-            Tool::Redo,
-            Tool::Hint,
-            Tool::Finish,
-            Tool::Auto,
-            Tool::Draw,
-            Tool::Mark,
-            Tool::ReturnToMark,
-        ],
-    ),
-    (
-        "View",
-        &[
-            Tool::History,
-            Tool::Overview,
-            Tool::Toolbar,
-            Tool::Status,
-            Tool::Fullscreen,
-            Tool::Contrast,
-            Tool::ZoomIn,
-            Tool::ZoomOut,
-            Tool::ZoomReset,
-        ],
-    ),
-    (
-        "Options",
-        &[
-            Tool::Look,
-            Tool::Sound,
-            Tool::Volume,
-            Tool::Speed,
-            Tool::Spacing,
-            Tool::AutoStart,
-            Tool::Autosave,
-        ],
-    ),
-    (
-        "Help",
-        &[
-            Tool::Help,
-            Tool::PileHelp,
-            Tool::Piles,
-            Tool::Practice,
-            Tool::About,
-        ],
-    ),
-];
-
 #[derive(Default)]
 struct MenuState {
     open: Option<usize>,
@@ -309,6 +110,7 @@ struct MenuState {
     about: bool,
     pending: Option<Tool>,
     /// Tools the current game shows; the rest are greyed out in the menus.
+    auto: bool,
     shown: Vec<Tool>,
     drawn: Vec<Tool>,
 }
@@ -423,6 +225,9 @@ pub struct MenuInput {
     pub pauses_auto: bool,
 }
 
+pub fn set_auto(on: bool) {
+    MENU.with(|m| m.borrow_mut().auto = on);
+}
 impl MenuState {
     fn select(&mut self, menu: usize) {
         self.open = Some(menu);
@@ -469,13 +274,15 @@ impl MenuState {
             return true;
         }
         if ctrl {
-            if let Some(&tool) = self.shown.iter().find(|t| {
-                t.command().2
-                    && t.code() == key
-                    && !matches!(
-                        t,
-                        Tool::Undo | Tool::Redo | Tool::CopyDeal | Tool::SelectDeal
-                    )
+            let commands = Commands {
+                enabled: &self.shown,
+                toggles: &[],
+            };
+            if let Some(tool) = commands.resolve(None, Some((key, ctrl))).filter(|t| {
+                !matches!(
+                    t,
+                    Tool::Undo | Tool::Redo | Tool::CopyDeal | Tool::SelectDeal
+                )
             }) {
                 self.pending = Some(tool);
                 return true;
@@ -516,10 +323,13 @@ pub fn menu_input(mouse: Vec2, pressed: bool, enabled: bool) -> MenuInput {
                 m.pending = Some(t);
             }
             // Dispatch on the next frame, after Enter and mouse presses have cleared.
-            if !pressed {
+            if !pressed && pending.is_none() {
                 for k in get_keys_pressed() {
                     if m.keyboard(k, alt, ctrl) {
                         result.pauses_auto = true;
+                        if m.pending.is_some() {
+                            break;
+                        }
                     }
                 }
             }
@@ -565,18 +375,21 @@ fn menu_input_with(
             if let Some(open) = m.open {
                 let current = title.unwrap_or(open);
                 m.open = (!pressed).then_some(current);
-                let tool = if pressed && title != Some(current) {
+                let choice = if pressed && title != Some(current) {
                     MENUS[current]
                         .1
                         .iter()
                         .enumerate()
                         .find(|&(i, _)| item_hit(current, i))
                         .map(|(_, &tool)| tool)
-                        .filter(|tool| m.shown.contains(tool))
                 } else {
                     None
                 };
-                (pressed, tool)
+                let commands = Commands {
+                    enabled: &m.shown,
+                    toggles: &[],
+                };
+                (pressed, commands.resolve(choice, None))
             } else if let (true, Some(i)) = (pressed, title) {
                 m.open = Some(i);
                 (true, None)
@@ -636,9 +449,24 @@ pub fn draw_menu(mouse: Vec2) {
         draw_rectangle(d.x + 2., d.y + 2., d.w, d.h, Color::new(0., 0., 0., 0.25));
         draw_rectangle(d.x, d.y, d.w, d.h, rgb(palette().surface));
         draw_rectangle_lines(d.x, d.y, d.w, d.h, 1., rgb(palette().border));
+        let view = crate::view_options::current();
+        let commands = Commands {
+            enabled: &m.shown,
+            toggles: &[
+                (Tool::Toolbar, view.toolbar),
+                (Tool::Status, view.status),
+                (Tool::Fullscreen, view.fullscreen),
+                (Tool::Contrast, view.contrast),
+                (Tool::Autosave, view.autosave),
+                (Tool::Auto, m.auto),
+                (Tool::Sound, crate::sound::enabled()),
+                (Tool::PileHelp, crate::pile_help::enabled()),
+            ],
+        };
         for (i, &tool) in MENUS[open].1.iter().enumerate() {
             let r = item_rect(open, i);
-            let enabled = m.shown.contains(&tool);
+            let state = commands.state(tool);
+            let enabled = state.enabled;
             let hot = enabled && m.focus.map_or_else(|| r.contains(mouse), |at| at == i);
             if hot {
                 draw_rectangle(r.x + 2., r.y, r.w - 4., r.h, rgb(palette().button));
@@ -650,6 +478,9 @@ pub fn draw_menu(mouse: Vec2) {
             } else {
                 rgb(palette().muted)
             };
+            if state.checked == Some(true) {
+                draw_circle(r.x + 6., r.center().y, 2.5, ink);
+            }
             words(item_label(tool), r.x + 12., r.y + 18., 14., ink);
             let key = tool.key();
             if !key.is_empty() {

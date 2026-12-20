@@ -5,31 +5,7 @@ use macroquad::prelude::*;
 
 pub const DRAG_DISTANCE: f32 = 7.;
 
-#[derive(Debug, PartialEq, Eq)]
-pub enum Navigation {
-    Pile(i32),
-    Depth(i32),
-    Activate,
-}
-
-pub fn navigation(pressed: impl Fn(KeyCode) -> bool, shift: bool) -> Option<Navigation> {
-    use KeyCode::*;
-    if pressed(Enter) || pressed(Space) {
-        Some(Navigation::Activate)
-    } else if pressed(Tab) || pressed(Left) || pressed(Right) {
-        Some(Navigation::Pile(
-            if pressed(Left) || pressed(Tab) && shift {
-                -1
-            } else {
-                1
-            },
-        ))
-    } else if pressed(Up) || pressed(Down) {
-        Some(Navigation::Depth(if pressed(Up) { -1 } else { 1 }))
-    } else {
-        None
-    }
-}
+pub use solgame_app::host::{navigation, Navigation};
 
 pub trait PileSpot: Copy {
     fn same(self, other: Self) -> bool;

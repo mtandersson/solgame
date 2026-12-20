@@ -1560,7 +1560,7 @@ mod tests {
                 Profile::FreeCell,
                 901,
             );
-            let mut pending = None;
+            let mut pending = solgame_app::host::Dialogs::new(solgame_app::host::WindowId(1));
             assert!(!accept_checkpoint(&mut pending, CheckpointCommand::Resume));
             assert!(free.is_some());
             assert!(accept_checkpoint(&mut pending, CheckpointCommand::Resume));

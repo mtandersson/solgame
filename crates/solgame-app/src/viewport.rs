@@ -1,4 +1,5 @@
 use macroquad::prelude::*;
+use solgame_app::host::Projection;
 use std::cell::Cell;
 
 thread_local! {
@@ -56,9 +57,7 @@ pub fn scroll() {
 /// Uniform fit with responsive vertical extent, then optional magnification.
 #[derive(Clone, Copy)]
 pub struct Viewport {
-    scale: f32,
-    full: Vec2,
-    offset: Vec2,
+    projection: Projection,
 }
 
 impl Viewport {
@@ -71,37 +70,31 @@ impl Viewport {
         if !view.status {
             board.y -= crate::H - crate::chrome::STATUS_TOP;
         }
-        let scale = (screen.x / board.x).min(screen.y / board.y).max(0.01);
-        let full = screen / scale;
-        let visible = Rect::new(-(full.x - board.x) / 2., top, full.x, full.y);
-        VISIBLE.with(|v| v.set(visible));
+        let base = Projection::fit(screen, board, top, 1., Vec2::ZERO);
+        let visible = base.bounds();
+        VISIBLE.set(visible);
         solgame_app::board::set_visible_span(visible.x, visible.w);
-        solgame_app::board::set_extra_height((full.y - board.y).max(0.));
+        solgame_app::board::set_extra_height((visible.h - board.y).max(0.));
         let zoom = f32::from(view.zoom) / 100.;
-        let full = full / zoom;
         let pan = PAN.get().clamp(Vec2::ZERO, Vec2::splat(zoom - 1.));
         PAN.set(pan);
-        let origin = visible.point() + pan * full;
-        PROJECTED.with(|v| v.set(Rect::new(origin.x, origin.y, full.x, full.y)));
-        Self {
-            scale: scale * zoom,
-            full,
-            offset: -origin,
-        }
+        let projection = Projection::fit(screen, board, top, zoom, pan);
+        PROJECTED.set(projection.bounds());
+        Self { projection }
     }
 
     pub fn camera(self) -> Camera2D {
         Camera2D {
-            target: self.full / 2. - self.offset,
+            target: self.projection.bounds().center(),
             // Camera2D::matrix negates zoom.y for the default framebuffer.
             // Positive zoom therefore puts board y=0 above board y=height.
-            zoom: 2. / self.full,
+            zoom: 2. / self.projection.extent,
             ..Default::default()
         }
     }
 
     pub fn pointer(self, screen_position: Vec2) -> Vec2 {
-        screen_position / self.scale - self.offset
+        self.projection.logical(screen_position)
     }
 }
 
@@ -409,7 +402,7 @@ mod tests {
             let footer = crate::chrome::status_top();
             assert_close(
                 vec2(0., projected(v.camera(), screen, vec2(world.x, footer)).y),
-                vec2(0., screen.y - 20. * v.scale),
+                vec2(0., screen.y - 20. * v.projection.scale),
             );
             let message = crate::chrome::message_top();
             assert!(crate::chrome::stuck_tool(vec2(540., message + 5.)).is_some());
@@ -515,7 +508,7 @@ mod tests {
                         ..Default::default()
                     },
                 );
-                assert_eq!(zoom.scale, fit.scale * 2.);
+                assert_eq!(zoom.projection.scale, fit.projection.scale * 2.);
                 let point = screen * corner;
                 assert_close(zoom.pointer(point), fit.pointer(point));
                 assert_close(projected(zoom.camera(), screen, zoom.pointer(point)), point);
@@ -539,7 +532,7 @@ mod tests {
                 ..Default::default()
             },
         );
-        assert!(compact.scale > full.scale);
+        assert!(compact.projection.scale > full.projection.scale);
         let point = vec2(100., 300.);
         assert_close(
             compact.pointer(projected(compact.camera(), screen, point)),
@@ -583,7 +576,7 @@ fn klondike_slots_align_with_tableau_across_window_shapes() {
         let v = Viewport::new(screen, vec2(crate::W, crate::H));
         let stock = board.slot(Zone::Stock).unwrap();
         let waste = board.slot(Zone::Waste).unwrap();
-        let fraction = stock.w * v.scale / screen.x;
+        let fraction = stock.w * v.projection.scale / screen.x;
         assert!((0.095..=0.118).contains(&fraction));
         let gutter = (waste.x - stock.right()) / stock.w;
         assert!((0.17..=0.49).contains(&gutter));

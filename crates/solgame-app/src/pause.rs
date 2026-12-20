@@ -56,7 +56,7 @@ pub fn key_pressed() -> bool {
 
 /// Cover the board so a pause cannot be used to study the deal.
 pub fn draw(mouse: Vec2) {
-    crate::viewport::scrim(Color::new(0.03, 0.06, 0.04, 0.985));
+    crate::viewport::scrim(Color::new(0.03, 0.06, 0.04, 1.));
     let plate_rect = Rect::new(350., 250., 300., 200.);
     plate(plate_rect, 7., rgb(palette().surface));
     centered("Paused", 500., 312., 34., rgb(palette().ink));

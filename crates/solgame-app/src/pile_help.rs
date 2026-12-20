@@ -218,13 +218,27 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
     let cards = game.zone(zone);
     let count = cards.len();
     let face_up = cards.iter().filter(|card| card.face_up).count();
+    // Only what holds for every patience: no build rule, redeal or pass count.
     let (name, units, count, mut rule) = match spec.role {
-        ZoneRole::Stock => ("Stock", "remaining", count, "Draw from here.".to_owned()),
+        ZoneRole::Stock => (
+            "Stock",
+            "remaining",
+            count,
+            if count == 0 {
+                "No cards left.".to_owned()
+            } else {
+                "Cards are drawn from here.".to_owned()
+            },
+        ),
         ZoneRole::Waste => (
             "Waste",
             "cards",
             count,
-            "The top card can be played.".to_owned(),
+            if count == 0 {
+                "Empty.".to_owned()
+            } else {
+                "The top card can be played.".to_owned()
+            },
         ),
         ZoneRole::Foundation => (
             "Foundation",
@@ -242,14 +256,18 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
             if count == 0 {
                 "Empty pile.".to_owned()
             } else {
-                "Build on its top card.".to_owned()
+                "The top card can be played.".to_owned()
             },
         ),
         ZoneRole::Reserve => (
             "Reserve",
             "cards",
             count,
-            "The top card can be played.".to_owned(),
+            if count == 0 {
+                "Empty.".to_owned()
+            } else {
+                "The top card can be played.".to_owned()
+            },
         ),
         ZoneRole::Cell => (
             "Cell",
@@ -271,15 +289,16 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
             "Pyramid",
             "cards",
             count,
-            "Only uncovered cards can be played.".to_owned(),
+            if count == 0 {
+                "Empty.".to_owned()
+            } else {
+                "Only uncovered cards can be played.".to_owned()
+            },
         ),
     };
-    if let Some(cover) = spec
-        .blocked_by
-        .first()
-        .and_then(|id| game.spec().zones.get(id.index()))
-    {
-        rule = format!("{rule} Covered by {}.", cover.name.to_lowercase());
+    // Say "covered" only while a covering pile still has cards.
+    if spec.blocked_by.iter().any(|id| !game.zone(*id).is_empty()) {
+        rule = "Covered by other cards.".to_owned();
     }
     Some(Guidance::new(name, count, units, &rule))
 }

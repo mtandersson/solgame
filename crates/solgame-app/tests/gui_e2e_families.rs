@@ -316,3 +316,19 @@ fn klondike_double_click() {
             .unwrap();
     })
 }
+
+#[test]
+#[ignore = "requires Xvfb and xdotool"]
+fn whitehead_help_preserves_deal() {
+    run("whitehead", 5, |w, g| {
+        w.input("key d");
+        g.apply(Action::Draw).unwrap();
+        w.input("key F1");
+        // Inside the panel, directly over the stock.
+        w.point(Vec2::new(120., 180.), "mousedown 1 sleep 0.1 mouseup 1");
+        for key in ["End", "Home", "Tab", "Tab", "Escape", "F1", "F1", "d"] {
+            w.input(&format!("key {key}"));
+        }
+        g.apply(Action::Draw).unwrap();
+    })
+}

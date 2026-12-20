@@ -356,6 +356,15 @@ impl GenericBoard {
         let spec = game.spec();
         let tableau = spec.zones_of(ZoneRole::Tableau);
         let foundations = spec.zones_of(ZoneRole::Foundation);
+        // A suit names a slot only when it uniquely identifies a foundation.
+        // Multi-deck games with two fixed homes per suit need numbered slots.
+        let numbered_foundations = foundations.iter().enumerate().any(|(i, &id)| {
+            spec.zones[id.index()].fixed_suit.is_some_and(|suit| {
+                foundations[..i]
+                    .iter()
+                    .any(|other| spec.zones[other.index()].fixed_suit == Some(suit))
+            })
+        });
         let wastes = spec.zones_of(ZoneRole::Waste);
         let cells = spec.zones_of(ZoneRole::Cell);
         let zones = spec
@@ -372,12 +381,16 @@ impl GenericBoard {
                     ZoneRole::Waste => Some(Zone::Waste),
                     ZoneRole::Discard => Some(Zone::Discard),
                     ZoneRole::Reserve => Some(Zone::Reserve),
-                    ZoneRole::Foundation => z.fixed_suit.map(Zone::Foundation).or_else(|| {
-                        foundations
-                            .iter()
-                            .position(|&slot| slot == id)
-                            .map(Zone::FoundationPile)
-                    }),
+                    ZoneRole::Foundation => {
+                        if let Some(suit) = z.fixed_suit.filter(|_| !numbered_foundations) {
+                            Some(Zone::Foundation(suit))
+                        } else {
+                            foundations
+                                .iter()
+                                .position(|&slot| slot == id)
+                                .map(Zone::FoundationPile)
+                        }
+                    }
                     ZoneRole::Tableau => tableau.iter().position(|&t| t == id).map(Zone::Column),
                     ZoneRole::Cell => cells.iter().position(|&c| c == id).map(Zone::Cell),
                     _ => None,

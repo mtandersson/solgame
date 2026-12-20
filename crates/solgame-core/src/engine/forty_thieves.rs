@@ -8,6 +8,43 @@ use crate::{Rank, Suit};
 pub const FORTY_THIEVES: &str = "forty-thieves";
 
 pub const FORTY_AND_EIGHT: &str = "forty-and-eight";
+pub const DEUCES: &str = "deuces";
+
+pub fn deuces() -> Arc<GameSpec> {
+    let mut spec = base();
+    spec.id = GameId::new(DEUCES);
+    spec.title = "Deuces".into();
+    for (foundation, suit) in spec
+        .zones
+        .iter_mut()
+        .filter(|zone| zone.role == ZoneRole::Foundation)
+        .zip(Suit::ALL.into_iter().cycle())
+    {
+        foundation.fixed_suit = Some(suit);
+    }
+    spec.deal = vec![
+        DealStep::RankToSuitPiles {
+            role: ZoneRole::Foundation,
+            rank: Rank::Two,
+        },
+        DealStep::OneEach {
+            role: ZoneRole::Tableau,
+            face_up: true,
+        },
+        DealStep::Rest {
+            role: ZoneRole::Stock,
+            face_up: false,
+        },
+    ];
+    for rule in &mut spec.rules {
+        if rule.to == ZoneRole::Foundation {
+            rule.onto.rank = RankStep::AscendingWrap;
+            rule.empty = EmptyAccepts::Rank(Rank::Two);
+        }
+    }
+    spec.validate().expect("built-in Deuces rules are valid");
+    Arc::new(spec)
+}
 
 pub fn forty_and_eight() -> Arc<GameSpec> {
     let mut spec = base();

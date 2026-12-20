@@ -2,8 +2,8 @@
 //! conservative autoplay and the complete finish plan. They only read the
 //! position and propose [`Action`]s; the caller applies them.
 
-use super::{Action, Game as _, RankStep, RuleGame, SuitRule, ZoneId, ZoneRole};
-use crate::Suit;
+use super::{Action, EmptyAccepts, Game as _, RankStep, RuleGame, SuitRule, ZoneId, ZoneRole};
+use crate::{Rank, Suit};
 
 /// Cards of this suit already on foundations.
 fn home(game: &RuleGame, suit: Suit) -> usize {
@@ -33,11 +33,13 @@ pub fn foundation_action(game: &RuleGame, from: ZoneId) -> Option<Action> {
 /// tableau tops, in that order.
 pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
     let spec = game.spec();
-    // A wrapping target is not a home pile. Nor do the usual suit-based
-    // safety bounds apply to a foundation that mixes suits while ascending.
+    // One-stack wrapping targets, Two-start wrapping piles and ascending mixed-suit
+    // foundations do not satisfy the ordinary Ace-first safety bound.
     if spec.rules.iter().any(|rule| {
         rule.to == ZoneRole::Foundation
             && (rule.onto.rank == RankStep::AdjacentWrap
+                || (rule.onto.rank == RankStep::AscendingWrap
+                    && rule.empty == EmptyAccepts::Rank(Rank::Two))
                 || (rule.onto.rank == RankStep::Ascending && rule.onto.suit == SuitRule::Any))
     }) {
         return None;

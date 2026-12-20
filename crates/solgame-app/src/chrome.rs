@@ -121,7 +121,7 @@ impl Tool {
             Self::Contrast => ("High contrast", KeyCode::K, true),
             Self::Pause => ("Pause", KeyCode::P, false),
             Self::Speed => ("Animation speed", KeyCode::J, true),
-            Self::Spacing => ("Card spacing", KeyCode::V, true),
+            Self::Spacing => ("Card spacing", KeyCode::R, true),
             Self::Overview => ("Card overview", KeyCode::O, false),
             Self::Daily => ("Daily patience…", KeyCode::E, true),
             Self::AutoStart => ("Auto on new deals", KeyCode::W, true),

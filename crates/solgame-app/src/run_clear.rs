@@ -87,7 +87,6 @@ pub fn queue(cards: Vec<(Card, Rect)>, dest: Rect, now: f64) {
     });
 }
 
-#[cfg(test)]
 pub fn active() -> bool {
     STATE.with(|s| !s.borrow().sweeps.is_empty())
 }

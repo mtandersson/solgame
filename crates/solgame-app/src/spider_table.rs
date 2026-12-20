@@ -1,10 +1,12 @@
 use macroquad::prelude::Rect;
+use solgame_app::auto_pacing::AutoPacing;
 use solgame_app::history::{AttemptId, Win};
 use solgame_app::resume::{Action as SavedAction, Checkpoint, Profile, Timeline};
 use solgame_app::{
     board::{BoardLayout, Zone},
     spider_game::{SpiderGame as Game, SpiderProfile},
 };
+use solgame_core::engine::{assist, Game as _};
 use solgame_core::spider::{Action, TableauCard, COLUMN_COUNT};
 use solgame_core::Card;
 use std::io;
@@ -15,6 +17,8 @@ pub struct Spot(pub Zone, pub usize);
 pub struct SpiderTable {
     pub game: Game,
     timeline: Timeline,
+    auto: AutoPacing,
+    autoplay: bool,
     pub focus: Spot,
     pub selected: Option<Spot>,
     pub message: &'static str,
@@ -62,6 +66,8 @@ impl SpiderTable {
         Self {
             game: Game::with_profile(seed, profile),
             timeline: Timeline::new_spider(profile, seed),
+            auto: AutoPacing::default(),
+            autoplay: false,
             focus: Spot(Zone::Stock, 0),
             selected: None,
             message: "Move descending runs. Fill every column before dealing a stock row.",
@@ -101,6 +107,8 @@ impl SpiderTable {
         Ok(Self {
             game,
             timeline,
+            auto: AutoPacing::default(),
+            autoplay: false,
             focus: Spot(Zone::Stock, 0),
             selected: None,
             message: "Saved deal resumed.",
@@ -116,9 +124,12 @@ impl SpiderTable {
     }
 
     pub fn cancel(&mut self) {
+        self.auto.interrupt(&mut self.autoplay);
         self.selected = None;
     }
     pub fn undo(&mut self) {
+        self.auto.clear_stall();
+        self.auto.pause(&mut self.autoplay);
         crate::run_clear::clear();
         self.message = if self.game.undo() {
             self.timeline.undone();
@@ -131,6 +142,8 @@ impl SpiderTable {
     }
     /// Return whether the restored move should animate a full stock row.
     pub fn redo(&mut self) -> bool {
+        self.auto.clear_stall();
+        self.auto.pause(&mut self.autoplay);
         let before = StockShape::capture(&self.game);
         self.message = if self.game.redo() {
             self.timeline.redone();
@@ -168,15 +181,69 @@ impl SpiderTable {
                 .clamp(first as i32, self.top(col) as i32) as usize;
         }
     }
+    pub fn autoplay_enabled(&self) -> bool {
+        self.auto.enabled()
+    }
+
+    pub fn autoplay_running(&self) -> bool {
+        self.autoplay
+    }
+
+    pub fn inherit_autoplay(&mut self, choice: bool, new_deal: bool) {
+        self.auto.inherit(&mut self.autoplay, choice, new_deal);
+    }
+
+    pub fn toggle_autoplay(&mut self) {
+        self.inherit_autoplay(!self.auto.enabled(), true);
+        self.message = if self.auto.enabled() {
+            "Safe autoplay on."
+        } else {
+            "Safe autoplay off."
+        };
+    }
+
+    pub fn advance_autoplay(&mut self, now: f64, blocked: bool) {
+        if !self.auto.ready(
+            &mut self.autoplay,
+            now,
+            blocked || self.selected.is_some(),
+            self.game.is_won(),
+        ) || self.auto.stalled(self.game.rules().move_count())
+        {
+            return;
+        }
+
+        let action = assist::collection_finish_plan(self.game.rules())
+            .and_then(|plan| plan.first().copied())
+            .and_then(|action| self.game.legacy_for(action));
+        let applied = match action {
+            Some(action @ Action::Move { to, .. }) => {
+                self.apply_at(action, Spot(Zone::Column(to), 0), Some(now))
+            }
+            _ => false,
+        };
+        if self.game.is_won() {
+            self.auto.pause(&mut self.autoplay);
+        } else if !applied {
+            self.auto.stall(self.game.rules().move_count());
+            self.message = "No proven safe automatic move.";
+        }
+    }
+
     fn apply(&mut self, action: Action, target: Spot) {
+        self.apply_at(action, target, None);
+    }
+
+    fn apply_at(&mut self, action: Action, target: Spot, now: Option<f64>) -> bool {
         let old_runs = self.game.completed_runs();
         let result = self.game.apply(action);
         if result.is_err() {
             solgame_app::feedback::rejected();
         }
+        let applied = result.is_ok();
         match result {
             Ok(()) => {
-                self.start_clear_animation();
+                self.start_clear_animation(now);
                 self.timeline.applied(SavedAction::Spider(action));
                 self.selected = None;
                 self.focus = match target.0 {
@@ -199,10 +266,11 @@ impl SpiderTable {
             }
             Err(_) => self.message = "That move is not legal.",
         }
+        applied
     }
     /// Hand any run the last action swept away to the clear animation, using
     /// the rects its cards had on the column just before the sweep.
-    fn start_clear_animation(&mut self) {
+    fn start_clear_animation(&mut self, now: Option<f64>) {
         for run in self.game.take_cleared() {
             let faces: Vec<bool> = run
                 .below
@@ -222,12 +290,17 @@ impl SpiderTable {
                 .zip(rects.into_iter().skip(skip))
                 .map(|(&card, rect)| (card_face(card), rect))
                 .collect();
-            crate::run_clear::queue(cards, completed_runs_dest(), macroquad::time::get_time());
+            crate::run_clear::queue(
+                cards,
+                completed_runs_dest(),
+                now.unwrap_or_else(macroquad::time::get_time),
+            );
         }
     }
 
     pub fn transfer(&mut self, source: Spot, target: Spot) {
         if let (Zone::Column(from), Zone::Column(to)) = (source.0, target.0) {
+            self.auto.interrupt(&mut self.autoplay);
             self.apply(
                 Action::Move {
                     from,
@@ -250,6 +323,7 @@ impl SpiderTable {
         if self.game.is_won() {
             return;
         }
+        self.auto.interrupt(&mut self.autoplay);
         if spot.0 == Zone::Stock {
             self.apply(Action::DealRow, spot);
         } else if let Some(source) = self.selected.filter(|source| source.0 != spot.0) {

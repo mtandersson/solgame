@@ -683,11 +683,11 @@ impl RuleGame {
     }
 
     fn check_redeal(&self) -> Result<(), IllegalMove> {
-        let limit = self.spec.gap_redeals().ok_or(IllegalMove::NoRule)?;
+        let limit = self.spec.manual_redeal_limit().ok_or(IllegalMove::NoRule)?;
         if self.state.redeals_used >= limit {
             return Err(IllegalMove::NoRedeals);
         }
-        if !self.gap_moves().is_empty() {
+        if !self.actions_without_redeal().is_empty() {
             return Err(IllegalMove::NotPlayable);
         }
         Ok(())
@@ -708,20 +708,100 @@ impl RuleGame {
                 }
             }
         }
-        self.state.redeals_used += 1;
-        // Revision-1 stream: seed offset separates the redeals from initial dealing
-        // and from each other. Order is independent of time and previous undo/redo.
-        let mut rng = DealRng(self.seed.wrapping_add(
-            0xd1b5_4a32_d192_ed03_u64.wrapping_mul(u64::from(self.state.redeals_used)),
-        ));
-        for i in (1..loose.len()).rev() {
-            let j = rng.below((i + 1) as u64);
-            loose.swap(i, j);
-        }
+        self.shuffle_redeal(&mut loose);
         debug_assert_eq!(loose.len(), targets.len());
         for (index, card) in targets.into_iter().zip(loose) {
             self.state.zones[index].push(card);
         }
+    }
+
+    fn shuffle_redeal(&mut self, loose: &mut [CardState]) {
+        self.state.redeals_used += 1;
+        // Revision-1 stream: separate the redeals from initial dealing and each other.
+        let seed = self.seed.wrapping_add(
+            0xd1b5_4a32_d192_ed03_u64.wrapping_mul(u64::from(self.state.redeals_used)),
+        );
+        shuffle(loose, seed);
+    }
+
+    fn redeal_fans(&mut self, batch: usize) {
+        let fans = self.spec.zones_of(ZoneRole::Tableau);
+        // Gather cards bottom-to-top within each fan, in zone order.
+        let mut loose = Vec::new();
+        for &fan in &fans {
+            loose.append(&mut self.state.zones[fan.index()]);
+        }
+        self.shuffle_redeal(&mut loose);
+        debug_assert!(loose.len() <= fans.len() * batch);
+        for (fan, cards) in fans.into_iter().zip(loose.chunks(batch)) {
+            self.state.zones[fan.index()].extend_from_slice(cards);
+        }
+    }
+
+    fn actions_without_redeal(&self) -> Vec<Action> {
+        if self.spec.gap_redeals().is_some() {
+            return self.gap_moves();
+        }
+        let mut out = Vec::new();
+        if self.check_draw().is_ok() {
+            out.push(Action::Draw);
+        }
+        if self.spec.pair.is_some() {
+            let n = self.spec.zones.len() as u16;
+            for a in (0..n).map(ZoneId) {
+                if self.check_remove(&[a]).is_ok() {
+                    out.push(Action::Remove(a));
+                }
+                if self
+                    .spec
+                    .pair
+                    .as_ref()
+                    .is_some_and(|rule| rule.matching == PairMatch::Never)
+                {
+                    continue;
+                }
+                for b in (a.0 + 1..n).map(ZoneId) {
+                    if self.check_remove(&[a, b]).is_ok() {
+                        out.push(Action::Pair(a, b));
+                    }
+                }
+            }
+        }
+        if self.compaction_plan().is_ok() {
+            out.push(Action::Fill);
+        }
+        if self.deal_row_plan().is_ok() {
+            out.push(Action::DealRow);
+        }
+        let n = self.spec.zones.len() as u16;
+        if self.spec.clock.is_some() {
+            if let Some(from) = self.state.active {
+                for to in (0..n).map(ZoneId) {
+                    if self.check_move(from, 1, to).is_ok() {
+                        out.push(Action::Move { from, count: 1, to });
+                    }
+                }
+            }
+            return out;
+        }
+        for from in (0..n).map(ZoneId) {
+            let pile = self.zone(from);
+            for count in 1..=pile.len().min(u8::MAX as usize) {
+                if !pile[pile.len() - count].face_up {
+                    break;
+                }
+                for to in (0..n).map(ZoneId) {
+                    if self.check_move(from, count as u8, to).is_ok() {
+                        out.push(Action::Move {
+                            from,
+                            count: count as u8,
+                            to,
+                        });
+                    }
+                }
+            }
+        }
+        out
     }
 
     pub fn is_won(&self) -> bool {
@@ -797,71 +877,14 @@ impl Game for RuleGame {
         if self.is_won() {
             return Vec::new();
         }
-        if let Some(limit) = self.spec.gap_redeals() {
-            let mut out = self.gap_moves();
-            if out.is_empty() && self.state.redeals_used < limit {
-                out.push(Action::Redeal);
-            }
-            return out;
-        }
-        let mut out = Vec::new();
-        if self.check_draw().is_ok() {
-            out.push(Action::Draw);
-        }
-        if self.spec.pair.is_some() {
-            let n = self.spec.zones.len() as u16;
-            for a in (0..n).map(ZoneId) {
-                if self.check_remove(&[a]).is_ok() {
-                    out.push(Action::Remove(a));
-                }
-                if self
-                    .spec
-                    .pair
-                    .as_ref()
-                    .is_some_and(|rule| rule.matching == PairMatch::Never)
-                {
-                    continue;
-                }
-                for b in (a.0 + 1..n).map(ZoneId) {
-                    if self.check_remove(&[a, b]).is_ok() {
-                        out.push(Action::Pair(a, b));
-                    }
-                }
-            }
-        }
-        if self.compaction_plan().is_ok() {
-            out.push(Action::Fill);
-        }
-        if self.deal_row_plan().is_ok() {
-            out.push(Action::DealRow);
-        }
-        let n = self.spec.zones.len() as u16;
-        if self.spec.clock.is_some() {
-            if let Some(from) = self.state.active {
-                for to in (0..n).map(ZoneId) {
-                    if self.check_move(from, 1, to).is_ok() {
-                        out.push(Action::Move { from, count: 1, to });
-                    }
-                }
-            }
-            return out;
-        }
-        for from in (0..n).map(ZoneId) {
-            let pile = self.zone(from);
-            for count in 1..=pile.len().min(u8::MAX as usize) {
-                if !pile[pile.len() - count].face_up {
-                    break;
-                }
-                for to in (0..n).map(ZoneId) {
-                    if self.check_move(from, count as u8, to).is_ok() {
-                        out.push(Action::Move {
-                            from,
-                            count: count as u8,
-                            to,
-                        });
-                    }
-                }
-            }
+        let mut out = self.actions_without_redeal();
+        if out.is_empty()
+            && self
+                .spec
+                .manual_redeal_limit()
+                .is_some_and(|limit| self.state.redeals_used < limit)
+        {
+            out.push(Action::Redeal);
         }
         out
     }
@@ -887,7 +910,11 @@ impl Game for RuleGame {
         let mut events = Events::new();
         match action {
             Action::Redeal => {
-                self.redeal_gap_rows();
+                if let Some((batch, _)) = self.spec.shuffled_fans() {
+                    self.redeal_fans(usize::from(batch));
+                } else {
+                    self.redeal_gap_rows();
+                }
                 events.push(Event::StockRecycled);
             }
             Action::Fill => self.fill(&mut events),
@@ -1060,6 +1087,34 @@ fn rank_distinct_eight_by_six(
 }
 
 /// Shuffle revision 1: suit-major deck(s), Fisher-Yates from the end with SplitMix64.
+fn shuffle(deck: &mut [CardState], seed: u64) {
+    let mut rng = DealRng(seed);
+    for i in (1..deck.len()).rev() {
+        let j = rng.below((i + 1) as u64);
+        deck.swap(i, j);
+    }
+}
+
+fn extract_opening_card(
+    spec: &GameSpec,
+    deck: &mut Vec<CardState>,
+    card: Card,
+    face_up: bool,
+) -> Result<CardState, SpecError> {
+    let index = deck
+        .iter()
+        .rposition(|state| state.card == card)
+        .ok_or_else(|| {
+            SpecError(format!(
+                "{}: requested opening card is no longer in the deck",
+                spec.id
+            ))
+        })?;
+    let mut state = deck.remove(index);
+    state.face_up = face_up;
+    Ok(state)
+}
+
 fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
     let run_suits: Vec<Suit> = spec
         .run_suits
@@ -1075,11 +1130,7 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
             face_up: false,
         })
         .collect();
-    let mut rng = DealRng(seed);
-    for i in (1..deck.len()).rev() {
-        let j = rng.below((i + 1) as u64);
-        deck.swap(i, j);
-    }
+    shuffle(&mut deck, seed);
     let mut zones: Vec<Vec<CardState>> = vec![Vec::new(); spec.zones.len()];
     for step in &spec.deal {
         match step {
@@ -1133,6 +1184,26 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                     }
                 }
             }
+            DealStep::ShuffledFans { batch, .. } => {
+                let fans = spec.zones_of(ZoneRole::Tableau);
+                if deck.len() > fans.len() * usize::from(*batch)
+                    || fans.iter().any(|fan| !zones[fan.index()].is_empty())
+                {
+                    return Err(SpecError(format!(
+                        "{}: shuffled fans cannot fit the deal",
+                        spec.id
+                    )));
+                }
+                for id in fans {
+                    for _ in 0..*batch {
+                        let Some(mut card) = deck.pop() else {
+                            break;
+                        };
+                        card.face_up = true;
+                        zones[id.index()].push(card);
+                    }
+                }
+            }
             DealStep::RankDistinctEightBySix { role } => {
                 rank_distinct_eight_by_six(spec, *role, &mut deck, &mut zones)?;
             }
@@ -1180,18 +1251,16 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                 face_up,
             } => {
                 let id = spec.first_of(*role).expect("validated");
-                let index = deck
-                    .iter()
-                    .rposition(|state| state.card == *card)
-                    .ok_or_else(|| {
-                        SpecError(format!(
-                            "{}: requested opening card is no longer in the deck",
-                            spec.id
-                        ))
-                    })?;
-                let mut state = deck.remove(index);
-                state.face_up = *face_up;
+                let state = extract_opening_card(spec, &mut deck, *card, *face_up)?;
                 zones[id.index()].push(state);
+            }
+            DealStep::RankToSuitPiles { role, rank } => {
+                for zone in spec.zones_of(*role) {
+                    let suit = spec.zones[zone.index()].fixed_suit.expect("validated");
+                    let state =
+                        extract_opening_card(spec, &mut deck, Card { suit, rank: *rank }, true)?;
+                    zones[zone.index()].push(state);
+                }
             }
             DealStep::StableRankFirst { role, rank } => {
                 for id in spec.zones_of(*role) {

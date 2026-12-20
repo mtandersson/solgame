@@ -4,6 +4,7 @@ use super::spec::*;
 use crate::{Rank, Suit};
 
 pub const FAN: &str = "fan";
+pub const TREFOIL: &str = "trefoil";
 pub const SHAMROCKS: &str = "shamrocks";
 
 struct FanRules {
@@ -12,6 +13,7 @@ struct FanRules {
     empty: EmptyAccepts,
     capacity: Option<u8>,
     opening_bottom: Option<Rank>,
+    shuffled_redeals: Option<u8>,
 }
 
 pub fn fan() -> Arc<GameSpec> {
@@ -24,6 +26,7 @@ pub fn fan() -> Arc<GameSpec> {
             empty: EmptyAccepts::Rank(Rank::King),
             capacity: None,
             opening_bottom: None,
+            shuffled_redeals: None,
         },
     )
 }
@@ -38,18 +41,39 @@ pub fn shamrocks() -> Arc<GameSpec> {
             empty: EmptyAccepts::None,
             capacity: Some(3),
             opening_bottom: Some(Rank::King),
+            shuffled_redeals: None,
+        },
+    )
+}
+
+pub fn trefoil() -> Arc<GameSpec> {
+    build_fan(
+        TREFOIL,
+        "Trefoil",
+        FanRules {
+            rank: RankStep::Descending,
+            suit: SuitRule::Same,
+            empty: EmptyAccepts::None,
+            capacity: None,
+            opening_bottom: None,
+            shuffled_redeals: Some(2),
         },
     )
 }
 
 fn build_fan(id: &str, title: &str, profile: FanRules) -> Arc<GameSpec> {
-    let mut zones = (0..18)
+    let row = if profile.shuffled_redeals.is_some() {
+        8
+    } else {
+        9
+    };
+    let mut zones = (0..row * 2)
         .map(|column| {
             let zone = ZoneSpec::new(
                 format!("tableau{}", column + 1),
                 ZoneRole::Tableau,
                 Layout::FanDown,
-                (column % 9, column / 9),
+                (column % row, column / row),
             );
             match profile.capacity {
                 Some(capacity) => zone.capacity(capacity),
@@ -98,11 +122,27 @@ fn build_fan(id: &str, title: &str, profile: FanRules) -> Arc<GameSpec> {
             empty: EmptyAccepts::Rank(Rank::Ace),
         },
     ];
-    let mut deal = vec![DealStep::Heights {
-        role: ZoneRole::Tableau,
-        heights: [vec![3; 17], vec![1]].concat(),
-        face_up_tail: 3,
-    }];
+    let mut deal = if let Some(redeals) = profile.shuffled_redeals {
+        zones.push(ZoneSpec::new(
+            "redeal",
+            ZoneRole::Stock,
+            Layout::Pile,
+            (0, 0),
+        ));
+        vec![
+            DealStep::RankToSuitPiles {
+                role: ZoneRole::Foundation,
+                rank: Rank::Ace,
+            },
+            DealStep::ShuffledFans { batch: 3, redeals },
+        ]
+    } else {
+        vec![DealStep::Heights {
+            role: ZoneRole::Tableau,
+            heights: [vec![3; 17], vec![1]].concat(),
+            face_up_tail: 3,
+        }]
+    };
     if let Some(rank) = profile.opening_bottom {
         deal.push(DealStep::StableRankFirst {
             role: ZoneRole::Tableau,

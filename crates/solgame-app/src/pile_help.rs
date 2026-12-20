@@ -165,10 +165,12 @@ impl Guidance {
     }
 
     fn line(&self) -> String {
-        format!(
-            "{} · {} {} · {}",
-            self.name, self.count, self.units, self.rule
-        )
+        let units = if self.count == 1 && self.units == "cards" {
+            "card"
+        } else {
+            self.units
+        };
+        format!("{} · {} {} · {}", self.name, self.count, units, self.rule)
     }
 
     /// The caller reserves a noninteractive strip; elide rather than cover the

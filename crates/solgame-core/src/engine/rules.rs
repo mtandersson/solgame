@@ -1,6 +1,6 @@
 //! The generic engine: interprets a [`GameSpec`] over zones of cards.
 
-use std::sync::Arc;
+use std::{collections::VecDeque, sync::Arc};
 
 use super::model::{
     Action, CardInstanceId, CardState, Event, Events, Game, IllegalMove, Outcome, View, ZoneView,
@@ -863,6 +863,67 @@ impl Game for RuleGame {
     }
 }
 
+/// Deal open columns as in Nestor; all repair choices follow zone/card order.
+/// The input deck is reversed (its top is at the end).
+fn rank_distinct_eight_by_six(
+    spec: &GameSpec,
+    role: ZoneRole,
+    deck: &mut Vec<CardState>,
+    zones: &mut [Vec<CardState>],
+) -> Result<(), SpecError> {
+    let ids = spec.zones_of(role);
+    let fail = || SpecError(format!("{}: invalid rank-distinct deal state", spec.id));
+    if deck.len() != 52 || ids.len() != 8 || ids.iter().any(|id| !zones[id.index()].is_empty()) {
+        return Err(fail());
+    }
+    let mut queue: VecDeque<_> = deck.drain(..).rev().collect();
+    for (column, &id) in ids.iter().enumerate() {
+        let mut ranks = [false; 13];
+        for _ in 0..6 {
+            let present = |card: CardState| ranks[usize::from(card.card.rank.value() - 1)];
+            let mut selected = None;
+            for _ in 0..queue.len() {
+                let card = queue.pop_front().ok_or_else(fail)?;
+                if !present(card) {
+                    selected = Some(card);
+                    break;
+                }
+                queue.push_back(card);
+            }
+            let mut card = if let Some(card) = selected {
+                card
+            } else {
+                // With j <= 5 assigned ranks, at most 3j queued cards can all
+                // repeat a rank, so at least six columns must already be full.
+                // The front rank is in this column and in the queue, leaving
+                // at most two prior columns containing it. Any other full
+                // column has six distinct ranks, so at least one of its cards
+                // has a rank absent here. Exchange just those two cards.
+                let mut front = queue.pop_front().ok_or_else(fail)?;
+                let prior = ids[..column]
+                    .iter()
+                    .find(|id| {
+                        zones[id.index()]
+                            .iter()
+                            .all(|c| c.card.rank != front.card.rank)
+                    })
+                    .ok_or_else(fail)?;
+                let replacement = zones[prior.index()]
+                    .iter_mut()
+                    .find(|card| !present(**card))
+                    .ok_or_else(fail)?;
+                front.face_up = true;
+                std::mem::replace(replacement, front)
+            };
+            ranks[usize::from(card.card.rank.value() - 1)] = true;
+            card.face_up = true;
+            zones[id.index()].push(card);
+        }
+    }
+    deck.extend(queue.into_iter().rev());
+    Ok(())
+}
+
 /// Shuffle revision 1: suit-major deck(s), Fisher-Yates from the end with SplitMix64.
 fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
     let run_suits: Vec<Suit> = spec
@@ -936,6 +997,9 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                         });
                     }
                 }
+            }
+            DealStep::RankDistinctEightBySix { role } => {
+                rank_distinct_eight_by_six(spec, *role, &mut deck, &mut zones)?;
             }
             DealStep::Heights {
                 role,

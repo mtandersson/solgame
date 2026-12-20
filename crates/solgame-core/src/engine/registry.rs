@@ -46,6 +46,7 @@ use super::{
     },
     links::{links, LINKS},
     monte_carlo::{monte_carlo, MONTE_CARLO},
+    nestor::{nestor, NESTOR},
     pyramid::{pyramid, PYRAMID},
     robert::{robert, ROBERT},
     scorpion::{scorpion, SCORPION},
@@ -145,7 +146,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 90] = [
+const DEFINITIONS: [Definition; 91] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2362,6 +2363,30 @@ const DEFINITIONS: [Definition; 90] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: NESTOR,
+        factory: nestor,
+        metadata: Metadata {
+            name: "Nestor",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Find equal ranks among eight columns and four independent reserve cards.",
+                layout: "Each column has six open cards with no repeated rank. Four other cards start individually available in the reserve.",
+                stock: "The whole deck is already dealt. No spaces refill and there is no stock.",
+                tip: "Removing a pair of column tops exposes two cards. Reserve cards can be useful when the columns stop offering matches.",
+                objective: "Discard all 52 cards as equal-rank pairs.",
+                moves: &[
+                    "Use a column's exposed top or any remaining reserve card.",
+                    "Match two cards of the same rank, regardless of suit and position.",
+                    "No single card may be removed, and cards never move to vacant columns or reserve spaces.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["equal ranks", "open tableau", "reserves", "no stock"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2535,6 +2560,7 @@ mod tests {
                 "monte-carlo",
                 "trusty-twelve",
                 "bristol",
+                "nestor",
             ]
         );
         for entry in entries() {
@@ -2654,6 +2680,7 @@ mod tests {
             monte_carlo(),
             trusty_twelve(),
             bristol(),
+            nestor(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

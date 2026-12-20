@@ -241,6 +241,9 @@ pub enum DealStep {
         count: u8,
         face_up: bool,
     },
+    /// One standard deck, eight open columns of six with distinct ranks in
+    /// each column. Conflicting cards rotate; a full rotation has a bounded repair.
+    RankDistinctEightBySix { role: ZoneRole },
     /// Draw across the columns by row, exposing the final cards of each pile.
     Heights {
         role: ZoneRole,
@@ -530,10 +533,18 @@ impl GameSpec {
             if matches!(step, DealStep::BatchEach { count: 0, .. }) {
                 return err("deal batch count must be positive");
             }
+            if let DealStep::RankDistinctEightBySix { role } = step {
+                if self.decks != 1 || self.run_suits.is_some() || self.zones_of(*role).len() != 8 {
+                    return err(
+                        "rank-distinct 8×6 deal needs one full deck and eight target zones",
+                    );
+                }
+            }
             let role = match step {
                 DealStep::Staircase(r)
                 | DealStep::OpenStaircase(r)
                 | DealStep::OneEach { role: r, .. }
+                | DealStep::RankDistinctEightBySix { role: r }
                 | DealStep::BatchEach { role: r, .. }
                 | DealStep::Heights { role: r, .. }
                 | DealStep::RoundRobin { role: r, .. }

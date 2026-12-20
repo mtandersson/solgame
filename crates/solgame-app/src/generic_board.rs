@@ -249,6 +249,10 @@ impl GenericBoard {
             BoardProfile::Columns(Strip::SevenNumbered) => BoardLayout::SCORPION,
             BoardProfile::Columns(Strip::EightMultiWaste) => BoardLayout::BRISTOL,
             BoardProfile::Columns(Strip::TenNumbered) => BoardLayout::FORTRESS,
+            BoardProfile::Columns(Strip::CastleHomes(columns)) => {
+                BoardLayout::open_castle(columns, false)
+            }
+            BoardProfile::Columns(Strip::CastleCell) => BoardLayout::open_castle(8, true),
             BoardProfile::Columns(Strip::TenSuited) => BoardLayout::WESTCLIFF,
             BoardProfile::Columns(Strip::EightCompact) => BoardLayout::FORTY_AND_EIGHT,
             BoardProfile::Columns(Strip::TenReserve) => BoardLayout::BATSFORD,
@@ -659,6 +663,39 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn castle_tableau_homes_and_cell_fit_and_hit_at_both_widths() {
+        for (left, width) in [(0., 1000.), (-200., 1400.)] {
+            crate::board::set_visible_span(left, width);
+            for key in [
+                "beleaguered-castle",
+                "citadel",
+                "chessboard",
+                "castles-in-spain",
+                "stronghold",
+            ] {
+                let game = generic(key, 17);
+                let board = GenericBoard::for_game(&game);
+                for i in 0..game.spec().zones.len() {
+                    let zone = ZoneId(i as u16);
+                    let slot = board.slot(zone).expect("every pile has a slot");
+                    assert!(
+                        slot.x >= left && slot.right() <= left + width,
+                        "{key} slot {i}"
+                    );
+                    let rects = board.card_rects(&game, zone);
+                    let point = rects.last().copied().unwrap_or(slot).center();
+                    assert_eq!(
+                        board.hit(&game, point).unwrap().zone,
+                        zone,
+                        "{key} slot {i}"
+                    );
+                }
+            }
+        }
+        crate::board::set_visible_span(0., 1000.);
     }
 
     #[test]

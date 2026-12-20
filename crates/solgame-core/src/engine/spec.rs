@@ -187,6 +187,8 @@ pub enum EmptyAccepts {
     Rank(Rank),
     /// The rank of the bottom card of the first foundation (Canfield's base card).
     FoundationBase,
+    /// Choose any opening rank when all homes are empty, then share it across their suits.
+    SharedFoundationBase,
     Any,
     None,
 }
@@ -268,6 +270,8 @@ pub enum DealStep {
     },
     /// Deck order, one card at a time to each zone of the role in turn, until the deck is empty.
     RoundRobin { role: ZoneRole, face_up: bool },
+    /// Deal remaining cards to open columns, promoting each current next rank into its suited home.
+    RoundRobinWithFoundationPromotions { role: ZoneRole },
     /// Deal the first matching card to the first zone of the role without reordering any other cards.
     SpecificCard {
         role: ZoneRole,
@@ -686,6 +690,21 @@ impl GameSpec {
                     return err("opening heights and tails must fit their target zones");
                 }
             }
+            if let DealStep::RoundRobinWithFoundationPromotions { role } = step {
+                let homes = self.zones_of(ZoneRole::Foundation);
+                if self.decks != 1
+                    || self.run_suits.is_some()
+                    || *role != ZoneRole::Tableau
+                    || homes.len() != Suit::ALL.len()
+                    || Suit::ALL.iter().any(|&suit| {
+                        !homes
+                            .iter()
+                            .any(|id| self.zones[id.index()].fixed_suit == Some(suit))
+                    })
+                {
+                    return err("opening promotions need one standard deck and four suited homes");
+                }
+            }
             let role = match step {
                 DealStep::ShuffledFans { .. } | DealStep::OrderedFans { .. } => ZoneRole::Tableau,
                 DealStep::Staircase(r)
@@ -696,6 +715,7 @@ impl GameSpec {
                 | DealStep::Heights { role: r, .. }
                 | DealStep::OpenTails { role: r, .. }
                 | DealStep::RoundRobin { role: r, .. }
+                | DealStep::RoundRobinWithFoundationPromotions { role: r }
                 | DealStep::SpecificCard { role: r, .. }
                 | DealStep::RankToSuitPiles { role: r, .. }
                 | DealStep::StableRankFirst { role: r, .. }

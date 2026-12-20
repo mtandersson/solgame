@@ -1468,6 +1468,8 @@ impl Hints {
             );
             chrome::message(if hint == EngineAction::Fill {
                 "Hint: Fill the grid (D)."
+            } else if hint == EngineAction::Redeal {
+                "Hint: Redeal the loose cards (D)."
             } else if matches!(hint, EngineAction::Draw | EngineAction::DealRow) {
                 "Hint: use the stock."
             } else {
@@ -1527,7 +1529,7 @@ fn hint_rects(
             };
             source.into_iter().chain(top(to)).collect()
         }
-        EngineAction::Draw | EngineAction::DealRow | EngineAction::Fill => {
+        EngineAction::Draw | EngineAction::DealRow | EngineAction::Fill | EngineAction::Redeal => {
             stock().into_iter().collect()
         }
         EngineAction::Remove(z) => top(z).into_iter().collect(),
@@ -1602,6 +1604,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                         ZoneRole::Foundation => foundation_label(active),
                         ZoneRole::Cell => "Cell",
                         ZoneRole::Stock if game.spec().compaction.is_some() => "Fill (D)",
+                        ZoneRole::Stock if game.spec().gap_redeals().is_some() => "Redeal (D)",
                         ZoneRole::Stock => "Stock",
                         ZoneRole::Waste => "Waste",
                         ZoneRole::Discard => "Discard",
@@ -1629,6 +1632,10 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         .spec()
         .first_of(ZoneRole::Stock)
         .map_or(0, |zone| game.zone(zone).len());
+    let redeals = game
+        .spec()
+        .gap_redeals()
+        .map(|limit| limit.saturating_sub(game.redeals_used()));
     chrome::message(if confirm.is_some() {
         "Repeat the command to confirm or Esc to cancel."
     } else if active.game.outcome() == GenericOutcome::Won {
@@ -1646,12 +1653,14 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         active.variant().title(),
         active.progress(),
         (
-            if game.spec().compaction.is_some() {
+            if redeals.is_some() {
+                "Redeals left"
+            } else if game.spec().compaction.is_some() {
                 "Fill (D)"
             } else {
                 "Stock"
             },
-            stock,
+            redeals.map_or(stock, usize::from),
         ),
         look.show_timer,
     );

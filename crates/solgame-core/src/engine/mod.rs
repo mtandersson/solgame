@@ -22,6 +22,7 @@ pub mod flower_garden;
 pub mod forty_thieves;
 pub mod fourteen_out;
 pub mod freecell;
+pub mod gaps;
 pub mod golf;
 pub mod klondike;
 pub mod links;

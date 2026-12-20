@@ -395,6 +395,8 @@ pub enum WinRule {
     AllFaceUp,
     /// Exactly one zone of this role holds cards (all of them).
     OnePile(ZoneRole),
+    /// Four 13-slot rows each hold a suited Two through King and a final gap.
+    SuitedGapRows { redeals: u8 },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -450,7 +452,17 @@ impl GameSpec {
 
     /// Whether this profile permits a manual stock action, even with no stock left.
     pub fn has_manual_stock(&self) -> bool {
-        self.stock.is_some() || self.deal_row.is_some() || self.compaction.is_some()
+        self.stock.is_some()
+            || self.deal_row.is_some()
+            || self.compaction.is_some()
+            || self.gap_redeals().is_some()
+    }
+
+    pub fn gap_redeals(&self) -> Option<u8> {
+        match self.win {
+            WinRule::SuitedGapRows { redeals } => Some(redeals),
+            _ => None,
+        }
     }
 
     /// Zones of a role, in spec order.
@@ -483,6 +495,36 @@ impl GameSpec {
         for (i, z) in self.zones.iter().enumerate() {
             if self.zones[..i].iter().any(|o| o.name == z.name) {
                 return err("duplicate zone name");
+            }
+        }
+        if self.gap_redeals().is_some() {
+            if self.decks != 1
+                || self.run_suits.is_some()
+                || self.zones.len() != 54
+                || self.zones[..52].iter().enumerate().any(|(i, zone)| {
+                    zone.role != ZoneRole::Tableau
+                        || zone.capacity != Some(1)
+                        || zone.grid != ((i % 13) as u8, (i / 13) as u8)
+                        || !zone.blocked_by.is_empty()
+                })
+                || self.zones[52].role != ZoneRole::Stock
+                || self.zones[53].role != ZoneRole::Discard
+                || self.deal
+                    != [DealStep::OneEach {
+                        role: ZoneRole::Tableau,
+                        face_up: true,
+                    }]
+                || !self.rules.is_empty()
+                || self.stock.is_some()
+                || self.deal_row.is_some()
+                || self.compaction.is_some()
+                || self.pair.is_some()
+                || self.collect.is_some()
+                || self.refill.is_some()
+                || self.clock.is_some()
+                || self.reach.is_some()
+            {
+                return err("suited gap rows need a standard open grid and separate redeal and discard slots");
             }
         }
         if let Some(policy) = self.stock {

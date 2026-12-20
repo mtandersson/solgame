@@ -31,7 +31,16 @@ pub struct RuleGame {
 impl RuleGame {
     pub fn new(spec: Arc<GameSpec>, seed: u64) -> Result<Self, SpecError> {
         spec.validate()?;
-        let zones = deal(&spec, seed)?;
+        let mut zones = deal(&spec, seed)?;
+        if spec.gap_redeals().is_some() {
+            // Deal all cards before removing the Aces, so their positions form the initial gaps.
+            for index in 0..52 {
+                if zones[index][0].card.rank == Rank::Ace {
+                    let ace = zones[index].pop().expect("validated one-card deal");
+                    zones[53].push(ace);
+                }
+            }
+        }
         let active = spec
             .clock
             .and_then(|clock| spec.zones_of(clock.role).last().copied());
@@ -182,6 +191,9 @@ impl RuleGame {
         let pile = self.zone(from);
         if count == 0 || count > pile.len() || self.playable_top(from).is_none() {
             return false;
+        }
+        if self.spec.gap_redeals().is_some() {
+            return role == ZoneRole::Tableau && count == 1 && pile[0].face_up;
         }
         let run = &pile[pile.len() - count..];
         run.iter().all(|c| c.face_up)
@@ -411,6 +423,27 @@ impl RuleGame {
     }
 
     fn check_move(&self, from: ZoneId, count: u8, to: ZoneId) -> Result<(), IllegalMove> {
+        if self.spec.gap_redeals().is_some() {
+            if self.role(from) != Some(ZoneRole::Tableau)
+                || self.role(to) != Some(ZoneRole::Tableau)
+            {
+                return Err(IllegalMove::NoRule);
+            }
+            if from == to {
+                return Err(IllegalMove::SameZone);
+            }
+            if count != 1 {
+                return Err(IllegalMove::CountOutOfRange);
+            }
+            let target = self.gap_requirement(to).ok_or(IllegalMove::DoesNotFit)?;
+            let card = self.zone(from).first().ok_or(IllegalMove::Empty)?.card;
+            return if target.0 == card.rank.value() && target.1.is_none_or(|suit| suit == card.suit)
+            {
+                Ok(())
+            } else {
+                Err(IllegalMove::DoesNotFit)
+            };
+        }
         if let Some(clock) = self.spec.clock {
             return self.check_clock(clock, from, count, to);
         }
@@ -604,6 +637,93 @@ impl RuleGame {
             }
         }
     }
+    /// The empty destination's required rank, and its suit except at a row's left edge.
+    fn gap_requirement(&self, to: ZoneId) -> Option<(u8, Option<Suit>)> {
+        if !self.zone(to).is_empty() {
+            return None;
+        }
+        if to.index() % 13 == 0 {
+            return Some((2, None));
+        }
+        let left = self.zone(ZoneId(to.0 - 1)).first()?.card;
+        (left.rank != Rank::King).then_some((left.rank.value() + 1, Some(left.suit)))
+    }
+
+    fn gap_moves(&self) -> Vec<Action> {
+        let mut out = Vec::new();
+        for to in (0..52).map(ZoneId) {
+            let Some((rank, suit)) = self.gap_requirement(to) else {
+                continue;
+            };
+            for from in (0..52).map(ZoneId) {
+                if self.zone(from).first().is_some_and(|c| {
+                    c.card.rank.value() == rank && suit.is_none_or(|s| s == c.card.suit)
+                }) {
+                    out.push(Action::Move { from, count: 1, to });
+                }
+            }
+        }
+        out
+    }
+
+    /// Keep only the left-anchored suited prefix of each row.
+    fn gap_prefix(&self, row: usize) -> usize {
+        let cards = &self.state.zones[row * 13..(row + 1) * 13];
+        let suit = cards[0].first().map(|c| c.card.suit);
+        cards
+            .iter()
+            .take(12)
+            .enumerate()
+            .take_while(|(i, slot)| {
+                slot.first().is_some_and(|c| {
+                    Some(c.card.suit) == suit && usize::from(c.card.rank.value()) == i + 2
+                })
+            })
+            .count()
+    }
+
+    fn check_redeal(&self) -> Result<(), IllegalMove> {
+        let limit = self.spec.gap_redeals().ok_or(IllegalMove::NoRule)?;
+        if self.state.redeals_used >= limit {
+            return Err(IllegalMove::NoRedeals);
+        }
+        if !self.gap_moves().is_empty() {
+            return Err(IllegalMove::NotPlayable);
+        }
+        Ok(())
+    }
+
+    fn redeal_gap_rows(&mut self) {
+        let prefixes: [usize; 4] = std::array::from_fn(|row| self.gap_prefix(row));
+        let mut loose = Vec::new();
+        let mut targets = Vec::new();
+        for (row, prefix) in prefixes.into_iter().enumerate() {
+            for column in prefix..13 {
+                let index = row * 13 + column;
+                if let Some(card) = self.state.zones[index].pop() {
+                    loose.push(card);
+                }
+                if column != prefix {
+                    targets.push(index);
+                }
+            }
+        }
+        self.state.redeals_used += 1;
+        // Revision-1 stream: seed offset separates the redeals from initial dealing
+        // and from each other. Order is independent of time and previous undo/redo.
+        let mut rng = DealRng(self.seed.wrapping_add(
+            0xd1b5_4a32_d192_ed03_u64.wrapping_mul(u64::from(self.state.redeals_used)),
+        ));
+        for i in (1..loose.len()).rev() {
+            let j = rng.below((i + 1) as u64);
+            loose.swap(i, j);
+        }
+        debug_assert_eq!(loose.len(), targets.len());
+        for (index, card) in targets.into_iter().zip(loose) {
+            self.state.zones[index].push(card);
+        }
+    }
+
     pub fn is_won(&self) -> bool {
         match self.spec.win {
             WinRule::ZonesEmpty(role) => self
@@ -612,6 +732,9 @@ impl RuleGame {
                 .iter()
                 .zip(&self.state.zones)
                 .all(|(z, cards)| z.role != role || cards.is_empty()),
+            WinRule::SuitedGapRows { .. } => (0..4).all(|row| {
+                self.gap_prefix(row) == 12 && self.state.zones[row * 13 + 12].is_empty()
+            }),
             WinRule::AllFaceUp => self.state.zones.iter().flatten().all(|c| c.face_up),
             WinRule::OnePile(role) => {
                 let filled = self
@@ -673,6 +796,13 @@ impl Game for RuleGame {
     fn legal_actions(&self) -> Vec<Action> {
         if self.is_won() {
             return Vec::new();
+        }
+        if let Some(limit) = self.spec.gap_redeals() {
+            let mut out = self.gap_moves();
+            if out.is_empty() && self.state.redeals_used < limit {
+                out.push(Action::Redeal);
+            }
+            return out;
         }
         let mut out = Vec::new();
         if self.check_draw().is_ok() {
@@ -744,6 +874,7 @@ impl Game for RuleGame {
             Action::Remove(z) => self.check_remove(&[z]),
             Action::Pair(a, b) => self.check_remove(&[a, b]),
             Action::Draw => self.check_draw(),
+            Action::Redeal => self.check_redeal(),
             Action::Fill => self.compaction_plan().map(|_| ()),
             Action::DealRow => self.deal_row_plan().map(|_| ()),
             Action::Move { from, count, to } => self.check_move(from, count, to),
@@ -755,6 +886,10 @@ impl Game for RuleGame {
         let before = self.state.clone();
         let mut events = Events::new();
         match action {
+            Action::Redeal => {
+                self.redeal_gap_rows();
+                events.push(Event::StockRecycled);
+            }
             Action::Fill => self.fill(&mut events),
             Action::Draw => {
                 let policy = self.spec.stock.expect("checked");

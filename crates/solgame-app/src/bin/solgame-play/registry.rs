@@ -50,6 +50,7 @@ fn label(game: &RuleGame, action: Action) -> String {
     match action {
         Action::Draw => "draw".into(),
         Action::Fill => "fill grid".into(),
+        Action::Redeal => "redeal loose cards".into(),
         Action::DealRow => "deal row".into(),
         // A forced Clock move contains the as-yet-hidden rank in its target.
         // Leave the actual typed action in the numbered list, not in the text.

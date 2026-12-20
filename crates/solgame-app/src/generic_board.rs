@@ -40,6 +40,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
         fan::{FAN, SHAMROCKS},
         five_piles::FIVE_PILES,
         flower_garden::{FLOWER_GARDEN, WILDFLOWER},
+        gaps::GAPS,
         monte_carlo::MONTE_CARLO,
         nestor::NESTOR,
         pyramid::GIZA,
@@ -115,6 +116,21 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
                 }
             }),
             (0., 22.),
+        ),
+        GAPS => (
+            spec.zones
+                .iter()
+                .map(|zone| {
+                    let (column, row) = zone.grid;
+                    Rect::new(
+                        33. + f32::from(column) * 72.,
+                        103. + f32::from(row) * 103.,
+                        66.,
+                        84.,
+                    )
+                })
+                .collect(),
+            (0., 0.),
         ),
         MONTE_CARLO => (
             place(&|_, role, (column, row)| {
@@ -297,6 +313,7 @@ impl GenericBoard {
                 .spec()
                 .compaction
                 .is_some_and(|rule| rule.to == spec.role)
+            || (game.spec().gap_redeals().is_some() && spec.role == ZoneRole::Tableau)
             || game.spec().id.as_str() == solgame_core::engine::clock::CLOCK
     }
 
@@ -417,6 +434,9 @@ impl GenericBoard {
             let role = spec.zones[zone.index()].role;
             if role == ZoneRole::Stock {
                 return spec.has_manual_stock();
+            }
+            if spec.gap_redeals().is_some() {
+                return role == ZoneRole::Tableau;
             }
             spec.pair.as_ref().is_none_or(|rule| {
                 rule.from.contains(&role) || (role == rule.to && rule.requires_discard_target())

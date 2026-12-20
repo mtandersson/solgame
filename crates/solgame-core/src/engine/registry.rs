@@ -39,6 +39,7 @@ use super::{
         bakers, eight_off, forecell, freecell, seahaven, BAKERS, EIGHT_OFF, FORECELL, FREECELL,
         SEAHAVEN,
     },
+    gaps::{gaps, GAPS},
     golf::{golf, golf_rush, GOLF_NON_WRAPPING, GOLF_RUSH},
     klondike::{
         alaska, easthaven, klondike, russian, thoughtful, whitehead, yukon, ALASKA, EASTHAVEN,
@@ -146,7 +147,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 93] = [
+const DEFINITIONS: [Definition; 94] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2435,6 +2436,30 @@ const DEFINITIONS: [Definition; 93] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: GAPS,
+        factory: gaps,
+        metadata: Metadata {
+            name: "Gaps",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Slide cards into gaps and make four suited rows.",
+                layout: "Thirteen open slots per row, four rows. The Aces are set aside, leaving four gaps.",
+                stock: "When no move remains, use Redeal (D). You can do this twice.",
+                tip: "Control which suit starts a row by choosing the Two that goes into its first slot.",
+                objective: "Build each row from Two through King in one suit, with its gap at the right.",
+                moves: &[
+                    "Put any Two in a gap at the start of a row.",
+                    "For other gaps, move the next card in the same suit as its immediate left neighbor.",
+                    "A redeal keeps only consecutive suited cards correctly placed from the start of each row.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["montana", "spaces", "grid", "suit sequences", "two redeals"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2611,6 +2636,7 @@ mod tests {
                 "nestor",
                 "westcliff",
                 "giza",
+                "gaps",
             ]
         );
         for entry in entries() {
@@ -2733,6 +2759,7 @@ mod tests {
             nestor(),
             westcliff(),
             giza(),
+            gaps(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

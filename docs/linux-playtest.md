@@ -130,3 +130,30 @@ Tableau moves start off. With both enabled the foundation wins, then the first
 legal column if the card cannot go home. Click the same exposed card twice
 within 350 ms. Moving to a neighboring card or starting a drag must never
 launch a shortcut. Ordinary single clicks still select cards and operate stock.
+
+## Compare real windows with headless replays
+
+On Linux, run this from the checkout root. The development shell includes
+Xvfb and xdotool. No desktop session or existing save is needed.
+
+```sh
+nix develop -c cargo test --locked -p solgame-app --test gui_e2e_families -- --ignored --test-threads=1
+```
+
+To run one case, add its test name before the final `--`. Each test starts
+a private display and the built game, loads a seeded checkpoint with F12,
+sends keyboard or mouse input and saves with F11. The comparison checks the
+deal, move count, outcome and every zone including hidden cards and facing.
+The fixtures cover short sequences, not entire wins.
+
+| Test | Window input |
+| --- | --- |
+| freecell | Seed 5, drag column four to one, click into a free cell and right-click to the foundation |
+| spider | Seed 1, first five transfers from the one-suit fixture and a stock click held for 100 ms while #536 remains open |
+| pyramid | Seed 5, click stock and press D |
+| golf | Seed 0, click column six and press D |
+| forty_thieves | Seed 33, drag a legal tableau card and press D on the shared board |
+| klondike_double_click | Seed 36, double-click the heart ace |
+
+A failure prints the game, seed and temporary profile path. Compare the saved
+actions with the expected replay and file a separate issue for any divergence.

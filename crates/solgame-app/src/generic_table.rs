@@ -160,6 +160,35 @@ impl GenericTable {
             .then_some((spot.zone, count))
     }
 
+    /// The zone and first card index a drag from `spot` would carry, if any.
+    pub fn lift(&self, spot: Spot) -> Option<(ZoneId, usize)> {
+        if self.game.spec().clock.is_some() {
+            return None;
+        }
+        let (zone, count) = self.source(spot)?;
+        Some((zone, self.game.zone(zone).len() - count))
+    }
+
+    /// A drag from one pile dropped on another: pick up `from` and play it on
+    /// `to`, exactly as two clicks would.
+    pub fn transfer(&mut self, from: Spot, to: Spot) {
+        // Only cards that can be lifted travel; the stock is never a target.
+        if self.lift(from).is_none() || self.role(to.zone) == ZoneRole::Stock {
+            crate::feedback::rejected();
+            self.message = "Not a legal move.";
+            return;
+        }
+        self.selected = None;
+        self.activate(from);
+        if self.selected == Some(from) {
+            self.activate(to);
+        }
+        // A rejected drop returns the cards; nothing stays picked up.
+        if self.selected.take().is_some() {
+            self.message = "Not a legal move.";
+        }
+    }
+
     fn apply(&mut self, action: Action) -> bool {
         self.execute(action).is_ok()
     }
@@ -480,6 +509,31 @@ mod tests {
         t.change_pile(1);
         t.quick_move();
         assert_eq!(foundation_len(&t, 2), 1); // hearts
+        assert!(t.selected.is_none());
+    }
+
+    #[test]
+    fn drag_transfers_like_two_clicks_and_refusals_drop_the_pick() {
+        let mut t = table(5);
+        let ace = column(&t, 2, 2); // seed 5: exposed heart ace
+        assert_eq!(t.lift(ace), Some((ace.zone, 2)));
+        assert_eq!(t.lift(column(&t, 2, 0)), None); // face down
+        t.transfer(ace, column(&t, 0, 0));
+        assert_eq!(t.game.move_count(), 0);
+        let stock = Spot {
+            zone: t.game.spec().first_of(ZoneRole::Stock).unwrap(),
+            index: 0,
+        };
+        t.transfer(ace, stock);
+        t.transfer(stock, column(&t, 0, 0));
+        assert_eq!(t.game.move_count(), 0);
+        assert!(t.selected.is_none());
+        let hearts = Spot {
+            zone: t.game.spec().zones_of(ZoneRole::Foundation)[2],
+            index: 0,
+        };
+        t.transfer(ace, hearts);
+        assert_eq!(foundation_len(&t, 2), 1);
         assert!(t.selected.is_none());
     }
 

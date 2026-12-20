@@ -4,6 +4,7 @@
 use crate::appearance::Appearance;
 use crate::art::face_themed;
 use macroquad::prelude::*;
+use solgame_core::engine::ZoneId;
 use solgame_core::Card;
 use std::cell::RefCell;
 
@@ -12,6 +13,8 @@ pub enum Source {
     Column(usize, usize),
     Waste,
     Cell(usize),
+    /// A shared-engine zone, from this card index up.
+    Zone(ZoneId, usize),
 }
 
 #[derive(Clone, Debug)]
@@ -98,6 +101,15 @@ pub fn current() -> Option<Held> {
 pub fn hides_column(column: usize, index: usize) -> bool {
     HELD.with(|h| {
         matches!(h.borrow().as_ref().map(Held::source), Some(Source::Column(c, from)) if c == column && index >= from)
+    })
+}
+
+/// How many cards of `zone` (holding `len`) stay on the board while some of
+/// them are held.
+pub fn zone_shown(zone: ZoneId, len: usize) -> usize {
+    HELD.with(|h| match h.borrow().as_ref().map(Held::source) {
+        Some(Source::Zone(z, from)) if z == zone => from.min(len),
+        _ => len,
     })
 }
 

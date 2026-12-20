@@ -45,6 +45,11 @@ impl PileSpot for FreeSpot {
         self.0 == other.0
     }
 }
+impl PileSpot for solgame_app::generic_table::Spot {
+    fn same(self, other: Self) -> bool {
+        solgame_app::generic_table::GenericTable::same_pile(self, other)
+    }
+}
 impl PileSpot for SpiderSpot {
     fn same(self, other: Self) -> bool {
         self.0 == other.0

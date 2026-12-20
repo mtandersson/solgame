@@ -475,20 +475,30 @@ impl GenericTable {
         }
 
         // The conventional colour-based heuristic is not valid for an arbitrary
-        // profile. Require a fully visible, complete foundation-only win instead.
-        // Recompute after each move; never use a stale or partial plan.
+        // profile. Require a fully visible, complete win using only foundation
+        // moves or only removals. Never use a stale or partial plan.
         let visible = self.game.view().zones.iter().all(|zone| {
             (zone.role != ZoneRole::Stock || zone.cards.is_empty())
                 && zone.cards.iter().all(|card| card.face_up)
         });
         let action = visible
-            .then(|| assist::finish_plan(&self.game))
+            .then(|| {
+                if self.game.spec().first_of(ZoneRole::Foundation).is_some() {
+                    assist::finish_plan(&self.game)
+                } else {
+                    assist::removal_finish_plan(&self.game)
+                }
+            })
             .flatten()
             .and_then(|plan| plan.first().copied());
         if let Some(action) = action {
             if self.apply(action) {
                 self.focus = self.at(self.ordinal(self.focus));
-                self.message = "Safe card moved to foundation.";
+                self.message = match action {
+                    Action::Pair(..) => "Safe pair removed.",
+                    Action::Remove(_) => "Safe card removed.",
+                    _ => "Safe card moved to foundation.",
+                };
                 if self.game.is_won() {
                     self.stop_autoplay();
                 }

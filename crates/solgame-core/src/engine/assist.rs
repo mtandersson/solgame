@@ -103,6 +103,53 @@ pub fn finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     None
 }
 
+/// A complete removal-only finish for a fully visible, foundation-less
+/// position. Follow the first legal removal in engine order; never search
+/// alternatives or return a partial line. Each step must grow the discard.
+pub fn removal_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
+    let spec = game.spec();
+    let rule = spec.pair.as_ref()?;
+    if game.is_won()
+        || rule.to != ZoneRole::Discard
+        || spec.first_of(ZoneRole::Foundation).is_some()
+    {
+        return None;
+    }
+    let discard = spec.first_of(ZoneRole::Discard)?;
+    let mut remaining = 0;
+    for (index, zone) in spec.zones.iter().enumerate() {
+        let id = ZoneId(index as u16);
+        let cards = game.zone(id);
+        if (zone.role == ZoneRole::Stock && !cards.is_empty())
+            || cards.iter().any(|card| !card.face_up)
+        {
+            return None;
+        }
+        if id != discard {
+            remaining += cards.len();
+        }
+    }
+
+    let mut sim = game.clone();
+    let mut plan = Vec::new();
+    for _ in 0..remaining {
+        let action = sim
+            .legal_actions()
+            .into_iter()
+            .find(|a| matches!(a, Action::Pair(..) | Action::Remove(_)))?;
+        let discarded = sim.zone(discard).len();
+        sim.apply(action).ok()?;
+        if sim.zone(discard).len() <= discarded {
+            return None;
+        }
+        plan.push(action);
+        if sim.is_won() {
+            return Some(plan);
+        }
+    }
+    None
+}
+
 /// Legal actions that make progress, best first, for a Hint command. Foundation
 /// moves and removals lead, then moves that turn up a face-down card, empty a pile,
 /// or play from the waste or a cell, then other tableau moves, free-cell parking

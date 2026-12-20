@@ -125,36 +125,37 @@ fn simple_pairs_shares_nine_hittable_positions_at_aspect_limits() -> std::io::Re
     Ok(())
 }
 
+const WIN: &[(u16, u16)] = &[
+    (1, 6),
+    (2, 8),
+    (3, 8),
+    (4, 6),
+    (6, 7),
+    (1, 6),
+    (0, 1),
+    (1, 6),
+    (2, 6),
+    (3, 6),
+    (3, 8),
+    (3, 5),
+    (0, 3),
+    (2, 5),
+    (2, 5),
+    (3, 8),
+    (4, 5),
+    (3, 4),
+    (0, 3),
+    (3, 7),
+    (1, 3),
+    (0, 3),
+    (0, 6),
+    (1, 4),
+    (2, 7),
+    (5, 8),
+];
+
 #[test]
 fn simple_pairs_seed_4_wins_through_the_shared_controller() -> std::io::Result<()> {
-    const WIN: &[(u16, u16)] = &[
-        (1, 6),
-        (2, 8),
-        (3, 8),
-        (4, 6),
-        (6, 7),
-        (1, 6),
-        (0, 1),
-        (1, 6),
-        (2, 6),
-        (3, 6),
-        (3, 8),
-        (3, 5),
-        (0, 3),
-        (2, 5),
-        (2, 5),
-        (3, 8),
-        (4, 5),
-        (3, 4),
-        (0, 3),
-        (3, 7),
-        (1, 3),
-        (0, 3),
-        (0, 6),
-        (1, 4),
-        (2, 7),
-        (5, 8),
-    ];
     let mut table = GenericTable::new(SIMPLE_PAIRS, 4)?;
     let geometry = GenericBoard::for_game(&table.game);
     let stock = table.game.spec().first_of(ZoneRole::Stock).unwrap();
@@ -189,5 +190,39 @@ fn simple_pairs_seed_4_wins_through_the_shared_controller() -> std::io::Result<(
             .collect::<std::collections::BTreeSet<_>>(),
         (0..52).collect()
     );
+    Ok(())
+}
+
+#[test]
+fn simple_pairs_auto_only_uses_a_complete_visible_pairs_line() -> std::io::Result<()> {
+    let mut table = GenericTable::new(SIMPLE_PAIRS, 4)?;
+    assert!(table
+        .game
+        .legal_actions()
+        .iter()
+        .any(|a| matches!(a, Action::Pair(..))));
+    table.toggle_autoplay();
+    table.advance_autoplay(0., false);
+    assert_eq!(table.game.move_count(), 0);
+    assert!(table.autoplay_enabled());
+    for &(a, b) in &WIN[..22] {
+        assert!(table.execute(pair(a, b)).is_ok());
+    }
+    let before = table.game.clone();
+    let plan = assist::removal_finish_plan(&table.game).expect("winning removal-only suffix");
+    assert_eq!(plan.len(), 4);
+    assert_eq!(table.game.view(), before.view());
+    table.inherit_autoplay(true, true);
+    table.advance_autoplay(1., true);
+    assert_eq!(table.game.view(), before.view());
+    for (i, &action) in plan.iter().enumerate() {
+        table.advance_autoplay(2. + i as f64, false);
+        assert_eq!(table.game.move_count(), 23 + i);
+        assert_eq!(table.save()?.actions.last(), Some(&action));
+    }
+    assert!(table.game.is_won());
+    table.undo();
+    assert!(!table.game.is_won());
+    assert!(table.autoplay_enabled());
     Ok(())
 }

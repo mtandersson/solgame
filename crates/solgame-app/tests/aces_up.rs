@@ -151,80 +151,81 @@ fn aces_up_uses_only_exposed_same_suit_witnesses_and_treats_ace_as_high() -> std
     Ok(())
 }
 
+// 4 → 4 deals a stock row; any other move to 4 explicitly discards.
+const WIN: &[(usize, usize)] = &[
+    (1, 4),
+    (4, 4),
+    (1, 4),
+    (3, 1),
+    (3, 4),
+    (0, 3),
+    (1, 4),
+    (2, 1),
+    (1, 4),
+    (4, 4),
+    (3, 4),
+    (1, 4),
+    (2, 1),
+    (4, 4),
+    (1, 4),
+    (3, 4),
+    (2, 4),
+    (4, 4),
+    (3, 4),
+    (1, 4),
+    (4, 4),
+    (1, 4),
+    (3, 4),
+    (3, 4),
+    (2, 3),
+    (4, 4),
+    (0, 4),
+    (3, 4),
+    (0, 4),
+    (0, 4),
+    (2, 4),
+    (2, 4),
+    (1, 4),
+    (4, 4),
+    (2, 4),
+    (4, 4),
+    (1, 4),
+    (1, 4),
+    (1, 4),
+    (3, 1),
+    (3, 4),
+    (1, 4),
+    (2, 1),
+    (4, 4),
+    (4, 4),
+    (3, 4),
+    (3, 4),
+    (2, 4),
+    (2, 4),
+    (4, 4),
+    (1, 4),
+    (1, 4),
+    (1, 4),
+    (2, 4),
+    (0, 4),
+    (0, 4),
+    (2, 4),
+    (0, 2),
+    (0, 4),
+    (0, 4),
+    (0, 4),
+    (0, 4),
+    (0, 4),
+    (3, 0),
+    (4, 4),
+    (0, 4),
+    (3, 4),
+    (2, 4),
+    (1, 4),
+];
+
 #[test]
 fn aces_up_wins_seed_twenty_six_with_only_the_four_aces_left() -> std::io::Result<()> {
-    // 4 → 4 deals a stock row; any other move to 4 explicitly discards.
-    const WIN: &[(usize, usize)] = &[
-        (1, 4),
-        (4, 4),
-        (1, 4),
-        (3, 1),
-        (3, 4),
-        (0, 3),
-        (1, 4),
-        (2, 1),
-        (1, 4),
-        (4, 4),
-        (3, 4),
-        (1, 4),
-        (2, 1),
-        (4, 4),
-        (1, 4),
-        (3, 4),
-        (2, 4),
-        (4, 4),
-        (3, 4),
-        (1, 4),
-        (4, 4),
-        (1, 4),
-        (3, 4),
-        (3, 4),
-        (2, 3),
-        (4, 4),
-        (0, 4),
-        (3, 4),
-        (0, 4),
-        (0, 4),
-        (2, 4),
-        (2, 4),
-        (1, 4),
-        (4, 4),
-        (2, 4),
-        (4, 4),
-        (1, 4),
-        (1, 4),
-        (1, 4),
-        (3, 1),
-        (3, 4),
-        (1, 4),
-        (2, 1),
-        (4, 4),
-        (4, 4),
-        (3, 4),
-        (3, 4),
-        (2, 4),
-        (2, 4),
-        (4, 4),
-        (1, 4),
-        (1, 4),
-        (1, 4),
-        (2, 4),
-        (0, 4),
-        (0, 4),
-        (2, 4),
-        (0, 2),
-        (0, 4),
-        (0, 4),
-        (0, 4),
-        (0, 4),
-        (0, 4),
-        (3, 0),
-        (4, 4),
-        (0, 4),
-        (3, 4),
-        (2, 4),
-        (1, 4),
-    ];
     let mut table = GenericTable::new(ACES_UP, 26)?;
     let spec = table.game.spec();
     let mut zones = spec.zones_of(ZoneRole::Tableau);
@@ -262,5 +263,50 @@ fn aces_up_wins_seed_twenty_six_with_only_the_four_aces_left() -> std::io::Resul
     assert_eq!(win.moves, WIN.len() as u64);
     assert!(history.record(win)?);
     assert_eq!(history.get(win.attempt)?, Some(win));
+    Ok(())
+}
+
+#[test]
+fn aces_up_auto_discards_only_with_a_proven_finish() -> std::io::Result<()> {
+    let mut no_win = GenericTable::new(ACES_UP, 0)?;
+    for _ in 0..12 {
+        assert!(no_win.execute(Action::DealRow).is_ok());
+    }
+    assert!(no_win
+        .game
+        .legal_actions()
+        .iter()
+        .any(|a| matches!(a, Action::Remove(_))));
+    assert!(assist::removal_finish_plan(&no_win.game).is_none());
+    let before = no_win.game.clone();
+    no_win.toggle_autoplay();
+    no_win.advance_autoplay(0., false);
+    assert_eq!(no_win.game.view(), before.view());
+    assert!(no_win.autoplay_enabled());
+
+    let mut table = GenericTable::new(ACES_UP, 26)?;
+    let after_stock = WIN.iter().rposition(|&(from, _)| from == 4).unwrap() + 1;
+    for &(from, to) in &WIN[..after_stock] {
+        let action = match (from, to) {
+            (4, _) => Action::DealRow,
+            (_, 4) => Action::Remove(ZoneId(from as u16)),
+            (_, _) => Action::Move {
+                from: ZoneId(from as u16),
+                to: ZoneId(to as u16),
+                count: 1,
+            },
+        };
+        assert!(table.execute(action).is_ok());
+    }
+    let plan = assist::removal_finish_plan(&table.game).expect("visible discard-only win");
+    assert_eq!(plan.len(), WIN.len() - after_stock);
+    assert!(plan.iter().all(|a| matches!(a, Action::Remove(_))));
+    table.toggle_autoplay();
+    for (i, action) in plan.into_iter().enumerate() {
+        table.advance_autoplay(i as f64, false);
+        assert_eq!(table.game.move_count(), after_stock + i + 1);
+        assert_eq!(table.save()?.actions.last(), Some(&action));
+    }
+    assert!(table.game.is_won());
     Ok(())
 }

@@ -657,6 +657,7 @@ const HELP_RECT: Rect = chrome::Tool::Help.rect();
 const HELP_CLOSE: Rect = Rect::new(798., 596., 100., 35.);
 const HELP_RULES: Rect = Rect::new(660., 58., 102., 37.);
 const HELP_SHORTCUTS: Rect = Rect::new(774., 58., 124., 37.);
+const PICKER_RULES_CLOSE: Rect = Rect::new(738., 596., 160., 35.);
 const HELP_BODY: Rect = Rect::new(102., 114., 796., 468.);
 const HISTORY_CLOSE: Rect = Rect::new(707., 528., 102., 35.);
 const HISTORY_VIEW: Rect = Rect::new(632., 124., 177., 36.);
@@ -2042,30 +2043,39 @@ fn active_rules(
     rules
 }
 
-fn render_help(
+fn render_rules_dialog(
     variant: CatalogVariant,
     mode: ScoringMode,
-    tab: rules_help::Tab,
+    help_tab: Option<rules_help::Tab>,
     scroll: &rules_help::RulesScroll,
     mouse: Vec2,
 ) {
     use rules_help::Tab;
     crate::viewport::scrim(Color::new(0.03, 0.06, 0.04, 0.83));
     plate(Rect::new(70., 36., 860., 613.), 12., rgb(palette().surface));
-    words("Help", 102., 86., 27., rgb(palette().muted));
+    let (heading, title_x) = if help_tab.is_some() {
+        ("Help", 184.)
+    } else {
+        ("Rules", 196.)
+    };
+    words(heading, 102., 86., 27., rgb(palette().muted));
     let title = variant.title();
-    let size = (28. * 452. / art::text_width(title, 28.)).min(28.).floor();
-    words(title, 184., 86., size, rgb(palette().accent));
-    for (candidate, label, rect) in [
-        (Tab::Rules, "Rules", HELP_RULES),
-        (Tab::Shortcuts, "Shortcuts", HELP_SHORTCUTS),
-    ] {
-        shortcut_button(rect, label, 19., mouse);
-        if tab == candidate {
-            frame(rect, rgb(palette().accent));
+    let size = (28. * (636. - title_x) / art::text_width(title, 28.))
+        .min(28.)
+        .floor();
+    words(title, title_x, 86., size, rgb(palette().accent));
+    if let Some(tab) = help_tab {
+        for (candidate, label, rect) in [
+            (Tab::Rules, "Rules", HELP_RULES),
+            (Tab::Shortcuts, "Shortcuts", HELP_SHORTCUTS),
+        ] {
+            shortcut_button(rect, label, 19., mouse);
+            if tab == candidate {
+                frame(rect, rgb(palette().accent));
+            }
         }
     }
-    match tab {
+    match help_tab.unwrap_or(Tab::Rules) {
         Tab::Rules => scroll.draw(active_rules(variant, mode), HELP_BODY),
         Tab::Shortcuts => {
             for (index, &(key, action)) in variant
@@ -2085,13 +2095,21 @@ fn render_help(
             }
         }
     }
-    let hint = if tab == Tab::Rules {
-        "Tab: Shortcuts · Wheel or arrows: scroll · F1 or Esc: close"
-    } else {
-        "Tab: Rules · F1 or Esc: close"
+    let (hint, close, label) = match help_tab {
+        None => (
+            "Wheel or arrows: scroll · F2 or Esc: back to games",
+            PICKER_RULES_CLOSE,
+            "Back to games",
+        ),
+        Some(Tab::Rules) => (
+            "Tab: Shortcuts · Wheel or arrows: scroll · F1 or Esc: close",
+            HELP_CLOSE,
+            "Close",
+        ),
+        Some(Tab::Shortcuts) => ("Tab: Rules · F1 or Esc: close", HELP_CLOSE, "Close"),
     };
     words(hint, 102., 621., 17., rgb(palette().muted));
-    shortcut_button(HELP_CLOSE, "Close", 20., mouse);
+    shortcut_button(close, label, 20., mouse);
 }
 
 fn render_history(
@@ -3738,7 +3756,7 @@ async fn choose_opening_game(
                                     resume_failed = true;
                                 }
                             }
-                            chooser.draw();
+                            chooser.draw(mouse);
                             chrome::message(
                                 "Could not resume the saved deal. Choose New deal to start fresh.",
                             );
@@ -3753,7 +3771,7 @@ async fn choose_opening_game(
                     return Some((None, Some(variant)));
                 }
                 CatalogAction::Close => picker = None,
-                CatalogAction::KeepOpen => chooser.draw(),
+                CatalogAction::KeepOpen => chooser.draw(mouse),
             }
         } else {
             shortcut_button(choose_button, "Select game (F10)", 21., mouse);
@@ -4642,10 +4660,10 @@ async fn main() {
                 CatalogVariant::from_klondike_game(&table.game)
             };
             match panel {
-                Some(Panel::Help) => render_help(
+                Some(Panel::Help) => render_rules_dialog(
                     variant,
                     table.scoring_mode(),
-                    help_tab,
+                    Some(help_tab),
                     &rules_scroll,
                     mouse,
                 ),
@@ -4811,7 +4829,7 @@ async fn main() {
                         Err(e) => {
                             eprintln!("Catalog switch failed: {e}");
                             picker.slot_error = true;
-                            picker.draw();
+                            picker.draw(mouse);
                             present().await;
                             continue;
                         }
@@ -4868,7 +4886,7 @@ async fn main() {
                 render(&table, keys, confirm, look, &victory, deal_motion);
             }
             if let Some(picker) = &catalog {
-                picker.draw();
+                picker.draw(mouse);
             }
             present().await;
             continue;
@@ -4916,7 +4934,7 @@ async fn main() {
                 other => other,
             });
             picker.load_slots(table.next_scoring());
-            picker.draw();
+            picker.draw(mouse);
             catalog = Some(picker);
             present().await;
             continue;

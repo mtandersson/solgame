@@ -83,17 +83,15 @@ mod tests {
             let polygons = read_art(svg);
             assert!(polygons.len() > 10);
             for Polygon { points, .. } in polygons {
-                assert!(points.iter().all(|p| {
-                    (0.0..=100.0).contains(&p.x) && (0.0..=140.0).contains(&p.y)
-                }));
+                assert!(points
+                    .iter()
+                    .all(|p| { (0.0..=100.0).contains(&p.x) && (0.0..=140.0).contains(&p.y) }));
                 // All other vertices must be on the interior side of each
                 // edge. This also rejects self-intersecting polygons.
                 for (i, &a) in points.iter().enumerate() {
                     let b = points[(i + 1) % points.len()];
                     assert_ne!(a, b);
-                    assert!(points
-                        .iter()
-                        .all(|&p| (b - a).perp_dot(p - a) >= -0.01));
+                    assert!(points.iter().all(|&p| (b - a).perp_dot(p - a) >= -0.01));
                 }
             }
         }

@@ -42,8 +42,11 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
         let Some(slot) = board.slot(zone) else {
             continue;
         };
-        let cards = game.zone(zone);
-        let rects = board.card_rects(game, zone);
+        let all = game.zone(zone);
+        // Cards being dragged are drawn under the pointer, not on their pile.
+        let cards = &all[..crate::held::zone_shown(zone, all.len())];
+        let mut rects = board.card_rects(game, zone);
+        rects.truncate(cards.len());
         let fanned = board.fanned(game, zone);
         if cards.is_empty() {
             if let Some(label) = (paint.empty)(zone) {

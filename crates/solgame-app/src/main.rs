@@ -202,6 +202,27 @@ fn spider_held(table: &SpiderTable, spot: SpiderSpot, press: Vec2) -> Option<hel
 
 /// A card released by a drag glides from the pointer to where the board
 /// puts it, which is back home when the drop was refused.
+fn generic_hit(table: &GenericTable, p: Vec2) -> Option<GenericSpot> {
+    GenericBoard::new(&table.game, generic_layout(table))
+        .hit(&table.game, p)
+        .map(|hit| GenericSpot {
+            zone: hit.zone,
+            index: hit.index,
+        })
+}
+
+/// The cards a drag from `spot` carries, at their resting places.
+fn generic_held(table: &GenericTable, spot: GenericSpot, press: Vec2) -> Option<held::Held> {
+    let (zone, from) = table.lift(spot)?;
+    let rects = GenericBoard::new(&table.game, generic_layout(table)).card_rects(&table.game, zone);
+    let lifted: Vec<_> = table.game.zone(zone)[from..]
+        .iter()
+        .zip(rects.get(from..)?)
+        .map(|(state, &rect)| (state.card, rect))
+        .collect();
+    held::Held::lift(held::Source::Zone(zone, from), press, &lifted)
+}
+
 fn launch_held(held: &held::Held, pointer: Vec2) {
     let mut held = held.clone();
     held.follow(pointer);
@@ -1593,6 +1614,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
             },
         },
     );
+    held::draw(look);
     let stock = game
         .spec()
         .first_of(ZoneRole::Stock)
@@ -3441,6 +3463,7 @@ async fn main() {
     let mut pyramid = None::<PyramidTable>;
     let mut golf = None::<GolfTable>;
     let mut spider_down = None::<(SpiderSpot, Vec2)>;
+    let mut generic_down = None::<(GenericSpot, Vec2)>;
     let mut switching = false;
     let mut catalog = None::<Catalog>;
     let mut free_down = None::<(FreeSpot, Vec2)>;
@@ -3736,6 +3759,7 @@ async fn main() {
             down = None;
             free_down = None;
             spider_down = None;
+            generic_down = None;
             held::take();
             draw_board!();
             present().await;
@@ -3835,6 +3859,7 @@ async fn main() {
                 || prev_held.is_some()
                 || down.is_some()
                 || free_down.is_some()
+                || generic_down.is_some()
                 || !keys_pressed.is_empty(),
             deal_motion.active(),
         );
@@ -4031,6 +4056,7 @@ async fn main() {
             down = None;
             free_down = None;
             spider_down = None;
+            generic_down = None;
             panel = next_panel;
             next_auto = get_time() + 0.22;
             let variant = if let Some(active) = &table.forty {
@@ -4107,6 +4133,7 @@ async fn main() {
             down = None;
             free_down = None;
             spider_down = None;
+            generic_down = None;
             if checkpoint_cancelled {
                 pending_checkpoint = None;
                 checkpoint_status = None;
@@ -4309,6 +4336,7 @@ async fn main() {
             down = None;
             free_down = None;
             spider_down = None;
+            generic_down = None;
             if let Some(active) = &table.forty {
                 render_generic(active, keys, confirm, look);
             } else if let Some(active) = &golf {
@@ -4373,6 +4401,7 @@ async fn main() {
             down = None;
             free_down = None;
             spider_down = None;
+            generic_down = None;
             let cancelled_replay = escape && (stats.cancel() || history_selection.cancel());
             let mut launch = None;
             if deal_input {
@@ -4624,6 +4653,10 @@ async fn main() {
                     })
                     .map(|button| button.0)
             };
+            // Any command or key ends a drag; the cards go back.
+            if pressed(Escape) || action.is_some() || !keys_pressed.is_empty() {
+                generic_down = None;
+            }
             if pressed(Escape) {
                 if confirm.take().is_none() {
                     active.cancel();
@@ -4669,16 +4702,37 @@ async fn main() {
                     active.quick_move();
                     keys = true;
                 } else if left_pressed {
-                    if let Some(hit) = GenericBoard::new(&active.game, generic_layout(active))
-                        .hit(&active.game, mouse)
-                    {
-                        active.activate(GenericSpot {
-                            zone: hit.zone,
-                            index: hit.index,
-                        });
-                        keys = false;
+                    keys = false;
+                    generic_down = generic_hit(active, mouse).map(|spot| (spot, mouse));
+                }
+                // Not chained to the press: a quick click can land both in one frame.
+                if left_released {
+                    if let (Some(_), Some(lifted)) = (generic_down, &prev_held) {
+                        launch_held(lifted, mouse);
+                    }
+                    match release(generic_down.take(), mouse, prev_held.as_ref(), |p| {
+                        generic_hit(active, p)
+                    }) {
+                        // A drag given up over its own pile is not a click.
+                        Some(Gesture::Activate(spot)) if prev_held.is_none() => {
+                            active.activate(spot)
+                        }
+                        Some(Gesture::Transfer(from, to)) => active.transfer(from, to),
+                        _ => {}
                     }
                 }
+            }
+            if left_released {
+                // A release swallowed by a command or Escape ends the press too.
+                generic_down = None;
+            }
+            if left_down && confirm.is_none() {
+                held::set(drag_held(
+                    prev_held,
+                    generic_down.map(|(_, press)| press),
+                    mouse,
+                    |press| generic_down.and_then(|(spot, _)| generic_held(active, spot, press)),
+                ));
             }
             if let Some(win) = active.observe_win() {
                 cascade = victory::PileCascade::new(
@@ -4926,6 +4980,7 @@ async fn main() {
             down = None;
             free_down = None;
             spider_down = None;
+            generic_down = None;
             if switching || !look.confirm_abandon {
                 foundation_motion.clear();
                 if let Some(previous) = spider.take() {

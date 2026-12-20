@@ -2118,15 +2118,70 @@ fn routed_left_presses(
     )
 }
 
+#[derive(Clone, Copy)]
+struct HelpFrame(viewport::ModalFrame);
+
+impl HelpFrame {
+    fn new(client: Vec2) -> Self {
+        Self(viewport::ModalFrame::new(client, vec2(860., 613.), 440.))
+    }
+
+    // Keep the existing logical content origin; hand input and painting the
+    // exact same positions, independent of the board and library cameras.
+    fn pointer(self, cursor: Vec2) -> Vec2 {
+        self.0.pointer(cursor) + vec2(70., 36.)
+    }
+
+    fn body(self) -> Rect {
+        Rect {
+            h: HELP_BODY.h + self.height_delta(),
+            ..HELP_BODY
+        }
+    }
+
+    fn close(self, picker: bool) -> Rect {
+        let button = if picker {
+            PICKER_RULES_CLOSE
+        } else {
+            HELP_CLOSE
+        };
+        Rect {
+            y: button.y + self.height_delta(),
+            ..button
+        }
+    }
+
+    fn height_delta(self) -> f32 {
+        self.0.size.y - 613.
+    }
+
+    fn clicked_close(self, cursor: Vec2, pressed: bool, picker: bool) -> bool {
+        pressed && self.close(picker).contains(self.pointer(cursor))
+    }
+}
+
 fn render_rules_dialog(
     variant: CatalogVariant,
     mode: ScoringMode,
     help_tab: Option<rules_help::Tab>,
     scroll: &rules_help::RulesScroll,
-    mouse: Vec2,
-    bounds: Rect,
+    shortcuts: &rules_help::RulesScroll,
+    cursor: Vec2,
+    projection: HelpFrame,
 ) {
     use rules_help::Tab;
+    let mouse = projection.pointer(cursor);
+    let body = projection.body();
+    let origin = vec2(70., 36.);
+    let mut camera = projection.0.camera();
+    camera.target += origin;
+    let bounds = Rect {
+        x: projection.0.bounds().x + origin.x,
+        y: projection.0.bounds().y + origin.y,
+        ..projection.0.bounds()
+    };
+    push_camera_state();
+    set_camera(&camera);
     draw_rectangle(
         bounds.x,
         bounds.y,
@@ -2134,7 +2189,11 @@ fn render_rules_dialog(
         bounds.h,
         Color::new(0.03, 0.06, 0.04, 0.83),
     );
-    plate(Rect::new(70., 36., 860., 613.), 12., rgb(palette().surface));
+    plate(
+        Rect::new(70., 36., projection.0.size.x, projection.0.size.y),
+        12.,
+        rgb(palette().surface),
+    );
     let (heading, title_x) = if help_tab.is_some() {
         ("Help", 184.)
     } else {
@@ -2158,15 +2217,19 @@ fn render_rules_dialog(
         }
     }
     match help_tab.unwrap_or(Tab::Rules) {
-        Tab::Rules => scroll.draw(active_rules(variant, mode), HELP_BODY),
+        Tab::Rules => scroll.draw(active_rules(variant, mode), body),
         Tab::Shortcuts => {
-            for (index, &(key, action)) in variant
-                .common_shortcuts()
+            let common = variant.common_shortcuts();
+            let specific = variant.specific();
+            let start = shortcuts.shortcut_start(common.len() + specific.len(), body);
+            for (index, &(key, action)) in common
                 .iter()
-                .chain(variant.specific())
+                .chain(specific)
+                .skip(start)
+                .take(rules_help::shortcut_capacity(body))
                 .enumerate()
             {
-                let y = 141. + index as f32 * 22.;
+                let y = body.y + 18. + index as f32 * rules_help::SHORTCUT_ROW;
                 let key_size = (18. * 210. / art::text_width(key, 18.).max(1.))
                     .min(18.)
                     .floor();
@@ -2177,21 +2240,29 @@ fn render_rules_dialog(
             }
         }
     }
-    let (hint, close, label) = match help_tab {
+    let (hint, label) = match help_tab {
         None => (
             "Wheel or arrows: scroll · F2 or Esc: back to games",
-            PICKER_RULES_CLOSE,
             "Back to games",
         ),
         Some(Tab::Rules) => (
             "Tab: Shortcuts · Wheel or arrows: scroll · F1 or Esc: close",
-            HELP_CLOSE,
             "Close",
         ),
-        Some(Tab::Shortcuts) => ("Tab: Rules · F1 or Esc: close", HELP_CLOSE, "Close"),
+        Some(Tab::Shortcuts) => (
+            "Tab: Rules · Wheel or arrows: scroll · F1 or Esc: close",
+            "Close",
+        ),
     };
-    words(hint, 102., 621., 17., rgb(palette().muted));
-    shortcut_button(close, label, 20., mouse);
+    words(
+        hint,
+        102.,
+        621. + projection.height_delta(),
+        17.,
+        rgb(palette().muted),
+    );
+    shortcut_button(projection.close(help_tab.is_none()), label, 20., mouse);
+    pop_camera_state();
 }
 
 fn render_history(
@@ -4410,6 +4481,7 @@ async fn main() {
     let mut face_picker: Option<FacePicker> = None;
     let mut help_tab = rules_help::Tab::default();
     let mut rules_scroll = rules_help::RulesScroll::default();
+    let mut shortcuts_scroll = rules_help::RulesScroll::default();
     let mut checkpoint_status = None;
     let mut unrecorded_win = false;
     let mut recent = None;
@@ -4597,11 +4669,15 @@ async fn main() {
         open_attempt = state;
         look.publish();
         reduced_motion = cli_reduced_motion || look.reduced_motion;
-        viewport::scroll();
-        let viewport = Viewport::new(vec2(screen_width(), screen_height()), vec2(W, H));
+        if panel != Some(Panel::Help) {
+            viewport::scroll();
+        }
+        let client = vec2(screen_width(), screen_height());
+        let viewport = Viewport::new(client, vec2(W, H));
         set_camera(&viewport.camera());
         let (mx, my) = mouse_position();
-        let mouse = viewport.pointer(vec2(mx, my));
+        let cursor = vec2(mx, my);
+        let mouse = viewport.pointer(cursor);
         free_victory.select(free.as_ref().map(|table| table.attempt_state().0));
         let free_celebrating = free_victory.busy();
         let victory_busy = victory.active() || free_celebrating;
@@ -4792,7 +4868,10 @@ async fn main() {
         let menu = chrome::menu_input(
             mouse,
             raw_press,
-            (!pause || confirm.is_some()) && !victory_busy && face_picker.is_none(),
+            (!pause || confirm.is_some())
+                && !victory_busy
+                && face_picker.is_none()
+                && panel != Some(Panel::Help),
         );
         let pause_menu = menu.tool == Some(chrome::Tool::Pause);
         let overview_menu = menu.tool == Some(chrome::Tool::Overview);
@@ -4964,7 +5043,7 @@ async fn main() {
             continue;
         }
         let win_choice = win_dialog::take_choice();
-        let (left_pressed, catalog_pressed) = routed_left_presses(
+        let (left_pressed, modal_pressed) = routed_left_presses(
             left_pressed,
             menu.consumed,
             view_options::current().toolbar,
@@ -5130,19 +5209,18 @@ async fn main() {
         let copy = menu.tool == Some(chrome::Tool::CopyDeal)
             || control && is_key_pressed(chrome::Tool::CopyDeal.code());
         let deal_input = picker.is_some() || (!pause && !victory_busy && (open_picker || copy));
+        let help_frame = HelpFrame::new(client);
+        let help_mouse = help_frame.pointer(cursor);
         let help_key = shortcut(
             is_key_pressed(chrome::Tool::Help.code()),
-            left_pressed,
+            left_pressed && panel != Some(Panel::Help),
             mouse,
-            if panel == Some(Panel::Help) {
-                HELP_CLOSE
-            } else {
-                HELP_RECT
-            },
-        );
+            HELP_RECT,
+        ) || (panel == Some(Panel::Help)
+            && help_frame.clicked_close(cursor, modal_pressed, false));
         let appearance_key = shortcut(
             is_key_pressed(chrome::Tool::Look.code()),
-            left_pressed,
+            left_pressed && panel != Some(Panel::Help),
             mouse,
             if panel == Some(Panel::Appearance) {
                 appearance_panel::CLOSE
@@ -5184,13 +5262,14 @@ async fn main() {
             if help_clock_transition(panel, next_panel) == Some(true) {
                 help_tab = rules_help::Tab::default();
                 rules_scroll = rules_help::RulesScroll::for_help(active_variant);
+                shortcuts_scroll = rules_help::RulesScroll::default();
             }
             if let Some(tab) = requested_tab {
                 help_tab = tab;
             } else if was_help && show_help {
-                let clicked_tab = if left_pressed && HELP_RULES.contains(mouse) {
+                let clicked_tab = if modal_pressed && HELP_RULES.contains(help_mouse) {
                     Some(rules_help::Tab::Rules)
-                } else if left_pressed && HELP_SHORTCUTS.contains(mouse) {
+                } else if modal_pressed && HELP_SHORTCUTS.contains(help_mouse) {
                     Some(rules_help::Tab::Shortcuts)
                 } else {
                     None
@@ -5199,7 +5278,12 @@ async fn main() {
                 if help_tab == rules_help::Tab::Rules {
                     rules_scroll.input(
                         active_rules(active_variant, table.scoring_mode()),
-                        HELP_BODY,
+                        help_frame.body(),
+                    );
+                } else {
+                    shortcuts_scroll.input_shortcuts(
+                        active_variant.common_shortcuts().len() + active_variant.specific().len(),
+                        help_frame.body(),
                     );
                 }
             }
@@ -5327,8 +5411,9 @@ async fn main() {
                     table.scoring_mode(),
                     Some(help_tab),
                     &rules_scroll,
-                    mouse,
-                    viewport::visible(),
+                    &shortcuts_scroll,
+                    cursor,
+                    help_frame,
                 ),
                 Some(Panel::Appearance) => {
                     if let Some(picker) = face_picker {
@@ -5458,7 +5543,7 @@ async fn main() {
         if let Some(picker) = &mut catalog {
             let frame = catalog::Frame::new(vec2(screen_width(), screen_height()));
             let cursor = vec2(mx, my);
-            match picker.input(frame, cursor, catalog_pressed, &history) {
+            match picker.input(frame, cursor, modal_pressed, &history) {
                 CatalogAction::Close => {
                     catalog = None;
                     next_auto = get_time() + 0.22;

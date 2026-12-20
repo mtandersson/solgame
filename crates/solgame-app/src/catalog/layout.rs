@@ -40,6 +40,10 @@ impl Frame {
         self.bounds.point() + cursor / self.scale
     }
 
+    pub(super) fn client(self) -> Vec2 {
+        self.bounds.size() * self.scale
+    }
+
     pub(super) fn camera(self) -> Camera2D {
         Camera2D {
             target: self.bounds.center(),

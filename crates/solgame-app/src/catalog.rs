@@ -543,17 +543,18 @@ impl Catalog {
             return CatalogAction::KeepOpen;
         }
         let rules_key = is_key_pressed(F2);
+        let rules_frame = crate::HelpFrame::new(frame.client());
         if self.preview_input(
             rules_key || (click && self.layout.control(RULES_BUTTON).contains(mouse)),
             rules_key
                 || is_key_pressed(Escape)
                 || is_key_pressed(F10)
-                || (click && crate::PICKER_RULES_CLOSE.contains(mouse)),
+                || rules_frame.clicked_close(cursor, click, true),
         ) {
             if let Some(variant) = self.preview {
                 self.preview_scroll.input(
                     crate::active_rules(variant, self.rules_mode),
-                    crate::HELP_BODY,
+                    rules_frame.body(),
                 );
             }
             return CatalogAction::KeepOpen;
@@ -723,7 +724,6 @@ impl Catalog {
 
     pub fn draw_with_notice(&mut self, frame: Frame, cursor: Vec2, notice: Option<&str>) {
         self.resize(frame);
-        let mouse = frame.pointer(cursor);
         let bounds = frame.bounds();
         push_camera_state();
         set_camera(&frame.camera());
@@ -780,17 +780,18 @@ impl Catalog {
                 rgb(palette().ink),
             );
         }
+        pop_camera_state();
         if let Some(variant) = self.preview {
             crate::render_rules_dialog(
                 variant,
                 self.rules_mode,
                 None,
                 &self.preview_scroll,
-                mouse,
-                bounds,
+                &crate::rules_help::RulesScroll::default(),
+                cursor,
+                crate::HelpFrame::new(frame.client()),
             );
         }
-        pop_camera_state();
     }
 }
 

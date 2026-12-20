@@ -100,6 +100,49 @@ impl Viewport {
     }
 }
 
+/// Independent client projection for a modal with a capped design size.
+#[derive(Clone, Copy)]
+pub struct ModalFrame {
+    scale: f32,
+    bounds: Rect,
+    pub size: Vec2,
+}
+
+impl ModalFrame {
+    pub fn new(client: Vec2, preferred: Vec2, min_height: f32) -> Self {
+        let client = client.max(Vec2::ONE);
+        let margin = (client.min_element() / 30.).min(24.);
+        let available = client - Vec2::splat(2. * margin);
+        let scale = (available.x / preferred.x)
+            .min(available.y / min_height)
+            .min(1.);
+        let full = client / scale;
+        let size = vec2(preferred.x, (available.y / scale).min(preferred.y));
+        let origin = (size - full) / 2.;
+        Self {
+            scale,
+            bounds: Rect::new(origin.x, origin.y, full.x, full.y),
+            size,
+        }
+    }
+
+    pub fn pointer(self, cursor: Vec2) -> Vec2 {
+        self.bounds.point() + cursor / self.scale
+    }
+
+    pub fn bounds(self) -> Rect {
+        self.bounds
+    }
+
+    pub fn camera(self) -> Camera2D {
+        Camera2D {
+            target: self.bounds.center(),
+            zoom: 2. / self.bounds.size(),
+            ..Default::default()
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -117,6 +160,79 @@ mod tests {
             (actual - expected).abs().max_element() < 0.001,
             "{actual:?} != {expected:?}"
         );
+    }
+
+    #[test]
+    fn help_dialog_keeps_margins_and_shared_hitboxes_at_extreme_sizes() {
+        for client in [
+            vec2(2048., 1430.),
+            vec2(3440., 1440.),
+            vec2(720., 1100.),
+            vec2(640., 360.),
+            vec2(1000., 685.),
+        ] {
+            let frame = crate::HelpFrame::new(client);
+            let area = frame.0;
+            let surface = area.size;
+            let margin = (client.min_element() / 30.).min(24.);
+            let top_left = projected(area.camera(), client, Vec2::ZERO);
+            let bottom_right = projected(area.camera(), client, surface);
+            assert!(top_left.min_element() >= margin - 0.001);
+            assert!((client - bottom_right).min_element() >= margin - 0.001);
+            assert!(area.scale <= 1.);
+            assert!(frame.body().bottom() < frame.close(false).top());
+            assert!(frame.close(false).bottom() - 36. < area.size.y);
+            for (hitbox, picker) in [
+                (frame.close(false), false),
+                (frame.close(true), true),
+                (crate::HELP_RULES, false),
+                (crate::HELP_SHORTCUTS, false),
+            ] {
+                let click = projected(area.camera(), client, hitbox.center() - vec2(70., 36.));
+                assert_close(frame.pointer(click), hitbox.center());
+                let (board, modal) = crate::routed_left_presses(true, false, false, 0.);
+                assert!(!board && modal);
+                if hitbox == frame.close(picker) {
+                    assert!(frame.clicked_close(click, modal, picker));
+                    assert!(!frame.clicked_close(click, false, picker));
+                }
+            }
+        }
+        let base = crate::HelpFrame::new(vec2(1000., 685.));
+        let large = crate::HelpFrame::new(vec2(2048., 1430.));
+        let compact = crate::HelpFrame::new(vec2(640., 360.));
+        assert_eq!(base.0.scale, 1.);
+        assert_eq!(large.0.scale, 1.);
+        assert_eq!(large.body(), base.body());
+        assert!(compact.body().h < base.body().h);
+    }
+
+    #[test]
+    fn help_uses_logical_client_without_touching_zoomed_board() {
+        PAN.set(vec2(0.7, 0.3));
+        let client = vec2(2048., 1430.);
+        let view = crate::view_options::View {
+            toolbar: false,
+            zoom: 200,
+            ..Default::default()
+        };
+        let board = Viewport::with_view(client, vec2(crate::W, crate::H), view);
+        let old_bounds = visible();
+        let pan = PAN.get();
+        let physical_clicks = [1., 1.5, 2.].map(|dpi| {
+            let frame = crate::HelpFrame::new(client * dpi / dpi);
+            let target = frame.close(false).center();
+            let pos = projected(frame.0.camera(), client, target - vec2(70., 36.));
+            assert_close(frame.pointer(pos * dpi / dpi), target);
+            assert!(frame.clicked_close(pos, true, false));
+            assert!(!frame.close(false).contains(board.pointer(pos)));
+            pos
+        });
+        assert_close(physical_clicks[0], physical_clicks[1]);
+        assert_close(physical_clicks[0], physical_clicks[2]);
+        assert_eq!(old_bounds, visible());
+        assert_eq!(pan, PAN.get());
+        PAN.set(Vec2::ZERO);
     }
 
     #[test]

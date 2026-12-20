@@ -185,6 +185,34 @@ fn capacity(rect: Rect) -> usize {
     (rect.h / ROW).floor() as usize
 }
 
+pub const SHORTCUT_ROW: f32 = 22.;
+
+pub fn shortcut_capacity(rect: Rect) -> usize {
+    (rect.h / SHORTCUT_ROW).floor() as usize
+}
+
+fn scroll_input() -> Option<ScrollBy> {
+    use KeyCode::*;
+    let wheel = mouse_wheel().1;
+    if is_key_pressed(Home) {
+        Some(ScrollBy::Start)
+    } else if is_key_pressed(End) {
+        Some(ScrollBy::End)
+    } else if is_key_pressed(PageUp) {
+        Some(ScrollBy::Page(-1))
+    } else if is_key_pressed(PageDown) {
+        Some(ScrollBy::Page(1))
+    } else if is_key_pressed(Up) {
+        Some(ScrollBy::Lines(-1))
+    } else if is_key_pressed(Down) {
+        Some(ScrollBy::Lines(1))
+    } else if wheel != 0. {
+        Some(ScrollBy::Lines(if wheel > 0. { -3 } else { 3 }))
+    } else {
+        None
+    }
+}
+
 impl RulesScroll {
     pub fn for_help(variant: crate::variant::Variant) -> Self {
         Self {
@@ -266,26 +294,7 @@ impl RulesScroll {
     }
 
     pub fn input(&mut self, rule: RuleText, rect: Rect) {
-        use KeyCode::*;
-        let wheel = mouse_wheel().1;
-        let action = if is_key_pressed(Home) {
-            Some(ScrollBy::Start)
-        } else if is_key_pressed(End) {
-            Some(ScrollBy::End)
-        } else if is_key_pressed(PageUp) {
-            Some(ScrollBy::Page(-1))
-        } else if is_key_pressed(PageDown) {
-            Some(ScrollBy::Page(1))
-        } else if is_key_pressed(Up) {
-            Some(ScrollBy::Lines(-1))
-        } else if is_key_pressed(Down) {
-            Some(ScrollBy::Lines(1))
-        } else if wheel != 0. {
-            Some(ScrollBy::Lines(if wheel > 0. { -3 } else { 3 }))
-        } else {
-            None
-        };
-        if let Some(action) = action {
+        if let Some(action) = scroll_input() {
             let total = if self.help {
                 self.help_layout(rule, rect).rows.len()
             } else {
@@ -293,6 +302,17 @@ impl RulesScroll {
             };
             self.shift(action, total, capacity(rect));
         }
+    }
+
+    pub fn input_shortcuts(&mut self, total: usize, rect: Rect) {
+        if let Some(action) = scroll_input() {
+            self.shift(action, total, shortcut_capacity(rect));
+        }
+    }
+
+    pub fn shortcut_start(&self, total: usize, rect: Rect) -> usize {
+        self.start
+            .min(total.saturating_sub(shortcut_capacity(rect)))
     }
 
     pub fn draw(&self, rule: RuleText, rect: Rect) {
@@ -357,6 +377,35 @@ impl Tab {
 mod tests {
     use super::*;
     use solgame_core::engine::registry;
+
+    #[test]
+    fn compact_help_scrolls_emperor_rules_and_shortcuts_independently() {
+        let variant = crate::variant::VARIANTS
+            .iter()
+            .copied()
+            .find(|v| v.title() == "Emperor")
+            .unwrap();
+        let body = crate::HelpFrame::new(macroquad::prelude::vec2(640., 360.)).body();
+        let map_rows = crate::help_map::Map::opening(variant).unwrap().rows();
+        let doc = layout(variant.metadata().rules, body, false, map_rows, |s| {
+            s.chars().count() as f32 * 9.
+        });
+        let mut rules = RulesScroll::for_help(variant);
+        assert!(doc.rows.len() > capacity(body));
+        rules.shift(ScrollBy::End, doc.rows.len(), capacity(body));
+        assert_eq!(rules.start, doc.rows.len() - capacity(body));
+
+        let mut shortcuts = RulesScroll::default();
+        let shortcut_count = variant.common_shortcuts().len() + variant.specific().len();
+        let lines = shortcut_capacity(body);
+        assert_eq!(shortcuts.shortcut_start(shortcut_count, body), 0);
+        shortcuts.shift(ScrollBy::End, shortcut_count, lines);
+        assert_eq!(
+            shortcuts.shortcut_start(shortcut_count, body),
+            shortcut_count.saturating_sub(lines)
+        );
+        assert_ne!(rules.start, 0);
+    }
 
     #[test]
     fn rules_documents_wrap_and_scroll_to_every_last_tip_at_narrow_width() {

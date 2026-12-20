@@ -197,7 +197,8 @@ fn spider_held(table: &SpiderTable, spot: SpiderSpot, press: Vec2) -> Option<hel
         .zip(&rects[spot.1..])
         .map(|(&f, &r)| (f, r))
         .collect();
-    held::Held::lift(held::Source::Column(c, spot.1), press, &lifted)
+    let zone = table.game.rules().spec().zones_of(ZoneRole::Tableau)[c];
+    held::Held::lift(held::Source::Zone(zone, spot.1), press, &lifted)
 }
 
 /// A card released by a drag glides from the pointer to where the board
@@ -926,34 +927,8 @@ fn spider_hit(table: &SpiderTable, point: Vec2) -> Option<SpiderSpot> {
         .hit_pile(&table.game, point)
         .map(|(zone, index)| SpiderSpot(zone, index))
 }
-fn spider_outline(table: &SpiderTable, spot: SpiderSpot, rect: Rect, keys: bool) {
-    if table.selected == Some(spot) {
-        art::selection_frame(rect);
-    }
-    if keys && table.focus == spot {
-        focus_frame(rect, rgb(0xa6e7dc));
-    }
-}
 fn spider_stock_rect(table: &SpiderTable) -> Rect {
     table.layout().slot(Zone::Stock).expect("Spider stock")
-}
-
-fn paint_spider_stock_tail(
-    motion: DealMotion,
-    deck: Rect,
-    column: usize,
-    columns: usize,
-    rect: Rect,
-    card: solgame_core::spider::TableauCard,
-) -> bool {
-    paint_dealt(
-        motion,
-        deck,
-        (column, columns),
-        rect,
-        spider_table::card_face(card),
-        card.face_up,
-    )
 }
 
 fn spider_activate(
@@ -1005,16 +980,6 @@ fn render_spider(
         None,
     );
     let layout = table.layout();
-    for &zone in layout.top_zones() {
-        let r = layout.slot(zone).expect("Spider zone");
-        if table.game.stock_len() == 0 {
-            empty(r, Some("Empty"));
-        } else {
-            card_back_themed(r, look.back);
-        }
-        spider_outline(table, SpiderSpot(zone, 0), r, keys);
-    }
-    let lens: Vec<usize> = table.game.columns().iter().map(Vec::len).collect();
     let deck = spider_stock_rect(table);
     let stock_row = motion.is_spider_stock_row();
     words(
@@ -1035,45 +1000,48 @@ fn render_spider(
         24.,
         rgb(0xc3d4c2),
     );
-    for (col, cards) in table.game.columns().iter().enumerate() {
-        let zone = Zone::Column(col);
-        let rects = layout.column(&table.game, col);
-        if cards.is_empty() {
-            let rect = layout.slot(zone).expect("Spider column");
-            empty(rect, None);
-            spider_outline(table, SpiderSpot(zone, 0), rect, keys);
-        }
-        for (i, (&card, &rect)) in cards.iter().zip(&rects).enumerate() {
-            if held::hides_column(col, i) {
-                continue;
-            }
-            let face = spider_table::card_face(card);
-            let next = rects.get(i + 1).filter(|_| !held::hides_column(col, i + 1));
-            if stock_row {
-                if i + 1 == cards.len()
-                    && !paint_spider_stock_tail(motion, deck, col, lens.len(), rect, card)
-                {
-                    continue;
+    let game = table.game.rules();
+    let tableau = game.spec().zones_of(ZoneRole::Tableau);
+    let stock = game.spec().first_of(ZoneRole::Stock);
+    let zone_of = |SpiderSpot(zone, index): SpiderSpot| match zone {
+        Zone::Column(column) => Some((*tableau.get(column)?, index)),
+        Zone::Stock => Some((stock?, 0)),
+        _ => None,
+    };
+    let lens: Vec<usize> = table.game.columns().iter().map(Vec::len).collect();
+    board_render::draw_cards(
+        game,
+        &GenericBoard::new(game, layout),
+        &board_render::Paint {
+            look,
+            motion,
+            keys,
+            focus: zone_of(table.focus),
+            selected: table.selected.and_then(zone_of),
+            deal_from: deck,
+            // A stock row flies one card per column; the opening deal flies them all.
+            deal_order: &|zone, index| {
+                let column = tableau.iter().position(|&z| z == zone)?;
+                if stock_row {
+                    (index + 1 == lens[column]).then_some(column)
+                } else {
+                    Some(DealMotion::rank(&lens, column, index))
                 }
-                let next = next.filter(|_| i + 2 != cards.len() || motion.landed(col, lens.len()));
-                tableau_card(face, card.face_up, rect, next, look, false);
+            },
+            deal_total: if stock_row {
+                lens.len()
             } else {
-                dealt_card(
-                    motion,
-                    deck,
-                    (&lens, lens.iter().sum()),
-                    (col, i),
-                    face,
-                    card.face_up,
-                    rect,
-                    next,
-                    look,
-                    false,
-                );
-            }
-            spider_outline(table, SpiderSpot(zone, i), rect, keys);
-        }
-    }
+                lens.iter().sum()
+            },
+            // Spider deals many decks, and a glide follows a card by its face.
+            track: false,
+            empty: &|zone| match game.spec().zones[zone.index()].role {
+                ZoneRole::Stock => Some(Some("Empty")),
+                ZoneRole::Tableau => Some(None),
+                _ => None,
+            },
+        },
+    );
     draw_dealing(look);
     chrome::message(if switching {
         "Start a new Klondike deal? Press F9 again or Esc to cancel."
@@ -5661,21 +5629,21 @@ mod tests {
                 projected.push((target, tail));
             }
             motion.advance(0.005, false);
-            assert!(!paint_spider_stock_tail(
+            assert!(!paint_dealt(
                 motion,
                 deck,
-                0,
-                COLUMN_COUNT,
+                (0, COLUMN_COUNT),
                 projected[0].0,
-                projected[0].1
+                spider_table::card_face(projected[0].1),
+                projected[0].1.face_up,
             ));
-            assert!(!paint_spider_stock_tail(
+            assert!(!paint_dealt(
                 motion,
                 deck,
-                1,
-                COLUMN_COUNT,
+                (1, COLUMN_COUNT),
                 projected[1].0,
-                projected[1].1
+                spider_table::card_face(projected[1].1),
+                projected[1].1.face_up,
             ));
             let flights = DEALING.with(|d| std::mem::take(&mut *d.borrow_mut()));
             assert_eq!(flights.len(), 1);

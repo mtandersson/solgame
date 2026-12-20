@@ -29,10 +29,9 @@ fn classify(spec: &GameSpec) -> ProofRoute {
         return ProofRoute::FinalFan;
     }
     if spec.first_of(Foundation).is_some() {
-        let eligible_foundation_source = spec
-            .rules
-            .iter()
-            .any(|rule| rule.to == Foundation && matches!(rule.from, Tableau | Waste | Cell));
+        let eligible_foundation_source = spec.rules.iter().any(|rule| {
+            rule.to == Foundation && matches!(rule.from, Tableau | Waste | Cell | Reserve)
+        });
         return if eligible_foundation_source {
             ProofRoute::Foundation
         } else if spec.collect.is_some() {

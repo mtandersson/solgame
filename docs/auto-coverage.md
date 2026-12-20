@@ -1,6 +1,6 @@
 # Desktop Auto coverage
 
-The current 105 desktop games all expose **Auto** (toolbar, Edit menu, and
+The current 150 desktop games all expose **Auto** (toolbar, Edit menu, and
 `F7`) while normal board input is enabled. **On** is a preference, not a
 promise that the current board has a move the controller can prove safe.
 Safe Auto never draws blind cards, guesses a sequence, or applies just the
@@ -11,14 +11,13 @@ Safe Auto policies.
 | --- | ---: | --- |
 | Native Klondike-family | 7 | One foundation move using the route's existing safety policy; not restricted to the endgame. |
 | Native FreeCell-family | 4 | One foundation move using the route's existing profile policy; not restricted to the endgame. |
-| Native Golf | 1 | Prove a complete visible, empty-stock finish using moves to the target. |
 | Native Pyramid | 1 | Prove a complete visible, empty-stock finish using pair/single removals. |
 | Native Spider and Spiderette | 4 | Prove a complete visible, empty-stock finish via shifts that immediately collect suited runs. |
-| Shared foundation route | 70 | Prove a complete visible, empty-stock finish using only transfers from tableau, waste, or cells to foundations. |
+| Shared foundation route | 105 | Prove a complete visible, empty-stock finish using direct transfers from tableau, waste, cells, or reserves to foundations. |
 | Shared exhausted-fan route | 1 | Trefoil uses the complete foundation finish first. After both manual reshuffles, a legal exposed suited single can also go home safely on its own. |
-| Shared removal route | 9 | Prove a complete visible, empty-stock finish using only pair/single removals. |
-| Shared target route | 2 | Golf Rush and non-wrapping TriPeaks: prove a complete visible, empty-stock finish using moves to one target. |
-| Shared collection route | 2 | Simple Simon and Scorpion: prove a complete visible, empty-stock finish via shifts that immediately collect suited runs. |
+| Shared removal route | 14 | Prove a complete visible, empty-stock finish using singles, pairs, or groups of cards, as allowed by the variant. |
+| Shared target route | 3 | Golf, Golf Rush, and non-wrapping TriPeaks: prove a complete visible, empty-stock finish using moves to one target. |
+| Shared collection route | 7 | Prove a complete visible, empty-stock finish via shifts that immediately collect suited runs. |
 | Shared pile-merge route | 1 | Accordion: prove a complete visible finish via whole-pile merges without losing cards. |
 | Shared gap-grid route | 1 | Gaps: prove a complete visible finish by extending suited rows without undoing completed prefixes or redealing. |
 | Shared, waits in Safe Auto | 2 | Clock and Trusty Twelve have no default action that avoids exposing a hidden card. |
@@ -56,9 +55,9 @@ not automatic tableau rearrangement. Trefoil waits rather than moving a
 single card that could change a future redeal. With both redeals spent,
 a card that can go home is no longer needed as a tableau support: the
 next lower card of its suit is already permanently home. Auto never
-redeals or shifts cards between fans. Flower Garden, Wildflower, Batsford,
-and Sir Tommy require manual play from independent reserves/feed when
-their contents still prevent an otherwise direct foundation finish.
+redeals or shifts cards between fans. Open reserves are valid sources, as
+in Carpet, but Auto still waits if any card remains face down or if the
+rest of the deal cannot go directly to the foundations.
 Monte Carlo Auto never performs compaction; it only acts if the remaining
 visible pairs can finish without it. Like other shared routes, these modes
 follow one deterministic sequence and do not search alternate lines.

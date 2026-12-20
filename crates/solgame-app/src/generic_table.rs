@@ -729,6 +729,7 @@ impl GenericTable {
                 self.focus = self.at(self.ordinal(self.focus));
                 self.message = match action {
                     Action::Pair(..) => "Safe pair removed.",
+                    Action::RemoveGroup(_) => "Safe group removed.",
                     Action::Remove(_) => "Safe card removed.",
                     Action::Move { to, .. }
                         if self.game.spec().zones[to.index()].role == ZoneRole::Waste =>

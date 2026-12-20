@@ -11,6 +11,25 @@ pub const CLOSE: Rect = Rect::new(712., 608., 104., 33.);
 pub const CANCEL: Rect = Rect::new(592., 608., 104., 33.);
 pub const RESTORE: Rect = Rect::new(183., 608., 172., 33.);
 pub const COUNT: usize = 21;
+
+/// Options panel and the nested card picker (#576): each is centred in the
+/// window at its design size and shrinks to fit a small one, with paint and
+/// hit-testing sharing one pointer mapping.
+const OPTIONS: Rect = Rect::new(152., 93., 696., 557.);
+const PICKER: Rect = Rect::new(152., 75., 696., 570.);
+
+fn frame() -> crate::viewport::ModalFrame {
+    crate::viewport::ModalFrame::for_window(OPTIONS.size(), OPTIONS.h, OPTIONS.point())
+}
+
+fn picker_frame() -> crate::viewport::ModalFrame {
+    crate::viewport::ModalFrame::for_window(PICKER.size(), PICKER.h, PICKER.point())
+}
+
+/// The pointer in the Options panel's coordinates.
+pub fn cursor() -> Vec2 {
+    frame().cursor()
+}
 pub const FORCED_REVEALS: usize = 20;
 pub const SCORING: usize = 15;
 pub const SCORE_MODES: [ScoringMode; 3] =
@@ -123,8 +142,16 @@ pub fn choice_at(mouse: Vec2) -> Option<usize> {
         })
 }
 
-pub fn draw(look: Appearance, focus: usize, mouse: Vec2) {
-    crate::viewport::scrim(Color::new(0.03, 0.06, 0.04, 0.83));
+pub fn draw(look: Appearance, focus: usize) {
+    let frame = frame();
+    let mouse = frame.cursor();
+    frame.paint(|| {
+        frame.scrim(Color::new(0.03, 0.06, 0.04, 0.83));
+        paint(look, focus, mouse);
+    });
+}
+
+fn paint(look: Appearance, focus: usize, mouse: Vec2) {
     plate(Rect::new(152., 93., 696., 557.), 6., rgb(palette().border));
     plate(Rect::new(153., 94., 694., 555.), 5., rgb(palette().surface));
     plate(Rect::new(153., 94., 694., 34.), 5., rgb(palette().bar));
@@ -593,7 +620,8 @@ impl FacePicker {
         self.selected = 4 * row + col;
     }
 
-    pub fn input(&mut self, mouse: Vec2, click: bool) -> FacePickerAction {
+    pub fn input(&mut self, click: bool) -> FacePickerAction {
+        let mouse = picker_frame().cursor();
         use KeyCode::*;
         if is_key_pressed(Escape) {
             return FacePickerAction::Cancel;
@@ -610,8 +638,16 @@ impl FacePicker {
         FacePickerAction::KeepOpen
     }
 
-    pub fn draw(self, look: Appearance, mouse: Vec2) {
-        crate::viewport::scrim(Color::new(0.03, 0.06, 0.04, 0.83));
+    pub fn draw(self, look: Appearance) {
+        let frame = picker_frame();
+        let mouse = frame.cursor();
+        frame.paint(|| {
+            frame.scrim(Color::new(0.03, 0.06, 0.04, 0.83));
+            self.paint(look, mouse);
+        });
+    }
+
+    fn paint(self, look: Appearance, mouse: Vec2) {
         plate(Rect::new(152., 75., 696., 570.), 7., rgb(palette().surface));
         words("Choose card faces", 170., 121., 31., rgb(palette().ink));
         words(
@@ -662,6 +698,48 @@ impl FacePicker {
 #[cfg(test)]
 mod face_picker_tests {
     use super::*;
+
+    fn inside(panel: Rect, parts: &[Rect]) {
+        for part in parts {
+            assert!(
+                panel.contains(part.point()) && panel.contains(part.point() + part.size()),
+                "{part:?} leaves {panel:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn options_panel_and_every_control_fit_every_window_shape() {
+        let mut parts = vec![RESTORE, CANCEL, CLOSE];
+        parts.extend((0..3).map(choice_rect));
+        parts.extend((0..ROWS).map(row_rect));
+        for (group, n) in [(9, 4), (10, 2), (14, 2), (SCORING, SCORE_MODES.len())] {
+            parts.extend((0..n).map(|i| segment(group, i)));
+        }
+        inside(OPTIONS, &parts);
+        parts.push(OPTIONS);
+        crate::viewport::assert_modal_fits(
+            |client| {
+                crate::viewport::ModalFrame::at(client, OPTIONS.size(), OPTIONS.h, OPTIONS.point())
+            },
+            &parts,
+        );
+    }
+
+    #[test]
+    fn card_picker_and_every_control_fit_every_window_shape() {
+        let mut parts = vec![DECK_BACK, DECK_APPLY, PREVIEW];
+        parts.extend((0..FaceTheme::ALL.len()).map(deck_slot));
+        parts.extend(SAMPLE_RECTS);
+        inside(PICKER, &parts);
+        parts.push(PICKER);
+        crate::viewport::assert_modal_fits(
+            |client| {
+                crate::viewport::ModalFrame::at(client, PICKER.size(), PICKER.h, PICKER.point())
+            },
+            &parts,
+        );
+    }
 
     #[test]
     fn previews_choose_no_live_theme_until_accept_and_targets_do_not_overlap() {

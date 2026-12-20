@@ -5285,7 +5285,11 @@ async fn main() {
         let appearance_key = shortcut(
             is_key_pressed(chrome::Tool::Look.code()),
             left_pressed && panel != Some(Panel::Help),
-            mouse,
+            if panel == Some(Panel::Appearance) {
+                appearance_panel::cursor()
+            } else {
+                mouse
+            },
             if panel == Some(Panel::Appearance) {
                 appearance_panel::CLOSE
             } else {
@@ -5352,7 +5356,7 @@ async fn main() {
                 }
             }
             if let Some(picker) = &mut face_picker {
-                match picker.input(mouse, left_pressed) {
+                match picker.input(left_pressed) {
                     FacePickerAction::KeepOpen => {}
                     FacePickerAction::Cancel => face_picker = None,
                     FacePickerAction::Accept(theme) => {
@@ -5384,7 +5388,7 @@ async fn main() {
                     let n = appearance_panel::COUNT;
                     appearance_focus = (appearance_focus + if back { n - 1 } else { 1 }) % n;
                 } else if let Some((group, i)) = left_pressed
-                    .then(|| appearance_panel::segment_at(mouse))
+                    .then(|| appearance_panel::segment_at(appearance_panel::cursor()))
                     .flatten()
                 {
                     appearance_focus = group;
@@ -5400,7 +5404,7 @@ async fn main() {
                 } else if let Some(index) = if pressed(Enter) || pressed(Space) {
                     Some(appearance_focus)
                 } else if left_pressed {
-                    appearance_panel::choice_at(mouse)
+                    appearance_panel::choice_at(appearance_panel::cursor())
                 } else {
                     None
                 } {
@@ -5481,9 +5485,9 @@ async fn main() {
                 ),
                 Some(Panel::Appearance) => {
                     if let Some(picker) = face_picker {
-                        picker.draw(look, mouse);
+                        picker.draw(look);
                     } else {
-                        appearance_panel::draw(look, appearance_focus, mouse);
+                        appearance_panel::draw(look, appearance_focus);
                     }
                 }
                 None => {}

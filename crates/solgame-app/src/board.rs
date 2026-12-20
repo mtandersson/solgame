@@ -244,6 +244,14 @@ impl BoardLayout {
         ..Self::FORTY_THIEVES
     };
 
+    /// Eight open columns and a compact strip for the two supply and eight foundation piles.
+    pub const FORTY_AND_EIGHT: Self = Self {
+        card_width: 108.,
+        gap: 120.,
+        columns: 8,
+        ..Self::DOUBLE_KLONDIKE
+    };
+
     /// Ten tableau columns and a compact top strip with a dedicated King reserve.
     pub const BATSFORD: Self = Self {
         top_zones: &[

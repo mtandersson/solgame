@@ -203,6 +203,12 @@ impl KlondikeGame {
     pub fn waste(&self) -> &[Card] {
         &self.position.waste
     }
+    /// Waste cards shown fanned: the newest draw's cards still there (draw 3), not
+    /// a sliding window over older draws.
+    pub fn waste_fan(&self) -> usize {
+        self.rules().waste_fan()
+    }
+
     pub fn foundation(&self, suit: Suit) -> &[Card] {
         &self.position.foundations[suit as usize]
     }

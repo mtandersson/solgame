@@ -1563,68 +1563,37 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         None,
     );
     let b = GenericBoard::new(&active.game, generic_layout(active));
-    let mut stock = 0;
-    let view = active.game.view();
-    for id in b.draw_order(&active.game) {
-        let z = &view.zones[id.index()];
-        let Some(slot) = b.slot(z.id) else { continue };
-        let role = active.game.spec().zones[z.id.index()].role;
-        let fanned = b.fanned(&active.game, z.id);
-        let spots = b.card_rects(&active.game, z.id);
-        let start = if fanned {
-            0
-        } else {
-            z.cards.len().saturating_sub(1)
-        };
-        if z.cards.is_empty() && b.shows_empty(&active.game, z.id) {
-            empty(
-                slot,
-                Some(match role {
-                    ZoneRole::Foundation if b.places_own_zones() => "",
-                    ZoneRole::Foundation => foundation_label(active),
-                    ZoneRole::Cell => "Cell",
-                    ZoneRole::Stock => "Stock",
-                    ZoneRole::Waste => "Waste",
-                    _ => "",
-                }),
-            );
-        }
-        if role == ZoneRole::Stock {
-            stock = z.cards.len();
-        }
-        for (i, (card, r)) in z.cards.iter().zip(&spots).enumerate().skip(start) {
-            if !card.face_up {
-                card_back_themed(*r, look.back);
-            } else if fanned && i + 1 < spots.len() {
-                face_band(
-                    Rect::new(r.x, r.y, r.w, spots[i + 1].y - r.y),
-                    card.card,
-                    look.face,
-                );
-            } else {
-                face_themed(*r, card.card, look.face);
-            }
-        }
-        for (spot, selected) in [
-            (active.selected, true),
-            (keys.then_some(active.focus), false),
-        ]
-        .into_iter()
-        .filter_map(|(spot, selected)| spot.map(|spot| (spot, selected)))
-        .filter(|(s, _)| s.zone == z.id)
-        {
-            let r = if fanned {
-                spots.get(spot.index).copied().unwrap_or(slot)
-            } else {
-                slot
-            };
-            if selected {
-                art::selection_frame(r);
-            } else {
-                focus_frame(r, rgb(0xa6e7dc));
-            }
-        }
-    }
+    let game = &active.game;
+    board_render::draw_cards(
+        game,
+        &b,
+        &board_render::Paint {
+            look,
+            motion: DealMotion::default(),
+            keys,
+            focus: Some((active.focus.zone, active.focus.index)),
+            selected: active.selected.map(|s| (s.zone, s.index)),
+            deal_from: Rect::default(),
+            deal_order: &|_, _| None,
+            deal_total: 0,
+            empty: &|zone| {
+                b.shows_empty(game, zone).then(|| {
+                    Some(match game.spec().zones[zone.index()].role {
+                        ZoneRole::Foundation if b.places_own_zones() => "",
+                        ZoneRole::Foundation => foundation_label(active),
+                        ZoneRole::Cell => "Cell",
+                        ZoneRole::Stock => "Stock",
+                        ZoneRole::Waste => "Waste",
+                        _ => "",
+                    })
+                })
+            },
+        },
+    );
+    let stock = game
+        .spec()
+        .first_of(ZoneRole::Stock)
+        .map_or(0, |zone| game.zone(zone).len());
     chrome::message(if confirm.is_some() {
         "Repeat the command to confirm or Esc to cancel."
     } else if active.game.outcome() == GenericOutcome::Won {
@@ -1683,9 +1652,12 @@ fn render_golf(
     let board = solgame_app::generic_board::GenericBoard::new(rules, layout);
     let spec = rules.spec();
     let tableau = spec.zones_of(solgame_core::engine::ZoneRole::Tableau);
+    let stock_zone = spec.first_of(solgame_core::engine::ZoneRole::Stock);
     let focus = match active.focus() {
-        GolfSpot::Stock => spec.first_of(solgame_core::engine::ZoneRole::Stock),
-        GolfSpot::Column(column) => tableau.get(column).copied(),
+        GolfSpot::Stock => stock_zone.map(|zone| (zone, 0)),
+        GolfSpot::Column(column) => tableau
+            .get(column)
+            .map(|&zone| (zone, rules.zone(zone).len().saturating_sub(1))),
     };
     board_render::draw_cards(
         rules,
@@ -1695,14 +1667,29 @@ fn render_golf(
             motion,
             keys,
             focus,
+            selected: None,
             deal_from: stock,
             deal_order: &|zone, index| {
-                tableau
-                    .iter()
-                    .position(|&z| z == zone)
-                    .map_or(waste_rank, |column| golf_deal_rank(&lens, column, index))
+                if Some(zone) == stock_zone {
+                    return None;
+                }
+                Some(
+                    tableau
+                        .iter()
+                        .position(|&z| z == zone)
+                        .map_or(waste_rank, |column| golf_deal_rank(&lens, column, index)),
+                )
             },
             deal_total: waste_rank + 1,
+            empty: &|zone| {
+                if Some(zone) == stock_zone {
+                    Some(Some("Empty"))
+                } else if tableau.contains(&zone) {
+                    Some(None)
+                } else {
+                    None
+                }
+            },
         },
     );
     centered(

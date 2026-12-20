@@ -1060,6 +1060,25 @@ mod tests {
     }
 
     #[test]
+    fn menu_labels_leave_room_for_their_shortcut() {
+        // The dropdown is 250 wide at 14 px: about 32 characters plus a shortcut.
+        for &tool in MENUS.iter().flat_map(|(_, tools)| *tools) {
+            let label = item_label(tool);
+            assert!(
+                label.chars().count() <= 32,
+                "{label:?} is too long for the menu"
+            );
+        }
+        for policy in [
+            crate::auto_policy::Policy::Keep,
+            crate::auto_policy::Policy::PerGame,
+            crate::auto_policy::Policy::StartOff,
+        ] {
+            assert!(policy.label().chars().count() <= 32, "{}", policy.label());
+        }
+    }
+
+    #[test]
     fn menu_shortcuts_are_unique_and_skip_unavailable_actions() {
         let mut state = MenuState::default();
         for &tool in MENUS.iter().flat_map(|(_, tools)| *tools) {

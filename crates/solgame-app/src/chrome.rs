@@ -69,6 +69,7 @@ pub enum Tool {
     /// Menu only: cycles the animation speed.
     Speed,
     Spacing,
+    Piles,
     /// Menu only: the rank-by-suit overview of visible cards.
     Overview,
     /// Menu only: the daily patience calendar.
@@ -77,6 +78,10 @@ pub enum Tool {
     AutoStart,
     /// Menu only: private notes on the patience or the deal.
     Notes,
+    /// Keep the position of the deal on the board (#492).
+    Mark,
+    /// Go back to the marked position and keep where the player was as the new mark.
+    ReturnToMark,
 }
 
 impl Tool {
@@ -122,10 +127,13 @@ impl Tool {
             Self::Pause => ("Pause", KeyCode::P, false),
             Self::Speed => ("Animation speed", KeyCode::J, true),
             Self::Spacing => ("Card spacing", KeyCode::R, true),
+            Self::Piles => ("Pile overview…", KeyCode::H, true),
             Self::Overview => ("Card overview", KeyCode::O, false),
             Self::Daily => ("Daily patience…", KeyCode::E, true),
             Self::AutoStart => ("Auto on new deals", KeyCode::W, true),
             Self::Notes => ("Notes…", KeyCode::X, true),
+            Self::Mark => ("Mark position", KeyCode::D, true),
+            Self::ReturnToMark => ("Return to mark", KeyCode::U, true),
             Self::Exit => ("Exit", KeyCode::Q, true),
         }
     }
@@ -182,6 +190,14 @@ pub fn header() {
     note_shown(Tool::Overview);
     note_shown(Tool::Daily);
     note_shown(Tool::Notes);
+    let (can_mark, can_return) = BOOKMARK.get();
+    if can_mark {
+        note_shown(Tool::Mark);
+    }
+    if can_return {
+        note_shown(Tool::ReturnToMark);
+    }
+    note_shown(Tool::Piles);
     let v = crate::viewport::visible();
     draw_rectangle(v.x, v.y, v.w, HEADER - v.y, rgb(palette().bar));
     draw_line(v.x, HEADER, v.x + v.w, HEADER, 1., rgb(palette().border));
@@ -239,6 +255,8 @@ const MENUS: [(&str, &[Tool]); 5] = [
             Tool::Finish,
             Tool::Auto,
             Tool::Draw,
+            Tool::Mark,
+            Tool::ReturnToMark,
         ],
     ),
     (
@@ -267,7 +285,10 @@ const MENUS: [(&str, &[Tool]); 5] = [
             Tool::Autosave,
         ],
     ),
-    ("Help", &[Tool::Help, Tool::PileHelp, Tool::About]),
+    (
+        "Help",
+        &[Tool::Help, Tool::PileHelp, Tool::Piles, Tool::About],
+    ),
 ];
 
 #[derive(Default)]
@@ -315,6 +336,16 @@ fn dropdown_rect(index: usize) -> Rect {
 fn item_rect(menu: usize, item: usize) -> Rect {
     let d = dropdown_rect(menu);
     Rect::new(d.x, d.y + 4. + ITEM_H * item as f32, d.w, ITEM_H)
+}
+
+thread_local! {
+    static BOOKMARK: std::cell::Cell<(bool, bool)> = const { std::cell::Cell::new((false, false)) };
+}
+
+/// Whether the board can be marked now, and whether a mark of this deal exists
+/// to return to (#492). Greyed out in the Edit menu otherwise.
+pub fn set_bookmark(can_mark: bool, can_return: bool) {
+    BOOKMARK.set((can_mark, can_return));
 }
 
 /// Note that the toolbar drew `tool` this frame.
@@ -755,6 +786,9 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::Spacing
         | Tool::AutoStart
         | Tool::Notes
+        | Tool::Mark
+        | Tool::ReturnToMark
+        | Tool::Piles
         | Tool::Overview
         | Tool::Daily
         | Tool::Exit => {} // Menu only; no toolbar hit target.
@@ -1022,6 +1056,26 @@ mod tests {
                 1
             );
             assert!(!tool.key().is_empty());
+        }
+    }
+
+    #[test]
+    fn menu_labels_leave_room_for_their_shortcut() {
+        // A rough proxy, not a measurement: the dropdown is 250 wide at 14 px, which
+        // holds about 26 average characters beside a shortcut. Check wide labels by eye.
+        for &tool in MENUS.iter().flat_map(|(_, tools)| *tools) {
+            let label = item_label(tool);
+            assert!(
+                label.chars().count() <= 26,
+                "{label:?} is too long for the menu"
+            );
+        }
+        for policy in [
+            crate::auto_policy::Policy::Keep,
+            crate::auto_policy::Policy::PerGame,
+            crate::auto_policy::Policy::StartOff,
+        ] {
+            assert!(policy.label().chars().count() <= 26, "{}", policy.label());
         }
     }
 

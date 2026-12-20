@@ -210,7 +210,10 @@ impl Timeline {
             HistoryProfile::SpiderTwo => Variant::SpiderTwo,
             HistoryProfile::SpiderFour => Variant::SpiderFour,
             HistoryProfile::PyramidSinglePass => Variant::PyramidSinglePass,
-            HistoryProfile::GolfNonWrapping => Variant::GolfNonWrapping,
+            HistoryProfile::GolfNonWrapping => {
+                Variant::from_game_id(solgame_core::engine::golf::GOLF_NON_WRAPPING)
+                    .expect("Golf is a registered spec game")
+            }
         };
         Deal {
             variant,
@@ -473,8 +476,10 @@ impl Checkpoint {
                     .expect("fixed elapsed field"),
             ),
             actions: actions
-                .chunks_exact(4)
-                .map(|a| decode_action(profile, a.try_into().expect("fixed action")))
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|&action| decode_action(profile, action))
                 .collect::<io::Result<_>>()?,
         };
         let game = checkpoint.replay()?;

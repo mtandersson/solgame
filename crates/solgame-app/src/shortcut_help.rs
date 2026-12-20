@@ -21,7 +21,8 @@ const FOUNDATION_SHORTCUT: (&str, &str) = (
 
 impl Variant {
     pub fn common_shortcuts(self) -> &'static [(&'static str, &'static str)] {
-        if matches!(self, Self::Golf) {
+        if matches!(self, Self::Spec(game) if game.id() == solgame_core::engine::golf::GOLF_NON_WRAPPING)
+        {
             return GOLF_COMMON;
         }
         match self.navigation() {
@@ -120,7 +121,10 @@ pub const PYRAMID_COMMON: &[(&str, &str)] = &[
         "A / F2 / F3 / F4",
         "Appearance panel / change table, faces, or backs (M: reduced motion)",
     ),
-    ("F5", "Open statistics and recent wins"),
+    (
+        "F5",
+        "Open statistics and past deals (F result, G this game)",
+    ),
     SHORTCUTS_HELP,
     ("F9 / F10", "Open the game catalog"),
     ("F11 / F12", "Save the current deal / resume the saved deal"),
@@ -144,7 +148,10 @@ const GOLF_COMMON: &[(&str, &str)] = &[
         "A / F2 / F3 / F4",
         "Appearance panel / change table, faces, or backs",
     ),
-    ("F5", "Open statistics and recent wins"),
+    (
+        "F5",
+        "Open statistics and past deals (F result, G this game)",
+    ),
     SHORTCUTS_HELP,
     ("F9 / F10", "Open the game catalog"),
     ("F11 / F12", "Save the current deal / resume the saved deal"),
@@ -166,7 +173,10 @@ pub const COMMON: &[(&str, &str)] = &[
         "A / F2 / F3 / F4",
         "Appearance panel / change table, faces, or backs (M: reduced motion)",
     ),
-    ("F5", "Open statistics and recent wins"),
+    (
+        "F5",
+        "Open statistics and past deals (F result, G this game)",
+    ),
     SHORTCUTS_HELP,
     ("F9 / F10", "Change game / browse the game catalog"),
     ("F11 / F12", "Save the current deal / resume the saved deal"),

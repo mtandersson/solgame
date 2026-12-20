@@ -5,7 +5,6 @@ use solgame_app::{resume::Profile, spec_game::SpecGame, spider_game::SpiderProfi
 use solgame_core::{
     engine::{
         freecell::{BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
-        golf::GOLF_NON_WRAPPING,
         klondike::{
             EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
         },
@@ -24,7 +23,6 @@ pub enum Variant {
     FreeCell,
     SpiderOneSuit,
     Pyramid,
-    Golf,
     SpiderTwoSuit,
     SpiderFourSuit,
     Thoughtful,
@@ -48,13 +46,12 @@ pub static VARIANTS: LazyLock<Vec<Variant>> = LazyLock::new(|| {
         .collect()
 });
 
-const NATIVE: [Variant; 17] = [
+const NATIVE: [Variant; 16] = [
     Variant::DrawOne,
     Variant::DrawThree,
     Variant::FreeCell,
     Variant::SpiderOneSuit,
     Variant::Pyramid,
-    Variant::Golf,
     Variant::SpiderTwoSuit,
     Variant::SpiderFourSuit,
     Variant::Thoughtful,
@@ -76,7 +73,6 @@ impl Variant {
             Self::FreeCell => FREECELL,
             Self::SpiderOneSuit => SPIDER_1SUIT,
             Self::Pyramid => PYRAMID,
-            Self::Golf => GOLF_NON_WRAPPING,
             Self::SpiderTwoSuit => SPIDER_2SUIT,
             Self::SpiderFourSuit => SPIDER_4SUIT,
             Self::Thoughtful => THOUGHTFUL,
@@ -130,7 +126,6 @@ impl Variant {
             Self::Seahaven => "seahaven-towers",
             Self::Spiderette => "spiderette",
             Self::Pyramid => "pyramid",
-            Self::Golf => "golf",
             Self::Spec(game) => game.id(),
         }
     }
@@ -161,7 +156,6 @@ impl Variant {
             Self::Seahaven => Some(Profile::Seahaven),
             Self::Spiderette => Some(Profile::Spiderette),
             Self::Pyramid => Some(Profile::PyramidSinglePass),
-            Self::Golf => Some(Profile::GolfNonWrapping),
             Self::Spec(game) => Some(Profile::Spec(game)),
         }
     }
@@ -174,7 +168,6 @@ impl Variant {
             Self::FreeCell => Native::FreeCell,
             Self::SpiderOneSuit => Native::SpiderOne,
             Self::Pyramid => Native::PyramidSinglePass,
-            Self::Golf => Native::GolfNonWrapping,
             Self::SpiderTwoSuit => Native::SpiderTwo,
             Self::SpiderFourSuit => Native::SpiderFour,
             Self::Thoughtful => Native::Thoughtful,
@@ -272,7 +265,6 @@ mod tests {
             ("freecell", "FreeCell", Navigation::Piles),
             ("spider-1suit", "Spider · One Suit", Navigation::Piles),
             ("pyramid-single-pass", "Pyramid", Navigation::ExposedCards),
-            ("golf-non-wrapping", "Golf", Navigation::ExposedCards),
             ("spider-2suit", "Spider · Two Suits", Navigation::Piles),
             ("spider-4suit", "Spider · Four Suits", Navigation::Piles),
             ("thoughtful", "Thoughtful", Navigation::Piles),
@@ -328,7 +320,7 @@ mod tests {
     #[test]
     fn catalog_order_and_persistence_keys_stay_stable() {
         assert_eq!(
-            VARIANTS[..17]
+            VARIANTS[..16]
                 .iter()
                 .map(|v| v.favorite_key())
                 .collect::<Vec<_>>(),
@@ -338,7 +330,6 @@ mod tests {
                 "freecell",
                 "spider-one",
                 "pyramid",
-                "golf",
                 "spider-two",
                 "spider-four",
                 "thoughtful",
@@ -353,7 +344,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            VARIANTS[..17]
+            VARIANTS[..16]
                 .iter()
                 .map(|v| v.checkpoint_profile())
                 .collect::<Vec<_>>(),
@@ -363,7 +354,6 @@ mod tests {
                 Some(Profile::FreeCell),
                 Some(Profile::SpiderOne),
                 Some(Profile::PyramidSinglePass),
-                Some(Profile::GolfNonWrapping),
                 Some(Profile::SpiderTwo),
                 Some(Profile::SpiderFour),
                 Some(Profile::Thoughtful),

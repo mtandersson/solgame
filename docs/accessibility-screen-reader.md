@@ -68,3 +68,36 @@ accessible focus into it and restore the previous pile on dismissal.
 The current magnifier changes the camera transform. An AccessKit adapter
 will need the same transform for node bounds and should scroll a newly
 focused node into view. The magnifier alone supplies no accessible tree.
+
+## AccessKit spike findings (#462)
+
+Checked against the vendored sources (`miniquad` 0.4.11 as locked, `macroquad` 0.4.16)
+and the published AccessKit crates (`accesskit_unix` 0.24, `accesskit_macos` 0.27,
+`accesskit_windows` 0.35). Nothing was run against a screen reader: this container has
+no AT-SPI session, so the Linux result below is from the APIs, not from Orca.
+
+**What Miniquad gives us.** The only native-handle accessor in `miniquad::window` is
+`apple_view()` (and `apple_view_ctrl()` on iOS), behind `target_vendor = "apple"`. There
+is no public accessor for the X11 display/window, the Wayland surface or the Windows
+`HWND`; the Linux backends load libX11/libwayland dynamically and keep them private.
+
+| Platform | Adapter | What it needs | Verdict |
+|---|---|---|---|
+| Linux (AT-SPI) | `accesskit_unix::Adapter::new(activation, action, deactivation)` | No window handle. Optionally `set_root_window_bounds` (X11 only, for mouse review) and `update_window_focus_state` | **Go.** We can drive it from our own loop with the focus state we already track. Bounds can be skipped or approximated at first. |
+| macOS | `accesskit_macos::SubclassingAdapter::new(view, ...)` | An `NSView*` | **Go.** `miniquad::window::apple_view()` returns it. |
+| Windows | `accesskit_windows::SubclassingAdapter::new(hwnd, ...)` | An `HWND`, and construction before the window is first shown (it panics if visible) | **No-go as is.** Miniquad exposes no `HWND`, and our code only runs after the window exists. Needs a small Miniquad patch or fork that exposes the handle (and ideally a hook before show), or the bridge is skipped on Windows until then. |
+
+**Recommended next steps.** (1) Behind an `accesskit` cargo feature, add a Linux adapter
+with a window root node and one polite live-region node whose name is the latest
+announcement text (`announcer`), updated only when the text changes; verify with Orca on
+a real GNOME session. (2) Reuse the same tree builder on macOS through `apple_view()`.
+(3) Open a separate ticket for the Windows handle. Modelling the toolbar, piles and
+cards as nodes stays the later ticket. The feature must stay off by default and off the
+hot path.
+
+**Risks to check in the prototype:** the AT-SPI bridge runs its own thread and D-Bus
+connection (it must not block the render loop and must degrade silently with no a11y
+bus); a live region needs a stable node id and a text change to be announced, so
+repeating the same sentence needs a counter in the node name; and macOS needs the
+adapter created on the main thread before the first frame.
+

@@ -153,6 +153,8 @@ pub enum Activation {
     SelectThenPlace,
     Pair,
     Forced,
+    /// A press on a column's top card plays it where the rules allow (Golf).
+    PlayOnClick,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -366,7 +368,12 @@ static DEFINITIONS: &[Definition] = &[
         id: GOLF_NON_WRAPPING,
         factory: golf,
         metadata: Metadata {
-            desktop: DesktopProfile::DEFAULT,
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SevenSuited),
+                activation: Activation::PlayOnClick,
+                focus: FocusPolicy::ColumnsAndStock,
+                ..DesktopProfile::DEFAULT
+            },
             name: "Golf",
             family: Family::Golf,
             rules: RuleText {

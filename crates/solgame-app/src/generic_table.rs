@@ -255,6 +255,28 @@ impl GenericTable {
         }
     }
 
+    /// One press plays a column's top card on the pile the rules allow. Meant for
+    /// games with a single target pile and one-card moves (Golf).
+    fn play_on_click(&mut self, spot: Spot) {
+        self.selected = None;
+        let zone = spot.zone;
+        if self.role(zone) != ZoneRole::Tableau || spot.index + 1 != self.game.zone(zone).len() {
+            crate::feedback::rejected();
+            self.message = "Only the top card of a column can be played.";
+            return;
+        }
+        let action =
+            self.game.legal_actions().into_iter().find(
+                |action| matches!(action, Action::Move { from, count: 1, .. } if *from == zone),
+            );
+        if action.is_some_and(|action| self.apply(action)) {
+            self.message = "Card moved.";
+        } else {
+            crate::feedback::rejected();
+            self.message = "Choose a card one rank above or below the waste.";
+        }
+    }
+
     fn uses_pair_gestures(&self) -> bool {
         self.activation == Activation::Pair
     }
@@ -272,7 +294,10 @@ impl GenericTable {
         if self.uses_pair_gestures() {
             return self.pair_card(spot).then_some((spot.zone, spot.index));
         }
-        if self.activation == Activation::Forced {
+        if matches!(
+            self.activation,
+            Activation::Forced | Activation::PlayOnClick
+        ) {
             return None;
         }
         let (zone, count) = self.source(spot)?;
@@ -627,8 +652,10 @@ impl GenericTable {
     /// Pointer moves never inherit keyboard selection. Prefer a single
     /// foundation transfer over a tableau run when both are legal.
     pub fn quick_move_at(&mut self, spot: Spot, foundation: bool, tableau: bool) -> bool {
-        if self.activation == Activation::Forced
-            || self.uses_pair_gestures()
+        if matches!(
+            self.activation,
+            Activation::Forced | Activation::PlayOnClick
+        ) || self.uses_pair_gestures()
             || matches!(self.role(spot.zone), ZoneRole::Foundation | ZoneRole::Stock)
         {
             return false;
@@ -851,6 +878,10 @@ impl GenericTable {
             self.draw();
             return;
         }
+        if self.activation == Activation::PlayOnClick {
+            self.play_on_click(spot);
+            return;
+        }
         if self.is_discard_target(spot) {
             let removed = self
                 .selected
@@ -920,6 +951,86 @@ mod tests {
         t.game
             .zone(t.game.spec().zones_of(ZoneRole::Foundation)[n])
             .len()
+    }
+
+    #[test]
+    fn golf_golden_saves_resume_and_undo_without_rewriting() -> io::Result<()> {
+        use crate::resume::{Saved, Store};
+        // Both files were written by 335ee76 with the same fixed attempt ID.
+        let root = std::env::temp_dir().join(format!("golf-golden-{}", std::process::id()));
+        std::fs::create_dir_all(&root)?;
+        let history = History::new(root.join("history"));
+        let path = root.join("save");
+        let store = Store::new(path.clone());
+        let current = include_bytes!("../tests/fixtures/golf.v3");
+        for bytes in [
+            include_bytes!("../tests/fixtures/golf.v2").as_slice(),
+            current.as_slice(),
+        ] {
+            std::fs::write(&path, bytes)?;
+            let Some(Saved::Generic(save)) = store.load_any()? else {
+                panic!("missing save")
+            };
+            assert_eq!(save.encode().unwrap(), current);
+            let mut table = GenericTable::from_save(save, &history)?;
+            assert_eq!(table.progress().moves, 2);
+            assert_eq!(table.progress().attempt.to_bytes(), [1; 28]);
+            assert!(table.progress().elapsed_ms >= 1234);
+            table.undo();
+            assert_eq!(table.game.move_count(), 1);
+            table.redo();
+            assert_eq!(table.save()?.actions.len(), 2);
+            assert_eq!(std::fs::read(&path)?, bytes);
+            let truncated = &bytes[..bytes.len() - 1];
+            std::fs::write(&path, truncated)?;
+            assert!(store.load_any().is_err());
+            assert_eq!(std::fs::read(&path)?, truncated);
+        }
+        std::fs::remove_dir_all(root)
+    }
+
+    #[test]
+    fn golf_plays_a_column_card_on_one_press_and_draws_from_the_stock() {
+        use solgame_core::engine::golf::GOLF_NON_WRAPPING;
+        let mut t = GenericTable::new(GOLF_NON_WRAPPING, 0).unwrap();
+        let columns = t.game.spec().zones_of(ZoneRole::Tableau);
+        let stock = t.game.spec().first_of(ZoneRole::Stock).unwrap();
+        let top = |t: &GenericTable, c: usize| Spot {
+            zone: columns[c],
+            index: t.game.zone(columns[c]).len() - 1,
+        };
+        let playable = |t: &GenericTable| {
+            t.game
+                .legal_actions()
+                .into_iter()
+                .find_map(|action| match action {
+                    Action::Move { from, .. } => columns.iter().position(|&c| c == from),
+                    _ => None,
+                })
+        };
+        let column = playable(&t).expect("some column card can play on the first waste card");
+        let before = t.game.zone(columns[column]).len();
+        let spot = top(&t, column);
+        assert_eq!(t.lift(spot), None, "no dragging in Golf");
+        t.activate(spot);
+        assert_eq!(t.game.move_count(), 1);
+        assert_eq!(t.game.zone(columns[column]).len(), before - 1);
+        assert!(t.selected.is_none());
+        // A buried card does not play.
+        let buried = Spot {
+            zone: columns[0],
+            index: 0,
+        };
+        t.activate(buried);
+        assert_eq!(t.game.move_count(), 1);
+        t.activate(Spot {
+            zone: stock,
+            index: 0,
+        });
+        assert_eq!(t.game.move_count(), 2);
+        t.undo();
+        t.undo();
+        assert_eq!(t.game.move_count(), 0);
     }
 
     #[test]

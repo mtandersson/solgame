@@ -63,6 +63,13 @@ impl AttemptId {
         })
     }
 
+    /// When the attempt began: the identity is minted at deal start, so this is
+    /// stable metadata for wins, losses and abandoned deals alike.
+    pub fn started(self) -> SystemTime {
+        let nanos = u64::try_from(self.nanos).unwrap_or(u64::MAX);
+        UNIX_EPOCH + Duration::from_nanos(nanos)
+    }
+
     pub(crate) fn key(self) -> String {
         format!(
             "{:032x}-{:08x}-{:016x}",
@@ -78,7 +85,6 @@ pub enum Variant {
     FreeCell,
     SpiderOne,
     PyramidSinglePass,
-    GolfNonWrapping,
     SpiderTwo,
     SpiderFour,
     Thoughtful,
@@ -120,7 +126,6 @@ impl Variant {
             EASTHAVEN => Self::Easthaven,
             YUKON => Self::Yukon,
             RUSSIAN => Self::Russian,
-            solgame_core::engine::golf::GOLF_NON_WRAPPING => Self::GolfNonWrapping,
             FREECELL => Self::FreeCell,
             BAKERS => Self::Bakers,
             EIGHT_OFF => Self::EightOff,
@@ -135,13 +140,12 @@ impl Variant {
         &ALL
     }
 
-    pub const NATIVE: [Self; 17] = [
+    pub const NATIVE: [Self; 16] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
         Self::SpiderOne,
         Self::PyramidSinglePass,
-        Self::GolfNonWrapping,
         Self::SpiderTwo,
         Self::SpiderFour,
         Self::Thoughtful,
@@ -173,7 +177,6 @@ impl Variant {
             Self::Seahaven => "Seahaven Towers",
             Self::Spiderette => "Spiderette",
             Self::PyramidSinglePass => "Pyramid",
-            Self::GolfNonWrapping => "Golf",
             Self::Spec(game) => game.title(),
         }
     }
@@ -279,6 +282,26 @@ impl RecordedScore {
         match self {
             Self::Standard(points) => format!("Standard {points}"),
             Self::Vegas(points) => format!("Vegas {points}"),
+        }
+    }
+}
+
+/// How a recorded attempt ended.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Outcome {
+    Won,
+    Lost,
+    Abandoned,
+}
+
+impl Outcome {
+    pub const ALL: [Outcome; 3] = [Outcome::Won, Outcome::Lost, Outcome::Abandoned];
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Outcome::Won => "Won",
+            Outcome::Lost => "Lost",
+            Outcome::Abandoned => "Abandoned",
         }
     }
 }
@@ -597,6 +620,32 @@ impl History {
         Ok(())
     }
 
+    /// Every recorded attempt (wins, losses, abandoned deals), newest start
+    /// first, optionally only one outcome. Read-only: no record is rewritten.
+    pub fn attempts(&self, only: Option<Outcome>) -> io::Result<Vec<(Win, Outcome)>> {
+        let mut found = Vec::new();
+        for outcome in Outcome::ALL {
+            if only.is_some_and(|wanted| wanted != outcome) {
+                continue;
+            }
+            let (dir, magic) = match outcome {
+                Outcome::Won => (self.dir.clone(), WIN_MAGIC),
+                Outcome::Lost => (self.dir.join("lost"), LOST_MAGIC),
+                Outcome::Abandoned => (self.abandoned_dir(), ABANDON_MAGIC),
+            };
+            for id in Self::outcome_ids(&dir)? {
+                if let Some(record) = read_record(&dir.join(id.key()), id, magic)? {
+                    found.push((record, outcome));
+                }
+            }
+        }
+        found.sort_unstable_by_key(|(win, _)| {
+            std::cmp::Reverse((win.attempt.nanos, win.attempt.process, win.attempt.serial))
+        });
+        found.truncate(MAX_DIRECTORY_ENTRIES);
+        Ok(found)
+    }
+
     pub fn recent(&self) -> io::Result<Vec<Win>> {
         self.wins(RECENT_LIMIT)
     }
@@ -706,7 +755,6 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::Seahaven => "seahaven-towers",
         Variant::Spiderette => "spiderette",
         Variant::PyramidSinglePass => "pyramid-1",
-        Variant::GolfNonWrapping => "golf-1",
         Variant::Spec(game) => game.id(),
     };
     encode_with_key(win, magic, variant)
@@ -775,7 +823,6 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("seahaven-towers") => Variant::Seahaven,
         Some("spiderette") => Variant::Spiderette,
         Some("pyramid-1") => Variant::PyramidSinglePass,
-        Some("golf-1") => Variant::GolfNonWrapping,
         other => other
             .and_then(SpecGame::from_key)
             .map(Variant::Spec)
@@ -933,12 +980,44 @@ mod tests {
     }
 
     #[test]
+    fn attempts_list_wins_losses_and_abandoned_deals_newest_first_and_filter() -> io::Result<()> {
+        let dir = std::env::temp_dir().join(format!("solgame-attempts-{}", AttemptId::new().key()));
+        let history = History::new(dir.clone());
+        assert!(history.attempts(None)?.is_empty());
+        let win = Attempt::start(deal()).won(11);
+        let lost = Attempt::start(deal()).progress(3);
+        let abandoned = Attempt::start(deal()).progress(1);
+        history.record(win)?;
+        history.record_lost(lost)?;
+        history.record_abandoned(abandoned)?;
+        let all = history.attempts(None)?;
+        assert_eq!(
+            all.iter().map(|(_, o)| *o).collect::<Vec<_>>(),
+            [Outcome::Abandoned, Outcome::Lost, Outcome::Won],
+            "newest start first"
+        );
+        assert_eq!(all[0].0, abandoned);
+        assert!(all
+            .windows(2)
+            .all(|w| w[0].0.attempt.started() >= w[1].0.attempt.started()));
+        for outcome in Outcome::ALL {
+            let only = history.attempts(Some(outcome))?;
+            assert_eq!(only.len(), 1);
+            assert_eq!(only[0].1, outcome);
+        }
+        // Listing never rewrites or removes a record.
+        assert_eq!(history.attempts(None)?, all);
+        assert_eq!(history.summary()?.total.played(), 3);
+        std::fs::remove_dir_all(dir)
+    }
+
+    #[test]
     fn reset_keeps_backups_preserves_other_games_and_refuses_corrupt_records() -> io::Result<()> {
         let dir = std::env::temp_dir().join(format!("solgame-stats-{}", AttemptId::new().key()));
         let history = History::new(dir.clone());
         let first = Attempt::start(deal()).won(11);
         let other = Attempt::start(Deal {
-            variant: Variant::GolfNonWrapping,
+            variant: Variant::Easthaven,
             ..deal()
         })
         .won(7);

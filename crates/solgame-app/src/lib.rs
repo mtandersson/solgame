@@ -14,7 +14,6 @@ pub mod freecell_table;
 pub mod generic_board;
 pub mod generic_table;
 pub mod golf_game;
-pub mod golf_table;
 pub mod history;
 pub mod klondike_game;
 pub mod pyramid_board;

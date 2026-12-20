@@ -163,14 +163,6 @@ impl GolfGame {
         Ok(())
     }
 
-    pub(crate) fn advance_autoplay(&mut self, now: f64, blocked: bool) {
-        let before = self.move_count();
-        self.table.advance_autoplay(now, blocked);
-        if self.move_count() != before {
-            self.refresh();
-        }
-    }
-
     pub fn undo(&mut self) -> bool {
         let before = self.move_count();
         self.table.undo();

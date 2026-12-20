@@ -7,7 +7,7 @@ use crate::{
     art, board_band, board_face, card_back_themed, card_flight, empty, face_band, face_themed,
     focus_frame, paint_dealt, rgb, Appearance, DealMotion,
 };
-use macroquad::prelude::{draw_line, Rect, WHITE};
+use macroquad::prelude::{draw_line, draw_rectangle, Color, Rect, WHITE};
 use solgame_app::generic_board::GenericBoard;
 use solgame_app::stock_display::{StockAmounts, StockDisplay};
 use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
@@ -45,10 +45,14 @@ pub struct Paint<'a> {
     pub empty: &'a dyn Fn(ZoneId) -> Option<Option<&'static str>>,
     /// Face-up copies of this card get an outline (the card overview, #497).
     pub locate: Option<solgame_core::Card>,
+    /// A card that is shown but cannot be played (covered in Pyramid) is
+    /// dimmed; the zone and index of the card.
+    pub dimmed: &'a dyn Fn(ZoneId, usize) -> bool,
 }
 
 const FOCUS: u32 = 0xa6e7dc;
 const LOCATE: u32 = 0xffd23f;
+const DIM: Color = Color::new(0.09, 0.21, 0.17, 0.21);
 
 /// Paint only the actionable outline; callers continue to render physical cards
 /// and keep their original hitboxes, even when the supply is exhausted.
@@ -367,6 +371,9 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                 (true, None, false) => {
                     art::face_turning(rect, |r| face_themed(r, state.card, paint.look.face))
                 }
+            }
+            if state.face_up && (paint.dimmed)(zone, index) {
+                draw_rectangle(rect.x, rect.y, rect.w, rect.h, DIM);
             }
         }
         if from_stock {

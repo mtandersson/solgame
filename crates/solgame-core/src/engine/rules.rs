@@ -915,7 +915,7 @@ impl RuleGame {
         if !self.zone(to).is_empty() {
             return None;
         }
-        if to.index() % 13 == 0 {
+        if to.index().is_multiple_of(13) {
             return Some((2, None));
         }
         let left = self.zone(ZoneId(to.0 - 1)).first()?.card;

@@ -810,6 +810,10 @@ fn is_double_click(last: Option<(usize, f64)>, index: usize, now: f64) -> bool {
 
 #[cfg(test)]
 mod tests {
+    fn golf() -> Variant {
+        Variant::from_favorite_key("golf-non-wrapping").unwrap()
+    }
+
     use super::*;
 
     #[test]
@@ -1132,22 +1136,20 @@ mod tests {
 
     #[test]
     fn golf_search_keeps_rush_and_classic_identities_separate() {
-        let mut picker = Catalog::new(Variant::Golf);
+        let mut picker = Catalog::new(golf());
         picker.query = "golf".into();
         picker.rebuild();
         let games: Vec<_> = picker.matches.iter().map(|&i| VARIANTS[i]).collect();
-        assert!(games.contains(&Variant::Golf));
+        assert!(games.contains(&golf()));
         let rush = games
             .into_iter()
             .find(|game| game.spec().id.as_str() == "golf-rush")
             .unwrap();
-        assert_eq!(Variant::Golf.favorite_key(), "golf");
-        assert_eq!(Variant::Golf.spec().id.as_str(), "golf-non-wrapping");
-        assert_ne!(
-            rush.checkpoint_profile(),
-            Variant::Golf.checkpoint_profile()
-        );
-        assert_ne!(rush.history_variant(), Variant::Golf.history_variant());
+        assert_eq!(golf().favorite_key(), "golf-non-wrapping");
+        assert_eq!(Variant::from_favorite_key("golf"), Some(golf()));
+        assert_eq!(golf().spec().id.as_str(), "golf-non-wrapping");
+        assert_ne!(rush.checkpoint_profile(), golf().checkpoint_profile());
+        assert_ne!(rush.history_variant(), golf().history_variant());
     }
 
     #[test]
@@ -1289,7 +1291,6 @@ mod tests {
             (Variant::FreeCell, "reserve cells start empty"),
             (Variant::SpiderOneSuit, "both decks use one suit"),
             (Variant::Pyramid, "remove an exposed king"),
-            (Variant::Golf, "ace and king cannot follow each other"),
             (Variant::SpiderTwoSuit, "hearts and spades each appear"),
             (Variant::SpiderFourSuit, "two decks are split"),
             (Variant::Thoughtful, "stock remains hidden"),
@@ -1306,7 +1307,8 @@ mod tests {
             cases.map(|(variant, _)| variant)[..],
             VARIANTS[..cases.len()]
         );
-        for (variant, distinctive) in cases {
+        let golf_case = (golf(), "ace and king cannot follow each other");
+        for (variant, distinctive) in cases.into_iter().chain([golf_case]) {
             let mut catalog = Catalog::new(variant);
             assert!(catalog.preview_input(true, false));
             assert_eq!(catalog.preview, Some(variant));
@@ -1423,7 +1425,7 @@ mod tests {
         assert!(picker.start().is_none());
         picker.query = "sPiDer suit".into();
         picker.rebuild();
-        assert_eq!(picker.matches, vec![3, 6, 7]);
+        assert_eq!(picker.matches, vec![3, 5, 6]);
         assert!(picker.start().is_none());
         assert_eq!(picker.start(), Some(Variant::SpiderOneSuit));
         picker.query = "missing".into();
@@ -1455,7 +1457,7 @@ mod tests {
 
         let mut picker = Catalog::opening(Variant::DrawOne);
         let mut table = crate::Table::new(0);
-        let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
+        let (mut free, mut spider, mut pyramid) = (None, None, None);
         for (name, id) in [
             ("limited", LIMITED),
             ("lucas", LUCAS),
@@ -1474,14 +1476,7 @@ mod tests {
             assert!(picker.preview_input(false, true));
             let chosen = picker.start().unwrap();
             assert_eq!(chosen, preview);
-            crate::replace_catalog_deal(
-                &mut table,
-                &mut free,
-                &mut spider,
-                &mut pyramid,
-                &mut golf,
-                chosen,
-            );
+            crate::replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, chosen);
             assert_eq!(
                 table.forty.as_ref().unwrap().game.deal_id().game.as_str(),
                 id
@@ -1518,15 +1513,7 @@ mod tests {
         let mut free = None;
         let mut spider = None;
         let mut pyramid = None;
-        let mut golf = None;
-        replace_catalog_deal(
-            &mut table,
-            &mut free,
-            &mut spider,
-            &mut pyramid,
-            &mut golf,
-            chosen,
-        );
+        replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, chosen);
         let current = spider.as_mut().unwrap();
         assert_eq!(current.game.profile(), SpiderProfile::FourSuit);
         assert_eq!(current.game.seed(), 42);
@@ -1545,7 +1532,6 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 Profile::FreeCell,
                 901,
             );
@@ -1555,7 +1541,7 @@ mod tests {
             assert!(accept_checkpoint(&mut pending, CheckpointCommand::Resume));
             PreparedCheckpoint::load(&store, &history, false)
                 .unwrap()
-                .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+                .install(&mut table, &mut free, &mut spider, &mut pyramid);
             let restored = spider.as_mut().unwrap();
             assert!(free.is_none());
             assert_eq!(restored.game.profile(), SpiderProfile::FourSuit);
@@ -1596,7 +1582,6 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 profile,
                 seed,
             );
@@ -1637,15 +1622,7 @@ mod tests {
         let mut free = None;
         let mut spider = None;
         let mut pyramid = None;
-        let mut golf = None;
-        replace_catalog_deal(
-            &mut table,
-            &mut free,
-            &mut spider,
-            &mut pyramid,
-            &mut golf,
-            chosen,
-        );
+        replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, chosen);
         assert!(table.game.is_thoughtful());
         assert_eq!(table.game.draw_profile(), DrawProfile::Three);
         assert_eq!(table.game.seed(), 5);
@@ -1674,14 +1651,13 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 Profile::FreeCell,
                 901,
             );
             assert!(free.is_some());
             PreparedCheckpoint::load(&store, &history, false)
                 .unwrap()
-                .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+                .install(&mut table, &mut free, &mut spider, &mut pyramid);
             assert!(free.is_none());
             assert!(table.game.is_thoughtful());
             assert_eq!(table.save()?.attempt, checkpoint.attempt);
@@ -1726,7 +1702,6 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 profile,
                 seed,
             );
@@ -1769,15 +1744,7 @@ mod tests {
         let mut free = None;
         let mut spider = None;
         let mut pyramid = None;
-        let mut golf = None;
-        replace_catalog_deal(
-            &mut table,
-            &mut free,
-            &mut spider,
-            &mut pyramid,
-            &mut golf,
-            chosen,
-        );
+        replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, chosen);
         assert!(table.game.is_whitehead());
         assert_eq!(table.game.draw_profile(), DrawProfile::One);
         assert_eq!(table.game.seed(), 5);
@@ -1816,14 +1783,13 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 Profile::FreeCell,
                 901,
             );
             assert!(free.is_some());
             PreparedCheckpoint::load(&store, &history, false)
                 .unwrap()
-                .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+                .install(&mut table, &mut free, &mut spider, &mut pyramid);
             assert!(free.is_none());
             assert!(table.game.is_whitehead());
             assert_eq!(table.save()?.attempt, checkpoint.attempt);
@@ -1878,7 +1844,6 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 profile,
                 seed,
             );
@@ -1920,15 +1885,7 @@ mod tests {
         let mut free = None;
         let mut spider = None;
         let mut pyramid = None;
-        let mut golf = None;
-        replace_catalog_deal(
-            &mut table,
-            &mut free,
-            &mut spider,
-            &mut pyramid,
-            &mut golf,
-            chosen,
-        );
+        replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, chosen);
         assert!(table.game.is_easthaven());
         assert_eq!(table.game.seed(), 4);
         let opening: Vec<_> = (0..7).map(|c| table.game.column(c).len()).collect();
@@ -1971,14 +1928,13 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 Profile::FreeCell,
                 901,
             );
             assert!(free.is_some());
             PreparedCheckpoint::load(&store, &history, false)
                 .unwrap()
-                .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+                .install(&mut table, &mut free, &mut spider, &mut pyramid);
             assert!(free.is_none());
             assert_eq!(table.game, board);
             assert_eq!(table.save()?.attempt, checkpoint.attempt);
@@ -2023,7 +1979,6 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 profile,
                 seed,
             );
@@ -2066,15 +2021,7 @@ mod tests {
         let mut free = None;
         let mut spider = None;
         let mut pyramid = None;
-        let mut golf = None;
-        replace_catalog_deal(
-            &mut table,
-            &mut free,
-            &mut spider,
-            &mut pyramid,
-            &mut golf,
-            chosen,
-        );
+        replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, chosen);
         assert_eq!(table.game.seed(), 8);
         assert_eq!(table.focus, Spot::Column(0, 0));
         assert!(!table.game.has_stock() && !table.game.has_waste());
@@ -2121,14 +2068,13 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 Profile::FreeCell,
                 901,
             );
             assert!(free.is_some());
             PreparedCheckpoint::load(&store, &history, false)
                 .unwrap()
-                .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+                .install(&mut table, &mut free, &mut spider, &mut pyramid);
             assert!(free.is_none());
             assert_eq!(table.game, board);
             assert_eq!(table.save()?.attempt, checkpoint.attempt);
@@ -2174,7 +2120,6 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 profile,
                 seed,
             );
@@ -2214,15 +2159,7 @@ mod tests {
         let mut free = None;
         let mut spider = None;
         let mut pyramid = None;
-        let mut golf = None;
-        replace_catalog_deal(
-            &mut table,
-            &mut free,
-            &mut spider,
-            &mut pyramid,
-            &mut golf,
-            chosen,
-        );
+        replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, chosen);
         assert_eq!(
             table.game,
             solgame_app::klondike_game::KlondikeGame::russian(8)
@@ -2256,7 +2193,6 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 Profile::Yukon,
                 8,
             );
@@ -2266,7 +2202,7 @@ mod tests {
             );
             PreparedCheckpoint::load(&store, &history, false)
                 .unwrap()
-                .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+                .install(&mut table, &mut free, &mut spider, &mut pyramid);
             assert_eq!(table.game, board);
             assert_eq!(table.save()?.attempt, checkpoint.attempt);
             assert_eq!(table.history_deal().variant, NativeVariant::Russian);
@@ -2311,7 +2247,6 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 profile,
                 seed,
             );
@@ -2353,15 +2288,7 @@ mod tests {
         let mut free = None;
         let mut spider = None;
         let mut pyramid = None;
-        let mut golf = None;
-        replace_catalog_deal(
-            &mut table,
-            &mut free,
-            &mut spider,
-            &mut pyramid,
-            &mut golf,
-            chosen,
-        );
+        replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, chosen);
         let active = free.as_mut().unwrap();
         assert_eq!(active.game, Game::with_profile(1, RulesProfile::Bakers));
         let spot = |column, index| FreeSpot(Zone::Column(column), index);
@@ -2392,14 +2319,13 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 Profile::FreeCell,
                 1,
             );
             assert_eq!(free.as_ref().unwrap().game, Game::new(1));
             PreparedCheckpoint::load(&store, &history, false)
                 .unwrap()
-                .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+                .install(&mut table, &mut free, &mut spider, &mut pyramid);
             let restored = free.as_mut().unwrap();
             assert_eq!(restored.game, board);
             assert_eq!(restored.checkpoint()?.attempt, checkpoint.attempt);
@@ -2441,7 +2367,6 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 profile,
                 seed,
             );
@@ -2489,15 +2414,7 @@ mod tests {
         let mut free = None;
         let mut spider = None;
         let mut pyramid = None;
-        let mut golf = None;
-        replace_catalog_deal(
-            &mut table,
-            &mut free,
-            &mut spider,
-            &mut pyramid,
-            &mut golf,
-            chosen,
-        );
+        replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, chosen);
         let active = free.as_mut().unwrap();
         assert_eq!(active.game, Game::with_profile(810, RulesProfile::EightOff));
         assert_eq!(active.focus, FreeSpot(Zone::Column(0), 5));
@@ -2564,14 +2481,13 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 Profile::FreeCell,
                 810,
             );
             assert_eq!(free.as_ref().unwrap().game, Game::new(810));
             PreparedCheckpoint::load(&store, &history, false)
                 .unwrap()
-                .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+                .install(&mut table, &mut free, &mut spider, &mut pyramid);
             let restored = free.as_mut().unwrap();
             assert_eq!(restored.game, board);
             assert_eq!(restored.checkpoint()?.attempt, checkpoint.attempt);
@@ -2616,7 +2532,6 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 profile,
                 seed,
             );
@@ -2654,15 +2569,8 @@ mod tests {
         let chosen = picker.start().unwrap();
 
         let mut table = Table::new(2);
-        let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
-        replace_catalog_deal(
-            &mut table,
-            &mut free,
-            &mut spider,
-            &mut pyramid,
-            &mut golf,
-            chosen,
-        );
+        let (mut free, mut spider, mut pyramid) = (None, None, None);
+        replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, chosen);
         let active = free.as_mut().unwrap();
         let initial = Game::with_profile(3, RulesProfile::Seahaven);
         assert_eq!(active.game, initial);
@@ -2745,13 +2653,12 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 Profile::EightOff,
                 3,
             );
             PreparedCheckpoint::load(&store, &history, false)
                 .unwrap()
-                .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+                .install(&mut table, &mut free, &mut spider, &mut pyramid);
             let active = free.as_mut().unwrap();
             assert_eq!(active.game, board);
             assert_eq!(active.checkpoint()?.attempt, checkpoint.attempt);
@@ -2784,7 +2691,6 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 profile,
                 seed,
             );
@@ -2820,15 +2726,8 @@ mod tests {
         let chosen = picker.start().unwrap();
 
         let mut table = Table::new(4);
-        let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
-        replace_catalog_deal(
-            &mut table,
-            &mut free,
-            &mut spider,
-            &mut pyramid,
-            &mut golf,
-            chosen,
-        );
+        let (mut free, mut spider, mut pyramid) = (None, None, None);
+        replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, chosen);
         let active = spider.as_mut().unwrap();
         assert_eq!(active.game.profile(), SpiderProfile::Spiderette);
         assert_eq!(active.game.seed(), 5);
@@ -2881,14 +2780,13 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 Profile::SpiderFour,
                 5,
             );
             assert_eq!(spider.as_ref().unwrap().game.columns().len(), 10);
             PreparedCheckpoint::load(&store, &history, false)
                 .unwrap()
-                .install(&mut table, &mut free, &mut spider, &mut pyramid, &mut golf);
+                .install(&mut table, &mut free, &mut spider, &mut pyramid);
             let active = spider.as_mut().unwrap();
             assert_eq!(active.game.columns(), &before_short_row);
             assert_eq!(active.checkpoint()?.attempt, checkpoint.attempt);
@@ -2918,7 +2816,6 @@ mod tests {
                 &mut free,
                 &mut spider,
                 &mut pyramid,
-                &mut golf,
                 profile,
                 seed,
             );

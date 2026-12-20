@@ -7,9 +7,9 @@ use macroquad::prelude::*;
 use solgame_core::{scoring::Mode as ScoringMode, Card, Rank, Suit};
 
 pub const BUTTON: Rect = crate::chrome::Tool::Look.rect();
-pub const CLOSE: Rect = Rect::new(712., 608., 104., 33.);
-pub const CANCEL: Rect = Rect::new(592., 608., 104., 33.);
-pub const RESTORE: Rect = Rect::new(183., 608., 172., 33.);
+pub const CLOSE: Rect = Rect::new(728., 608., 104., 33.);
+pub const CANCEL: Rect = Rect::new(608., 608., 104., 33.);
+pub const RESTORE: Rect = Rect::new(168., 608., 172., 33.);
 pub const COUNT: usize = 21;
 
 /// Options panel and the nested card picker (#576): each is centred in the
@@ -53,12 +53,12 @@ fn segment(group: usize, i: usize) -> Rect {
         120.
     };
     Rect::new(
-        574. + width * i as f32,
+        514. + width * i as f32,
         match group {
-            14 => 435.,
-            9 => 482.,
-            10 => 529.,
-            SCORING => 576.,
+            9 => 307.,
+            14 => 355.,
+            10 => 440.,
+            SCORING => 488.,
             _ => unreachable!("only option segments have geometry"),
         },
         width - 3.,
@@ -92,19 +92,61 @@ const fn row_focus(i: usize) -> usize {
     }
 }
 
+/// Rows are grouped under headings (see `paint`): game behaviour, accessibility
+/// and mouse on the left; their indices keep their meaning from `rows` in `paint`.
 pub const fn row_rect(index: usize) -> Rect {
-    if index == 10 {
-        return Rect::new(183., 587., 377., 19.);
-    }
-    if index >= 6 {
-        return Rect::new(
-            183. + 192. * (index % 2) as f32,
-            544. + 22. * ((index - 6) / 2) as f32,
-            185.,
+    const LEFT: f32 = 168.;
+    match index {
+        1 => Rect::new(LEFT, 290., 322., 19.),
+        2 => Rect::new(LEFT, 312., 322., 19.),
+        3 => Rect::new(LEFT, 334., 322., 19.),
+        4 => Rect::new(LEFT, 356., 322., 19.),
+        10 => Rect::new(LEFT, 378., 322., 19.),
+        0 => Rect::new(LEFT, 436., 322., 19.),
+        5 => Rect::new(LEFT, 458., 322., 19.),
+        6..=9 => Rect::new(
+            LEFT + 165. * (index % 2) as f32,
+            516. + 22. * ((index - 6) / 2) as f32,
+            157.,
             19.,
-        );
+        ),
+        _ => panic!("only rows 0 to 10 have geometry"),
     }
-    Rect::new(183., 412. + 22. * index as f32, 377., 19.)
+}
+
+/// Keyboard order: the three previews, then each group top to bottom, left
+/// column then right column, then the buttons.
+const TAB_ORDER: [usize; COUNT] = [
+    0,
+    1,
+    2,
+    4,
+    5,
+    6,
+    7,
+    FORCED_REVEALS,
+    3,
+    8,
+    16,
+    17,
+    18,
+    19,
+    9,
+    14,
+    10,
+    SCORING,
+    11,
+    12,
+    13,
+];
+
+/// The control after (or before) `focus` in keyboard order.
+pub fn tab_step(focus: usize, back: bool) -> usize {
+    // A stale focus starts the order over rather than skipping a control.
+    let Some(at) = TAB_ORDER.iter().position(|&id| id == focus) else {
+        return TAB_ORDER[if back { COUNT - 1 } else { 0 }];
+    };
+    TAB_ORDER[(at + if back { COUNT - 1 } else { 1 }) % COUNT]
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -133,7 +175,7 @@ pub fn route(
 }
 
 fn choice_rect(index: usize) -> Rect {
-    Rect::new(183. + 217. * index as f32, 146., 198., 261.)
+    Rect::new(168. + 226. * index as f32, 140., 212., 112.)
 }
 
 /// The control under the pointer, read in this panel's own coordinates.
@@ -199,7 +241,6 @@ fn paint(look: Appearance, focus: usize, mouse: Vec2) {
     .enumerate()
     {
         let r = choice_rect(index);
-        let x = r.x + r.w / 2.;
         if index == focus {
             plate(
                 Rect::new(r.x - 2., r.y - 2., r.w + 4., r.h + 4.),
@@ -216,12 +257,11 @@ fn paint(look: Appearance, focus: usize, mouse: Vec2) {
                 palette().surface
             }),
         );
-        centered(heading, x, r.y + 32., 22., rgb(palette().ink));
+        // A compact preview on the left, its name and shortcut on the right.
         if index == 0 {
-            look.table
-                .draw(Rect::new(r.x + 18., r.y + 80., r.w - 36., 93.));
+            look.table.draw(Rect::new(r.x + 10., r.y + 18., 76., 76.));
         } else {
-            let card = Rect::new(x - 44., r.y + 62., 88., 121.);
+            let card = Rect::new(r.x + 14., r.y + 10., 68., 92.);
             if index == 1 {
                 face_themed(
                     card,
@@ -235,18 +275,41 @@ fn paint(look: Appearance, focus: usize, mouse: Vec2) {
                 card_back_themed(card, look.back);
             }
         }
-        centered(label, x, r.y + 215., 20., rgb(palette().ink));
-        centered(
-            &if index == 1 {
-                "Choose deck · F3 cycles".to_owned()
-            } else {
-                format!("Change · {key}")
-            },
-            x,
-            r.y + 244.,
-            16.,
+        let text_x = r.x + 96.;
+        words(heading, text_x, r.y + 30., 19., rgb(palette().ink));
+        let fit = |text: &str, size: f32| {
+            (size * (r.right() - text_x - 6.) / crate::art::text_width(text, size).max(1.))
+                .min(size)
+        };
+        words(
+            label,
+            text_x,
+            r.y + 58.,
+            fit(label, 16.),
+            rgb(palette().muted),
+        );
+        let hint = if index == 1 {
+            format!("Pick · {key} cycles")
+        } else {
+            format!("Change · {key}")
+        };
+        words(
+            &hint,
+            text_x,
+            r.y + 86.,
+            fit(&hint, 14.),
             rgb(palette().accent),
         );
+    }
+    for (title, x, y, w) in [
+        ("Game behaviour", 168., 276., 322.),
+        ("Accessibility", 168., 422., 322.),
+        ("Mouse", 168., 502., 322.),
+        ("Appearance", 514., 276., 318.),
+        ("Next deal · Klondike", 514., 404., 318.),
+    ] {
+        words(title, x, y, 17., rgb(palette().accent));
+        draw_line(x, y + 6., x + w, y + 6., 1., rgb(palette().border));
     }
     let rows = [
         ("Reduced motion", look.reduced_motion, "M"),
@@ -334,11 +397,13 @@ fn paint(look: Appearance, focus: usize, mouse: Vec2) {
                 WHITE,
             );
         }
+        let room = r.w - 34. - if key.is_empty() { 0. } else { 24. };
+        let size = if (6..10).contains(&i) { 14. } else { 16. };
         words(
             label,
             r.x + 30.,
             r.y + 16.,
-            if (6..10).contains(&i) { 14. } else { 16. },
+            (size * room / crate::art::text_width(label, size).max(1.)).min(size),
             rgb(palette().ink),
         );
         if !key.is_empty() {
@@ -360,13 +425,13 @@ fn paint(look: Appearance, focus: usize, mouse: Vec2) {
         ),
         (
             10,
-            "Klondike · next deal",
+            "Draw",
             &["Draw 1", "Draw 3"][..],
             usize::from(look.draw == solgame_core::DrawProfile::Three),
         ),
         (
             SCORING,
-            "Klondike score · next deal",
+            "Score",
             &["None", "Standard", "Vegas"][..],
             score_index(look.scoring),
         ),
@@ -462,7 +527,7 @@ mod tests {
     use super::*;
     #[test]
     fn four_next_deal_and_appearance_segments_leave_font_and_focus_clearance() {
-        let groups = [14, 9, 10, SCORING];
+        let groups = [9, 14, 10, SCORING];
         let mut previous_bottom = choice_rect(2).bottom();
         for group in groups {
             let first = segment(group, 0);
@@ -476,6 +541,22 @@ mod tests {
                 );
             }
             previous_bottom = first.bottom();
+        }
+    }
+
+    #[test]
+    fn keyboard_order_visits_every_control_once_and_both_ways() {
+        let mut seen = [false; COUNT];
+        let mut focus = 0;
+        for _ in 0..COUNT {
+            assert!(!seen[focus], "control {focus} visited twice");
+            seen[focus] = true;
+            focus = tab_step(focus, false);
+        }
+        assert_eq!(focus, 0);
+        assert!(seen.iter().all(|&visited| visited));
+        for id in 0..COUNT {
+            assert_eq!(tab_step(tab_step(id, false), true), id);
         }
     }
 

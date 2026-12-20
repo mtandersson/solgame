@@ -153,7 +153,7 @@ impl StockAmounts {
             use solgame_core::engine::DealRowWidth;
             let extra = match row.width {
                 DealRowWidth::Full => false,
-                DealRowWidth::AllowFinalPartial => cards % width != 0,
+                DealRowWidth::AllowFinalPartial => !cards.is_multiple_of(width),
                 DealRowWidth::DivertFinalPartial { to } => {
                     let remainder = cards % width;
                     remainder != 0

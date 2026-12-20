@@ -252,7 +252,7 @@ pub const RANK_AND_FILE: &str = "rank-and-file";
 pub const WESTCLIFF: &str = "westcliff";
 
 pub fn emperor() -> Arc<GameSpec> {
-    emperor_family(EMPEROR, "Emperor", MaxRun::One)
+    emperor_family(EMPEROR, "Emperor", MaxRun::OneWithEmptyBuffers)
 }
 
 pub fn rank_and_file() -> Arc<GameSpec> {

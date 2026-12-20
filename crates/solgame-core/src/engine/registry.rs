@@ -3172,6 +3172,7 @@ static DEFINITIONS: &[Definition] = &[
                 moves: &[
                     "Place a card one rank lower on any suit; Kings can only go into empty columns.",
                     "Move a single card or an exposed descending group of one suit.",
+                    "You can move a mixed descending sequence when enough spare empty columns are available.",
                     "Any movable card or group may go into a gap. Turn up hidden cards left uncovered.",
                     "A complete King-to-Ace run in one suit clears automatically.",
                 ],
@@ -3200,6 +3201,7 @@ static DEFINITIONS: &[Definition] = &[
                 moves: &[
                     "Place a card one rank lower on any suit; Kings can only go into empty columns.",
                     "Move a single card or an exposed descending group of one suit.",
+                    "You can move a mixed descending sequence when enough spare empty columns are available.",
                     "Any movable card or group may go into a gap. Turn up hidden cards left uncovered.",
                     "A complete King-to-Ace run in one suit clears automatically.",
                 ],

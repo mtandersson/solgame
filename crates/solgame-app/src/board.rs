@@ -694,6 +694,60 @@ mod tests {
         assert_eq!(k.hit_tableau(&klondike, hit(k_rect)), Some((6, 6)));
     }
 
+    /// #460: whatever the pile depth, spacing setting or window height, every
+    /// card of a stack stays on the board and is the topmost hit at its band.
+    #[test]
+    fn deep_stacks_always_fit_the_board_at_every_spacing_and_height() {
+        use crate::card_spacing::{set, Spacing};
+        struct Reset;
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                set(Spacing::Standard);
+                set_extra_height(0.);
+            }
+        }
+        let _reset = Reset;
+        let layouts = [
+            BoardLayout::KLONDIKE,
+            BoardLayout::FREECELL,
+            BoardLayout::SEAHAVEN,
+            BoardLayout::SPIDER,
+            BoardLayout::FORTY_THIEVES,
+            BoardLayout::SCORPION,
+            BoardLayout::BAKERS_DOZEN,
+            BoardLayout::DOUBLE_KLONDIKE,
+        ];
+        for spacing in Spacing::ALL {
+            set(spacing);
+            for extra in [0., 120., 400.] {
+                set_extra_height(extra);
+                for layout in layouts {
+                    for depth in [1usize, 7, 13, 25, 52] {
+                        for hidden in [0, depth / 2] {
+                            let faces: Vec<bool> = (0..depth).map(|i| i >= hidden).collect();
+                            let sample = Sample(Box::leak(faces.into_boxed_slice()));
+                            let rects = layout.column(&sample, 0);
+                            assert_eq!(rects.len(), depth);
+                            let last = rects.last().unwrap();
+                            assert!(
+                                last.bottom() <= layout.bottom + extra + 0.01,
+                                "{spacing:?} +{extra} depth {depth}: {} > {}",
+                                last.bottom(),
+                                layout.bottom + extra
+                            );
+                            assert!(rects.windows(2).all(|w| w[1].y >= w[0].y));
+                            let top = last;
+                            assert_eq!(
+                                layout.hit_tableau(&sample, vec2(top.x + 2., top.bottom() - 1.)),
+                                Some((0, depth - 1))
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// Design inputs from docs/table-proportions.md, as fractions of the 1000-wide board.
     #[test]
     fn layouts_keep_measured_proportions() {

@@ -104,12 +104,13 @@ pub const fn row_rect(index: usize) -> Rect {
         10 => Rect::new(LEFT, 378., 322., 19.),
         0 => Rect::new(LEFT, 436., 322., 19.),
         5 => Rect::new(LEFT, 458., 322., 19.),
-        _ => Rect::new(
+        6..=9 => Rect::new(
             LEFT + 165. * (index % 2) as f32,
             516. + 22. * ((index - 6) / 2) as f32,
             157.,
             19.,
         ),
+        _ => panic!("only rows 0 to 10 have geometry"),
     }
 }
 
@@ -141,7 +142,10 @@ const TAB_ORDER: [usize; COUNT] = [
 
 /// The control after (or before) `focus` in keyboard order.
 pub fn tab_step(focus: usize, back: bool) -> usize {
-    let at = TAB_ORDER.iter().position(|&id| id == focus).unwrap_or(0);
+    // A stale focus starts the order over rather than skipping a control.
+    let Some(at) = TAB_ORDER.iter().position(|&id| id == focus) else {
+        return TAB_ORDER[if back { COUNT - 1 } else { 0 }];
+    };
     TAB_ORDER[(at + if back { COUNT - 1 } else { 1 }) % COUNT]
 }
 

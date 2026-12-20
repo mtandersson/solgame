@@ -7,6 +7,14 @@ use crate::{
 use macroquad::prelude::*;
 use solgame_core::scoring::Mode;
 
+/// Capped frame (#577): keeps its nominal board position in a large window and
+/// shrinks to fit a small one, with its own pointer mapping.
+const PANEL: Rect = Rect::new(210., 192., 580., 254.);
+
+fn frame() -> crate::viewport::ModalFrame {
+    crate::viewport::ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
+}
+
 const START: Rect = Rect::new(240., 379., 158., 38.);
 const RANDOM: Rect = Rect::new(414., 379., 164., 38.);
 const CANCEL: Rect = Rect::new(594., 379., 166., 38.);
@@ -104,7 +112,8 @@ impl Picker {
             Outcome::Start(seed)
         }
     }
-    pub fn input(&mut self, mouse: Vec2, click: bool, confirm: bool) -> Outcome {
+    pub fn input(&mut self, click: bool, confirm: bool) -> Outcome {
+        let mouse = frame().cursor();
         if is_key_pressed(KeyCode::Escape) || click && CANCEL.contains(mouse) {
             return Outcome::Cancel;
         }
@@ -126,13 +135,17 @@ impl Picker {
         }
         Outcome::Waiting
     }
-    pub fn draw(&self, title: &str, mouse: Vec2) {
-        crate::viewport::scrim(Color::new(0.03, 0.06, 0.04, 0.76));
-        plate(
-            Rect::new(210., 192., 580., 254.),
-            12.,
-            rgb(palette().surface),
-        );
+    pub fn draw(&self, title: &str) {
+        let frame = frame();
+        let mouse = frame.cursor();
+        frame.paint(|| {
+            frame.scrim(Color::new(0.03, 0.06, 0.04, 0.76));
+            self.paint(title, mouse);
+        });
+    }
+
+    fn paint(&self, title: &str, mouse: Vec2) {
+        plate(PANEL, 12., rgb(palette().surface));
         let heading = format!("Select deal · {title}");
         let size = (26. * (520. / text_width(&heading, 26.).max(1.)).min(1.)).floor();
         words(&heading, 240., 239., size, rgb(palette().accent));
@@ -180,6 +193,18 @@ impl Picker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn panel_and_buttons_fit_every_window_shape() {
+        let parts = [START, RANDOM, CANCEL];
+        for part in parts {
+            assert!(PANEL.contains(part.point()) && PANEL.contains(part.point() + part.size()));
+        }
+        crate::viewport::assert_modal_fits(
+            |client| crate::viewport::ModalFrame::at(client, PANEL.size(), PANEL.h, PANEL.point()),
+            &[PANEL, START, RANDOM, CANCEL],
+        );
+    }
     #[test]
     fn invalid_or_out_of_range_input_cannot_replace_the_deal() {
         for text in ["", "-2", "+3", " 5", "0x20", "18446744073709551616", "1a"] {

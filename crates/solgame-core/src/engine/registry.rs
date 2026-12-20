@@ -37,6 +37,7 @@ use super::{
     },
     links::{links, LINKS},
     pyramid::{pyramid, PYRAMID},
+    robert::{robert, ROBERT},
     scorpion::{scorpion, SCORPION},
     simple_simon::{simple_simon, SIMPLE_SIMON},
     spider::{
@@ -133,7 +134,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 78] = [
+const DEFINITIONS: [Definition; 79] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2061,6 +2062,30 @@ const DEFINITIONS: [Definition; 78] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: ROBERT,
+        factory: robert,
+        metadata: Metadata {
+            name: "Robert",
+            family: Family::Golf,
+            rules: RuleText {
+                summary: "Build a single pile up or down from the top of the waste.",
+                layout: "One random card begins the target. There are no tableau columns; the other 51 cards start face down.",
+                stock: "Draw one to the waste each time. You can turn the waste back into the stock twice.",
+                tip: "The next rank can reverse direction at any time. Watch the cards waiting below the waste's top.",
+                objective: "Move the entire deck to the target.",
+                moves: &[
+                    "Only the top waste card can move to the target, one rank higher or lower in any suit.",
+                    "Ace and King are neighbours in both directions.",
+                    "The target is one-way; cards cannot move out of it.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["adjacent ranks", "wrapping", "two redeals", "no tableau"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2222,6 +2247,7 @@ mod tests {
                 "batsford",
                 "black-hole",
                 "forty-and-eight",
+                "robert",
             ]
         );
         for entry in entries() {
@@ -2329,6 +2355,7 @@ mod tests {
             batsford(),
             black_hole(),
             forty_and_eight(),
+            robert(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

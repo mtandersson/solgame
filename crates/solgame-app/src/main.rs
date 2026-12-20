@@ -3880,8 +3880,10 @@ async fn main() {
                 daily::Outcome::Close => daily_panel = None,
                 daily::Outcome::Play(day) => {
                     let (variant, seed) = daily::challenge(day);
-                    daily::note_attempt(day);
                     daily_launch = variant.checkpoint_profile().map(|p| (p, seed, None));
+                    if daily_launch.is_some() {
+                        daily::note_attempt(day);
+                    }
                     daily_panel = None;
                 }
             }

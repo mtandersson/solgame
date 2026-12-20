@@ -1595,19 +1595,23 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         .spec()
         .manual_redeal_limit()
         .map(|limit| limit.saturating_sub(game.redeals_used()));
-    chrome::message(if confirm.is_some() {
-        "Repeat the command to confirm or Esc to cancel."
+    let said: String = if confirm.is_some() {
+        "Repeat the command to confirm or Esc to cancel.".into()
     } else if active.game.outcome() == GenericOutcome::Won {
-        "You won!"
+        format!("You won! {}", active.announcement())
     } else if active.game.outcome() == GenericOutcome::Stuck {
         if look.show_stuck {
-            chrome::STUCK
+            chrome::STUCK.into()
         } else {
-            ""
+            String::new()
         }
+    } else if active.message.is_empty() {
+        active.announcement()
     } else {
-        active.message
-    });
+        // The outcome of the last action, then where focus is now.
+        format!("{} {}", active.message, active.announcement())
+    };
+    chrome::message(&said);
     chrome::status(
         active.variant().title(),
         active.progress(),

@@ -400,7 +400,6 @@ impl Announcer {
 mod tests {
     use super::*;
     use solgame_core::engine::klondike::KLONDIKE_DRAW1;
-    use solgame_core::engine::Game as _;
     use solgame_core::engine::{registry, Action};
 
     fn game() -> RuleGame {

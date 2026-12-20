@@ -68,6 +68,8 @@ pub enum Tool {
     Pause,
     /// Menu only: cycles the animation speed.
     Speed,
+    /// Menu only: the rank-by-suit overview of visible cards.
+    Overview,
 }
 
 impl Tool {
@@ -112,6 +114,7 @@ impl Tool {
             Self::Contrast => ("High contrast", KeyCode::K, true),
             Self::Pause => ("Pause", KeyCode::P, false),
             Self::Speed => ("Animation speed", KeyCode::J, true),
+            Self::Overview => ("Card overview", KeyCode::O, false),
             Self::Exit => ("Exit", KeyCode::Q, true),
         }
     }
@@ -163,6 +166,7 @@ pub fn header() {
     note_shown(Tool::SelectDeal);
     note_shown(Tool::CopyDeal);
     note_shown(Tool::Pause);
+    note_shown(Tool::Overview);
     let v = crate::viewport::visible();
     draw_rectangle(v.x, v.y, v.w, HEADER - v.y, rgb(palette().bar));
     draw_line(v.x, HEADER, v.x + v.w, HEADER, 1., rgb(palette().border));
@@ -224,6 +228,7 @@ const MENUS: [(&str, &[Tool]); 5] = [
         "View",
         &[
             Tool::History,
+            Tool::Overview,
             Tool::Toolbar,
             Tool::Status,
             Tool::Fullscreen,
@@ -711,6 +716,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::About
         | Tool::Pause
         | Tool::Speed
+        | Tool::Overview
         | Tool::Exit => {} // Menu only; no toolbar hit target.
         Tool::Help => {
             draw_circle_lines(cx, cy, 9., 2., c);

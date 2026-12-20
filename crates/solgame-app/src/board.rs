@@ -164,6 +164,16 @@ impl BoardLayout {
         ..Self::SPIDER
     };
 
+    pub const FOURTEEN_OUT: Self = Self {
+        card_width: 72.,
+        card_height: 94.,
+        left: 24.,
+        gap: 80.,
+        columns: 12,
+        top_zones: &[Zone::Discard],
+        ..Self::SPIDER
+    };
+
     pub const LINKS: Self = Self {
         top_zones: &[Zone::Stock, Zone::Waste, Zone::Discard],
         ..Self::KLONDIKE

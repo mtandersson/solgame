@@ -26,6 +26,7 @@ use super::{
         SLATE_QUARRY, SNOW_BRIDGE, SPIRAL_COURT, SPRING_WELL, STONE_ORCHARD, SUNRISE_RIDGE,
         SUN_VAULT, SWITCHBACK, THREE_KEYS, TIDAL_RING, TURNING_MILL, TWIN_FALLS,
     },
+    fourteen_out::{fourteen_out, FOURTEEN_OUT},
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, golf_rush, GOLF_NON_WRAPPING, GOLF_RUSH},
     klondike::{
@@ -130,7 +131,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 74] = [
+const DEFINITIONS: [Definition; 75] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -1962,6 +1963,30 @@ const DEFINITIONS: [Definition; 74] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: FOURTEEN_OUT,
+        factory: fourteen_out,
+        metadata: Metadata {
+            name: "Fourteen Out",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Clear an open deck by pairing cards whose ranks add to 14.",
+                layout: "Twelve open piles hold the whole deck. The four leftmost piles each have one more card than the other eight.",
+                stock: "There is no stock and no replacement after a match.",
+                tip: "Either pair two Sevens or use complementary ranks, such as Ace and King. Suits are irrelevant.",
+                objective: "Discard all 52 cards in 26 pairs.",
+                moves: &[
+                    "Match only the top cards of two different piles.",
+                    "Count Ace as 1, Jack as 11, Queen as 12 and King as 13.",
+                    "No card can be discarded alone. Clearing a pile leaves it empty.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["pairs", "sum 14", "no stock", "all visible"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2119,6 +2144,7 @@ mod tests {
                 "corner-suite",
                 "scorpion",
                 "golf-rush",
+                "fourteen-out",
             ]
         );
         for entry in entries() {
@@ -2222,6 +2248,7 @@ mod tests {
             corner_suite(),
             scorpion(),
             golf_rush(),
+            fourteen_out(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

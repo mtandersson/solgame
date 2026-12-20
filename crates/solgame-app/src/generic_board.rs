@@ -115,11 +115,13 @@ impl GenericBoard {
     pub fn layout_for_game(game: &RuleGame) -> BoardLayout {
         use solgame_core::engine::{
             australian_patience::AUSTRALIAN_PATIENCE, corner_suite::CORNER_SUITE,
-            double_klondike::DOUBLE_KLONDIKE, golf::GOLF_RUSH, klondike::ALASKA, links::LINKS,
-            scorpion::SCORPION, thirteens::THIRTEENS,
+            double_klondike::DOUBLE_KLONDIKE, fourteen_out::FOURTEEN_OUT, golf::GOLF_RUSH,
+            klondike::ALASKA, links::LINKS, scorpion::SCORPION, thirteens::THIRTEENS,
         };
         if game.spec().id.as_str() == THIRTEENS {
             BoardLayout::THIRTEENS
+        } else if game.spec().id.as_str() == FOURTEEN_OUT {
+            BoardLayout::FOURTEEN_OUT
         } else if game.spec().id.as_str() == LINKS {
             BoardLayout::LINKS
         } else if game.spec().id.as_str() == GOLF_RUSH {

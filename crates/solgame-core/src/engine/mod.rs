@@ -12,6 +12,7 @@ pub mod clock;
 pub mod corner_suite;
 pub mod double_klondike;
 pub mod forty_thieves;
+pub mod fourteen_out;
 pub mod freecell;
 pub mod golf;
 pub mod klondike;

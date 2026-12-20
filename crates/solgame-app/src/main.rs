@@ -3792,6 +3792,88 @@ fn emperor_compound_uses_visible_drag_and_keyboard_with_exact_source_flip() -> s
 
 #[cfg(test)]
 #[test]
+fn maria_buffered_stack_uses_native_input_and_replays() -> std::io::Result<()> {
+    use solgame_core::engine::{forty_thieves::MARIA, save::SaveGame, ZoneRole};
+    use solgame_core::{Rank, Suit};
+
+    let history = History::new(std::env::temp_dir().join("solgame-maria-buffered-history"));
+    let step = |from, to| EngineAction::Move { from, to, count: 1 };
+    for keyboard in [false, true] {
+        let mut active = GenericTable::new(MARIA, 20)?;
+        let columns = active.game.spec().zones_of(ZoneRole::Tableau);
+        for to in [1, 0, 8, 7] {
+            active.execute(step(columns[5], columns[to])).unwrap();
+        }
+        let (from, spare, to) = (columns[6], columns[5], columns[7]);
+        let before = active.game.clone();
+        let at = before.zone(from).len() - 2;
+        for (c, rank, suit) in [
+            (before.zone(from)[at].card, Rank::Jack, Suit::Hearts),
+            (before.zone(from)[at + 1].card, Rank::Ten, Suit::Spades),
+            (
+                before.zone(to).last().unwrap().card,
+                Rank::Queen,
+                Suit::Spades,
+            ),
+        ] {
+            assert_eq!((c.rank, c.suit), (rank, suit));
+        }
+        assert_eq!(
+            columns
+                .iter()
+                .filter(|&&id| before.zone(id).is_empty())
+                .count(),
+            1
+        );
+        assert!(before.zone(spare).is_empty());
+        let ordinary = EngineAction::Move { from, to, count: 2 };
+        assert!(!before.can_apply(ordinary));
+        let compound = EngineAction::CompoundMove { from, to, count: 2 };
+        assert!(before.can_apply(compound));
+        let mut proof = before.clone();
+        for action in [step(from, spare), step(from, to), step(spare, to)] {
+            proof.apply(action).unwrap();
+        }
+        let board = GenericBoard::new(&active.game, generic_layout(&active));
+        let start = board.card_rects(&active.game, from)[at].point() + vec2(5., 5.);
+        let end = board.card_rects(&active.game, to).last().unwrap().center();
+        let source = generic_hit(&active, start).unwrap();
+        let target = generic_hit(&active, end).unwrap();
+        assert_eq!((source.zone, source.index, target.zone), (from, at, to));
+        if keyboard {
+            for spot in [source, target] {
+                active.focus = spot;
+                assert_eq!(
+                    shared_keys(&mut active, |key| key == KeyCode::Enter, false),
+                    PlayKeyEffect::ShowFocus
+                );
+            }
+        } else {
+            let lifted = generic_held(&active, source, start).unwrap();
+            assert_eq!(lifted.rects().len(), 2);
+            match release(Some((source, start)), end, Some(&lifted), |p| {
+                generic_hit(&active, p)
+            }) {
+                Some(Gesture::Transfer(source, target)) => active.transfer(source, target),
+                _ => panic!("a supported Maria run should reach the shared drag release"),
+            }
+        }
+        assert_eq!(active.game.view(), proof.view());
+        let bytes = active.save()?.encode().unwrap();
+        let save = SaveGame::decode(&bytes).unwrap();
+        assert_eq!(save.actions.last(), Some(&compound));
+        let mut resumed = GenericTable::from_save(save, &history)?;
+        assert_eq!(resumed.game, active.game);
+        resumed.undo();
+        assert_eq!(resumed.game, before);
+        resumed.redo();
+        assert_eq!(resumed.game, active.game);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
 fn wildflower_compound_drag_and_enter_keep_the_shared_replay_exact() -> std::io::Result<()> {
     use solgame_core::engine::{flower_garden::WILDFLOWER, save::SaveGame};
     // First 30 ordinary actions of the independently tested seed-7 win.

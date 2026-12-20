@@ -133,6 +133,8 @@ fn suited_castle(id: &str, title: &str) -> GameSpec {
 
 fn with_suited_homes(spec: Arc<GameSpec>) -> GameSpec {
     let mut spec = Arc::unwrap_or_clone(spec);
+    // These profiles stay single-card even when the shared template opts in.
+    spec.rules[0].max_run = MaxRun::One;
     for (home, suit) in spec
         .zones
         .iter_mut()
@@ -202,7 +204,7 @@ fn open_castle(
             MoveRule {
                 from: ZoneRole::Tableau,
                 to: ZoneRole::Tableau,
-                max_run: MaxRun::One,
+                max_run: MaxRun::OneWithEmptyBuffers,
                 run,
                 onto: Link { rank, suit, ..run },
                 empty: EmptyAccepts::Any,
@@ -259,6 +261,7 @@ mod castle_tests {
             (STRONGHOLD, vec![7, 7, 7, 7, 6, 6, 6, 6], [0; 4]),
         ] {
             let mut game = start(id, 17);
+            assert_eq!(game.spec().rules[0].max_run, MaxRun::One, "{id}");
             let columns = game.spec().zones_of(ZoneRole::Tableau);
             let homes = game.spec().zones_of(ZoneRole::Foundation);
             assert!(game.spec().first_of(ZoneRole::Stock).is_none());

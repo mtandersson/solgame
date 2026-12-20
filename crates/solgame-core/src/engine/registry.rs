@@ -1825,7 +1825,7 @@ static DEFINITIONS: &[Definition] = &[
                 tip: "Free a column when you can; its empty space can hold any exposed card.",
                 objective: FOUNDATIONS,
                 moves: &[
-                    "Move just the top card of a column, never a run.",
+                    "An ordinary move takes the top card. Drag a linked stack if spare columns can hold the separate steps.",
                     "Build columns down one rank at a time, regardless of suit or colour.",
                     "Any exposed card can fill an empty column.",
                     "Start a foundation with an ace, then build up in the same suit. Cards cannot move back from foundations.",
@@ -2895,7 +2895,7 @@ static DEFINITIONS: &[Definition] = &[
                 summary: "Build down on the tableau of the opposite colour and build suited foundations.",
                 layout: "Nine columns of four open cards.",
                 stock: "Draw one card at a time; the waste cannot be turned over.",
-                tip: "Plan room to move individual cards; an ordered stack cannot travel together.",
+                tip: "Spare columns let you move a linked stack when every card could make the trip separately.",
                 objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
                 moves: &[
                     "Move one exposed card at a time; the destination card must be one rank higher and of the opposite colour.",

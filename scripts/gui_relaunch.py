@@ -77,12 +77,17 @@ def launch(env):
 def quit_via(p, how):
     if how == "close":
         w = find()
+        assert w, "no Solgame window to close"
         ev = event.ClientMessage(window=w, client_type=d.intern_atom("WM_PROTOCOLS"),
                                  data=(32, [d.intern_atom("WM_DELETE_WINDOW"), X.CurrentTime, 0, 0, 0]))
         w.send_event(ev, event_mask=X.NoEventMask); d.sync()
     else:
         key("q", ctrl=True)
-    p.wait(10)
+    try:
+        p.wait(10)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        check(False, f"{how}: the app did not exit")
 
 
 def check(cond, message):
@@ -103,7 +108,7 @@ for how in ("close", "ctrlq"):
         key({" ": "space"}.get(ch, ch))
     key("Return")  # open the game; a second Return would play the stock
     time.sleep(1)
-    click(70, 170)  # draw from the stock: one move
+    click(70, 170)  # draw from the stock (top left at the default window size): one move
     quit_via(p, how)
     check(os.path.exists(saves + "/double-klondike.bin"), f"{how}: played deal is saved")
     check(os.path.exists(config + "/last-game"), f"{how}: last-game record is written")
@@ -113,8 +118,9 @@ for how in ("close", "ctrlq"):
     if os.path.exists(config + "/last-game"):
         os.remove(config + "/last-game")
     p = launch(env); shot(f"{how}-no-deal-relaunch")
-    recent = open(config + "/recent-games.conf").read().split()
-    check(recent[1:2] == [VARIANT], f"{how}: recent list still starts with Double Klondike")
+    lines = open(config + "/recent-games.conf").read().splitlines()  # header, newest first
+    check(lines[:1] == ["solgame-recent-v1"] and lines[1:2] == [VARIANT],
+          f"{how}: recent list still starts with Double Klondike")
     quit_via(p, how)
-    shutil.rmtree(scratch, ignore_errors=True)
+    shutil.rmtree(scratch, ignore_errors=True)  # kept on a crash, for inspection
 sys.exit(1 if check.failed else 0)

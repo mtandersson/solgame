@@ -3,6 +3,7 @@
 //! engine; this holds focus, selection, pacing and the attempt/save timeline.
 //! Pile order for keyboard focus is the spec's zone order.
 
+use crate::announcer::{self, Announcer};
 use crate::desktop;
 use crate::history::{Attempt, AttemptId, Deal, History, Variant, Win};
 use solgame_core::engine::registry::Activation;
@@ -33,6 +34,9 @@ pub struct GenericTable {
     interrupted: bool,
     /// Move count at which Auto found no proven safe move; it waits instead of pausing.
     stalled_at: Option<usize>,
+    announcer: std::cell::RefCell<Announcer>,
+    /// The last move's sentence, with the move count and focus it was made at.
+    last_move: Option<(usize, Spot, String)>,
     finish: VecDeque<Action>,
     pub focus: Spot,
     pub selected: Option<Spot>,
@@ -83,6 +87,8 @@ impl GenericTable {
             auto_after: 0.,
             interrupted: false,
             stalled_at: None,
+            announcer: Default::default(),
+            last_move: None,
             finish: VecDeque::new(),
             focus: Spot {
                 zone: piles[0],
@@ -308,6 +314,8 @@ impl GenericTable {
     pub fn execute(&mut self, action: Action) -> Result<(), solgame_core::engine::IllegalMove> {
         let events = self.game.apply(action)?;
         crate::feedback::applied(&self.game, &events);
+        self.last_move = announcer::move_phrase(&self.game, &events)
+            .map(|text| (self.game.move_count(), self.focus, text));
         if self.game.move_count() == 1 {
             self.attempt.set_clock_paused(false);
         }
@@ -641,6 +649,45 @@ impl GenericTable {
         self.game.can_redo()
     }
 
+    /// What a screen reader or the status bar says now: the last move while it is
+    /// fresh, then where focus is. Rebuilt only when focus, selection or the
+    /// board changes, so redraws and animation frames never repeat it.
+    pub fn announcement(&self) -> String {
+        let fresh = self
+            .last_move
+            .as_ref()
+            .filter(|(moves, focus, _)| *moves == self.game.move_count() && *focus == self.focus);
+        let key = [
+            self.focus.zone.index() as u64,
+            self.focus.index as u64,
+            self.game.move_count() as u64,
+            u64::from(self.selected.is_some()),
+            u64::from(fresh.is_some()),
+            self.game.redeals_used().into(),
+            self.selected.map_or(0, |s| s.zone.index() as u64 + 1),
+        ]
+        .into_iter()
+        .fold(0xcbf2_9ce4_8422_2325_u64, |h, v| {
+            (h ^ v).wrapping_mul(0x0100_0000_01b3)
+        });
+        let mut announcer = self.announcer.borrow_mut();
+        announcer
+            .text(key, || {
+                let spot = self.selected.unwrap_or(self.focus);
+                let here = announcer::focus_phrase(
+                    &self.game,
+                    spot.zone,
+                    spot.index,
+                    self.selected.is_some(),
+                );
+                match fresh {
+                    Some((_, _, moved)) => format!("{moved}. {here}"),
+                    None => here,
+                }
+            })
+            .to_owned()
+    }
+
     pub fn activate(&mut self, spot: Spot) {
         self.stop_autoplay();
         if self.role(spot.zone) == ZoneRole::Stock && !self.game.spec().has_manual_stock() {
@@ -759,6 +806,39 @@ mod tests {
         t.quick_move();
         assert_eq!(foundation_len(&t, 2), 1); // hearts
         assert!(t.selected.is_none());
+    }
+
+    #[test]
+    fn announcement_follows_focus_and_moves_without_repeating() {
+        let mut t = table(5);
+        t.focus = column(&t, 2, 2);
+        assert_eq!(t.announcement(), "Ace of hearts, column 3, face up");
+        // A redraw (same state) gives the same text.
+        assert_eq!(t.announcement(), t.announcement());
+        t.change_pile(1);
+        assert_eq!(t.announcement(), "Two of hearts, column 4, face up");
+        // Picking up a card says so.
+        t.activate(column(&t, 2, 2));
+        assert_eq!(
+            t.announcement(),
+            "Ace of hearts, column 3, face up, selected"
+        );
+        t.cancel();
+        // A move is announced once, with where focus lands, and not again after focus moves.
+        t.activate(column(&t, 2, 2));
+        let foundation = t.game.spec().zones_of(ZoneRole::Foundation)[2];
+        t.activate(Spot {
+            zone: foundation,
+            index: 0,
+        });
+        let said = t.announcement();
+        assert!(
+            said.starts_with("Moved Ace of hearts to hearts foundation"),
+            "{said}"
+        );
+        assert!(said.contains("Turned up"), "{said}");
+        t.change_pile(1);
+        assert!(!t.announcement().starts_with("Moved"));
     }
 
     fn double_klondike(seed: u64) -> GenericTable {

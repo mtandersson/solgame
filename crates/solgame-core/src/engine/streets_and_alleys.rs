@@ -317,7 +317,8 @@ mod castle_tests {
     fn buffered_castle_transfers_match_reachable_single_moves() {
         // Each prefix uses ordinary single moves from a numbered deal. The
         // Chessboard prefix leaves A♠ on K♠; Spain leaves a hidden source card.
-        let cases: [(&str, u64, &[(u16, u16)], (u16, u16, u16)); 5] = [
+        type TransferFixture<'a> = (&'a str, u64, &'a [(u16, u16)], (u16, u16, u16));
+        let cases: [TransferFixture<'_>; 5] = [
             (
                 BELEAGUERED_CASTLE,
                 234,

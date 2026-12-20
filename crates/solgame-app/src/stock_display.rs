@@ -85,13 +85,129 @@ impl StockDisplay {
     }
 }
 
+/// Finite supply information, separate from whether the next action is legal.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StockAmounts {
+    pub current: Option<StockAmount>,
+    pub recycles: Option<StockAmount>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StockAmount {
+    Draws(usize),
+    DrawsThisPass(usize),
+    Rows(usize),
+    Redeals(usize),
+    Recycles(usize),
+}
+
+impl StockAmount {
+    pub const fn count(self) -> usize {
+        match self {
+            Self::Draws(n)
+            | Self::DrawsThisPass(n)
+            | Self::Rows(n)
+            | Self::Redeals(n)
+            | Self::Recycles(n) => n,
+        }
+    }
+
+    pub fn caption(self) -> String {
+        let n = self.count();
+        let (singular, end) = match self {
+            Self::Draws(_) => ("draw", " left"),
+            Self::DrawsThisPass(_) => ("draw", " this pass"),
+            Self::Rows(_) => ("row", " left"),
+            Self::Redeals(_) => ("redeal", " left"),
+            Self::Recycles(_) => ("recycle", " left"),
+        };
+        let plural = if n == 1 { "" } else { "s" };
+        format!("{n} {singular}{plural}{end}")
+    }
+}
+
+impl StockAmounts {
+    pub fn for_game(game: &RuleGame) -> Self {
+        let spec = game.spec();
+        let Some(stock) = spec.first_of(ZoneRole::Stock) else {
+            return Self::default();
+        };
+        let cards = game.zone(stock).len();
+        let used = game.redeals_used();
+        if let Some(limit) = spec.manual_redeal_limit() {
+            return Self {
+                current: Some(StockAmount::Redeals(usize::from(
+                    limit.saturating_sub(used),
+                ))),
+                recycles: None,
+            };
+        }
+        if let Some(row) = spec.deal_row {
+            let width = spec.zones.iter().filter(|z| z.role == row.to).count();
+            if width == 0 {
+                return Self::default();
+            }
+            use solgame_core::engine::DealRowWidth;
+            let extra = match row.width {
+                DealRowWidth::Full => false,
+                DealRowWidth::AllowFinalPartial => cards % width != 0,
+                DealRowWidth::DivertFinalPartial { to } => {
+                    let remainder = cards % width;
+                    remainder != 0
+                        && remainder == spec.zones.iter().filter(|z| z.role == to).count()
+                }
+            };
+            return Self {
+                current: Some(StockAmount::Rows(cards / width + usize::from(extra))),
+                recycles: None,
+            };
+        }
+        if spec.compaction.is_some() {
+            return Self::default();
+        }
+        if let Some(policy) = spec.stock {
+            if let solgame_core::engine::Redeals::Limited(limit) = policy.redeals {
+                let draw = usize::from(policy.draw);
+                if draw == 0 {
+                    return Self::default();
+                }
+                let remaining = cards.div_ceil(draw);
+                return Self {
+                    current: Some(if limit == 0 {
+                        StockAmount::Draws(remaining)
+                    } else {
+                        StockAmount::DrawsThisPass(remaining)
+                    }),
+                    recycles: (limit > 0)
+                        .then(|| StockAmount::Recycles(usize::from(limit.saturating_sub(used)))),
+                };
+            }
+        }
+        // Neither the number of ordered-fan redeals nor the number of
+        // variable-size fills in a supply pile can be known in advance.
+        Self::default()
+    }
+
+    /// The badge shows useful remaining supply, not a clickable suggestion.
+    pub fn captions(self) -> impl DoubleEndedIterator<Item = String> {
+        [
+            self.current.filter(|amount| amount.count() > 0),
+            self.recycles,
+        ]
+        .into_iter()
+        .flatten()
+        .map(StockAmount::caption)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use solgame_core::engine::{
+        five_piles::FIVE_PILES,
         freecell::FREECELL,
         golf::GOLF_NON_WRAPPING,
-        klondike::{KLONDIKE_DRAW3, VEGAS_DRAW1},
+        klondike::{EASTHAVEN, KLONDIKE_DRAW3, VEGAS_DRAW1},
         pyramid::PYRAMID,
         registry,
         spider::{SPIDERETTE, SPIDER_1SUIT},
@@ -110,6 +226,99 @@ mod tests {
 
     fn stock(game: &RuleGame) -> solgame_core::engine::ZoneId {
         game.spec().first_of(ZoneRole::Stock).unwrap()
+    }
+
+    #[test]
+    fn stock_amounts_do_not_invent_budgets_for_unlimited_or_variable_stock() {
+        use solgame_core::engine::{fan::CRUEL, monte_carlo::MONTE_CARLO};
+        for id in [FREECELL, KLONDIKE_DRAW3, CRUEL, MONTE_CARLO, TRUSTY_TWELVE] {
+            assert_eq!(
+                StockAmounts::for_game(&started(id)),
+                StockAmounts::default(),
+                "{id}"
+            );
+        }
+    }
+
+    #[test]
+    fn stock_amounts_separate_current_vegas_draws_and_future_recycles() {
+        let start = crate::klondike_game::KlondikeGame::vegas(5, solgame_core::DrawProfile::Three);
+        let mut game = start.rules().clone();
+        let counts = |game: &RuleGame, draws, recycles| {
+            assert_eq!(
+                StockAmounts::for_game(game),
+                StockAmounts {
+                    current: Some(StockAmount::DrawsThisPass(draws)),
+                    recycles: Some(StockAmount::Recycles(recycles)),
+                },
+            );
+        };
+        counts(&game, 8, 2);
+        for draws in (0..8).rev() {
+            game.apply(Action::Draw).unwrap();
+            counts(&game, draws, 2);
+        }
+        assert_eq!(
+            StockDisplay::for_game(&game),
+            Some(StockDisplay::Ready("Recycle"))
+        );
+        game.apply(Action::Draw).unwrap();
+        counts(&game, 8, 1);
+        assert!(game.undo());
+        counts(&game, 0, 2);
+        assert!(game.redo());
+        counts(&game, 8, 1);
+        for _ in 0..9 {
+            game.apply(Action::Draw).unwrap();
+        }
+        counts(&game, 8, 0);
+        assert_eq!(
+            StockAmounts::for_game(&game).captions().collect::<Vec<_>>(),
+            ["8 draws this pass", "0 recycles left"]
+        );
+
+        for (id, draws) in [(VEGAS_DRAW1, 24), (GOLF_NON_WRAPPING, 16), (PYRAMID, 24)] {
+            let mut once = started(id);
+            let one_pass = |n| StockAmounts {
+                current: Some(StockAmount::Draws(n)),
+                recycles: None,
+            };
+            assert_eq!(StockAmounts::for_game(&once), one_pass(draws));
+            once.apply(Action::Draw).unwrap();
+            assert_eq!(StockAmounts::for_game(&once), one_pass(draws - 1));
+        }
+    }
+
+    #[test]
+    fn stock_amounts_use_complete_rows_and_configured_partial_deals() {
+        for (id, rows, last_width) in [
+            (SPIDER_1SUIT, 5, 10),
+            (SPIDERETTE, 4, 3),
+            (EASTHAVEN, 5, 3),
+            (FIVE_PILES, 10, 2),
+        ] {
+            let mut game = started(id);
+            let stock = stock(&game);
+            for remaining in (1..=rows).rev() {
+                assert_eq!(
+                    StockAmounts::for_game(&game).current,
+                    Some(StockAmount::Rows(remaining)),
+                    "{id}"
+                );
+                if remaining == 1 {
+                    assert_eq!(game.zone(stock).len(), last_width, "{id}");
+                }
+                game.apply(Action::DealRow).unwrap();
+            }
+            assert_eq!(
+                StockAmounts::for_game(&game).current,
+                Some(StockAmount::Rows(0))
+            );
+            assert_eq!(
+                StockDisplay::for_game(&game),
+                Some(StockDisplay::Exhausted("No deals"))
+            );
+        }
     }
 
     #[test]
@@ -146,6 +355,8 @@ mod tests {
         let columns = game.spec().zones_of(ZoneRole::Tableau);
         let stock = stock(&game);
         let count = game.zone(stock).len();
+        let amounts = StockAmounts::for_game(&game);
+        assert_eq!(amounts.current, Some(StockAmount::Rows(4)));
         let mv = |from: usize, to: usize| Action::Move {
             from: columns[from],
             to: columns[to],
@@ -159,6 +370,7 @@ mod tests {
             Err(IllegalMove::BlockedByEmptyZone)
         );
         assert_eq!(game.zone(stock).len(), count);
+        assert_eq!(StockAmounts::for_game(&game), amounts);
         assert_eq!(
             StockDisplay::for_game(&game),
             Some(StockDisplay::Blocked("Fill empty piles"))
@@ -172,6 +384,7 @@ mod tests {
         );
         game.apply(mv(4, 0)).unwrap();
         assert!(game.can_apply(Action::DealRow));
+        assert_eq!(StockAmounts::for_game(&game), amounts);
         assert_eq!(StockDisplay::for_game(&game), Some(StockDisplay::Cards));
     }
 

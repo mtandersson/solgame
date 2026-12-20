@@ -1,5 +1,5 @@
 use macroquad::math::vec2;
-use solgame_app::stock_display::StockDisplay;
+use solgame_app::stock_display::{StockAmount, StockAmounts, StockDisplay};
 use solgame_app::{
     board,
     generic_board::GenericBoard,
@@ -120,6 +120,8 @@ fn gaps_checks_rank_suit_left_edge_and_real_input() -> std::io::Result<()> {
 #[test]
 fn gaps_only_redeals_when_stuck_and_keeps_only_correct_prefixes() -> std::io::Result<()> {
     let mut table = GenericTable::new(GAPS, 45668)?;
+    let count = |t: &GenericTable| StockAmounts::for_game(&t.game).current;
+    assert_eq!(count(&table), Some(StockAmount::Redeals(2)));
     assert_eq!(
         StockDisplay::for_game(&table.game),
         Some(StockDisplay::Waiting("Play cards"))
@@ -185,6 +187,7 @@ fn gaps_only_redeals_when_stuck_and_keeps_only_correct_prefixes() -> std::io::Re
         index: control.index,
     });
     assert_eq!(table.game.redeals_used(), 1);
+    assert_eq!(count(&table), Some(StockAmount::Redeals(1)));
     assert_eq!(holes(&table), [3, 14, 26, 51]);
     for fixed in [0, 1, 2, 13].into_iter().chain(39..52) {
         assert_eq!(table.game.zone(ZoneId(fixed)), before.zone(ZoneId(fixed)));
@@ -194,7 +197,9 @@ fn gaps_only_redeals_when_stuck_and_keeps_only_correct_prefixes() -> std::io::Re
     let restored = restore(&table);
     assert_eq!(restored.game.view(), after.view());
     assert_eq!(restored.game.redeals_used(), 1);
+    assert_eq!(count(&restored), Some(StockAmount::Redeals(1)));
     table.undo();
+    assert_eq!(count(&table), Some(StockAmount::Redeals(2)));
     assert_eq!(table.game.view(), before.view());
     assert_eq!(table.game.redeals_used(), 0);
     table.redo();
@@ -216,12 +221,16 @@ fn gaps_only_redeals_when_stuck_and_keeps_only_correct_prefixes() -> std::io::Re
                 assert_eq!(StockDisplay::for_game(&table.game), ready);
                 table.draw();
                 assert_eq!(table.game.redeals_used(), 2);
+                assert_eq!(count(&table), Some(StockAmount::Redeals(0)));
+                assert_eq!(count(&restore(&table)), Some(StockAmount::Redeals(0)));
                 // The appearance changes immediately, not when the board is lost.
                 assert_eq!(StockDisplay::for_game(&table.game), exhausted);
                 assert_eq!(StockDisplay::for_game(&restore(&table).game), exhausted);
                 table.undo();
                 assert_eq!(StockDisplay::for_game(&table.game), ready);
+                assert_eq!(count(&table), Some(StockAmount::Redeals(1)));
                 table.redo();
+                assert_eq!(count(&table), Some(StockAmount::Redeals(0)));
                 assert_eq!(StockDisplay::for_game(&table.game), exhausted);
             }
             _ => panic!("unexpected action"),

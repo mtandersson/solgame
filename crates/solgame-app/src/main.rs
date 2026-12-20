@@ -1,6 +1,6 @@
 use solgame_app::generic_board::GenericBoard;
 use solgame_app::generic_table::{GenericTable, Spot as GenericSpot};
-use solgame_app::stock_display::StockDisplay;
+use solgame_app::stock_display::{StockAmounts, StockDisplay};
 use solgame_core::engine::{
     Action as EngineAction, Game as _, Outcome as GenericOutcome, RuleGame, ZoneId, ZoneRole,
 };
@@ -861,6 +861,7 @@ fn render_free(
                     .filter(|_| index == 0),
             },
             deal_total: total,
+            stock_amounts: StockAmounts::default(),
             track: flight.is_none(),
             waste_from_stock: false,
             // The one flying card is drawn once above the stage's other cards.
@@ -936,13 +937,13 @@ fn render_free(
     chrome::status(
         title,
         table.progress(),
-        (
+        Some((
             "Cards left",
             52 - Suit::ALL
                 .iter()
                 .map(|&s| table.game.foundation(s).len())
                 .sum::<usize>(),
-        ),
+        )),
         look.show_timer,
     );
     let board = pile_help::Board::FreeCell(&table.game);
@@ -1090,13 +1091,18 @@ fn render_spider(
     let layout = table.layout();
     let deck = spider_stock_rect(table);
     let stock_row = motion.is_spider_stock_row();
-    words(
-        &format!("STOCK: {} rows left", table.game.stock_rows()),
-        deck.x,
-        deck.bottom() + 20.,
-        17.,
-        rgb(0xc3d4c2),
-    );
+    let game = table.game.rules();
+    if let Some(amount) = StockAmounts::for_game(game).current {
+        if amount.count() > 0 {
+            board_render::stock_caption(
+                deck,
+                &amount.caption(),
+                deck.bottom() + 20.,
+                17.,
+                rgb(0xc3d4c2),
+            );
+        }
+    }
     words(
         &format!(
             "COMPLETED RUNS: {} / {}",
@@ -1108,7 +1114,6 @@ fn render_spider(
         24.,
         rgb(0xc3d4c2),
     );
-    let game = table.game.rules();
     let tableau = game.spec().zones_of(ZoneRole::Tableau);
     let stock = game.spec().first_of(ZoneRole::Stock);
     let zone_of = |SpiderSpot(zone, index): SpiderSpot| match zone {
@@ -1143,6 +1148,7 @@ fn render_spider(
                 lens.iter().sum()
             },
             // Spider deals many decks, and a glide follows a card by its face.
+            stock_amounts: StockAmounts::default(),
             track: false,
             waste_from_stock: false,
             shown: &held::zone_shown,
@@ -1177,10 +1183,10 @@ fn render_spider(
     chrome::status(
         title,
         table.progress(),
-        (
+        Some((
             "Cards left",
             13 * (table.game.required_runs() - table.game.completed_runs() as usize),
-        ),
+        )),
         look.show_timer,
     );
     if look.drop_hints {
@@ -1268,6 +1274,7 @@ fn render(
         Some(table.game.draw_profile()),
     );
     let game = table.game.rules();
+    let amounts = StockAmounts::for_game(game);
     let spec = game.spec();
     let (columns, foundations) = (
         spec.zones_of(ZoneRole::Tableau),
@@ -1309,6 +1316,10 @@ fn render(
                 column_of(zone).map(|column| DealMotion::rank(&lens, column, index))
             },
             deal_total: lens.iter().sum(),
+            stock_amounts: StockAmounts {
+                current: None,
+                ..amounts
+            },
             track: true,
             // A card bared by dragging the waste top was not just drawn.
             waste_from_stock: !held::hides(held::Source::Waste),
@@ -1342,13 +1353,25 @@ fn render(
     );
     let stock_slot = slot(Spot::Stock);
     if table.game.has_stock() {
-        centered(
-            &format!("STOCK  {}", table.game.stock_len()),
-            stock_slot.x + CW / 2.,
-            stock_slot.y + CH + 21.,
-            17.,
-            rgb(0xc3d4c2),
-        );
+        if let Some(amount) = amounts.current {
+            if amount.count() > 0 {
+                board_render::stock_caption(
+                    stock_slot,
+                    &amount.caption(),
+                    stock_slot.bottom() + 21.,
+                    17.,
+                    rgb(0xc3d4c2),
+                );
+            }
+        } else {
+            centered(
+                &format!("STOCK  {}", table.game.stock_len()),
+                stock_slot.x + CW / 2.,
+                stock_slot.y + CH + 21.,
+                17.,
+                rgb(0xc3d4c2),
+            );
+        }
     }
     let waste_slot = waste_top(&table.game);
     if table.game.has_waste() {
@@ -1418,13 +1441,13 @@ fn render(
     chrome::status(
         title,
         table.progress(),
-        (
+        Some((
             "Cards left",
             52 - Suit::ALL
                 .iter()
                 .map(|&s| table.game.foundation(s).len())
                 .sum::<usize>(),
-        ),
+        )),
         look.show_timer,
     );
     let board = pile_help::Board::Klondike(&table.game);
@@ -1653,6 +1676,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
     );
     let b = GenericBoard::new(&active.game, generic_layout(active));
     let game = &active.game;
+    let amounts = StockAmounts::for_game(game);
     let feed = game
         .spec()
         .refill
@@ -1671,6 +1695,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
             deal_order: &|_, _| None,
             deal_total: 0,
             // Glides follow a card by its face, so two-deck games cannot use them yet.
+            stock_amounts: amounts,
             track: game.spec().decks == 1,
             waste_from_stock: false,
             shown: &held::zone_shown,
@@ -1718,10 +1743,6 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         .spec()
         .first_of(ZoneRole::Stock)
         .map_or(0, |zone| game.zone(zone).len());
-    let redeals = game
-        .spec()
-        .manual_redeal_limit()
-        .map(|limit| limit.saturating_sub(game.redeals_used()));
     let said: String = if confirm.is_some() {
         "Repeat the command to confirm or Esc to cancel.".into()
     } else if active.game.outcome() == GenericOutcome::Won {
@@ -1740,26 +1761,27 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
     chrome::status(
         active.variant().title(),
         active.progress(),
-        (
-            if redeals.is_some() {
-                "Redeals left"
-            } else if game.spec().has_unlimited_redeal() {
-                "In fans"
-            } else if StockDisplay::shows_fill_shortcut(game) {
-                "Fill (D)"
-            } else {
-                "Stock"
-            },
-            if game.spec().has_unlimited_redeal() {
+        if amounts.current.is_some() {
+            None // The same finite amount is already shown at the control.
+        } else if game.spec().has_unlimited_redeal() {
+            Some((
+                "In fans",
                 game.spec()
                     .zones_of(ZoneRole::Tableau)
                     .into_iter()
                     .map(|zone| game.zone(zone).len())
-                    .sum()
-            } else {
-                redeals.map_or(stock, usize::from)
-            },
-        ),
+                    .sum(),
+            ))
+        } else {
+            Some((
+                if StockDisplay::shows_fill_shortcut(game) {
+                    "Fill (D)"
+                } else {
+                    "Stock"
+                },
+                stock,
+            ))
+        },
         look.show_timer,
     );
 }
@@ -1799,6 +1821,7 @@ fn render_golf(
     let lens = view.columns.each_ref().map(Vec::len);
     let waste_rank = lens.iter().sum::<usize>();
     let rules = active.game().rules();
+    let amounts = StockAmounts::for_game(rules);
     let board = solgame_app::generic_board::GenericBoard::new(rules, layout);
     let spec = rules.spec();
     let tableau = spec.zones_of(solgame_core::engine::ZoneRole::Tableau);
@@ -1832,6 +1855,7 @@ fn render_golf(
                 )
             },
             deal_total: waste_rank + 1,
+            stock_amounts: StockAmounts::default(),
             track: true,
             waste_from_stock: false,
             shown: &held::zone_shown,
@@ -1839,13 +1863,17 @@ fn render_golf(
             empty: &|zone| (Some(zone) == stock_zone || tableau.contains(&zone)).then_some(None),
         },
     );
-    centered(
-        &format!("STOCK  {}", view.stock_count),
-        stock.center().x,
-        stock.bottom() + 21.,
-        17.,
-        rgb(0xc3d4c2),
-    );
+    if let Some(amount) = amounts.current {
+        if amount.count() > 0 {
+            board_render::stock_caption(
+                stock,
+                &amount.caption(),
+                stock.bottom() + 21.,
+                17.,
+                rgb(0xc3d4c2),
+            );
+        }
+    }
     centered(
         "WASTE",
         waste.center().x,
@@ -1869,7 +1897,7 @@ fn render_golf(
     chrome::status(
         "Golf",
         active.progress(),
-        ("Stock", view.stock_count),
+        None, // The draw count is already shown at the stock.
         look.show_timer,
     );
 }
@@ -1926,6 +1954,7 @@ fn render_pyramid(
     );
     let view = active.game().view();
     let stock_display = StockDisplay::for_game(active.rules());
+    let amounts = StockAmounts::for_game(active.rules());
     for tile in pyramid_board::tiles(&view) {
         if let Some(card) = tile.card {
             if let PyramidSpot::Card(solgame_core::pyramid::Source::Pyramid(position)) = tile.spot {
@@ -1954,7 +1983,7 @@ fn render_pyramid(
             if tile.interactive {
                 card_back_themed(tile.rect, look.back);
             } else if let Some(display) = stock_display {
-                board_render::empty_stock(tile.rect, display);
+                board_render::empty_stock(tile.rect, display, StockAmounts::default());
             }
         } else {
             empty(tile.rect, None);
@@ -1973,7 +2002,11 @@ fn render_pyramid(
             }
         }
     }
-    render_pyramid_pile_label(pyramid_board::stock_rect(), "Stock", view.stock_count);
+    if let Some(amount) = amounts.current {
+        if amount.count() > 0 {
+            render_pyramid_pile_label(pyramid_board::stock_rect(), "Draws left", amount.count());
+        }
+    }
     render_pyramid_pile_label(pyramid_board::waste_rect(), "Waste", view.waste_count);
     if view.removed_count > 0 {
         let rect = pyramid_board::removed_rect();
@@ -1996,7 +2029,7 @@ fn render_pyramid(
     chrome::status(
         "Pyramid",
         active.progress(),
-        ("Stock", view.stock_count),
+        None, // The draw count is already shown at the stock.
         look.show_timer,
     );
 }

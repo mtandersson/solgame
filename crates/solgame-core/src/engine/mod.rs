@@ -20,6 +20,7 @@ pub mod save;
 mod scoring;
 mod spec;
 pub mod spider;
+pub mod streets_and_alleys;
 pub mod tripeaks;
 
 pub use model::*;

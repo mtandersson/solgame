@@ -7,6 +7,7 @@
 pub mod accordion;
 pub mod assist;
 pub mod australian_patience;
+pub mod batsford;
 pub mod canfield;
 pub mod clock;
 pub mod corner_suite;

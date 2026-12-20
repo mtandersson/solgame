@@ -8,6 +8,7 @@ pub enum Zone {
     Stock,
     Waste,
     Discard,
+    Reserve,
     Cell(usize),
     Foundation(Suit),
     FoundationPile(usize),
@@ -243,7 +244,30 @@ impl BoardLayout {
         ..Self::FORTY_THIEVES
     };
 
-    /// Nine tableau columns with six centred stock, waste and foundation slots.
+    /// Ten tableau columns and a compact top strip with a dedicated King reserve.
+    pub const BATSFORD: Self = Self {
+        top_zones: &[
+            Zone::Stock,
+            Zone::Waste,
+            Zone::Reserve,
+            Zone::FoundationPile(0),
+            Zone::FoundationPile(1),
+            Zone::FoundationPile(2),
+            Zone::FoundationPile(3),
+            Zone::FoundationPile(4),
+            Zone::FoundationPile(5),
+            Zone::FoundationPile(6),
+            Zone::FoundationPile(7),
+        ],
+        top_strip: Some(TopStrip {
+            width: 80.,
+            height: 100.,
+            pitch: 87.,
+        }),
+        ..Self::FORTY_THIEVES
+    };
+
+    /// Nine tableau columns with six left-aligned top positions.
     pub const CORNER_SUITE: Self = Self {
         top_zones: &[
             Zone::Stock,

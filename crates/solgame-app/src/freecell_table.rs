@@ -26,7 +26,7 @@ fn pile(zone: Zone) -> Option<Pile> {
         Zone::Cell(i) => Some(Pile::Cell(i)),
         Zone::Column(i) => Some(Pile::Column(i)),
         Zone::Foundation(suit) => Some(Pile::Foundation(suit)),
-        Zone::Stock | Zone::Waste | Zone::Discard | Zone::FoundationPile(_) => None,
+        Zone::Stock | Zone::Waste | Zone::Discard | Zone::Reserve | Zone::FoundationPile(_) => None,
     }
 }
 

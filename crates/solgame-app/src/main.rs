@@ -1602,6 +1602,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                         ZoneRole::Stock => "Stock",
                         ZoneRole::Waste => "Waste",
                         ZoneRole::Discard => "Discard",
+                        ZoneRole::Reserve => "Reserve",
                         _ => "",
                     })
                 })

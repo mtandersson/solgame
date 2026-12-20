@@ -31,6 +31,8 @@ pub enum Action {
     Pair(ZoneId, ZoneId),
     /// Deal one stock card per enabled target, in the deal-row rule's order.
     DealRow,
+    /// Compact the board and fill its trailing slots from stock.
+    Fill,
 }
 
 /// What happened, for animation, sound and statistics. Never decides rules.
@@ -83,6 +85,7 @@ pub enum IllegalMove {
     NoRedeals,
     BlockedByEmptyZone,
     GameOver,
+    NothingToFill,
     NotPlayable,
 }
 
@@ -101,6 +104,7 @@ impl fmt::Display for IllegalMove {
             Self::NoStock => "this game has no stock",
             Self::NoRedeals => "no redeals remain",
             Self::GameOver => "the game is over",
+            Self::NothingToFill => "the board cannot be filled or compacted",
             Self::NotPlayable => "that card is covered or not on top",
             Self::BlockedByEmptyZone => "fill every empty zone first",
         })

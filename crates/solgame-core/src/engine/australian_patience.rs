@@ -108,6 +108,7 @@ pub fn australian_patience() -> Arc<GameSpec> {
         deal_row: None,
         collect: None,
         pair: None,
+        compaction: None,
         refill: None,
         reach: None,
         clock: None,

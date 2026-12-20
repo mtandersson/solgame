@@ -65,6 +65,7 @@ pub fn simple_simon() -> Arc<GameSpec> {
             link: same_suit_down,
         }),
         pair: None,
+        compaction: None,
         refill: None,
         reach: None,
         clock: None,

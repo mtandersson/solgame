@@ -307,10 +307,27 @@ pub struct CollectRule {
 /// Removal from open pile tops, either by matching a pair or playing a single.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PairRule {
-    pub sum: Option<u8>,
+    pub matching: PairMatch,
+    pub reach: PairReach,
     pub single: SingleRemoval,
     pub from: Vec<ZoneRole>,
     pub to: ZoneRole,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PairMatch {
+    Never,
+    Sum(u8),
+    EqualRank,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PairReach {
+    Any,
+    /// The two grid points share an edge or (when enabled) a corner.
+    Neighbors {
+        diagonal: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -328,6 +345,13 @@ impl PairRule {
     pub fn requires_discard_target(&self) -> bool {
         matches!(self.single, SingleRemoval::Dominated { .. })
     }
+}
+
+/// Consolidate single-card slots in spec order, then deal into the trailing
+/// holes from stock. This needs an explicit Fill, even with no stock left.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CompactionRule {
+    pub to: ZoneRole,
 }
 
 /// After every move, an empty zone of role `to` takes the top card of the first
@@ -388,6 +412,7 @@ pub struct GameSpec {
     pub deal_row: Option<DealRowRule>,
     pub collect: Option<CollectRule>,
     pub pair: Option<PairRule>,
+    pub compaction: Option<CompactionRule>,
     /// Fill emptied zones automatically from a reserve.
     pub refill: Option<RefillRule>,
     /// Restrict which same-role zones a move may reach.
@@ -422,7 +447,7 @@ impl GameSpec {
 
     /// Whether this profile permits a manual stock action, even with no stock left.
     pub fn has_manual_stock(&self) -> bool {
-        self.stock.is_some() || self.deal_row.is_some()
+        self.stock.is_some() || self.deal_row.is_some() || self.compaction.is_some()
     }
 
     /// Zones of a role, in spec order.
@@ -482,6 +507,18 @@ impl GameSpec {
                 {
                     return err("a diverted row needs fewer zones in a separate target role");
                 }
+            }
+        }
+        if let Some(compaction) = self.compaction {
+            let slots = self.zones_of(compaction.to);
+            if self.first_of(ZoneRole::Stock).is_none()
+                || compaction.to == ZoneRole::Stock
+                || slots.is_empty()
+                || slots
+                    .iter()
+                    .any(|zone| self.zones[zone.index()].capacity != Some(1))
+            {
+                return err("compaction needs a stock and separate single-card slots");
             }
         }
         if let Some(pair) = &self.pair {

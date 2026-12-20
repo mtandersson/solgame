@@ -44,6 +44,7 @@ use super::{
         KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
     },
     links::{links, LINKS},
+    monte_carlo::{monte_carlo, MONTE_CARLO},
     pyramid::{pyramid, PYRAMID},
     robert::{robert, ROBERT},
     scorpion::{scorpion, SCORPION},
@@ -142,7 +143,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 87] = [
+const DEFINITIONS: [Definition; 88] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2287,6 +2288,30 @@ const DEFINITIONS: [Definition; 87] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: MONTE_CARLO,
+        factory: monte_carlo,
+        metadata: Metadata {
+            name: "Monte Carlo",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Pair neighboring cards of equal rank, and choose when to close the gaps.",
+                layout: "The grid starts with twenty-five open cards across five rows, with twenty-seven more in stock.",
+                stock: "Use Fill (the stock slot or D) to slide cards into the first gaps in reading order, then deal new cards at the end. You can consolidate even after the stock runs out.",
+                tip: "Filling early can create a different set of neighbors. Look at the gaps before clearing them.",
+                objective: "Discard all 52 cards in matching pairs.",
+                moves: &[
+                    "Select or drag together two equal ranks touching side-to-side, above and below, or across a corner.",
+                    "The last card in a row does not touch the first card of the next row.",
+                    "You may Fill while a pair still exists, but not if filling would leave the board unchanged.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["equal ranks", "grid", "pairs", "fill"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2457,6 +2482,7 @@ mod tests {
                 "five-piles",
                 "bakers-dozen",
                 "forecell",
+                "monte-carlo",
             ]
         );
         for entry in entries() {
@@ -2573,6 +2599,7 @@ mod tests {
             five_piles(),
             bakers_dozen(),
             forecell(),
+            monte_carlo(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

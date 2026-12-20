@@ -117,7 +117,7 @@ pub fn hints(game: &RuleGame) -> Vec<Action> {
         let score = match action {
             Action::Pair(..) => 95,
             Action::Remove(_) => 90,
-            Action::DealRow => 15,
+            Action::DealRow | Action::Fill => 15,
             Action::Draw => 5,
             Action::Move { from, count, to } => {
                 let pile = game.zone(from);

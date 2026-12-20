@@ -48,6 +48,7 @@ pub fn accordion() -> Arc<GameSpec> {
         collect: None,
         pair: None,
         flip_exposed: false,
+        compaction: None,
         refill: None,
         reach: Some(Reach {
             role: ZoneRole::Tableau,

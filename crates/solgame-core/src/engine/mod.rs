@@ -25,6 +25,7 @@ pub mod golf;
 pub mod klondike;
 pub mod links;
 mod model;
+pub mod monte_carlo;
 pub mod pyramid;
 pub mod registry;
 pub mod robert;

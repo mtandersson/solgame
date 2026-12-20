@@ -6,8 +6,8 @@ use super::model::{
     Action, CardInstanceId, CardState, Event, Events, Game, IllegalMove, Outcome, View, ZoneView,
 };
 use super::spec::{
-    ClockRule, DealId, DealRowWidth, DealStep, EmptyAccepts, GameSpec, MaxRun, MoveRule, Redeals,
-    SingleRemoval, SpecError, WinRule, ZoneId, ZoneRole,
+    ClockRule, DealId, DealRowWidth, DealStep, EmptyAccepts, GameSpec, MaxRun, MoveRule, PairMatch,
+    PairReach, Redeals, SingleRemoval, SpecError, WinRule, ZoneId, ZoneRole,
 };
 use crate::{Card, DealRng, Rank, Suit};
 
@@ -144,7 +144,25 @@ impl RuleGame {
                 if zones[0] == zones[1] {
                     return Err(IllegalMove::SameZone);
                 }
-                Some(a.rank.value() + b.rank.value()) == rule.sum
+                let matches = match rule.matching {
+                    PairMatch::Never => false,
+                    PairMatch::Sum(sum) => a.rank.value() + b.rank.value() == sum,
+                    PairMatch::EqualRank => a.rank == b.rank,
+                };
+                let reaches = match rule.reach {
+                    PairReach::Any => true,
+                    PairReach::Neighbors { diagonal } => {
+                        let (ax, ay) = self.spec.zones[zones[0].index()].grid;
+                        let (bx, by) = self.spec.zones[zones[1].index()].grid;
+                        let (dx, dy) = (ax.abs_diff(bx), ay.abs_diff(by));
+                        if diagonal {
+                            dx <= 1 && dy <= 1 && (dx != 0 || dy != 0)
+                        } else {
+                            (dx == 1 && dy == 0) || (dx == 0 && dy == 1)
+                        }
+                    }
+                };
+                matches && reaches
             }
             _ => false,
         };
@@ -217,6 +235,60 @@ impl RuleGame {
         }
         targets.truncate(count);
         Ok((stock, targets))
+    }
+
+    fn compaction_plan(&self) -> Result<(ZoneId, Vec<ZoneId>), IllegalMove> {
+        let rule = self.spec.compaction.ok_or(IllegalMove::NoRule)?;
+        let stock = self
+            .spec
+            .first_of(ZoneRole::Stock)
+            .ok_or(IllegalMove::NoStock)?;
+        let slots = self.spec.zones_of(rule.to);
+        let mut hole = false;
+        for &zone in &slots {
+            if self.zone(zone).is_empty() {
+                hole = true;
+            } else if hole {
+                return Ok((stock, slots));
+            }
+        }
+        if hole && !self.zone(stock).is_empty() {
+            Ok((stock, slots))
+        } else {
+            Err(IllegalMove::NothingToFill)
+        }
+    }
+
+    fn fill(&mut self, events: &mut Events) {
+        let (stock, slots) = self.compaction_plan().expect("checked");
+        let piles = &mut self.state.zones;
+        let mut next = 0;
+        for &from in &slots {
+            if piles[from.index()].is_empty() {
+                continue;
+            }
+            let to = slots[next];
+            if from != to {
+                let card = piles[from.index()]
+                    .pop()
+                    .expect("occupied single-card slot");
+                piles[to.index()].push(card);
+                events.push(Event::CardsMoved { from, to, count: 1 });
+            }
+            next += 1;
+        }
+        for &to in &slots[next..] {
+            let Some(mut card) = piles[stock.index()].pop() else {
+                break;
+            };
+            card.face_up = true;
+            piles[to.index()].push(card);
+            events.push(Event::CardsMoved {
+                from: stock,
+                to,
+                count: 1,
+            });
+        }
     }
 
     /// Collect finished runs and expose the cards beneath them, to a fixpoint.
@@ -616,7 +688,7 @@ impl Game for RuleGame {
                     .spec
                     .pair
                     .as_ref()
-                    .is_some_and(|rule| rule.sum.is_none())
+                    .is_some_and(|rule| rule.matching == PairMatch::Never)
                 {
                     continue;
                 }
@@ -626,6 +698,9 @@ impl Game for RuleGame {
                     }
                 }
             }
+        }
+        if self.compaction_plan().is_ok() {
+            out.push(Action::Fill);
         }
         if self.deal_row_plan().is_ok() {
             out.push(Action::DealRow);
@@ -669,6 +744,7 @@ impl Game for RuleGame {
             Action::Remove(z) => self.check_remove(&[z]),
             Action::Pair(a, b) => self.check_remove(&[a, b]),
             Action::Draw => self.check_draw(),
+            Action::Fill => self.compaction_plan().map(|_| ()),
             Action::DealRow => self.deal_row_plan().map(|_| ()),
             Action::Move { from, count, to } => self.check_move(from, count, to),
         }
@@ -679,6 +755,7 @@ impl Game for RuleGame {
         let before = self.state.clone();
         let mut events = Events::new();
         match action {
+            Action::Fill => self.fill(&mut events),
             Action::Draw => {
                 let policy = self.spec.stock.expect("checked");
                 let stock = self.spec.first_of(ZoneRole::Stock).expect("checked");

@@ -1,10 +1,13 @@
 //! Catalog-wide desktop Auto audit. "Proof route" is not a guarantee of
 //! progress on a particular deal; see docs/auto-coverage.md.
 use solgame_app::{
-    generic_table::GenericTable,
+    generic_table::{GenericTable, Spot},
     spec_game::{SpecGame, NATIVE_IDS},
 };
-use solgame_core::engine::{assist, registry, Game as _, GameSpec, MaxRun, WinRule, ZoneRole};
+use solgame_core::engine::{
+    assist, clock::CLOCK, registry, trusty_twelve::TRUSTY_TWELVE, Action, Game as _, GameSpec,
+    MaxRun, WinRule, ZoneRole,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum ProofRoute {
@@ -121,4 +124,96 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
     for (route, ids) in &groups {
         println!("{route:?} ({}): {}", ids.len(), ids.join(", "));
     }
+}
+
+fn assert_waits_without_changes(table: &mut GenericTable, start: f64) -> std::io::Result<()> {
+    // Capture only visible cards and face-down placeholders. In Clock, merely
+    // requesting the engine's next legal move could disclose the next rank.
+    let public_board = |table: &GenericTable| {
+        table
+            .game
+            .view()
+            .zones
+            .iter()
+            .map(|zone| {
+                zone.cards
+                    .iter()
+                    .map(|card| if card.face_up { Some(card.card) } else { None })
+                    .collect::<Vec<_>>()
+            })
+            .collect::<Vec<_>>()
+    };
+    let before = public_board(table);
+    let history = table.save()?;
+    let outcome = table.game.outcome();
+    let moves = table.game.move_count();
+    let can_redo = table.game.can_redo();
+    for time in [start, start + 0.3, start + 0.6, start + 4.] {
+        table.advance_autoplay(time, false);
+        assert!(table.autoplay_enabled() && table.autoplay);
+        assert_eq!(table.game.move_count(), moves);
+        assert_eq!(table.game.outcome(), outcome);
+        assert_eq!(table.game.can_redo(), can_redo);
+        assert_eq!(public_board(table), before);
+        let saved = table.save()?;
+        assert_eq!(saved.actions, history.actions);
+        assert_eq!(saved.attempt, history.attempt);
+    }
+    assert_eq!(table.message, "No proven safe automatic move.");
+    Ok(())
+}
+
+#[test]
+fn clock_auto_waits_without_turning_cards_but_manual_play_still_works() -> std::io::Result<()> {
+    let mut table = GenericTable::new(CLOCK, 4)?;
+    let exposed = |table: &GenericTable| {
+        table
+            .game
+            .view()
+            .zones
+            .iter()
+            .flat_map(|zone| zone.cards)
+            .filter(|card| card.face_up)
+            .count()
+    };
+    assert_eq!(exposed(&table), 0);
+    table.toggle_autoplay();
+    assert_waits_without_changes(&mut table, 1.)?;
+
+    table.activate(table.focus); // The user's gesture turns one card.
+    assert_eq!(table.game.move_count(), 1);
+    assert_eq!(exposed(&table), 1);
+    assert_eq!(table.save()?.actions.len(), 1);
+    assert!(table.autoplay_enabled() && !table.autoplay);
+    assert_waits_without_changes(&mut table, 10.)
+}
+
+#[test]
+fn trusty_twelve_auto_waits_without_refill_but_manual_play_still_works() -> std::io::Result<()> {
+    let mut table = GenericTable::new(TRUSTY_TWELVE, 0)?;
+    let stock = table.game.spec().first_of(ZoneRole::Stock).unwrap();
+    let columns = table.game.spec().zones_of(ZoneRole::Tableau);
+    let (from, to) = (columns[2], columns[4]);
+    let manual = Action::Move { from, to, count: 1 };
+    assert!(table.game.can_apply(manual));
+    assert_eq!(table.game.zone(stock).len(), 40);
+
+    table.toggle_autoplay();
+    assert_waits_without_changes(&mut table, 1.)?;
+    table.transfer(
+        Spot {
+            zone: from,
+            index: 0,
+        },
+        Spot { zone: to, index: 0 },
+    );
+    assert_eq!(table.game.move_count(), 1);
+    assert_eq!(table.game.zone(stock).len(), 39);
+    assert!(table.game.zone(from)[0].face_up);
+    assert_eq!(table.game.zone(to).len(), 2);
+    assert_eq!(table.save()?.actions, [manual]);
+    assert!(table.autoplay_enabled() && !table.autoplay);
+    assert_waits_without_changes(&mut table, 10.)?;
+    assert_eq!(table.game.zone(stock).len(), 39);
+    Ok(())
 }

@@ -1,4 +1,4 @@
-//! Non-wrapping Golf as data, matching the native [crate::golf] profile.
+//! Non-wrapping Golf profiles, including the native [crate::golf] deal.
 
 use std::sync::Arc;
 
@@ -7,7 +7,29 @@ use crate::golf::{CARDS_PER_COLUMN, COLUMNS};
 
 pub const GOLF_NON_WRAPPING: &str = "golf-non-wrapping";
 
+pub const GOLF_RUSH: &str = "golf-rush";
+
 pub fn golf() -> Arc<GameSpec> {
+    golf_profile(
+        GOLF_NON_WRAPPING,
+        "Golf",
+        DealStep::BatchEach {
+            role: ZoneRole::Tableau,
+            count: CARDS_PER_COLUMN as u8,
+            face_up: true,
+        },
+    )
+}
+
+pub fn golf_rush() -> Arc<GameSpec> {
+    golf_profile(
+        GOLF_RUSH,
+        "Golf Rush",
+        DealStep::OpenStaircase(ZoneRole::Tableau),
+    )
+}
+
+fn golf_profile(id: &str, title: &str, tableau_deal: DealStep) -> Arc<GameSpec> {
     let mut zones = vec![
         ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
         ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (2, 0)),
@@ -21,19 +43,15 @@ pub fn golf() -> Arc<GameSpec> {
         ));
     }
     let spec = GameSpec {
-        id: GameId::new(GOLF_NON_WRAPPING),
-        title: "Golf".into(),
+        id: GameId::new(id),
+        title: title.into(),
         rules_revision: 1,
         shuffle_revision: 1,
         decks: 1,
         run_suits: None,
         zones,
         deal: vec![
-            DealStep::BatchEach {
-                role: ZoneRole::Tableau,
-                count: CARDS_PER_COLUMN as u8,
-                face_up: true,
-            },
+            tableau_deal,
             DealStep::OneEach {
                 role: ZoneRole::Waste,
                 face_up: true,

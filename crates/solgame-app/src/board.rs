@@ -169,6 +169,11 @@ impl BoardLayout {
         ..Self::KLONDIKE
     };
 
+    pub const GOLF_RUSH: Self = Self {
+        top_zones: &[Zone::Stock, Zone::Waste],
+        ..Self::KLONDIKE
+    };
+
     pub const SCORPION: Self = Self {
         top_zones: &[
             Zone::Stock,

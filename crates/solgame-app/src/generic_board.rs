@@ -512,7 +512,7 @@ mod tests {
     fn golf_lands_on_the_geometry_the_native_golf_table_used() {
         let game = generic("golf-non-wrapping", 11);
         let board = GenericBoard::for_game(&game);
-        let native = crate::golf_table::LAYOUT;
+        let native = BoardLayout::KLONDIKE;
         let spec = game.spec();
         let stock = spec.first_of(ZoneRole::Stock).unwrap();
         let waste = spec.first_of(ZoneRole::Waste).unwrap();

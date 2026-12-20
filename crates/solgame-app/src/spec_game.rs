@@ -7,7 +7,6 @@
 
 use solgame_core::engine::{
     freecell::{BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
-    golf::GOLF_NON_WRAPPING,
     klondike::{EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON},
     pyramid::PYRAMID,
     registry::{self, Entry},
@@ -16,13 +15,12 @@ use solgame_core::engine::{
 use std::sync::LazyLock;
 
 /// Registry games that the app still plays through a per-game native table.
-pub const NATIVE_IDS: [&str; 17] = [
+pub const NATIVE_IDS: [&str; 16] = [
     KLONDIKE_DRAW1,
     KLONDIKE_DRAW3,
     FREECELL,
     SPIDER_1SUIT,
     PYRAMID,
-    GOLF_NON_WRAPPING,
     SPIDER_2SUIT,
     SPIDER_4SUIT,
     THOUGHTFUL,
@@ -37,10 +35,15 @@ pub const NATIVE_IDS: [&str; 17] = [
 ];
 
 /// Storage keys written by earlier builds, and the registry id each one means.
-const LEGACY_KEYS: [(&str, &str); 1] = [(
-    "tripeaks",
-    solgame_core::engine::tripeaks::TRIPEAKS_NON_WRAPPING,
-)];
+const LEGACY_KEYS: [(&str, &str); 3] = [
+    (
+        "tripeaks",
+        solgame_core::engine::tripeaks::TRIPEAKS_NON_WRAPPING,
+    ),
+    // Golf used to be a native game with its own history and favourites keys.
+    ("golf", solgame_core::engine::golf::GOLF_NON_WRAPPING),
+    ("golf-1", solgame_core::engine::golf::GOLF_NON_WRAPPING),
+];
 
 /// A registered game played only through the shared engine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

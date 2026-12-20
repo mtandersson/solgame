@@ -8,6 +8,7 @@
 //! facing), the move count and the outcome, then also checks undo, redo and a
 //! save/resume round trip against the headless game.
 use solgame_app::generic_table::{GenericTable, Spot};
+use solgame_core::engine::registry::Activation;
 use solgame_core::engine::{registry, Action, Game as _, Outcome, RuleGame, ZoneId, ZoneRole};
 
 /// Games the window plays on dedicated native tables rather than `GenericTable`.
@@ -44,6 +45,14 @@ fn gesture(table: &mut GenericTable, action: Action) {
     // Forced games (Clock) play their single move on any press.
     if table.game.spec().clock.is_some() {
         table.activate(table.focus);
+        return;
+    }
+    // Golf plays a column's top card on one press.
+    let one_press = registry::lookup(&table.game.spec().id)
+        .is_some_and(|entry| entry.metadata().desktop.activation == Activation::PlayOnClick);
+    if let (true, Action::Move { from, .. }) = (one_press, action) {
+        let card = spot(table, from, 1);
+        table.activate(card);
         return;
     }
     match action {

@@ -26,7 +26,7 @@ pub enum ScoreScheme {
     Golf,
     /// 500, minus one per move, plus 100 per completed run.
     Spider,
-    /// Five points per card cleared from the table.
+    /// Five points per card cleared from the pyramid (waste cards don't count).
     Pyramid,
 }
 
@@ -130,7 +130,9 @@ pub mod standard {
     pub const TURN_OVER: i32 = 5;
     pub const FOUNDATION_TO_TABLEAU: i32 = -15;
     pub const RECYCLE_DRAW_ONE: i32 = -100;
+    /// Charged from the third recycle on, i.e. after three passes.
     pub const RECYCLE_DRAW_THREE: i32 = -20;
+    pub const FREE_DRAW_THREE_RECYCLES: usize = 2;
     /// Two points lost every ten seconds of play.
     pub const TIME_PENALTY: i32 = -2;
     pub const TIME_PENALTY_EVERY_SECS: u64 = 10;
@@ -158,6 +160,9 @@ pub struct Scorer {
     /// One delta per applied action, oldest first.
     past: Vec<i32>,
     future: Vec<i32>,
+    /// Waste recycles per applied action, parallel to `past`.
+    recycles: Vec<u8>,
+    future_recycles: Vec<u8>,
 }
 
 impl Scorer {
@@ -182,6 +187,8 @@ impl Scorer {
             base,
             past: Vec::new(),
             future: Vec::new(),
+            recycles: Vec::new(),
+            future_recycles: Vec::new(),
         }
     }
 
@@ -200,24 +207,35 @@ impl Scorer {
 
     /// Record the events of one successful action. Clears the redo stack.
     pub fn record(&mut self, events: &[Event]) {
-        let delta = if self.scheme == ScoreScheme::Klondike {
-            events.iter().map(|event| self.points(*event)).sum()
-        } else {
-            0
-        };
+        let mut recycled: usize = self.recycles.iter().map(|&n| usize::from(n)).sum();
+        let mut delta = 0;
+        let mut here = 0u8;
+        for event in events {
+            if self.scheme == ScoreScheme::Klondike {
+                delta += self.points(*event, recycled);
+            }
+            if *event == Event::StockRecycled {
+                recycled += 1;
+                here = here.saturating_add(1);
+            }
+        }
         self.past.push(delta);
+        self.recycles.push(here);
         self.future.clear();
+        self.future_recycles.clear();
     }
 
     pub fn undo(&mut self) {
-        if let Some(delta) = self.past.pop() {
+        if let (Some(delta), Some(n)) = (self.past.pop(), self.recycles.pop()) {
             self.future.push(delta);
+            self.future_recycles.push(n);
         }
     }
 
     pub fn redo(&mut self) {
-        if let Some(delta) = self.future.pop() {
+        if let (Some(delta), Some(n)) = (self.future.pop(), self.future_recycles.pop()) {
             self.past.push(delta);
+            self.recycles.push(n);
         }
     }
 
@@ -249,7 +267,14 @@ impl Scorer {
             ScoreScheme::Klondike => self.klondike_score(),
             ScoreScheme::Golf => count(ZoneRole::Tableau),
             ScoreScheme::Spider => 500 - moves + 100 * (count(ZoneRole::Foundation) / 13),
-            ScoreScheme::Pyramid => 5 * count(ZoneRole::Discard),
+            ScoreScheme::Pyramid => {
+                let cells = view
+                    .zones
+                    .iter()
+                    .filter(|zone| zone.role == ZoneRole::Pyramid)
+                    .count() as i32;
+                5 * (cells - count(ZoneRole::Pyramid))
+            }
         })
     }
 
@@ -293,7 +318,8 @@ impl Scorer {
         self.roles.get(zone.index()).copied()
     }
 
-    fn points(&self, event: Event) -> i32 {
+    /// Points for one event; `recycled` is the number of earlier recycles this deal.
+    fn points(&self, event: Event, recycled: usize) -> i32 {
         use ZoneRole::{Foundation, Stock, Tableau, Waste};
         match (self.mode, event) {
             (ScoringMode::Standard, Event::CardsMoved { from, to, count }) => {
@@ -316,7 +342,11 @@ impl Scorer {
             ) if self.role(zone) == Some(Tableau) => standard::TURN_OVER,
             (ScoringMode::Standard, Event::StockRecycled) => {
                 if self.draw >= 3 {
-                    standard::RECYCLE_DRAW_THREE
+                    if recycled < standard::FREE_DRAW_THREE_RECYCLES {
+                        0
+                    } else {
+                        standard::RECYCLE_DRAW_THREE
+                    }
                 } else {
                     standard::RECYCLE_DRAW_ONE
                 }
@@ -434,6 +464,42 @@ mod tests {
         scorer.redo();
         assert_eq!(score(&scorer), 0);
         assert_eq!(scorer.len(), 5);
+    }
+
+    #[test]
+    fn draw_three_recycles_are_free_for_three_passes() {
+        let spec = registry::lookup_str("klondike-draw3").unwrap().spec();
+        let game = RuleGame::new(Arc::new(spec.clone()), 1).unwrap();
+        let mut scorer = Scorer::new(spec, ScoreScheme::Klondike, ScoringMode::Standard, 0);
+        let tableau = spec
+            .zones
+            .iter()
+            .position(|z| z.role == ZoneRole::Tableau)
+            .unwrap();
+        let foundation = spec
+            .zones
+            .iter()
+            .position(|z| z.role == ZoneRole::Foundation)
+            .unwrap();
+        for _ in 0..10 {
+            scorer.record(&[Event::CardsMoved {
+                from: super::super::ZoneId(tableau as u16),
+                to: super::super::ZoneId(foundation as u16),
+                count: 1,
+            }]);
+        }
+        let score = |s: &Scorer| s.score(&game.view()).unwrap();
+        scorer.record(&[Event::StockRecycled]);
+        scorer.record(&[Event::StockRecycled]);
+        assert_eq!(score(&scorer), 100, "first two recycles are free");
+        scorer.record(&[Event::StockRecycled]);
+        assert_eq!(score(&scorer), 80);
+        scorer.undo();
+        scorer.undo();
+        scorer.record(&[Event::StockRecycled]);
+        assert_eq!(score(&scorer), 100, "undo gives the free recycle back");
+        scorer.record(&[Event::StockRecycled]);
+        assert_eq!(score(&scorer), 80);
     }
 
     #[test]

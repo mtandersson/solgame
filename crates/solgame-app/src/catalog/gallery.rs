@@ -60,8 +60,11 @@ impl PickerLayout {
 
     pub(super) fn columns(self) -> usize {
         let gallery = self.control(GALLERY);
-        let (minimum, pitch) = if self.compact { (2, 430.) } else { (3, 172.) };
-        (((gallery.w + 5.) / pitch) as usize).clamp(minimum, VARIANTS.len())
+        if self.compact {
+            2
+        } else {
+            (((gallery.w + 5.) / 194.) as usize).clamp(3, 5)
+        }
     }
 
     pub(super) fn capacity(self) -> usize {
@@ -75,7 +78,7 @@ impl PickerLayout {
         if self.compact {
             100.
         } else {
-            119.
+            119. + (self.extra.y / 8.).min(35.)
         }
     }
 
@@ -114,7 +117,7 @@ pub(super) const GALLERY: Rect = Rect::new(209., 167., 520., 352.);
 pub(super) const BACK: Rect = Rect::new(50., 584., 132., 36.);
 pub(super) const RULES_BUTTON: Rect = Rect::new(748., 477., 200., 35.);
 pub(super) const STAR: Rect = Rect::new(748., 431., 200., 35.);
-pub(super) const START: Rect = Rect::new(747., 578., 201., 44.);
+pub(super) const START: Rect = Rect::new(726., 576., 222., 46.);
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Focus {
     Search,
@@ -413,7 +416,7 @@ fn detail(c: &Catalog) {
     );
     button(RULES_BUTTON, "Read rules (F2)", false, false);
 }
-fn compact_draw(c: &Catalog) {
+fn compact_draw(c: &Catalog, notice: Option<&str>) {
     let l = c.layout;
     let top = l.upper_left();
     let foot = l.lower_left();
@@ -559,22 +562,33 @@ fn compact_draw(c: &Catalog) {
     } else {
         "Tab: focus   Arrows: browse   Enter: play   Esc: close"
     });
-    label(hint, 25. + foot.x, 594. + foot.y, 17., 945., palette().ink);
+    label(
+        notice.unwrap_or(hint),
+        25. + foot.x,
+        594. + foot.y,
+        17.,
+        945.,
+        palette().ink,
+    );
     button(control(BACK), "Back", false, false);
     button(
         control(START),
-        if c.armed { "Confirm" } else { "Start deal" },
+        if c.armed {
+            "Confirm (Enter)"
+        } else {
+            "Open game (Enter)"
+        },
         n > 0,
         false,
     );
 }
-pub(super) fn draw(c: &Catalog) {
+pub(super) fn draw(c: &Catalog, notice: Option<&str>) {
     let l = c.layout;
     let top = l.upper_left();
     let foot = l.lower_left();
     let button = |r, t: &str, active, focused| button(l, l.control(r), t, active, focused);
     if l.compact {
-        compact_draw(c);
+        compact_draw(c, notice);
         return;
     }
     plate(
@@ -649,12 +663,12 @@ pub(super) fn draw(c: &Catalog) {
                 rgb(palette().accent),
             );
         }
-        diagram(v, Rect::new(r.x + 6., r.y + 5., r.w - 12., r.h - 38.));
+        diagram(v, Rect::new(r.x + 6., r.y + 5., r.w - 12., r.h - 34.));
         label(
             &format!("{}{}", if c.saved[id] { "Saved · " } else { "" }, v.title()),
             r.x + 9.,
             r.bottom() - 10.,
-            16.,
+            19.,
             r.w - 18.,
             palette().ink,
         );
@@ -717,7 +731,14 @@ pub(super) fn draw(c: &Catalog) {
     } else {
         "Tab: change area    Arrows: browse    Enter: play    Esc: close"
     };
-    label(msg, 50. + foot.x, 575. + foot.y, 15., 682., palette().ink);
+    label(
+        notice.unwrap_or(msg),
+        50. + foot.x,
+        575. + foot.y,
+        15.,
+        682.,
+        palette().ink,
+    );
     button(
         BACK,
         if c.opening { "Back" } else { "Keep playing" },
@@ -726,7 +747,11 @@ pub(super) fn draw(c: &Catalog) {
     );
     button(
         START,
-        if c.armed { "Confirm" } else { "Open game" },
+        if c.armed {
+            "Confirm (Enter)"
+        } else {
+            "Open game (Enter)"
+        },
         !c.matches.is_empty(),
         false,
     );

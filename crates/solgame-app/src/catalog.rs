@@ -692,12 +692,16 @@ impl Catalog {
             self.focus = Focus::Gallery;
             return CatalogAction::KeepOpen;
         }
-        if is_key_pressed(Enter) || (click && self.layout.control(START).contains(mouse)) {
+        if self.open_requested(is_key_pressed(Enter), click, mouse) {
             if let Some(action) = self.begin() {
                 return action;
             }
         }
         CatalogAction::KeepOpen
+    }
+
+    fn open_requested(&self, enter: bool, click: bool, mouse: Vec2) -> bool {
+        enter || (click && self.layout.control(START).contains(mouse))
     }
 
     /// The Start flow shared by Enter, the Open button and a double-click: the
@@ -714,6 +718,10 @@ impl Catalog {
     }
 
     pub fn draw(&mut self, frame: Frame, cursor: Vec2) {
+        self.draw_with_notice(frame, cursor, None);
+    }
+
+    pub fn draw_with_notice(&mut self, frame: Frame, cursor: Vec2, notice: Option<&str>) {
         self.resize(frame);
         let mouse = frame.pointer(cursor);
         let bounds = frame.bounds();
@@ -726,7 +734,7 @@ impl Catalog {
             bounds.h,
             Color::new(0.03, 0.06, 0.05, 0.76),
         );
-        gallery::draw(self);
+        gallery::draw(self, notice);
         if self.choosing {
             draw_rectangle(
                 bounds.x,
@@ -970,6 +978,69 @@ mod tests {
         }
         assert!(matches!(focus, Focus::Search));
         assert!(matches!(focus.next(true), Focus::Gallery));
+    }
+
+    #[test]
+    fn opening_and_in_game_launch_buttons_are_visible_and_hittable_at_common_scales() {
+        use macroquad::camera::Camera;
+
+        // Test the reported screen size both as a logical size and as high-DPI
+        // backing pixels, plus short, narrow, and unusually wide clients.
+        for size in [
+            vec2(2048., 1566.),
+            vec2(2048., 1566.) / 1.5,
+            vec2(2048., 1566.) / 2.,
+            vec2(640., 480.),
+            vec2(640., 360.),
+            vec2(720., 1100.),
+            vec2(2390., 510.),
+        ] {
+            let frame = Frame::new(size);
+            let project = |world: Vec2| {
+                let clip = frame.camera().matrix().transform_point3(world.extend(0.));
+                vec2((clip.x + 1.) * size.x / 2., (1. - clip.y) * size.y / 2.)
+            };
+            for mut picker in [
+                Catalog::opening(Variant::FreeCell),
+                Catalog::new(Variant::FreeCell),
+            ] {
+                picker.resize(frame);
+                let launch = picker.layout.control(START);
+                let back = picker.layout.control(BACK);
+                for rect in [launch, back] {
+                    let top = project(rect.point());
+                    let bottom = project(vec2(rect.right(), rect.bottom()));
+                    assert!(top.x >= 0. && top.y >= 0., "{size:?}: {rect:?}");
+                    assert!(
+                        bottom.x <= size.x && bottom.y < size.y - 7.,
+                        "{size:?}: {rect:?}"
+                    );
+                    assert!(bottom.y - top.y >= 25., "{size:?}: {rect:?}");
+                }
+                assert!(!launch.overlaps(&back));
+                assert!(!launch.overlaps(&picker.layout.control(RULES_BUTTON)));
+                assert!(!launch.overlaps(&picker.layout.control(STAR)));
+                assert!(!launch.overlaps(&picker.layout.control(GALLERY)));
+                assert!(picker.layout.columns() <= 5);
+                let cursor = project(vec2(launch.center().x, launch.bottom() - 3.));
+                let mouse = frame.pointer(cursor);
+                assert!(picker.open_requested(false, true, mouse));
+                assert!(!picker.open_requested(false, false, mouse));
+                let back_pointer = frame.pointer(project(back.center()));
+                assert!(!picker.open_requested(false, true, back_pointer));
+                assert!(picker.open_requested(true, false, back_pointer));
+                if picker.opening {
+                    assert!(matches!(
+                        picker.begin(),
+                        Some(CatalogAction::Replace(Variant::FreeCell))
+                    ));
+                }
+            }
+        }
+        let large = Frame::new(vec2(2048., 1566.)).layout;
+        assert_eq!(large.columns(), 5);
+        assert!(large.capacity() <= 25);
+        assert!(large.row(0).w >= 220. && large.row(0).h >= 140.);
     }
 
     #[test]

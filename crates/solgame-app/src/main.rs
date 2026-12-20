@@ -4294,9 +4294,10 @@ async fn choose_opening_game(
                                     resume_failed = true;
                                 }
                             }
-                            chooser.draw(frame, cursor);
-                            chrome::message(
-                                "Could not resume the saved deal. Choose New deal to start fresh.",
+                            chooser.draw_with_notice(
+                                frame,
+                                cursor,
+                                Some("Could not resume the saved deal. Choose New deal to start fresh."),
                             );
                             next_frame().await;
                             continue;
@@ -4309,19 +4310,25 @@ async fn choose_opening_game(
                     return Some((None, Some(variant)));
                 }
                 CatalogAction::Close => picker = None,
-                CatalogAction::KeepOpen => chooser.draw(frame, cursor),
+                CatalogAction::KeepOpen => chooser.draw_with_notice(
+                    frame,
+                    cursor,
+                    resume_failed.then_some(
+                        "Could not resume the last deal. Its saved file was left untouched.",
+                    ),
+                ),
             }
         } else {
+            chrome::message(if resume_failed {
+                "Could not resume the last deal. Its saved file was left untouched."
+            } else {
+                "Select a game to begin. Ctrl+Q quits."
+            });
             shortcut_button(choose_button, "Select game (F10)", 21., mouse);
             if shortcut(is_key_pressed(KeyCode::F10), click, mouse, choose_button) {
                 picker = Some(opening_picker());
             }
         }
-        chrome::message(if resume_failed {
-            "Could not resume the last deal. Its saved file was left untouched."
-        } else {
-            "Select a game to begin. Ctrl+Q quits."
-        });
         next_frame().await;
     }
 }

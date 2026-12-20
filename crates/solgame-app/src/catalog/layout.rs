@@ -18,12 +18,20 @@ impl Frame {
         let scale = (client.x / SIZE.x).min(client.y / SIZE.y).min(1.);
         let full = client / scale;
         let origin = (SIZE - full) / 2.;
+        let compact = client.x < 820. || client.y < 540.;
+        // Grow the centered picker, not the board. Extra monitor space is
+        // backdrop rather than more rows of small game tiles.
+        let max_extra = if compact {
+            vec2(220., 250.)
+        } else {
+            vec2(620., 380.)
+        };
         Self {
             scale,
             bounds: Rect::new(origin.x, origin.y, full.x, full.y),
             layout: Layout {
-                compact: client.x < 820. || client.y < 540.,
-                extra: (full - SIZE).max(Vec2::ZERO),
+                compact,
+                extra: (full - SIZE).clamp(Vec2::ZERO, max_extra),
             },
         }
     }

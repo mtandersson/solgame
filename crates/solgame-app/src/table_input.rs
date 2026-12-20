@@ -142,15 +142,41 @@ pub enum BoardCard {
 #[derive(Default)]
 pub struct Clicks {
     previous: Option<(BoardCard, f64, Vec2)>,
+    moved: Option<(f64, Vec2)>,
     press: Option<(f64, Vec2)>,
 }
 
 impl Clicks {
+    // A second press can now hit a different card uncovered by the first.
+    pub fn is_click(&self) -> bool {
+        self.press.is_some()
+    }
+    pub fn committed(&mut self) {
+        let moved = self
+            .press
+            .or_else(|| self.previous.map(|(_, at, pos)| (at, pos)));
+        *self = Self {
+            moved,
+            ..Self::default()
+        };
+    }
+    pub fn repeats_move(&mut self, now: f64, point: Vec2) -> bool {
+        let repeated = self
+            .moved
+            .take()
+            .is_some_and(|(at, pos)| now - at < 0.35 && pos.distance(point) < 8.);
+        if repeated {
+            self.press = None;
+        }
+        repeated
+    }
+
     pub fn update(&mut self, now: f64, point: Vec2, pressed: bool, blocked: bool) {
         if blocked
-            || self
-                .press
-                .is_some_and(|(_, origin)| origin.distance(point) > DRAG_DISTANCE)
+            || !pressed
+                && self
+                    .press
+                    .is_some_and(|(_, origin)| origin.distance(point) > DRAG_DISTANCE)
         {
             *self = Self::default();
         } else if pressed {

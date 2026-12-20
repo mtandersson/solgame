@@ -200,3 +200,17 @@ During practice, press R or click Reveal cards. Verify that playback
 pauses, face-down cards appear in gold and each pile starts with its top card.
 Right and Space should leave the overview unchanged. R or Esc returns to
 the same step with cards hidden. Switching windows also hides the overview.
+
+## Card transfers
+
+Open Look (A). Under Card transfers choose Both (default), Drag only, or
+Click only. In FreeCell, confirm that only the chosen gestures move cards.
+Click only also accepts taps. Stock actions and games with mandatory clicks
+(such as Pyramid) stay available. Check keyboard selection and Undo in each
+mode. Save and reopen to verify that the settings persist.
+
+Enable “Click/tap to the only legal target” with Both or Click only.
+In Klondike Draw One seed 5, tap the ace of hearts in column 3 once.
+It should move home. Double-clicking it on a fresh deal should also make
+just one move. In FreeCell seed 5, tap column 4. With multiple cells
+available the card stays selected until you choose a destination.

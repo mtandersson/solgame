@@ -131,10 +131,14 @@ fn top(game: &RuleGame, layout: BoardLayout, c: usize) -> Vec2 {
 }
 
 fn run(id: &str, seed: u64, play: impl FnOnce(&Window, &mut RuleGame)) {
-    let root = std::env::temp_dir()
-        .canonicalize()
-        .unwrap()
-        .join(format!("solgame-e2e-{id}-{}", std::process::id()));
+    with_input(id, seed, "", play)
+}
+fn with_input(id: &str, seed: u64, options: &str, play: impl FnOnce(&Window, &mut RuleGame)) {
+    let root = std::env::temp_dir().canonicalize().unwrap().join(format!(
+        "solgame-e2e-{id}-{seed}-{:?}-{}",
+        std::thread::current().id(),
+        std::process::id()
+    ));
     std::fs::create_dir(&root).unwrap();
     eprintln!("{id} seed {seed} in {}", root.display());
     let store = Store::new(root.join("solgame/checkpoint.bin"));
@@ -147,6 +151,7 @@ fn run(id: &str, seed: u64, play: impl FnOnce(&Window, &mut RuleGame)) {
         actions: Vec::new(),
     };
     store.save_generic(&initial).unwrap();
+    std::fs::write(root.join("solgame/appearance.conf"), options).unwrap();
     let w = Window::launch(&root);
     play(&w, &mut expected);
     w.input("key F11");
@@ -381,4 +386,52 @@ fn practice_preserves_live_attempt() {
         }
         g.apply(Action::Draw).unwrap();
     })
+}
+
+#[test]
+#[ignore = "requires Xvfb and xdotool"]
+fn input_styles() {
+    with_input("klondike-draw1", 5, "single=on\ninput=click\n", |w, g| {
+        let columns = g.spec().zones_of(ZoneRole::Tableau);
+        // This would be a legal transfer in the default mode.
+        w.drag(
+            top(g, BoardLayout::KLONDIKE, 0),
+            top(g, BoardLayout::KLONDIKE, 4),
+        );
+        for col in [2, 3] {
+            w.point(
+                top(g, BoardLayout::KLONDIKE, col),
+                if col == 2 {
+                    "click --repeat 2 --delay 100 1"
+                } else {
+                    "click 1"
+                },
+            );
+            g.apply(assist::foundation_action(g, columns[col]).unwrap())
+                .unwrap();
+        }
+    });
+    for mode in ["drag", "click"] {
+        with_input(
+            "freecell",
+            5,
+            &format!("single=on\ninput={mode}\n"),
+            |w, g| {
+                let cols = g.spec().zones_of(ZoneRole::Tableau);
+                let from = top(g, BoardLayout::FREECELL, 3);
+                let to = top(g, BoardLayout::FREECELL, 0);
+                w.point(from, "click 1");
+                w.point(to, "click 1");
+                if mode == "drag" {
+                    w.drag(from, to);
+                }
+                g.apply(Action::Move {
+                    from: cols[3],
+                    count: 1,
+                    to: cols[0],
+                })
+                .unwrap();
+            },
+        )
+    }
 }

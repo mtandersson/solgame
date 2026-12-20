@@ -19,6 +19,12 @@ pub fn load_fonts() {
     let regular = load_ttf_font_from_bytes(include_bytes!("../assets/fonts/DejaVuSans.ttf"));
     let bold = load_ttf_font_from_bytes(include_bytes!("../assets/fonts/DejaVuSans-Bold.ttf"));
     if let (Ok(mut regular), Ok(mut bold)) = (regular, bold) {
+        // Grow the regular atlas before the first frame. Resizing it while
+        // drawing Options can invalidate queued glyphs on software GL.
+        let ascii: Vec<_> = (' '..='~').collect();
+        for size in [14, 16, 18, 20, 22, 24, 26, 28, 30] {
+            regular.populate_font_cache(&ascii, size);
+        }
         regular.set_filter(FilterMode::Linear);
         bold.set_filter(FilterMode::Linear);
         FONTS.with(|f| *f.borrow_mut() = Some(std::mem::ManuallyDrop::new((regular, bold))));

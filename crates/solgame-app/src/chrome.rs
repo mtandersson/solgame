@@ -72,6 +72,7 @@ pub enum Tool {
     Piles,
     /// Menu only: the rank-by-suit overview of visible cards.
     Overview,
+    Practice,
     /// Menu only: the daily patience calendar.
     Daily,
     /// Menu only: cycles what Auto does on a new deal.
@@ -129,6 +130,7 @@ impl Tool {
             Self::Spacing => ("Card spacing", KeyCode::R, true),
             Self::Piles => ("Pile overview…", KeyCode::H, true),
             Self::Overview => ("Card overview", KeyCode::O, false),
+            Self::Practice => ("Klondike practice", KeyCode::B, false),
             Self::Daily => ("Daily patience…", KeyCode::E, true),
             Self::AutoStart => ("Auto on new deals", KeyCode::W, true),
             Self::Notes => ("Notes…", KeyCode::X, true),
@@ -188,6 +190,7 @@ pub fn header() {
     note_shown(Tool::CopyDeal);
     note_shown(Tool::Pause);
     note_shown(Tool::Overview);
+    note_shown(Tool::Practice);
     note_shown(Tool::Daily);
     note_shown(Tool::Notes);
     let (can_mark, can_return) = BOOKMARK.get();
@@ -287,7 +290,13 @@ const MENUS: [(&str, &[Tool]); 5] = [
     ),
     (
         "Help",
-        &[Tool::Help, Tool::PileHelp, Tool::Piles, Tool::About],
+        &[
+            Tool::Help,
+            Tool::PileHelp,
+            Tool::Piles,
+            Tool::Practice,
+            Tool::About,
+        ],
     ),
 ];
 
@@ -790,6 +799,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::ReturnToMark
         | Tool::Piles
         | Tool::Overview
+        | Tool::Practice
         | Tool::Daily
         | Tool::Exit => {} // Menu only; no toolbar hit target.
         Tool::Help => {

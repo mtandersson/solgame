@@ -25,6 +25,7 @@ mod motion_speed;
 mod notes;
 mod palette;
 mod pause;
+mod practice;
 mod spacing_setting;
 use crate::palette::palette;
 use solgame_app::freecell_table;
@@ -1593,25 +1594,7 @@ impl Hints {
             return;
         }
         if let Some(&hint) = self.actions.get(self.index) {
-            let rects = hint_rects(game, layout, waste, hint);
-            for &rect in &rects {
-                drop_targets::mark(rect);
-            }
-            let indices = match (hint, layout) {
-                (EngineAction::Move { .. }, Some(layout)) => {
-                    hint_cue::visible_indices(game, layout, waste)
-                }
-                _ => Vec::new(),
-            };
-            hint_cue::draw(
-                matches!(
-                    hint,
-                    EngineAction::Move { .. } | EngineAction::ExtractBuried { .. }
-                ),
-                matches!(hint, EngineAction::Pair(..)),
-                &rects,
-                &indices,
-            );
+            draw_hint(game, layout, waste, hint);
             chrome::message(if hint == EngineAction::Fill {
                 "Hint: Fill the grid (D)."
             } else if matches!(hint, EngineAction::TurnLastReserve(_)) {
@@ -1629,6 +1612,31 @@ impl Hints {
             chrome::message("No legal moves left.");
         }
     }
+}
+
+fn draw_hint(
+    game: &RuleGame,
+    layout: Option<solgame_app::board::BoardLayout>,
+    waste: Option<Rect>,
+    hint: EngineAction,
+) {
+    let rects = hint_rects(game, layout, waste, hint);
+    for &rect in &rects {
+        drop_targets::mark(rect);
+    }
+    let indices = match (hint, layout) {
+        (EngineAction::Move { .. }, Some(layout)) => hint_cue::visible_indices(game, layout, waste),
+        _ => Vec::new(),
+    };
+    hint_cue::draw(
+        matches!(
+            hint,
+            EngineAction::Move { .. } | EngineAction::ExtractBuried { .. }
+        ),
+        matches!(hint, EngineAction::Pair(..)),
+        &rects,
+        &indices,
+    );
 }
 
 /// Rectangles that show a hint: the cards to move and the pile they go to.
@@ -4915,6 +4923,7 @@ async fn main() {
     };
     let mut manual_pause = pause::Pause::default();
     let mut peek: Option<card_peek::Peek> = None;
+    let mut practice: Option<practice::Practice> = None;
     let mut overview = card_overview::Overview::default();
     let mut daily_panel: Option<daily::Daily> = None;
     let mut daily_launch = None;
@@ -4941,7 +4950,8 @@ async fn main() {
         // modal. Typing in a field cannot open Help later after that field closes.
         let question = std::mem::take(&mut window.question);
         let pause = manual_pause.frozen(
-            overview.open()
+            practice.is_some()
+                || overview.open()
                 || daily_panel.is_some()
                 || notes_panel.is_some()
                 || piles_panel.is_some()
@@ -5053,6 +5063,13 @@ async fn main() {
             }
         }
         open_attempt = state;
+        if let Some(example) = &mut practice {
+            if example.frame(look, window.focused) {
+                practice = None;
+            }
+            next_frame().await;
+            continue;
+        }
         look.publish();
         reduced_motion = cli_reduced_motion || look.reduced_motion;
         if panel != Some(Panel::Help) {
@@ -5326,6 +5343,24 @@ async fn main() {
             && !cascade.active()
             && stuck.is_none()
             && face_picker.is_none();
+        if menu.tool == Some(chrome::Tool::Practice)
+            || (may_interrupt && !menu.pauses_auto && practice::shortcut())
+        {
+            draw_board!();
+            if may_interrupt && !card_flight::with(|f| f.active()) {
+                down = None;
+                free_down = None;
+                spider_down = None;
+                generic_down = None;
+                held::take();
+                clicks = table_input::Clicks::default();
+                practice = Some(practice::Practice::new());
+            } else {
+                chrome::message("Can't start practice right now.");
+            }
+            present().await;
+            continue;
+        }
         // Inspect an overlapping face before dispatching the play-area
         // menu. A miss still belongs to the menu, never to quick move.
         if may_interrupt

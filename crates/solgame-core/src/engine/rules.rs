@@ -321,12 +321,9 @@ impl RuleGame {
         let pile = self.zone(from);
         let start = pile.len().checked_sub(count)?;
         let run = pile.get(start..)?;
-        // Single-card buffers can turn the original source's next card only
-        // after sending the selected bottom card away. Its rank is immaterial.
-        let hides_below = start > 0 && !pile[start - 1].face_up;
-        if (!singles && self.spec.flip_exposed && hides_below)
-            || !run.iter().all(|card| card.face_up)
-        {
+        // Only the selected, exposed cards define the packets. The primitive
+        // proof below checks any flip beneath the selected cards.
+        if !run.iter().all(|card| card.face_up) {
             return None;
         }
         if singles {
@@ -1709,6 +1706,65 @@ mod tests {
         assert!(!simon.can_lift_compound(ZoneId(0), 2));
         assert!(simon.apply(shortcut).is_err());
         assert_eq!(simon, before);
+    }
+
+    #[test]
+    fn buffered_spider_reveal_ignores_the_hidden_card_identity() {
+        let mut game = RuleGame::new(
+            super::super::spider::spiderette(super::super::spider::SpideretteSuits::Four),
+            1,
+        )
+        .unwrap();
+        let columns = game.spec.zones_of(ZoneRole::Tableau);
+        for (from, to) in [(1, 3), (1, 5), (6, 1), (6, 2), (0, 6)] {
+            game.apply(Action::Move {
+                from: columns[from],
+                to: columns[to],
+                count: 1,
+            })
+            .unwrap();
+        }
+        let from = columns[5];
+        let to = columns[2];
+        let spare = columns[0];
+        let reveal = game.zone(from).len() - 3;
+        let other_hidden = game.zone(to)[0];
+        let original_hidden = game.zone(from)[reveal];
+        assert!(!other_hidden.face_up && !original_hidden.face_up);
+        assert_ne!(other_hidden.card, original_hidden.card);
+        let mut changed = game.clone();
+        changed.state.zones[from.index()][reveal] = other_hidden;
+        changed.state.zones[to.index()][0] = original_hidden;
+        for mut before in [game, changed] {
+            assert!(before.can_lift_compound(from, 2));
+            assert!(!before.can_apply(Action::CompoundMove {
+                from,
+                to: spare,
+                count: 2,
+            }));
+            let mut proof = before.clone();
+            for (from, to) in [(from, spare), (from, to), (spare, to)] {
+                proof.apply(Action::Move { from, to, count: 1 }).unwrap();
+            }
+            let hidden = before.zone(from)[reveal];
+            let events = before
+                .apply(Action::CompoundMove { from, to, count: 2 })
+                .unwrap();
+            assert_eq!(
+                events.as_slice(),
+                &[
+                    Event::CardsMoved { from, to, count: 2 },
+                    Event::CardFlipped {
+                        zone: from,
+                        index: reveal as u16,
+                        face_up: true,
+                    },
+                ]
+            );
+            assert_eq!(before.view(), proof.view());
+            assert_eq!(before.zone(from)[reveal].card, hidden.card);
+            assert!(before.zone(from)[reveal].face_up);
+        }
     }
 
     #[test]

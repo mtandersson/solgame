@@ -146,3 +146,104 @@ fn corner_suite_shared_layout_hits_all_fifteen_zones() -> std::io::Result<()> {
     board::set_extra_height(0.);
     Ok(())
 }
+
+#[test]
+fn corner_suite_auto_never_draws_or_moves_unproven_aces_and_can_finish() -> std::io::Result<()> {
+    use solgame_core::engine::assist;
+    let mut table = GenericTable::new(CORNER_SUITE, 0)?;
+    let spec = table.game.spec();
+    let mut slots = spec.zones_of(ZoneRole::Tableau);
+    let stock = spec.first_of(ZoneRole::Stock).unwrap();
+    let waste = spec.first_of(ZoneRole::Waste).unwrap();
+    slots.push(waste);
+    slots.extend(spec.zones_of(ZoneRole::Foundation));
+    table.toggle_autoplay();
+    table.advance_autoplay(0., false);
+    assert_eq!(
+        table.game.move_count(),
+        0,
+        "Auto cannot draw the first hidden card"
+    );
+    assert!(table.autoplay_enabled() && !table.autoplay);
+    for _ in 0..14 {
+        table.draw();
+    }
+    assert!(assist::foundation_action(&table.game, waste).is_some());
+    let partial = table.game.clone();
+    table.inherit_autoplay(true, true);
+    table.advance_autoplay(1., false);
+    assert_eq!(table.game, partial, "a legal Ace is not a complete finish");
+    assert!(table.autoplay_enabled() && !table.autoplay);
+
+    // Independent seed-0 line to the last draw. Only foundation moves remain.
+    const PREFIX: &str = concat!(
+        "d d d 9-0 9-1 d 9-2 d d 9-3 d d 9-4 ",
+        "9-5 d 9-3 9-3 d 9-6 9-6 d d 9-7 9-8 2-8 d ",
+        "9-2 d 9-13 3-8 3-2 8-2 d d d 9-6 2-8 2-3 d ",
+        "d d 3-2 8-2 8-3 d 2-3 d 9-1 9-1 d 9-1 7-1 ",
+        "d 9-4 9-7 3-2 3-8 2-8 2-3 8-3 d 9-11 d 9-6 3-8 ",
+        "3-2 8-2 8-3 8-6 9-8 3-6 d 9-1 6-3 6-1 3-1 3-6 9-3 ",
+        "1-6 2-6 2-1 6-1 6-2 9-5 7-0 9-7 2-6 1-6 1-2 6-2 4-7 ",
+        "6-1 5-8 0-5 0-2 8-2 1-6 7-4 d 9-0 5-8 2-5 2-0 6-1 ",
+        "2-1 2-6 1-6 0-6 4-7 d 0-1 9-0 5-6 8-5 6-8 7-4 d ",
+        "d 9-2 d 9-12 3-12 1-2 6-2 6-1 9-3 5-3 8-5 4-7 d ",
+        "d 9-12 2-12 d d 9-12 6-12 6-12 5-8 3-5 7-4 d d ",
+        "9-7 5-3 8-5 3-8 d d 9-0 3-2 9-3 d 9-3 d 9-4 ",
+        "d 9-10 3-6 3-0 9-3 9-10 5-10 5-10 9-10 d d d 9-5 ",
+        "1-5 d d 9-11 d 9-13 8-13 2-13 5-13 5-13 9-5 9-4 9-11 ",
+        "8-11 2-11 1-11 2-10 6-10 1-11 1-12 6-11 0-10 0-12 6-11 6-12 2-13 ",
+        "0-11 d 9-10 4-10 4-10 d 9-12 4-12 3-12 d ",
+    );
+    let mut table = GenericTable::new(CORNER_SUITE, 0)?;
+    for token in PREFIX.split_whitespace() {
+        let action = if token == "d" {
+            Action::Draw
+        } else {
+            let (a, b) = token.split_once('-').unwrap();
+            one(
+                slots[a.parse::<usize>().unwrap()],
+                slots[b.parse::<usize>().unwrap()],
+            )
+        };
+        table.execute(action).unwrap();
+    }
+    assert!(table.game.zone(stock).is_empty());
+    assert_eq!(assist::finish_plan(&table.game).unwrap().len(), 11);
+    let count = table.game.move_count();
+    table.inherit_autoplay(true, true);
+    table.advance_autoplay(100., true); // overlay/menu dismissal, keyboard or held pointer
+    table.advance_autoplay(100.21, false);
+    assert_eq!(table.game.move_count(), count);
+    table.advance_autoplay(100.23, false);
+    assert_eq!(table.game.move_count(), count + 1);
+    table.advance_autoplay(1000., false);
+    table.advance_autoplay(1000., false);
+    assert_eq!(
+        table.game.move_count(),
+        count + 2,
+        "one move across overdue time"
+    );
+    table.undo();
+    table.advance_autoplay(1001., false);
+    assert_eq!(table.game.move_count(), count + 1, "Undo stays paused");
+    assert!(table.autoplay_enabled() && !table.autoplay);
+
+    let history = History::new(std::env::temp_dir().join("solgame-auto-corner-suite"));
+    let saved = SaveGame::decode(&table.save()?.encode().unwrap()).unwrap();
+    let mut resumed = GenericTable::from_save(saved, &history)?;
+    resumed.inherit_autoplay(true, false);
+    resumed.advance_autoplay(1002., false);
+    assert_eq!(
+        resumed.game, table.game,
+        "resume inherits preference but never arms Auto"
+    );
+    resumed.toggle_autoplay();
+    assert!(!resumed.autoplay_enabled());
+    resumed.toggle_autoplay();
+    for time in 1003..1020 {
+        resumed.advance_autoplay(f64::from(time), false);
+    }
+    assert!(resumed.game.is_won());
+    assert!(resumed.autoplay_enabled() && !resumed.autoplay);
+    Ok(())
+}

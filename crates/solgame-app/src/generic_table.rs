@@ -27,6 +27,8 @@ pub struct GenericTable {
     timeline: Vec<Action>,
     observed_win: bool,
     pub autoplay: bool,
+    autoplay_enabled: bool,
+    auto_after: f64,
     finish: VecDeque<Action>,
     pub focus: Spot,
     pub selected: Option<Spot>,
@@ -73,6 +75,8 @@ impl GenericTable {
             timeline: Vec::new(),
             observed_win: false,
             autoplay: false,
+            autoplay_enabled: false,
+            auto_after: 0.,
             finish: VecDeque::new(),
             focus: Spot {
                 zone: piles[0],
@@ -262,6 +266,7 @@ impl GenericTable {
     /// A drag from one pile dropped on another: pick up `from` and play it on
     /// `to`, exactly as two clicks would.
     pub fn transfer(&mut self, from: Spot, to: Spot) {
+        self.stop_autoplay();
         if self.uses_pair_gestures() {
             self.selected = None;
             self.stop_finish();
@@ -428,30 +433,76 @@ impl GenericTable {
         }
     }
 
+    pub fn autoplay_enabled(&self) -> bool {
+        self.autoplay_enabled
+    }
+
+    /// The preference follows the session. A loaded checkpoint is left paused.
+    pub fn inherit_autoplay(&mut self, choice: bool, new_deal: bool) {
+        self.autoplay_enabled = choice;
+        self.autoplay = choice && new_deal;
+        self.auto_after = 0.;
+    }
+
+    fn stop_autoplay(&mut self) {
+        self.autoplay = false;
+    }
+
     pub fn toggle_autoplay(&mut self) {
         self.stop_finish();
-        self.autoplay = !self.autoplay;
+        self.inherit_autoplay(!self.autoplay_enabled, true);
         self.selected = None;
-        self.message = if self.autoplay {
+        self.message = if self.autoplay_enabled {
             "Safe autoplay on."
         } else {
             "Safe autoplay off."
         };
     }
 
+    /// Pause while the desktop owns input, and never catch up missed ticks.
+    pub fn advance_autoplay(&mut self, now: f64, blocked: bool) {
+        if blocked || self.selected.is_some() {
+            self.auto_after = now + 0.22;
+        } else if self.autoplay && now >= self.auto_after {
+            self.auto_after = now + 0.22;
+            self.tick_autoplay();
+        }
+    }
+
     pub fn tick_autoplay(&mut self) {
         if self.is_finishing() || !self.autoplay || self.selected.is_some() {
             return;
         }
-        if let Some(action) = assist::safe_foundation_action(&self.game) {
+
+        // The conventional colour-based heuristic is not valid for an arbitrary
+        // profile. Require a fully visible, complete foundation-only win instead.
+        // Recompute after each move; never use a stale or partial plan.
+        let visible = self.game.view().zones.iter().all(|zone| {
+            (zone.role != ZoneRole::Stock || zone.cards.is_empty())
+                && zone.cards.iter().all(|card| card.face_up)
+        });
+        let action = visible
+            .then(|| assist::finish_plan(&self.game))
+            .flatten()
+            .and_then(|plan| plan.first().copied());
+        if let Some(action) = action {
             if self.apply(action) {
                 self.focus = self.at(self.ordinal(self.focus));
                 self.message = "Safe card moved to foundation.";
+                if self.game.is_won() {
+                    self.stop_autoplay();
+                }
+                return;
             }
+        }
+        self.stop_autoplay();
+        if !self.game.is_won() {
+            self.message = "No proven safe automatic move.";
         }
     }
 
     pub fn quick_move(&mut self) {
+        self.stop_autoplay();
         self.stop_finish();
         let spot = self.selected.unwrap_or(self.focus);
         let exposed = self.role(spot.zone) != ZoneRole::Tableau
@@ -469,12 +520,14 @@ impl GenericTable {
     }
 
     pub fn cancel(&mut self) {
+        self.stop_autoplay();
         self.stop_finish();
         self.selected = None;
         self.message = "Selection cleared.";
     }
 
     pub fn draw(&mut self) {
+        self.stop_autoplay();
         let spec = self.game.spec();
         if !spec.has_manual_stock() {
             return;
@@ -547,6 +600,7 @@ impl GenericTable {
     }
 
     pub fn activate(&mut self, spot: Spot) {
+        self.stop_autoplay();
         if self.role(spot.zone) == ZoneRole::Stock && !self.game.spec().has_manual_stock() {
             return;
         }
@@ -652,7 +706,8 @@ mod tests {
         assert_eq!(t.game.move_count(), 0);
         t.toggle_autoplay();
         t.tick_autoplay();
-        assert_eq!(t.game.move_count(), 1);
+        assert_eq!(t.game.move_count(), 0);
+        assert!(t.autoplay_enabled() && !t.autoplay);
         t.undo();
         t.tick_autoplay();
         assert_eq!(t.game.move_count(), 0);

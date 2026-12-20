@@ -76,6 +76,12 @@ fn gesture(table: &mut GenericTable, action: Action) {
             table.activate(spot(table, to, 0));
         }
         Action::TurnLastReserve(z) => table.activate(spot(table, z, 1)),
+        Action::RemoveGroup(group) => {
+            for &zone in group.as_slice() {
+                table.activate(spot(table, zone, 1));
+            }
+            table.confirm_group();
+        }
         Action::Pair(a, b) => {
             let (x, y) = (spot(table, a, 1), spot(table, b, 1));
             table.transfer(x, y);

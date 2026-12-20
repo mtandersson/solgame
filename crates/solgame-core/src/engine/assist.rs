@@ -241,10 +241,12 @@ pub fn removal_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     let mut sim = game.clone();
     let mut plan = Vec::new();
     for _ in 0..remaining {
-        let action = sim
-            .legal_actions()
-            .into_iter()
-            .find(|a| matches!(a, Action::Pair(..) | Action::Remove(_)))?;
+        let action = sim.legal_actions().into_iter().find(|a| {
+            matches!(
+                a,
+                Action::Pair(..) | Action::Remove(_) | Action::RemoveGroup(_)
+            )
+        })?;
         let discarded = sim.zone(discard).len();
         sim.apply(action).ok()?;
         if sim.zone(discard).len() <= discarded {
@@ -609,7 +611,7 @@ pub fn hints(game: &RuleGame) -> Vec<Action> {
         let score = match action {
             Action::CompoundMove { .. } => continue, // Manual shortcut, not a hint.
             Action::ExtractBuried { .. } => 12,
-            Action::Pair(..) => 95,
+            Action::Pair(..) | Action::RemoveGroup(_) => 95,
             Action::Remove(_) => 90,
             Action::DealRow | Action::Fill | Action::Redeal => 15,
             Action::Draw => 5,

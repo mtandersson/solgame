@@ -13,6 +13,7 @@ pub(crate) fn profile(spec: &GameSpec) -> DesktopProfile {
 pub(crate) fn activation(policy: Activation, spec: &GameSpec) -> Activation {
     match policy {
         Activation::Automatic if spec.clock.is_some() => Activation::Forced,
+        Activation::Automatic if spec.group_rule().is_some() => Activation::SelectThenPlace,
         Activation::Automatic
             if spec
                 .pair
@@ -36,7 +37,9 @@ pub(crate) fn accepts(policy: FocusPolicy, spec: &GameSpec, role: ZoneRole) -> b
         FocusPolicy::Automatic if spec.pair.is_none() => true,
         FocusPolicy::PairParticipants | FocusPolicy::Automatic => {
             spec.pair.as_ref().is_some_and(|rule| {
-                rule.from.contains(&role) || (role == rule.to && rule.requires_discard_target())
+                rule.from.contains(&role)
+                    || (role == rule.to
+                        && (rule.requires_discard_target() || spec.group_rule().is_some()))
             })
         }
     }

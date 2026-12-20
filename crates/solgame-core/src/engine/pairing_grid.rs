@@ -8,10 +8,81 @@ use crate::Rank;
 pub const ACES_SQUARE: &str = "aces-square";
 pub const NEIGHBOUR: &str = "neighbour";
 
+pub const ELEVENS: &str = "elevens";
+pub const TENS: &str = "tens";
+pub const FIFTEENS: &str = "fifteens";
+
+pub fn elevens() -> Arc<GameSpec> {
+    group_grid(
+        ELEVENS,
+        "Elevens",
+        9,
+        3,
+        GroupRule {
+            total: 11,
+            highest_numeric: Rank::Ten,
+            numeric_min: 2,
+            numeric_max: 2,
+            special: SpecialGroup::DistinctThree([Rank::Jack, Rank::Queen, Rank::King]),
+        },
+    )
+}
+
+pub fn tens() -> Arc<GameSpec> {
+    group_grid(
+        TENS,
+        "Tens",
+        13,
+        5,
+        GroupRule {
+            total: 10,
+            highest_numeric: Rank::Nine,
+            numeric_min: 2,
+            numeric_max: 2,
+            special: SpecialGroup::SameRankFour(Rank::Ten),
+        },
+    )
+}
+
+pub fn fifteens() -> Arc<GameSpec> {
+    group_grid(
+        FIFTEENS,
+        "Fifteens",
+        16,
+        4,
+        GroupRule {
+            total: 15,
+            highest_numeric: Rank::Nine,
+            numeric_min: 2,
+            numeric_max: 9,
+            special: SpecialGroup::SameRankFour(Rank::Ten),
+        },
+    )
+}
+
+fn group_grid(id: &str, name: &str, slots: u8, width: u8, rule: GroupRule) -> Arc<GameSpec> {
+    let mut spec = grid(
+        id,
+        name,
+        slots,
+        width,
+        PairMatch::Group(rule),
+        PairReach::Any,
+        SingleRemoval::Never,
+    );
+    spec.refill = Some(RefillRule {
+        from: ZoneRole::Stock,
+        to: ZoneRole::Tableau,
+        fallback: None,
+    });
+    checked(spec)
+}
+
 pub fn aces_square() -> Arc<GameSpec> {
     let mut spec = grid(
         ACES_SQUARE,
         "Aces Square",
+        16,
         4,
         PairMatch::SameSuitNonAce,
         PairReach::RowOrColumn,
@@ -33,6 +104,7 @@ pub fn neighbour() -> Arc<GameSpec> {
     let mut spec = grid(
         NEIGHBOUR,
         "Neighbour",
+        25,
         5,
         PairMatch::Sum(13),
         PairReach::Neighbors { diagonal: true },
@@ -48,16 +120,19 @@ pub fn neighbour() -> Arc<GameSpec> {
 fn grid(
     id: &str,
     name: &str,
+    slots: u8,
     width: u8,
     matching: PairMatch,
     reach: PairReach,
     single: SingleRemoval,
 ) -> GameSpec {
-    let mut zones = (0..width * width)
+    let mut zones = (0..slots)
         .map(|i| {
             let (col, row) = (i % width, i / width);
             // Give the four-wide lattice an extra left column for its supply.
-            let (grid, layout) = if width == 4 {
+            let (grid, layout) = if matching == PairMatch::SameSuitNonAce
+                || matches!(matching, PairMatch::Group(_))
+            {
                 ((col + 2, row), Layout::FanDown)
             } else {
                 ((col, row), Layout::Pile)

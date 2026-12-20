@@ -22,6 +22,8 @@ pub struct Paint<'a> {
     pub focus: Option<(ZoneId, usize)>,
     /// The picked-up card, framed whether or not the keyboard is in use.
     pub selected: Option<(ZoneId, usize)>,
+    /// Visible single-card slots selected for one group removal.
+    pub selected_group: &'a [ZoneId],
     /// Where dealt cards fly from.
     pub deal_from: Rect,
     /// Position of a card in the deal under way; `None` for cards that never fly.
@@ -421,7 +423,12 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
             }
         }
         let frames = [
-            (paint.selected, true),
+            (
+                paint
+                    .selected
+                    .or_else(|| paint.selected_group.contains(&zone).then_some((zone, 0))),
+                true,
+            ),
             (paint.focus.filter(|_| paint.keys), false),
         ];
         for (spot, selected) in frames {

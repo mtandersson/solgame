@@ -20,12 +20,6 @@ pub fn visible() -> Rect {
     VISIBLE.with(Cell::get)
 }
 
-/// Dim the entire client, including responsive space outside nominal panels.
-pub fn scrim(color: Color) {
-    let v = visible();
-    draw_rectangle(v.x, v.y, v.w, v.h, color);
-}
-
 thread_local! {
     static PAN:Cell<Vec2>=const{Cell::new(Vec2::ZERO)};
     static DRAG:Cell<Option<Vec2>>=const{Cell::new(None)};

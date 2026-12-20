@@ -64,7 +64,11 @@ use super::{
         will_o_the_wisp, SpiderProfile, BLACK_WIDOW, GROUNDS_FOR_A_DIVORCE, RELAXED_SPIDER,
         SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT, TARANTULA, WILL_O_THE_WISP,
     },
-    streets_and_alleys::{fortress, streets_and_alleys, FORTRESS, STREETS_AND_ALLEYS},
+    streets_and_alleys::{
+        beleaguered_castle, castles_in_spain, chessboard, citadel, fortress, streets_and_alleys,
+        stronghold, BELEAGUERED_CASTLE, CASTLES_IN_SPAIN, CHESSBOARD, CITADEL, FORTRESS,
+        STREETS_AND_ALLEYS, STRONGHOLD,
+    },
     thirteens::{simple_pairs, thirteens, SIMPLE_PAIRS, THIRTEENS},
     tripeaks::{tripeaks, TRIPEAKS_NON_WRAPPING},
     trusty_twelve::{trusty_twelve, TRUSTY_TWELVE},
@@ -123,6 +127,8 @@ pub enum Strip {
     SevenNumbered,
     EightMultiWaste,
     TenNumbered,
+    CastleHomes(u8),
+    CastleCell,
     TenSuited,
     EightCompact,
     TenReserve,
@@ -3221,6 +3227,146 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: BELEAGUERED_CASTLE,
+        factory: beleaguered_castle,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::CastleHomes(8)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Beleaguered Castle",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "The four Aces start at home, leaving a fully open board.",
+                layout: "Four suited foundations start with their Aces. The other 48 cards form eight columns of six, all face up.",
+                stock: "Every card is already on the board. There is no stock or redeal.",
+                tip: "An empty column gives you room to set aside a card that blocks a useful sequence.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Build down by one rank, regardless of suit. Move one exposed top card at a time.",
+                    "Any available single card can fill an empty column.",
+                    "Build each foundation up from Ace to King in its own suit.",
+                    "Foundation cards cannot return to the columns.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "open tableau", "single card"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: CITADEL,
+        factory: citadel,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::CastleHomes(8)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Citadel",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "The opening deal sends cards straight home whenever their suit is ready.",
+                layout: "The four Aces begin in suited foundations. Deal the remaining cards in rows of eight; each next suited rank goes straight home instead of filling its column seat.",
+                stock: "There is no stock after the opening deal.",
+                tip: "Check the foundations first: the opening can leave different ranks showing in each suit.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Build down by one rank, regardless of suit. Move one exposed top card at a time.",
+                    "Any available single card can fill an empty column.",
+                    "Build each foundation up from Ace to King in its own suit.",
+                    "Foundation cards cannot return to the columns.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "open tableau", "single card"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: CHESSBOARD,
+        factory: chessboard,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::CastleHomes(10)),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Chessboard",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Choose the first foundation rank and build round the ends of the ranks.",
+                layout: "Ten fully exposed columns start with six cards in each of the first two and five in each of the others. All four foundations are empty.",
+                stock: "All 52 cards are in the columns. There is no stock or redeal.",
+                tip: "Pick a common foundation start that is within reach in several suits.",
+                objective: "Build four suited 13-card foundations, all starting at the same chosen rank.",
+                moves: &[
+                    "Build up or down by one rank in the same suit. Ace and King are neighbours in either direction.",
+                    "Any available single card can fill an empty column.",
+                    "The first card sent home sets the start for every suit. Build each home up in suit, wrapping from King to Ace.",
+                    "Foundation cards cannot return to the columns.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "open tableau", "single card"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: CASTLES_IN_SPAIN,
+        factory: castles_in_spain,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::ThirteenHomes),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Castles in Spain",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Uncover thirteen short columns while building in alternating colours.",
+                layout: "Each column starts with three hidden cards and one open card. The four suited foundations are empty.",
+                stock: "All 52 cards have been dealt; there is no stock or redeal.",
+                tip: "Use an empty column to expose another covered card, even when the card you can move is not a King.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move one exposed top card, building down by one rank in alternating colours. Turn up a card when uncovered.",
+                    "Any available single card can fill an empty column.",
+                    "Build each foundation up from Ace to King in its own suit.",
+                    "Foundation cards cannot return to the columns.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "hidden tableau", "single card"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: STRONGHOLD,
+        factory: stronghold,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::CastleCell),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Stronghold",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Use a single holding cell to open up a fully visible game.",
+                layout: "The first four columns start with seven cards and the other four with six. All cards are face up; the cell and foundations are empty.",
+                stock: "There is no stock or redeal.",
+                tip: "Keep the cell free until a single held card can unlock a useful move.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Build down by one rank, ignoring suit. The cell holds one card, which can later play to a column or foundation.",
+                    "Any available single card can fill an empty column.",
+                    "Build each foundation up from Ace to King in its own suit.",
+                    "Foundation cards cannot return to the columns.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "open tableau", "one cell"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -3567,6 +3713,11 @@ mod tests {
             relaxed_spider(),
             will_o_the_wisp(),
             grounds_for_a_divorce(),
+            beleaguered_castle(),
+            citadel(),
+            chessboard(),
+            castles_in_spain(),
+            stronghold(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

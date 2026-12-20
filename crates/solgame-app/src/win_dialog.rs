@@ -1,6 +1,6 @@
 //! The "You won!" panel shown after the celebration, for every game.
 //! State is thread-local so any game loop can open it through `save_win`.
-use crate::art::{centered, plate, rgb, strong, words};
+use crate::art::{centered, plate, rgb, strong};
 use macroquad::prelude::*;
 use solgame_app::history::{Win, WinStats};
 use std::cell::RefCell;
@@ -94,6 +94,17 @@ fn navigate(index: usize, backwards: bool) -> usize {
     (index + if backwards { BUTTONS.len() - 1 } else { 1 }) % BUTTONS.len()
 }
 
+fn results(win: &Win) -> Vec<(&'static str, String)> {
+    let mut fields = vec![
+        ("Time", clock(win.elapsed_ms)),
+        ("Moves", win.moves.to_string()),
+    ];
+    if let Some(score) = win.score {
+        fields.push(("Score", score.label()));
+    }
+    fields
+}
+
 fn clock(ms: u64) -> String {
     let s = ms / 1000;
     format!("{}:{:02}", s / 60, s % 60)
@@ -184,16 +195,20 @@ pub fn draw(mouse: Vec2) {
             1.,
             rgb(0xc3cfdd),
         );
-        for (i, (label, value)) in [
-            ("Time", clock(state.win.elapsed_ms)),
-            ("Moves", state.win.moves.to_string()),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let x = PANEL.x + 60. + 170. * i as f32;
-            words(label, x, PANEL.y + 118., 13., muted);
-            strong(&value, x, PANEL.y + 144., 24., ink);
+        let fields = results(&state.win);
+        let width = (PANEL.w - 60.) / fields.len() as f32;
+        for (i, (label, value)) in fields.into_iter().enumerate() {
+            let x = PANEL.x + 30. + width * (i as f32 + 0.5);
+            centered(label, x, PANEL.y + 118., 13., muted);
+            let size =
+                (24. * ((width - 10.) / crate::art::text_width(&value, 24.)).min(1.)).floor();
+            strong(
+                &value,
+                x - crate::art::text_width(&value, size) / 2.,
+                PANEL.y + 144.,
+                size,
+                ink,
+            );
         }
         draw_line(
             PANEL.x + 30.,
@@ -294,6 +309,20 @@ mod tests {
         assert_eq!(bests(&win(5000, 90), &before), (true, false, false));
         assert_eq!(bests(&win(7000, 70), &before), (false, true, false));
         assert_eq!(bests(&win(6000, 80), &before), (false, false, false));
+    }
+
+    #[test]
+    fn results_show_only_the_score_saved_for_this_deal() {
+        use solgame_app::history::RecordedScore;
+        let mut deal = win(61000, 50);
+        assert_eq!(
+            results(&deal),
+            [("Time", "1:01".into()), ("Moves", "50".into())]
+        );
+        deal.score = Some(RecordedScore::Standard(0));
+        assert_eq!(results(&deal)[2], ("Score", "Standard 0".into()));
+        deal.score = Some(RecordedScore::Vegas(208));
+        assert_eq!(results(&deal)[2], ("Score", "Vegas 208".into()));
     }
 
     #[test]

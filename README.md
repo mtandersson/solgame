@@ -82,6 +82,7 @@ autoplay; **F8** finishes a deal only when the visible board can be completed
 without drawing from the stock or revealing hidden cards. **Q** moves the
 selected card to its foundation, and **D** plays the stock.
 
+The win panel shows time, moves and the score recorded for that deal when available.
 Pass `--reduced-motion` to skip win animations, or press Escape during a celebration.
 
 Press **F5** for up to eight recent wins stored locally. Replaying a deal
@@ -133,9 +134,12 @@ focus it and press Enter to deal a row. Spider has no statistics or autoplay yet
 
 Automatic saving is on by default. Change it in **Options** or press
 **Ctrl+S**. Closing the window or choosing Exit saves an unfinished deal
-with at least one move. Startup reopens the last game and restores its
-elapsed time and undo history. Passing `--seed` starts the requested deal
-instead. Unreadable saves are preserved and reported.
+with at least one move. Startup continues only the last unfinished deal and
+restores its elapsed time and undo history. If automatic saving is off or
+there is no eligible last checkpoint, Select Game opens. Escape goes back
+to the start screen; F10 reopens the chooser and Ctrl+Q quits. Passing
+`--seed` starts the requested deal instead. Unreadable saves are preserved
+and reported.
 
 Switching games through **F10** saves the current deal in its own local
 slot under `solgame/saves/`. The catalog marks saved games. Choose
@@ -231,6 +235,205 @@ Spider automatically collects completed runs. **Highlight legal drop targets**
 marks valid destinations while dragging in these three families. Golf and
 Pyramid use direct play and selection. Turning off abandonment confirmation
 skips the replacement prompt, while overwriting a manual save still asks.
+
+### Copper Gate
+
+In the game picker search for **Copper Gate**. Build descending runs of alternating colours across ten columns. Move a whole ordered run or any suffix. Only a King can lead into an empty column. Draw one card at a time without recycling and build eight foundations by suit from Ace to King.
+
+### Silk Road
+
+Build down in suit. Move ordered runs. Any card can lead into a space. Draw 1 at a time from 64 cards. No redeals.
+Build eight suited foundations from Ace up to King.
+
+### Switchback
+
+Build up or down by alternating colour. Move single cards. Any card can lead into a space. Draw 1 at a time from 64 cards. No redeals.
+Build eight suited foundations from Ace up to King.
+
+### Moon Ladder
+
+Build up by matching colour. Move ordered runs. Aces lead into spaces. Draw 2 at a time from 64 cards. One redeal.
+Build eight suited foundations from King down to Ace.
+
+### Painted Steps
+
+Build down by matching colour. Move ordered runs. Any card can lead into a space. Draw 3 at a time from 61 cards. Two redeals.
+Build eight suited foundations from Ace up to King.
+
+### Tidal Ring
+
+Build down (King on Ace allowed) regardless of suit. Move ordered runs. Kings lead into spaces. Draw 1 at a time from 54 cards. No redeals.
+Build eight suited foundations from Ace up to King.
+
+### High Meadow
+
+Build up regardless of suit. Move single cards. Any card can lead into a space. Draw 1 at a time from 59 cards. One redeal.
+Build eight suited foundations from King down to Ace.
+
+### Harbor Lights
+
+Build up or down in suit. Move ordered runs. Any card can lead into a space. Draw 2 at a time from 64 cards. Two redeals.
+Build eight suited foundations from Ace up to King.
+
+### Snow Bridge
+
+Build down by alternating colour. Move ordered runs. Empty columns stay closed. Draw 1 at a time from 69 cards. Two redeals.
+Build eight suited foundations from Ace up to King.
+
+### Mirror Hall
+
+Build up by alternating colour. Move ordered runs. Aces lead into spaces. Draw 3 at a time from 52 cards. One redeal.
+Build eight suited foundations from King down to Ace.
+
+### Pocket Parade
+
+Build down in suit. Move single cards. Any card can lead into a space. Draw 1 at a time from 22 cards. No redeals.
+Holding cells: 2. Build four suited foundations from Ace up to King.
+
+### Kingfisher
+
+Build up in suit. Move ordered runs. Aces lead into spaces. Draw 1 at a time from 28 cards. One redeal.
+Holding cells: 1. Build four suited foundations from King down to Ace.
+
+### Glass Arcade
+
+Build up or down by matching colour. Move single cards. Empty columns stay closed. Draw 2 at a time from 22 cards. One redeal.
+Holding cells: 4. Build four suited foundations from Ace up to King.
+
+### Lantern Walk
+
+Build down (King on Ace allowed) by alternating colour. Move ordered runs. Any card can lead into a space. Draw 3 at a time from 22 cards. One redeal.
+Holding cells: 1. Build four suited foundations from Ace up to King.
+
+### Three Keys
+
+Build down regardless of suit. Move single cards. Kings lead into spaces. Draw 1 at a time from 19 cards. No redeals.
+Holding cells: 3. Build four suited foundations from Ace up to King.
+
+### Silver Spire
+
+Build down (King on Ace allowed) in suit. Move single cards. Any card can lead into a space. Draw 1 at a time from 22 cards. Two redeals.
+Holding cells: 2. Build four suited foundations from Ace up to King.
+
+### Crown Relay
+
+Build up or down regardless of suit. Move ordered runs. Aces lead into spaces. Draw 3 at a time from 17 cards. No redeals.
+Holding cells: 2. Build four suited foundations from King down to Ace.
+
+### Redwood Trail
+
+Build down by matching colour. Move single cards. Empty columns stay closed. Draw 2 at a time from 24 cards. Two redeals.
+Holding cells: 3. Build four suited foundations from Ace up to King.
+
+### North Wind
+
+Build up by alternating colour. Move single cards. Any card can lead into a space. Draw 2 at a time from 21 cards. One redeal.
+Holding cells: 4. Build four suited foundations from King down to Ace.
+
+### Amber Lock
+
+Build down (King on Ace allowed) by matching colour. Move ordered runs. Kings lead into spaces. Draw 1 at a time from 27 cards. One redeal.
+Holding cells: 1. Build four suited foundations from Ace up to King.
+
+### Rainfall
+
+Build down by alternating colour. Move ordered runs. Any card can lead into a space. Deal 32 stock cards in rows of ten, left to right. Gaps allowed.
+Holding cells: 2. Build four suited foundations from Ace up to King.
+
+### Sunrise Ridge
+
+Build up in suit. Move ordered runs. Any card can lead into a space. Deal 22 stock cards in rows of ten, left to right. Fill gaps before dealing.
+Holding cells: 3. Build four suited foundations from King down to Ace.
+
+### Crosscurrent
+
+Build up or down by alternating colour. Move ordered runs. Any card can lead into a space. Deal 28 stock cards in rows of ten, left to right. Gaps allowed.
+Holding cells: 1. Build four suited foundations from Ace up to King.
+
+### Stone Orchard
+
+Build down by matching colour. Move ordered runs. Kings lead into spaces. Deal 22 stock cards in rows of ten, left to right. Gaps allowed.
+Holding cells: 4. Build four suited foundations from Ace up to King.
+
+### Kings Ferry
+
+Build up regardless of suit. Move ordered runs. Aces lead into spaces. Deal 29 stock cards in rows of ten, left to right. Gaps allowed.
+Holding cells: 2. Build four suited foundations from King down to Ace.
+
+### Spiral Court
+
+Build down (King on Ace allowed) in suit. Move ordered runs. Any card can lead into a space. Deal 28 stock cards in rows of ten, left to right. Fill gaps before dealing.
+Holding cells: 3. Build four suited foundations from Ace up to King.
+
+### Slate Quarry
+
+Build down in suit. Move single cards. Empty columns stay closed. Deal 16 stock cards in rows of ten, left to right. Gaps allowed.
+Holding cells: 4. Build four suited foundations from Ace up to King.
+
+### River Junction
+
+Build up or down regardless of suit. Move single cards. Any card can lead into a space. Deal 34 stock cards in rows of ten, left to right. Fill gaps before dealing.
+Holding cells: 1. Build four suited foundations from King down to Ace.
+
+### Dawn Chorus
+
+Build up by matching colour. Move single cards. Any card can lead into a space. Deal 27 stock cards in rows of ten, left to right. Gaps allowed.
+Holding cells: 3. Build four suited foundations from King down to Ace.
+
+### Autumn Loop
+
+Build down (King on Ace allowed) by alternating colour. Move single cards. Any card can lead into a space. Deal 14 stock cards in rows of ten, left to right. Fill gaps before dealing.
+Holding cells: 2. Build four suited foundations from Ace up to King.
+
+### Spring Well
+
+Build down by alternating colour. Move ordered runs. Any card can lead into a space. Waste fills gaps automatically. Draw 1 at a time from 27 cards. No redeals.
+Holding cells: 2. Build four suited foundations from Ace up to King.
+
+### Royal Fountain
+
+Build up by matching colour. Move ordered runs. Aces lead into spaces. Waste fills gaps automatically. Draw 3 at a time from 23 cards. One redeal.
+Holding cells: 3. Build four suited foundations from King down to Ace.
+
+### Archipelago
+
+Build up or down in suit. Move single cards. Any card can lead into a space. Waste fills gaps automatically. Draw 2 at a time from 22 cards. Two redeals.
+Holding cells: 4. Build four suited foundations from Ace up to King.
+
+### Echo Chamber
+
+Build down (King on Ace allowed) by matching colour. Move single cards. Kings lead into spaces. Waste fills gaps automatically. Draw 1 at a time from 22 cards. No redeals.
+Holding cells: 1. Build four suited foundations from Ace up to King.
+
+### Garden Maze
+
+Build up or down regardless of suit. Move ordered runs. Empty columns stay closed. Waste fills gaps automatically. Draw 3 at a time from 30 cards. No redeals.
+Holding cells: 2. Build four suited foundations from King down to Ace.
+
+### Hidden Brook
+
+Build down in suit. Move ordered runs. Any card can lead into a space. Stock fills gaps automatically. Draw 1 at a time from 25 cards. No redeals.
+Holding cells: 2. Build four suited foundations from Ace up to King.
+
+### Sun Vault
+
+Build up by alternating colour. Move ordered runs. Aces lead into spaces. Stock fills gaps automatically. Draw 2 at a time from 27 cards. One redeal.
+Holding cells: 1. Build four suited foundations from King down to Ace.
+
+### Twin Falls
+
+Build up or down by matching colour. Move ordered runs. Any card can lead into a space. Stock fills gaps automatically. Draw 3 at a time from 25 cards. One redeal.
+Holding cells: 2. Build four suited foundations from Ace up to King.
+
+### Turning Mill
+
+Build down (King on Ace allowed) regardless of suit. Move single cards. Empty columns stay closed. Stock fills gaps automatically. Draw 1 at a time from 23 cards. Two redeals.
+Holding cells: 4. Build four suited foundations from Ace up to King.
+
+### Evening Star
+
+Build up in suit. Move single cards. Any card can lead into a space. Stock fills gaps automatically. Draw 2 at a time from 27 cards. No redeals.
+Holding cells: 3. Build four suited foundations from King down to Ace.
 
 ### Play Forty Thieves in the terminal
 

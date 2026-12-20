@@ -302,7 +302,10 @@ mod tests {
             let scale = (screen.x / board.x).min(screen.y / board.y);
             let gutter = vec2((screen.x - board.x * scale) / 2., 0.);
             assert_close(projected(viewport.camera(), screen, Vec2::ZERO), gutter);
-            assert_close(projected(viewport.camera(), screen, board), screen - gutter);
+            assert_close(
+                projected(viewport.camera(), screen, board),
+                gutter + board * scale,
+            );
             for point in [
                 vec2(193., 14.),
                 vec2(52., 118.),

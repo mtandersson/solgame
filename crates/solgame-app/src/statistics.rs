@@ -39,7 +39,7 @@ fn date(time: Option<SystemTime>) -> String {
 impl Statistics {
     pub fn open(&mut self, variant: Variant) {
         *self = Self {
-            selected: Variant::ALL
+            selected: Variant::all()
                 .iter()
                 .position(|v| *v == variant)
                 .unwrap_or_default(),
@@ -82,11 +82,11 @@ impl Statistics {
         }
         if next != self.selected {
             self.cancel();
-            self.selected = next.min(Variant::ALL.len() - 1);
+            self.selected = next.min(Variant::all().len() - 1);
             self.failed = false;
         }
         let request = if click && RESET.contains(mouse) {
-            Some(Some(Variant::ALL[self.selected]))
+            Some(Some(Variant::all()[self.selected]))
         } else if click && ALL.contains(mouse) {
             Some(None)
         } else {
@@ -132,7 +132,7 @@ impl Statistics {
             ],
             gold,
         );
-        for (i, &game) in Variant::ALL
+        for (i, &game) in Variant::all()
             .iter()
             .skip(self.start())
             .take(ROWS)
@@ -181,7 +181,7 @@ impl Statistics {
             format!(
                 "↑ ↓ or scroll · Game {} of {}",
                 self.selected + 1,
-                Variant::ALL.len()
+                Variant::all().len()
             )
         };
         words(&hint, 62., 551., 16., rgb(palette().muted));

@@ -111,11 +111,12 @@ pub(super) fn family_name(f: Family) -> &'static str {
         Family::Klondike => "Klondike",
         Family::Pyramid => "Pyramid",
         Family::Spider => "Spider",
+        Family::Other => "Other",
     }
 }
 pub(super) fn families() -> Vec<Family> {
     let mut list = Vec::new();
-    for v in VARIANTS {
+    for &v in VARIANTS.iter() {
         let f = v.metadata().family;
         if !list.contains(&f) {
             list.push(f)
@@ -613,7 +614,12 @@ pub(super) fn draw(c: &Catalog) {
         "Tab: change area    Arrows: browse    Enter: play    Esc: close"
     };
     label(msg, 50., 575., 15., 682., palette().ink);
-    button(BACK, "Keep playing", false, false);
+    button(
+        BACK,
+        if c.opening { "Back" } else { "Keep playing" },
+        false,
+        false,
+    );
     button(
         START,
         if c.armed { "Confirm" } else { "Open game" },
@@ -626,7 +632,7 @@ mod tests {
     use super::*;
     #[test]
     fn preview_zones_fit_within_each_thumbnail() {
-        for v in VARIANTS {
+        for &v in VARIANTS.iter() {
             let r = Rect::new(10., 10., 112., 62.);
             let zones: Vec<_> = zone_rects(v.spec(), r).collect();
             assert_eq!(zones.len(), v.spec().zones.len());

@@ -17,7 +17,8 @@ pub fn row_at(wins: &[Win], mouse: Vec2) -> Option<usize> {
 
 pub fn replay_profile(deal: Deal) -> Option<Profile> {
     let profile = crate::variant::VARIANTS
-        .into_iter()
+        .iter()
+        .copied()
         .find(|v| v.history_variant() == deal.variant)?
         .checkpoint_profile()?;
     (profile.shuffle_version() == deal.shuffle_version).then_some(profile)
@@ -183,7 +184,7 @@ fn every_catalog_game_resumes_exactly_and_replays_with_a_fresh_attempt() -> std:
     let store = Store::new(dir.join("manual"));
     let mut table = Table::new(0);
     let (mut free, mut spider, mut pyramid, mut golf) = (None, None, None, None);
-    for game in crate::variant::VARIANTS {
+    for &game in crate::variant::VARIANTS.iter() {
         let profile = game.checkpoint_profile().unwrap();
         launch_deal(
             &mut table,

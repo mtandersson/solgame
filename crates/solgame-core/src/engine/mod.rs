@@ -17,10 +17,12 @@ pub mod pyramid;
 pub mod registry;
 mod rules;
 pub mod save;
+mod scoring;
 mod spec;
 pub mod spider;
 pub mod tripeaks;
 
 pub use model::*;
 pub use rules::RuleGame;
+pub use scoring::*;
 pub use spec::*;

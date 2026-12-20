@@ -1,6 +1,6 @@
 use crate::{
     appearance::{atomic_save, user_config},
-    variant::{Variant, VARIANTS},
+    variant::Variant,
 };
 use std::io::{self, Read};
 use std::path::Path;
@@ -48,10 +48,7 @@ fn read(path: &Path) -> io::Result<Vec<Variant>> {
     }
     let mut recent = Vec::new();
     for line in lines {
-        let variant = VARIANTS
-            .into_iter()
-            .find(|variant| variant.favorite_key() == line)
-            .ok_or_else(invalid)?;
+        let variant = Variant::from_favorite_key(line).ok_or_else(invalid)?;
         if recent.contains(&variant) {
             return Err(invalid());
         }

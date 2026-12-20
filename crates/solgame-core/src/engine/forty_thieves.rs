@@ -1,4 +1,4 @@
-//! The one-pass, single-card version of Forty Thieves.
+//! Stock and waste games on ten columns, with foundations and optional cells.
 
 use std::sync::Arc;
 
@@ -7,7 +7,135 @@ use crate::Rank;
 
 pub const FORTY_THIEVES: &str = "forty-thieves";
 
+pub const COPPER_GATE: &str = "copper-gate";
+
+pub fn copper_gate() -> Arc<GameSpec> {
+    build_table(
+        COPPER_GATE,
+        "Copper Gate",
+        TableRules {
+            cells: 0,
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::King),
+            heights: [4; 10],
+            visible: 4,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
+            reverse: false,
+        },
+    )
+}
+
+enum Supply {
+    Waste { draw: u8, redeals: u8 },
+    Rows { fill_gaps_first: bool },
+}
+
+struct TableRules {
+    cells: u8,
+    build: Link,
+    runs: MaxRun,
+    empty: EmptyAccepts,
+    heights: [u8; 10],
+    visible: u8,
+    supply: Supply,
+    reverse: bool,
+}
+
+fn build_table(id: &str, title: &str, table: TableRules) -> Arc<GameSpec> {
+    let mut spec = base();
+    spec.id = GameId::new(id);
+    spec.title = title.into();
+    spec.flip_exposed = table.heights.iter().any(|&h| h > table.visible);
+    spec.deal[0] = DealStep::Heights {
+        role: ZoneRole::Tableau,
+        heights: table.heights.to_vec(),
+        face_up_tail: table.visible,
+    };
+    for rule in &mut spec.rules {
+        if rule.to == ZoneRole::Tableau {
+            rule.onto = table.build;
+            rule.empty = table.empty;
+            if rule.from == ZoneRole::Tableau {
+                rule.run = table.build;
+                rule.max_run = table.runs;
+            }
+        } else if table.reverse {
+            rule.onto.rank = RankStep::Descending;
+            rule.empty = EmptyAccepts::Rank(Rank::King);
+        }
+    }
+    if table.cells > 0 {
+        spec.decks = 1;
+        // A single deck needs four foundations. Use the other slots for cells.
+        spec.zones
+            .retain(|z| z.role != ZoneRole::Foundation || z.grid.0 < 6);
+        for i in 0..table.cells {
+            spec.zones.push(
+                ZoneSpec::new(
+                    format!("cell{}", i + 1),
+                    ZoneRole::Cell,
+                    Layout::Pile,
+                    (6 + i, 0),
+                )
+                .capacity(1),
+            );
+        }
+        let exits: Vec<_> = spec
+            .rules
+            .iter()
+            .filter(|rule| rule.from == ZoneRole::Waste)
+            .map(|rule| MoveRule {
+                from: ZoneRole::Cell,
+                ..*rule
+            })
+            .collect();
+        spec.rules.extend(exits);
+        for from in [ZoneRole::Tableau, ZoneRole::Waste] {
+            spec.rules.push(MoveRule {
+                from,
+                to: ZoneRole::Cell,
+                max_run: MaxRun::One,
+                run: table.build,
+                onto: table.build,
+                empty: EmptyAccepts::Any,
+            });
+        }
+    }
+    match table.supply {
+        Supply::Waste { draw, redeals } => {
+            spec.stock = Some(StockPolicy {
+                draw,
+                redeals: Redeals::Limited(redeals),
+            })
+        }
+        Supply::Rows { fill_gaps_first } => {
+            spec.stock = None;
+            spec.zones.retain(|z| z.role != ZoneRole::Waste);
+            spec.rules.retain(|rule| rule.from != ZoneRole::Waste);
+            spec.deal_row = Some(DealRowRule {
+                to: ZoneRole::Tableau,
+                require_no_empty: fill_gaps_first,
+                width: DealRowWidth::AllowFinalPartial,
+            });
+        }
+    }
+    spec.validate().expect("valid ten-column rules");
+    Arc::new(spec)
+}
+
 pub fn forty_thieves() -> Arc<GameSpec> {
+    Arc::new(base())
+}
+
+fn base() -> GameSpec {
     let mut zones = vec![
         ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
         ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (1, 0)),
@@ -92,5 +220,990 @@ pub fn forty_thieves() -> Arc<GameSpec> {
     };
     spec.validate()
         .expect("built-in Forty Thieves spec is valid");
-    Arc::new(spec)
+    spec
+}
+
+pub const SILK_ROAD: &str = "silk-road";
+pub fn silk_road() -> Arc<GameSpec> {
+    build_table(
+        SILK_ROAD,
+        "Silk Road",
+        TableRules {
+            cells: 0,
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+            visible: 4,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const SWITCHBACK: &str = "switchback";
+pub fn switchback() -> Arc<GameSpec> {
+    build_table(
+        SWITCHBACK,
+        "Switchback",
+        TableRules {
+            cells: 0,
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [2, 3, 4, 5, 6, 6, 5, 4, 3, 2],
+            visible: 6,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const MOON_LADDER: &str = "moon-ladder";
+pub fn moon_ladder() -> Arc<GameSpec> {
+    build_table(
+        MOON_LADDER,
+        "Moon Ladder",
+        TableRules {
+            cells: 0,
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [5, 4, 3, 2, 2, 3, 4, 5, 6, 6],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 1,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub const PAINTED_STEPS: &str = "painted-steps";
+pub fn painted_steps() -> Arc<GameSpec> {
+    build_table(
+        PAINTED_STEPS,
+        "Painted Steps",
+        TableRules {
+            cells: 0,
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [1, 2, 3, 4, 5, 6, 7, 6, 5, 4],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 3,
+                redeals: 2,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const TIDAL_RING: &str = "tidal-ring";
+pub fn tidal_ring() -> Arc<GameSpec> {
+    build_table(
+        TIDAL_RING,
+        "Tidal Ring",
+        TableRules {
+            cells: 0,
+            build: Link {
+                rank: RankStep::DescendingWrap,
+                colour: ColourRule::Any,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::King),
+            heights: [5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+            visible: 5,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const HIGH_MEADOW: &str = "high-meadow";
+pub fn high_meadow() -> Arc<GameSpec> {
+    build_table(
+        HIGH_MEADOW,
+        "High Meadow",
+        TableRules {
+            cells: 0,
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [7, 6, 5, 4, 3, 2, 3, 4, 5, 6],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 1,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub const HARBOR_LIGHTS: &str = "harbor-lights";
+pub fn harbor_lights() -> Arc<GameSpec> {
+    build_table(
+        HARBOR_LIGHTS,
+        "Harbor Lights",
+        TableRules {
+            cells: 0,
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [3, 5, 3, 5, 3, 5, 3, 5, 3, 5],
+            visible: 3,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 2,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const SNOW_BRIDGE: &str = "snow-bridge";
+pub fn snow_bridge() -> Arc<GameSpec> {
+    build_table(
+        SNOW_BRIDGE,
+        "Snow Bridge",
+        TableRules {
+            cells: 0,
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::None,
+            heights: [6, 5, 4, 3, 2, 1, 2, 3, 4, 5],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 2,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const MIRROR_HALL: &str = "mirror-hall";
+pub fn mirror_hall() -> Arc<GameSpec> {
+    build_table(
+        MIRROR_HALL,
+        "Mirror Hall",
+        TableRules {
+            cells: 0,
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [6, 6, 6, 4, 4, 4, 4, 6, 6, 6],
+            visible: 3,
+            supply: Supply::Waste {
+                draw: 3,
+                redeals: 1,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub const POCKET_PARADE: &str = "pocket-parade";
+pub fn pocket_parade() -> Arc<GameSpec> {
+    build_table(
+        POCKET_PARADE,
+        "Pocket Parade",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            cells: 2,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+            visible: 3,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const KINGFISHER: &str = "kingfisher";
+pub fn kingfisher() -> Arc<GameSpec> {
+    build_table(
+        KINGFISHER,
+        "Kingfisher",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            cells: 1,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [4, 3, 2, 1, 2, 2, 1, 2, 3, 4],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 1,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub const GLASS_ARCADE: &str = "glass-arcade";
+pub fn glass_arcade() -> Arc<GameSpec> {
+    build_table(
+        GLASS_ARCADE,
+        "Glass Arcade",
+        TableRules {
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 4,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::None,
+            heights: [4, 2, 4, 2, 4, 2, 4, 2, 4, 2],
+            visible: 4,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 1,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const LANTERN_WALK: &str = "lantern-walk";
+pub fn lantern_walk() -> Arc<GameSpec> {
+    build_table(
+        LANTERN_WALK,
+        "Lantern Walk",
+        TableRules {
+            build: Link {
+                rank: RankStep::DescendingWrap,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            cells: 1,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [1, 2, 3, 4, 5, 5, 4, 3, 2, 1],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 3,
+                redeals: 1,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const THREE_KEYS: &str = "three-keys";
+pub fn three_keys() -> Arc<GameSpec> {
+    build_table(
+        THREE_KEYS,
+        "Three Keys",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Any,
+            },
+            cells: 3,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Rank(Rank::King),
+            heights: [5, 4, 3, 2, 1, 2, 3, 4, 5, 4],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const SILVER_SPIRE: &str = "silver-spire";
+pub fn silver_spire() -> Arc<GameSpec> {
+    build_table(
+        SILVER_SPIRE,
+        "Silver Spire",
+        TableRules {
+            build: Link {
+                rank: RankStep::DescendingWrap,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            cells: 2,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 2,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const CROWN_RELAY: &str = "crown-relay";
+pub fn crown_relay() -> Arc<GameSpec> {
+    build_table(
+        CROWN_RELAY,
+        "Crown Relay",
+        TableRules {
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Any,
+                suit: SuitRule::Any,
+            },
+            cells: 2,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [5, 4, 3, 2, 1, 2, 3, 4, 5, 6],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 3,
+                redeals: 0,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub const REDWOOD_TRAIL: &str = "redwood-trail";
+pub fn redwood_trail() -> Arc<GameSpec> {
+    build_table(
+        REDWOOD_TRAIL,
+        "Redwood Trail",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 3,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::None,
+            heights: [2, 2, 2, 4, 4, 4, 4, 2, 2, 2],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 2,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const NORTH_WIND: &str = "north-wind";
+pub fn north_wind() -> Arc<GameSpec> {
+    build_table(
+        NORTH_WIND,
+        "North Wind",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            cells: 4,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [6, 5, 4, 3, 2, 1, 1, 2, 3, 4],
+            visible: 3,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 1,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub const AMBER_LOCK: &str = "amber-lock";
+pub fn amber_lock() -> Arc<GameSpec> {
+    build_table(
+        AMBER_LOCK,
+        "Amber Lock",
+        TableRules {
+            build: Link {
+                rank: RankStep::DescendingWrap,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 1,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::King),
+            heights: [4, 1, 4, 1, 4, 1, 4, 1, 4, 1],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 1,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const RAINFALL: &str = "rainfall";
+pub fn rainfall() -> Arc<GameSpec> {
+    build_table(
+        RAINFALL,
+        "Rainfall",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            cells: 2,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+            visible: 1,
+            supply: Supply::Rows {
+                fill_gaps_first: false,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const SUNRISE_RIDGE: &str = "sunrise-ridge";
+pub fn sunrise_ridge() -> Arc<GameSpec> {
+    build_table(
+        SUNRISE_RIDGE,
+        "Sunrise Ridge",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            cells: 3,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [1, 2, 3, 4, 5, 5, 4, 3, 2, 1],
+            visible: 2,
+            supply: Supply::Rows {
+                fill_gaps_first: true,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub const CROSSCURRENT: &str = "crosscurrent";
+pub fn crosscurrent() -> Arc<GameSpec> {
+    build_table(
+        CROSSCURRENT,
+        "Crosscurrent",
+        TableRules {
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            cells: 1,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [3, 1, 2, 4, 3, 1, 2, 4, 3, 1],
+            visible: 1,
+            supply: Supply::Rows {
+                fill_gaps_first: false,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const STONE_ORCHARD: &str = "stone-orchard";
+pub fn stone_orchard() -> Arc<GameSpec> {
+    build_table(
+        STONE_ORCHARD,
+        "Stone Orchard",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 4,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::King),
+            heights: [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+            visible: 2,
+            supply: Supply::Rows {
+                fill_gaps_first: false,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const KINGS_FERRY: &str = "kings-ferry";
+pub fn kings_ferry() -> Arc<GameSpec> {
+    build_table(
+        KINGS_FERRY,
+        "Kings Ferry",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Any,
+            },
+            cells: 2,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [4, 3, 2, 1, 1, 2, 1, 2, 3, 4],
+            visible: 1,
+            supply: Supply::Rows {
+                fill_gaps_first: false,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub const SPIRAL_COURT: &str = "spiral-court";
+pub fn spiral_court() -> Arc<GameSpec> {
+    build_table(
+        SPIRAL_COURT,
+        "Spiral Court",
+        TableRules {
+            build: Link {
+                rank: RankStep::DescendingWrap,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            cells: 3,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [2, 2, 2, 3, 3, 3, 3, 2, 2, 2],
+            visible: 3,
+            supply: Supply::Rows {
+                fill_gaps_first: true,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const SLATE_QUARRY: &str = "slate-quarry";
+pub fn slate_quarry() -> Arc<GameSpec> {
+    build_table(
+        SLATE_QUARRY,
+        "Slate Quarry",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            cells: 4,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::None,
+            heights: [4, 4, 4, 4, 2, 2, 4, 4, 4, 4],
+            visible: 1,
+            supply: Supply::Rows {
+                fill_gaps_first: false,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const RIVER_JUNCTION: &str = "river-junction";
+pub fn river_junction() -> Arc<GameSpec> {
+    build_table(
+        RIVER_JUNCTION,
+        "River Junction",
+        TableRules {
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Any,
+                suit: SuitRule::Any,
+            },
+            cells: 1,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [1, 1, 2, 2, 3, 3, 2, 2, 1, 1],
+            visible: 2,
+            supply: Supply::Rows {
+                fill_gaps_first: true,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub const DAWN_CHORUS: &str = "dawn-chorus";
+pub fn dawn_chorus() -> Arc<GameSpec> {
+    build_table(
+        DAWN_CHORUS,
+        "Dawn Chorus",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 3,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [2, 3, 2, 3, 2, 3, 2, 3, 2, 3],
+            visible: 1,
+            supply: Supply::Rows {
+                fill_gaps_first: false,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub const AUTUMN_LOOP: &str = "autumn-loop";
+pub fn autumn_loop() -> Arc<GameSpec> {
+    build_table(
+        AUTUMN_LOOP,
+        "Autumn Loop",
+        TableRules {
+            build: Link {
+                rank: RankStep::DescendingWrap,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            cells: 2,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [3, 4, 5, 4, 3, 3, 4, 5, 4, 3],
+            visible: 2,
+            supply: Supply::Rows {
+                fill_gaps_first: true,
+            },
+            reverse: false,
+        },
+    )
+}
+
+fn refill_table(source: ZoneRole, id: &str, title: &str, table: TableRules) -> Arc<GameSpec> {
+    let mut spec = build_table(id, title, table);
+    Arc::make_mut(&mut spec).refill = Some(RefillRule {
+        from: source,
+        to: ZoneRole::Tableau,
+    });
+    spec.validate().expect("valid automatic refill");
+    spec
+}
+
+pub const SPRING_WELL: &str = "spring-well";
+pub fn spring_well() -> Arc<GameSpec> {
+    refill_table(
+        ZoneRole::Waste,
+        SPRING_WELL,
+        "Spring Well",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            cells: 2,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [1, 2, 3, 4, 4, 3, 2, 1, 2, 3],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const ROYAL_FOUNTAIN: &str = "royal-fountain";
+pub fn royal_fountain() -> Arc<GameSpec> {
+    refill_table(
+        ZoneRole::Waste,
+        ROYAL_FOUNTAIN,
+        "Royal Fountain",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 3,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [4, 3, 2, 1, 1, 2, 3, 4, 5, 4],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 3,
+                redeals: 1,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub const ARCHIPELAGO: &str = "archipelago";
+pub fn archipelago() -> Arc<GameSpec> {
+    refill_table(
+        ZoneRole::Waste,
+        ARCHIPELAGO,
+        "Archipelago",
+        TableRules {
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            cells: 4,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [1, 5, 1, 5, 1, 5, 1, 5, 1, 5],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 2,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const ECHO_CHAMBER: &str = "echo-chamber";
+pub fn echo_chamber() -> Arc<GameSpec> {
+    refill_table(
+        ZoneRole::Waste,
+        ECHO_CHAMBER,
+        "Echo Chamber",
+        TableRules {
+            build: Link {
+                rank: RankStep::DescendingWrap,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 1,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Rank(Rank::King),
+            heights: [5, 4, 3, 2, 1, 1, 2, 3, 4, 5],
+            visible: 5,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const GARDEN_MAZE: &str = "garden-maze";
+pub fn garden_maze() -> Arc<GameSpec> {
+    refill_table(
+        ZoneRole::Waste,
+        GARDEN_MAZE,
+        "Garden Maze",
+        TableRules {
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Any,
+                suit: SuitRule::Any,
+            },
+            cells: 2,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::None,
+            heights: [3, 3, 1, 1, 3, 3, 1, 1, 3, 3],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 3,
+                redeals: 0,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub const HIDDEN_BROOK: &str = "hidden-brook";
+pub fn hidden_brook() -> Arc<GameSpec> {
+    refill_table(
+        ZoneRole::Stock,
+        HIDDEN_BROOK,
+        "Hidden Brook",
+        TableRules {
+            build: Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            cells: 2,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [1, 2, 3, 4, 4, 3, 4, 3, 2, 1],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 0,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const SUN_VAULT: &str = "sun-vault";
+pub fn sun_vault() -> Arc<GameSpec> {
+    refill_table(
+        ZoneRole::Stock,
+        SUN_VAULT,
+        "Sun Vault",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Alternating,
+                suit: SuitRule::Any,
+            },
+            cells: 1,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Rank(Rank::Ace),
+            heights: [1, 4, 2, 3, 1, 4, 2, 3, 1, 4],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 1,
+            },
+            reverse: true,
+        },
+    )
+}
+
+pub const TWIN_FALLS: &str = "twin-falls";
+pub fn twin_falls() -> Arc<GameSpec> {
+    refill_table(
+        ZoneRole::Stock,
+        TWIN_FALLS,
+        "Twin Falls",
+        TableRules {
+            build: Link {
+                rank: RankStep::Adjacent,
+                colour: ColourRule::Same,
+                suit: SuitRule::Any,
+            },
+            cells: 2,
+            runs: MaxRun::Unlimited,
+            empty: EmptyAccepts::Any,
+            heights: [1, 2, 3, 4, 5, 4, 3, 2, 1, 2],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 3,
+                redeals: 1,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const TURNING_MILL: &str = "turning-mill";
+pub fn turning_mill() -> Arc<GameSpec> {
+    refill_table(
+        ZoneRole::Stock,
+        TURNING_MILL,
+        "Turning Mill",
+        TableRules {
+            build: Link {
+                rank: RankStep::DescendingWrap,
+                colour: ColourRule::Any,
+                suit: SuitRule::Any,
+            },
+            cells: 4,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::None,
+            heights: [3, 2, 1, 2, 3, 4, 5, 4, 3, 2],
+            visible: 1,
+            supply: Supply::Waste {
+                draw: 1,
+                redeals: 2,
+            },
+            reverse: false,
+        },
+    )
+}
+
+pub const EVENING_STAR: &str = "evening-star";
+pub fn evening_star() -> Arc<GameSpec> {
+    refill_table(
+        ZoneRole::Stock,
+        EVENING_STAR,
+        "Evening Star",
+        TableRules {
+            build: Link {
+                rank: RankStep::Ascending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Same,
+            },
+            cells: 3,
+            runs: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            heights: [1, 2, 3, 4, 3, 2, 1, 4, 3, 2],
+            visible: 2,
+            supply: Supply::Waste {
+                draw: 2,
+                redeals: 0,
+            },
+            reverse: true,
+        },
+    )
 }

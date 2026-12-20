@@ -3,6 +3,7 @@
 //! Undo opcode. Replay rebuilds engine history, so undo still works on resume.
 
 use crate::history::{Attempt, AttemptId, Deal, Variant, Win};
+use crate::spec_game::SpecGame;
 use crate::spider_game::{SpiderGame, SpiderProfile};
 use solgame_core::engine::{
     self, registry,
@@ -37,12 +38,13 @@ pub enum Profile {
     EightOff,
     Seahaven,
     Spiderette,
-    FortyThieves,
     SpiderOne,
     SpiderTwo,
     SpiderFour,
     PyramidSinglePass,
     GolfNonWrapping,
+    /// A game played only through the shared engine; it saves only as `SaveGame`.
+    Spec(SpecGame),
 }
 
 impl Profile {
@@ -74,7 +76,8 @@ impl Profile {
             Self::EightOff => 14,
             Self::Seahaven => 15,
             Self::Spiderette => 16,
-            Self::FortyThieves => 17,
+            // Never written: `encode` replays first, and spec games refuse to replay.
+            Self::Spec(_) => u8::MAX,
         }
     }
 
@@ -97,12 +100,11 @@ impl Profile {
             14 => Ok(Self::EightOff),
             15 => Ok(Self::Seahaven),
             16 => Ok(Self::Spiderette),
-            17 => Ok(Self::FortyThieves),
             _ => Err(invalid("Unsupported resume profile")),
         }
     }
 
-    pub const fn shuffle_version(self) -> u8 {
+    pub fn shuffle_version(self) -> u8 {
         match self {
             Self::Klondike(_)
             | Self::Thoughtful
@@ -116,9 +118,9 @@ impl Profile {
             Self::SpiderOne | Self::SpiderTwo => spider::Game::SHUFFLE_VERSION,
             Self::SpiderFour => solgame_core::engine::spider::SPIDER_4SUIT_SHUFFLE_REVISION,
             Self::Spiderette => solgame_core::engine::spider::SPIDERETTE_SHUFFLE_REVISION,
-            Self::FortyThieves => 1,
             Self::PyramidSinglePass => pyramid::Game::SHUFFLE_VERSION,
             Self::GolfNonWrapping => golf::Game::SHUFFLE_VERSION,
+            Self::Spec(game) => game.shuffle_version(),
         }
     }
 }
@@ -349,9 +351,9 @@ impl Checkpoint {
             Profile::Easthaven => Resumed::Klondike(Game::easthaven(self.seed)),
             Profile::Yukon => Resumed::Klondike(Game::yukon(self.seed)),
             Profile::Russian => Resumed::Klondike(Game::russian(self.seed)),
-            Profile::FortyThieves => {
+            Profile::Spec(_) => {
                 return Err(io::Error::other(
-                    "Forty Thieves requires the generic save format",
+                    "This game requires the generic save format",
                 ))
             }
             Profile::FreeCell => Resumed::FreeCell(freecell::Game::new(self.seed)),

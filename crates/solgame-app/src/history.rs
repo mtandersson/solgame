@@ -1,5 +1,6 @@
 //! Native, local completed attempts. A future importer should use a separate
 //! store: imported observations do not have a native attempt identity.
+use crate::spec_game::SpecGame;
 use std::{
     collections::HashMap,
     fs::{self, File, OpenOptions},
@@ -89,8 +90,16 @@ pub enum Variant {
     EightOff,
     Seahaven,
     Spiderette,
-    FortyThieves,
+    /// A game played only through the shared engine, keyed by its registry id.
+    Spec(SpecGame),
 }
+
+static ALL: std::sync::LazyLock<Vec<Variant>> = std::sync::LazyLock::new(|| {
+    Variant::NATIVE
+        .into_iter()
+        .chain(SpecGame::all().iter().copied().map(Variant::Spec))
+        .collect()
+});
 
 impl Variant {
     /// History identity of a shared-engine game, by its registry id.
@@ -104,7 +113,6 @@ impl Variant {
             },
         };
         Some(match id {
-            solgame_core::engine::forty_thieves::FORTY_THIEVES => Self::FortyThieves,
             KLONDIKE_DRAW1 | VEGAS_DRAW1 => Self::KlondikeDrawOne,
             KLONDIKE_DRAW3 | VEGAS_DRAW3 => Self::KlondikeDrawThree,
             THOUGHTFUL => Self::Thoughtful,
@@ -117,11 +125,16 @@ impl Variant {
             EIGHT_OFF => Self::EightOff,
             SEAHAVEN => Self::Seahaven,
             SPIDERETTE => Self::Spiderette,
-            _ => return None,
+            _ => return SpecGame::from_id(id).map(Self::Spec),
         })
     }
 
-    pub const ALL: [Self; 18] = [
+    /// Every history identity: native games, then spec games in registry order.
+    pub fn all() -> &'static [Self] {
+        &ALL
+    }
+
+    pub const NATIVE: [Self; 17] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
@@ -139,10 +152,9 @@ impl Variant {
         Self::EightOff,
         Self::Seahaven,
         Self::Spiderette,
-        Self::FortyThieves,
     ];
 
-    pub const fn title(self) -> &'static str {
+    pub fn title(self) -> &'static str {
         match self {
             Self::KlondikeDrawOne => "Klondike · Draw one",
             Self::KlondikeDrawThree => "Klondike · Draw three",
@@ -159,9 +171,9 @@ impl Variant {
             Self::EightOff => "Eight Off",
             Self::Seahaven => "Seahaven Towers",
             Self::Spiderette => "Spiderette",
-            Self::FortyThieves => "Forty Thieves",
             Self::PyramidSinglePass => "Pyramid",
             Self::GolfNonWrapping => "Golf",
+            Self::Spec(game) => game.title(),
         }
     }
 }
@@ -692,9 +704,9 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::EightOff => "eight-off",
         Variant::Seahaven => "seahaven-towers",
         Variant::Spiderette => "spiderette",
-        Variant::FortyThieves => "forty-thieves",
         Variant::PyramidSinglePass => "pyramid-1",
         Variant::GolfNonWrapping => "golf-1",
+        Variant::Spec(game) => game.id(),
     };
     let mut record = format!(
         "{magic}\n{}\n{variant}\n{}\n{}\n{}\n{}\n",
@@ -756,10 +768,12 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("eight-off") => Variant::EightOff,
         Some("seahaven-towers") => Variant::Seahaven,
         Some("spiderette") => Variant::Spiderette,
-        Some("forty-thieves") => Variant::FortyThieves,
         Some("pyramid-1") => Variant::PyramidSinglePass,
         Some("golf-1") => Variant::GolfNonWrapping,
-        _ => return Err(bad_record()),
+        other => other
+            .and_then(SpecGame::from_key)
+            .map(Variant::Spec)
+            .ok_or_else(bad_record)?,
     };
     fn number<T: std::str::FromStr>(lines: &mut std::str::Lines<'_>) -> io::Result<T> {
         lines

@@ -24,7 +24,7 @@ const SEGMENT_TITLE_SIZE: f32 = 16.;
 const SEGMENT_TITLE_GAP: f32 = 7.;
 fn segment(group: usize, i: usize) -> Rect {
     let width = if matches!(group, 9 | SCORING) {
-        80.
+        68.
     } else {
         120.
     };
@@ -42,7 +42,7 @@ fn segment(group: usize, i: usize) -> Rect {
     )
 }
 pub fn segment_at(mouse: Vec2) -> Option<(usize, usize)> {
-    for (group, n) in [(9, 3), (10, 2), (14, 2), (SCORING, SCORE_MODES.len())] {
+    for (group, n) in [(9, 4), (10, 2), (14, 2), (SCORING, SCORE_MODES.len())] {
         for i in 0..n {
             if segment(group, i).contains(mouse) {
                 return Some((group, i));
@@ -249,7 +249,7 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2) {
         (
             9,
             "Window style",
-            &["Light", "Classic", "Dark"][..],
+            &["Light", "Classic", "Dark", "Contrast"][..],
             look.style as usize,
         ),
         (
@@ -297,7 +297,7 @@ pub fn draw(look: Appearance, focus: usize, mouse: Vec2) {
                 label,
                 r.center().x,
                 r.y + 16.,
-                15.,
+                (15. * (r.w - 8.) / crate::art::text_width(label, 15.)).min(15.),
                 if i == selected {
                     WHITE
                 } else {

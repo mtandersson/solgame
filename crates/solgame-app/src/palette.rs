@@ -6,6 +6,8 @@ pub enum Style {
     Light,
     Classic,
     Dark,
+    /// Black and white chrome with a yellow accent; every pair is at least 7:1.
+    HighContrast,
 }
 #[derive(Clone, Copy)]
 pub struct Palette {
@@ -19,16 +21,17 @@ pub struct Palette {
     pub button: u32,
 }
 impl Style {
-    pub const ALL: [Self; 3] = [Self::Light, Self::Classic, Self::Dark];
+    pub const ALL: [Self; 4] = [Self::Light, Self::Classic, Self::Dark, Self::HighContrast];
     pub fn name(self) -> &'static str {
         match self {
             Self::Light => "Light",
             Self::Classic => "Classic",
             Self::Dark => "Dark",
+            Self::HighContrast => "Contrast",
         }
     }
     pub fn change(self, back: bool) -> Self {
-        Self::ALL[(self as usize + if back { 2 } else { 1 }) % 3]
+        Self::ALL[(self as usize + if back { Self::ALL.len() - 1 } else { 1 }) % Self::ALL.len()]
     }
     pub fn colors(self) -> Palette {
         match self {
@@ -62,6 +65,16 @@ impl Style {
                 selected: 0x35485a,
                 button: 0x295a83,
             },
+            Self::HighContrast => Palette {
+                surface: 0x000000,
+                bar: 0x2a2a2a,
+                ink: 0xffffff,
+                muted: 0xe6e6e6,
+                border: 0xffffff,
+                accent: 0xffe14d,
+                selected: 0x1a1a8c,
+                button: 0x0b3fbf,
+            },
         }
     }
     pub fn publish(self) {
@@ -84,6 +97,31 @@ pub fn palette() -> Palette {
         return HIGH;
     }
     STYLE.get().colors()
+}
+
+#[test]
+fn high_contrast_text_meets_aaa() {
+    let p = Style::HighContrast.colors();
+    let lum = |c: u32| {
+        let l = |s: u32| {
+            let v = f64::from((c >> s) & 255) / 255.;
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * l(16) + 0.7152 * l(8) + 0.0722 * l(0)
+    };
+    for bg in [p.surface, p.bar, p.selected] {
+        for fg in [p.ink, p.muted, p.accent] {
+            let (a, b) = (lum(fg), lum(bg));
+            assert!(
+                (a.max(b) + 0.05) / (a.min(b) + 0.05) >= 7.,
+                "{fg:x} on {bg:x}"
+            );
+        }
+    }
 }
 
 #[test]

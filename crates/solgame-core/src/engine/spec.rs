@@ -186,6 +186,8 @@ pub enum MaxRun {
     Unlimited,
     /// (empty cells + 1) << (other empty zones of the destination's role).
     FreeCells,
+    /// The whole pile moves at once, matched by its top card (Accordion).
+    WholePile,
 }
 
 /// Moves from any zone of role `from` to any zone of role `to`.

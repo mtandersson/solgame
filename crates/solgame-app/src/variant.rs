@@ -1,7 +1,7 @@
 //! Presentation identity and capability metadata. Persistence codecs own their
 //! wire IDs; this mapping does not use Rust enum discriminants.
 pub use registry::Navigation;
-use solgame_app::{resume::Profile, spider_game::SpiderProfile};
+use solgame_app::{resume::Profile, spec_game::SpecGame, spider_game::SpiderProfile};
 use solgame_core::{
     engine::{
         freecell::{BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
@@ -15,6 +15,7 @@ use solgame_core::{
     },
     DrawProfile,
 };
+use std::sync::LazyLock;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Variant {
@@ -35,10 +36,19 @@ pub enum Variant {
     EightOff,
     Seahaven,
     Spiderette,
-    FortyThieves,
+    /// A game played only through the shared engine; see [`SpecGame`].
+    Spec(SpecGame),
 }
 
-pub const VARIANTS: [Variant; 18] = [
+/// Every catalog entry: native games, then spec games in registry order.
+pub static VARIANTS: LazyLock<Vec<Variant>> = LazyLock::new(|| {
+    NATIVE
+        .into_iter()
+        .chain(SpecGame::all().iter().copied().map(Variant::Spec))
+        .collect()
+});
+
+const NATIVE: [Variant; 17] = [
     Variant::DrawOne,
     Variant::DrawThree,
     Variant::FreeCell,
@@ -56,7 +66,6 @@ pub const VARIANTS: [Variant; 18] = [
     Variant::EightOff,
     Variant::Seahaven,
     Variant::Spiderette,
-    Variant::FortyThieves,
 ];
 
 impl Variant {
@@ -79,7 +88,7 @@ impl Variant {
             Self::EightOff => EIGHT_OFF,
             Self::Seahaven => SEAHAVEN,
             Self::Spiderette => SPIDERETTE,
-            Self::FortyThieves => solgame_core::engine::forty_thieves::FORTY_THIEVES,
+            Self::Spec(game) => game.id(),
         }
     }
 
@@ -120,10 +129,18 @@ impl Variant {
             Self::EightOff => "eight-off",
             Self::Seahaven => "seahaven-towers",
             Self::Spiderette => "spiderette",
-            Self::FortyThieves => "forty-thieves",
             Self::Pyramid => "pyramid",
             Self::Golf => "golf",
+            Self::Spec(game) => game.id(),
         }
+    }
+
+    /// The catalog entry stored under `key` in favourites and recents.
+    pub fn from_favorite_key(key: &str) -> Option<Self> {
+        NATIVE
+            .into_iter()
+            .find(|variant| variant.favorite_key() == key)
+            .or_else(|| SpecGame::from_key(key).map(Self::Spec))
     }
 
     pub const fn checkpoint_profile(self) -> Option<Profile> {
@@ -143,9 +160,9 @@ impl Variant {
             Self::EightOff => Some(Profile::EightOff),
             Self::Seahaven => Some(Profile::Seahaven),
             Self::Spiderette => Some(Profile::Spiderette),
-            Self::FortyThieves => Some(Profile::FortyThieves),
             Self::Pyramid => Some(Profile::PyramidSinglePass),
             Self::Golf => Some(Profile::GolfNonWrapping),
+            Self::Spec(game) => Some(Profile::Spec(game)),
         }
     }
 
@@ -169,7 +186,7 @@ impl Variant {
             Self::EightOff => Native::EightOff,
             Self::Seahaven => Native::Seahaven,
             Self::Spiderette => Native::Spiderette,
-            Self::FortyThieves => Native::FortyThieves,
+            Self::Spec(game) => Native::Spec(game),
         }
     }
 
@@ -219,6 +236,35 @@ impl Variant {
 mod tests {
     use super::*;
     #[test]
+    fn ten_column_games_have_distinct_play_rules() {
+        use solgame_core::engine::ZoneRole;
+        let mut seen = Vec::new();
+        for &variant in VARIANTS.iter() {
+            let game = variant.spec();
+            if game.zones_of(ZoneRole::Tableau).len() != 10
+                || game.first_of(ZoneRole::Foundation).is_none()
+            {
+                continue;
+            }
+            // Ignore display identity, version numbers and opening heights.
+            let rules = (
+                &game.rules,
+                game.stock,
+                game.deal_row,
+                game.refill,
+                game.zones_of(ZoneRole::Cell).len(),
+                game.decks,
+                &game.run_suits,
+            );
+            for (name, previous) in &seen {
+                assert_ne!(&rules, previous, "{} duplicates {name}", variant.title());
+            }
+            seen.push((variant.title(), rules));
+        }
+        assert!(seen.len() >= 41);
+    }
+
+    #[test]
     fn native_catalog_retains_its_order_and_explicit_registry_mapping() {
         let expected = [
             ("klondike-draw1", "Klondike · Draw 1", Navigation::Piles),
@@ -238,18 +284,32 @@ mod tests {
             ("eight-off", "Eight Off", Navigation::Piles),
             ("seahaven-towers", "Seahaven Towers", Navigation::Piles),
             ("spiderette", "Spiderette", Navigation::Piles),
-            ("forty-thieves", "Forty Thieves", Navigation::Piles),
         ];
-        assert_eq!(
-            VARIANTS.map(|v| (v.registry_key(), v.title(), v.navigation())),
-            expected
-        );
+        let natives: Vec<_> = VARIANTS[..expected.len()]
+            .iter()
+            .map(|v| (v.registry_key(), v.title(), v.navigation()))
+            .collect();
+        assert_eq!(natives, expected);
+        // Spec games follow in registry order, keyed and titled by the registry.
+        let specs: Vec<_> = VARIANTS[expected.len()..].to_vec();
+        let registry: Vec<_> = SpecGame::all().iter().copied().map(Variant::Spec).collect();
+        assert_eq!(specs, registry);
+        for variant in specs {
+            let Variant::Spec(game) = variant else {
+                unreachable!()
+            };
+            assert_eq!(variant.registry_key(), game.id());
+            assert_eq!(variant.title(), game.title());
+        }
     }
 
     #[test]
     fn catalog_order_and_persistence_keys_stay_stable() {
         assert_eq!(
-            VARIANTS.map(Variant::favorite_key),
+            VARIANTS[..17]
+                .iter()
+                .map(|v| v.favorite_key())
+                .collect::<Vec<_>>(),
             [
                 "klondike-one",
                 "klondike-three",
@@ -268,11 +328,13 @@ mod tests {
                 "eight-off",
                 "seahaven-towers",
                 "spiderette",
-                "forty-thieves",
             ]
         );
         assert_eq!(
-            VARIANTS.map(Variant::checkpoint_profile),
+            VARIANTS[..17]
+                .iter()
+                .map(|v| v.checkpoint_profile())
+                .collect::<Vec<_>>(),
             [
                 Some(Profile::Klondike(DrawProfile::One)),
                 Some(Profile::Klondike(DrawProfile::Three)),
@@ -291,9 +353,25 @@ mod tests {
                 Some(Profile::EightOff),
                 Some(Profile::Seahaven),
                 Some(Profile::Spiderette),
-                Some(Profile::FortyThieves),
             ]
         );
+        // Favourites and recents written under TriPeaks' earlier key still load.
+        assert_eq!(
+            Variant::from_favorite_key("tripeaks"),
+            SpecGame::from_id("tripeaks-non-wrapping").map(Variant::Spec)
+        );
+        // A spec game's registry id is its persisted key everywhere.
+        for &variant in &VARIANTS[17..] {
+            assert_eq!(
+                Variant::from_favorite_key(variant.favorite_key()),
+                Some(variant)
+            );
+            let Variant::Spec(game) = variant else {
+                unreachable!()
+            };
+            assert_eq!(variant.favorite_key(), game.id());
+            assert_eq!(variant.checkpoint_profile(), Some(Profile::Spec(game)));
+        }
         for draw in [DrawProfile::One, DrawProfile::Three] {
             assert_eq!(
                 Variant::from_klondike(draw).checkpoint_profile(),

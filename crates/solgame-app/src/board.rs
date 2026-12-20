@@ -254,6 +254,22 @@ impl BoardLayout {
         ..Self::SPIDER
     };
 
+    /// Ten open columns and only four numbered foundation piles, without stock or waste.
+    pub const FORTRESS: Self = Self {
+        top_zones: &[
+            Zone::FoundationPile(0),
+            Zone::FoundationPile(1),
+            Zone::FoundationPile(2),
+            Zone::FoundationPile(3),
+        ],
+        top_strip: Some(TopStrip {
+            width: 86.,
+            height: 108.,
+            pitch: 95.,
+        }),
+        ..Self::SPIDER
+    };
+
     /// Ten short columns and the standard four suited home piles.
     pub const WESTCLIFF: Self = Self {
         top_zones: KLONDIKE,

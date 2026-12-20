@@ -56,7 +56,7 @@ use super::{
         spider, spider_with_profile, SpiderProfile, SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT,
         SPIDER_4SUIT,
     },
-    streets_and_alleys::{streets_and_alleys, STREETS_AND_ALLEYS},
+    streets_and_alleys::{fortress, streets_and_alleys, FORTRESS, STREETS_AND_ALLEYS},
     thirteens::{thirteens, THIRTEENS},
     tripeaks::{tripeaks, TRIPEAKS_NON_WRAPPING},
     trusty_twelve::{trusty_twelve, TRUSTY_TWELVE},
@@ -147,7 +147,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 94] = [
+const DEFINITIONS: [Definition; 95] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2460,6 +2460,30 @@ const DEFINITIONS: [Definition; 94] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: FORTRESS,
+        factory: fortress,
+        metadata: Metadata {
+            name: "Fortress",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build suited sequences in either direction across ten open columns.",
+                layout: "The first two columns start with six cards each and the other eight start with five. Every card is face up.",
+                stock: "The whole deck is already on the table.",
+                tip: "Keep an empty column free when you can; a single card of any rank can go there.",
+                objective: "Move all 52 cards to the four suited Ace-to-King foundations.",
+                moves: &[
+                    "Move only the exposed top card of a column.",
+                    "On an occupied column, play a card of the same suit exactly one rank higher or lower; Ace and King do not connect.",
+                    "Fill a vacant column with any exposed single card.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["castle", "open tableau", "suited neighbors", "no stock"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2637,6 +2661,7 @@ mod tests {
                 "westcliff",
                 "giza",
                 "gaps",
+                "fortress",
             ]
         );
         for entry in entries() {
@@ -2760,6 +2785,7 @@ mod tests {
             westcliff(),
             giza(),
             gaps(),
+            fortress(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

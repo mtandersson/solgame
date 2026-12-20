@@ -1697,6 +1697,9 @@ fn stock_lattice_home_label(game: &RuleGame, zone: ZoneId) -> &'static str {
     const LABELS: [&str; 13] = [
         "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K",
     ];
+    if let Some(rank) = game.indicator_start_rank(zone) {
+        return LABELS[usize::from(rank.value() - 1)];
+    }
     if let Some(EmptyAccepts::Rank(rank)) = game.spec().zones[zone.index()].empty_override {
         return LABELS[usize::from(rank.value() - 1)];
     }

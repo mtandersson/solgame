@@ -8,6 +8,7 @@ pub const CALCULATION: &str = "calculation";
 pub const BETSY_ROSS: &str = "betsy-ross";
 pub const ACES_AND_KINGS: &str = "aces-and-kings";
 pub const ODD_AND_EVEN: &str = "odd-and-even";
+pub const INTERREGNUM: &str = "interregnum";
 
 fn link(rank: RankStep, suit: SuitRule) -> Link {
     Link {
@@ -309,6 +310,67 @@ pub fn odd_and_even() -> Arc<GameSpec> {
         to: ZoneRole::Reserve,
         fallback: Some(ZoneRole::Stock),
     });
+    finish(spec)
+}
+
+pub fn interregnum() -> Arc<GameSpec> {
+    let mut spec = stock_game(INTERREGNUM, "Interregnum", 2, 0);
+    spec.stock = None;
+    spec.zones.truncate(1);
+    spec.zones[0].grid = (0, 2);
+    spec.zones.extend((0..8).map(|i| {
+        ZoneSpec::new(
+            format!("indicator{}", i + 1),
+            ZoneRole::Reserve,
+            Layout::Pile,
+            (i + 1, 0),
+        )
+        .capacity(1)
+    }));
+    for (i, indicator) in spec.zones_of(ZoneRole::Reserve).into_iter().enumerate() {
+        spec.zones.push(
+            ZoneSpec::new(
+                format!("foundation{}", i + 1),
+                ZoneRole::Foundation,
+                Layout::Pile,
+                (i as u8 + 1, 1),
+            )
+            .capacity(13)
+            .foundation_indicator(indicator),
+        );
+    }
+    spec.zones.extend((0..8).map(|i| {
+        ZoneSpec::new(
+            format!("tableau{}", i + 1),
+            ZoneRole::Tableau,
+            Layout::FanDown,
+            (i + 1, 2),
+        )
+    }));
+    spec.deal = vec![
+        DealStep::OneEach {
+            role: ZoneRole::Tableau,
+            face_up: true,
+        },
+        DealStep::OneEach {
+            role: ZoneRole::Reserve,
+            face_up: true,
+        },
+        DealStep::Rest {
+            role: ZoneRole::Stock,
+            face_up: false,
+        },
+    ];
+    spec.deal_row = Some(DealRowRule {
+        to: ZoneRole::Tableau,
+        require_no_empty: false,
+        width: DealRowWidth::Full,
+    });
+    let wrap = link(RankStep::AscendingWrap, SuitRule::Any);
+    spec.rules = [ZoneRole::Tableau, ZoneRole::Reserve]
+        .into_iter()
+        .map(|from| one(from, ZoneRole::Foundation, wrap))
+        .collect();
     finish(spec)
 }
 

@@ -36,6 +36,16 @@ impl RuleGame {
     pub fn new(spec: Arc<GameSpec>, seed: u64) -> Result<Self, SpecError> {
         spec.validate()?;
         let mut zones = deal(&spec, seed)?;
+        if spec.zones.iter().any(|zone| {
+            zone.foundation_indicator.is_some_and(
+                |pair| !matches!(zones[pair.source.index()].as_slice(), [marker] if marker.face_up),
+            )
+        }) {
+            return Err(SpecError(format!(
+                "{}: each foundation indicator must start as one open card",
+                spec.id
+            )));
+        }
         if spec.gap_redeals().is_some() {
             // Deal all cards before removing the Aces, so their positions form the initial gaps.
             for index in 0..52 {
@@ -267,6 +277,11 @@ impl RuleGame {
         let pile = self.zone(from);
         if count == 0 || count > pile.len() || self.playable_top(from).is_none() {
             return false;
+        }
+        if role == ZoneRole::Reserve {
+            if let Some(home) = self.spec.indicator_home(from) {
+                return count == 1 && self.check_move(from, 1, home).is_ok();
+            }
         }
         if self.spec.gap_redeals().is_some() {
             return role == ZoneRole::Tableau && count == 1 && pile[0].face_up;
@@ -847,11 +862,25 @@ impl RuleGame {
         } else {
             run[0].card
         };
-        self.check_landing(base, count, to, rule)
+        self.check_landing(from, base, count, to, rule)
+    }
+
+    /// The rank immediately after a visible indicator for an empty paired home.
+    pub fn indicator_start_rank(&self, home: ZoneId) -> Option<Rank> {
+        let marker = self
+            .spec
+            .zones
+            .get(home.index())?
+            .foundation_indicator?
+            .source;
+        let card = self.zone(marker).first()?;
+        card.face_up
+            .then(|| Rank::ALL[usize::from(card.card.rank.value()) % Rank::ALL.len()])
     }
 
     fn check_landing(
         &self,
+        from: ZoneId,
         base: Card,
         count: usize,
         to: ZoneId,
@@ -863,11 +892,26 @@ impl RuleGame {
             }
         }
         let dest_spec = &self.spec.zones[to.index()];
+        if let Some(marker) = dest_spec.foundation_indicator {
+            let correct_source = if self.zone(to).len() == 12 {
+                from == marker.source
+            } else {
+                rule.from == ZoneRole::Tableau
+            };
+            if count != 1 || !correct_source {
+                return Err(IllegalMove::NotPlayable);
+            }
+        } else if rule.from == ZoneRole::Reserve && self.spec.indicator_home(from).is_some() {
+            return Err(IllegalMove::NotPlayable);
+        }
         let room = dest_spec.capacity;
         if room.is_some_and(|c| self.zone(to).len() + count > c as usize) {
             return Err(IllegalMove::DoesNotFit);
         }
         let fits = match self.zone(to).last() {
+            None if dest_spec.foundation_indicator.is_some() => {
+                self.indicator_start_rank(to) == Some(base.rank)
+            }
             None => match dest_spec.empty_override.unwrap_or(rule.empty) {
                 EmptyAccepts::Rank(r) => base.rank == r,
                 EmptyAccepts::FoundationBase => {
@@ -949,7 +993,7 @@ impl RuleGame {
             .filter(|rule| rule.max_run == MaxRun::One)
             .ok_or(IllegalMove::NoRule)?;
         let card = self.zone(from)[usize::from(index)].card;
-        self.check_landing(card, 1, to, rule)
+        self.check_landing(from, card, 1, to, rule)
     }
 
     /// The rank every foundation starts on: that of the first foundation's bottom card.

@@ -5282,19 +5282,26 @@ async fn main() {
             HELP_RECT,
         ) || (panel == Some(Panel::Help)
             && help_frame.clicked_close(cursor, modal_pressed, false));
+        // One (pointer, rect, press) triple, so the open panel's Close and the
+        // toolbar's Look button can never be mixed up.
+        let (look_pointer, look_rect, look_press) = if panel == Some(Panel::Appearance) {
+            (
+                appearance_panel::cursor(),
+                appearance_panel::CLOSE,
+                modal_pressed,
+            )
+        } else {
+            (
+                mouse,
+                appearance_panel::BUTTON,
+                left_pressed && panel != Some(Panel::Help),
+            )
+        };
         let appearance_key = shortcut(
             is_key_pressed(chrome::Tool::Look.code()),
-            left_pressed && panel != Some(Panel::Help),
-            if panel == Some(Panel::Appearance) {
-                appearance_panel::cursor()
-            } else {
-                mouse
-            },
-            if panel == Some(Panel::Appearance) {
-                appearance_panel::CLOSE
-            } else {
-                appearance_panel::BUTTON
-            },
+            look_press,
+            look_pointer,
+            look_rect,
         );
         let escape = is_key_pressed(KeyCode::Escape);
         let help_can_open = !deal_input
@@ -5356,7 +5363,7 @@ async fn main() {
                 }
             }
             if let Some(picker) = &mut face_picker {
-                match picker.input(left_pressed) {
+                match picker.input(modal_pressed) {
                     FacePickerAction::KeepOpen => {}
                     FacePickerAction::Cancel => face_picker = None,
                     FacePickerAction::Accept(theme) => {
@@ -5387,9 +5394,8 @@ async fn main() {
                         || (pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift)));
                     let n = appearance_panel::COUNT;
                     appearance_focus = (appearance_focus + if back { n - 1 } else { 1 }) % n;
-                } else if let Some((group, i)) = left_pressed
-                    .then(|| appearance_panel::segment_at(appearance_panel::cursor()))
-                    .flatten()
+                } else if let Some((group, i)) =
+                    modal_pressed.then(appearance_panel::segment_at).flatten()
                 {
                     appearance_focus = group;
                     if group == 9 {
@@ -5403,8 +5409,8 @@ async fn main() {
                     }
                 } else if let Some(index) = if pressed(Enter) || pressed(Space) {
                     Some(appearance_focus)
-                } else if left_pressed {
-                    appearance_panel::choice_at(appearance_panel::cursor())
+                } else if modal_pressed {
+                    appearance_panel::choice_at()
                 } else {
                     None
                 } {

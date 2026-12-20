@@ -2073,6 +2073,21 @@ fn render_pyramid(
         None, // The draw count is already shown at the stock.
         look.show_timer,
     );
+    chrome::note_shown(chrome::Tool::PileHelp);
+    if confirm.is_none() && !motion.active() {
+        let rules = active.rules();
+        let zone_of = |spot: PyramidSpot| match spot {
+            PyramidSpot::Stock => {
+                solgame_app::announcer::at(rules, Zone::Stock, None).map(|(id, _)| id)
+            }
+            PyramidSpot::Card(source) => active.game().zone_of(source),
+        };
+        pile_help::show_generic(
+            rules,
+            pyramid_board::hit(&view, pointer()).and_then(zone_of),
+            keys.then(|| active.focus().and_then(zone_of)).flatten(),
+        );
+    }
 }
 
 // Miniquad reports X11 FocusOut/FocusIn as minimized/restored.

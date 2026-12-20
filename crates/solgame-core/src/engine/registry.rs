@@ -2365,11 +2365,12 @@ static DEFINITIONS: &[Definition] = &[
                 summary: "Build four foundations with a bouquet, and move suited runs between columns.",
                 layout: "Six columns each start with six open cards. Sixteen more sit one by one in the bouquet.",
                 stock: "There is no stock or waste.",
-                tip: "A run can land on a different suit, but a change of suit breaks the larger run.",
+                tip: "For a descending mixed run, leave one spare empty column per extra suited group. The destination does not count as spare.",
                 objective: "Move all 52 cards to their suited Ace-to-King foundations.",
                 moves: &[
                     "Build columns down one rank in any suit. An empty column accepts any single card or legal run.",
                     "Move a descending same-suit sequence as one unit between columns.",
+                    "The mixed-run shortcut moves a descending run if ordinary moves can take it apart and reassemble it using spare empty columns.",
                     "Any card in the bouquet can move on its own. Foundations take single cards, and no card moves back to the bouquet.",
                 ],
             },

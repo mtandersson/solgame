@@ -59,7 +59,7 @@ fn build_garden(id: &str, title: &str, tableau_runs: bool) -> Arc<GameSpec> {
                     from,
                     to: ZoneRole::Tableau,
                     max_run: if allows_run {
-                        MaxRun::Unlimited
+                        MaxRun::UnlimitedWithEmptyBuffers
                     } else {
                         MaxRun::One
                     },

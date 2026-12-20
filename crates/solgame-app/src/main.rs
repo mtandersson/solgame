@@ -3500,6 +3500,156 @@ fn simple_simon_compound_move_uses_native_drag_and_enter_routes() {
 
 #[cfg(test)]
 #[test]
+fn wildflower_compound_drag_and_enter_keep_the_shared_replay_exact() -> std::io::Result<()> {
+    use solgame_core::engine::{flower_garden::WILDFLOWER, save::SaveGame};
+    // First 30 ordinary actions of the independently tested seed-7 win.
+    let prefix = [
+        (0, 1, 1),
+        (0, 22, 1),
+        (10, 22, 1),
+        (5, 0, 1),
+        (5, 22, 1),
+        (4, 22, 1),
+        (20, 22, 1),
+        (8, 4, 1),
+        (1, 4, 2),
+        (1, 0, 1),
+        (0, 3, 1),
+        (2, 1, 1),
+        (0, 2, 1),
+        (0, 4, 1),
+        (3, 4, 2),
+        (0, 4, 1),
+        (5, 0, 1),
+        (5, 24, 1),
+        (6, 24, 1),
+        (13, 4, 1),
+        (18, 4, 1),
+        (1, 4, 1),
+        (3, 1, 1),
+        (3, 2, 1),
+        (3, 22, 1),
+        (19, 3, 1),
+        (7, 3, 1),
+        (0, 3, 1),
+        (5, 0, 1),
+        (5, 0, 1),
+    ];
+    let history = History::new(std::env::temp_dir().join("solgame-wildflower-compound-history"));
+    let (from, to, buffer) = (ZoneId(2), ZoneId(0), ZoneId(5));
+    let mixed = EngineAction::CompoundMove { from, to, count: 2 };
+    for keyboard in [false, true] {
+        let mut active = GenericTable::new(WILDFLOWER, 7)?;
+        let mut piles = active.game.spec().zones_of(ZoneRole::Tableau);
+        let bouquet = active.game.spec().zones_of(ZoneRole::Reserve);
+        piles.extend(&bouquet);
+        piles.extend(active.game.spec().zones_of(ZoneRole::Foundation));
+        for (f, t, count) in prefix {
+            active
+                .execute(EngineAction::Move {
+                    from: piles[f],
+                    to: piles[t],
+                    count,
+                })
+                .unwrap();
+        }
+        let previous = active.save()?;
+        let old_bytes = previous.encode().unwrap();
+        assert!(old_bytes.ends_with(&[1, 5, 0, 0, 0, 1]));
+        assert_eq!(
+            SaveGame::decode(&old_bytes).unwrap().replay().unwrap(),
+            active.game
+        );
+        assert_eq!(active.game.deal_id().rules_revision, 1);
+        assert!(!active
+            .game
+            .can_apply(EngineAction::Move { from, to, count: 2 }));
+        assert!(active.game.can_apply(mixed));
+        assert!(active.game.zone(buffer).is_empty());
+        assert!(!active
+            .game
+            .legal_actions()
+            .iter()
+            .any(|action| matches!(action, EngineAction::CompoundMove { .. })));
+        let old = active.game.clone();
+        let occupied_bouquet = bouquet
+            .into_iter()
+            .find(|&zone| !old.zone(zone).is_empty())
+            .unwrap();
+        for rejected in [
+            EngineAction::CompoundMove {
+                from,
+                to: buffer,
+                count: 2,
+            },
+            EngineAction::CompoundMove {
+                from: occupied_bouquet,
+                to,
+                count: 1,
+            },
+            EngineAction::CompoundMove {
+                from,
+                to: occupied_bouquet,
+                count: 2,
+            },
+        ] {
+            assert!(active.execute(rejected).is_err());
+            assert_eq!(active.game, old);
+            assert_eq!(active.save()?.actions, previous.actions);
+        }
+        let mut primitive = old.clone();
+        for (from, to) in [(from, buffer), (from, to), (buffer, to)] {
+            primitive
+                .apply(EngineAction::Move { from, to, count: 1 })
+                .unwrap();
+        }
+        let board = GenericBoard::new(&active.game, generic_layout(&active));
+        let source_cards = board.card_rects(&active.game, from);
+        let start = source_cards[source_cards.len() - 2].point() + vec2(5., 5.);
+        let end = board.card_rects(&active.game, to).last().unwrap().center();
+        let source = generic_hit(&active, start).unwrap();
+        let target = generic_hit(&active, end).unwrap();
+        assert_eq!((source.zone, target.zone), (from, to));
+        if keyboard {
+            for spot in [source, target] {
+                active.focus = spot;
+                assert_eq!(
+                    shared_keys(&mut active, |key| key == KeyCode::Enter, false),
+                    PlayKeyEffect::ShowFocus
+                );
+            }
+        } else {
+            let lifted = generic_held(&active, source, start).unwrap();
+            assert_eq!(lifted.rects().len(), 2);
+            match release(Some((source, start)), end, Some(&lifted), |p| {
+                generic_hit(&active, p)
+            }) {
+                Some(Gesture::Transfer(source, target)) => active.transfer(source, target),
+                _ => panic!("a visible mixed run should use the normal drag release"),
+            }
+        }
+        assert_eq!(active.game.view(), primitive.view());
+        assert_eq!(active.game.move_count(), prefix.len() + 1);
+        assert!(active.game.zone(buffer).is_empty());
+        let saved = active.save()?;
+        assert_eq!(saved.actions.last(), Some(&mixed));
+        assert_eq!(&saved.actions[..prefix.len()], previous.actions.as_slice());
+        let new_bytes = saved.encode().unwrap();
+        assert!(new_bytes.ends_with(&[8, 2, 0, 0, 0, 2]));
+        let mut restored =
+            GenericTable::from_save(SaveGame::decode(&new_bytes).unwrap(), &history)?;
+        assert_eq!(restored.game, active.game);
+        restored.undo();
+        assert_eq!(restored.game.view(), old.view());
+        assert_eq!(restored.save()?.actions, previous.actions);
+        restored.redo();
+        assert_eq!(restored.game, active.game);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
 fn mixed_native_spider_drags_and_enter_replay_through_compact_checkpoints() -> std::io::Result<()> {
     use solgame_app::{
         resume::{Action as SavedAction, Resumed, Store},

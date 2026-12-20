@@ -11,6 +11,7 @@ pub mod australian_patience;
 pub mod bakers_dozen;
 pub mod batsford;
 pub mod black_hole;
+pub mod bristol;
 pub mod canfield;
 pub mod clock;
 pub mod corner_suite;

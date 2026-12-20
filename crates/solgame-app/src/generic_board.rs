@@ -178,10 +178,11 @@ impl GenericBoard {
     pub fn layout_for_game(game: &RuleGame) -> BoardLayout {
         use solgame_core::engine::{
             aces_up::ACES_UP, australian_patience::AUSTRALIAN_PATIENCE, bakers_dozen::BAKERS_DOZEN,
-            batsford::BATSFORD, corner_suite::CORNER_SUITE, double_klondike::DOUBLE_KLONDIKE,
-            forty_thieves::FORTY_AND_EIGHT, fourteen_out::FOURTEEN_OUT, freecell::FORECELL,
-            golf::GOLF_RUSH, klondike::ALASKA, links::LINKS, robert::ROBERT, scorpion::SCORPION,
-            thirteens::THIRTEENS, trusty_twelve::TRUSTY_TWELVE,
+            batsford::BATSFORD, bristol::BRISTOL, corner_suite::CORNER_SUITE,
+            double_klondike::DOUBLE_KLONDIKE, forty_thieves::FORTY_AND_EIGHT,
+            fourteen_out::FOURTEEN_OUT, freecell::FORECELL, golf::GOLF_RUSH, klondike::ALASKA,
+            links::LINKS, robert::ROBERT, scorpion::SCORPION, thirteens::THIRTEENS,
+            trusty_twelve::TRUSTY_TWELVE,
         };
         if game.spec().id.as_str() == ACES_UP {
             BoardLayout::ACES_UP
@@ -203,6 +204,8 @@ impl GenericBoard {
             BoardLayout::GOLF_RUSH
         } else if game.spec().id.as_str() == SCORPION {
             BoardLayout::SCORPION
+        } else if game.spec().id.as_str() == BRISTOL {
+            BoardLayout::BRISTOL
         } else if game.spec().id.as_str() == FORTY_AND_EIGHT {
             BoardLayout::FORTY_AND_EIGHT
         } else if game.spec().id.as_str() == BATSFORD {
@@ -264,6 +267,7 @@ impl GenericBoard {
         let spec = game.spec();
         let tableau = spec.zones_of(ZoneRole::Tableau);
         let foundations = spec.zones_of(ZoneRole::Foundation);
+        let wastes = spec.zones_of(ZoneRole::Waste);
         let cells = spec.zones_of(ZoneRole::Cell);
         let zones = spec
             .zones
@@ -273,6 +277,9 @@ impl GenericBoard {
                 let id = ZoneId(i as u16);
                 match z.role {
                     ZoneRole::Stock => Some(Zone::Stock),
+                    ZoneRole::Waste if wastes.len() > 1 => {
+                        wastes.iter().position(|&w| w == id).map(Zone::WastePile)
+                    }
                     ZoneRole::Waste => Some(Zone::Waste),
                     ZoneRole::Discard => Some(Zone::Discard),
                     ZoneRole::Reserve => Some(Zone::Reserve),

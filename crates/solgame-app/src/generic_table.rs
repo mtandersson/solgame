@@ -163,6 +163,12 @@ impl GenericTable {
             ZoneRole::Tableau => len.checked_sub(spot.index).filter(|&c| c > 0)?,
             ZoneRole::Stock => return None,
             ZoneRole::Reserve if len.checked_sub(1) != Some(spot.index) => return None,
+            ZoneRole::Waste
+                if len.checked_sub(1) != Some(spot.index)
+                    && self.game.spec().zones_of(ZoneRole::Waste).len() > 1 =>
+            {
+                return None
+            }
             _ => 1,
         };
         self.game
@@ -488,8 +494,8 @@ impl GenericTable {
         self.stop_finish();
         self.selected = None;
         self.message = if self.apply(action) {
-            if self.game.spec().pair.is_some()
-                && (action == Action::DealRow || self.role(self.focus.zone) == ZoneRole::Waste)
+            if self.role(self.focus.zone) == ZoneRole::Waste
+                || (self.game.spec().pair.is_some() && action == Action::DealRow)
             {
                 self.focus = self.at(self.ordinal(self.focus));
             }

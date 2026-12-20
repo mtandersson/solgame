@@ -7,6 +7,7 @@ use solgame_core::Suit;
 pub enum Zone {
     Stock,
     Waste,
+    WastePile(usize),
     Discard,
     Reserve,
     Cell(usize),
@@ -283,6 +284,22 @@ impl BoardLayout {
         }),
         compact_hidden_first: true,
         ..Self::FORTY_THIEVES
+    };
+
+    /// Eight tableau columns, three independent wastes, and four numbered foundations.
+    pub const BRISTOL: Self = Self {
+        top_zones: &[
+            Zone::Stock,
+            Zone::WastePile(0),
+            Zone::WastePile(1),
+            Zone::WastePile(2),
+            Zone::FoundationPile(0),
+            Zone::FoundationPile(1),
+            Zone::FoundationPile(2),
+            Zone::FoundationPile(3),
+        ],
+        top_strip: None,
+        ..Self::FORTY_AND_EIGHT
     };
 
     /// Eight open columns and a compact strip for the two supply and eight foundation piles.

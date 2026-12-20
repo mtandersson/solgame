@@ -10,6 +10,7 @@ use super::{
     bakers_dozen::{bakers_dozen, BAKERS_DOZEN},
     batsford::{batsford, BATSFORD},
     black_hole::{black_hole, BLACK_HOLE},
+    bristol::{bristol, BRISTOL},
     canfield::{canfield, CANFIELD},
     clock::{clock, CLOCK},
     corner_suite::{corner_suite, CORNER_SUITE},
@@ -144,7 +145,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 89] = [
+const DEFINITIONS: [Definition; 90] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2337,6 +2338,30 @@ const DEFINITIONS: [Definition; 89] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: BRISTOL,
+        factory: bristol,
+        metadata: Metadata {
+            name: "Bristol",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build four mixed-suit foundations using the tops of three separate waste piles.",
+                layout: "Eight columns start with three open cards each. Kings sit at the bottom of their own column.",
+                stock: "Deal one card onto each waste pile from left to right, even before playing other moves. The final card goes to the first pile; no redeal.",
+                tip: "Each waste has its own playable top. Check all three before covering useful cards with another draw.",
+                objective: "Move all 52 cards to four Ace-to-King foundations. Suits need not match.",
+                moves: &[
+                    "Move one exposed card from a column or a waste pile.",
+                    "Columns build down by one rank, and foundations build up by one; ignore suits in both cases.",
+                    "Cleared columns are closed permanently. Stock is the only way to add to a waste pile.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["three wastes", "any suit", "single cards", "no redeal"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2509,6 +2534,7 @@ mod tests {
                 "forecell",
                 "monte-carlo",
                 "trusty-twelve",
+                "bristol",
             ]
         );
         for entry in entries() {
@@ -2627,6 +2653,7 @@ mod tests {
             forecell(),
             monte_carlo(),
             trusty_twelve(),
+            bristol(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

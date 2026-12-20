@@ -75,6 +75,8 @@ pub struct ZoneSpec {
     pub grid: (u8, u8),
     /// If set, only cards of this suit may be placed here (fixed-suit foundations).
     pub fixed_suit: Option<Suit>,
+    /// A target-specific rule for an unoccupied pile.
+    pub empty_override: Option<EmptyAccepts>,
     /// Most cards the zone can hold (a free cell holds one).
     pub capacity: Option<u8>,
     /// Zones that cover this one: its cards are playable only once all of them are empty.
@@ -89,6 +91,7 @@ impl ZoneSpec {
             layout,
             grid,
             fixed_suit: None,
+            empty_override: None,
             capacity: None,
             blocked_by: Vec::new(),
         }
@@ -99,6 +102,10 @@ impl ZoneSpec {
     }
     pub fn capacity(mut self, capacity: u8) -> Self {
         self.capacity = Some(capacity);
+        self
+    }
+    pub fn empty_override(mut self, rule: EmptyAccepts) -> Self {
+        self.empty_override = Some(rule);
         self
     }
     pub fn fixed_suit(mut self, suit: Suit) -> Self {
@@ -280,6 +287,8 @@ pub enum DealStep {
     },
     /// Deal one card of this rank to each fixed-suit zone of the role.
     RankToSuitPiles { role: ZoneRole, rank: Rank },
+    /// Put the sole remaining card into its fixed-suit target pile.
+    LastCardToSuitPile { role: ZoneRole },
     /// Move matching cards to the bottom of every already-dealt pile of the role,
     /// preserving order among matches and among all other cards.
     StableRankFirst { role: ZoneRole, rank: Rank },
@@ -683,6 +692,18 @@ impl GameSpec {
                     return err("rank opening needs suited target piles");
                 }
             }
+            if let DealStep::LastCardToSuitPile { role } = step {
+                let targets = self.zones_of(*role);
+                if targets.len() != Suit::ALL.len()
+                    || Suit::ALL.iter().any(|&suit| {
+                        !targets
+                            .iter()
+                            .any(|id| self.zones[id.index()].fixed_suit == Some(suit))
+                    })
+                {
+                    return err("last-card opening needs one target for each suit");
+                }
+            }
             if let DealStep::OpenTails { role, columns } = step {
                 if columns.len() != self.zones_of(*role).len()
                     || columns.iter().any(|&(height, open)| open > height)
@@ -718,6 +739,7 @@ impl GameSpec {
                 | DealStep::RoundRobinWithFoundationPromotions { role: r }
                 | DealStep::SpecificCard { role: r, .. }
                 | DealStep::RankToSuitPiles { role: r, .. }
+                | DealStep::LastCardToSuitPile { role: r }
                 | DealStep::StableRankFirst { role: r, .. }
                 | DealStep::Rest { role: r, .. } => *r,
             };

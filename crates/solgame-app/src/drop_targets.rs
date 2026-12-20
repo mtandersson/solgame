@@ -26,7 +26,7 @@ fn landing(r: Rect) {
     }
 }
 
-fn klondike_targets(table: &Table, source: Source) -> Vec<Spot> {
+pub fn klondike_targets(table: &Table, source: Source) -> Vec<Spot> {
     let from = match source {
         Source::Column(column, index) => solgame_core::Source::Tableau { column, index },
         Source::Waste => solgame_core::Source::Waste,
@@ -35,10 +35,7 @@ fn klondike_targets(table: &Table, source: Source) -> Vec<Spot> {
     let game = &table.game;
     let mut targets = Vec::new();
     for i in 0..solgame_app::klondike_game::KlondikeGame::COLUMN_COUNT {
-        if game.can_apply(Move::Transfer {
-            from,
-            to: Destination::Tableau(i),
-        }) {
+        if game.can_transfer_explicitly(from, Destination::Tableau(i)) {
             targets.push(Spot::Column(i, game.column(i).len().saturating_sub(1)));
         }
     }
@@ -66,7 +63,7 @@ pub fn klondike(table: &Table) {
     }
 }
 
-fn free_targets(table: &FreeTable, source: Source) -> Vec<Zone> {
+pub fn free_targets(table: &FreeTable, source: Source) -> Vec<Zone> {
     let game = &table.game;
     let (from, count) = match source {
         Source::Column(i, index) => (
@@ -107,21 +104,27 @@ pub fn spider(table: &SpiderTable) {
         return;
     };
     let layout = table.layout();
-    let compound = table.game.can_lift_compound(from, index);
-    for to in 0..table.game.columns().len() {
-        if table.game.can_transfer(from, index, to)
-            || (compound && table.game.can_compound_transfer(from, index, to))
+    for to in spider_targets(table, from, index) {
+        if let Some(rect) = layout
+            .column(&table.game, to)
+            .last()
+            .copied()
+            .or_else(|| layout.slot(Zone::Column(to)))
         {
-            if let Some(rect) = layout
-                .column(&table.game, to)
-                .last()
-                .copied()
-                .or_else(|| layout.slot(Zone::Column(to)))
-            {
-                landing(rect);
-            }
+            landing(rect);
         }
     }
+}
+pub fn spider_targets(
+    table: &SpiderTable,
+    from: usize,
+    index: usize,
+) -> impl Iterator<Item = usize> + '_ {
+    let compound = table.game.can_lift_compound(from, index);
+    (0..table.game.columns().len()).filter(move |&to| {
+        table.game.can_transfer(from, index, to)
+            || (compound && table.game.can_compound_transfer(from, index, to))
+    })
 }
 
 #[cfg(test)]

@@ -52,7 +52,7 @@ mod viewport;
 mod win_dialog;
 mod window_size;
 
-use appearance::Appearance;
+use appearance::{Appearance, InputStyle};
 use appearance_panel::{FacePicker, FacePickerAction, Panel};
 use art::{
     board_band, board_face, card_back_themed, centered, draw_flights, face_band, face_themed,
@@ -222,6 +222,146 @@ fn generic_hit(table: &GenericTable, p: Vec2) -> Option<GenericSpot> {
         })
 }
 
+fn pyramid_click(
+    active: &mut PyramidTable,
+    spot: PyramidSpot,
+    look: Appearance,
+    clicks: &mut table_input::Clicks,
+) {
+    let single = look.single && look.input != InputStyle::Drag && active.selection().is_none();
+    active.activate(spot);
+    if single {
+        if let Some(zone) = active
+            .selection()
+            .and_then(|src| active.game().zone_of(src))
+        {
+            let mut partners = active
+                .rules()
+                .legal_actions()
+                .into_iter()
+                .filter_map(|a| match a {
+                    EngineAction::Pair(a, b) if a == zone => Some(b),
+                    EngineAction::Pair(a, b) if b == zone => Some(a),
+                    _ => None,
+                });
+            if let Some(other) = partners
+                .next()
+                .filter(|_| partners.next().is_none())
+                .and_then(|z| active.game().source(z))
+            {
+                active.activate(PyramidSpot::Card(other));
+                clicks.committed();
+            }
+        }
+    }
+}
+fn spider_click(
+    spider: &mut SpiderTable,
+    source: SpiderSpot,
+    mouse: Vec2,
+    look: Appearance,
+    clicks: &mut table_input::Clicks,
+    motion: &mut DealMotion,
+    reduced_motion: bool,
+) {
+    if look.input != InputStyle::Drag || source.0 == Zone::Stock {
+        let single = look.single
+            && spider.selected.is_none()
+            && spider_hit(spider, mouse) == Some(source)
+            && clicks.is_click();
+        spider_activate(spider, source, motion, reduced_motion);
+        if single && spider.selected == Some(source) {
+            if let Zone::Column(from) = source.0 {
+                let target = {
+                    let mut targets = drop_targets::spider_targets(spider, from, source.1);
+                    targets.next().filter(|_| targets.next().is_none())
+                };
+                if let Some(to) = target {
+                    spider.transfer(source, SpiderSpot(Zone::Column(to), 0));
+                    clicks.committed();
+                }
+            }
+        }
+    }
+}
+fn klondike_click(
+    table: &mut Table,
+    source: Spot,
+    exact: bool,
+    clicks: &mut table_input::Clicks,
+    look: Appearance,
+) {
+    if look.input == InputStyle::Drag && source != Spot::Stock {
+        return;
+    }
+    let single = look.single && clicks.is_click() && exact && table.selected.is_none();
+    let double = clicks.finish(
+        table_input::BoardCard::Klondike(source),
+        exact,
+        table.selected == Some(source),
+    );
+    if double
+        && table.quick_at(
+            source,
+            look.double_foundation.unwrap_or(true),
+            look.double_tableau,
+        )
+    {
+        return;
+    }
+    table.activate(source);
+    if single && table.selected == Some(source) {
+        let src = match source {
+            Spot::Column(c, i) => held::Source::Column(c, i),
+            Spot::Waste => held::Source::Waste,
+            _ => return,
+        };
+        if let [target] = drop_targets::klondike_targets(table, src)[..] {
+            table.activate(target);
+            clicks.committed();
+        }
+    }
+}
+
+fn free_click(
+    free: &mut FreeTable,
+    source: FreeSpot,
+    exact: bool,
+    clicks: &mut table_input::Clicks,
+    look: Appearance,
+) {
+    if look.input == InputStyle::Drag {
+        return;
+    }
+    let single = look.single && clicks.is_click() && exact && free.selected.is_none();
+    let double = clicks.finish(
+        table_input::BoardCard::FreeCell(source),
+        exact,
+        free.selected == Some(source),
+    );
+    if double
+        && free.quick_at(
+            source,
+            look.double_foundation.unwrap_or(true),
+            look.double_tableau,
+        )
+    {
+        return;
+    }
+    free.activate(source);
+    if single && free.selected == Some(source) {
+        let src = match source.0 {
+            Zone::Column(c) => held::Source::Column(c, source.1),
+            Zone::Cell(c) => held::Source::Cell(c),
+            _ => return,
+        };
+        if let [target] = drop_targets::free_targets(free, src)[..] {
+            free.transfer(source, FreeSpot(target, 0));
+            clicks.committed();
+        }
+    }
+}
+
 fn shared_click(
     active: &mut GenericTable,
     spot: GenericSpot,
@@ -229,9 +369,18 @@ fn shared_click(
     clicks: &mut table_input::Clicks,
     look: Appearance,
 ) {
+    if look.input == InputStyle::Drag && active.needs_drag(spot) {
+        return;
+    }
+    let exact = generic_hit(active, mouse) == Some(spot);
+    let single = look.input != InputStyle::Drag
+        && look.single
+        && clicks.is_click()
+        && exact
+        && active.selected.is_none();
     let double = clicks.finish(
         table_input::BoardCard::Shared(spot),
-        generic_hit(active, mouse) == Some(spot),
+        exact,
         active.selected == Some(spot),
     );
     if !double
@@ -242,6 +391,12 @@ fn shared_click(
         )
     {
         active.activate(spot);
+        if single && active.selected == Some(spot) {
+            if let Some(target) = active.only_target() {
+                active.activate(target);
+                clicks.committed();
+            }
+        }
     }
 }
 
@@ -285,38 +440,32 @@ fn shared_double_click_uses_exact_hit_and_independent_preferences() {
 fn shared_click_spends_buried_draw_on_the_exact_card() {
     use solgame_core::engine::fan::THREE_SHUFFLES_AND_A_DRAW;
 
-    let mut table = GenericTable::new(THREE_SHUFFLES_AND_A_DRAW, 9).unwrap();
-    let board = GenericBoard::new(&table.game, generic_layout(&table));
-    let from = ZoneId(1);
-    let to = ZoneId(18);
-    let ace = table.game.zone(from)[0];
-    let card = board.card_rects(&table.game, from)[0];
-    let buried_point = vec2(card.center().x, card.y + 3.);
-    let target_point = board.slot(to).unwrap().center();
-    let mut clicks = table_input::Clicks::default();
-    let spot = generic_hit(&table, buried_point).unwrap();
-    assert_eq!((spot.zone, spot.index), (from, 0));
-    clicks.update(0., buried_point, true, false);
-    shared_click(
-        &mut table,
-        spot,
-        buried_point,
-        &mut clicks,
-        Appearance::default(),
-    );
-    assert_eq!(table.selected, Some(spot));
-    let target = generic_hit(&table, target_point).unwrap();
-    assert_eq!(target.zone, to);
-    clicks.update(1., target_point, true, false);
-    shared_click(
-        &mut table,
-        target,
-        target_point,
-        &mut clicks,
-        Appearance::default(),
-    );
-    assert_eq!(table.game.zone(to), &[ace]);
-    assert!(!table.game.remaining_buried_draw());
+    for input in InputStyle::ALL {
+        let look = Appearance {
+            input,
+            ..Appearance::default()
+        };
+        let mut table = GenericTable::new(THREE_SHUFFLES_AND_A_DRAW, 9).unwrap();
+        let board = GenericBoard::new(&table.game, generic_layout(&table));
+        let from = ZoneId(1);
+        let to = ZoneId(18);
+        let ace = table.game.zone(from)[0];
+        let card = board.card_rects(&table.game, from)[0];
+        let buried_point = vec2(card.center().x, card.y + 3.);
+        let target_point = board.slot(to).unwrap().center();
+        let mut clicks = table_input::Clicks::default();
+        let spot = generic_hit(&table, buried_point).unwrap();
+        assert_eq!((spot.zone, spot.index), (from, 0));
+        clicks.update(0., buried_point, true, false);
+        shared_click(&mut table, spot, buried_point, &mut clicks, look);
+        assert_eq!(table.selected, Some(spot));
+        let target = generic_hit(&table, target_point).unwrap();
+        assert_eq!(target.zone, to);
+        clicks.update(1., target_point, true, false);
+        shared_click(&mut table, target, target_point, &mut clicks, look);
+        assert_eq!(table.game.zone(to), &[ace]);
+        assert!(!table.game.remaining_buried_draw());
+    }
 }
 
 /// A same-pile pairing drag must never turn into a single-card removal,
@@ -605,6 +754,10 @@ fn preview_choice(look: &mut Appearance, index: usize, back: bool) {
         5 => look.show_timer = !look.show_timer,
         7 => look.auto_move = !look.auto_move,
         8 => look.drop_hints = !look.drop_hints,
+        appearance_panel::INPUT => {
+            look.input = InputStyle::ALL[(look.input as usize + if back { 2 } else { 1 }) % 3]
+        }
+        appearance_panel::SINGLE => look.single = !look.single,
         appearance_panel::FORCED_REVEALS => look.forced_reveals = !look.forced_reveals,
         16 => look.right_foundation = next_foundation(look.right_foundation),
         18 => look.double_foundation = next_foundation(look.double_foundation),
@@ -5767,22 +5920,23 @@ async fn main() {
                 || !keys_pressed.is_empty()
                 || deal_motion.active(),
         );
-        let right_allowed = right_click_allowed(
-            right_pressed
-                && !is_key_down(KeyCode::LeftControl)
-                && !is_key_down(KeyCode::RightControl),
-            overlay,
-            raw_press
-                || raw_hold
-                || raw_release
-                || middle_or_wheel
-                || prev_held.is_some()
-                || down.is_some()
-                || free_down.is_some()
-                || generic_down.is_some()
-                || !keys_pressed.is_empty(),
-            deal_motion.active(),
-        );
+        let right_allowed = look.input != InputStyle::Drag
+            && right_click_allowed(
+                right_pressed
+                    && !is_key_down(KeyCode::LeftControl)
+                    && !is_key_down(KeyCode::RightControl),
+                overlay,
+                raw_press
+                    || raw_hold
+                    || raw_release
+                    || middle_or_wheel
+                    || prev_held.is_some()
+                    || down.is_some()
+                    || free_down.is_some()
+                    || generic_down.is_some()
+                    || !keys_pressed.is_empty(),
+                deal_motion.active(),
+            );
 
         // Stop FreeCell even when input is consumed by a global overlay.
         // Only a deliberate, isolated toggle reaches the FreeCell toolbar below.
@@ -5947,7 +6101,10 @@ async fn main() {
                     appearance_focus = index;
                     preview_choice(&mut look, index, false);
                 } else if (pressed(Left) || pressed(Right))
-                    && matches!(appearance_focus, 9 | 10 | 14 | appearance_panel::SCORING)
+                    && matches!(
+                        appearance_focus,
+                        9 | 10 | 14 | appearance_panel::SCORING | appearance_panel::INPUT
+                    )
                 {
                     preview_choice(&mut look, appearance_focus, pressed(Left));
                 } else if pressed(Tab)
@@ -5968,6 +6125,8 @@ async fn main() {
                         look.style = palette::Style::ALL[i];
                     } else if group == 14 {
                         look.four_colour = i == 1;
+                    } else if group == appearance_panel::INPUT {
+                        look.input = InputStyle::ALL[i];
                     } else if group == appearance_panel::SCORING {
                         look.scoring = appearance_panel::SCORE_MODES[i];
                     } else {
@@ -6571,7 +6730,7 @@ async fn main() {
                 active.stop_finish();
             }
         }
-        let left_pressed = left_pressed && !request_hint;
+        let left_pressed = left_pressed && !request_hint && !clicks.repeats_move(get_time(), mouse);
         if let Some(active) = &mut table.forty {
             use KeyCode::*;
             for (index, key) in [F2, F3, F4].into_iter().enumerate() {
@@ -6692,7 +6851,9 @@ async fn main() {
                         Some(Gesture::Activate(spot)) if click => {
                             shared_click(active, spot, mouse, &mut clicks, look);
                         }
-                        Some(Gesture::Transfer(from, to)) => active.transfer(from, to),
+                        Some(Gesture::Transfer(from, to)) if look.input != InputStyle::Click => {
+                            active.transfer(from, to)
+                        }
                         _ => {}
                     }
                 }
@@ -6701,7 +6862,7 @@ async fn main() {
                 // A release swallowed by a command or Escape ends the press too.
                 generic_down = None;
             }
-            if left_down && confirm.is_none() {
+            if look.input != InputStyle::Click && left_down && confirm.is_none() {
                 held::set(drag_held(
                     prev_held,
                     generic_down.map(|(_, press)| press),
@@ -6856,7 +7017,7 @@ async fn main() {
                 } else if left_pressed {
                     keys = false;
                     if let Some(spot) = pyramid_board::hit(&active.game().view(), mouse) {
-                        active.activate(spot);
+                        pyramid_click(active, spot, look, &mut clicks);
                     }
                 }
             }
@@ -7053,26 +7214,16 @@ async fn main() {
                     free_hit(free, p)
                 }) {
                     Some(Gesture::Activate(source)) => {
-                        let double = clicks.finish(
-                            table_input::BoardCard::FreeCell(source),
-                            free_hit(free, mouse) == Some(source),
-                            free.selected == Some(source),
-                        );
-                        if !double
-                            || !free.quick_at(
-                                source,
-                                look.double_foundation.unwrap_or(true),
-                                look.double_tableau,
-                            )
-                        {
-                            free.activate(source);
-                        }
+                        let exact = free_hit(free, mouse) == Some(source);
+                        free_click(free, source, exact, &mut clicks, look);
                     }
-                    Some(Gesture::Transfer(source, target)) => free.transfer(source, target),
-                    None => {}
+                    Some(Gesture::Transfer(source, target)) if look.input != InputStyle::Click => {
+                        free.transfer(source, target)
+                    }
+                    _ => {}
                 }
             }
-            if left_down && confirm.is_none() {
+            if look.input != InputStyle::Click && left_down && confirm.is_none() {
                 held::set(drag_held(
                     prev_held,
                     free_down.map(|(_, press)| press),
@@ -7244,13 +7395,23 @@ async fn main() {
                     spider_hit(spider, p)
                 }) {
                     Some(Gesture::Activate(source)) => {
-                        spider_activate(spider, source, &mut deal_motion, reduced_motion)
+                        spider_click(
+                            spider,
+                            source,
+                            mouse,
+                            look,
+                            &mut clicks,
+                            &mut deal_motion,
+                            reduced_motion,
+                        );
                     }
-                    Some(Gesture::Transfer(source, target)) => spider.transfer(source, target),
-                    None => {}
+                    Some(Gesture::Transfer(source, target)) if look.input != InputStyle::Click => {
+                        spider.transfer(source, target)
+                    }
+                    _ => {}
                 }
             }
-            if left_down && confirm.is_none() {
+            if look.input != InputStyle::Click && left_down && confirm.is_none() {
                 held::set(drag_held(
                     prev_held,
                     spider_down.map(|(_, press)| press),
@@ -7407,30 +7568,24 @@ async fn main() {
             }
             match release(down.take(), mouse, prev_held.as_ref(), |p| hit(&table, p)) {
                 Some(Gesture::Activate(source)) => {
-                    let double = clicks.finish(
-                        table_input::BoardCard::Klondike(source),
-                        hit(&table, mouse) == Some(source),
-                        table.selected == Some(source),
-                    );
-                    if !double
-                        || !table.quick_at(
-                            source,
-                            look.double_foundation.unwrap_or(true),
-                            look.double_tableau,
-                        )
-                    {
-                        table.activate(source);
-                    }
+                    let exact = hit(&table, mouse) == Some(source);
+                    klondike_click(&mut table, source, exact, &mut clicks, look);
                 }
                 Some(Gesture::Transfer(source, target))
-                    if source != Spot::Stock && target != Spot::Stock =>
+                    if look.input != InputStyle::Click
+                        && source != Spot::Stock
+                        && target != Spot::Stock =>
                 {
                     table.drag_transfer(source, target);
                 }
                 _ => {}
             }
         }
-        if left_down && !keyboard_handled && board_enabled(confirm, celebration_active) {
+        if look.input != InputStyle::Click
+            && left_down
+            && !keyboard_handled
+            && board_enabled(confirm, celebration_active)
+        {
             held::set(drag_held(
                 prev_held,
                 down.map(|(_, press)| press),
@@ -8719,4 +8874,60 @@ mod identity_tests {
         assert_eq!(conf.window_title, "Solgame");
         assert_eq!(conf.platform.linux_wm_class, "Solgame");
     }
+}
+
+#[test]
+fn single_click_moves_once_preserves_ambiguity_and_undo() {
+    let look = Appearance {
+        single: true,
+        ..Appearance::default()
+    };
+    let mut clicks = table_input::Clicks::default();
+    let p = Vec2::ZERO;
+    let mut t = Table::new(5);
+    let original = t.game.rules().clone();
+    clicks.update(0., p, true, false);
+    klondike_click(&mut t, Spot::Column(2, 2), true, &mut clicks, look);
+    assert_eq!(t.game.move_count(), 1);
+    clicks.update(0.1, p, true, false);
+    assert!(clicks.repeats_move(0.1, p));
+    assert!(!clicks.is_click());
+    t.undo();
+    assert_eq!(t.game.rules().move_count(), 0);
+    for i in 0..original.spec().zones.len() {
+        let z = ZoneId(i as u16);
+        assert_eq!(original.zone(z), t.game.rules().zone(z));
+    }
+    let mut f = FreeTable::new(5);
+    clicks.update(1., p, true, false);
+    let spot = FreeSpot(Zone::Column(3), 6);
+    free_click(&mut f, spot, true, &mut clicks, look);
+    assert_eq!(f.selected, Some(spot));
+    assert_eq!(f.game.rules().move_count(), 0);
+}
+
+#[test]
+fn single_click_shared_uses_only_exact_legal_target() {
+    let mut t = GenericTable::new("klondike-draw1", 5).unwrap();
+    let zone = t.game.spec().zones_of(ZoneRole::Tableau)[2];
+    let point = GenericBoard::new(&t.game, generic_layout(&t))
+        .card_rects(&t.game, zone)
+        .last()
+        .unwrap()
+        .center();
+    let mut clicks = table_input::Clicks::default();
+    clicks.update(0., point, true, false);
+    let spot = generic_hit(&t, point).unwrap();
+    shared_click(
+        &mut t,
+        spot,
+        point,
+        &mut clicks,
+        Appearance {
+            single: true,
+            ..Appearance::default()
+        },
+    );
+    assert_eq!(t.game.move_count(), 1);
+    assert!(t.selected.is_none());
 }

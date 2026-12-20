@@ -35,7 +35,19 @@ pub fn confirm_abandon() -> bool {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InputStyle {
+    Both,
+    Drag,
+    Click,
+}
+impl InputStyle {
+    pub const ALL: [Self; 3] = [Self::Both, Self::Drag, Self::Click];
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Appearance {
+    pub input: InputStyle,
+    pub single: bool,
     pub style: Style,
     pub draw: DrawProfile,
     pub table: TableTheme,
@@ -79,6 +91,8 @@ impl Default for Appearance {
             right_tableau: false,
             double_foundation: None,
             double_tableau: false,
+            input: InputStyle::Both,
+            single: false,
             confirm_abandon: true,
             show_timer: true,
             scoring: ScoringMode::None,
@@ -119,6 +133,9 @@ impl Appearance {
                 "right-foundation=off" => result.right_foundation = Some(false),
                 "double-foundation=on" => result.double_foundation = Some(true),
                 "double-foundation=off" => result.double_foundation = Some(false),
+                "input=click" => result.input = InputStyle::Click,
+                "input=drag" => result.input = InputStyle::Drag,
+                "single=on" => result.single = true,
                 "double-tableau=on" => result.double_tableau = true,
                 "right-tableau=on" => result.right_tableau = true,
                 "drop-hints=on" => result.drop_hints = true,
@@ -157,10 +174,10 @@ impl Appearance {
         };
         let on = |v: bool| if v { "on" } else { "off" };
         format!(
-            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\nforced-reveals={}\nright-foundation={}\ndouble-foundation={}\ndouble-tableau={}\nright-tableau={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nklondike-score={}\nstyle={}\ndraw={}\nsuits={}\n",
+            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\nforced-reveals={}\nright-foundation={}\ndouble-foundation={}\ndouble-tableau={}\nright-tableau={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nklondike-score={}\nstyle={}\ndraw={}\nsuits={}\ninput={}\nsingle={}\n",
             on(self.auto_move),on(self.forced_reveals),
             self.right_foundation.map(on).unwrap_or("native"),self.double_foundation.map(on).unwrap_or("native"),on(self.double_tableau),on(self.right_tableau),on(self.drop_hints),
-            on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),match self.scoring { ScoringMode::None => "none", ScoringMode::Standard => "standard", ScoringMode::Vegas => "vegas" },self.style.name(),if self.draw==DrawProfile::Three{3}else{1},if self.four_colour{"four-colour"}else{"two-colour"}
+            on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),match self.scoring { ScoringMode::None => "none", ScoringMode::Standard => "standard", ScoringMode::Vegas => "vegas" },self.style.name(),if self.draw==DrawProfile::Three{3}else{1},if self.four_colour{"four-colour"}else{"two-colour"},match self.input{InputStyle::Click=>"click",InputStyle::Both=>"both",InputStyle::Drag=>"drag"},on(self.single)
         )
     }
 
@@ -320,6 +337,8 @@ mod tests {
             right_tableau: true,
             double_foundation: Some(true),
             double_tableau: true,
+            input: InputStyle::Click,
+            single: true,
             confirm_abandon: false,
             show_timer: false,
             show_stuck: false,

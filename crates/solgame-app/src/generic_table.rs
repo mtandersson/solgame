@@ -319,6 +319,57 @@ impl GenericTable {
         Some((zone, self.game.zone(zone).len() - count))
     }
 
+    /// Keep mandatory click actions (including lone removals) in drag mode.
+    pub fn needs_drag(&self, spot: Spot) -> bool {
+        if self.role(spot.zone) == ZoneRole::Stock {
+            return false;
+        }
+        if let Some(selected) = self.selected {
+            return self.buried_draw_index(selected).is_none();
+        }
+        self.lift(spot).is_some()
+            && !(self.uses_pair_gestures() && self.game.can_apply(Action::Remove(spot.zone)))
+    }
+
+    /// Probe the same source and destination as activate, without committing
+    /// any speculative moves. Count destinations, not paths to the same pile.
+    pub fn only_target(&self) -> Option<Spot> {
+        let picked = self.selected?;
+        let from = picked.zone;
+        let mut targets = (0..self.piles.len()).map(|i| self.at(i)).filter(|&target| {
+            let to = target.zone;
+            if from == to {
+                return false;
+            }
+            if self.uses_pair_gestures() {
+                let pair = if from.index() < to.index() {
+                    Action::Pair(from, to)
+                } else {
+                    Action::Pair(to, from)
+                };
+                return self.pair_card(target) && self.game.can_apply(pair);
+            }
+            if self.is_discard_target(target) {
+                return self.game.can_apply(Action::Remove(from));
+            }
+            if let Some(index) = self.buried_draw_index(picked) {
+                return self
+                    .game
+                    .can_apply(Action::ExtractBuried { from, index, to });
+            }
+            self.source(picked).is_some_and(|(_, n)| {
+                let count = n as u8;
+                self.game.can_apply(Action::Move { from, count, to })
+                    || (self.game.can_lift_compound(from, n)
+                        && self
+                            .game
+                            .can_apply(Action::CompoundMove { from, count, to }))
+            })
+        });
+        let first = targets.next()?;
+        targets.next().is_none().then_some(first)
+    }
+
     /// A drag from one pile dropped on another: pick up `from` and play it on
     /// `to`, exactly as two clicks would.
     pub fn transfer(&mut self, from: Spot, to: Spot) {

@@ -10,7 +10,9 @@ pub const BUTTON: Rect = crate::chrome::Tool::Look.rect();
 pub const CLOSE: Rect = Rect::new(728., 608., 104., 33.);
 pub const CANCEL: Rect = Rect::new(608., 608., 104., 33.);
 pub const RESTORE: Rect = Rect::new(168., 608., 172., 33.);
-pub const COUNT: usize = 21;
+pub const COUNT: usize = 23;
+pub const INPUT: usize = 21;
+pub const SINGLE: usize = 22;
 
 /// Options panel and the nested card picker (#576): each is centred in the
 /// window at its design size and shrinks to fit a small one, with paint and
@@ -47,7 +49,9 @@ pub fn score_index(mode: ScoringMode) -> usize {
 const SEGMENT_TITLE_SIZE: f32 = 16.;
 const SEGMENT_TITLE_GAP: f32 = 7.;
 fn segment(group: usize, i: usize) -> Rect {
-    let width = if matches!(group, 9 | SCORING) {
+    let width = if group == INPUT {
+        106.
+    } else if matches!(group, 9 | SCORING) {
         68.
     } else {
         120.
@@ -59,6 +63,7 @@ fn segment(group: usize, i: usize) -> Rect {
             14 => 355.,
             10 => 440.,
             SCORING => 488.,
+            INPUT => 558.,
             _ => unreachable!("only option segments have geometry"),
         },
         width - 3.,
@@ -71,7 +76,13 @@ pub fn segment_at() -> Option<(usize, usize)> {
 }
 
 fn segment_at_point(mouse: Vec2) -> Option<(usize, usize)> {
-    for (group, n) in [(9, 4), (10, 2), (14, 2), (SCORING, SCORE_MODES.len())] {
+    for (group, n) in [
+        (9, 4),
+        (10, 2),
+        (14, 2),
+        (SCORING, SCORE_MODES.len()),
+        (INPUT, 3),
+    ] {
         for i in 0..n {
             if segment(group, i).contains(mouse) {
                 return Some((group, i));
@@ -81,9 +92,11 @@ fn segment_at_point(mouse: Vec2) -> Option<(usize, usize)> {
     None
 }
 
-const ROWS: usize = 11;
+const ROWS: usize = 12;
 const fn row_focus(i: usize) -> usize {
-    if i < 6 {
+    if i == 11 {
+        SINGLE
+    } else if i < 6 {
         i + 3
     } else if i == 10 {
         FORCED_REVEALS
@@ -101,6 +114,7 @@ pub const fn row_rect(index: usize) -> Rect {
         2 => Rect::new(LEFT, 312., 322., 19.),
         3 => Rect::new(LEFT, 334., 322., 19.),
         4 => Rect::new(LEFT, 356., 322., 19.),
+        11 => Rect::new(LEFT, 566., 322., 19.),
         10 => Rect::new(LEFT, 378., 322., 19.),
         0 => Rect::new(LEFT, 436., 322., 19.),
         5 => Rect::new(LEFT, 458., 322., 19.),
@@ -110,7 +124,7 @@ pub const fn row_rect(index: usize) -> Rect {
             157.,
             19.,
         ),
-        _ => panic!("only rows 0 to 10 have geometry"),
+        _ => panic!("only rows 0 to 11 have geometry"),
     }
 }
 
@@ -131,10 +145,12 @@ const TAB_ORDER: [usize; COUNT] = [
     17,
     18,
     19,
+    SINGLE,
     9,
     14,
     10,
     SCORING,
+    INPUT,
     11,
     12,
     13,
@@ -307,6 +323,7 @@ fn paint(look: Appearance, focus: usize, mouse: Vec2) {
         ("Mouse", 168., 502., 322.),
         ("Appearance", 514., 276., 318.),
         ("Next deal · Klondike", 514., 404., 318.),
+        ("Card transfers", 514., 544., 318.),
     ] {
         words(title, x, y, 17., rgb(palette().accent));
         draw_line(x, y + 6., x + w, y + 6., 1., rgb(palette().border));
@@ -335,6 +352,7 @@ fn paint(look: Appearance, focus: usize, mouse: Vec2) {
             look.forced_reveals,
             "",
         ),
+        ("Click/tap to the only legal target", look.single, ""),
     ];
     for (i, (label, on, key)) in rows.into_iter().enumerate() {
         let r = row_rect(i);
@@ -435,6 +453,12 @@ fn paint(look: Appearance, focus: usize, mouse: Vec2) {
             &["None", "Standard", "Vegas"][..],
             score_index(look.scoring),
         ),
+        (
+            INPUT,
+            "",
+            &["Both", "Drag only", "Click only"][..],
+            look.input as usize,
+        ),
     ] {
         let r = segment(group, 0);
         words(
@@ -527,7 +551,7 @@ mod tests {
     use super::*;
     #[test]
     fn four_next_deal_and_appearance_segments_leave_font_and_focus_clearance() {
-        let groups = [9, 14, 10, SCORING];
+        let groups = [9, 14, 10, SCORING, INPUT];
         let mut previous_bottom = choice_rect(2).bottom();
         for group in groups {
             let first = segment(group, 0);
@@ -564,7 +588,7 @@ mod tests {
     fn forced_reveals_is_a_distinct_keyboard_and_pointer_option() {
         let rect = row_rect(10);
         assert_eq!(row_focus(10), FORCED_REVEALS);
-        assert_eq!(COUNT - 1, FORCED_REVEALS);
+        assert_eq!(COUNT - 1, SINGLE);
         assert_eq!(choice_at_point(rect.center()), Some(FORCED_REVEALS));
         for other in (0..10).map(row_rect).chain([RESTORE, CANCEL, CLOSE]) {
             assert!(!rect.overlaps(&other));
@@ -815,7 +839,13 @@ mod face_picker_tests {
         let mut parts = vec![RESTORE, CANCEL, CLOSE];
         parts.extend((0..3).map(choice_rect));
         parts.extend((0..ROWS).map(row_rect));
-        for (group, n) in [(9, 4), (10, 2), (14, 2), (SCORING, SCORE_MODES.len())] {
+        for (group, n) in [
+            (9, 4),
+            (10, 2),
+            (14, 2),
+            (SCORING, SCORE_MODES.len()),
+            (INPUT, 3),
+        ] {
             parts.extend((0..n).map(|i| segment(group, i)));
         }
         inside(OPTIONS, &parts);

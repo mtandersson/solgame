@@ -1383,6 +1383,35 @@ fn extract_opening_card(
     Ok(state)
 }
 
+fn deal_open_tails(
+    spec: &GameSpec,
+    role: ZoneRole,
+    columns: &[(u8, u8)],
+    deck: &mut Vec<CardState>,
+    zones: &mut [Vec<CardState>],
+) -> Result<(), SpecError> {
+    let ids = spec.zones_of(role);
+    if columns.len() != ids.len()
+        || columns.iter().map(|&(h, _)| usize::from(h)).sum::<usize>() > deck.len()
+    {
+        return Err(SpecError(format!(
+            "{}: deal heights do not fit remaining deck or target zones",
+            spec.id
+        )));
+    }
+    for row in 0..columns.iter().map(|&(h, _)| h).max().unwrap_or(0) {
+        for (id, &(height, open)) in ids.iter().zip(columns) {
+            if row < height {
+                zones[id.index()].push(CardState {
+                    face_up: height - row <= open,
+                    ..deck.pop().expect("deck covers the deal")
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
 fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
     let run_suits: Vec<Suit> = spec
         .run_suits
@@ -1477,29 +1506,11 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                 heights,
                 face_up_tail,
             } => {
-                let ids = spec.zones_of(*role);
-                if heights.len() != ids.len()
-                    || heights
-                        .iter()
-                        .map(|&height| usize::from(height))
-                        .sum::<usize>()
-                        > deck.len()
-                {
-                    return Err(SpecError(format!(
-                        "{}: deal heights do not fit remaining deck or target zones",
-                        spec.id
-                    )));
-                }
-                for row in 0..heights.iter().copied().max().unwrap_or(0) {
-                    for (id, &h) in ids.iter().zip(heights) {
-                        if row < h {
-                            zones[id.index()].push(CardState {
-                                face_up: h - row <= *face_up_tail,
-                                ..deck.pop().expect("deck covers the deal")
-                            });
-                        }
-                    }
-                }
+                let columns: Vec<_> = heights.iter().map(|&h| (h, *face_up_tail)).collect();
+                deal_open_tails(spec, *role, &columns, &mut deck, &mut zones)?;
+            }
+            DealStep::OpenTails { role, columns } => {
+                deal_open_tails(spec, *role, columns, &mut deck, &mut zones)?;
             }
             DealStep::RoundRobin { role, face_up } => {
                 let ids = spec.zones_of(*role);

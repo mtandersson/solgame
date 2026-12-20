@@ -2,7 +2,10 @@
 //! conservative autoplay and the complete finish plan. They only read the
 //! position and propose [`Action`]s; the caller applies them.
 
-use super::{Action, EmptyAccepts, Game as _, RankStep, RuleGame, SuitRule, ZoneId, ZoneRole};
+use super::{
+    Action, EmptyAccepts, Game as _, MaxRun, RankStep, RuleGame, SuitRule, WinRule, ZoneId,
+    ZoneRole,
+};
 use crate::{Rank, Suit};
 
 /// Cards of this suit already on foundations.
@@ -140,6 +143,72 @@ pub fn removal_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
         let discarded = sim.zone(discard).len();
         sim.apply(action).ok()?;
         if sim.zone(discard).len() <= discarded {
+            return None;
+        }
+        plan.push(action);
+        if sim.is_won() {
+            return Some(plan);
+        }
+    }
+    None
+}
+
+/// A complete single-target finish for a fully visible, stockless tableau.
+/// Follow the first legal single-card transfer to the sole waste in engine
+/// order. Never draw, rearrange, search other choices, or return a partial line.
+pub fn target_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
+    let spec = game.spec();
+    let board_role = |role| matches!(role, ZoneRole::Tableau | ZoneRole::Pyramid);
+    if game.is_won()
+        || !matches!(spec.win, WinRule::ZonesEmpty(role) if board_role(role))
+        || spec.first_of(ZoneRole::Foundation).is_some()
+        || spec.rules.is_empty()
+        || !spec.rules.iter().all(|rule| {
+            board_role(rule.from) && rule.to == ZoneRole::Waste && rule.max_run == MaxRun::One
+        })
+        || spec.refill.is_some()
+        || spec.collect.is_some()
+        || spec.pair.is_some()
+        || spec.compaction.is_some()
+        || spec.deal_row.is_some()
+        || spec.clock.is_some()
+    {
+        return None;
+    }
+    let [target] = spec.zones_of(ZoneRole::Waste)[..] else {
+        return None;
+    };
+    let view = game.view();
+    if view.zones.iter().any(|zone| {
+        (zone.role == ZoneRole::Stock && !zone.cards.is_empty())
+            || zone.cards.iter().any(|card| !card.face_up)
+    }) {
+        return None;
+    }
+    let remaining: usize = view
+        .zones
+        .iter()
+        .filter(|zone| board_role(zone.role))
+        .map(|zone| zone.cards.len())
+        .sum();
+
+    let mut sim = game.clone();
+    let mut plan = Vec::new();
+    for _ in 0..remaining {
+        let action = sim.legal_actions().into_iter().find(|action| {
+            matches!(
+                *action,
+                Action::Move { from, to, count: 1 }
+                    if to == target && board_role(spec.zones[from.index()].role)
+            )
+        })?;
+        let Action::Move { from, .. } = action else {
+            return None;
+        };
+        let source_len = sim.zone(from).len();
+        let target_len = sim.zone(target).len();
+        sim.apply(action).ok()?;
+        if sim.zone(from).len() + 1 != source_len || sim.zone(target).len() != target_len + 1 {
             return None;
         }
         plan.push(action);

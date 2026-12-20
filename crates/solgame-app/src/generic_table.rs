@@ -504,8 +504,8 @@ impl GenericTable {
         }
 
         // The conventional colour-based heuristic is not valid for an arbitrary
-        // profile. Require a fully visible, complete win using only foundation
-        // moves or only removals. Never use a stale or partial plan.
+        // profile. Require a fully visible, complete win using only the proven
+        // action family. Never use a stale or partial plan.
         let visible = self.game.view().zones.iter().all(|zone| {
             (zone.role != ZoneRole::Stock || zone.cards.is_empty())
                 && zone.cards.iter().all(|card| card.face_up)
@@ -514,8 +514,10 @@ impl GenericTable {
             .then(|| {
                 if self.game.spec().first_of(ZoneRole::Foundation).is_some() {
                     assist::finish_plan(&self.game)
-                } else {
+                } else if self.game.spec().pair.is_some() {
                     assist::removal_finish_plan(&self.game)
+                } else {
+                    assist::target_finish_plan(&self.game)
                 }
             })
             .flatten()
@@ -526,6 +528,11 @@ impl GenericTable {
                 self.message = match action {
                     Action::Pair(..) => "Safe pair removed.",
                     Action::Remove(_) => "Safe card removed.",
+                    Action::Move { to, .. }
+                        if self.game.spec().zones[to.index()].role == ZoneRole::Waste =>
+                    {
+                        "Safe card moved to the target."
+                    }
                     _ => "Safe card moved to foundation.",
                 };
                 if self.game.is_won() {

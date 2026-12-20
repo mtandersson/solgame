@@ -286,6 +286,13 @@ impl KlondikeGame {
         }
     }
 
+    pub fn can_transfer_explicitly(&self, from: Source, to: Destination) -> bool {
+        self.can_apply(Move::Transfer { from, to })
+            || self
+                .whitehead_compound(from, to)
+                .is_some_and(|action| self.rules.can_apply(action))
+    }
+
     pub fn can_apply(&self, mv: Move) -> bool {
         self.action_for(mv).is_some_and(|a| self.rules.can_apply(a))
     }

@@ -7,6 +7,7 @@ use super::{
     accordion::{accordion, ACCORDION},
     aces_up::{aces_up, ACES_UP},
     australian_patience::{australian_patience, AUSTRALIAN_PATIENCE},
+    bakers_dozen::{bakers_dozen, BAKERS_DOZEN},
     batsford::{batsford, BATSFORD},
     black_hole::{black_hole, BLACK_HOLE},
     canfield::{canfield, CANFIELD},
@@ -138,7 +139,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 85] = [
+const DEFINITIONS: [Definition; 86] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2234,6 +2235,30 @@ const DEFINITIONS: [Definition; 85] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: BAKERS_DOZEN,
+        factory: bakers_dozen,
+        metadata: Metadata {
+            name: "Baker's Dozen",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build four suited foundations from thirteen columns with no spare cells.",
+                layout: "Each column begins with four open cards. Kings sit at the bottom of their own column.",
+                stock: "The whole deck is on the table from the start. There is no stock or redeal.",
+                tip: "Look at the cards already visible under a column before covering its top card.",
+                objective: "Move all 52 cards to their suited Ace-to-King foundations.",
+                moves: &[
+                    "Only the exposed top card of a column can move.",
+                    "Build a column downward by one rank, regardless of suit. An empty column cannot be refilled.",
+                    "Place Aces on the foundations and build each up in suit through King.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["thirteen columns", "open tableau", "singles", "no stock"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2402,6 +2427,7 @@ mod tests {
                 "shamrocks",
                 "wildflower",
                 "five-piles",
+                "bakers-dozen",
             ]
         );
         for entry in entries() {
@@ -2516,6 +2542,7 @@ mod tests {
             shamrocks(),
             wildflower(),
             five_piles(),
+            bakers_dozen(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

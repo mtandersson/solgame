@@ -183,6 +183,22 @@ impl BoardLayout {
         ..Self::SPIDER
     };
 
+    /// Thirteen compact columns below four suited foundations.
+    pub const BAKERS_DOZEN: Self = Self {
+        card_width: 66.,
+        card_height: 88.,
+        left: 29.,
+        gap: 73.,
+        columns: 13,
+        top_zones: &[
+            Zone::Foundation(Suit::Clubs),
+            Zone::Foundation(Suit::Diamonds),
+            Zone::Foundation(Suit::Hearts),
+            Zone::Foundation(Suit::Spades),
+        ],
+        ..Self::SPIDER
+    };
+
     pub const LINKS: Self = Self {
         top_zones: &[Zone::Stock, Zone::Waste, Zone::Discard],
         ..Self::KLONDIKE

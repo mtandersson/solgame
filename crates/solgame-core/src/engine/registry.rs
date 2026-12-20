@@ -14,16 +14,16 @@ use super::{
         echo_chamber, emperor, evening_star, forty_thieves, garden_maze, glass_arcade,
         harbor_lights, hidden_brook, high_meadow, kingfisher, kings_ferry, lantern_walk,
         mirror_hall, moon_ladder, north_wind, painted_steps, pocket_parade, rainfall,
-        redwood_trail, river_junction, royal_fountain, silk_road, silver_spire, slate_quarry,
-        snow_bridge, spiral_court, spring_well, stone_orchard, sun_vault, sunrise_ridge,
-        switchback, three_keys, tidal_ring, turning_mill, twin_falls, AMBER_LOCK, ARCHIPELAGO,
-        AUTUMN_LOOP, COPPER_GATE, CROSSCURRENT, CROWN_RELAY, DAWN_CHORUS, ECHO_CHAMBER, EMPEROR,
-        EVENING_STAR, FORTY_THIEVES, GARDEN_MAZE, GLASS_ARCADE, HARBOR_LIGHTS, HIDDEN_BROOK,
-        HIGH_MEADOW, KINGFISHER, KINGS_FERRY, LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND,
-        PAINTED_STEPS, POCKET_PARADE, RAINFALL, REDWOOD_TRAIL, RIVER_JUNCTION, ROYAL_FOUNTAIN,
-        SILK_ROAD, SILVER_SPIRE, SLATE_QUARRY, SNOW_BRIDGE, SPIRAL_COURT, SPRING_WELL,
-        STONE_ORCHARD, SUNRISE_RIDGE, SUN_VAULT, SWITCHBACK, THREE_KEYS, TIDAL_RING, TURNING_MILL,
-        TWIN_FALLS,
+        rank_and_file, redwood_trail, river_junction, royal_fountain, silk_road, silver_spire,
+        slate_quarry, snow_bridge, spiral_court, spring_well, stone_orchard, sun_vault,
+        sunrise_ridge, switchback, three_keys, tidal_ring, turning_mill, twin_falls, AMBER_LOCK,
+        ARCHIPELAGO, AUTUMN_LOOP, COPPER_GATE, CROSSCURRENT, CROWN_RELAY, DAWN_CHORUS,
+        ECHO_CHAMBER, EMPEROR, EVENING_STAR, FORTY_THIEVES, GARDEN_MAZE, GLASS_ARCADE,
+        HARBOR_LIGHTS, HIDDEN_BROOK, HIGH_MEADOW, KINGFISHER, KINGS_FERRY, LANTERN_WALK,
+        MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS, POCKET_PARADE, RAINFALL,
+        RANK_AND_FILE, REDWOOD_TRAIL, RIVER_JUNCTION, ROYAL_FOUNTAIN, SILK_ROAD, SILVER_SPIRE,
+        SLATE_QUARRY, SNOW_BRIDGE, SPIRAL_COURT, SPRING_WELL, STONE_ORCHARD, SUNRISE_RIDGE,
+        SUN_VAULT, SWITCHBACK, THREE_KEYS, TIDAL_RING, TURNING_MILL, TWIN_FALLS,
     },
     freecell::{bakers, eight_off, freecell, seahaven, BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     golf::{golf, GOLF_NON_WRAPPING},
@@ -128,7 +128,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 70] = [
+const DEFINITIONS: [Definition; 71] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -1864,6 +1864,30 @@ const DEFINITIONS: [Definition; 70] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: RANK_AND_FILE,
+        factory: rank_and_file,
+        metadata: Metadata {
+            name: "Rank and File",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Move packed runs between ten columns while uncovering the hidden cards.",
+                layout: "Each column holds three face-down cards under one face-up card. Two decks supply eight empty foundations and 64 cards in the stock.",
+                stock: "Draw one card onto the waste each time. The stock is used once.",
+                tip: "A clear column can hold any properly ordered run, not just one starting with a King.",
+                objective: "Complete all eight foundations from Ace through King in suit.",
+                moves: &[
+                    "Build columns downward by one rank in alternating colours. Carry an exposed run if every card follows that order.",
+                    "Any single playable card or ordered run can fill a gap. Newly uncovered tableau cards turn face up.",
+                    "Play only the top waste card. Move cards to foundations singly, starting with an Ace and continuing in its suit.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "alternating colors", "group moves", "no redeal"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2017,6 +2041,7 @@ mod tests {
                 "thirteens",
                 "emperor",
                 "links",
+                "rank-and-file",
             ]
         );
         for entry in entries() {
@@ -2116,6 +2141,7 @@ mod tests {
             thirteens(),
             emperor(),
             links(),
+            rank_and_file(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

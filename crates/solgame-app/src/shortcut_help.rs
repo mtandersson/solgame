@@ -13,6 +13,10 @@ const SPEC_FOUNDATION: (&str, &str) = (
     "Move the selected or focused card to a legal foundation",
 );
 const SHORTCUTS_HELP: (&str, &str) = ("?", "Open Help on the Shortcuts tab");
+const PEEK: (&str, &str) = (
+    "Ctrl+Right-click / V",
+    "Inspect a partly covered face-up card · arrows browse · Esc closes",
+);
 const HINT_SHORTCUT: (&str, &str) = ("H", "Show a hint; press again for the next move");
 const FOUNDATION_SHORTCUT: (&str, &str) = (
     "Q / Right-click",
@@ -110,6 +114,7 @@ pub const PYRAMID_COMMON: &[(&str, &str)] = &[
         "Select an exposed card, remove a king, or draw",
     ),
     ("H", "Show the next legal move hint"),
+    PEEK,
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     (
@@ -137,6 +142,7 @@ const GOLF_COMMON: &[(&str, &str)] = &[
         "Play the focused end card or draw from stock",
     ),
     ("H", "Show the next legal move hint"),
+    PEEK,
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     (
@@ -162,6 +168,7 @@ pub const COMMON: &[(&str, &str)] = &[
     ("↑ / ↓", "Move focus within a pile"),
     ("Enter / Space", "Select or move a card or sequence"),
     ("H", "Show the next legal move hint"),
+    PEEK,
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     (
@@ -214,9 +221,9 @@ mod tests {
             assert!(common.iter().any(|(key, _)| *key == "F11 / F12"));
             assert!(common.contains(&SHORTCUTS_HELP));
             assert!(common.iter().any(|(key, _)| *key == "F5"));
-            // Eighteen rows at the renderer's 22 px spacing end at y515,
+            // Nineteen rows at the renderer's 22 px spacing end at y537,
             // safely above the Help body bottom at y582.
-            assert!(common.len() + variant.specific().len() <= 18);
+            assert!(common.len() + variant.specific().len() <= 19);
             assert!(common.iter().any(|(key, _)| *key == "H"));
             assert_eq!(
                 variant.specific().contains(&FOUNDATION_SHORTCUT),

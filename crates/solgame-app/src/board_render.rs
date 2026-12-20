@@ -357,6 +357,11 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                 .get(index + 1)
                 .filter(|_| fanned && next_landed)
                 .map(|next| Rect::new(rect.x, rect.y, rect.w, next.y - rect.y));
+            crate::card_peek::painted(
+                rect,
+                (state.face_up && game.spec().zones[zone.index()].role != ZoneRole::Stock)
+                    .then_some(state.card),
+            );
             match (state.face_up, band, paint.track) {
                 // Face-down places are noted even untracked, so a turned card flips.
                 (false, _, _) => {

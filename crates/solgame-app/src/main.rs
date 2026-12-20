@@ -1602,6 +1602,18 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                         ZoneRole::Stock => "Stock",
                         ZoneRole::Waste => "Waste",
                         ZoneRole::Discard => "Discard",
+                        ZoneRole::Reserve
+                            if game.spec().deal_row.is_some_and(|row| {
+                                matches!(
+                                    row.width,
+                                    solgame_core::engine::DealRowWidth::DivertFinalPartial {
+                                        to: ZoneRole::Reserve
+                                    }
+                                )
+                            }) =>
+                        {
+                            "Grace"
+                        }
                         ZoneRole::Reserve => "Reserve",
                         _ => "",
                     })

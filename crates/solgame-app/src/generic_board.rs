@@ -38,6 +38,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
         canfield::CANFIELD,
         clock::CLOCK,
         fan::{FAN, SHAMROCKS},
+        five_piles::FIVE_PILES,
         flower_garden::{FLOWER_GARDEN, WILDFLOWER},
         tripeaks::TRIPEAKS_NON_WRAPPING,
     };
@@ -87,6 +88,12 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
                     ZoneRole::Foundation => (606. + x * 97., 347.),
                     _ => (24. + x * 97., 347.),
                 }
+            }),
+            (0., 22.),
+        ),
+        FIVE_PILES => (
+            place(&|_, _, (column, row)| {
+                (217. + f32::from(column) * 120., 96. + f32::from(row) * 128.)
             }),
             (0., 22.),
         ),

@@ -265,6 +265,10 @@ pub enum DealStep {
 pub enum DealRowWidth {
     Full,
     AllowFinalPartial,
+    /// Send a final short row to distinct empty zones instead of the usual piles.
+    DivertFinalPartial {
+        to: ZoneRole,
+    },
 }
 
 impl DealRowWidth {
@@ -273,8 +277,8 @@ impl DealRowWidth {
             return None;
         }
         match self {
-            Self::Full if stock < columns => None,
-            Self::Full | Self::AllowFinalPartial => Some(stock.min(columns)),
+            Self::Full | Self::DivertFinalPartial { .. } if stock < columns => None,
+            _ => Some(stock.min(columns)),
         }
     }
 }
@@ -283,7 +287,7 @@ impl DealRowWidth {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DealRowRule {
     pub to: ZoneRole,
-    /// Refuse the deal while any target zone is empty.
+    /// Refuse an ordinary row while any of its target zones is empty.
     pub require_no_empty: bool,
     pub width: DealRowWidth,
 }
@@ -466,6 +470,16 @@ impl GameSpec {
             }
             if row.to == ZoneRole::Stock || self.first_of(row.to).is_none() {
                 return err("a deal-row rule needs a distinct nonempty target role");
+            }
+            if let DealRowWidth::DivertFinalPartial { to } = row.width {
+                let final_count = self.zones_of(to).len();
+                if to == row.to
+                    || to == ZoneRole::Stock
+                    || final_count == 0
+                    || final_count >= self.zones_of(row.to).len()
+                {
+                    return err("a diverted row needs fewer zones in a separate target role");
+                }
             }
         }
         if let Some(pair) = &self.pair {

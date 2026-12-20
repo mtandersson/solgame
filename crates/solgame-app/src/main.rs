@@ -2526,6 +2526,43 @@ impl PlayKeyEffect {
     }
 }
 
+fn shared_keys(
+    active: &mut GenericTable,
+    pressed: impl Fn(KeyCode) -> bool,
+    shift: bool,
+) -> PlayKeyEffect {
+    if let Some(nav) = navigation(&pressed, shift) {
+        match nav {
+            Navigation::Pile(d) => active.change_pile(d),
+            Navigation::Depth(d) => active.change_depth(d),
+            Navigation::Activate => active.activate(active.focus),
+        }
+    } else if pressed(KeyCode::D) {
+        active.draw();
+        return PlayKeyEffect::KeepFocusVisibility;
+    } else if pressed(KeyCode::Q) {
+        active.quick_move();
+    } else {
+        return PlayKeyEffect::Unhandled;
+    }
+    PlayKeyEffect::ShowFocus
+}
+
+fn golf_keys(
+    active: &mut GolfTable,
+    pressed: impl Fn(KeyCode) -> bool,
+    shift: bool,
+) -> PlayKeyEffect {
+    // Golf gives D priority over simultaneous navigation.
+    if !active.keys(&pressed, shift) {
+        PlayKeyEffect::Unhandled
+    } else if pressed(KeyCode::D) {
+        PlayKeyEffect::KeepFocusVisibility
+    } else {
+        PlayKeyEffect::ShowFocus
+    }
+}
+
 /// At most one game action per keyboard frame, including simultaneous presses.
 fn play_keys(table: &mut Table, pressed: impl Fn(KeyCode) -> bool, shift: bool) -> PlayKeyEffect {
     use KeyCode::*;
@@ -2555,6 +2592,69 @@ fn play_keys(table: &mut Table, pressed: impl Fn(KeyCode) -> bool, shift: bool) 
 #[cfg(test)]
 mod input_tests {
     use super::*;
+
+    #[test]
+    fn shared_stock_shortcut_preserves_mouse_or_keyboard_visibility_even_when_empty() {
+        for initial in [false, true] {
+            let mut t = GenericTable::new("forty-thieves", 33).unwrap();
+            let zone = t.game.spec().zones_of(ZoneRole::Tableau)[0];
+            let point = GenericBoard::new(&t.game, generic_layout(&t))
+                .card_rects(&t.game, zone)
+                .last()
+                .unwrap()
+                .center();
+            let spot = generic_hit(&t, point).unwrap();
+            t.activate(spot);
+            assert_eq!(t.focus, spot);
+            let stock = t.game.spec().first_of(ZoneRole::Stock).unwrap();
+            let n = t.game.zone(stock).len();
+            assert!(n > 0);
+            let mut keys = initial;
+            for step in 1..=n + 1 {
+                assert!(shared_keys(&mut t, |k| k == KeyCode::D, false)
+                    .apply_focus_visibility(&mut keys));
+                assert_eq!(keys, initial);
+                assert_eq!(t.focus, spot);
+                assert_eq!(t.game.zone(stock).len(), n.saturating_sub(step));
+                assert_eq!(t.game.move_count(), step.min(n));
+            }
+            for key in [KeyCode::Tab, KeyCode::Left, KeyCode::Enter] {
+                keys = false;
+                assert!(shared_keys(&mut t, |k| k == key, false).apply_focus_visibility(&mut keys));
+                assert!(keys);
+            }
+        }
+    }
+
+    #[test]
+    fn golf_stock_shortcut_preserves_mouse_or_keyboard_visibility_even_when_empty() {
+        for initial in [false, true] {
+            let mut t = GolfTable::new(0);
+            let point = golf_table::LAYOUT
+                .column(t.game(), 0)
+                .last()
+                .unwrap()
+                .center();
+            assert!(t.click(point));
+            assert_eq!(t.focus(), GolfSpot::Column(0));
+            let before = t.game().move_count();
+            let n = t.game().view().stock_count;
+            let mut keys = initial;
+            for step in 1..=n + 1 {
+                assert!(
+                    golf_keys(&mut t, |k| k == KeyCode::D, false).apply_focus_visibility(&mut keys)
+                );
+                assert_eq!(keys, initial);
+                assert_eq!(t.game().view().stock_count, n.saturating_sub(step));
+                assert_eq!(t.game().move_count(), before + step.min(n));
+            }
+            for key in [KeyCode::Tab, KeyCode::Right, KeyCode::Space] {
+                keys = false;
+                assert!(golf_keys(&mut t, |k| k == key, false).apply_focus_visibility(&mut keys));
+                assert!(keys);
+            }
+        }
+    }
 
     #[test]
     fn stock_shortcut_keeps_the_existing_focus_visibility_and_draws_once() {
@@ -5124,34 +5224,26 @@ async fn main() {
                     _ => confirm = Some(action),
                 }
             } else if confirm.is_none() {
-                if let Some(nav) =
-                    navigation(pressed, is_key_down(LeftShift) || is_key_down(RightShift))
-                {
-                    keys = true;
-                    match nav {
-                        Navigation::Pile(d) => active.change_pile(d),
-                        Navigation::Depth(d) => active.change_depth(d),
-                        Navigation::Activate => active.activate(active.focus),
-                    }
-                } else if pressed(D) {
-                    active.draw();
-                    keys = true;
-                } else if pressed(Q) {
-                    active.quick_move();
-                    keys = true;
-                } else if right_allowed {
-                    if generic_hit(active, mouse).is_some_and(|spot| {
-                        active.quick_move_at(
-                            spot,
-                            look.right_foundation.unwrap_or(false),
-                            look.right_tableau,
-                        )
-                    }) {
+                let effect = shared_keys(
+                    active,
+                    pressed,
+                    is_key_down(LeftShift) || is_key_down(RightShift),
+                );
+                if !effect.apply_focus_visibility(&mut keys) {
+                    if right_allowed {
+                        if generic_hit(active, mouse).is_some_and(|spot| {
+                            active.quick_move_at(
+                                spot,
+                                look.right_foundation.unwrap_or(false),
+                                look.right_tableau,
+                            )
+                        }) {
+                            keys = false;
+                        }
+                    } else if left_pressed {
                         keys = false;
+                        generic_down = generic_hit(active, mouse).map(|spot| (spot, mouse));
                     }
-                } else if left_pressed {
-                    keys = false;
-                    generic_down = generic_hit(active, mouse).map(|spot| (spot, mouse));
                 }
                 // Not chained to the press: a quick click can land both in one frame.
                 if left_released {
@@ -5309,9 +5401,13 @@ async fn main() {
                     confirm = Some(action);
                 }
             } else if confirm.is_none() {
-                if active.keys(pressed, is_key_down(LeftShift) || is_key_down(RightShift)) {
-                    keys = true;
-                } else if left_pressed && active.click(mouse) {
+                let effect = golf_keys(
+                    active,
+                    pressed,
+                    is_key_down(LeftShift) || is_key_down(RightShift),
+                );
+                if !effect.apply_focus_visibility(&mut keys) && left_pressed && active.click(mouse)
+                {
                     keys = false;
                 }
             }

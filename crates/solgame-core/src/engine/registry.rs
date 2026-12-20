@@ -66,7 +66,10 @@ use super::{
     links::{links, LINKS},
     monte_carlo::{monte_carlo, MONTE_CARLO},
     nestor::{nestor, NESTOR},
-    pairing_grid::{aces_square, neighbour, ACES_SQUARE, NEIGHBOUR},
+    pairing_grid::{
+        aces_square, elevens, fifteens, neighbour, tens, ACES_SQUARE, ELEVENS, FIFTEENS, NEIGHBOUR,
+        TENS,
+    },
     pyramid::{giza, pyramid, GIZA, PYRAMID},
     robert::{robert, ROBERT},
     scorpion::{scorpion, SCORPION},
@@ -2593,6 +2596,87 @@ static DEFINITIONS: &[Definition] = &[
         },
     },
     Definition {
+        id: ELEVENS,
+        factory: elevens,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Elevens",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Remove pairs adding to eleven or a Jack, Queen and King together.",
+                layout: "Nine open cards begin in a three-by-three grid, with forty-three in stock.",
+                stock: "The stock fills the exact spaces just cleared in reading order. There is no manual draw or redeal.",
+                tip: "Click a card or press Space on it to toggle its selection. Press Esc to clear all marks.",
+                objective: "Discard all fifty-two cards.",
+                moves: &[
+                    "Select two number cards adding to eleven. Ace counts as one; the largest number card is ten.",
+                    "Instead choose one Jack, one Queen and one King of any suits.",
+                    "Click the discard pile or press Enter to remove the selected group together.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["group selection", "arithmetic", "automatic refill"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: TENS,
+        factory: tens,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Tens",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Remove pairs adding to ten or a quartet of the same high rank.",
+                layout: "Thirteen open cards start on the grid, with thirty-nine in stock.",
+                stock: "The stock fills the exact spaces just cleared in reading order. There is no manual draw or redeal.",
+                tip: "Click a card or press Space on it to toggle its selection. Press Esc to clear all marks.",
+                objective: "Discard all fifty-two cards.",
+                moves: &[
+                    "Select two cards ranked Ace through Nine adding to ten.",
+                    "For tens and court cards, choose all four of one rank. Mixed ranks cannot form a quartet.",
+                    "Click the discard pile or press Enter to remove the selected group together.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["group selection", "arithmetic", "automatic refill"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: FIFTEENS,
+        factory: fifteens,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Fifteens",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Remove number-card groups adding to fifteen or a quartet of equal high cards.",
+                layout: "Sixteen open cards start in a four-by-four grid, with thirty-six in stock.",
+                stock: "The stock fills the exact spaces just cleared in reading order. There is no manual draw or redeal.",
+                tip: "Click a card or press Space on it to toggle its selection. Press Esc to clear all marks.",
+                objective: "Discard all fifty-two cards.",
+                moves: &[
+                    "Choose any two to nine Ace-through-Nine cards adding to fifteen.",
+                    "Tens and court cards belong only in four-card sets of a single rank.",
+                    "Click the discard pile or press Enter to remove the selected group together.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["group selection", "arithmetic", "automatic refill"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
         id: TRUSTY_TWELVE,
         factory: trusty_twelve,
         metadata: Metadata {
@@ -4304,6 +4388,9 @@ mod tests {
             "monte-carlo",
             "aces-square",
             "neighbour",
+            "elevens",
+            "tens",
+            "fifteens",
             "trusty-twelve",
             "bristol",
             "nestor",
@@ -4434,6 +4521,9 @@ mod tests {
             monte_carlo(),
             aces_square(),
             neighbour(),
+            elevens(),
+            tens(),
+            fifteens(),
             trusty_twelve(),
             bristol(),
             nestor(),

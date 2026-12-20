@@ -428,6 +428,73 @@ pub enum PairMatch {
     Sum(u8),
     EqualRank,
     SameSuitNonAce,
+    /// Multi-selection only: the legacy Pair action is not accepted.
+    Group(GroupRule),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GroupRule {
+    pub total: u8,
+    pub highest_numeric: Rank,
+    pub numeric_min: u8,
+    pub numeric_max: u8,
+    pub special: SpecialGroup,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpecialGroup {
+    /// Exactly one card of each of these ranks, in any suit.
+    DistinctThree([Rank; 3]),
+    /// Exactly four cards of one rank, at or above the given rank.
+    SameRankFour(Rank),
+}
+
+impl GroupRule {
+    fn numeric_sum(&self, ranks: &[Rank]) -> Option<u16> {
+        ranks
+            .iter()
+            .all(|rank| rank.value() <= self.highest_numeric.value())
+            .then(|| ranks.iter().map(|rank| u16::from(rank.value())).sum())
+    }
+
+    fn special_prefix(&self, ranks: &[Rank]) -> bool {
+        match self.special {
+            SpecialGroup::DistinctThree(expected) => {
+                ranks.len() <= expected.len()
+                    && ranks
+                        .iter()
+                        .enumerate()
+                        .all(|(i, rank)| expected.contains(rank) && !ranks[..i].contains(rank))
+            }
+            SpecialGroup::SameRankFour(min) => {
+                ranks.len() <= 4
+                    && ranks.first().is_none_or(|first| {
+                        first.value() >= min.value() && ranks.iter().all(|rank| rank == first)
+                    })
+            }
+        }
+    }
+
+    fn special_len(&self) -> usize {
+        match self.special {
+            SpecialGroup::DistinctThree(_) => 3,
+            SpecialGroup::SameRankFour(_) => 4,
+        }
+    }
+
+    pub(crate) fn accepts(&self, ranks: &[Rank]) -> bool {
+        ((usize::from(self.numeric_min)..=usize::from(self.numeric_max)).contains(&ranks.len())
+            && self.numeric_sum(ranks) == Some(u16::from(self.total)))
+            || (ranks.len() == self.special_len() && self.special_prefix(ranks))
+    }
+
+    pub(crate) fn can_extend(&self, ranks: &[Rank]) -> bool {
+        (ranks.len() < usize::from(self.numeric_max)
+            && self
+                .numeric_sum(ranks)
+                .is_some_and(|sum| sum < u16::from(self.total)))
+            || (ranks.len() < self.special_len() && self.special_prefix(ranks))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -563,6 +630,13 @@ impl GameSpec {
             rules_revision: self.rules_revision,
             shuffle_revision: self.shuffle_revision,
             seed,
+        }
+    }
+
+    pub fn group_rule(&self) -> Option<GroupRule> {
+        match self.pair.as_ref()?.matching {
+            PairMatch::Group(rule) => Some(rule),
+            _ => None,
         }
     }
 
@@ -830,6 +904,25 @@ impl GameSpec {
         if let Some(pair) = &self.pair {
             if self.first_of(pair.to).is_none() {
                 return err("a pair rule needs a destination zone");
+            }
+        }
+        if let Some(group) = self.group_rule() {
+            let pair = self.pair.as_ref().expect("group is a removal rule");
+            let tableau = self.zones_of(ZoneRole::Tableau);
+            if pair.from.as_slice() != [ZoneRole::Tableau]
+                || pair.to != ZoneRole::Discard
+                || pair.reach != PairReach::Any
+                || pair.single != SingleRemoval::Never
+                || tableau.is_empty()
+                || tableau.len() > 16
+                || tableau
+                    .iter()
+                    .any(|zone| self.zones[zone.index()].capacity != Some(1))
+                || !(2..=group.numeric_max).contains(&group.numeric_min)
+                || usize::from(group.numeric_max) > super::MAX_GROUP_SLOTS
+                || self.compaction.is_some()
+            {
+                return err("group removal needs a bounded, single-card tableau");
             }
         }
         if let Some(batch) = self

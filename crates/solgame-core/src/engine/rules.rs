@@ -3,11 +3,13 @@
 use std::{cmp::Ordering, collections::VecDeque, sync::Arc};
 
 use super::model::{
-    Action, CardInstanceId, CardState, Event, Events, Game, IllegalMove, Outcome, View, ZoneView,
+    Action, CardInstanceId, CardState, Event, Events, Game, GroupSlots, IllegalMove, Outcome, View,
+    ZoneView,
 };
 use super::spec::{
-    ClockRule, DealId, DealRowWidth, DealStep, EmptyAccepts, GameSpec, MaxRun, MoveRule, PairMatch,
-    PairReach, RankStep, Redeals, SingleRemoval, SpecError, SuitRule, WinRule, ZoneId, ZoneRole,
+    ClockRule, DealId, DealRowWidth, DealStep, EmptyAccepts, GameSpec, GroupRule, MaxRun, MoveRule,
+    PairMatch, PairReach, RankStep, Redeals, SingleRemoval, SpecError, SuitRule, WinRule, ZoneId,
+    ZoneRole,
 };
 use crate::{Card, DealRng, Rank, Suit};
 
@@ -240,7 +242,7 @@ impl RuleGame {
                     return Err(IllegalMove::SameZone);
                 }
                 let matches = match rule.matching {
-                    PairMatch::Never => false,
+                    PairMatch::Never | PairMatch::Group(_) => false,
                     PairMatch::Sum(sum) => a.rank.value() + b.rank.value() == sum,
                     PairMatch::EqualRank => a.rank == b.rank,
                     PairMatch::SameSuitNonAce => {
@@ -274,6 +276,66 @@ impl RuleGame {
         } else {
             Err(IllegalMove::DoesNotFit)
         }
+    }
+
+    /// The group picker may only consult the current visible slot.
+    pub fn can_pick_group(&self, zone: ZoneId) -> bool {
+        self.spec.group_rule().is_some() && self.group_rank(zone).is_some()
+    }
+
+    fn group_rank(&self, zone: ZoneId) -> Option<Rank> {
+        if self.role(zone) != Some(ZoneRole::Tableau)
+            || !self.zone(zone).last().is_some_and(|card| card.face_up)
+        {
+            return None;
+        }
+        self.playable_top(zone).map(|card| card.rank)
+    }
+
+    fn check_group(&self, slots: GroupSlots) -> Result<(), IllegalMove> {
+        let rule = self.spec.group_rule().ok_or(IllegalMove::NoRule)?;
+        let ranks: Option<Vec<_>> = slots
+            .as_slice()
+            .iter()
+            .map(|&zone| self.group_rank(zone))
+            .collect();
+        if rule.accepts(&ranks.ok_or(IllegalMove::NotPlayable)?) {
+            Ok(())
+        } else {
+            Err(IllegalMove::DoesNotFit)
+        }
+    }
+
+    fn group_actions(&self, rule: GroupRule, out: &mut Vec<Action>) {
+        fn visit(
+            rule: GroupRule,
+            cards: &[(ZoneId, Rank)],
+            zones: &mut Vec<ZoneId>,
+            ranks: &mut Vec<Rank>,
+            out: &mut Vec<Action>,
+        ) {
+            if rule.accepts(ranks) {
+                out.push(Action::RemoveGroup(
+                    GroupSlots::new(zones).expect("ordered legal group"),
+                ));
+            }
+            if rule.can_extend(ranks) {
+                for (i, &(zone, rank)) in cards.iter().enumerate() {
+                    zones.push(zone);
+                    ranks.push(rank);
+                    visit(rule, &cards[i + 1..], zones, ranks, out);
+                    ranks.pop();
+                    zones.pop();
+                }
+            }
+        }
+        let visible: Vec<_> = self
+            .spec
+            .zones_of(ZoneRole::Tableau)
+            .into_iter()
+            .filter_map(|zone| Some((zone, self.group_rank(zone)?)))
+            .collect();
+        visit(rule, &visible, &mut Vec::new(), &mut Vec::new(), out);
     }
 
     /// Whether the top `count` cards of `from` could be picked up: playable,
@@ -1257,7 +1319,9 @@ impl RuleGame {
         if self.check_draw().is_ok() {
             out.push(Action::Draw);
         }
-        if self.spec.pair.is_some() {
+        if let Some(rule) = self.spec.group_rule() {
+            self.group_actions(rule, &mut out);
+        } else if self.spec.pair.is_some() {
             let n = self.spec.zones.len() as u16;
             for a in (0..n).map(ZoneId) {
                 if self.check_remove(&[a]).is_ok() {
@@ -1425,6 +1489,7 @@ impl Game for RuleGame {
         match action {
             Action::Remove(z) => self.check_remove(&[z]),
             Action::Pair(a, b) => self.check_remove(&[a, b]),
+            Action::RemoveGroup(group) => self.check_group(group),
             Action::Draw => self.check_draw(),
             Action::TurnLastReserve(zone) => self.check_turn_last_reserve(zone),
             Action::Redeal => self.check_redeal(),
@@ -1516,12 +1581,13 @@ impl Game for RuleGame {
                 events.push(Event::CardsMoved { from, to, count: 1 });
             }
             Action::CompoundMove { .. } => unreachable!("compound moves handled above"),
-            Action::Remove(_) | Action::Pair(..) => {
+            Action::Remove(_) | Action::Pair(..) | Action::RemoveGroup(_) => {
                 let rule = self.spec.pair.as_ref().expect("checked");
                 let to = self.spec.first_of(rule.to).expect("validated");
                 let zones: Vec<ZoneId> = match action {
                     Action::Remove(z) => vec![z],
                     Action::Pair(a, b) => vec![a, b],
+                    Action::RemoveGroup(group) => group.as_slice().to_vec(),
                     _ => unreachable!(),
                 };
                 for from in zones {

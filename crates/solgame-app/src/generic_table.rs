@@ -11,7 +11,7 @@ use solgame_core::engine::registry::Activation;
 use solgame_core::engine::{
     assist, registry,
     save::{SaveGame, MAX_ACTIONS},
-    Action, Game as _, Layout, RuleGame, ZoneId, ZoneRole,
+    Action, Game as _, GroupSlots, Layout, RuleGame, ZoneId, ZoneRole, MAX_GROUP_SLOTS,
 };
 use std::collections::VecDeque;
 use std::io;
@@ -46,6 +46,7 @@ pub struct GenericTable {
     finish: VecDeque<Action>,
     pub focus: Spot,
     pub selected: Option<Spot>,
+    group: Vec<ZoneId>,
     pub message: &'static str,
     variant: Variant,
     /// Zones that keyboard focus visits, in order.
@@ -100,6 +101,7 @@ impl GenericTable {
                 index: 0,
             },
             selected: None,
+            group: Vec::new(),
             message: "Ready to play.",
             variant,
             piles,
@@ -304,8 +306,61 @@ impl GenericTable {
             .is_some_and(|rule| rule.requires_discard_target() && self.role(spot.zone) == rule.to)
     }
 
+    pub fn uses_group_selection(&self) -> bool {
+        self.game.spec().group_rule().is_some()
+    }
+
+    pub fn group_selection(&self) -> &[ZoneId] {
+        &self.group
+    }
+
+    pub fn group_ready(&self) -> bool {
+        GroupSlots::new(&self.group)
+            .is_some_and(|group| self.game.can_apply(Action::RemoveGroup(group)))
+    }
+
+    /// This is deliberately separate from selecting a card, for mouse and keyboard.
+    pub fn confirm_group(&mut self) {
+        if !self.uses_group_selection() {
+            return;
+        }
+        self.stop_autoplay();
+        self.stop_finish();
+        if self.group_ready()
+            && self.apply(Action::RemoveGroup(
+                GroupSlots::new(&self.group).expect("checked"),
+            ))
+        {
+            self.message = "Group removed.";
+        } else {
+            crate::feedback::rejected();
+            self.message = "That group is not legal. Change the selection or press Esc.";
+        }
+    }
+
+    fn select_group_card(&mut self, spot: Spot) {
+        self.focus = spot;
+        if self.role(spot.zone) == ZoneRole::Discard {
+            self.confirm_group();
+        } else if spot.index == 0 && self.game.can_pick_group(spot.zone) {
+            if let Some(at) = self.group.iter().position(|&zone| zone == spot.zone) {
+                self.group.remove(at);
+            } else if self.group.len() < MAX_GROUP_SLOTS {
+                self.group.push(spot.zone);
+            }
+            self.message = if self.group_ready() {
+                "Group ready. Click the discard pile or press Enter."
+            } else {
+                "Choose cards to make a group. Esc clears the selection."
+            };
+        }
+    }
+
     /// The zone and first card index a drag from `spot` would carry, if any.
     pub fn lift(&self, spot: Spot) -> Option<(ZoneId, usize)> {
+        if self.uses_group_selection() {
+            return None;
+        }
         if self.uses_pair_gestures() {
             return self.pair_card(spot).then_some((spot.zone, spot.index));
         }
@@ -408,6 +463,7 @@ impl GenericTable {
     /// used by the desktop controller. Invalid actions leave it untouched.
     pub fn execute(&mut self, action: Action) -> Result<(), solgame_core::engine::IllegalMove> {
         let events = self.game.apply(action)?;
+        self.group.clear();
         crate::feedback::applied(&self.game, &events);
         self.serial += 1;
         *self.last_move.borrow_mut() =
@@ -624,7 +680,7 @@ impl GenericTable {
         if self.auto.ready(
             &mut self.autoplay,
             now,
-            blocked || self.selected.is_some(),
+            blocked || self.selected.is_some() || !self.group.is_empty(),
             self.game.is_won(),
         ) {
             self.tick_autoplay();
@@ -635,6 +691,7 @@ impl GenericTable {
         if self.is_finishing()
             || !self.autoplay
             || self.selected.is_some()
+            || !self.group.is_empty()
             || self.auto.stalled(self.game.move_count())
         {
             return;
@@ -782,6 +839,7 @@ impl GenericTable {
     }
 
     pub fn cancel(&mut self) {
+        self.group.clear();
         self.stop_autoplay();
         self.stop_finish();
         self.selected = None;
@@ -836,6 +894,7 @@ impl GenericTable {
     }
 
     pub fn undo(&mut self) {
+        self.group.clear();
         self.serial += 1;
         self.auto.clear_stall();
         self.stop_finish();
@@ -849,6 +908,7 @@ impl GenericTable {
         self.focus = self.at(self.ordinal(self.focus));
     }
     pub fn redo(&mut self) {
+        self.group.clear();
         self.serial += 1;
         self.auto.clear_stall();
         self.stop_finish();
@@ -889,6 +949,9 @@ impl GenericTable {
             self.selected.map_or(0, |s| s.zone.index() as u64 + 1),
             self.selected.map_or(0, |s| s.index as u64 + 1),
             u64::from(moved.is_some()),
+            self.group.iter().fold(0_u64, |key, zone| {
+                key.rotate_left(7) ^ (zone.index() as u64 + 1)
+            }),
         ]
         .into_iter()
         .fold(0xcbf2_9ce4_8422_2325_u64, |h, v| {
@@ -900,7 +963,13 @@ impl GenericTable {
                 let here = announcer::here_phrase(
                     &self.game,
                     (self.focus.zone, self.focus.index),
-                    self.selected.map(|held| (held.zone, held.index)),
+                    self.selected
+                        .map(|held| (held.zone, held.index))
+                        .or_else(|| {
+                            self.group
+                                .contains(&self.focus.zone)
+                                .then_some((self.focus.zone, 0))
+                        }),
                 );
                 match moved {
                     Some(text) => format!("{text}. {here}"),
@@ -919,6 +988,10 @@ impl GenericTable {
 
     pub fn activate(&mut self, spot: Spot) {
         self.stop_autoplay();
+        if self.uses_group_selection() {
+            self.select_group_card(spot);
+            return;
+        }
         if self.role(spot.zone) == ZoneRole::Stock && !self.game.spec().has_manual_stock() {
             return;
         }

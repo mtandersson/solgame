@@ -70,6 +70,15 @@ fn label(game: &RuleGame, action: Action) -> String {
         }
         Action::Remove(z) => format!("remove {}", zone(z)),
         Action::Pair(a, b) => format!("pair {} + {}", zone(a), zone(b)),
+        Action::RemoveGroup(group) => format!(
+            "remove group {}",
+            group
+                .as_slice()
+                .iter()
+                .map(|&id| zone(id))
+                .collect::<Vec<_>>()
+                .join(" + ")
+        ),
     }
 }
 

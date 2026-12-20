@@ -1053,6 +1053,7 @@ fn render_free(
         game,
         &board,
         &board_render::Paint {
+            selected_group: &[],
             locate: card_overview::locating(),
             dimmed: &|_, _| false,
             look,
@@ -1340,6 +1341,7 @@ fn render_spider(
         game,
         &GenericBoard::new(game, layout),
         &board_render::Paint {
+            selected_group: &[],
             locate: card_overview::locating(),
             dimmed: &|_, _| false,
             look,
@@ -1531,6 +1533,7 @@ fn render(
         game,
         &rules_board,
         &board_render::Paint {
+            selected_group: &[],
             locate: card_overview::locating(),
             dimmed: &|_, _| false,
             look,
@@ -1750,6 +1753,8 @@ impl Hints {
             draw_hint(game, layout, waste, hint);
             chrome::message(if hint == EngineAction::Fill {
                 "Hint: Fill the grid (D)."
+            } else if matches!(hint, EngineAction::RemoveGroup(_)) {
+                "Hint: select the marked cards, then click Discard or press Enter."
             } else if matches!(hint, EngineAction::TurnLastReserve(_)) {
                 "Hint: turn the last reserve card."
             } else if hint == EngineAction::Redeal {
@@ -1851,6 +1856,11 @@ fn hint_rects(
         }
         EngineAction::Remove(z) | EngineAction::TurnLastReserve(z) => top(z).into_iter().collect(),
         EngineAction::Pair(a, b) => top(a).into_iter().chain(top(b)).collect(),
+        EngineAction::RemoveGroup(group) => group
+            .as_slice()
+            .iter()
+            .filter_map(|&zone| top(zone))
+            .collect(),
     }
 }
 
@@ -1934,6 +1944,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         game,
         &b,
         &board_render::Paint {
+            selected_group: active.group_selection(),
             locate: card_overview::locating(),
             dimmed: &|_, _| false,
             look,
@@ -1976,6 +1987,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                         // Board paint supplies the same stock status as native games.
                         ZoneRole::Stock => "",
                         ZoneRole::Waste => "Waste",
+                        ZoneRole::Discard if active.uses_group_selection() => "Confirm group",
                         ZoneRole::Discard => "Discard",
                         ZoneRole::Reserve
                             if game.spec().deal_row.is_some_and(|row| {
@@ -2007,6 +2019,26 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         }
     }
     held::draw(look);
+    if active.uses_group_selection() {
+        if let Some(slot) = game
+            .spec()
+            .first_of(ZoneRole::Discard)
+            .and_then(|zone| b.slot(zone))
+        {
+            let label = if active.group_ready() {
+                "Remove group"
+            } else {
+                "Discard"
+            };
+            centered(
+                label,
+                slot.center().x,
+                slot.bottom() + 20.,
+                15.,
+                rgb(0xc3d4c2),
+            );
+        }
+    }
     let stock = game
         .spec()
         .first_of(ZoneRole::Stock)
@@ -2138,6 +2170,7 @@ fn render_pyramid(
         rules,
         &board,
         &board_render::Paint {
+            selected_group: &[],
             locate: card_overview::locating(),
             dimmed: &|zone, _| {
                 matches!(
@@ -2972,7 +3005,9 @@ fn shared_keys(
     pressed: impl Fn(KeyCode) -> bool,
     shift: bool,
 ) -> PlayKeyEffect {
-    if let Some(nav) = navigation(&pressed, shift) {
+    if active.uses_group_selection() && pressed(KeyCode::Enter) {
+        active.confirm_group();
+    } else if let Some(nav) = navigation(&pressed, shift) {
         match nav {
             Navigation::Pile(d) => active.change_pile(d),
             Navigation::Depth(d) => active.change_depth(d),
@@ -3018,6 +3053,27 @@ fn play_keys(table: &mut Table, pressed: impl Fn(KeyCode) -> bool, shift: bool) 
 #[cfg(test)]
 mod input_tests {
     use super::*;
+
+    #[test]
+    fn shared_group_shortcuts_select_with_space_and_confirm_with_enter() {
+        let mut t = GenericTable::new("elevens", 7).unwrap();
+        let zones = t.game.spec().zones_of(ZoneRole::Tableau);
+        for zone in [zones[6], zones[8]] {
+            t.focus = GenericSpot { zone, index: 0 };
+            assert_eq!(
+                shared_keys(&mut t, |key| key == KeyCode::Space, false),
+                PlayKeyEffect::ShowFocus
+            );
+        }
+        assert_eq!(t.group_selection(), &[zones[6], zones[8]]);
+        assert_eq!(t.game.move_count(), 0);
+        assert_eq!(
+            shared_keys(&mut t, |key| key == KeyCode::Enter, false),
+            PlayKeyEffect::ShowFocus
+        );
+        assert!(t.group_selection().is_empty());
+        assert_eq!(t.game.move_count(), 1);
+    }
 
     #[test]
     fn shared_stock_shortcut_preserves_mouse_or_keyboard_visibility_even_when_empty() {

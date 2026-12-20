@@ -327,6 +327,7 @@ impl GenericBoard {
                     self.profile.board,
                     BoardProfile::Grid(Grid::StockLattice { .. })
                 ))
+            || (spec.role == ZoneRole::Discard && game.spec().group_rule().is_some())
             || spec.layout == solgame_core::engine::Layout::FanDown
             || game
                 .spec()

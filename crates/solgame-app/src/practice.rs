@@ -321,6 +321,7 @@ impl Practice {
                 keys: false,
                 focus: None,
                 selected: None,
+                selected_group: &[],
                 deal_from: Rect::default(),
                 deal_order: &|_, _| None,
                 deal_total: 0,

@@ -14,6 +14,7 @@
 //!       | 8 CompoundMove{u16 from, u16 to, u8 count}
 //!       | 9 ExtractBuried{u16 from, u16 to, u16 index}
 //!       | 10 TurnLastReserve{u16}
+//!       | 11 RemoveGroup{u8 count, count u16 sorted unique zone IDs}
 //! ```
 //!
 //! The schema version is independent of game rule revisions: a save names the
@@ -22,7 +23,10 @@
 
 use std::fmt;
 
-use super::{registry, Action, DealId, Event, Game as _, GameId, RuleGame, ZoneId};
+use super::{
+    registry, Action, DealId, Event, Game as _, GameId, GroupSlots, RuleGame, ZoneId,
+    MAX_GROUP_SLOTS,
+};
 
 pub const MAGIC: &[u8] = b"SOLGAME-SAVE-3\n";
 pub const SCHEMA: u16 = 1;
@@ -34,8 +38,8 @@ pub const MAX_ACTIONS: usize = 2048;
 const MAX_ID: usize = 64;
 pub const MAX_ATTEMPT: usize = 32;
 const HEADER: usize = MAGIC.len() + 8;
-/// Tag plus three u16 fields (ExtractBuried).
-const MAX_ENCODED_ACTION_BYTES: usize = 7;
+/// Group tag, count, and up to nine u16 zone IDs.
+const MAX_ENCODED_ACTION_BYTES: usize = 2 + 2 * MAX_GROUP_SLOTS;
 /// Largest possible file: fixed fields plus every action at its longest.
 pub const MAX_FILE: usize = HEADER
     + 2
@@ -178,6 +182,13 @@ impl SaveGame {
                     body.push(4);
                     body.extend(z.0.to_le_bytes());
                 }
+                Action::RemoveGroup(group) => {
+                    body.push(11);
+                    body.push(group.as_slice().len() as u8);
+                    for zone in group.as_slice() {
+                        body.extend(zone.0.to_le_bytes());
+                    }
+                }
                 Action::Pair(a, b) => {
                     body.push(5);
                     body.extend(a.0.to_le_bytes());
@@ -280,6 +291,21 @@ impl SaveGame {
                     }
                 }
                 10 => Action::TurnLastReserve(ZoneId(r.u16()?)),
+                11 => {
+                    let count = usize::from(r.u8()?);
+                    if !(2..=MAX_GROUP_SLOTS).contains(&count) {
+                        return Err(SaveError::Malformed("invalid group count"));
+                    }
+                    let mut zones = [ZoneId(0); MAX_GROUP_SLOTS];
+                    let selected = &mut zones[..count];
+                    for zone in selected.iter_mut() {
+                        *zone = ZoneId(r.u16()?);
+                    }
+                    if selected.windows(2).any(|p| p[0].0 >= p[1].0) {
+                        return Err(SaveError::Malformed("noncanonical group slots"));
+                    }
+                    Action::RemoveGroup(GroupSlots::new(selected).expect("validated slots"))
+                }
                 _ => return Err(SaveError::Malformed("unknown action")),
             });
         }
@@ -422,5 +448,45 @@ mod tests {
         // This is a codec boundary test; the record sequence is not replayed.
         let bytes = save.encode().unwrap();
         assert_eq!(SaveGame::decode(&bytes).unwrap(), save);
+    }
+    #[test]
+    fn nine_slot_group_records_round_trip_to_the_full_action_budget() {
+        let group = GroupSlots::new(&[
+            ZoneId(8),
+            ZoneId(7),
+            ZoneId(6),
+            ZoneId(5),
+            ZoneId(4),
+            ZoneId(3),
+            ZoneId(2),
+            ZoneId(1),
+            ZoneId(0),
+        ])
+        .unwrap();
+        assert_eq!(group.as_slice(), &(0..9).map(ZoneId).collect::<Vec<_>>());
+        let mut save = SaveGame::new(super::super::pairing_grid::fifteens().deal_id(28126));
+        save.actions = vec![Action::RemoveGroup(group); MAX_ACTIONS];
+        assert_eq!(SaveGame::decode(&save.encode().unwrap()).unwrap(), save);
+
+        save.actions.truncate(1);
+        let source = save.encode().unwrap();
+        let start = source.len() - MAX_ENCODED_ACTION_BYTES;
+        assert_eq!(source[start], 11);
+        assert!(GroupSlots::new(&[ZoneId(2), ZoneId(2)]).is_none());
+        for mutation in [0, 1, 2] {
+            let mut bad = source.clone();
+            match mutation {
+                0 => bad[start + 1] = 10,             // oversized count
+                1 => bad[start + 4] = bad[start + 2], // duplicate second zone
+                2 => bad.swap(start + 2, start + 4),  // noncanonical order
+                _ => unreachable!(),
+            }
+            let checksum = crc32(&bad[HEADER..]).to_le_bytes();
+            bad[MAGIC.len() + 4..HEADER].copy_from_slice(&checksum);
+            assert!(matches!(
+                SaveGame::decode(&bad),
+                Err(SaveError::Malformed(_))
+            ));
+        }
     }
 }

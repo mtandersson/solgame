@@ -3,8 +3,8 @@
 //! position and propose [`Action`]s; the caller applies them.
 
 use super::{
-    Action, ColourRule, EmptyAccepts, Event, Game as _, GameSpec, MaxRun, RankStep, RuleGame,
-    SuitRule, WinRule, ZoneId, ZoneRole,
+    Action, ColourRule, DealStep, EmptyAccepts, Event, Game as _, GameSpec, Link, MaxRun, MoveRule,
+    RankStep, RuleGame, SuitRule, WinRule, ZoneId, ZoneRole,
 };
 use crate::{Rank, Suit};
 
@@ -63,6 +63,103 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
                 .filter(|s| s.is_red() != card.suit.is_red())
                 .all(|s| home(game, s) >= needed)
         })
+}
+
+/// Trefoil's all-open, one-deck, irrevocable suited homes with finite shuffled fans.
+pub fn supports_final_fan_home(spec: &GameSpec) -> bool {
+    use ZoneRole::{Foundation, Stock, Tableau};
+    let descending = Link {
+        rank: RankStep::Descending,
+        colour: ColourRule::Any,
+        suit: SuitRule::Same,
+    };
+    let ascending = Link {
+        rank: RankStep::Ascending,
+        ..descending
+    };
+    let unrestricted = Link {
+        rank: RankStep::Any,
+        suit: SuitRule::Any,
+        ..descending
+    };
+    let move_to = |to, onto, empty| MoveRule {
+        from: Tableau,
+        to,
+        max_run: MaxRun::One,
+        run: unrestricted,
+        onto,
+        empty,
+    };
+    spec.decks == 1
+        && spec.run_suits.is_none()
+        && matches!(
+            spec.deal.as_slice(),
+            [
+                DealStep::RankToSuitPiles {
+                    role: Foundation,
+                    rank: Rank::Ace
+                },
+                DealStep::ShuffledFans {
+                    batch: 3,
+                    redeals: 2
+                },
+            ]
+        )
+        && spec.rules.as_slice()
+            == [
+                move_to(Tableau, descending, EmptyAccepts::None),
+                move_to(Foundation, ascending, EmptyAccepts::Rank(Rank::Ace)),
+            ]
+        && spec.stock.is_none()
+        && spec.deal_row.is_none()
+        && spec.collect.is_none()
+        && spec.pair.is_none()
+        && spec.compaction.is_none()
+        && spec.refill.is_none()
+        && spec.reach.is_none()
+        && spec.clock.is_none()
+        && !spec.flip_exposed
+        && spec.win == WinRule::AllCardsIn(Foundation)
+        && spec.zones.iter().all(|zone| {
+            zone.blocked_by.is_empty()
+                && match zone.role {
+                    Tableau => zone.fixed_suit.is_none() && zone.capacity.is_none(),
+                    Foundation => zone.fixed_suit.is_some() && zone.capacity == Some(13),
+                    Stock => true, // An inert button for manual redeal, not a draw.
+                    _ => false,
+                }
+        })
+        && Suit::ALL.into_iter().all(|suit| {
+            spec.zones
+                .iter()
+                .filter(|z| z.role == Foundation && z.fixed_suit == Some(suit))
+                .count()
+                == 1
+        })
+}
+
+/// Safe exposed single after the final shuffled fan redeal. A rank-r card can
+/// only support the same suit's r−1 on the tableau. A legal ascending home
+/// already holds that unique card (or r is an Ace), and homes never return
+/// cards. Moving r home early cannot obstruct a remaining move: remove its
+/// own future moves from a solution, leaving all other cards with the same
+/// remaining supports. Empty fans cannot be reused, and no move can refill,
+/// reveal or reshuffle any pile. Before the last redeal the same move would
+/// change shuffle input, so it is not safe without a complete finish proof.
+pub fn final_fan_home_action(game: &RuleGame) -> Option<Action> {
+    let spec = game.spec();
+    if !supports_final_fan_home(spec)
+        || Some(game.redeals_used()) != spec.manual_redeal_limit()
+        || game.view().zones.iter().any(|zone| {
+            (zone.role == ZoneRole::Stock && !zone.cards.is_empty())
+                || zone.cards.iter().any(|card| !card.face_up)
+        })
+    {
+        return None;
+    }
+    spec.zones_of(ZoneRole::Tableau)
+        .into_iter()
+        .find_map(|from| foundation_action(game, from))
 }
 
 /// A complete foundation-only finish, never a partial hint. Refused while any

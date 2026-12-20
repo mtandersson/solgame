@@ -272,7 +272,39 @@ fn trefoil_seed_zero_wins_in_the_shared_controller_after_redeal_and_checkpoint(
     ];
     let mut table = GenericTable::new(TREFOIL, 0)?;
     let geometry = GenericBoard::for_game(&table.game);
-    for &(from, to) in &WIN[..WIN.len() - 1] {
+    for (turn, &(from, to)) in WIN[..WIN.len() - 1].iter().enumerate() {
+        if turn == 1 {
+            let mut early = restore(&table);
+            assert!(early.game.can_apply(action(10, 1, 16)));
+            assert!(assist::finish_plan(&early.game).is_none());
+            assert!(assist::final_fan_home_action(&early.game).is_none());
+            early.toggle_autoplay();
+            for now in [1., 1.3, 10.] {
+                early.advance_autoplay(now, false);
+            }
+            assert!(early.autoplay_enabled() && early.autoplay);
+            assert_eq!(early.game, table.game);
+            assert_eq!(
+                early.message,
+                "Waiting for a complete finish. Redeals are manual."
+            );
+        }
+        if turn == WIN.len() - 18 {
+            // The old complete-line proof still works even before the last redeal.
+            let mut finishing = restore(&table);
+            assert_eq!(finishing.game.redeals_used(), 1);
+            assert!(assist::final_fan_home_action(&finishing.game).is_none());
+            assert_eq!(assist::finish_plan(&finishing.game).unwrap().len(), 18);
+            finishing.toggle_autoplay();
+            for step in 0..18 {
+                let time = 20. + step as f64 * 0.3;
+                finishing.advance_autoplay(time, false);
+                finishing.advance_autoplay(time, false);
+                assert_eq!(finishing.game.move_count(), turn + step + 1);
+            }
+            assert!(finishing.game.is_won());
+            assert!(!finishing.autoplay && finishing.autoplay_enabled());
+        }
         if from == 20 {
             assert_eq!(table.game.legal_actions(), [Action::Redeal]);
             table.activate(top(&table, &geometry, 20));
@@ -287,5 +319,129 @@ fn trefoil_seed_zero_wins_in_the_shared_controller_after_redeal_and_checkpoint(
     assert_eq!(restored.game.redeals_used(), 1);
     assert_eq!(restored.observe_win().unwrap().moves, WIN.len() as u64);
     card_count(&restored);
+    Ok(())
+}
+
+#[test]
+fn trefoil_after_both_redeals_plays_only_safe_singles_and_keeps_timeline() -> std::io::Result<()> {
+    let path = [
+        (5, 11),
+        (9, 16),
+        (10, 9),
+        (20, 20),
+        (0, 11),
+        (8, 3),
+        (3, 16),
+        (3, 16),
+        (6, 3),
+        (6, 13),
+        (8, 19),
+        (9, 5),
+        (10, 0),
+        (0, 18),
+        (0, 18),
+        (14, 10),
+        (0, 14),
+        (15, 10),
+        (2, 15),
+        (20, 20),
+    ];
+    let mut table = GenericTable::new(TREFOIL, 72)?;
+    let geometry = GenericBoard::for_game(&table.game);
+    let first = action(4, 1, 17);
+    for (from, to) in path {
+        if from == 20 {
+            assert_eq!(table.game.legal_actions(), [Action::Redeal]);
+            assert!(assist::final_fan_home_action(&table.game).is_none());
+            table.toggle_autoplay();
+            table.advance_autoplay(0., false);
+            assert_eq!(table.game.legal_actions(), [Action::Redeal]);
+            table.toggle_autoplay();
+            table.activate(top(&table, &geometry, 20));
+        } else {
+            transfer(&mut table, &geometry, from, to);
+        }
+    }
+    let before = table.game.clone();
+    let history = table.save()?.actions;
+    assert_eq!(table.game.redeals_used(), 2);
+    assert_eq!(
+        table.game.check(Action::Redeal),
+        Err(IllegalMove::NoRedeals)
+    );
+    assert!(assist::finish_plan(&table.game).is_none());
+    assert_eq!(assist::final_fan_home_action(&table.game), Some(first));
+    table.advance_autoplay(1., false);
+    assert_eq!(table.game, before);
+    table.toggle_autoplay();
+    table.advance_autoplay(2., true);
+    table.advance_autoplay(2.21, false);
+    assert_eq!(table.game, before);
+    table.advance_autoplay(2.23, false);
+    let mut expected = before.clone();
+    expected.apply(first).unwrap();
+    assert_eq!(table.game, expected);
+    table.advance_autoplay(2.23, false);
+    assert_eq!(table.game, expected);
+    let saved = table.save()?;
+    assert_eq!(&saved.actions[..history.len()], history.as_slice());
+    assert_eq!(saved.actions.last(), Some(&first));
+    assert_eq!(saved.deal.rules_revision, 1);
+    assert!(saved.encode().unwrap().ends_with(&[1, 4, 0, 17, 0, 1]));
+
+    let mut resumed = restore(&table);
+    resumed.inherit_autoplay(true, false);
+    assert!(resumed.autoplay_enabled() && !resumed.autoplay);
+    resumed.advance_autoplay(5., false);
+    assert_eq!(resumed.game, expected);
+    table.undo();
+    assert!(table.autoplay_enabled() && !table.autoplay);
+    table.advance_autoplay(6., false);
+    assert_eq!(table.game.view(), before.view());
+    assert_eq!(table.save()?.actions, history);
+    table.redo();
+    assert_eq!(table.game, expected);
+    assert!(!table.autoplay);
+
+    // Re-enable, then manual selection cancels only the in-flight work;
+    // releasing it rearms the usual cadence rather than immediately catching up.
+    table.toggle_autoplay();
+    table.toggle_autoplay();
+    table.activate(top(&table, &geometry, 9));
+    assert!(!table.autoplay);
+    table.cancel();
+    table.advance_autoplay(7., false);
+    assert!(table.autoplay && table.game == expected);
+    table.advance_autoplay(7.23, false);
+    expected.apply(action(9, 1, 18)).unwrap();
+    assert_eq!(table.game, expected);
+
+    let mut now = 8.;
+    for _ in 0..52 {
+        let Some(safe) = assist::final_fan_home_action(&table.game) else {
+            break;
+        };
+        assert!(matches!(
+            safe,
+            Action::Move {
+                from: ZoneId(0..=15),
+                count: 1,
+                to: ZoneId(16..=19)
+            }
+        ));
+        expected.apply(safe).unwrap();
+        table.advance_autoplay(now, false);
+        assert_eq!(table.game, expected);
+        now += 0.3;
+    }
+    assert!(assist::final_fan_home_action(&table.game).is_none());
+    assert!(!table.game.is_won());
+    table.advance_autoplay(now, false);
+    table.advance_autoplay(now + 2., false);
+    assert_eq!(table.game, expected);
+    assert!(table.autoplay_enabled() && table.autoplay);
+    assert_eq!(table.message, "No proven safe automatic move.");
+    assert_eq!(table.game.redeals_used(), 2);
+    card_count(&table);
     Ok(())
 }

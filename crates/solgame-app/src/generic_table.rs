@@ -573,7 +573,8 @@ impl GenericTable {
                 }
             })
             .flatten()
-            .and_then(|plan| plan.first().copied());
+            .and_then(|plan| plan.first().copied())
+            .or_else(|| assist::final_fan_home_action(&self.game));
         if let Some(action) = action {
             if self.apply(action) {
                 self.focus = self.at(self.ordinal(self.focus));
@@ -609,7 +610,17 @@ impl GenericTable {
         } else {
             // Stay On and wait: nothing is re-evaluated until the board changes.
             self.auto.stall(self.game.move_count());
-            self.message = "No proven safe automatic move.";
+            self.message = if assist::supports_final_fan_home(self.game.spec())
+                && self
+                    .game
+                    .spec()
+                    .manual_redeal_limit()
+                    .is_some_and(|limit| self.game.redeals_used() < limit)
+            {
+                "Waiting for a complete finish. Redeals are manual."
+            } else {
+                "No proven safe automatic move."
+            };
         }
     }
 

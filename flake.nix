@@ -7,13 +7,16 @@
       system:
       let
         pkgs = nixpkgs.legacyPackages.${system};
+        # Keep the compiler, Cargo, formatter and linter on the same release.
+        rust = pkgs.rustPackages_1_100;
         desktopLibs = with pkgs; [
           libglvnd libx11 libxi libxcursor libxkbcommon wayland alsa-lib
         ];
       in
       {
         default = pkgs.mkShell {
-          packages = with pkgs; [ cargo rustc rustfmt clippy pkg-config alsa-utils xdotool xorg-server ];
+          packages = (with rust; [ cargo rustc rustfmt clippy ])
+            ++ (with pkgs; [ pkg-config alsa-utils xdotool xorg-server ]);
           buildInputs = desktopLibs;
           # Some window-system and graphics libraries are loaded at runtime.
           LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath desktopLibs;

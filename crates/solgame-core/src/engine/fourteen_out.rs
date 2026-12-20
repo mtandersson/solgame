@@ -40,8 +40,8 @@ pub fn fourteen_out() -> Arc<GameSpec> {
         deal_row: None,
         collect: None,
         pair: Some(PairRule {
-            sum: 14,
-            single: None,
+            sum: Some(14),
+            single: SingleRemoval::Never,
             from: vec![ZoneRole::Tableau],
             to: ZoneRole::Discard,
         }),

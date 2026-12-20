@@ -5,6 +5,7 @@
 //! per-game modules (`klondike`) the specs themselves.
 
 pub mod accordion;
+pub mod aces_up;
 pub mod assist;
 pub mod australian_patience;
 pub mod batsford;

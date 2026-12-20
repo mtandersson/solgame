@@ -54,8 +54,8 @@ pub fn thirteens() -> Arc<GameSpec> {
         deal_row: None,
         collect: None,
         pair: Some(PairRule {
-            sum: 13,
-            single: Some(Rank::King),
+            sum: Some(13),
+            single: SingleRemoval::Rank(Rank::King),
             from: vec![ZoneRole::Tableau],
             to: ZoneRole::Discard,
         }),

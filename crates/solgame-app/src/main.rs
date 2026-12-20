@@ -1692,11 +1692,14 @@ fn hint_rects(
     }
 }
 
-fn stock_lattice_home_label(game: &RuleGame) -> &'static str {
+fn stock_lattice_home_label(game: &RuleGame, zone: ZoneId) -> &'static str {
     use solgame_core::engine::EmptyAccepts;
     const LABELS: [&str; 13] = [
         "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K",
     ];
+    if let Some(EmptyAccepts::Rank(rank)) = game.spec().zones[zone.index()].empty_override {
+        return LABELS[usize::from(rank.value() - 1)];
+    }
     if game.spec().rules.iter().any(|rule| {
         rule.to == ZoneRole::Foundation && rule.empty == EmptyAccepts::SharedFoundationBase
     }) {
@@ -1794,7 +1797,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                                 ))
                             ) =>
                         {
-                            stock_lattice_home_label(game)
+                            stock_lattice_home_label(game, zone)
                         }
                         ZoneRole::Foundation if b.places_own_zones() && feed.is_none() => "",
                         ZoneRole::Foundation => foundation_label(active),

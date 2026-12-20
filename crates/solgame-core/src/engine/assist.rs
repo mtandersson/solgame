@@ -38,16 +38,21 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
     let spec = game.spec();
     // Wrapping targets with a non-Ace base and ascending mixed-suit foundations
     // do not satisfy the ordinary Ace-first safety bound.
-    if spec.rules.iter().any(|rule| {
-        rule.to == ZoneRole::Foundation
-            && (rule.onto.rank == RankStep::AdjacentWrap
-                || (rule.onto.rank == RankStep::AscendingWrap
-                    && matches!(
-                        rule.empty,
-                        EmptyAccepts::Rank(Rank::Two) | EmptyAccepts::SharedFoundationBase
-                    ))
-                || (rule.onto.rank == RankStep::Ascending && rule.onto.suit == SuitRule::Any))
-    }) {
+    if spec
+        .zones
+        .iter()
+        .any(|zone| zone.role == ZoneRole::Foundation && zone.onto_override.is_some())
+        || spec.rules.iter().any(|rule| {
+            rule.to == ZoneRole::Foundation
+                && (rule.onto.rank == RankStep::AdjacentWrap
+                    || (rule.onto.rank == RankStep::AscendingWrap
+                        && matches!(
+                            rule.empty,
+                            EmptyAccepts::Rank(Rank::Two) | EmptyAccepts::SharedFoundationBase
+                        ))
+                    || (rule.onto.rank == RankStep::Ascending && rule.onto.suit == SuitRule::Any))
+        })
+    {
         return None;
     }
     [ZoneRole::Waste, ZoneRole::Cell, ZoneRole::Tableau]

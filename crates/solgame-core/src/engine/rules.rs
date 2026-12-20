@@ -162,7 +162,14 @@ impl RuleGame {
             .spec
             .first_of(ZoneRole::Waste)
             .ok_or(IllegalMove::NoStock)?;
-        if !self.zone(stock).is_empty() {
+        let draw = usize::from(policy.draw).min(self.zone(stock).len());
+        if draw > 0 {
+            if self.spec.zones[waste.index()]
+                .capacity
+                .is_some_and(|room| self.zone(waste).len() + draw > usize::from(room))
+            {
+                return Err(IllegalMove::DoesNotFit);
+            }
             return Ok(());
         }
         if self.zone(waste).is_empty() {
@@ -875,7 +882,13 @@ impl RuleGame {
                 EmptyAccepts::Any => true,
                 EmptyAccepts::None => false,
             },
-            Some(top) => top.face_up && rule.onto.holds(base, top.card),
+            Some(top) => {
+                top.face_up
+                    && dest_spec
+                        .onto_override
+                        .unwrap_or(rule.onto)
+                        .holds(base, top.card)
+            }
         };
         if fits {
             Ok(())
@@ -1759,6 +1772,22 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                 let id = spec.first_of(*role).expect("validated");
                 let state = extract_opening_card(spec, &mut deck, *card, *face_up)?;
                 zones[id.index()].push(state);
+            }
+            DealStep::RanksToPiles { role, ranks } => {
+                for (id, rank) in spec.zones_of(*role).into_iter().zip(ranks) {
+                    let index = deck
+                        .iter()
+                        .rposition(|state| state.card.rank == *rank)
+                        .ok_or_else(|| {
+                            SpecError(format!(
+                                "{}: requested opening rank is no longer in the deck",
+                                spec.id
+                            ))
+                        })?;
+                    let mut state = deck.remove(index);
+                    state.face_up = true;
+                    zones[id.index()].push(state);
+                }
             }
             DealStep::RankToSuitPiles { role, rank } => {
                 for zone in spec.zones_of(*role) {

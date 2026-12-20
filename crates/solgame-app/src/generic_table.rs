@@ -135,12 +135,24 @@ impl GenericTable {
     }
 
     /// The spot for pile `n`; stacked sources focus their playable top card.
+    fn cell_has_depth(&self, zone: ZoneId) -> bool {
+        self.game
+            .spec()
+            .zones
+            .get(zone.index())
+            .is_some_and(|spec| {
+                spec.role == ZoneRole::Cell
+                    && matches!(spec.layout, Layout::FanDown | Layout::FanRight)
+            })
+    }
+
     pub fn at(&self, n: usize) -> Spot {
         let zone = self.piles[n % self.piles.len()];
         let index = if matches!(
             self.role(zone),
             ZoneRole::Tableau | ZoneRole::Waste | ZoneRole::Reserve
-        ) {
+        ) || self.cell_has_depth(zone)
+        {
             self.game.zone(zone).len().saturating_sub(1)
         } else {
             0
@@ -180,6 +192,9 @@ impl GenericTable {
                 len
             }
             ZoneRole::Tableau => len.checked_sub(spot.index).filter(|&c| c > 0)?,
+            ZoneRole::Cell if self.cell_has_depth(spot.zone) => {
+                len.checked_sub(spot.index).filter(|&c| c > 0)?
+            }
             ZoneRole::Stock => return None,
             ZoneRole::Reserve if len.checked_sub(1) != Some(spot.index) => return None,
             ZoneRole::Waste
@@ -470,7 +485,8 @@ impl GenericTable {
     }
 
     pub fn change_depth(&mut self, step: i32) {
-        if self.role(self.focus.zone) != ZoneRole::Tableau {
+        if self.role(self.focus.zone) != ZoneRole::Tableau && !self.cell_has_depth(self.focus.zone)
+        {
             return;
         }
         let cards = self.game.zone(self.focus.zone);

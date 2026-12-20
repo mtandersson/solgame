@@ -13,6 +13,7 @@ pub mod batsford;
 pub mod black_hole;
 pub mod bristol;
 pub mod canfield;
+pub mod cell_games;
 pub mod clock;
 pub mod corner_suite;
 pub mod double_klondike;

@@ -31,6 +31,7 @@ struct Free {
     fan_all: bool,
     /// Maximum height of a fan in a row facing another row.
     fan_height: Option<f32>,
+    cell_fan_height: Option<f32>,
 }
 
 const CARD: (f32, f32) = (86., 108.);
@@ -146,6 +147,17 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
             }),
             (0., 22.),
         ),
+        Grid::LayeredCells => (
+            place(&|_, role, (column, _)| {
+                let x = f32::from(column);
+                match role {
+                    ZoneRole::Foundation => (107. + x * 100., 84.),
+                    ZoneRole::Cell => (207. + x * 100., 208.),
+                    _ => (107. + x * 100., 363.),
+                }
+            }),
+            (0., 22.),
+        ),
         Grid::ThreeByThree => (
             place(&|_, role, (column, row)| {
                 let (column, row) = (f32::from(column), f32::from(row));
@@ -199,6 +211,7 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         order,
         step,
         fan_all,
+        cell_fan_height: matches!(grid, Grid::LayeredCells).then_some(145.),
         fan_height: match grid {
             Grid::Fans(_) => Some(190.),
             Grid::StockLattice { fan_height } => Some(f32::from(fan_height)),
@@ -424,7 +437,12 @@ impl GenericBoard {
             // Squeeze a long fan before the next row or the board bottom.
             let spread: f32 = steps.iter().rev().skip(1).sum();
             let mut room = crate::board::TABLEAU_BOTTOM - base.y - base.h;
-            if let Some(height) = free.fan_height {
+            let fan_height = if game.spec().zones[zone.index()].role == ZoneRole::Cell {
+                free.cell_fan_height.or(free.fan_height)
+            } else {
+                free.fan_height
+            };
+            if let Some(height) = fan_height {
                 room = room.min(height - base.h);
             }
             let scale = if spread > room && spread > 0. {

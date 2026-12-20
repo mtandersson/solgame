@@ -85,6 +85,8 @@ pub struct ZoneSpec {
     pub empty_override: Option<EmptyAccepts>,
     /// A target-specific link for an occupied pile.
     pub onto_override: Option<Link>,
+    /// A foundation takes this many copies of each rank, starting at Ace.
+    pub rank_groups: Option<std::num::NonZeroU8>,
     pub foundation_indicator: Option<FoundationIndicator>,
     /// A face-down last reserve card turns only on explicit player input.
     pub manual_last_reveal: bool,
@@ -104,6 +106,7 @@ impl ZoneSpec {
             fixed_suit: None,
             empty_override: None,
             onto_override: None,
+            rank_groups: None,
             foundation_indicator: None,
             manual_last_reveal: false,
             capacity: None,
@@ -120,6 +123,10 @@ impl ZoneSpec {
     }
     pub fn foundation_indicator(mut self, source: ZoneId) -> Self {
         self.foundation_indicator = Some(FoundationIndicator { source });
+        self
+    }
+    pub fn rank_groups(mut self, copies: std::num::NonZeroU8) -> Self {
+        self.rank_groups = Some(copies);
         self
     }
     pub fn onto_override(mut self, link: Link) -> Self {
@@ -350,6 +357,10 @@ pub enum DealStep {
     FirstCardToSuitPile { role: ZoneRole },
     /// Deal one card of each suit at the specified rank, without fixing target suits.
     RankToUnsuitedPiles { role: ZoneRole, rank: Rank },
+    /// Distribute a standard deck by suit into the first four zones of this role.
+    OpenBySuit { role: ZoneRole },
+    /// Seed the first zone with a red card of this rank and the second with a black card.
+    RankToColourPiles { role: ZoneRole, rank: Rank },
     /// Move matching cards to the bottom of every already-dealt pile of the role,
     /// preserving order among matches and among all other cards.
     StableRankFirst { role: ZoneRole, rank: Rank },
@@ -643,6 +654,18 @@ impl GameSpec {
             if self.zones[..i].iter().any(|o| o.name == z.name) {
                 return err("duplicate zone name");
             }
+            if let Some(copies) = z.rank_groups {
+                if z.role != ZoneRole::Foundation
+                    || z.fixed_suit.is_some()
+                    || z.onto_override.is_some()
+                    || z.empty_override.is_some()
+                    || z.foundation_indicator.is_some()
+                    || copies.get().checked_mul(13) != z.capacity
+                    || z.capacity.is_none()
+                {
+                    return err("rank-group destination needs an unsuited foundation with one slot per copy of each rank");
+                }
+            }
         }
         if self
             .zones
@@ -877,6 +900,28 @@ impl GameSpec {
                     return err("single suited card opening needs one target for each suit");
                 }
             }
+            if let DealStep::OpenBySuit { role } = step {
+                let targets = self.zones_of(*role);
+                if self.decks != 1
+                    || self.run_suits.is_some()
+                    || targets.len() < Suit::ALL.len()
+                    || targets
+                        .iter()
+                        .any(|id| self.zones[id.index()].fixed_suit.is_some())
+                {
+                    return err("open suit partition needs a standard deck and four or more unrestricted zones");
+                }
+            }
+            if let DealStep::RankToColourPiles { role, .. } = step {
+                let targets = self.zones_of(*role);
+                if targets.len() != 2
+                    || targets
+                        .iter()
+                        .any(|id| self.zones[id.index()].fixed_suit.is_some())
+                {
+                    return err("colour opening needs exactly two unsuited targets");
+                }
+            }
             if let DealStep::RankToUnsuitedPiles { role, .. } = step {
                 let targets = self.zones_of(*role);
                 if self.decks != 1
@@ -928,6 +973,8 @@ impl GameSpec {
                 | DealStep::LastCardToSuitPile { role: r }
                 | DealStep::FirstCardToSuitPile { role: r }
                 | DealStep::RankToUnsuitedPiles { role: r, .. }
+                | DealStep::OpenBySuit { role: r }
+                | DealStep::RankToColourPiles { role: r, .. }
                 | DealStep::StableRankFirst { role: r, .. }
                 | DealStep::Rest { role: r, .. } => *r,
             };

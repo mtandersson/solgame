@@ -1,0 +1,294 @@
+//! Short spoken-style sentences for focus changes and moves (#461, part of #183).
+//!
+//! The text is plain, renderer-free and read-only: it never touches the rules.
+//! It feeds the status bar today and is the one place a screen reader bridge
+//! (a live region, or speech) would take its words from later. Concealed cards
+//! are never named, so announcing a pile cannot leak a face-down rank.
+use solgame_core::engine::{Event, RuleGame, ZoneId, ZoneRole};
+use solgame_core::{Card, Rank, Suit};
+
+pub fn rank_name(rank: Rank) -> &'static str {
+    match rank {
+        Rank::Ace => "Ace",
+        Rank::Two => "Two",
+        Rank::Three => "Three",
+        Rank::Four => "Four",
+        Rank::Five => "Five",
+        Rank::Six => "Six",
+        Rank::Seven => "Seven",
+        Rank::Eight => "Eight",
+        Rank::Nine => "Nine",
+        Rank::Ten => "Ten",
+        Rank::Jack => "Jack",
+        Rank::Queen => "Queen",
+        Rank::King => "King",
+    }
+}
+
+pub fn suit_name(suit: Suit) -> &'static str {
+    match suit {
+        Suit::Clubs => "clubs",
+        Suit::Diamonds => "diamonds",
+        Suit::Hearts => "hearts",
+        Suit::Spades => "spades",
+    }
+}
+
+/// "Seven of hearts".
+pub fn card_name(card: Card) -> String {
+    format!("{} of {}", rank_name(card.rank), suit_name(card.suit))
+}
+
+/// Where a zone is, in words: "column 3", "hearts foundation", "free cell 2".
+pub fn zone_phrase(game: &RuleGame, zone: ZoneId) -> String {
+    let spec = game.spec();
+    let Some(z) = spec.zones.get(zone.index()) else {
+        return "unknown pile".into();
+    };
+    let ordinal = spec
+        .zones_of(z.role)
+        .iter()
+        .position(|&id| id == zone)
+        .map_or(1, |i| i + 1);
+    let many = spec.zones_of(z.role).len() > 1;
+    let numbered = |word: &str| {
+        if many {
+            format!("{word} {ordinal}")
+        } else {
+            word.to_owned()
+        }
+    };
+    match z.role {
+        ZoneRole::Tableau => format!("column {ordinal}"),
+        ZoneRole::Foundation => z.fixed_suit.map_or_else(
+            || numbered("foundation"),
+            |s| format!("{} foundation", suit_name(s)),
+        ),
+        ZoneRole::Waste => numbered("waste"),
+        ZoneRole::Stock => numbered("stock"),
+        ZoneRole::Cell => numbered("free cell"),
+        ZoneRole::Reserve => numbered("reserve"),
+        ZoneRole::Discard => numbered("discard pile"),
+        ZoneRole::Pyramid => format!("pyramid card {ordinal}"),
+    }
+}
+
+fn plural(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+/// What a player hears on landing at `index` (bottom is 0) of `zone`.
+/// A face-down card is described by place only.
+pub fn focus_phrase(game: &RuleGame, zone: ZoneId, index: usize, selected: bool) -> String {
+    let place = zone_phrase(game, zone);
+    let cards = game.zone(zone);
+    let role = game.spec().zones.get(zone.index()).map(|z| z.role);
+    let mut text = match (role, cards.get(index)) {
+        (Some(ZoneRole::Stock), _) => {
+            if cards.is_empty() {
+                format!("{place}, empty")
+            } else {
+                format!("{place}, {}", plural(cards.len(), "card", "cards"))
+            }
+        }
+        (_, None) => format!("{place}, empty"),
+        (_, Some(c)) if !c.face_up => format!("Face-down card, {place}"),
+        (_, Some(c)) => {
+            let below = cards.len() - index - 1;
+            // A card on top of its pile needs no depth; one inside a run says how many follow.
+            let run = if below > 0 && role == Some(ZoneRole::Tableau) {
+                format!(", run of {}", below + 1)
+            } else {
+                String::new()
+            };
+            format!("{}, {place}, face up{run}", card_name(c.card))
+        }
+    };
+    if selected {
+        text.push_str(", selected");
+    }
+    // Zone words are lowercase; a sentence starts with a capital.
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map_or(text.clone(), |c| c.to_uppercase().chain(chars).collect())
+}
+
+/// A sentence for what a move just did, from the engine's events.
+pub fn move_phrase(game: &RuleGame, events: &[Event]) -> Option<String> {
+    let mut parts = Vec::new();
+    for event in events {
+        match *event {
+            Event::CardsMoved { from, to, count } => {
+                let to_role = game.spec().zones.get(to.index()).map(|z| z.role);
+                let from_role = game.spec().zones.get(from.index()).map(|z| z.role);
+                let top = game.zone(to).last().filter(|c| c.face_up);
+                let text = if from_role == Some(ZoneRole::Stock) && to_role == Some(ZoneRole::Waste)
+                {
+                    match top {
+                        Some(c) => format!("Drew {}", card_name(c.card)),
+                        None => "Drew a card".into(),
+                    }
+                } else if count == 1 {
+                    match top {
+                        Some(c) => {
+                            format!("Moved {} to {}", card_name(c.card), zone_phrase(game, to))
+                        }
+                        None => format!("Moved to {}", zone_phrase(game, to)),
+                    }
+                } else {
+                    format!(
+                        "Moved {} to {}",
+                        plural(usize::from(count), "card", "cards"),
+                        zone_phrase(game, to)
+                    )
+                };
+                parts.push(text);
+            }
+            Event::CardFlipped {
+                zone,
+                index,
+                face_up: true,
+            } => {
+                if let Some(c) = game.zone(zone).get(usize::from(index)) {
+                    parts.push(format!("Turned up {}", card_name(c.card)));
+                }
+            }
+            Event::StockRecycled => parts.push("Stock recycled".into()),
+            Event::RunCompleted { to, .. } => {
+                parts.push(format!("Run completed, moved to {}", zone_phrase(game, to)));
+            }
+            Event::Won => parts.push("You won".into()),
+            Event::CardFlipped { .. } => {}
+        }
+    }
+    (!parts.is_empty()).then(|| parts.join(". "))
+}
+
+/// Remembers the last sentence so a redraw, camera scroll or animation frame
+/// never repeats an announcement: the text is rebuilt only when its key changes.
+#[derive(Debug, Default, Clone)]
+pub struct Announcer {
+    key: Option<u64>,
+    text: String,
+}
+
+impl Announcer {
+    /// The sentence for `key`, building it with `make` only when `key` changed.
+    pub fn text(&mut self, key: u64, make: impl FnOnce() -> String) -> &str {
+        if self.key != Some(key) {
+            self.text = make();
+            self.key = Some(key);
+        }
+        &self.text
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use solgame_core::engine::klondike::KLONDIKE_DRAW1;
+    use solgame_core::engine::Game as _;
+    use solgame_core::engine::{registry, Action};
+
+    fn game() -> RuleGame {
+        registry::lookup_str(KLONDIKE_DRAW1)
+            .unwrap()
+            .start(5)
+            .unwrap()
+    }
+
+    #[test]
+    fn card_and_zone_words() {
+        let g = game();
+        assert_eq!(
+            card_name(Card {
+                suit: Suit::Hearts,
+                rank: Rank::Seven
+            }),
+            "Seven of hearts"
+        );
+        let tableau = g.spec().zones_of(ZoneRole::Tableau);
+        assert_eq!(zone_phrase(&g, tableau[2]), "column 3");
+        let foundations = g.spec().zones_of(ZoneRole::Foundation);
+        assert_eq!(zone_phrase(&g, foundations[2]), "hearts foundation");
+        assert_eq!(
+            zone_phrase(&g, g.spec().first_of(ZoneRole::Waste).unwrap()),
+            "waste"
+        );
+    }
+
+    #[test]
+    fn focus_names_face_up_cards_and_never_hidden_ones() {
+        let g = game();
+        let column = g.spec().zones_of(ZoneRole::Tableau)[2];
+        // Seed 5: column 3 is two hidden cards under the ace of hearts.
+        assert_eq!(
+            focus_phrase(&g, column, 2, false),
+            "Ace of hearts, column 3, face up"
+        );
+        assert_eq!(
+            focus_phrase(&g, column, 0, false),
+            "Face-down card, column 3"
+        );
+        assert_eq!(
+            focus_phrase(&g, column, 2, true),
+            "Ace of hearts, column 3, face up, selected"
+        );
+        let stock = g.spec().first_of(ZoneRole::Stock).unwrap();
+        assert_eq!(focus_phrase(&g, stock, 0, false), "Stock, 24 cards");
+        let waste = g.spec().first_of(ZoneRole::Waste).unwrap();
+        assert_eq!(focus_phrase(&g, waste, 0, false), "Waste, empty");
+        for z in (0..g.spec().zones.len()).filter(|&z| ZoneId(z as u16) != stock) {
+            for (i, c) in g.zone(ZoneId(z as u16)).iter().enumerate() {
+                if !c.face_up {
+                    let said = focus_phrase(&g, ZoneId(z as u16), i, false);
+                    assert!(
+                        !said.contains(rank_name(c.card.rank)) || said.starts_with("Face-down")
+                    );
+                    assert!(said.starts_with("Face-down card"), "{said}");
+                    assert!(!said.contains(suit_name(c.card.suit)), "{said}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn moves_are_described_from_events() {
+        let mut g = game();
+        let events = g.apply(Action::Draw).unwrap();
+        assert_eq!(
+            move_phrase(&g, &events).as_deref(),
+            Some("Drew Eight of clubs")
+        );
+        let tableau = g.spec().zones_of(ZoneRole::Tableau);
+        let foundations = g.spec().zones_of(ZoneRole::Foundation);
+        let events = g
+            .apply(Action::Move {
+                from: tableau[2],
+                count: 1,
+                to: foundations[2],
+            })
+            .unwrap();
+        let said = move_phrase(&g, &events).unwrap();
+        assert!(
+            said.starts_with("Moved Ace of hearts to hearts foundation"),
+            "{said}"
+        );
+        assert!(said.contains("Turned up"), "{said}");
+    }
+
+    #[test]
+    fn announcer_builds_text_once_per_key() {
+        let mut a = Announcer::default();
+        let mut built = 0;
+        for _ in 0..3 {
+            a.text(7, || {
+                built += 1;
+                "x".into()
+            });
+        }
+        assert_eq!(built, 1);
+        assert_eq!(a.text(8, || "y".into()), "y");
+    }
+}

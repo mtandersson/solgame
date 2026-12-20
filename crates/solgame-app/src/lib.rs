@@ -1,4 +1,5 @@
 //! Local Solgame application services.
+pub mod announcer;
 pub mod board;
 mod desktop;
 pub mod feedback;

@@ -4,7 +4,8 @@
 //! any day can be replayed later and two players see the same deal. The date is
 //! the UTC calendar date, so it never depends on the time-zone setting.
 //! Attempts are one line per started day in `daily.conf`; a win is read back
-//! from the normal local history, so nothing else is stored.
+//! from the normal local history (the same patience and deal number, however
+//! it was started), so nothing else is stored.
 use crate::{
     appearance::{atomic_save, user_config},
     art::{centered, plate, rgb, words},
@@ -171,7 +172,7 @@ const MAX_DAYS: usize = 4_000;
 
 pub fn load_attempts() -> Vec<Day> {
     user_config("daily.conf")
-        .and_then(|path| read(&path))
+        .and_then(|path| read(&path).ok())
         .unwrap_or_default()
 }
 
@@ -185,22 +186,24 @@ pub fn note_attempt(day: Day) {
     }
 }
 
-fn read(path: &Path) -> Option<Vec<Day>> {
+fn read(path: &Path) -> std::io::Result<Vec<Day>> {
+    let invalid = || std::io::Error::new(std::io::ErrorKind::InvalidData, "Invalid daily file");
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Some(Vec::new()),
-        Err(_) => return None,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error),
     };
     let mut lines = text.lines();
     if lines.next() != Some(HEADER) {
-        return None;
+        return Err(invalid());
     }
-    lines.map(|line| line.parse().ok()).collect()
+    lines
+        .map(|line| line.parse().map_err(|_| invalid()))
+        .collect()
 }
 
 fn record(path: &Path, day: Day) -> std::io::Result<()> {
-    let invalid = || std::io::Error::new(std::io::ErrorKind::InvalidData, "Invalid daily file");
-    let mut days = read(path).ok_or_else(invalid)?;
+    let mut days = read(path)?;
     if days.contains(&day) {
         return Ok(());
     }
@@ -266,7 +269,7 @@ impl Daily {
     }
 
     fn move_to(&mut self, day: Day) {
-        self.selected = day.min(self.today);
+        self.selected = day.clamp(0, self.today);
     }
 
     fn shift_month(&mut self, by: i64) {
@@ -518,11 +521,11 @@ mod tests {
             std::env::temp_dir().join(format!("solgame-daily-{}-{nonce}", std::process::id()));
         let path = dir.join("daily.conf");
         let result = (|| {
-            assert_eq!(read(&path), Some(vec![]));
+            assert_eq!(read(&path)?, vec![]);
             record(&path, 20_000)?;
             record(&path, 19_000)?;
             record(&path, 20_000)?;
-            assert_eq!(read(&path), Some(vec![19_000, 20_000]));
+            assert_eq!(read(&path)?, vec![19_000, 20_000]);
             std::fs::write(&path, "not ours\n")?;
             assert!(record(&path, 5).is_err());
             assert_eq!(std::fs::read_to_string(&path)?, "not ours\n");
@@ -550,7 +553,6 @@ mod tests {
 
     #[test]
     fn grid_cells_stay_inside_the_panel() {
-        let daily = Daily::new(0, Record::new(vec![], vec![]));
         for index in 0..42 {
             let r = Daily::cell(index);
             assert!(r.x >= PANEL.x && r.right() <= PANEL.right());

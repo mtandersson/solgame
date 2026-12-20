@@ -139,13 +139,15 @@ impl GenericBoard {
     /// Resolve the shared layout for the desktop and headless geometry alike.
     pub fn layout_for_game(game: &RuleGame) -> BoardLayout {
         use solgame_core::engine::{
-            australian_patience::AUSTRALIAN_PATIENCE, batsford::BATSFORD,
+            aces_up::ACES_UP, australian_patience::AUSTRALIAN_PATIENCE, batsford::BATSFORD,
             corner_suite::CORNER_SUITE, double_klondike::DOUBLE_KLONDIKE,
             forty_thieves::FORTY_AND_EIGHT, fourteen_out::FOURTEEN_OUT, golf::GOLF_RUSH,
             klondike::ALASKA, links::LINKS, robert::ROBERT, scorpion::SCORPION,
             thirteens::THIRTEENS,
         };
-        if game.spec().id.as_str() == THIRTEENS {
+        if game.spec().id.as_str() == ACES_UP {
+            BoardLayout::ACES_UP
+        } else if game.spec().id.as_str() == THIRTEENS {
             BoardLayout::THIRTEENS
         } else if game.spec().id.as_str() == FOURTEEN_OUT {
             BoardLayout::FOURTEEN_OUT
@@ -319,7 +321,9 @@ impl GenericBoard {
             let spec = game.spec();
             let role = spec.zones[zone.index()].role;
             spec.pair.as_ref().is_none_or(|rule| {
-                rule.from.contains(&role) || (role == ZoneRole::Stock && spec.has_manual_stock())
+                rule.from.contains(&role)
+                    || (role == ZoneRole::Stock && spec.has_manual_stock())
+                    || (role == rule.to && rule.requires_discard_target())
             })
         };
         if let Some(free) = &self.free {

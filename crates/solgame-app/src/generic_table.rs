@@ -57,6 +57,7 @@ impl GenericTable {
                 if let Some(rule) = &spec.pair {
                     rule.from.contains(&z.role)
                         || (z.role == ZoneRole::Stock && spec.has_manual_stock())
+                        || (z.role == rule.to && rule.requires_discard_target())
                 } else {
                     matches!(
                         z.role,
@@ -230,9 +231,25 @@ impl GenericTable {
         }
     }
 
+    fn uses_pair_gestures(&self) -> bool {
+        self.game
+            .spec()
+            .pair
+            .as_ref()
+            .is_some_and(|rule| !rule.requires_discard_target())
+    }
+
+    fn is_discard_target(&self, spot: Spot) -> bool {
+        self.game
+            .spec()
+            .pair
+            .as_ref()
+            .is_some_and(|rule| rule.requires_discard_target() && self.role(spot.zone) == rule.to)
+    }
+
     /// The zone and first card index a drag from `spot` would carry, if any.
     pub fn lift(&self, spot: Spot) -> Option<(ZoneId, usize)> {
-        if self.game.spec().pair.is_some() {
+        if self.uses_pair_gestures() {
             return self.pair_card(spot).then_some((spot.zone, spot.index));
         }
         if self.game.spec().clock.is_some() {
@@ -245,7 +262,7 @@ impl GenericTable {
     /// A drag from one pile dropped on another: pick up `from` and play it on
     /// `to`, exactly as two clicks would.
     pub fn transfer(&mut self, from: Spot, to: Spot) {
-        if self.game.spec().pair.is_some() {
+        if self.uses_pair_gestures() {
             self.selected = None;
             self.stop_finish();
             if !self.play_pair(from, to) {
@@ -508,7 +525,7 @@ impl GenericTable {
     }
 
     pub fn activate(&mut self, spot: Spot) {
-        if self.game.spec().pair.is_some() {
+        if self.uses_pair_gestures() {
             if self.role(spot.zone) == ZoneRole::Stock && self.game.spec().has_manual_stock() {
                 self.focus = self.at(self.ordinal(spot));
                 self.draw();
@@ -536,6 +553,19 @@ impl GenericTable {
         }
         if self.role(spot.zone) == ZoneRole::Stock {
             self.draw();
+            return;
+        }
+        if self.is_discard_target(spot) {
+            let removed = self
+                .selected
+                .filter(|&source| self.source(source).is_some())
+                .is_some_and(|source| self.apply(Action::Remove(source.zone)));
+            if removed {
+                self.selected = None;
+                self.message = "Card discarded.";
+            } else {
+                self.message = "Choose a lower card with a higher exposed card of the same suit.";
+            }
             return;
         }
         let Some(picked) = self.selected else {

@@ -160,6 +160,14 @@ impl BoardLayout {
         compact_hidden_first: false,
     };
 
+    pub const ACES_UP: Self = Self {
+        left: 234.,
+        gap: 140.,
+        columns: 4,
+        top_zones: &[Zone::Stock, Zone::Discard],
+        ..Self::SPIDER
+    };
+
     pub const THIRTEENS: Self = Self {
         top_zones: &[Zone::Stock, Zone::Discard],
         ..Self::SPIDER

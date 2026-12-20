@@ -5,6 +5,7 @@ use std::sync::{Arc, LazyLock};
 
 use super::{
     accordion::{accordion, ACCORDION},
+    aces_up::{aces_up, ACES_UP},
     australian_patience::{australian_patience, AUSTRALIAN_PATIENCE},
     batsford::{batsford, BATSFORD},
     black_hole::{black_hole, BLACK_HOLE},
@@ -135,7 +136,7 @@ const FOUNDATIONS: &str = "Build all four suit foundations from ace through king
 const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
-const DEFINITIONS: [Definition; 80] = [
+const DEFINITIONS: [Definition; 81] = [
     Definition {
         id: KLONDIKE_DRAW1,
         factory: || klondike(1),
@@ -2111,6 +2112,30 @@ const DEFINITIONS: [Definition; 80] = [
             scoring: ScoreScheme::None,
         },
     },
+    Definition {
+        id: ACES_UP,
+        factory: aces_up,
+        metadata: Metadata {
+            name: "Aces Up",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Thin the columns by discarding lower cards of suits already showing.",
+                layout: "Four open cards start the columns. The stock holds twelve four-card rows.",
+                stock: "Deal one card to each column whenever you choose, even if a column is empty. The stock is not recycled.",
+                tip: "A lower card can be worth moving to an empty column instead of discarding it immediately.",
+                objective: "Discard 48 cards so only the four Aces remain.",
+                moves: &[
+                    "A top card may go to the discard pile if another exposed top of its suit ranks higher. Ace ranks above King.",
+                    "Select a card and then the discard pile, or drag it there. No card is discarded automatically.",
+                    "Move a single top card to an empty column if you want to free the card below it. You cannot build onto an occupied column.",
+                ],
+            },
+            difficulty: Difficulty::Hard,
+            tags: &["same suit", "discard", "ace high", "stock rows"],
+            navigation: Navigation::Piles,
+            scoring: ScoreScheme::None,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<[Entry; DEFINITIONS.len()]> =
@@ -2274,6 +2299,7 @@ mod tests {
                 "forty-and-eight",
                 "robert",
                 "flower-garden",
+                "aces-up",
             ]
         );
         for entry in entries() {
@@ -2383,6 +2409,7 @@ mod tests {
             forty_and_eight(),
             robert(),
             flower_garden(),
+            aces_up(),
         ];
         for (entry, expected) in entries().iter().zip(direct) {
             assert_eq!(entry.spec(), &*expected);

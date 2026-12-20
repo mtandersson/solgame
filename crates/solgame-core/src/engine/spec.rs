@@ -126,6 +126,8 @@ pub enum RankStep {
     /// The ranks are equal, or the suits are (Accordion's match).
     SameRankOrSuit,
     Any,
+    /// Nothing fits on an occupied pile, independently of its empty-slot rule.
+    Never,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -163,6 +165,7 @@ impl Link {
             RankStep::Equal => u == l,
             RankStep::SameRankOrSuit => u == l || upper.suit == lower.suit,
             RankStep::Any => true,
+            RankStep::Never => false,
         };
         let colour_ok = match self.colour {
             ColourRule::Alternating => upper.suit.is_red() != lower.suit.is_red(),
@@ -292,14 +295,30 @@ pub struct CollectRule {
     pub link: Link,
 }
 
-/// Pyramid-style removal: playable top cards (of zones whose role is in `from`)
-/// whose ranks sum to `sum` leave play together; a card of rank `single` leaves alone.
+/// Removal from open pile tops, either by matching a pair or playing a single.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PairRule {
-    pub sum: u8,
-    pub single: Option<Rank>,
+    pub sum: Option<u8>,
+    pub single: SingleRemoval,
     pub from: Vec<ZoneRole>,
     pub to: ZoneRole,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SingleRemoval {
+    Never,
+    Rank(Rank),
+    /// Another eligible pile has a higher exposed card of the same suit.
+    Dominated {
+        ace_high: bool,
+    },
+}
+
+impl PairRule {
+    /// A discard is an explicit choice, since the card may have another use.
+    pub fn requires_discard_target(&self) -> bool {
+        matches!(self.single, SingleRemoval::Dominated { .. })
+    }
 }
 
 /// After every move, an empty zone of role `to` takes the top card of the first
@@ -334,6 +353,8 @@ pub enum WinRule {
     ZonesEmpty(ZoneRole),
     /// Every card is in a zone of this role.
     AllCardsIn(ZoneRole),
+    /// Exactly this many cards are in zones of the given role.
+    CountIn { role: ZoneRole, count: u16 },
     /// Every card is face up.
     AllFaceUp,
     /// Exactly one zone of this role holds cards (all of them).

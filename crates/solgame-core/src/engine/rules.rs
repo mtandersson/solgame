@@ -6,8 +6,8 @@ use super::model::{
     Action, CardInstanceId, CardState, Event, Events, Game, IllegalMove, Outcome, View, ZoneView,
 };
 use super::spec::{
-    ClockRule, DealId, DealStep, EmptyAccepts, GameSpec, MaxRun, MoveRule, Redeals, SpecError,
-    WinRule, ZoneId, ZoneRole,
+    ClockRule, DealId, DealStep, EmptyAccepts, GameSpec, MaxRun, MoveRule, Redeals, SingleRemoval,
+    SpecError, WinRule, ZoneId, ZoneRole,
 };
 use crate::{Card, DealRng, Rank, Suit};
 
@@ -116,12 +116,35 @@ impl RuleGame {
             cards.push(self.playable_top(z).ok_or(IllegalMove::NotPlayable)?);
         }
         let ok = match cards[..] {
-            [a] => rule.single == Some(a.rank),
+            [a] => match rule.single {
+                SingleRemoval::Never => false,
+                SingleRemoval::Rank(rank) => a.rank == rank,
+                SingleRemoval::Dominated { ace_high } => {
+                    let source = zones[0];
+                    let rank = |card: Card| {
+                        if ace_high && card.rank == Rank::Ace {
+                            14
+                        } else {
+                            card.rank.value()
+                        }
+                    };
+                    self.zone(source).last().is_some_and(|card| card.face_up)
+                        && self.spec.zones.iter().enumerate().any(|(i, zone)| {
+                            let other = ZoneId(i as u16);
+                            other != source
+                                && rule.from.contains(&zone.role)
+                                && self.zone(other).last().is_some_and(|card| card.face_up)
+                                && self
+                                    .playable_top(other)
+                                    .is_some_and(|b| a.suit == b.suit && rank(a) < rank(b))
+                        })
+                }
+            },
             [a, b] => {
                 if zones[0] == zones[1] {
                     return Err(IllegalMove::SameZone);
                 }
-                a.rank.value() + b.rank.value() == rule.sum
+                Some(a.rank.value() + b.rank.value()) == rule.sum
             }
             _ => false,
         };
@@ -510,6 +533,16 @@ impl RuleGame {
                     .count();
                 filled == 1
             }
+            WinRule::CountIn { role, count } => {
+                self.spec
+                    .zones
+                    .iter()
+                    .zip(&self.state.zones)
+                    .filter(|(z, _)| z.role == role)
+                    .map(|(_, cards)| cards.len())
+                    .sum::<usize>()
+                    == usize::from(count)
+            }
             WinRule::AllCardsIn(role) => {
                 let total: usize = self.state.zones.iter().map(Vec::len).sum();
                 let home: usize = self
@@ -560,6 +593,14 @@ impl Game for RuleGame {
             for a in (0..n).map(ZoneId) {
                 if self.check_remove(&[a]).is_ok() {
                     out.push(Action::Remove(a));
+                }
+                if self
+                    .spec
+                    .pair
+                    .as_ref()
+                    .is_some_and(|rule| rule.sum.is_none())
+                {
+                    continue;
                 }
                 for b in (a.0 + 1..n).map(ZoneId) {
                     if self.check_remove(&[a, b]).is_ok() {

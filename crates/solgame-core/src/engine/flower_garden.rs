@@ -60,6 +60,8 @@ fn build_garden(id: &str, title: &str, tableau_runs: bool) -> Arc<GameSpec> {
                     to: ZoneRole::Tableau,
                     max_run: if allows_run {
                         MaxRun::UnlimitedWithEmptyBuffers
+                    } else if from == ZoneRole::Tableau {
+                        MaxRun::OneWithEmptyBuffers
                     } else {
                         MaxRun::One
                     },

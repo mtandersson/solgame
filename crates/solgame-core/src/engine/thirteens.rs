@@ -54,11 +54,13 @@ pub fn thirteens() -> Arc<GameSpec> {
         deal_row: None,
         collect: None,
         pair: Some(PairRule {
-            sum: Some(13),
+            matching: PairMatch::Sum(13),
+            reach: PairReach::Any,
             single: SingleRemoval::Rank(Rank::King),
             from: vec![ZoneRole::Tableau],
             to: ZoneRole::Discard,
         }),
+        compaction: None,
         refill: Some(RefillRule {
             from: ZoneRole::Stock,
             to: ZoneRole::Tableau,

@@ -113,6 +113,7 @@ pub fn canfield() -> Arc<GameSpec> {
         collect: None,
         pair: None,
         flip_exposed: true,
+        compaction: None,
         refill: Some(RefillRule {
             from: ZoneRole::Reserve,
             to: ZoneRole::Tableau,

@@ -309,6 +309,7 @@ fn build(
         collect: None,
         pair: None,
         flip_exposed: true,
+        compaction: None,
         refill: None,
         reach: None,
         clock: None,

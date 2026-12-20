@@ -45,6 +45,7 @@ pub fn clock() -> Arc<GameSpec> {
         collect: None,
         pair: None,
         flip_exposed: false,
+        compaction: None,
         refill: None,
         reach: None,
         clock: Some(ClockRule {

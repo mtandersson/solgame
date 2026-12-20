@@ -157,6 +157,7 @@ fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
         collect: None,
         pair: None,
         flip_exposed: false,
+        compaction: None,
         refill: None,
         reach: None,
         clock: None,

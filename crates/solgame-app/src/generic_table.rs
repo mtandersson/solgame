@@ -140,7 +140,7 @@ impl GenericTable {
     }
 
     fn stock_action(&self) -> Option<Action> {
-        [Action::Draw, Action::DealRow]
+        [Action::Draw, Action::DealRow, Action::Fill]
             .into_iter()
             .find(|&a| self.game.can_apply(a))
     }
@@ -480,7 +480,12 @@ impl GenericTable {
         if !self.has_stock() || automatic_reserve {
             return;
         }
-        let action = self.stock_action().unwrap_or(Action::Draw);
+        let fallback = if spec.compaction.is_some() {
+            Action::Fill
+        } else {
+            Action::Draw
+        };
+        let action = self.stock_action().unwrap_or(fallback);
         self.stop_finish();
         self.selected = None;
         self.message = if self.apply(action) {
@@ -489,14 +494,18 @@ impl GenericTable {
             {
                 self.focus = self.at(self.ordinal(self.focus));
             }
-            if action == Action::DealRow {
-                "Stock row dealt."
-            } else {
-                "Stock played."
+            match action {
+                Action::DealRow => "Stock row dealt.",
+                Action::Fill => "Grid filled.",
+                _ => "Stock played.",
             }
         } else {
             crate::feedback::rejected();
-            "No cards to draw."
+            if action == Action::Fill {
+                "Nothing to fill."
+            } else {
+                "No cards to draw."
+            }
         };
     }
 
@@ -955,7 +964,7 @@ mod tests {
                             table.activate(Spot { zone: to, index: 0 });
                         }
                     }
-                    Action::Draw | Action::DealRow => table.draw(),
+                    Action::Draw | Action::DealRow | Action::Fill => table.draw(),
                     _ => break,
                 }
             }

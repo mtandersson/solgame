@@ -83,6 +83,7 @@ pub fn scorpion() -> Arc<GameSpec> {
             link: suited_down,
         }),
         pair: None,
+        compaction: None,
         refill: None,
         reach: None,
         clock: None,

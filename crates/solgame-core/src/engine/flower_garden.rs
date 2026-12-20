@@ -117,6 +117,7 @@ fn build_garden(id: &str, title: &str, tableau_runs: bool) -> Arc<GameSpec> {
         deal_row: None,
         collect: None,
         pair: None,
+        compaction: None,
         refill: None,
         reach: None,
         clock: None,

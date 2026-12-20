@@ -1466,13 +1466,13 @@ impl Hints {
                 matches!(hint, EngineAction::Pair(..)),
                 &rects,
             );
-            chrome::message(
-                if matches!(hint, EngineAction::Draw | EngineAction::DealRow) {
-                    "Hint: use the stock."
-                } else {
-                    "Hint: press H again for another move."
-                },
-            );
+            chrome::message(if hint == EngineAction::Fill {
+                "Hint: Fill the grid (D)."
+            } else if matches!(hint, EngineAction::Draw | EngineAction::DealRow) {
+                "Hint: use the stock."
+            } else {
+                "Hint: press H again for another move."
+            });
         } else {
             chrome::message("No legal moves left.");
         }
@@ -1527,7 +1527,9 @@ fn hint_rects(
             };
             source.into_iter().chain(top(to)).collect()
         }
-        EngineAction::Draw | EngineAction::DealRow => stock().into_iter().collect(),
+        EngineAction::Draw | EngineAction::DealRow | EngineAction::Fill => {
+            stock().into_iter().collect()
+        }
         EngineAction::Remove(z) => top(z).into_iter().collect(),
         EngineAction::Pair(a, b) => top(a).into_iter().chain(top(b)).collect(),
     }
@@ -1599,6 +1601,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
                         ZoneRole::Foundation if b.places_own_zones() => "",
                         ZoneRole::Foundation => foundation_label(active),
                         ZoneRole::Cell => "Cell",
+                        ZoneRole::Stock if game.spec().compaction.is_some() => "Fill (D)",
                         ZoneRole::Stock => "Stock",
                         ZoneRole::Waste => "Waste",
                         ZoneRole::Discard => "Discard",
@@ -1642,7 +1645,14 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
     chrome::status(
         active.variant().title(),
         active.progress(),
-        ("Stock", stock),
+        (
+            if game.spec().compaction.is_some() {
+                "Fill (D)"
+            } else {
+                "Stock"
+            },
+            stock,
+        ),
         look.show_timer,
     );
 }

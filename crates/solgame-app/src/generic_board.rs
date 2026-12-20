@@ -40,6 +40,7 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
         fan::{FAN, SHAMROCKS},
         five_piles::FIVE_PILES,
         flower_garden::{FLOWER_GARDEN, WILDFLOWER},
+        monte_carlo::MONTE_CARLO,
         tripeaks::TRIPEAKS_NON_WRAPPING,
     };
     let spec = game.spec();
@@ -90,6 +91,17 @@ fn free_layout(game: &RuleGame) -> Option<Free> {
                 }
             }),
             (0., 22.),
+        ),
+        MONTE_CARLO => (
+            place(&|_, role, (column, row)| {
+                let (column, row) = (f32::from(column), f32::from(row));
+                if role == ZoneRole::Tableau {
+                    (207. + column * 106., 86. + row * 109.)
+                } else {
+                    (787., 86. + row * 124.)
+                }
+            }),
+            (0., 0.),
         ),
         FIVE_PILES => (
             place(&|_, _, (column, row)| {
@@ -239,6 +251,10 @@ impl GenericBoard {
                 ZoneRole::Stock | ZoneRole::Waste | ZoneRole::Foundation | ZoneRole::Reserve
             )
             || spec.layout == solgame_core::engine::Layout::FanDown
+            || game
+                .spec()
+                .compaction
+                .is_some_and(|rule| rule.to == spec.role)
             || game.spec().id.as_str() == solgame_core::engine::clock::CLOCK
     }
 

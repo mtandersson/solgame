@@ -139,6 +139,7 @@ impl SaveGame {
                 }
                 Action::Draw => body.push(2),
                 Action::DealRow => body.push(3),
+                Action::Fill => body.push(6),
                 Action::Remove(z) => {
                     body.push(4);
                     body.extend(z.0.to_le_bytes());
@@ -224,6 +225,7 @@ impl SaveGame {
                 3 => Action::DealRow,
                 4 => Action::Remove(ZoneId(r.u16()?)),
                 5 => Action::Pair(ZoneId(r.u16()?), ZoneId(r.u16()?)),
+                6 => Action::Fill,
                 _ => return Err(SaveError::Malformed("unknown action")),
             });
         }

@@ -49,6 +49,7 @@ fn label(game: &RuleGame, action: Action) -> String {
     let zone = |id: ZoneId| format!("Z{}", id.index());
     match action {
         Action::Draw => "draw".into(),
+        Action::TurnLastReserve(z) => format!("turn last reserve card at {}", zone(z)),
         Action::Fill => "fill grid".into(),
         Action::Redeal => "redeal loose cards".into(),
         Action::DealRow => "deal row".into(),

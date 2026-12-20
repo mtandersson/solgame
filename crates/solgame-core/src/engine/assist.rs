@@ -609,6 +609,7 @@ pub fn hints(game: &RuleGame) -> Vec<Action> {
             Action::Remove(_) => 90,
             Action::DealRow | Action::Fill | Action::Redeal => 15,
             Action::Draw => 5,
+            Action::TurnLastReserve(_) => 20,
             Action::Move { from, count, to } => {
                 let pile = game.zone(from);
                 let count = usize::from(count);

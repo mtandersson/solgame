@@ -884,6 +884,21 @@ impl RuleGame {
         }
     }
 
+    fn check_turn_last_reserve(&self, zone: ZoneId) -> Result<(), IllegalMove> {
+        let pile = self
+            .spec
+            .zones
+            .get(zone.index())
+            .ok_or(IllegalMove::UnknownZone)?;
+        if !pile.manual_last_reveal {
+            return Err(IllegalMove::NoRule);
+        }
+        match self.zone(zone) {
+            [card] if !card.face_up => Ok(()),
+            _ => Err(IllegalMove::NotPlayable),
+        }
+    }
+
     /// Whether a still-available draw can pick this specific buried card.
     pub fn can_extract_buried(&self, from: ZoneId, index: u16) -> bool {
         self.remaining_buried_draw()
@@ -943,6 +958,11 @@ impl RuleGame {
                 .spec
                 .zones_of(rule.from)
                 .into_iter()
+                .chain(
+                    rule.fallback
+                        .into_iter()
+                        .flat_map(|role| self.spec.zones_of(role)),
+                )
                 .find(|&z| !self.state.zones[z.index()].is_empty())
             else {
                 return;
@@ -952,7 +972,8 @@ impl RuleGame {
             self.state.zones[to.index()].push(card);
             events.push(Event::CardsMoved { from, to, count: 1 });
             // Refilling reveals the dealt card, never the next draw.
-            if rule.from != ZoneRole::Stock {
+            let source = &self.spec.zones[from.index()];
+            if source.role != ZoneRole::Stock && !source.manual_last_reveal {
                 self.flip_top(from, events);
             }
         }
@@ -1290,6 +1311,11 @@ impl Game for RuleGame {
             return Vec::new();
         }
         let mut out = self.actions_without_redeal();
+        for zone in self.spec.zones_of(ZoneRole::Reserve) {
+            if self.check_turn_last_reserve(zone).is_ok() {
+                out.push(Action::TurnLastReserve(zone));
+            }
+        }
         if self
             .spec
             .ordered_fans()
@@ -1328,6 +1354,7 @@ impl Game for RuleGame {
             Action::Remove(z) => self.check_remove(&[z]),
             Action::Pair(a, b) => self.check_remove(&[a, b]),
             Action::Draw => self.check_draw(),
+            Action::TurnLastReserve(zone) => self.check_turn_last_reserve(zone),
             Action::Redeal => self.check_redeal(),
             Action::Fill => self.compaction_plan().map(|_| ()),
             Action::DealRow => self.deal_row_plan().map(|_| ()),
@@ -1363,6 +1390,14 @@ impl Game for RuleGame {
                 events.push(Event::StockRecycled);
             }
             Action::Fill => self.fill(&mut events),
+            Action::TurnLastReserve(zone) => {
+                self.state.zones[zone.index()][0].face_up = true;
+                events.push(Event::CardFlipped {
+                    zone,
+                    index: 0,
+                    face_up: true,
+                });
+            }
             Action::Draw => {
                 let policy = self.spec.stock.expect("checked");
                 let stock = self.spec.first_of(ZoneRole::Stock).expect("checked");
@@ -1733,14 +1768,19 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                     zones[zone.index()].push(state);
                 }
             }
-            DealStep::LastCardToSuitPile { role } => {
-                if deck.len() != 1 {
+            DealStep::LastCardToSuitPile { role } | DealStep::FirstCardToSuitPile { role } => {
+                if matches!(step, DealStep::LastCardToSuitPile { .. }) && deck.len() != 1 {
                     return Err(SpecError(format!(
                         "{}: last-card opening needs exactly one undealt card",
                         spec.id
                     )));
                 }
-                let mut card = deck.pop().expect("checked deck length");
+                let mut card = deck.pop().ok_or_else(|| {
+                    SpecError(format!(
+                        "{}: single-card opening needs an undealt card",
+                        spec.id
+                    ))
+                })?;
                 let target = spec
                     .zones_of(*role)
                     .into_iter()
@@ -1748,6 +1788,13 @@ fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, SpecError> {
                     .expect("validated suit targets");
                 card.face_up = true;
                 zones[target.index()].push(card);
+            }
+            DealStep::RankToUnsuitedPiles { role, rank } => {
+                for (zone, suit) in spec.zones_of(*role).into_iter().zip(Suit::ALL) {
+                    let state =
+                        extract_opening_card(spec, &mut deck, Card { suit, rank: *rank }, true)?;
+                    zones[zone.index()].push(state);
+                }
             }
             DealStep::StableRankFirst { role, rank } => {
                 for id in spec.zones_of(*role) {

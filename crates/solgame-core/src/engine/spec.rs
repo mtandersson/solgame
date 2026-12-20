@@ -77,6 +77,8 @@ pub struct ZoneSpec {
     pub fixed_suit: Option<Suit>,
     /// A target-specific rule for an unoccupied pile.
     pub empty_override: Option<EmptyAccepts>,
+    /// A face-down last reserve card turns only on explicit player input.
+    pub manual_last_reveal: bool,
     /// Most cards the zone can hold (a free cell holds one).
     pub capacity: Option<u8>,
     /// Zones that cover this one: its cards are playable only once all of them are empty.
@@ -92,6 +94,7 @@ impl ZoneSpec {
             grid,
             fixed_suit: None,
             empty_override: None,
+            manual_last_reveal: false,
             capacity: None,
             blocked_by: Vec::new(),
         }
@@ -106,6 +109,10 @@ impl ZoneSpec {
     }
     pub fn empty_override(mut self, rule: EmptyAccepts) -> Self {
         self.empty_override = Some(rule);
+        self
+    }
+    pub fn manual_last_reveal(mut self) -> Self {
+        self.manual_last_reveal = true;
         self
     }
     pub fn fixed_suit(mut self, suit: Suit) -> Self {
@@ -295,6 +302,10 @@ pub enum DealStep {
     RankToSuitPiles { role: ZoneRole, rank: Rank },
     /// Put the sole remaining card into its fixed-suit target pile.
     LastCardToSuitPile { role: ZoneRole },
+    /// Deal the next card straight into the target of its suit.
+    FirstCardToSuitPile { role: ZoneRole },
+    /// Deal one card of each suit at the specified rank, without fixing target suits.
+    RankToUnsuitedPiles { role: ZoneRole, rank: Rank },
     /// Move matching cards to the bottom of every already-dealt pile of the role,
     /// preserving order among matches and among all other cards.
     StableRankFirst { role: ZoneRole, rank: Rank },
@@ -402,6 +413,8 @@ pub struct CompactionRule {
 pub struct RefillRule {
     pub from: ZoneRole,
     pub to: ZoneRole,
+    /// Optional supply used only after all preferred source piles are empty.
+    pub fallback: Option<ZoneRole>,
 }
 
 /// Moves between zones of one role reach only the first, third, ... nonempty zone
@@ -607,6 +620,20 @@ impl GameSpec {
                 "suited gap rows need a standard open grid and separate redeal and discard slots",
             );
         }
+        if self
+            .zones
+            .iter()
+            .any(|zone| zone.manual_last_reveal && zone.role != ZoneRole::Reserve)
+        {
+            return err("manual last-card reveal needs a reserve");
+        }
+        if let Some(rule) = self.refill {
+            if rule.fallback.is_some_and(|role| {
+                role == rule.from || role == rule.to || self.first_of(role).is_none()
+            }) {
+                return err("refill fallback needs a separate supply role");
+            }
+        }
         if let Some(policy) = self.stock {
             if policy.draw == 0 {
                 return err("stock draw count must be positive");
@@ -720,7 +747,9 @@ impl GameSpec {
                     return err("rank opening needs suited target piles");
                 }
             }
-            if let DealStep::LastCardToSuitPile { role } = step {
+            if let DealStep::LastCardToSuitPile { role } | DealStep::FirstCardToSuitPile { role } =
+                step
+            {
                 let targets = self.zones_of(*role);
                 if targets.len() != Suit::ALL.len()
                     || Suit::ALL.iter().any(|&suit| {
@@ -729,7 +758,19 @@ impl GameSpec {
                             .any(|id| self.zones[id.index()].fixed_suit == Some(suit))
                     })
                 {
-                    return err("last-card opening needs one target for each suit");
+                    return err("single suited card opening needs one target for each suit");
+                }
+            }
+            if let DealStep::RankToUnsuitedPiles { role, .. } = step {
+                let targets = self.zones_of(*role);
+                if self.decks != 1
+                    || self.run_suits.is_some()
+                    || targets.len() != Suit::ALL.len()
+                    || targets
+                        .iter()
+                        .any(|id| self.zones[id.index()].fixed_suit.is_some())
+                {
+                    return err("unsuited rank opening needs four unsuited targets and one deck");
                 }
             }
             if let DealStep::OpenTails { role, columns } = step {
@@ -768,6 +809,8 @@ impl GameSpec {
                 | DealStep::SpecificCard { role: r, .. }
                 | DealStep::RankToSuitPiles { role: r, .. }
                 | DealStep::LastCardToSuitPile { role: r }
+                | DealStep::FirstCardToSuitPile { role: r }
+                | DealStep::RankToUnsuitedPiles { role: r, .. }
                 | DealStep::StableRankFirst { role: r, .. }
                 | DealStep::Rest { role: r, .. } => *r,
             };

@@ -73,6 +73,10 @@ use super::{
         stronghold, BELEAGUERED_CASTLE, CASTLES_IN_SPAIN, CHESSBOARD, CITADEL, FORTRESS,
         STREETS_AND_ALLEYS, STRONGHOLD,
     },
+    supply::{
+        auld_lang_syne, carpet, congress, eagle_wing, royal_east, AULD_LANG_SYNE, CARPET, CONGRESS,
+        EAGLE_WING, ROYAL_EAST,
+    },
     thirteens::{simple_pairs, thirteens, SIMPLE_PAIRS, THIRTEENS},
     tripeaks::{tripeaks, TRIPEAKS_NON_WRAPPING},
     trusty_twelve::{trusty_twelve, TRUSTY_TWELVE},
@@ -152,6 +156,7 @@ pub enum Strip {
 pub enum Grid {
     CentralTarget,
     Fans(u8),
+    StockLattice { fan_height: u16 },
     ReserveRows,
     PyramidWithSides,
     ReserveStrip,
@@ -3655,6 +3660,139 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: CONGRESS,
+        factory: congress,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 120 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Congress",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Keep eight single-card starts moving as the supply repairs gaps.",
+                layout: "Two decks deal one card to each tableau pile and one to the waste. Eight suited foundations start empty.",
+                stock: "Draw one card to the waste. There is no redeal.",
+                tip: "The next refill takes the waste top before touching the stock.",
+                objective: "Build all 104 cards home in eight suited Ace-to-King piles.",
+                moves: &[
+                    "Move one card at a time down by rank in any suit.",
+                    "When a tableau pile empties, fill it automatically from waste, or from the stock if the waste is empty.",
+                    "You cannot use a gap to park a card; a card placed in a foundation stays there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "priority refill", "single moves"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: CARPET,
+        factory: carpet,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Carpet",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Use twenty single-card pockets to uncover cards for the foundations.",
+                layout: "Four Aces start at home, twenty open cards make a four-by-five carpet, and the waste starts with one card.",
+                stock: "Draw one card to the waste. There is no redeal.",
+                tip: "A hole stays open until you choose to repair it with the waste card.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Play a reserve card or the waste top to its suited foundation.",
+                    "Put the waste top in any empty reserve position. There is no building, no reserve-to-reserve move and no automatic refill.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["reserve grid", "single cards", "manual refill"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: ROYAL_EAST,
+        factory: royal_east,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 120 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Royal East",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Use a cross of five piles and read the dealt rank on the homes.",
+                layout: "The first card dealt sets the shared starting rank. Five tableau piles and the waste each start with one card.",
+                stock: "Draw one card to the waste at a time. There is no redeal.",
+                tip: "An empty pile can hold any card. Save it when you need to get around a blocked rank.",
+                objective: "Build all 52 cards home in four suited rank cycles.",
+                moves: &[
+                    "Move one card at a time downward by rank in any suit. King may be played on Ace.",
+                    "Build the foundations upward in their own suits from the shared starting rank. Ace can follow King.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["cross layout", "shared base", "rank wrap"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: EAGLE_WING,
+        factory: eagle_wing,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 160 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Eagle Wing",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Refill the wings from a hidden reserve while you build home around a dealt rank.",
+                layout: "One card sets the shared foundation rank. Eight wing piles have one open card each, the waste starts with one, and thirteen reserve cards start face down.",
+                stock: "Draw one card to the waste. Up to two recycles are allowed.",
+                tip: "You can turn the reserve only when its last card remains.",
+                objective: "Build all 52 cards home in four suited rank cycles.",
+                moves: &[
+                    "Move one card at a time down in the same suit, wrapping from Ace to King. A wing holds at most three cards.",
+                    "A gap is filled immediately from the reserve if possible. Refill turns only the card it moves, not the next reserve card.",
+                    "Select the reserve at one card remaining to turn it face up. It can then play to a wing or a suited home.",
+                    "Foundations start at the shared base rank, build up in suit and wrap from King to Ace.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["hidden reserve", "three-card capacity", "two recycles"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: AULD_LANG_SYNE,
+        factory: auld_lang_syne,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 390 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Auld Lang Syne",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Choose homes for top cards before each new row covers them.",
+                layout: "Four Aces start in the foundations. Each of four tableau piles starts with one open card.",
+                stock: "Deal four more cards at a time, one to each tableau including gaps. There are eleven rows and no redeal.",
+                tip: "Choose which available home gets the next rank. Suits do not matter there.",
+                objective: "Reach King in all four foundations.",
+                moves: &[
+                    "Only the top card of a tableau pile can move to a foundation.",
+                    "Foundations build up by rank even when suits differ. Cards cannot move between, or back to, tableau piles.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["four rows", "rank-only homes", "no tableau building"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -4016,6 +4154,11 @@ mod tests {
             yukon_cells(),
             russian_point(),
             hawaiian(),
+            congress(),
+            carpet(),
+            royal_east(),
+            eagle_wing(),
+            auld_lang_syne(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

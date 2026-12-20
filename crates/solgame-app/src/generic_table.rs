@@ -869,6 +869,11 @@ impl GenericTable {
         }
         self.stop_finish();
         self.focus = spot;
+        let turn = Action::TurnLastReserve(spot.zone);
+        if self.selected.is_none() && self.game.can_apply(turn) && self.apply(turn) {
+            self.message = "Last reserve card turned.";
+            return;
+        }
         // A clock-style game has one forced move: any press plays it.
         if self.activation == Activation::Forced {
             self.selected = None;

@@ -16,6 +16,7 @@ mod deal_picker;
 mod drop_targets;
 mod foundation_motion;
 mod palette;
+mod pause;
 use crate::palette::palette;
 use solgame_app::freecell_table;
 use solgame_app::golf_table;
@@ -3633,6 +3634,7 @@ async fn main() {
     let mut last_click: Option<(f64, Vec2)> = None;
     let subscriber = macroquad::input::utils::register_input_subscriber();
     let mut focus = WindowFocus(true);
+    let mut manual_pause = pause::Pause::default();
     let mut last_loss = None;
     let mut last_played = None;
     let mut hints = Hints::default();
@@ -3642,14 +3644,16 @@ async fn main() {
             break;
         }
         macroquad::input::utils::repeat_all_miniquad_input(&mut focus, subscriber);
-        let pause = picker.is_some()
-            || !focus.0
-            || panel.is_some()
-            || catalog.is_some()
-            || recent.is_some()
-            || confirm.is_some()
-            || pending_checkpoint.is_some()
-            || switching;
+        let pause = manual_pause.frozen(
+            picker.is_some()
+                || !focus.0
+                || panel.is_some()
+                || catalog.is_some()
+                || recent.is_some()
+                || confirm.is_some()
+                || pending_checkpoint.is_some()
+                || switching,
+        );
         let stuck = if let Some(active) = &table.forty {
             (active.game.outcome() == GenericOutcome::Stuck).then(|| active.progress())
         } else if let Some(active) = &golf {
@@ -3792,6 +3796,26 @@ async fn main() {
                 }
             }};
         }
+        // The player's own Pause (#493): nothing but Resume is dispatched, so the
+        // resuming press can never also move a card.
+        if manual_pause.active() {
+            if pause::Pause::resume_requested(mouse, raw_press) {
+                manual_pause.clear();
+                chrome::message("Resumed.");
+            }
+            down = None;
+            free_down = None;
+            spider_down = None;
+            generic_down = None;
+            held::take();
+            draw_board!();
+            if manual_pause.active() {
+                pause::draw(mouse);
+                chrome::message("Paused. Press P, Enter or Space to resume.");
+            }
+            present().await;
+            continue;
+        }
         // A click that skips a cascade cannot also activate New game.
         if win_dialog::pending() {
             let skip = raw_press || is_key_pressed(KeyCode::Escape);
@@ -3845,6 +3869,26 @@ async fn main() {
             raw_press,
             (!pause || confirm.is_some()) && !victory_busy && face_picker.is_none(),
         );
+        let pause_menu = menu.tool == Some(chrome::Tool::Pause);
+        if pause_menu || (!menu.pauses_auto && pause::key_pressed()) {
+            let allowed = !pause
+                && !victory_busy
+                && !deal_motion.active()
+                && !cascade.active()
+                && stuck.is_none()
+                && face_picker.is_none();
+            if manual_pause.request(allowed) || pause_menu {
+                down = None;
+                free_down = None;
+                spider_down = None;
+                generic_down = None;
+                held::take();
+                hints.clear();
+                draw_board!();
+                present().await;
+                continue;
+            }
+        }
         match menu.tool {
             Some(chrome::Tool::Exit) => break,
             Some(tool @ (chrome::Tool::Sound | chrome::Tool::Volume)) => {

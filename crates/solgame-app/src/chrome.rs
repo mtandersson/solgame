@@ -64,6 +64,8 @@ pub enum Tool {
     ZoomIn,
     ZoomOut,
     ZoomReset,
+    /// Menu only: freezes the clock, Auto and gestures until resumed.
+    Pause,
 }
 
 impl Tool {
@@ -106,6 +108,7 @@ impl Tool {
             Self::ZoomOut => ("Zoom out", KeyCode::Minus, true),
             Self::ZoomReset => ("Reset zoom", KeyCode::Key0, true),
             Self::Contrast => ("High contrast", KeyCode::K, true),
+            Self::Pause => ("Pause", KeyCode::P, false),
             Self::Exit => ("Exit", KeyCode::Q, true),
         }
     }
@@ -155,6 +158,7 @@ pub fn header() {
     let y = menu_y(crate::view_options::current());
     note_shown(Tool::SelectDeal);
     note_shown(Tool::CopyDeal);
+    note_shown(Tool::Pause);
     let v = crate::viewport::visible();
     draw_rectangle(v.x, v.y, v.w, HEADER - v.y, rgb(palette().bar));
     draw_line(v.x, HEADER, v.x + v.w, HEADER, 1., rgb(palette().border));
@@ -191,6 +195,7 @@ const MENUS: [(&str, &[Tool]); 5] = [
         &[
             Tool::New,
             Tool::Replay,
+            Tool::Pause,
             Tool::SelectDeal,
             Tool::CopyDeal,
             Tool::Games,
@@ -693,6 +698,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::ZoomOut
         | Tool::ZoomReset
         | Tool::About
+        | Tool::Pause
         | Tool::Exit => {} // Menu only; no toolbar hit target.
         Tool::Help => {
             draw_circle_lines(cx, cy, 9., 2., c);

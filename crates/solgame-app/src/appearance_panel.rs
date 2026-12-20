@@ -469,6 +469,7 @@ const SAMPLE: [Card; 6] = [
 ];
 const PREVIEW: Rect = Rect::new(169., 175., 662., 239.);
 const SAMPLE_W: f32 = 92.;
+#[cfg(test)]
 const MIN_LEGIBLE_W: f32 = 90.;
 const SAMPLE_H: f32 = 128.; // 92 x 128 keeps the 96 x 134 card shape on whole pixels
 const SAMPLE_GAP: f32 = 14.;

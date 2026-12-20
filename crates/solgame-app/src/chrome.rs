@@ -74,6 +74,8 @@ pub enum Tool {
     Daily,
     /// Menu only: cycles what Auto does on a new deal.
     AutoStart,
+    /// Menu only: private notes on the patience or the deal.
+    Notes,
 }
 
 impl Tool {
@@ -121,6 +123,7 @@ impl Tool {
             Self::Overview => ("Card overview", KeyCode::O, false),
             Self::Daily => ("Daily patience…", KeyCode::E, true),
             Self::AutoStart => ("Auto on new deals", KeyCode::W, true),
+            Self::Notes => ("Notes…", KeyCode::X, true),
             Self::Exit => ("Exit", KeyCode::Q, true),
         }
     }
@@ -175,6 +178,7 @@ pub fn header() {
     note_shown(Tool::Pause);
     note_shown(Tool::Overview);
     note_shown(Tool::Daily);
+    note_shown(Tool::Notes);
     let v = crate::viewport::visible();
     draw_rectangle(v.x, v.y, v.w, HEADER - v.y, rgb(palette().bar));
     draw_line(v.x, HEADER, v.x + v.w, HEADER, 1., rgb(palette().border));
@@ -212,6 +216,7 @@ const MENUS: [(&str, &[Tool]); 5] = [
             Tool::New,
             Tool::Replay,
             Tool::Daily,
+            Tool::Notes,
             Tool::Pause,
             Tool::SelectDeal,
             Tool::CopyDeal,
@@ -743,6 +748,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::Pause
         | Tool::Speed
         | Tool::AutoStart
+        | Tool::Notes
         | Tool::Overview
         | Tool::Daily
         | Tool::Exit => {} // Menu only; no toolbar hit target.

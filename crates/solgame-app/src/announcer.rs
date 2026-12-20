@@ -274,10 +274,13 @@ struct Recent {
     deal: solgame_core::engine::DealId,
     moves: usize,
     text: String,
+    /// Order of arrival: a table only speaks of sentences newer than the ones it has heard.
+    seq: u64,
 }
 
 thread_local! {
     static MOVED: std::cell::RefCell<Vec<Recent>> = const { std::cell::RefCell::new(Vec::new()) };
+    static SEQ: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// Called with every applied action's events (see `feedback::applied`).
@@ -285,12 +288,15 @@ pub(crate) fn note_applied(game: &RuleGame, events: &[Event]) {
     let Some(text) = move_phrase(game, events) else {
         return;
     };
+    let seq = SEQ.get() + 1;
+    SEQ.set(seq);
     MOVED.with(|moved| {
         let mut moved = moved.borrow_mut();
         moved.push(Recent {
             deal: game.deal_id(),
             moves: game.move_count(),
             text,
+            seq,
         });
         if moved.len() > RECENT {
             moved.remove(0);
@@ -304,23 +310,39 @@ pub fn forget_moves() {
     MOVED.with(|moved| moved.borrow_mut().clear());
 }
 
-fn moved_now(game: &RuleGame) -> Option<String> {
+/// The newest sentence for the board as it is now, if it arrived after `heard`.
+fn moved_now(game: &RuleGame, heard: u64) -> Option<(u64, String)> {
     let deal = game.deal_id();
     MOVED.with(|moved| {
         moved
             .borrow()
             .iter()
             .rev()
-            .find(|m| m.moves == game.move_count() && m.deal == deal)
-            .map(|m| m.text.clone())
+            .find(|m| m.moves == game.move_count() && m.deal == deal && m.seq > heard)
+            .map(|m| (m.seq, m.text.clone()))
     })
 }
 
 /// What a native table says: the move just made while focus is where it was
 /// when the move finished, then where focus is now. Holds only the pin.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Voice {
     pin: std::cell::Cell<Option<(usize, (ZoneId, usize))>>,
+    /// Sentences up to this sequence number are stale: undoing a move leaves
+    /// the earlier move's sentence behind, and it must not be announced as new.
+    heard: std::cell::Cell<u64>,
+    last_moves: std::cell::Cell<usize>,
+}
+
+impl Default for Voice {
+    fn default() -> Self {
+        Self {
+            pin: Default::default(),
+            // A new table starts after every sentence already on record.
+            heard: std::cell::Cell::new(SEQ.get()),
+            last_moves: Default::default(),
+        }
+    }
 }
 
 impl Voice {
@@ -335,13 +357,18 @@ impl Voice {
         };
         let here = here_phrase(game, focus, held);
         let moves = game.move_count();
-        let moved = moved_now(game).filter(|_| {
+        if moves < self.last_moves.replace(moves) {
+            // An undo: whatever is on record describes a move that is gone.
+            self.heard.set(SEQ.get());
+        }
+        let fresh = moved_now(game, self.heard.get());
+        let moved = fresh.and_then(|(_, text)| {
             let (at, pinned) = match self.pin.get() {
                 Some((at, pinned)) if at == moves => (at, pinned),
                 _ => (moves, focus),
             };
             self.pin.set(Some((at, pinned)));
-            pinned == focus
+            (pinned == focus).then_some(text)
         });
         match moved {
             Some(text) => format!("{text}. {here}"),

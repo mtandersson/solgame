@@ -1075,6 +1075,23 @@ mod tests {
     }
 
     #[test]
+    fn undoing_the_second_move_does_not_announce_the_first_again() {
+        let mut table = Table::new(5);
+        table.draw();
+        assert!(table.announcement().starts_with("Drew "));
+        table.draw();
+        let second = table.announcement();
+        assert!(second.starts_with("Drew "), "{second}");
+        table.undo();
+        let after = table.announcement();
+        assert!(!after.contains("Drew"), "{after}");
+        // Redo replays a move without the engine's events, so it stays quiet
+        // rather than repeating a stale sentence.
+        table.redo();
+        assert!(!table.announcement().contains("Drew"));
+    }
+
+    #[test]
     fn klondike_names_what_is_held_when_focus_is_elsewhere() {
         let mut table = Table::new(5);
         table.draw();

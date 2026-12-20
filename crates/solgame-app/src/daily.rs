@@ -228,6 +228,12 @@ pub enum Outcome {
 }
 
 const PANEL: Rect = Rect::new(250., 90., 500., 510.);
+
+/// The panel keeps its nominal board position in a large window and shrinks to
+/// fit a small one, with its own pointer mapping (#578).
+pub fn frame() -> crate::viewport::ModalFrame {
+    crate::viewport::ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
+}
 const PREV: Rect = Rect::new(270., 144., 40., 30.);
 const NEXT: Rect = Rect::new(690., 144., 40., 30.);
 const GRID_X: f32 = 269.;
@@ -279,8 +285,9 @@ impl Daily {
         self.move_to(from_civil(year, month, day.min(days_in_month(year, month))));
     }
 
-    pub fn input(&mut self, mouse: Vec2, clicked: bool) -> Outcome {
+    pub fn input(&mut self, clicked: bool) -> Outcome {
         use KeyCode::*;
+        let mouse = frame().cursor();
         let step = |key| is_key_pressed(key) as i64;
         if is_key_pressed(Escape) {
             return Outcome::Close;
@@ -321,9 +328,15 @@ impl Daily {
         Outcome::Waiting
     }
 
-    pub fn draw(&self, mouse: Vec2) {
+    pub fn draw(&self) {
+        let frame = frame();
+        let mouse = frame.cursor();
+        frame.paint(|| self.paint(mouse, frame));
+    }
+
+    fn paint(&self, mouse: Vec2, frame: crate::viewport::ModalFrame) {
         let p = palette();
-        crate::viewport::scrim(Color::new(0., 0., 0., 0.45));
+        frame.scrim(Color::new(0., 0., 0., 0.45));
         plate(PANEL, 10., rgb(p.surface));
         words("Daily patience", 270., 122., 24., rgb(p.accent));
         words(
@@ -549,6 +562,22 @@ mod tests {
         daily.shift_month(-1);
         assert_eq!(civil(daily.selected), (2026, 2, 28));
         assert_eq!(weekday(daily.grid_start()), 0);
+    }
+
+    #[test]
+    fn panel_and_buttons_fit_every_window_shape() {
+        crate::viewport::assert_modal_fits(
+            |client| crate::viewport::ModalFrame::at(client, PANEL.size(), PANEL.h, PANEL.point()),
+            &[
+                PANEL,
+                PREV,
+                NEXT,
+                PLAY,
+                CLOSE,
+                Daily::cell(0),
+                Daily::cell(41),
+            ],
+        );
     }
 
     #[test]

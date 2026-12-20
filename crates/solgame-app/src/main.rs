@@ -2652,6 +2652,41 @@ impl PlayKeyEffect {
     }
 }
 
+fn shared_auto_key(
+    pressed: impl Fn(KeyCode) -> bool,
+    pressed_count: usize,
+    left_down: bool,
+) -> bool {
+    pressed_count == 1 && pressed(chrome::Tool::Auto.code()) && !left_down
+}
+
+#[cfg(test)]
+#[test]
+fn trefoil_f7_arms_the_shared_auto_controller_without_guessing() {
+    assert_eq!(chrome::Tool::Auto.code(), KeyCode::F7);
+    let pressed = |key| key == KeyCode::F7;
+    assert!(!shared_auto_key(pressed, 1, true));
+    assert!(!shared_auto_key(pressed, 2, false));
+    let mut table = GenericTable::new("trefoil", 0).unwrap();
+    table
+        .execute(EngineAction::Move {
+            from: ZoneId(10),
+            to: ZoneId(2),
+            count: 1,
+        })
+        .unwrap();
+    if shared_auto_key(pressed, 1, false) {
+        table.toggle_autoplay();
+    }
+    table.advance_autoplay(1., false);
+    assert!(table.autoplay_enabled());
+    assert_eq!(table.game.move_count(), 1);
+    assert_eq!(
+        table.message,
+        "Waiting for a complete finish. Redeals are manual."
+    );
+}
+
 fn shared_keys(
     active: &mut GenericTable,
     pressed: impl Fn(KeyCode) -> bool,
@@ -5822,10 +5857,7 @@ async fn main() {
                 && !raw_release
                 && !was_holding
                 && generic_down.is_none()
-                && ((keys_pressed.len() == 1
-                    && pressed(chrome::Tool::Auto.code())
-                    && !raw_press
-                    && !raw_hold)
+                && (shared_auto_key(pressed, keys_pressed.len(), raw_press || raw_hold)
                     || (keys_pressed.is_empty()
                         && left_pressed
                         && chrome::Tool::Auto.rect().contains(mouse)));

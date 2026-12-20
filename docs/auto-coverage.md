@@ -14,7 +14,8 @@ Safe Auto policies.
 | Native Golf | 1 | Prove a complete visible, empty-stock finish using moves to the target. |
 | Native Pyramid | 1 | Prove a complete visible, empty-stock finish using pair/single removals. |
 | Native Spider and Spiderette | 4 | Prove a complete visible, empty-stock finish via shifts that immediately collect suited runs. |
-| Shared foundation route | 66 | Prove a complete visible, empty-stock finish using only transfers from tableau, waste, or cells to foundations. |
+| Shared foundation route | 65 | Prove a complete visible, empty-stock finish using only transfers from tableau, waste, or cells to foundations. |
+| Shared exhausted-fan route | 1 | Trefoil uses the complete foundation finish first. After both manual reshuffles, a legal exposed suited single can also go home safely on its own. |
 | Shared removal route | 9 | Prove a complete visible, empty-stock finish using only pair/single removals. |
 | Shared target route | 2 | Golf Rush and non-wrapping TriPeaks: prove a complete visible, empty-stock finish using moves to one target. |
 | Shared collection route | 2 | Simple Simon and Scorpion: prove a complete visible, empty-stock finish via shifts that immediately collect suited runs. |
@@ -51,7 +52,11 @@ Several games in the supported rows can still wait even at the end. For
 example, Bristol's multiple waste piles are valid sources, but the
 foundation proof waits for stock exhaustion and only proceeds if all
 remaining cards can go directly home. Fan supports foundation transfers but
-not automatic tableau rearrangement. Flower Garden, Wildflower, Batsford,
+not automatic tableau rearrangement. Trefoil waits rather than moving a
+single card that could change a future redeal. With both redeals spent,
+a card that can go home is no longer needed as a tableau support: the
+next lower card of its suit is already permanently home. Auto never
+redeals or shifts cards between fans. Flower Garden, Wildflower, Batsford,
 and Sir Tommy require manual play from independent reserves/feed when
 their contents still prevent an otherwise direct foundation finish.
 Monte Carlo Auto never performs compaction; it only acts if the remaining

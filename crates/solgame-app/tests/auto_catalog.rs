@@ -12,6 +12,7 @@ use solgame_core::engine::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum ProofRoute {
     Foundation,
+    FinalFan,
     Removal,
     Target,
     Collection,
@@ -24,6 +25,9 @@ enum ProofRoute {
 // capabilities a future planner could have. This is intentionally test-only.
 fn classify(spec: &GameSpec) -> ProofRoute {
     use ZoneRole::*;
+    if assist::supports_final_fan_home(spec) {
+        return ProofRoute::FinalFan;
+    }
     if spec.first_of(Foundation).is_some() {
         let eligible_foundation_source = spec
             .rules
@@ -91,6 +95,9 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
         let expected = if visible {
             match route {
                 ProofRoute::Foundation => assist::finish_plan(&table.game),
+                ProofRoute::FinalFan => assist::finish_plan(&table.game).or_else(|| {
+                    assist::final_fan_home_action(&table.game).map(|action| vec![action])
+                }),
                 ProofRoute::Removal => assist::removal_finish_plan(&table.game),
                 ProofRoute::Target => assist::target_finish_plan(&table.game),
                 ProofRoute::Collection => assist::collection_finish_plan(&table.game),
@@ -118,6 +125,7 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
         groups[&ProofRoute::Collection],
         ["simple-simon", "scorpion"]
     );
+    assert_eq!(groups[&ProofRoute::FinalFan], ["trefoil"]);
     assert_eq!(groups[&ProofRoute::PileMerge], ["accordion"]);
     assert_eq!(groups[&ProofRoute::GapGrid], ["gaps"]);
     assert_eq!(groups[&ProofRoute::NoRoute], ["clock", "trusty-twelve"]);

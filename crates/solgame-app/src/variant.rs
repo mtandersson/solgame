@@ -296,6 +296,23 @@ mod tests {
     }
 
     #[test]
+    fn new_spider_games_are_selectable_by_stable_keys() {
+        for key in [
+            "black-widow",
+            "tarantula",
+            "relaxed-spider",
+            "will-o-the-wisp",
+            "grounds-for-a-divorce",
+        ] {
+            let Some(Variant::Spec(game)) = Variant::from_favorite_key(key) else {
+                panic!("{key} must resolve to a shared-engine game");
+            };
+            assert_eq!(game.id(), key);
+            assert!(VARIANTS.contains(&Variant::Spec(game)), "{key}");
+        }
+    }
+
+    #[test]
     fn catalog_storage_domains_are_unambiguous() {
         let mut ids = std::collections::HashSet::new();
         let mut favorites = std::collections::HashSet::new();

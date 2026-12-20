@@ -153,6 +153,12 @@ impl StockAmounts {
             use solgame_core::engine::DealRowWidth;
             let extra = match row.width {
                 DealRowWidth::Full => false,
+                DealRowWidth::OccupiedOnly => {
+                    return Self {
+                        current: Some(StockAmount::Cards(cards)),
+                        recycles: None,
+                    };
+                }
                 DealRowWidth::AllowFinalPartial => !cards.is_multiple_of(width),
                 DealRowWidth::DivertFinalPartial { to } => {
                     let remainder = cards % width;
@@ -303,6 +309,20 @@ mod tests {
         assert_eq!(StockAmounts::for_game(&game), expected(n));
         game.apply(Action::Draw).unwrap();
         assert_eq!(StockAmounts::for_game(&game), expected(n - 1));
+    }
+
+    #[test]
+    fn variable_width_stock_shows_cards_not_a_fixed_row_count() {
+        let mut game = started("grounds-for-a-divorce");
+        assert_eq!(
+            StockAmounts::for_game(&game).current,
+            Some(StockAmount::Cards(54))
+        );
+        game.apply(Action::DealRow).unwrap();
+        assert_eq!(
+            StockAmounts::for_game(&game).current,
+            Some(StockAmount::Cards(44))
+        );
     }
 
     #[test]

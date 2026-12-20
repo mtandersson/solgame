@@ -1,10 +1,12 @@
 //! Pyramid desktop projection and input controller; the core owns legality.
+use crate::auto_pacing::AutoPacing;
 use crate::history::{AttemptId, History, Win};
 pub use crate::pyramid_game::PyramidGame as Game;
 use crate::resume::{
     Action as SavedAction, Checkpoint, HistoryProfile, Profile as SavedProfile, Timeline,
 };
 use macroquad::prelude::{Rect, Vec2};
+use solgame_core::engine::assist;
 use solgame_core::pyramid::{Action, Outcome, Position, Profile, Source, View};
 use solgame_core::{Card, Rank};
 use std::io;
@@ -150,6 +152,8 @@ fn vertical_target(tiles: &[CardTile], focus: Spot, down: bool) -> Option<Spot> 
 pub struct PyramidTable {
     game: Game,
     timeline: Timeline,
+    auto: AutoPacing,
+    autoplay: bool,
     focus: Option<Spot>,
     selection: Option<Source>,
     message: &'static str,
@@ -160,6 +164,8 @@ impl PyramidTable {
         Self {
             game: Game::new(seed, Profile::SinglePass),
             timeline: Timeline::new(HistoryProfile::PyramidSinglePass, seed),
+            auto: AutoPacing::default(),
+            autoplay: false,
             focus: Some(Spot::Stock),
             selection: None,
             message: "Match two cards that sum to 13. Remove kings alone.",
@@ -224,6 +230,8 @@ impl PyramidTable {
         let mut active = Self {
             game,
             timeline: Timeline::from_checkpoint(HistoryProfile::PyramidSinglePass, saved)?,
+            auto: AutoPacing::default(),
+            autoplay: false,
             focus: Some(Spot::Stock),
             selection: None,
             message: "Saved deal resumed.",
@@ -303,6 +311,7 @@ impl PyramidTable {
         let Some(tile) = tiles(&view).find(|tile| tile.interactive && tile.spot == spot) else {
             return;
         };
+        self.auto.interrupt(&mut self.autoplay);
         self.focus = Some(spot);
         let action = match spot {
             Spot::Stock => Action::Draw,
@@ -325,6 +334,10 @@ impl PyramidTable {
                 }
             }
         };
+        self.apply_action(action);
+    }
+
+    fn apply_action(&mut self, action: Action) -> bool {
         if self.game.apply(action).is_ok() {
             self.timeline.applied(SavedAction::Pyramid(action));
             self.selection = None;
@@ -334,18 +347,67 @@ impl PyramidTable {
                 Action::RemovePair(_, _) => "Removed a pair.",
             };
             self.keep_focus();
+            true
         } else {
             crate::feedback::rejected();
             self.message = "Those cards cannot be removed together.";
+            false
+        }
+    }
+
+    pub fn autoplay_enabled(&self) -> bool {
+        self.auto.enabled
+    }
+
+    pub fn autoplay_running(&self) -> bool {
+        self.autoplay
+    }
+
+    pub fn inherit_autoplay(&mut self, choice: bool, new_deal: bool) {
+        self.auto.inherit(&mut self.autoplay, choice, new_deal);
+    }
+
+    pub fn toggle_autoplay(&mut self) {
+        self.inherit_autoplay(!self.auto.enabled, true);
+        self.message = if self.auto.enabled {
+            "Safe autoplay on."
+        } else {
+            "Safe autoplay off."
+        };
+    }
+
+    pub fn advance_autoplay(&mut self, now: f64, blocked: bool) {
+        if !self.auto.ready(
+            &mut self.autoplay,
+            now,
+            blocked || self.selection.is_some(),
+            self.game.rules().is_won(),
+        ) || self.auto.stalled(self.game.move_count())
+        {
+            return;
+        }
+
+        let action = assist::removal_finish_plan(self.game.rules())
+            .and_then(|plan| plan.first().copied())
+            .and_then(|action| self.game.legacy_for(action));
+        let applied = action.is_some_and(|action| self.apply_action(action));
+        if self.game.rules().is_won() {
+            self.auto.pause(&mut self.autoplay);
+        } else if !applied {
+            self.auto.stall(self.game.move_count());
+            self.message = "No proven safe automatic move.";
         }
     }
 
     pub fn cancel(&mut self) {
+        self.auto.interrupt(&mut self.autoplay);
         self.selection = None;
         self.message = "Selection cleared.";
     }
 
     pub fn undo(&mut self) {
+        self.auto.clear_stall();
+        self.auto.pause(&mut self.autoplay);
         self.selection = None;
         if self.game.undo() {
             self.timeline.undone();
@@ -354,6 +416,8 @@ impl PyramidTable {
         self.keep_focus();
     }
     pub fn redo(&mut self) {
+        self.auto.clear_stall();
+        self.auto.pause(&mut self.autoplay);
         self.selection = None;
         if self.game.redo() {
             self.timeline.redone();
@@ -366,10 +430,16 @@ impl PyramidTable {
     }
 
     pub fn replay(&mut self) {
-        *self = Self::new(self.game.seed());
+        self.replace_deal(self.game.seed());
     }
     pub fn new_deal(&mut self) {
-        *self = Self::new(self.game.seed().wrapping_add(1));
+        self.replace_deal(self.game.seed().wrapping_add(1));
+    }
+
+    fn replace_deal(&mut self, seed: u64) {
+        let choice = self.autoplay_enabled();
+        *self = Self::new(seed);
+        self.inherit_autoplay(choice, true);
     }
 }
 
@@ -452,29 +522,29 @@ mod tests {
         assert_eq!(vertical_target(&tiles, Spot::Stock, false), None);
     }
 
+    // Fully legal win from a fresh deal, verified through the controller.
+    const REPLAY: &str = "23+25 24+26 18+19 13 D D 27+28 20+28 D D D D D 28 D 17+28 12 8+28 D 22+28 D D 16+28 D 11+28 D D D D D D D 7+28 4 D D D 21+28 14+15 9+10 D 6+28 3+5 2+28 1+28 D";
+    fn play(table: &mut PyramidTable, token: &str) {
+        fn parse_spot(token: &str) -> Spot {
+            let index = token.parse::<usize>().unwrap();
+            Spot::Card(Position::from_index(index).map_or(Source::Waste, Source::Pyramid))
+        }
+        let before = table.game().move_count();
+        if token == "D" {
+            table.activate(Spot::Stock);
+        } else if let Some((a, b)) = token.split_once('+') {
+            table.activate(parse_spot(a));
+            table.activate(parse_spot(b));
+        } else {
+            table.activate(parse_spot(token));
+        }
+        assert_eq!(table.game().move_count(), before + 1, "{token}");
+    }
+
     #[test]
     fn seeded_pyramid_win_survives_resume_undo_and_is_counted_once() -> io::Result<()> {
         use crate::history::Variant;
         use crate::resume::{Resumed, Store};
-
-        // Fully legal win from a fresh deal, verified through the controller.
-        const REPLAY: &str = "23+25 24+26 18+19 13 D D 27+28 20+28 D D D D D 28 D 17+28 12 8+28 D 22+28 D D 16+28 D 11+28 D D D D D D D 7+28 4 D D D 21+28 14+15 9+10 D 6+28 3+5 2+28 1+28 D";
-        fn play(table: &mut PyramidTable, token: &str) {
-            fn parse_spot(token: &str) -> Spot {
-                let index = token.parse::<usize>().unwrap();
-                Spot::Card(Position::from_index(index).map_or(Source::Waste, Source::Pyramid))
-            }
-            let before = table.game().move_count();
-            if token == "D" {
-                table.activate(Spot::Stock);
-            } else if let Some((a, b)) = token.split_once('+') {
-                table.activate(parse_spot(a));
-                table.activate(parse_spot(b));
-            } else {
-                table.activate(parse_spot(token));
-            }
-            assert_eq!(table.game().move_count(), before + 1, "{token}");
-        }
 
         let mut table = PyramidTable::new(48);
         for token in REPLAY.split_whitespace() {
@@ -523,6 +593,111 @@ mod tests {
         assert_eq!(resumed.observe_win(), None);
         std::fs::remove_file(path)?;
         std::fs::remove_dir_all(root)
+    }
+
+    #[test]
+    fn native_pyramid_auto_waits_for_stock_and_respects_the_manual_pair() -> io::Result<()> {
+        let mut table = PyramidTable::new(3466);
+        const PREFIX: &str = "24 25+26 18+21 D D 23+28 D D 19+28 D 22+28 15+16 D D 13+28 D D D 27+28 D D 20+28 14+28 D 10+28 D 28 D D D 28 D D D D 17+28 11+12 6+28 8+9 D D 7+28 4+5 2 D";
+        let mut replay: Vec<_> = PREFIX.split_whitespace().collect();
+        assert_eq!(replay.pop(), Some("D"));
+        for token in replay {
+            play(&mut table, token);
+        }
+        let before = table.game().move_count();
+        table.toggle_autoplay();
+        table.advance_autoplay(0., false);
+        assert!(table.autoplay_enabled() && table.autoplay_running());
+        assert_eq!(table.game().view().stock_count, 1);
+        assert_eq!(table.game().move_count(), before);
+        play(&mut table, "D");
+        assert_eq!(table.game().view().stock_count, 0);
+        assert!(!table.autoplay_running());
+
+        let source = |index| Source::Pyramid(Position::from_index(index).unwrap());
+        let wins = [3, 1, 0].map(|index| Action::RemovePair(source(index), Source::Waste));
+        let plan = assist::removal_finish_plan(table.rules()).expect("stockless visible win");
+        let legacy: Vec<_> = plan
+            .into_iter()
+            .map(|action| table.game().legacy_for(action).unwrap())
+            .collect();
+        assert_eq!(legacy, wins);
+        let checkpoint = table.checkpoint()?;
+        let initial = table.game().clone();
+        let mut expected = initial.clone();
+        let top = source(3);
+        table.activate(Spot::Card(top));
+        assert_eq!(table.selection(), Some(top));
+        table.advance_autoplay(1., false);
+        assert_eq!(table.selection(), Some(top));
+        assert_eq!(table.game(), &initial);
+
+        table.cancel();
+        table.advance_autoplay(2., true);
+        assert!(!table.autoplay_running());
+        table.advance_autoplay(3., false);
+        assert!(table.autoplay_running());
+        assert_eq!(table.game(), &initial);
+        table.advance_autoplay(3.1, false);
+        assert_eq!(table.game(), &initial);
+        let mut before_last = initial;
+        for (i, action) in wins.into_iter().enumerate() {
+            before_last = expected.clone();
+            expected.apply(action).unwrap();
+            table.advance_autoplay(4. + 10. * i as f64, false);
+            assert_eq!(table.game(), &expected);
+            assert_eq!(
+                table.progress().moves,
+                checkpoint.actions.len() as u64 + i as u64 + 1
+            );
+        }
+        assert!(table.game().outcome() == Outcome::Won);
+        assert!(table.autoplay_enabled() && !table.autoplay_running());
+        table.advance_autoplay(50., false);
+        assert_eq!(table.progress().moves, checkpoint.actions.len() as u64 + 3);
+
+        table.undo();
+        assert_eq!(table.game(), &before_last);
+        let mut saved_actions = checkpoint.actions.clone();
+        saved_actions.extend(wins[..2].iter().copied().map(SavedAction::Pyramid));
+        assert_eq!(table.checkpoint()?.actions, saved_actions);
+        table.advance_autoplay(100., false);
+        assert_eq!(table.game(), &before_last);
+        assert!(table.autoplay_enabled() && !table.autoplay_running());
+        table.redo();
+        assert_eq!(table.game(), &expected);
+        assert!(!table.autoplay_running());
+        assert_eq!(table.observe_win().unwrap().attempt, checkpoint.attempt);
+        assert!(table.observe_win().is_none());
+        table.replay();
+        assert!(table.autoplay_enabled() && table.autoplay_running());
+        table.new_deal();
+        assert_eq!(table.game().seed(), 3467);
+        assert!(table.autoplay_enabled() && table.autoplay_running());
+        Ok(())
+    }
+
+    #[test]
+    fn native_pyramid_auto_refuses_a_legal_move_when_the_line_does_not_win() {
+        let mut table = PyramidTable::new(1);
+        const REPLAY: &str = "D D 28 D 28 D D 23+28 D 26+28 D D 21+28 D 24+28 D D D 25+28 D 28 D D D 22+28 16 D D D D 18+28 D D D D";
+        for token in REPLAY.split_whitespace() {
+            play(&mut table, token);
+        }
+        let initial = table.game().clone();
+        assert_eq!(table.game().view().stock_count, 0);
+        assert!(table
+            .game()
+            .legal_actions()
+            .iter()
+            .any(|action| { matches!(action, Action::RemovePair(..) | Action::RemoveKing(_)) }));
+        assert!(assist::removal_finish_plan(table.rules()).is_none());
+        table.toggle_autoplay();
+        for now in [0., 1., 5.] {
+            table.advance_autoplay(now, false);
+            assert_eq!(table.game(), &initial);
+            assert!(table.autoplay_enabled() && table.autoplay_running());
+        }
     }
 
     #[test]

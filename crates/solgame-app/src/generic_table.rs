@@ -4,6 +4,7 @@
 //! Pile order for keyboard focus is the spec's zone order.
 
 use crate::announcer::{self, Announcer};
+use crate::auto_pacing::AutoPacing;
 use crate::desktop;
 use crate::history::{Attempt, AttemptId, Deal, History, Variant, Win};
 use solgame_core::engine::registry::Activation;
@@ -35,12 +36,7 @@ pub struct GenericTable {
     timeline: Vec<Action>,
     observed_win: bool,
     pub autoplay: bool,
-    autoplay_enabled: bool,
-    auto_after: f64,
-    /// Input interrupted a running Auto; it resumes once the gesture is over.
-    interrupted: bool,
-    /// Move count at which Auto found no proven safe move; it waits instead of pausing.
-    stalled_at: Option<usize>,
+    auto: AutoPacing,
     announcer: std::cell::RefCell<Announcer>,
     /// The last move's sentence, with the move count and focus it was made at.
     last_move: std::cell::RefCell<Option<LastMove>>,
@@ -92,10 +88,7 @@ impl GenericTable {
             timeline: Vec::new(),
             observed_win: false,
             autoplay: false,
-            autoplay_enabled: false,
-            auto_after: 0.,
-            interrupted: false,
-            stalled_at: None,
+            auto: AutoPacing::default(),
             announcer: Default::default(),
             last_move: Default::default(),
             serial: 0,
@@ -463,37 +456,27 @@ impl GenericTable {
     }
 
     pub fn autoplay_enabled(&self) -> bool {
-        self.autoplay_enabled
+        self.auto.enabled
     }
 
     /// The preference follows the session. A loaded checkpoint is left paused.
     pub fn inherit_autoplay(&mut self, choice: bool, new_deal: bool) {
-        self.autoplay_enabled = choice;
-        self.autoplay = choice && new_deal;
-        self.auto_after = 0.;
-        self.interrupted = false;
-        self.stalled_at = None;
+        self.auto.inherit(&mut self.autoplay, choice, new_deal);
     }
 
-    /// Manual input interrupts Auto; it resumes by itself once nothing is picked up
-    /// any more, whether or not the gesture moved a card. Undo, redo and Finish
-    /// pause it explicitly instead.
     pub(crate) fn stop_autoplay(&mut self) {
-        self.interrupted |= self.autoplay;
-        self.autoplay = false;
+        self.auto.interrupt(&mut self.autoplay);
     }
 
-    /// An explicit pause: switching Auto off and on again, or a new deal, starts it again.
     fn pause_autoplay(&mut self) {
-        self.autoplay = false;
-        self.interrupted = false;
+        self.auto.pause(&mut self.autoplay);
     }
 
     pub fn toggle_autoplay(&mut self) {
         self.stop_finish();
-        self.inherit_autoplay(!self.autoplay_enabled, true);
+        self.inherit_autoplay(!self.auto.enabled, true);
         self.selected = None;
-        self.message = if self.autoplay_enabled {
+        self.message = if self.auto.enabled {
             "Safe autoplay on."
         } else {
             "Safe autoplay off."
@@ -502,17 +485,12 @@ impl GenericTable {
 
     /// Pause while the desktop owns input, and never catch up missed ticks.
     pub fn advance_autoplay(&mut self, now: f64, blocked: bool) {
-        if blocked || self.selected.is_some() {
-            self.auto_after = now + 0.22;
-            return;
-        }
-        // A finished gesture, a move or a cancelled pick hands control back to Auto.
-        if self.autoplay_enabled && !self.autoplay && self.interrupted && !self.game.is_won() {
-            self.interrupted = false;
-            self.autoplay = true;
-            self.auto_after = now + 0.22;
-        } else if self.autoplay && now >= self.auto_after {
-            self.auto_after = now + 0.22;
+        if self.auto.ready(
+            &mut self.autoplay,
+            now,
+            blocked || self.selected.is_some(),
+            self.game.is_won(),
+        ) {
             self.tick_autoplay();
         }
     }
@@ -521,7 +499,7 @@ impl GenericTable {
         if self.is_finishing()
             || !self.autoplay
             || self.selected.is_some()
-            || self.stalled_at == Some(self.game.move_count())
+            || self.auto.stalled(self.game.move_count())
         {
             return;
         }
@@ -568,7 +546,7 @@ impl GenericTable {
             self.pause_autoplay();
         } else {
             // Stay On and wait: nothing is re-evaluated until the board changes.
-            self.stalled_at = Some(self.game.move_count());
+            self.auto.stall(self.game.move_count());
             self.message = "No proven safe automatic move.";
         }
     }
@@ -647,7 +625,7 @@ impl GenericTable {
 
     pub fn undo(&mut self) {
         self.serial += 1;
-        self.stalled_at = None;
+        self.auto.clear_stall();
         self.stop_finish();
         self.pause_autoplay();
         self.selected = None;
@@ -660,7 +638,7 @@ impl GenericTable {
     }
     pub fn redo(&mut self) {
         self.serial += 1;
-        self.stalled_at = None;
+        self.auto.clear_stall();
         self.stop_finish();
         self.pause_autoplay();
         self.selected = None;

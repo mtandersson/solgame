@@ -65,7 +65,9 @@ use super::{
     },
     links::{links, LINKS},
     monte_carlo::{monte_carlo, MONTE_CARLO},
-    nestor::{nestor, NESTOR},
+    nestor::{
+        doublets, nestor, patient_pairs, vertical, DOUBLETS, NESTOR, PATIENT_PAIRS, VERTICAL,
+    },
     pairing_grid::{
         aces_square, elevens, fifteens, neighbour, tens, ACES_SQUARE, ELEVENS, FIFTEENS, NEIGHBOUR,
         TENS,
@@ -145,6 +147,7 @@ pub enum Strip {
     ThirteenHomes,
     TwelveStock,
     WideStock(u8),
+    PairingColumns { columns: u8, refill: bool },
     TwelveDiscard,
     SevenDiscard,
     SingleTarget,
@@ -4413,6 +4416,84 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: VERTICAL,
+        factory: vertical,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 240 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Vertical",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Clear the table by removing equal ranks in pairs.",
+                layout: "Seven open columns hold six cards each except the seven-card middle column. Nine single-card reserves are open.",
+                stock: "Cards cannot be drawn or redealt by hand.",
+                tip: "Pair cards to reveal the ranks buried deepest in the columns.",
+                objective: "Remove all 52 cards in matching pairs.",
+                moves: &[
+                    "Pair two equal ranks from exposed column ends or the reserves. Reserve cards never refill.",
+                    "Suits do not matter when two exposed ranks match.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["equal-rank pairs", "no manual draws"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: PATIENT_PAIRS,
+        factory: patient_pairs,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::PairingColumns { columns: 13, refill: false }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Patient Pairs",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Clear the table by removing equal ranks in pairs.",
+                layout: "Thirteen columns start with four face-up cards each. There are no reserve cards.",
+                stock: "Cards cannot be drawn or redealt by hand.",
+                tip: "Pair cards to reveal the ranks buried deepest in the columns.",
+                objective: "Remove all 52 cards in matching pairs.",
+                moves: &[
+                    "Pair equal ranks from two exposed column ends. Vacant columns stay empty.",
+                    "Suits do not matter when two exposed ranks match.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["equal-rank pairs", "no manual draws"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: DOUBLETS,
+        factory: doublets,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::PairingColumns { columns: 12, refill: true }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Doublets",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Clear the table by removing equal ranks in pairs.",
+                layout: "Twelve columns contain four cards each and only their tops are visible. Four cards start in a hidden refill pile.",
+                stock: "Cards cannot be drawn or redealt by hand.",
+                tip: "Pair cards to reveal the ranks buried deepest in the columns.",
+                objective: "Remove all 52 cards in matching pairs.",
+                moves: &[
+                    "Pair equal ranks at column ends. Removing a pair turns up the newly exposed cards. An emptied column takes one card from the hidden supply if any remain.",
+                    "Suits do not matter when two exposed ranks match.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["equal-rank pairs", "no manual draws"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -4807,6 +4888,9 @@ mod tests {
             interchange(),
             breakwater(),
             alternations(),
+            vertical(),
+            patient_pairs(),
+            doublets(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

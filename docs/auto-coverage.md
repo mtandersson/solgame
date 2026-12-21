@@ -1,6 +1,6 @@
 # Desktop Auto coverage
 
-The current 158 desktop games all expose **Auto** (toolbar, Edit menu, and
+The current 161 desktop games all expose **Auto** (toolbar, Edit menu, and
 `F7`) while normal board input is enabled. **On** is a preference, not a
 promise that the current board has a move the controller can prove safe.
 Safe Auto never draws blind cards, guesses a sequence, or applies just the
@@ -15,7 +15,7 @@ Safe Auto policies.
 | Native Spider and Spiderette | 4 | Prove a complete visible, empty-stock finish via shifts that immediately collect suited runs. |
 | Shared foundation route | 113 | Prove a complete visible, empty-stock finish using direct transfers from tableau, waste, cells, or reserves to foundations. |
 | Shared exhausted-fan route | 1 | Trefoil uses the complete foundation finish first. After both manual reshuffles, a legal exposed suited single can also go home safely on its own. |
-| Shared removal route | 14 | Prove a complete visible, empty-stock finish using singles, pairs, or groups of cards, as allowed by the variant. |
+| Shared removal route | 17 | Prove a complete visible, empty-stock finish using singles, pairs, or groups of cards, as allowed by the variant. |
 | Shared target route | 3 | Golf, Golf Rush, and non-wrapping TriPeaks: prove a complete visible, empty-stock finish using moves to one target. |
 | Shared collection route | 7 | Prove a complete visible, empty-stock finish via shifts that immediately collect suited runs. |
 | Shared pile-merge route | 1 | Accordion: prove a complete visible finish via whole-pile merges without losing cards. |

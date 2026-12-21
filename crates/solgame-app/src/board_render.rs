@@ -4,8 +4,8 @@
 //! Chrome and labels outside the piles stay with the caller.
 
 use crate::{
-    art, board_band, board_face, card_back_themed, card_flight, empty, face_band, face_themed,
-    focus_frame, paint_dealt, rgb, Appearance, DealMotion,
+    art, board_band, board_face, card_back_themed, card_flight, draw_dealing, empty, face_band,
+    face_themed, focus_frame, paint_dealt, rgb, Appearance, DealMotion,
 };
 use macroquad::prelude::{draw_line, draw_rectangle, Color, Rect, WHITE};
 use solgame_app::generic_board::GenericBoard;
@@ -340,8 +340,18 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
             let stock = game.spec().first_of(ZoneRole::Stock);
             card_flight::with(|f| f.spawn_from(stock.and_then(|z| board.slot(z))));
         }
+        // During an opening, even cards that will be covered on a
+        // stacked destination need a flight of their own.
+        if paint.motion.active() && !fanned {
+            if let Some(top_landed) = (0..cards.len()).rfind(|&index| {
+                (paint.deal_order)(zone, index).is_none_or(|o| paint.motion.landed(o, total))
+            }) {
+                start = start.min(top_landed);
+            }
+        }
         let mut landed = vec![true; cards.len()];
-        for (index, (state, &rect)) in cards.iter().zip(&rects).enumerate().skip(start) {
+        let first = if paint.motion.active() { 0 } else { start };
+        for (index, (state, &rect)) in cards.iter().zip(&rects).enumerate().skip(first) {
             let ordinal = (paint.deal_order)(zone, index);
             if let Some(ordinal) = ordinal {
                 if !paint_dealt(
@@ -355,6 +365,9 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                     landed[index] = false;
                     continue;
                 }
+            }
+            if index < start {
+                continue;
             }
             let next_landed =
                 (paint.deal_order)(zone, index + 1).is_none_or(|o| paint.motion.landed(o, total));
@@ -390,7 +403,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
             card_flight::with(|f| f.spawn_from(None));
         }
         // A stacked pile whose card is still on its way shows its outline.
-        if !fanned && landed.last() == Some(&false) {
+        if !fanned && !landed.iter().any(|&card| card) && !landed.is_empty() {
             if let Some(label) = (paint.empty)(zone) {
                 empty(slot, label);
             }
@@ -424,6 +437,9 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                     focus_frame(shown, rgb(LOCATE));
                 }
             }
+        }
+        if paint.motion.active() {
+            continue;
         }
         let frames = [
             (
@@ -461,6 +477,19 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
             }
         }
     }
+
+    // The logical stock still holds its own settled cards. These offset
+    // backs represent only the part of the opening deal yet to depart.
+    let origin = paint.deal_from;
+    let layer_step = (origin.w * 0.02).min(2.5);
+    for depth in (0..paint.motion.source_layers(total)).rev() {
+        let delta = depth as f32 * layer_step;
+        card_back_themed(
+            Rect::new(origin.x + delta, origin.y + delta, origin.w, origin.h),
+            paint.look.back,
+        );
+    }
+    draw_dealing(paint.look);
 }
 
 #[cfg(test)]

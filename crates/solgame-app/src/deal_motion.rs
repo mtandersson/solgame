@@ -93,12 +93,37 @@ impl DealMotion {
         )
     }
 
+    fn delay(rank: usize, total: usize) -> f32 {
+        Self::span() * rank as f32 / total.max(1) as f32
+    }
+
+    /// Cards that haven't left the source, excluding cards already in flight.
+    pub fn waiting(self, total: usize) -> usize {
+        self.time.map_or(0, |time| {
+            (0..total)
+                .filter(|&rank| time <= Self::delay(rank, total))
+                .count()
+        })
+    }
+
+    /// The rendered depth represents the fraction left, not the physical
+    /// number of overlapping sprites. A one-card stack has only its top back.
+    pub fn source_layers(self, total: usize) -> usize {
+        if total == 0 || self.is_spider_stock_row() {
+            return 0;
+        }
+        let max_layers = total.min(6);
+        self.waiting(total)
+            .saturating_mul(max_layers)
+            .div_ceil(total)
+    }
+
     /// Where the `rank`-th of `total` cards is drawn, leaving from `origin`.
     pub fn place(self, origin: Rect, rank: usize, total: usize, rect: Rect) -> Dealt {
         let Some(time) = self.time else {
             return Dealt::Landed;
         };
-        let delay = Self::span() * rank as f32 / total.max(1) as f32;
+        let delay = Self::delay(rank, total);
         let phase = (time - delay) / Self::flight();
         if phase <= 0.0 {
             return Dealt::Waiting;
@@ -165,6 +190,44 @@ mod tests {
             sorted.iter().map(|r| r.0).collect::<Vec<_>>(),
             [0, 1, 2, 3, 4, 5]
         );
+    }
+
+    #[test]
+    fn opening_source_shrinks_as_cards_leave_and_vanishes_before_last_landing() {
+        let mut motion = DealMotion::default();
+        const TOTAL: usize = 6;
+        assert_eq!(motion.source_layers(TOTAL), 0);
+        motion.begin(false);
+        assert_eq!(motion.source_layers(0), 0);
+        assert_eq!(motion.waiting(TOTAL), TOTAL);
+        assert_eq!(motion.source_layers(TOTAL), TOTAL);
+        let mut previous = TOTAL;
+        let mut saw_empty_source_with_flight = false;
+        while motion.active() {
+            motion.advance(0.025, false);
+            let waiting = (0..TOTAL)
+                .filter(|&rank| motion.place(DECK, rank, TOTAL, TARGET) == Dealt::Waiting)
+                .count();
+            assert_eq!(motion.waiting(TOTAL), waiting);
+            assert!(waiting <= previous);
+            assert_eq!(motion.source_layers(TOTAL), waiting);
+            saw_empty_source_with_flight |= waiting == 0
+                && matches!(
+                    motion.place(DECK, TOTAL - 1, TOTAL, TARGET),
+                    Dealt::Flying(_)
+                );
+            previous = waiting;
+        }
+        assert!(saw_empty_source_with_flight);
+
+        motion.begin_spider_stock_row(false);
+        assert_eq!(
+            motion.source_layers(TOTAL),
+            0,
+            "use the physical Spider stock"
+        );
+        motion.begin(true);
+        assert_eq!(motion.source_layers(TOTAL), 0);
     }
 
     #[test]

@@ -25,6 +25,7 @@ use super::{
         three_shuffles_and_a_draw, trefoil, BEAR_RIVER, CRUEL, FAN, LA_BELLE_LUCIE,
         SCOTCH_PATIENCE, SHAMROCKS, SUPER_FLOWER_GARDEN, THREE_SHUFFLES_AND_A_DRAW, TREFOIL,
     },
+    fan::{box_fan, ceiling_fan, free_fan, BOX_FAN, CEILING_FAN, FREE_FAN},
     five_piles::{five_piles, FIVE_PILES},
     flower_garden::{flower_garden, wildflower, FLOWER_GARDEN, WILDFLOWER},
     forty_thieves::{
@@ -5167,6 +5168,78 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: BOX_FAN,
+        factory: box_fan,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 128 }), ..DesktopProfile::DEFAULT },
+            name: "Box Fan",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build four suited foundations from the exposed fans.",
+                layout: "Sixteen open fans of three cards form a square. All four Aces start at home.",
+                stock: "All cards start on the board; there is no stock or redeal.",
+                tip: "Save a vacant fan for a King.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move a single card onto the next higher rank of the opposite colour.",
+                    "Only a King or a legal King-led run may fill a vacant fan.",
+                    "Build up in suit from Ace. A foundation top can return to a legal fan.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["fans", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: CEILING_FAN,
+        factory: ceiling_fan,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Fans(9)), ..DesktopProfile::DEFAULT },
+            name: "Ceiling Fan",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build four suited foundations from the exposed fans.",
+                layout: "Seventeen open fans of three cards plus a final one-card fan. Foundations start empty.",
+                stock: "All cards start on the board; there is no stock or redeal.",
+                tip: "Save a vacant fan for a King.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move a single card onto the next higher rank of the opposite colour.",
+                    "Only a King or a legal King-led run may fill a vacant fan.",
+                    "Build up in suit from Ace. A foundation top can return to a legal fan.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["fans", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: FREE_FAN,
+        factory: free_fan,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 155 }), ..DesktopProfile::DEFAULT },
+            name: "Free Fan",
+            family: Family::Other,
+            rules: RuleText {
+                summary: "Build four suited foundations from the exposed fans.",
+                layout: "Seventeen open fans of three cards, one final single card, and two empty cells.",
+                stock: "All cards start on the board; there is no stock or redeal.",
+                tip: "Save a vacant fan for a King.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Build down in suit. Move one card plus one per empty cell as a suited run; vacant fans do not add capacity.",
+                    "Only a King or a legal King-led run may fill a vacant fan.",
+                    "Build up in suit from Ace. A foundation top can return to a legal fan.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["fans", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -5592,6 +5665,9 @@ mod tests {
             needle(),
             haystack(),
             pitchfork(),
+            box_fan(),
+            ceiling_fan(),
+            free_fan(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

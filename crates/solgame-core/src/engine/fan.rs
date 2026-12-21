@@ -353,3 +353,129 @@ fn build_fan(id: &str, title: &str, profile: FanRules) -> Arc<GameSpec> {
     spec.validate().expect("built-in fan game rules are valid");
     Arc::new(spec)
 }
+
+pub const BOX_FAN: &str = "box-fan";
+pub const CEILING_FAN: &str = "ceiling-fan";
+pub const FREE_FAN: &str = "free-fan";
+
+pub fn box_fan() -> Arc<GameSpec> {
+    let mut game = playable_fan(BOX_FAN, "Box Fan", false);
+    let spec = Arc::make_mut(&mut game);
+    spec.zones
+        .retain(|z| z.role != ZoneRole::Tableau || z.grid.1 * 9 + z.grid.0 < 16);
+    for (i, zone) in spec
+        .zones
+        .iter_mut()
+        .filter(|z| z.role == ZoneRole::Tableau)
+        .enumerate()
+    {
+        zone.grid = (2 + (i % 4) as u8, (i / 4) as u8);
+    }
+    for (i, zone) in spec
+        .zones
+        .iter_mut()
+        .filter(|z| z.role == ZoneRole::Foundation)
+        .enumerate()
+    {
+        zone.grid = (6, i as u8);
+    }
+    spec.deal = vec![
+        DealStep::RankToSuitPiles {
+            role: ZoneRole::Foundation,
+            rank: Rank::Ace,
+        },
+        DealStep::Heights {
+            role: ZoneRole::Tableau,
+            heights: vec![3; 16],
+            face_up_tail: 3,
+        },
+    ];
+    spec.validate().expect("valid Box Fan");
+    game
+}
+
+pub fn ceiling_fan() -> Arc<GameSpec> {
+    playable_fan(CEILING_FAN, "Ceiling Fan", false)
+}
+
+pub fn free_fan() -> Arc<GameSpec> {
+    use ZoneRole::{Cell, Foundation, Tableau};
+    let mut game = playable_fan(FREE_FAN, "Free Fan", true);
+    let spec = Arc::make_mut(&mut game);
+    for zone in &mut spec.zones {
+        match zone.role {
+            Tableau => zone.grid.1 += 1,
+            Foundation => zone.grid.0 += 3,
+            _ => {}
+        }
+    }
+    spec.zones.extend((0..2).map(|i| {
+        ZoneSpec::new(format!("cell{}", i + 1), Cell, Layout::Pile, (i + 1, 0)).capacity(1)
+    }));
+    let departures = [Tableau, Foundation, Cell].map(|from| MoveRule {
+        from,
+        to: Cell,
+        max_run: MaxRun::One,
+        run: Link {
+            rank: RankStep::Any,
+            colour: ColourRule::Any,
+            suit: SuitRule::Any,
+        },
+        onto: Link {
+            rank: RankStep::Never,
+            colour: ColourRule::Any,
+            suit: SuitRule::Any,
+        },
+        empty: EmptyAccepts::Any,
+    });
+    let arrivals = [Tableau, Foundation].map(|to| {
+        let template = spec
+            .rules
+            .iter()
+            .find(|r| r.from == Tableau && r.to == to)
+            .expect("fan route");
+        MoveRule {
+            from: Cell,
+            max_run: MaxRun::One,
+            ..*template
+        }
+    });
+    spec.rules.extend(departures.into_iter().chain(arrivals));
+    spec.validate().expect("valid Free Fan");
+    game
+}
+
+fn playable_fan(id: &str, title: &str, cells: bool) -> Arc<GameSpec> {
+    use ZoneRole::{Foundation, Tableau};
+    let mut game = fan();
+    let spec = Arc::make_mut(&mut game);
+    spec.id = GameId::new(id);
+    spec.title = title.into();
+    let route = spec
+        .rules
+        .iter_mut()
+        .find(|r| r.from == Tableau && r.to == Tableau)
+        .expect("fan tableau rule");
+    route.onto = Link {
+        rank: RankStep::Descending,
+        colour: if cells {
+            ColourRule::Any
+        } else {
+            ColourRule::Alternating
+        },
+        suit: if cells { SuitRule::Same } else { SuitRule::Any },
+    };
+    route.run = route.onto;
+    if cells {
+        route.max_run = MaxRun::FreeCellsOnly;
+    }
+    let takeback = MoveRule {
+        from: Foundation,
+        max_run: MaxRun::One,
+        ..*route
+    };
+    spec.rules.push(takeback);
+    spec.validate()
+        .expect("valid fan tableau and takeback rules");
+    game
+}

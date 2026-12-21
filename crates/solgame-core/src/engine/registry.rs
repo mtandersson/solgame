@@ -8,6 +8,7 @@ use super::{
     aces_up::{aces_up, ACES_UP},
     australian_patience::{australian_patience, AUSTRALIAN_PATIENCE},
     bakers_dozen::{bakers_dozen, BAKERS_DOZEN},
+    bakers_dozen::{portuguese_solitaire, realm, PORTUGUESE_SOLITAIRE, REALM},
     batsford::{batsford, BATSFORD},
     black_hole::{black_hole, BLACK_HOLE},
     bristol::{bristol, BRISTOL},
@@ -4948,6 +4949,54 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: PORTUGUESE_SOLITAIRE,
+        factory: portuguese_solitaire,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::ThirteenHomes), ..DesktopProfile::DEFAULT },
+            name: "Portuguese Solitaire",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down by rank and reserve vacancies for Kings.",
+                layout: "Thirteen open columns of four cards, dealt without rearranging Kings.",
+                stock: "All cards start on the table; there is no stock.",
+                tip: "An empty column gives an exposed King somewhere to go.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move one card onto a card exactly one rank higher, regardless of suit or colour.",
+                    "Only a King fills an empty column.",
+                    "Build up in suit from Ace. A foundation top can return to a legal column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["open tableau", "one card at a time"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: REALM,
+        factory: realm,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+            name: "Realm",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build in both directions and send cards to either end of each suit.",
+                layout: "Four open columns of seven cards followed by four open columns of six.",
+                stock: "All cards start on the table; there is no stock.",
+                tip: "A middle rank can fit either home as the two ends of its suit approach.",
+                objective: "Move all 52 cards to the eight suited foundations, four rising from Ace and four falling from King.",
+                moves: &[
+                    "Move one card onto an adjacent rank of the opposite colour, up or down. Ace and King do not touch.",
+                    "A vacant column cannot be refilled.",
+                    "The first four foundations start at Ace and build up in suit. The last four start at King and build down in suit. Foundation cards stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["open tableau", "two foundation directions"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -5364,6 +5413,8 @@ mod tests {
             gypsy(),
             yeast_dough(),
             nomad(),
+            portuguese_solitaire(),
+            realm(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

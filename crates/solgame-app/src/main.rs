@@ -1867,6 +1867,48 @@ fn hint_rects(
     }
 }
 
+fn descending_fixed_home_label(game: &RuleGame, zone: ZoneId) -> Option<&'static str> {
+    use solgame_core::{
+        engine::{EmptyAccepts, RankStep, SuitRule},
+        Rank, Suit,
+    };
+    let home = &game.spec().zones[zone.index()];
+    if home.role != ZoneRole::Foundation
+        || home.foundation_indicator.is_some()
+        || home.empty_override != Some(EmptyAccepts::Rank(Rank::King))
+        || !home
+            .onto_override
+            .is_some_and(|link| link.rank == RankStep::Descending && link.suit == SuitRule::Same)
+    {
+        return None;
+    }
+    home.fixed_suit.map(|suit| match suit {
+        Suit::Clubs => "K clubs",
+        Suit::Diamonds => "K diamonds",
+        Suit::Hearts => "K hearts",
+        Suit::Spades => "K spades",
+    })
+}
+
+#[test]
+fn shared_labels_name_the_suit_of_fixed_king_down_homes() {
+    let table = GenericTable::new("realm", 0).unwrap();
+    let homes = table.game.spec().zones_of(ZoneRole::Foundation);
+    for (i, suit) in solgame_core::Suit::ALL.into_iter().enumerate() {
+        let lower = solgame_app::announcer::suit_name(suit);
+        assert_eq!(fixed_foundation_label(&table.game, homes[i]), Some(lower));
+        assert_eq!(descending_fixed_home_label(&table.game, homes[i]), None);
+        assert_eq!(
+            descending_fixed_home_label(&table.game, homes[i + 4]).unwrap(),
+            format!("K {lower}")
+        );
+    }
+    let table = GenericTable::new("floradora", 0).unwrap();
+    let homes = table.game.spec().zones_of(ZoneRole::Foundation);
+    assert_eq!(descending_fixed_home_label(&table.game, homes[8]), None);
+    assert_eq!(stock_lattice_home_label(&table.game, homes[8]), "K");
+}
+
 fn fixed_foundation_label(game: &RuleGame, zone: ZoneId) -> Option<&'static str> {
     use solgame_core::{engine::EmptyAccepts, Rank};
     let spec = game.spec();
@@ -1935,6 +1977,9 @@ fn stock_lattice_home_label(game: &RuleGame, zone: ZoneId) -> &'static str {
     ];
     if let Some(rank) = game.indicator_start_rank(zone) {
         return LABELS[usize::from(rank.value() - 1)];
+    }
+    if let Some(label) = descending_fixed_home_label(game, zone) {
+        return label;
     }
     if let Some(EmptyAccepts::Rank(rank)) = game.spec().zones[zone.index()].empty_override {
         return LABELS[usize::from(rank.value() - 1)];

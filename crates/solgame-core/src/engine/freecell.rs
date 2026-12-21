@@ -192,3 +192,39 @@ fn build_with_layout(
     spec.validate().expect("built-in spec is valid");
     Arc::new(spec)
 }
+
+pub const KING_CELL: &str = "king-cell";
+
+pub fn king_cell() -> Arc<GameSpec> {
+    use ZoneRole::{Cell, Foundation, Tableau};
+    let mut game = build(Profile::Classic, KING_CELL, "KingCell");
+    let spec = Arc::make_mut(&mut game);
+    for rule in spec.rules.iter_mut().filter(|r| r.to == Tableau) {
+        rule.onto.colour = ColourRule::Any;
+        rule.run.colour = ColourRule::Any;
+        rule.empty = EmptyAccepts::Rank(Rank::King);
+        if rule.from == Tableau {
+            rule.max_run = MaxRun::FreeCellsOnly;
+        }
+    }
+    let takebacks = [Tableau, Cell].map(|to| {
+        let template = spec
+            .rules
+            .iter()
+            .find(|r| r.from == Tableau && r.to == to)
+            .expect("FreeCell route");
+        MoveRule {
+            from: Foundation,
+            max_run: MaxRun::One,
+            ..*template
+        }
+    });
+    let cell_to_cell = MoveRule {
+        from: Cell,
+        ..takebacks[1]
+    };
+    spec.rules.extend(takebacks);
+    spec.rules.push(cell_to_cell);
+    spec.validate().expect("valid KingCell");
+    game
+}

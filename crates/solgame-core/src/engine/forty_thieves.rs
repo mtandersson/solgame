@@ -1862,3 +1862,81 @@ pub fn indian() -> Arc<GameSpec> {
     spec.validate().expect("valid Indian");
     game
 }
+
+pub const EIGHT_X_EIGHT: &str = "eight-x-eight";
+pub const SINGLE_RAIL: &str = "single-rail";
+
+pub fn eight_x_eight() -> Arc<GameSpec> {
+    open_stock_runs(
+        EIGHT_X_EIGHT,
+        "8 × 8",
+        (8, 8),
+        2,
+        ColourRule::Alternating,
+        Redeals::Unlimited,
+    )
+}
+
+pub fn single_rail() -> Arc<GameSpec> {
+    let mut game = open_stock_runs(
+        SINGLE_RAIL,
+        "Single Rail",
+        (4, 1),
+        1,
+        ColourRule::Any,
+        Redeals::Limited(0),
+    );
+    let spec = Arc::make_mut(&mut game);
+    use ZoneRole::{Foundation, Tableau, Waste};
+    spec.deal.insert(
+        1,
+        DealStep::OneEach {
+            role: Waste,
+            face_up: true,
+        },
+    );
+    let takeback = spec
+        .rules
+        .iter()
+        .find(|r| r.from == Tableau && r.to == Tableau)
+        .expect("stock family tableau rule");
+    spec.rules.push(MoveRule {
+        from: Foundation,
+        max_run: MaxRun::One,
+        ..*takeback
+    });
+    spec.validate().expect("valid Single Rail");
+    game
+}
+
+fn open_stock_runs(
+    id: &str,
+    title: &str,
+    opening: (u8, u8),
+    decks: u8,
+    colour: ColourRule,
+    redeals: Redeals,
+) -> Arc<GameSpec> {
+    use ZoneRole::Foundation;
+    let descending = Link {
+        rank: RankStep::Descending,
+        colour,
+        suit: SuitRule::Any,
+    };
+    let mut game = classic_stock_game(id, title, opening, descending, MaxRun::Unlimited, false);
+    let spec = Arc::make_mut(&mut game);
+    spec.decks = decks;
+    spec.stock = Some(StockPolicy { draw: 1, redeals });
+    spec.zones
+        .retain(|z| z.role != Foundation || z.grid.0 < 2 + 4 * decks);
+    for (i, home) in spec
+        .zones
+        .iter_mut()
+        .filter(|z| z.role == Foundation)
+        .enumerate()
+    {
+        home.fixed_suit = Some(Suit::ALL[i / usize::from(decks)]);
+    }
+    spec.validate().expect("valid open stock run game");
+    game
+}

@@ -51,6 +51,7 @@ use super::{
     },
     forty_thieves::{busy_aces, famous_fifty, streets, BUSY_ACES, FAMOUS_FIFTY, STREETS},
     forty_thieves::{eight_sages, EIGHT_SAGES},
+    forty_thieves::{eight_x_eight, single_rail, EIGHT_X_EIGHT, SINGLE_RAIL},
     forty_thieves::{gypsy, nomad, yeast_dough, GYPSY, NOMAD, YEAST_DOUGH},
     forty_thieves::{indian, INDIAN},
     foundation_routes::{
@@ -62,6 +63,7 @@ use super::{
         bakers, eight_off, forecell, freecell, seahaven, seven_by_five, seven_by_four, BAKERS,
         EIGHT_OFF, FORECELL, FREECELL, SEAHAVEN, SEVEN_BY_FIVE, SEVEN_BY_FOUR,
     },
+    freecell::{king_cell, KING_CELL},
     gaps::{gaps, GAPS},
     golf::{golf, golf_rush, GOLF_NON_WRAPPING, GOLF_RUSH},
     klondike::{
@@ -5363,6 +5365,78 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: EIGHT_X_EIGHT,
+        factory: eight_x_eight,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::EightCompact), ..DesktopProfile::DEFAULT },
+            name: "8 × 8",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down with alternating colours across eight columns.",
+                layout: "Eight open columns of eight cards. The waste starts empty.",
+                stock: "Draw one at a time from the 40 stock cards. The waste may be recycled without limit.",
+                tip: "Use a vacant column to move a long run out of the way.",
+                objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
+                moves: &[
+                    "Move a top card or a descending alternating-colour sequence onto the next higher rank of the opposite colour.",
+                    "Any single playable card or valid run can fill a vacancy. Only the top waste card can move.",
+                    "Build each home in suit from Ace. Foundation cards stay where they are.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["packed runs", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: SINGLE_RAIL,
+        factory: single_rail,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+            name: "Single Rail",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down by rank on four columns.",
+                layout: "Four columns start with one open card each; the waste already holds one card.",
+                stock: "Draw one card at a time from the 47 stock cards. There is no redeal.",
+                tip: "Keep a vacancy free for the next waste card or a descending run.",
+                objective: "Move all 52 cards to the four suited Ace-to-King foundations.",
+                moves: &[
+                    "Move one top card or a descending run onto the next higher rank, regardless of suit and colour.",
+                    "Any single playable card or valid run fills a vacancy. Only the top waste card can move.",
+                    "Build suited homes from Ace. A foundation top can return to a legal column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["packed runs", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: KING_CELL,
+        factory: king_cell,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+            name: "KingCell",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down regardless of suit and colour, keeping cells free for longer runs.",
+                layout: "Eight exposed columns hold 7, 7, 7, 7, 6, 6, 6 and 6 cards. Four cells and four homes start empty.",
+                stock: "All cards are dealt; there is no stock.",
+                tip: "Keep cells empty when you need to move several cards together.",
+                objective: "Move all 52 cards to the four suited Ace-to-King foundations.",
+                moves: &[
+                    "Build down one rank at a time in any suits or colours. A run can move up to one card plus one per empty cell.",
+                    "Only a King or a legal King-led run can fill a vacancy. Empty columns do not add to run capacity.",
+                    "Each cell holds one card and each home builds up in suit from Ace. A foundation top can return to a legal column or cell.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["packed runs", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -5796,6 +5870,9 @@ mod tests {
             castle_of_indolence(),
             four_seasons(),
             indian(),
+            eight_x_eight(),
+            single_rail(),
+            king_cell(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

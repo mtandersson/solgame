@@ -182,3 +182,115 @@ fn single_use_reserve_routes_cover_takeback_packing_and_reveal() -> std::io::Res
     }
     Ok(())
 }
+
+#[test]
+fn stacked_reserve_profiles_have_exact_visible_openings_and_separate_capacity(
+) -> std::io::Result<()> {
+    for (id, capacity) in [("needle", 18), ("haystack", 8), ("pitchfork", 8)] {
+        let mut table = GenericTable::new(id, 0)?;
+        let initial = table.game.clone();
+        let columns = initial.spec().zones_of(ZoneRole::Tableau);
+        let reserve = initial.spec().first_of(ZoneRole::Reserve).unwrap();
+        assert_eq!(initial.spec().zones_of(ZoneRole::Reserve), [reserve]);
+        assert_eq!(
+            initial.spec().zones[reserve.index()].capacity,
+            Some(capacity)
+        );
+        assert_eq!(
+            columns
+                .iter()
+                .map(|&z| initial.zone(z).len())
+                .collect::<Vec<_>>(),
+            [8, 8, 4, 2, 0, 2, 4, 8, 8]
+        );
+        assert_eq!(
+            initial
+                .zone(reserve)
+                .iter()
+                .map(|c| c.instance.0)
+                .collect::<Vec<_>>(),
+            [35, 12, 29, 18, 43, 32, 3, 51]
+        );
+        assert!(initial
+            .view()
+            .zones
+            .iter()
+            .all(|z| z.cards.iter().all(|c| c.face_up)));
+        assert!(!initial.can_lift(reserve, 2));
+        let into_reserve = |from| Action::Move {
+            from,
+            to: reserve,
+            count: 1,
+        };
+        assert_eq!(
+            table.game.can_apply(into_reserve(columns[0])),
+            id == "needle"
+        );
+        play(&mut table, reserve, columns[4], 1, 51);
+        assert_eq!(
+            table.game.can_apply(into_reserve(columns[0])),
+            id != "pitchfork"
+        );
+        if id != "pitchfork" {
+            play(&mut table, columns[0], reserve, 1, 40);
+        }
+        assert_eq!(
+            table.game.can_apply(into_reserve(columns[1])),
+            id == "needle"
+        );
+        if id == "needle" {
+            play(&mut table, columns[1], reserve, 1, 8);
+            for from in columns.iter().copied().cycle() {
+                if table.game.zone(reserve).len() == 18 {
+                    break;
+                }
+                if let Some(card) = table.game.zone(from).last() {
+                    let instance = card.instance.0;
+                    play(&mut table, from, reserve, 1, instance);
+                }
+            }
+            assert!(columns
+                .iter()
+                .all(|&from| !table.game.can_apply(into_reserve(from))));
+        }
+        for screen in [vec2(640., 360.), vec2(1280., 720.)] {
+            let projection = Projection::fit(screen, vec2(1000., 685.), 0., 1., vec2(0., 0.));
+            let bounds = projection.bounds();
+            set_visible_span(bounds.x, bounds.w);
+            let board = GenericBoard::for_game(&table.game);
+            for zone in &table.game.view().zones {
+                let area = board
+                    .card_rects(&table.game, zone.id)
+                    .last()
+                    .copied()
+                    .unwrap_or_else(|| board.slot(zone.id).unwrap());
+                let device = projection.device(area.center());
+                assert!(
+                    device.x > 0. && device.x < screen.x && device.y > 0. && device.y < screen.y
+                );
+                assert_eq!(
+                    board
+                        .hit(&table.game, projection.logical(device))
+                        .unwrap()
+                        .zone,
+                    zone.id
+                );
+            }
+        }
+        replay(&table, &initial)?;
+        let mut table = GenericTable::new(id, 39)?;
+        let initial = table.game.clone();
+        let spades = initial.spec().zones_of(ZoneRole::Foundation)[3];
+        play(&mut table, reserve, spades, 1, 39);
+        assert_eq!(
+            table.game.can_apply(into_reserve(spades)),
+            id != "pitchfork"
+        );
+        if id != "pitchfork" {
+            play(&mut table, spades, reserve, 1, 39);
+        }
+        replay(&table, &initial)?;
+    }
+    set_visible_span(0., 1000.);
+    Ok(())
+}

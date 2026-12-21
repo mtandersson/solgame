@@ -1,10 +1,10 @@
-use card_table_macroquad::{CardRenderer, CardSide, CardSprite, Rect, StandardFace, Suit};
+use card_table::render::{CardRenderer, CardSide, CardSprite, Rect, StandardFace, Suit};
 use macroquad::prelude::{clear_background, get_time, next_frame, screen_dpi_scale, DARKGREEN};
 #[macroquad::main("Card table: classic pack")]
 async fn main() {
     let renderer = CardRenderer::with_art(
-        card_table_assets::classic_faces(),
-        card_table_assets::neutral_back(),
+        card_table::assets::classic_faces(),
+        card_table::assets::neutral_back(),
     )
     .expect("embedded card atlas");
     let seven = StandardFace::new(Suit::Hearts, 7).expect("standard rank");

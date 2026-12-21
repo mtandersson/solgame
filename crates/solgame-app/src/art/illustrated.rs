@@ -27,7 +27,7 @@ fn deck(theme: FaceTheme) -> Option<Deck> {
     Some(match theme {
         FaceTheme::Illustrated => Deck {
             // The accessibility/alternate-board path reuses the same encoded pages as the GPU pilot.
-            pages: card_table_assets::illustrated_faces()
+            pages: card_table::assets::illustrated_faces()
                 .small
                 .pngs
                 .try_into()

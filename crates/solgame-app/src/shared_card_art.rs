@@ -1,7 +1,7 @@
 //! Opt-in FreeCell adapter. Game layout, accessibility and existing art stay local.
 use std::cell::{Cell, RefCell};
 
-use card_table_macroquad::{CardRenderer, CardSide, CardSprite, Rect, StandardFace, Suit};
+use card_table::render::{CardRenderer, CardSide, CardSprite, Rect, StandardFace, Suit};
 use macroquad::prelude::{screen_dpi_scale, screen_width, Rect as WorldRect};
 use solgame_core::{Card, Suit as GameSuit};
 
@@ -75,18 +75,18 @@ pub fn back(rect: WorldRect, theme: BackTheme) -> bool {
         && standard_back(theme, crate::view_options::current().contrast)
         && draw(rect, CardSide::Back, None, Some(theme))
 }
-fn faces(theme: FaceTheme) -> card_table_macroquad::AtlasSet<'static, 52> {
+fn faces(theme: FaceTheme) -> card_table::render::AtlasSet<'static, 52> {
     if theme == FaceTheme::Illustrated {
-        card_table_assets::illustrated_faces()
+        card_table::assets::illustrated_faces()
     } else {
-        card_table_assets::classic_faces()
+        card_table::assets::classic_faces()
     }
 }
-fn back_art(theme: BackTheme) -> card_table_macroquad::AtlasSet<'static, 1> {
+fn back_art(theme: BackTheme) -> card_table::render::AtlasSet<'static, 1> {
     if theme == BackTheme::Crown {
-        card_table_assets::crown_back()
+        card_table::assets::crown_back()
     } else {
-        card_table_assets::neutral_back()
+        card_table::assets::neutral_back()
     }
 }
 fn draw(rect: WorldRect, side: CardSide, face: Option<FaceTheme>, back: Option<BackTheme>) -> bool {

@@ -4,7 +4,7 @@ Renderer-neutral Rust building blocks for an interactive card table:
 ordered deal timelines, animated card rectangles, and stack placement and
 picking from the same geometry. The library produces presentation data;
 your game supplies rules, artwork, layout policy, and visible faces.
-It has no dependencies beyond the Rust standard library.
+The default build has no dependencies beyond the Rust standard library.
 
 ```sh
 cargo run --example deal
@@ -64,9 +64,13 @@ Opening layouts and ownership of card faces remain application concerns.
 Neither the deal nor the pile requires a display or knows which game is
 running. The API remains experimental until desktop pilots are validated.
 
-## GPU rendering
-Use [card-table-macroquad](crates/card-table-macroquad/README.md) to draw
-standard or custom decks in a Macroquad window. The core crate retains
-no graphics dependencies.
+## Optional GPU rendering and decks
 
-Asset packs are independent of rendering; [choose exactly which faces and backs to ship](crates/card-table-assets/README.md).
+Enable the `macroquad` feature for `card_table::render::CardRenderer`. Supply your own atlas or choose built-in fronts and backs from `card_table::assets`. Neither the renderer nor the default build embeds artwork. The host owns the event loop, rules and reveal decisions. Use `replace_faces` or `replace_back` to change one side independently.
+
+
+No default artwork. Opt in at compile time, e.g. `features = ["classic-faces", "crown-back"]` or the equivalent `palace-deck`. Add `illustrated-faces` or `neutral-back` independently. Cargo features are additive: applications that need distinct distributions should build each application separately. Downloading the source package still downloads its files; a compiled binary does not embed unselected PNGs.
+
+Each feature exposes a function returning a renderer-neutral `AtlasSet<'static, 52>` (fronts) or `AtlasSet<'static, 1>` (back). No window or decoding is needed to read descriptors. Supply any compatible atlas of your own to the same renderer; see [art and license provenance](assets/PROVENANCE.md).
+
+Run `cargo run --features macroquad,classic-faces,neutral-back --example standard` in a graphical session.

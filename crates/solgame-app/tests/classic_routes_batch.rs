@@ -266,3 +266,22 @@ fn castle_homes_build_by_rank_even_across_suits_and_stay_put() -> std::io::Resul
     }
     panic!("expected open Ace and opposite-suit Two");
 }
+
+#[test]
+fn shared_empty_stack_geometry_retains_no_landing_accordion_piles() -> std::io::Result<()> {
+    let mut table = GenericTable::new("accordion", 0)?;
+    let action = table
+        .game
+        .legal_actions()
+        .into_iter()
+        .find(|a| matches!(a, Action::Move { .. }))
+        .expect("an opening Accordion merge");
+    let Action::Move { from, to, .. } = action else {
+        unreachable!()
+    };
+    play(&mut table, from, to);
+    assert!(table.game.zone(from).is_empty());
+    let board = GenericBoard::for_game(&table.game);
+    assert!(!board.shows_empty(&table.game, from));
+    Ok(())
+}

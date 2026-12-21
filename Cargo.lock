@@ -49,6 +49,14 @@ name = "card-table"
 version = "0.1.0"
 
 [[package]]
+name = "card-table-macroquad"
+version = "0.1.0"
+dependencies = [
+ "card-table",
+ "macroquad",
+]
+
+[[package]]
 name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -359,6 +367,7 @@ name = "solgame-app"
 version = "0.1.0"
 dependencies = [
  "card-table",
+ "card-table-macroquad",
  "macroquad",
  "objc2",
  "objc2-app-kit",

@@ -12,6 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 card-table = { path = "../../vendor/card-table" }
+card-table-macroquad = { path = "../../vendor/card-table/crates/card-table-macroquad" }
 macroquad = { version = "0.4", default-features = false }
 solgame-core = { path = "../solgame-core" }
 

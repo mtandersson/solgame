@@ -26,6 +26,7 @@ mod notes;
 mod palette;
 mod pause;
 mod practice;
+mod shared_card_art;
 mod spacing_setting;
 use crate::palette::palette;
 use solgame_app::freecell_table;
@@ -44,7 +45,7 @@ mod spider_table;
 mod statistics;
 mod table_input;
 mod table_theme;
-use table_input::{navigation, release, Gesture, Navigation};
+use table_input::{Gesture, Navigation, navigation, release};
 mod variant;
 mod victory;
 mod view_options;
@@ -69,7 +70,7 @@ use solgame_app::history::{AttemptId, History, Outcome, RecordedScore, Summary, 
 use solgame_app::klondike_game::KlondikeGame as Game;
 use solgame_app::pyramid_board::{self, PyramidTable, Spot as PyramidSpot};
 use solgame_app::resume::{Profile as CheckpointProfile, Resumed, Store};
-use solgame_app::session::{dispatch, Command as SessionCommand};
+use solgame_app::session::{Command as SessionCommand, dispatch};
 use solgame_app::table::{Spot, Table};
 use solgame_core::scoring::Mode as ScoringMode;
 use solgame_core::{DrawProfile, KlondikeLayout, Suit};
@@ -830,6 +831,7 @@ thread_local! {
 
 /// Register a card in the shared opening draw pass; true means paint its
 /// authoritative face at the destination now.
+#[cfg(test)]
 fn paint_dealt(
     motion: DealMotion,
     origin: Rect,
@@ -838,7 +840,21 @@ fn paint_dealt(
     card: solgame_core::Card,
     face_up: bool,
 ) -> bool {
-    match motion.place(origin, ordinal, total, target) {
+    paint_deal_frame(
+        motion,
+        motion.place(origin, ordinal, total, target),
+        card,
+        face_up,
+    )
+}
+
+fn paint_deal_frame(
+    motion: DealMotion,
+    frame: Dealt,
+    card: solgame_core::Card,
+    face_up: bool,
+) -> bool {
+    match frame {
         Dealt::Waiting => false,
         Dealt::Flying(at) => {
             // An opening card leaves the source face down and is revealed
@@ -1002,6 +1018,7 @@ fn render_free(
     motion: DealMotion,
     victory: &Victory,
 ) {
+    let _card_art = shared_card_art::for_freecell();
     let title = CatalogVariant::from_freecell(table.game.profile()).title();
     shell(look, title);
     mode_button();
@@ -1875,8 +1892,8 @@ fn hint_rects(
 
 fn descending_fixed_home_label(game: &RuleGame, zone: ZoneId) -> Option<&'static str> {
     use solgame_core::{
-        engine::{EmptyAccepts, RankStep, SuitRule},
         Rank, Suit,
+        engine::{EmptyAccepts, RankStep, SuitRule},
     };
     let home = &game.spec().zones[zone.index()];
     if home.role != ZoneRole::Foundation
@@ -1916,7 +1933,7 @@ fn shared_labels_name_the_suit_of_fixed_king_down_homes() {
 }
 
 fn fixed_foundation_label(game: &RuleGame, zone: ZoneId) -> Option<&'static str> {
-    use solgame_core::{engine::EmptyAccepts, Rank};
+    use solgame_core::{Rank, engine::EmptyAccepts};
     let spec = game.spec();
     let home = &spec.zones[zone.index()];
     let suit = home.fixed_suit?;
@@ -2042,7 +2059,7 @@ fn stock_lattice_home_label(game: &RuleGame, zone: ZoneId) -> &'static str {
 }
 
 fn foundation_label(active: &GenericTable) -> &'static str {
-    use solgame_core::{engine::EmptyAccepts, Rank};
+    use solgame_core::{Rank, engine::EmptyAccepts};
     if active
         .game
         .spec()
@@ -2450,11 +2467,7 @@ fn render_pyramid(
     chrome::message(if confirm.is_some() {
         "Repeat the command to confirm or Esc to cancel."
     } else if active.is_stuck() {
-        if look.show_stuck {
-            chrome::STUCK
-        } else {
-            ""
-        }
+        if look.show_stuck { chrome::STUCK } else { "" }
     } else {
         &spoken
     });
@@ -2540,8 +2553,12 @@ fn active_rules(
     let mut rules = variant.metadata().rules;
     if mode == ScoringMode::Vegas {
         let stock = match variant {
-            CatalogVariant::DrawOne => Some("Turn one card at a time. Vegas allows one pass through the stock, with no recycling."),
-            CatalogVariant::DrawThree => Some("Turn up to three cards at a time. Vegas allows three passes through the stock, including the first pass."),
+            CatalogVariant::DrawOne => Some(
+                "Turn one card at a time. Vegas allows one pass through the stock, with no recycling.",
+            ),
+            CatalogVariant::DrawThree => Some(
+                "Turn up to three cards at a time. Vegas allows three passes through the stock, including the first pass.",
+            ),
             _ => None,
         };
         if let Some(stock) = stock {
@@ -3158,7 +3175,7 @@ fn command(table: &mut Table, action: Action, confirm: &mut Option<Action>) -> b
     *confirm = None;
     true
 }
-use solgame_app::host::{self, shared_keys, CheckpointCommand, Dialogs, PlayKeyEffect};
+use solgame_app::host::{self, CheckpointCommand, Dialogs, PlayKeyEffect, shared_keys};
 
 fn shared_auto_key(
     pressed: impl Fn(KeyCode) -> bool,
@@ -3264,8 +3281,10 @@ mod input_tests {
             assert!(n > 0);
             let mut keys = initial;
             for step in 1..=n + 1 {
-                assert!(shared_keys(&mut t, |k| k == KeyCode::D, false)
-                    .apply_focus_visibility(&mut keys));
+                assert!(
+                    shared_keys(&mut t, |k| k == KeyCode::D, false)
+                        .apply_focus_visibility(&mut keys)
+                );
                 assert_eq!(keys, initial);
                 assert_eq!(t.focus, spot);
                 assert_eq!(t.game.zone(stock).len(), n.saturating_sub(step));
@@ -3657,8 +3676,8 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
 
 #[cfg(test)]
 #[test]
-fn returning_to_a_mark_restores_that_position_keeps_the_attempt_and_swaps_back(
-) -> std::io::Result<()> {
+fn returning_to_a_mark_restores_that_position_keeps_the_attempt_and_swaps_back()
+-> std::io::Result<()> {
     let dir = std::env::temp_dir().join(format!("solgame-mark-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let history = Ok(History::new(dir.join("history")));
@@ -3797,8 +3816,8 @@ fn unsupported_generic_checkpoint_does_not_replace_the_current_deal() -> std::io
 
 #[cfg(test)]
 #[test]
-fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity(
-) -> std::io::Result<()> {
+fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity()
+-> std::io::Result<()> {
     use solgame_app::history::{Attempt, Deal};
     let root = std::env::temp_dir().join(format!("solgame-forty-launch-{}", std::process::id()));
     let history = Ok(History::new(root.join("history")));
@@ -4123,7 +4142,7 @@ fn simple_simon_compound_move_uses_native_drag_and_enter_routes() {
 #[cfg(test)]
 #[test]
 fn emperor_compound_uses_visible_drag_and_keyboard_with_exact_source_flip() -> std::io::Result<()> {
-    use solgame_core::engine::{forty_thieves::EMPEROR, save::SaveGame, Event, ZoneRole};
+    use solgame_core::engine::{Event, ZoneRole, forty_thieves::EMPEROR, save::SaveGame};
     use solgame_core::{Rank, Suit};
 
     let history = History::new(std::env::temp_dir().join("solgame-emperor-compound-history"));
@@ -4274,7 +4293,7 @@ fn emperor_compound_uses_visible_drag_and_keyboard_with_exact_source_flip() -> s
 #[cfg(test)]
 #[test]
 fn maria_buffered_stack_uses_native_input_and_replays() -> std::io::Result<()> {
-    use solgame_core::engine::{forty_thieves::MARIA, save::SaveGame, ZoneRole};
+    use solgame_core::engine::{ZoneRole, forty_thieves::MARIA, save::SaveGame};
     use solgame_core::{Rank, Suit};
 
     let history = History::new(std::env::temp_dir().join("solgame-maria-buffered-history"));
@@ -4356,7 +4375,7 @@ fn maria_buffered_stack_uses_native_input_and_replays() -> std::io::Result<()> {
 #[cfg(test)]
 #[test]
 fn castles_in_spain_uses_shared_drag_and_keyboard_with_source_reveal() -> std::io::Result<()> {
-    use solgame_core::engine::{streets_and_alleys::CASTLES_IN_SPAIN, ZoneId};
+    use solgame_core::engine::{ZoneId, streets_and_alleys::CASTLES_IN_SPAIN};
 
     let (from, spare, to) = (ZoneId(5), ZoneId(10), ZoneId(12));
     let single = |from, to| EngineAction::Move { from, to, count: 1 };
@@ -4573,16 +4592,20 @@ fn wildflower_compound_drag_and_enter_keep_the_shared_replay_exact() -> std::io:
             active.game
         );
         assert_eq!(active.game.deal_id().rules_revision, 1);
-        assert!(!active
-            .game
-            .can_apply(EngineAction::Move { from, to, count: 2 }));
+        assert!(
+            !active
+                .game
+                .can_apply(EngineAction::Move { from, to, count: 2 })
+        );
         assert!(active.game.can_apply(mixed));
         assert!(active.game.zone(buffer).is_empty());
-        assert!(!active
-            .game
-            .legal_actions()
-            .iter()
-            .any(|action| matches!(action, EngineAction::CompoundMove { .. })));
+        assert!(
+            !active
+                .game
+                .legal_actions()
+                .iter()
+                .any(|action| matches!(action, EngineAction::CompoundMove { .. }))
+        );
         let old = active.game.clone();
         let occupied_bouquet = bouquet
             .into_iter()
@@ -4699,10 +4722,12 @@ fn mixed_native_spider_drags_and_enter_replay_through_compact_checkpoints() -> s
             }
             let previous = active.checkpoint()?;
             assert_eq!(previous.actions.len(), prefix.len());
-            assert!(previous
-                .actions
-                .iter()
-                .all(|action| matches!(action, SavedAction::Spider(Move::Move { .. }))));
+            assert!(
+                previous
+                    .actions
+                    .iter()
+                    .all(|action| matches!(action, SavedAction::Spider(Move::Move { .. })))
+            );
             let store = Store::new(dir.join(format!("{profile:?}-{keyboard}")));
             store.save(&previous)?;
             let (old, Resumed::Spider(old_game)) = store.load()?.unwrap() else {
@@ -5191,6 +5216,9 @@ async fn choose_opening_game(
 
 #[macroquad::main(settings)]
 async fn main() {
+    let _card_art = shared_card_art::RendererLifetime::start(
+        std::env::args_os().any(|arg| arg == "--shared-card-art"),
+    );
     art::load_fonts();
     view_options::load();
     motion_speed::load();
@@ -5691,6 +5719,7 @@ async fn main() {
             }
             draw_board!();
             if free_celebrating {
+                let _card_art = shared_card_art::for_freecell();
                 draw_flights(look.face);
             }
             for (card, r) in cascade.cards() {
@@ -6514,8 +6543,12 @@ async fn main() {
                         Err(error) => {
                             eprintln!("Checkpoint: {error}");
                             match request {
-                                CheckpointCommand::Save => "Could not confirm the save. This deal is unchanged.",
-                                CheckpointCommand::Resume => "Could not resume a saved unfinished deal. This deal is unchanged.",
+                                CheckpointCommand::Save => {
+                                    "Could not confirm the save. This deal is unchanged."
+                                }
+                                CheckpointCommand::Resume => {
+                                    "Could not resume a saved unfinished deal. This deal is unchanged."
+                                }
                             }
                         }
                     });
@@ -7514,7 +7547,10 @@ async fn main() {
                 deal_motion,
                 &free_victory.cascade,
             );
-            draw_flights(look.face);
+            {
+                let _card_art = shared_card_art::for_freecell();
+                draw_flights(look.face);
+            }
             let flights_active = card_flight::with(|f| f.active());
             free_victory.update(
                 was_won,
@@ -8272,9 +8308,10 @@ mod shortcut_tests {
             let screen_point =
                 |point: Vec2| (point - vec2(visible.x, visible.y)) * (screen.x / visible.w);
             for tool in [chrome::Tool::New, chrome::Tool::Help, chrome::Tool::Draw] {
-                assert!(tool
-                    .rect()
-                    .contains(viewport.pointer(screen_point(tool.rect().center()))));
+                assert!(
+                    tool.rect()
+                        .contains(viewport.pointer(screen_point(tool.rect().center())))
+                );
             }
 
             let draw_three = Table::with_draw_profile(42, DrawProfile::Three);

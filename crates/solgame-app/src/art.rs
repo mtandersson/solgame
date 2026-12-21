@@ -263,6 +263,9 @@ pub fn card_back_themed(r: Rect, theme: BackTheme) {
     if u <= 0. {
         return;
     }
+    if crate::shared_card_art::back(r, theme) {
+        return;
+    }
     if crate::view_options::current().contrast {
         plate(r, 6. * u, WHITE);
         plate(
@@ -561,6 +564,9 @@ fn strong_upside_down(text: &str, x: f32, y: f32, size: f32, color: Color) {
 
 pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
     if r.w <= 0. || r.h <= 0. {
+        return;
+    }
+    if crate::shared_card_art::face(r, c, theme) {
         return;
     }
     let contrast = crate::view_options::current().contrast;

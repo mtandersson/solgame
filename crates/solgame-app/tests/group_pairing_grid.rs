@@ -223,8 +223,14 @@ fn full_group_patience_wins_continue_after_the_stock_exhausts() -> std::io::Resu
                 save.actions.push(action);
                 terminal = Some(save);
             }
-            t.execute(action)
-                .unwrap_or_else(|e| panic!("{id} step {}: {e:?}", i + 1));
+            if i + 1 == trace.len() {
+                t.inherit_autoplay(true, true);
+                t.advance_autoplay(1., false);
+                assert_eq!(t.message, "Safe group removed.", "{id}");
+            } else {
+                t.execute(action)
+                    .unwrap_or_else(|e| panic!("{id} step {}: {e:?}", i + 1));
+            }
             if i + 1 >= stock_end {
                 assert!(t.game.zone(stock).is_empty());
             }

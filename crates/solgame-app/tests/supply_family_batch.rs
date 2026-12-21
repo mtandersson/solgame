@@ -5,6 +5,7 @@ use solgame_app::{
     history::History,
 };
 use solgame_core::engine::{
+    assist,
     save::SaveGame,
     supply::{AULD_LANG_SYNE, CARPET, CONGRESS, EAGLE_WING, ROYAL_EAST},
     Action, Game as _, ZoneId, ZoneRole,
@@ -280,4 +281,97 @@ fn auld_lang_syne_only_builds_homes_and_has_eleven_stock_rows() -> std::io::Resu
     assert!(!table.game.can_apply(Action::DealRow));
     assert!(!table.game.can_apply(Action::Redeal));
     checkpoint(&table)
+}
+
+#[test]
+fn carpet_auto_and_finish_use_a_complete_visible_reserve_line() -> std::io::Result<()> {
+    let mut table = GenericTable::new(CARPET, 0)?;
+    let reserve = role(&table, ZoneRole::Reserve);
+    let stock = role(&table, ZoneRole::Stock)[0];
+    let waste = role(&table, ZoneRole::Waste)[0];
+    assert!(assist::finish_plan(&table.game).is_none());
+    for _ in 0..128 {
+        if table.game.zone(stock).is_empty() {
+            break;
+        }
+        let next = reserve
+            .iter()
+            .find_map(|&z| assist::foundation_action(&table.game, z))
+            .or_else(|| assist::foundation_action(&table.game, waste))
+            .or_else(|| {
+                reserve
+                    .iter()
+                    .copied()
+                    .map(|z| action(waste, z))
+                    .find(|&a| table.game.can_apply(a))
+            })
+            .unwrap_or(Action::Draw);
+        table.execute(next).unwrap();
+    }
+    assert!(table.game.zone(stock).is_empty());
+    let before = table.game.clone();
+    let moves = table.game.move_count();
+    let plan = assist::finish_plan(&table.game).expect("a complete visible line");
+    let sources: Vec<_> = plan
+        .iter()
+        .map(|a| match *a {
+            Action::Move { from, count: 1, .. } => from,
+            _ => panic!("a foundation-only finish"),
+        })
+        .collect();
+    assert_eq!(
+        sources,
+        [
+            waste,
+            reserve[11],
+            reserve[5],
+            reserve[9],
+            reserve[0],
+            reserve[7]
+        ]
+    );
+    table.inherit_autoplay(true, true);
+    table.advance_autoplay(1., false);
+    table.advance_autoplay(2., false);
+    assert_eq!(table.game.move_count(), moves + 2);
+    assert!(table.game.zone(reserve[11]).is_empty());
+    table.undo();
+    table.undo();
+    assert_eq!(table.game.view(), before.view());
+    table.toggle_finish();
+    assert_eq!(table.finish_remaining(), plan.len());
+    for _ in &plan {
+        table.tick_finish();
+    }
+    assert!(table.game.is_won());
+    assert!(!table.is_finishing());
+    Ok(())
+}
+
+#[test]
+fn finish_waits_with_no_complete_line_or_a_hidden_reserve() -> std::io::Result<()> {
+    for id in [CARPET, EAGLE_WING] {
+        let mut table = GenericTable::new(id, 0)?;
+        let stock = role(&table, ZoneRole::Stock)[0];
+        let draws = table.game.zone(stock).len();
+        for _ in 0..draws {
+            table.execute(Action::Draw).unwrap();
+        }
+        assert!(table.game.zone(stock).is_empty());
+        let reserve = role(&table, ZoneRole::Reserve);
+        assert_eq!(
+            reserve
+                .iter()
+                .any(|&z| table.game.zone(z).iter().any(|c| !c.face_up)),
+            id == EAGLE_WING
+        );
+        let before = table.game.clone();
+        assert!(assist::finish_plan(&table.game).is_none());
+        table.inherit_autoplay(true, true);
+        table.advance_autoplay(1., false);
+        table.toggle_finish();
+        assert!(!table.is_finishing());
+        assert_eq!(table.game.view(), before.view());
+    }
+    Ok(())
 }

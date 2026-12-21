@@ -13,8 +13,8 @@ use super::{
     bristol::{bristol, BRISTOL},
     canfield::{canfield, CANFIELD},
     cell_games::{
-        clink, footling, four_colours, headquarters, king_only_bakers, CLINK, FOOTLING,
-        FOUR_COLOURS, HEADQUARTERS, KING_ONLY_BAKERS,
+        clink, double_freecell_traditional, footling, four_colours, headquarters, king_only_bakers,
+        CLINK, DOUBLE_FREECELL_TRADITIONAL, FOOTLING, FOUR_COLOURS, HEADQUARTERS, KING_ONLY_BAKERS,
     },
     clock::{clock, CLOCK},
     corner_suite::{corner_suite, CORNER_SUITE},
@@ -4249,6 +4249,34 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: DOUBLE_FREECELL_TRADITIONAL,
+        factory: double_freecell_traditional,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 225 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Double FreeCell (Traditional)",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Play FreeCell with two decks, eight cells and two homes per suit.",
+                layout: "Deal eleven cards to each of the first four columns and ten to each of the other six. Every card is face up. The eight cells and eight foundations start empty.",
+                stock: "All 104 cards are dealt; there is no stock or waste.",
+                tip: "Leave cells open to carry longer alternating runs.",
+                objective: "Build each of the eight foundations from Ace to King in suit.",
+                moves: &[
+                    ALTERNATE,
+                    "Each free cell holds a single card. Any card may fill an empty column.",
+                    "Use free cells and spare columns to move longer sequences.",
+                    "Once one foundation is full, use the other foundation of that suit.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "open information", "eight cells"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -4637,6 +4665,7 @@ mod tests {
             footling(),
             seven_by_four(),
             seven_by_five(),
+            double_freecell_traditional(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

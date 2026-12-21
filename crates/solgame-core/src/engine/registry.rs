@@ -52,6 +52,7 @@ use super::{
     forty_thieves::{busy_aces, famous_fifty, streets, BUSY_ACES, FAMOUS_FIFTY, STREETS},
     forty_thieves::{eight_sages, EIGHT_SAGES},
     forty_thieves::{gypsy, nomad, yeast_dough, GYPSY, NOMAD, YEAST_DOUGH},
+    forty_thieves::{indian, INDIAN},
     foundation_routes::{
         aces_and_kings, betsy_ross, calculation, interregnum, odd_and_even, ACES_AND_KINGS,
         BETSY_ROSS, CALCULATION, INTERREGNUM, ODD_AND_EVEN,
@@ -102,6 +103,7 @@ use super::{
         EAGLE_WING, ROYAL_EAST,
     },
     supply::{board_patience, BOARD_PATIENCE},
+    supply::{castle_of_indolence, four_seasons, CASTLE_OF_INDOLENCE, FOUR_SEASONS},
     thirteens::{simple_pairs, thirteens, SIMPLE_PAIRS, THIRTEENS},
     tripeaks::{tripeaks, TRIPEAKS_NON_WRAPPING},
     trusty_twelve::{trusty_twelve, TRUSTY_TWELVE},
@@ -5289,6 +5291,78 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: CASTLE_OF_INDOLENCE,
+        factory: castle_of_indolence,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }), ..DesktopProfile::DEFAULT },
+            name: "Castle of Indolence",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down by rank and work through four reserves.",
+                layout: "Eight open columns of seven, seven, seven, seven, six, six, six and six cards. Four open reserves hold thirteen cards each.",
+                stock: "There is no stock or redeal.",
+                tip: "Play an exposed reserve card to uncover the next one.",
+                objective: "Move all 104 cards to the eight Ace-to-King foundations.",
+                moves: &[
+                    "Move a top column or reserve card onto the next higher rank in any suit, or to a vacant column.",
+                    "Play only the top card of a reserve. No card may return to a reserve.",
+                    "Any Ace starts a home. Build up by rank without regard to suit. Foundation cards stay where they are.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundation building", "single cards"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: FOUR_SEASONS,
+        factory: four_seasons,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 128 }), ..DesktopProfile::DEFAULT },
+            name: "Four Seasons",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down around the centre and up from the initial rank at the corners.",
+                layout: "Five open piles form a cross. One card starts in its matching foundation and one is already in the waste.",
+                stock: "Draw one card at a time. The 45 stock cards get one pass.",
+                tip: "An empty centre or arm can park a difficult waste card.",
+                objective: "Move all 52 cards to the four suited foundations.",
+                moves: &[
+                    "Move a top card onto the next higher rank of any suit, wrapping between King and Ace.",
+                    "Any single playable card fills a vacancy. Only the top waste card can move.",
+                    "Build suited foundations up from the opening rank, wrapping from King to Ace. Foundation cards stay where they are.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundation building", "single cards"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: INDIAN,
+        factory: indian,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(10)), ..DesktopProfile::DEFAULT },
+            name: "Indian",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down across different suits and clear the hidden cards.",
+                layout: "Ten columns start with a hidden card under two open cards. One open card starts in the waste.",
+                stock: "Draw one card at a time. The 73 stock cards get one pass.",
+                tip: "A card of the same colour can fit, provided its suit is different.",
+                objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
+                moves: &[
+                    "Move one top card onto the next higher rank of a different suit or into a vacancy.",
+                    "Turn newly exposed cards up. Only the top waste card can move.",
+                    "Start each suited foundation with an Ace. A foundation top can return to a legal column or move to the other foundation of its suit if it fits.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundation building", "single cards"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -5719,6 +5793,9 @@ mod tests {
             free_fan(),
             simple_carlo(),
             board_patience(),
+            castle_of_indolence(),
+            four_seasons(),
+            indian(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

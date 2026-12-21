@@ -1811,3 +1811,54 @@ fn packed_stock_rows(id: &str, title: &str, height: u8, open: u8, cell: bool) ->
     spec.validate().expect("valid packed stock row game");
     game
 }
+
+pub const INDIAN: &str = "indian";
+
+pub fn indian() -> Arc<GameSpec> {
+    use ZoneRole::{Foundation, Tableau, Waste};
+    let layout = Link {
+        rank: RankStep::Descending,
+        colour: ColourRule::Any,
+        suit: SuitRule::Different,
+    };
+    let mut game = classic_stock_game(INDIAN, "Indian", (10, 3), layout, MaxRun::One, false);
+    let spec = Arc::make_mut(&mut game);
+    spec.flip_exposed = true;
+    spec.deal = vec![
+        DealStep::Heights {
+            role: Tableau,
+            heights: vec![3; 10],
+            face_up_tail: 2,
+        },
+        DealStep::OneEach {
+            role: Waste,
+            face_up: true,
+        },
+        DealStep::Rest {
+            role: ZoneRole::Stock,
+            face_up: false,
+        },
+    ];
+    for (i, home) in spec
+        .zones
+        .iter_mut()
+        .filter(|z| z.role == Foundation)
+        .enumerate()
+    {
+        home.fixed_suit = Some(Suit::ALL[i / 2]);
+    }
+    let takebacks = [Tableau, Foundation].map(|to| {
+        let template = spec
+            .rules
+            .iter()
+            .find(|r| r.from == Tableau && r.to == to)
+            .expect("stock family route");
+        MoveRule {
+            from: Foundation,
+            ..*template
+        }
+    });
+    spec.rules.extend(takebacks);
+    spec.validate().expect("valid Indian");
+    game
+}

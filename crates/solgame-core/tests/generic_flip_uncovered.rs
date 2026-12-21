@@ -8,10 +8,16 @@ use solgame_core::engine::{pyramid::pyramid, Action, Event, Game as _, RuleGame}
 fn removing_covering_cards_turns_up_the_card_beneath() {
     let mut spec = (*pyramid()).clone();
     spec.flip_exposed = true;
-    spec.deal[0] = solgame_core::engine::DealStep::OneEach {
-        role: solgame_core::engine::ZoneRole::Pyramid,
-        face_up: false,
-    };
+    // Only the uncovered bottom row may be removed at the start. The
+    // other rows remain face down until their covering cards leave.
+    let role = solgame_core::engine::ZoneRole::Pyramid;
+    let columns = spec
+        .zones
+        .iter()
+        .filter(|z| z.role == role)
+        .map(|z| (1, u8::from(z.blocked_by.is_empty())))
+        .collect();
+    spec.deal[0] = solgame_core::engine::DealStep::OpenTails { role, columns };
     let spec = Arc::new(spec);
     let mut flips = 0;
     for seed in 0..40 {

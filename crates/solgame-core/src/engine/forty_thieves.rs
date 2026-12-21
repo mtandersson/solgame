@@ -1867,7 +1867,7 @@ pub const EIGHT_TIMES_EIGHT: &str = "eight-times-eight";
 pub const SINGLE_RAIL: &str = "single-rail";
 
 pub fn eight_times_eight() -> Arc<GameSpec> {
-    exposed_waste_runs(
+    open_stock_runs(
         EIGHT_TIMES_EIGHT,
         "8 × 8",
         (8, 8),
@@ -1878,34 +1878,16 @@ pub fn eight_times_eight() -> Arc<GameSpec> {
 }
 
 pub fn single_rail() -> Arc<GameSpec> {
-    exposed_waste_runs(
+    let mut game = open_stock_runs(
         SINGLE_RAIL,
         "Single Rail",
         (4, 1),
         1,
         ColourRule::Any,
         Redeals::Limited(0),
-    )
-}
-
-fn exposed_waste_runs(
-    id: &str,
-    title: &str,
-    opening: (u8, u8),
-    decks: u8,
-    colour: ColourRule,
-    redeals: Redeals,
-) -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau, Waste};
-    let descending = Link {
-        rank: RankStep::Descending,
-        colour,
-        suit: SuitRule::Any,
-    };
-    let mut game = classic_stock_game(id, title, opening, descending, MaxRun::Unlimited, false);
+    );
     let spec = Arc::make_mut(&mut game);
-    spec.decks = decks;
-    spec.stock = Some(StockPolicy { draw: 1, redeals });
+    use ZoneRole::{Foundation, Tableau, Waste};
     spec.deal.insert(
         1,
         DealStep::OneEach {
@@ -1913,16 +1895,6 @@ fn exposed_waste_runs(
             face_up: true,
         },
     );
-    spec.zones
-        .retain(|z| z.role != Foundation || z.grid.0 < 2 + 4 * decks);
-    for (i, home) in spec
-        .zones
-        .iter_mut()
-        .filter(|z| z.role == Foundation)
-        .enumerate()
-    {
-        home.fixed_suit = Some(Suit::ALL[i / usize::from(decks)]);
-    }
     let takeback = spec
         .rules
         .iter()
@@ -1933,6 +1905,38 @@ fn exposed_waste_runs(
         max_run: MaxRun::One,
         ..*takeback
     });
-    spec.validate().expect("valid exposed-waste run game");
+    spec.validate().expect("valid Single Rail");
+    game
+}
+
+fn open_stock_runs(
+    id: &str,
+    title: &str,
+    opening: (u8, u8),
+    decks: u8,
+    colour: ColourRule,
+    redeals: Redeals,
+) -> Arc<GameSpec> {
+    use ZoneRole::Foundation;
+    let descending = Link {
+        rank: RankStep::Descending,
+        colour,
+        suit: SuitRule::Any,
+    };
+    let mut game = classic_stock_game(id, title, opening, descending, MaxRun::Unlimited, false);
+    let spec = Arc::make_mut(&mut game);
+    spec.decks = decks;
+    spec.stock = Some(StockPolicy { draw: 1, redeals });
+    spec.zones
+        .retain(|z| z.role != Foundation || z.grid.0 < 2 + 4 * decks);
+    for (i, home) in spec
+        .zones
+        .iter_mut()
+        .filter(|z| z.role == Foundation)
+        .enumerate()
+    {
+        home.fixed_suit = Some(Suit::ALL[i / usize::from(decks)]);
+    }
+    spec.validate().expect("valid open stock run game");
     game
 }

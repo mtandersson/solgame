@@ -308,10 +308,10 @@ fn full_open_stock_run_games_have_distinct_openings_and_redeals() -> std::io::Re
             "eight-times-eight",
             8,
             8,
-            39,
+            40,
             &[33, 23, 50, 52, 64, 2, 44, 53][..],
+            None,
             14,
-            18,
             8,
         ),
         ("single-rail", 4, 1, 47, &[35, 12, 29, 18][..], 43, 32, 4),
@@ -340,8 +340,10 @@ fn full_open_stock_run_games_have_distinct_openings_and_redeals() -> std::io::Re
             .iter()
             .all(|&h| initial.zone(h).is_empty()
                 && initial.spec().zones[h.index()].fixed_suit.is_some()));
-        assert_eq!(initial.zone(waste).len(), 1);
-        assert_eq!(initial.zone(waste)[0].instance.0, waste_id);
+        assert_eq!(
+            initial.zone(waste).last().map(|card| card.instance.0),
+            waste_id
+        );
         for size in [vec2(640., 360.), vec2(1280., 720.)] {
             for z in &initial.view().zones {
                 spot(&table, z.id, size);
@@ -352,6 +354,15 @@ fn full_open_stock_run_games_have_distinct_openings_and_redeals() -> std::io::Re
         }
         draw(&mut table, stock);
         assert_eq!(table.game.zone(waste).last().unwrap().instance.0, draw_id);
+        if id == "eight-times-eight" {
+            draw(&mut table, stock);
+            assert_eq!(table.game.zone(waste).last().unwrap().instance.0, 18);
+            assert!(!initial
+                .spec()
+                .rules
+                .iter()
+                .any(|rule| rule.from == ZoneRole::Foundation));
+        }
         while !table.game.zone(stock).is_empty() {
             draw(&mut table, stock);
         }
@@ -436,7 +447,7 @@ fn kingcell_uses_rank_only_packed_runs_limited_by_cells() -> std::io::Result<()>
 #[test]
 fn final_batch_foundation_takebacks_use_declared_shared_routes() -> std::io::Result<()> {
     use solgame_core::Rank;
-    for id in ["eight-times-eight", "single-rail", "king-cell"] {
+    for id in ["single-rail", "king-cell"] {
         let mut witnessed = false;
         for seed in 0..128 {
             let mut table = GenericTable::new(id, seed)?;

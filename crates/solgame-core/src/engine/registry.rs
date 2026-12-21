@@ -5374,14 +5374,14 @@ static DEFINITIONS: &[Definition] = &[
             family: Family::FreeCell,
             rules: RuleText {
                 summary: "Build down with alternating colours across eight columns.",
-                layout: "Eight open columns of eight cards with one open waste card.",
-                stock: "Draw one at a time from the 39 stock cards. The waste may be recycled without limit.",
+                layout: "Eight open columns of eight cards. The waste starts empty.",
+                stock: "Draw one at a time from the 40 stock cards. The waste may be recycled without limit.",
                 tip: "Use a vacant column to move a long run out of the way.",
                 objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
                 moves: &[
                     "Move a top card or a descending alternating-colour sequence onto the next higher rank of the opposite colour.",
                     "Any single playable card or valid run can fill a vacancy. Only the top waste card can move.",
-                    "Build each home in suit from Ace. A foundation top can return to a legal column.",
+                    "Build each home in suit from Ace. Foundation cards stay where they are.",
                 ],
             },
             difficulty: Difficulty::Moderate,

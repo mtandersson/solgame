@@ -38,20 +38,23 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
     let spec = game.spec();
     // Alternating or non-Ace wrapping targets and mixed-suit ascending foundations
     // do not satisfy the ordinary Ace-first safety bound.
-    if spec.zones.iter().any(|zone| {
-        zone.role == ZoneRole::Foundation
-            && (zone.onto_override.is_some() || zone.foundation_indicator.is_some())
-    }) || spec.rules.iter().any(|rule| {
-        rule.to == ZoneRole::Foundation
-            && (rule.onto.rank == RankStep::AdjacentWrap
-                || (rule.onto.rank == RankStep::AscendingWrap
-                    && (rule.onto.colour == ColourRule::Alternating
-                        || matches!(
-                            rule.empty,
-                            EmptyAccepts::Rank(Rank::Two) | EmptyAccepts::SharedFoundationBase
-                        )))
-                || (rule.onto.rank == RankStep::Ascending && rule.onto.suit == SuitRule::Any))
-    }) {
+    if spec.uses_initial_foundation_base()
+        || spec.zones.iter().any(|zone| {
+            zone.role == ZoneRole::Foundation
+                && (zone.onto_override.is_some() || zone.foundation_indicator.is_some())
+        })
+        || spec.rules.iter().any(|rule| {
+            rule.to == ZoneRole::Foundation
+                && (rule.onto.rank == RankStep::AdjacentWrap
+                    || (rule.onto.rank == RankStep::AscendingWrap
+                        && (rule.onto.colour == ColourRule::Alternating
+                            || matches!(
+                                rule.empty,
+                                EmptyAccepts::Rank(Rank::Two) | EmptyAccepts::SharedFoundationBase
+                            )))
+                    || (rule.onto.rank == RankStep::Ascending && rule.onto.suit == SuitRule::Any))
+        })
+    {
         return None;
     }
     [ZoneRole::Waste, ZoneRole::Cell, ZoneRole::Tableau]

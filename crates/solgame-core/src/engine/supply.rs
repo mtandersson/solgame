@@ -361,3 +361,39 @@ const fn stock_rest() -> DealStep {
         face_up: false,
     }
 }
+
+pub const BOARD_PATIENCE: &str = "board-patience";
+
+pub fn board_patience() -> Arc<GameSpec> {
+    use ZoneRole::{Foundation, Tableau};
+    let mut spec = game(BOARD_PATIENCE, "Board Patience", 1);
+    spec.stock = None;
+    spec.zones.extend(homes((3..7).map(|x| (x, 0)), true));
+    spec.zones
+        .extend(piles(Tableau, "tableau", (0..10).map(|x| (x, 1)), None));
+    spec.deal = vec![
+        DealStep::FirstCardToSuitPile { role: Foundation },
+        DealStep::Heights {
+            role: Tableau,
+            heights: [vec![6], vec![5; 9]].concat(),
+            face_up_tail: 6,
+        },
+    ];
+    spec.rules = builds(
+        [Tableau, Foundation],
+        Tableau,
+        Link {
+            rank: RankStep::AdjacentWrap,
+            colour: ColourRule::Alternating,
+            ..ANY
+        },
+        EmptyAccepts::Any,
+    );
+    spec.rules.extend(builds(
+        [Tableau],
+        Foundation,
+        suited(RankStep::AscendingWrap),
+        EmptyAccepts::InitialFoundationBase,
+    ));
+    checked(spec)
+}

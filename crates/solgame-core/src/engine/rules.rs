@@ -29,6 +29,7 @@ struct Snapshot {
 pub struct RuleGame {
     spec: Arc<GameSpec>,
     seed: u64,
+    initial_foundation_base: Option<Rank>,
     state: Snapshot,
     /// Full snapshots make undo atomic, including flips and recycling.
     history: crate::History<Snapshot>,
@@ -57,12 +58,35 @@ impl RuleGame {
                 }
             }
         }
+        let initial_foundation_base = if spec.uses_initial_foundation_base() {
+            let cards: Vec<_> = spec
+                .zones_of(ZoneRole::Foundation)
+                .into_iter()
+                .flat_map(|home| zones[home.index()].iter())
+                .collect();
+            let [card] = cards.as_slice() else {
+                return Err(SpecError(format!(
+                    "{}: initial foundation base needs exactly one opening card",
+                    spec.id
+                )));
+            };
+            if !card.face_up {
+                return Err(SpecError(format!(
+                    "{}: initial foundation base needs a visible opening card",
+                    spec.id
+                )));
+            }
+            Some(card.card.rank)
+        } else {
+            None
+        };
         let active = spec
             .clock
             .and_then(|clock| spec.zones_of(clock.role).last().copied());
         Ok(Self {
             spec,
             seed,
+            initial_foundation_base,
             state: Snapshot {
                 zones,
                 redeals_used: 0,
@@ -514,6 +538,7 @@ impl RuleGame {
         Self {
             spec: Arc::clone(&self.spec),
             seed: self.seed,
+            initial_foundation_base: self.initial_foundation_base,
             state: self.state.clone(),
             history: crate::History::new(),
         }
@@ -937,6 +962,11 @@ impl RuleGame {
         self.check_landing(from, base, count, to, rule)
     }
 
+    /// The immutable rank selected by the opening deal, when this rule is used.
+    pub fn initial_foundation_base(&self) -> Option<Rank> {
+        self.initial_foundation_base
+    }
+
     /// The rank immediately after a visible indicator for an empty paired home.
     pub fn indicator_start_rank(&self, home: ZoneId) -> Option<Rank> {
         let marker = self
@@ -1003,6 +1033,9 @@ impl RuleGame {
                     .iter()
                     .find_map(|&home| self.zone(home).first())
                     .is_none_or(|first| first.card.rank == base.rank),
+                EmptyAccepts::InitialFoundationBase => {
+                    self.initial_foundation_base() == Some(base.rank)
+                }
                 EmptyAccepts::Any => true,
                 EmptyAccepts::None => false,
             },
@@ -1162,6 +1195,7 @@ impl RuleGame {
         let mut probe = Self {
             spec: self.spec.clone(),
             seed: self.seed,
+            initial_foundation_base: self.initial_foundation_base,
             state: self.state.clone(),
             history: crate::History::new(),
         };

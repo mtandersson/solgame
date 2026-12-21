@@ -71,3 +71,19 @@ pub fn monte_carlo() -> Arc<GameSpec> {
         .expect("built-in Monte Carlo rules are valid");
     Arc::new(spec)
 }
+
+pub const SIMPLE_CARLO: &str = "simple-carlo";
+
+pub fn simple_carlo() -> Arc<GameSpec> {
+    let mut game = monte_carlo();
+    let spec = Arc::make_mut(&mut game);
+    spec.id = GameId::new(SIMPLE_CARLO);
+    spec.title = "Simple Carlo".into();
+    spec.pair.as_mut().expect("Monte Carlo pairs").reach = PairReach::Any;
+    spec.compaction
+        .as_mut()
+        .expect("Monte Carlo compacts")
+        .trigger = CompactionTrigger::AfterRemoval;
+    spec.validate().expect("valid Simple Carlo");
+    game
+}

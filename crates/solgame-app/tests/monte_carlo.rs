@@ -262,3 +262,94 @@ fn monte_carlo_seed_0_wins_using_stockless_compaction() -> std::io::Result<()> {
     assert_eq!(table.game.zone(discard).len(), 52);
     Ok(())
 }
+
+#[test]
+fn simple_carlo_removes_non_neighbors_and_compacts_automatically_through_end() -> std::io::Result<()>
+{
+    let mut table = GenericTable::new("simple-carlo", 0)?;
+    let initial = table.game.clone();
+    let cells = initial.spec().zones_of(ZoneRole::Tableau);
+    let stock = initial.spec().first_of(ZoneRole::Stock).unwrap();
+    let discard = initial.spec().first_of(ZoneRole::Discard).unwrap();
+    assert_eq!(cells.len(), 25);
+    assert_eq!(initial.zone(stock).len(), 27);
+    assert!(initial.spec().first_of(ZoneRole::Waste).is_none());
+    assert_eq!(initial.zone(cells[0])[0].instance.0, 35);
+    assert_eq!(initial.zone(cells[22])[0].instance.0, 48);
+    assert!(!initial.can_apply(Action::Fill));
+    for size in [vec2(640., 360.), vec2(1280., 720.)] {
+        let projection =
+            solgame_app::host::Projection::fit(size, vec2(1000., 685.), 0., 1., vec2(0., 0.));
+        let bounds = projection.bounds();
+        board::set_visible_span(bounds.x, bounds.w);
+        let b = GenericBoard::for_game(&table.game);
+        for zone in &initial.view().zones {
+            let at = projection.device(b.slot(zone.id).unwrap().center());
+            assert!(at.x >= 0. && at.x < size.x && at.y >= 0. && at.y < size.y);
+            assert_eq!(
+                b.hit(&initial, projection.logical(at)).map(|hit| hit.zone),
+                (![stock, discard].contains(&zone.id)).then_some(zone.id)
+            );
+        }
+    }
+    board::set_visible_span(0., 1000.);
+    let b = GenericBoard::for_game(&table.game);
+    let picked = top(&table, &b, cells[0]);
+    let target = top(&table, &b, cells[22]);
+    table.transfer(picked, target);
+    let expected = cells
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| ![0, 22].contains(i))
+        .map(|(_, &zone)| initial.zone(zone)[0].instance.0)
+        .chain([20, 33])
+        .collect::<Vec<_>>();
+    assert_eq!(
+        cells
+            .iter()
+            .map(|&zone| table.game.zone(zone)[0].instance.0)
+            .collect::<Vec<_>>(),
+        expected
+    );
+    assert_eq!(table.game.zone(stock).len(), 25);
+    assert_eq!(table.game.zone(discard).len(), 2);
+    table.undo();
+    assert_eq!(table.game, initial);
+    table.redo();
+    while !table.game.is_won() {
+        let action = table
+            .game
+            .legal_actions()
+            .into_iter()
+            .find(|action| matches!(action, Action::Pair(..)))
+            .expect("a pair remains");
+        let Action::Pair(a, b) = action else {
+            unreachable!()
+        };
+        let b_layout = GenericBoard::for_game(&table.game);
+        let previous_count = table.game.move_count();
+        table.transfer(top(&table, &b_layout, a), top(&table, &b_layout, b));
+        assert_eq!(table.game.move_count(), previous_count + 1);
+        assert!(!table.game.can_apply(Action::Fill));
+        let packed = cells
+            .iter()
+            .filter(|&&zone| !table.game.zone(zone).is_empty())
+            .count();
+        assert!(cells[..packed]
+            .iter()
+            .all(|&zone| !table.game.zone(zone).is_empty()));
+    }
+    assert_eq!(table.game.move_count(), 26);
+    assert_eq!(table.game.zone(discard).len(), 52);
+    table.undo();
+    assert_eq!(table.game.move_count(), 25);
+    let history = History::new(std::env::temp_dir().join("solgame-simple-carlo-checkpoint"));
+    let save = SaveGame::decode(&table.save()?.encode().unwrap()).unwrap();
+    let mut resumed = GenericTable::from_save(save, &history)?;
+    assert_eq!(resumed.game, table.game);
+    for _ in 0..25 {
+        resumed.undo();
+    }
+    assert_eq!(resumed.game, initial);
+    Ok(())
+}

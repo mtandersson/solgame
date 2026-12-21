@@ -251,6 +251,8 @@ pub enum EmptyAccepts {
     FoundationBase,
     /// Choose any opening rank when all homes are empty, then share it across their suits.
     SharedFoundationBase,
+    /// Keep the rank seeded into a home at the start, even if every home is later empty.
+    InitialFoundationBase,
     Any,
     None,
 }
@@ -732,9 +734,45 @@ impl GameSpec {
             .map(|index| ZoneId(index as u16))
     }
 
+    pub(crate) fn uses_initial_foundation_base(&self) -> bool {
+        self.rules
+            .iter()
+            .any(|rule| rule.empty == EmptyAccepts::InitialFoundationBase)
+            || self
+                .zones
+                .iter()
+                .any(|zone| zone.empty_override == Some(EmptyAccepts::InitialFoundationBase))
+    }
+
     /// Structural checks; run once when a spec is built or loaded.
     pub fn validate(&self) -> Result<(), SpecError> {
         let err = |m: &str| Err(SpecError(format!("{}: {m}", self.id)));
+        if self.uses_initial_foundation_base()
+            && (self.rules.iter().any(|rule| {
+                rule.empty == EmptyAccepts::InitialFoundationBase && rule.to != ZoneRole::Foundation
+            }) || self.zones.iter().any(|zone| {
+                zone.empty_override == Some(EmptyAccepts::InitialFoundationBase)
+                    && zone.role != ZoneRole::Foundation
+            }) || self
+                .deal
+                .iter()
+                .filter(|step| {
+                    matches!(
+                        step,
+                        DealStep::FirstCardToSuitPile {
+                            role: ZoneRole::Foundation
+                        } | DealStep::LastCardToSuitPile {
+                            role: ZoneRole::Foundation
+                        }
+                    )
+                })
+                .count()
+                != 1)
+        {
+            return err(
+                "an initial foundation base needs one suited opening card and foundation targets",
+            );
+        }
         if self.decks == 0 {
             return err("needs at least one deck");
         }

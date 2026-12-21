@@ -25,10 +25,16 @@ macro_rules! deck {
 
 fn deck(theme: FaceTheme) -> Option<Deck> {
     Some(match theme {
-        FaceTheme::Illustrated => deck!(
-            "illustrated-spades-hearts.png",
-            "illustrated-diamonds-clubs.png"
-        ),
+        FaceTheme::Illustrated => Deck {
+            // The accessibility/alternate-board path reuses the same encoded pages as the GPU pilot.
+            pages: card_table_assets::illustrated_faces()
+                .small
+                .pngs
+                .try_into()
+                .expect("two illustrated pages"),
+            area: Rect::new(2., 2., 120., 167.),
+            filter: FilterMode::Linear,
+        },
         FaceTheme::Woodcut => deck!("woodcut-spades-hearts.png", "woodcut-diamonds-clubs.png"),
         FaceTheme::Ornamental => deck!(
             "ornamental-spades-hearts.png",

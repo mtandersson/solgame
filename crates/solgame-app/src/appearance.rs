@@ -119,6 +119,7 @@ impl Appearance {
                         result.face = theme;
                     }
                 }
+                "back=crown" => result.back = BackTheme::Crown,
                 "back=lattice" => result.back = BackTheme::Lattice,
                 "back=beacon" => result.back = BackTheme::Beacon,
                 "back=blue-diagonal" => result.back = BackTheme::BlueDiagonal,
@@ -161,6 +162,7 @@ impl Appearance {
         let face = self.face.key();
         let back = match self.back {
             BackTheme::Lattice => "lattice",
+            BackTheme::Crown => "crown",
             BackTheme::Beacon => "beacon",
             BackTheme::BlueDiagonal => "blue-diagonal",
             BackTheme::RedDiagonal => "red-diagonal",
@@ -359,6 +361,11 @@ mod tests {
             ..Appearance::default()
         };
         assert_eq!(Appearance::parse(&all.encode()), all);
+        let crown = Appearance {
+            back: BackTheme::Crown,
+            ..all
+        };
+        assert_eq!(Appearance::parse(&crown.encode()), crown);
         for face in FaceTheme::ALL {
             let themed = Appearance { face, ..all };
             assert_eq!(Appearance::parse(&themed.encode()), themed);

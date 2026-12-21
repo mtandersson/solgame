@@ -242,6 +242,7 @@ fn paint(look: Appearance, focus: usize, mouse: Vec2) {
     let faces = look.face.label();
     let backs = match look.back {
         BackTheme::Lattice => "Lattice",
+        BackTheme::Crown => "Palace crown",
         BackTheme::Beacon => "Beacon",
         BackTheme::BlueDiagonal => "Blue diagonal",
         BackTheme::RedDiagonal => "Red diagonal",

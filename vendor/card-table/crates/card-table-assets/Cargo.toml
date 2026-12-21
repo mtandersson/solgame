@@ -1,0 +1,25 @@
+[package]
+name = "card-table-assets"
+version = "0.1.0"
+edition = "2021"
+license = "MIT AND CC0-1.0 AND Unlicense"
+description = "Independently selectable, offline PNG card fronts and backs"
+readme = "README.md"
+
+[dependencies]
+card-table = { path = "../..", version = "0.1.0" }
+
+[features]
+default = []
+classic-faces = []
+illustrated-faces = []
+neutral-back = []
+crown-back = []
+palace-deck = ["classic-faces", "crown-back"]
+
+[dev-dependencies]
+card-table-macroquad = {path="../card-table-macroquad", version="0.1.0"}
+macroquad = {version="0.4.16",default-features=false}
+[[example]]
+name="standard"
+required-features=["classic-faces","neutral-back"]

@@ -2,7 +2,11 @@ use card_table_macroquad::{CardRenderer, CardSide, CardSprite, Rect, StandardFac
 use macroquad::prelude::{clear_background, get_time, next_frame, screen_dpi_scale, DARKGREEN};
 #[macroquad::main("Card table: classic pack")]
 async fn main() {
-    let renderer = CardRenderer::standard().expect("embedded card atlas");
+    let renderer = CardRenderer::with_art(
+        card_table_assets::classic_faces(),
+        card_table_assets::neutral_back(),
+    )
+    .expect("embedded card atlas");
     let seven = StandardFace::new(Suit::Hearts, 7).expect("standard rank");
     let start = get_time();
     loop {

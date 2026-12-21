@@ -244,6 +244,7 @@ pub enum BackTheme {
     RedDiagonal,
     GreenDots,
     VioletPlaid,
+    Crown,
 }
 impl BackTheme {
     pub fn next(self) -> Self {
@@ -253,7 +254,8 @@ impl BackTheme {
             Self::BlueDiagonal => Self::RedDiagonal,
             Self::RedDiagonal => Self::GreenDots,
             Self::GreenDots => Self::VioletPlaid,
-            Self::VioletPlaid => Self::Lattice,
+            Self::VioletPlaid => Self::Crown,
+            Self::Crown => Self::Lattice,
         }
     }
 }
@@ -292,7 +294,7 @@ pub fn card_back_themed(r: Rect, theme: BackTheme) {
         return;
     }
     let (field, thread) = match theme {
-        BackTheme::Lattice => (0x184b45, 0x99ccac),
+        BackTheme::Lattice | BackTheme::Crown => (0x184b45, 0x99ccac),
         BackTheme::Beacon => (0x1c3455, 0xe7b57d),
         BackTheme::BlueDiagonal => (0x1f3f8f, 0x2b55b5),
         BackTheme::RedDiagonal => (0x9b1c22, 0xb8323a),
@@ -368,7 +370,7 @@ pub fn card_back_themed(r: Rect, theme: BackTheme) {
                 y += step;
             }
         }
-        BackTheme::Lattice => {
+        BackTheme::Lattice | BackTheme::Crown => {
             for j in 0..5 {
                 for i in 0..3 {
                     let x = px(0.22 + 0.28 * i as f32);
@@ -856,7 +858,7 @@ mod tests {
         for _ in FaceTheme::ALL {
             face = face.next();
         }
-        for _ in 0..6 {
+        for _ in 0..7 {
             back = back.next();
         }
         assert_eq!(face, FaceTheme::Classic);

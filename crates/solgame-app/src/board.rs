@@ -328,6 +328,18 @@ impl BoardLayout {
         }
     }
 
+    /// Fit a wide pairing tableau without overlapping adjacent columns.
+    pub const fn pairing_columns(columns: u8, refill: bool) -> Self {
+        Self {
+            top_zones: if refill {
+                &[Zone::Stock, Zone::Discard]
+            } else {
+                &[Zone::Discard]
+            },
+            ..Self::wide_stock(columns)
+        }
+    }
+
     /// Nine tableau columns and a separately centred row of ten top slots.
     pub const DOUBLE_KLONDIKE: Self = Self {
         card_width: 100.,

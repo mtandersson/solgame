@@ -177,6 +177,67 @@ pub fn hawaiian() -> Arc<GameSpec> {
     checked(spec)
 }
 
+pub const LEXINGTON_HARP: &str = "lexington-harp";
+pub const BRUNSWICK: &str = "brunswick";
+pub const MISSISSIPPI: &str = "mississippi";
+pub const GRIFFON: &str = "griffon";
+
+pub fn lexington_harp() -> Arc<GameSpec> {
+    row_stock_yukon(LEXINGTON_HARP, "Lexington Harp", 8, false)
+}
+
+pub fn brunswick() -> Arc<GameSpec> {
+    row_stock_yukon(BRUNSWICK, "Brunswick", 8, true)
+}
+
+pub fn mississippi() -> Arc<GameSpec> {
+    row_stock_yukon(MISSISSIPPI, "Mississippi", 7, false)
+}
+
+pub fn griffon() -> Arc<GameSpec> {
+    row_stock_yukon(GRIFFON, "Griffon", 7, true)
+}
+
+fn row_stock_yukon(id: &str, title: &str, columns: u8, open: bool) -> Arc<GameSpec> {
+    use ZoneRole::{Stock, Tableau};
+    let mut spec = wide_yukon(id, title);
+    spec.zones
+        .retain(|zone| zone.role != Tableau || zone.grid.0 < columns);
+    for zone in &mut spec.zones {
+        if zone.role == ZoneRole::Foundation {
+            zone.grid.0 += 1;
+        }
+    }
+    spec.zones
+        .push(ZoneSpec::new("stock", Stock, Layout::Pile, (0, 0)));
+    spec.deal = vec![
+        // Lay the triangular undercards first, then expose one full finishing row.
+        DealStep::Heights {
+            role: Tableau,
+            heights: (0..columns).collect(),
+            face_up_tail: if open { columns } else { 0 },
+        },
+        DealStep::OneEach {
+            role: Tableau,
+            face_up: true,
+        },
+        DealStep::Rest {
+            role: Stock,
+            face_up: false,
+        },
+    ];
+    spec.deal_row = Some(DealRowRule {
+        to: Tableau,
+        require_no_empty: false,
+        width: DealRowWidth::AllowFinalPartial,
+    });
+    spec.flip_exposed = true;
+    for rule in spec.rules.iter_mut().filter(|rule| rule.to == Tableau) {
+        rule.empty = EmptyAccepts::Any;
+    }
+    checked(spec)
+}
+
 fn opening<const N: usize>(columns: [(u8, u8); N]) -> DealStep {
     DealStep::OpenTails {
         role: ZoneRole::Tableau,

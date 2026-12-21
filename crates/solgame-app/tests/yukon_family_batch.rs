@@ -338,3 +338,188 @@ fn queenie_deals_three_full_rows_and_one_partial_row() -> std::io::Result<()> {
     assert_eq!(table.game.view(), opening.view());
     Ok(())
 }
+
+#[test]
+fn stepped_stock_yukon_siblings_keep_dealt_ids_and_differ_only_in_visibility() -> std::io::Result<()>
+{
+    use solgame_app::host::Projection;
+    for (closed_id, open_id, width, stock_count, full, last) in [
+        ("lexington-harp", "brunswick", 8, 68, 8, 4),
+        ("mississippi", "griffon", 7, 76, 10, 6),
+    ] {
+        let closed = GenericTable::new(closed_id, 0)?;
+        let open = GenericTable::new(open_id, 0)?;
+        let cols = closed.game.spec().zones_of(ZoneRole::Tableau);
+        let homes = closed.game.spec().zones_of(ZoneRole::Foundation);
+        let stock = closed.game.spec().first_of(ZoneRole::Stock).unwrap();
+        assert_eq!(cols.len(), width);
+        assert_eq!(homes.len(), 8);
+        assert!(homes.iter().all(|&home| closed.game.zone(home).is_empty()));
+        for suit in solgame_core::Suit::ALL {
+            assert_eq!(
+                homes
+                    .iter()
+                    .filter(|zone| closed.game.spec().zones[zone.index()].fixed_suit == Some(suit))
+                    .count(),
+                2
+            );
+        }
+        assert!(closed.game.spec().first_of(ZoneRole::Waste).is_none());
+        assert_eq!(closed.game.zone(stock), open.game.zone(stock));
+        assert_eq!(closed.game.zone(stock).len(), stock_count);
+        for (i, &col) in cols.iter().enumerate() {
+            let (concealed, visible) = (closed.game.zone(col), open.game.zone(col));
+            assert_eq!(concealed.len(), i + 1);
+            assert!(concealed[i].face_up && concealed[..i].iter().all(|state| !state.face_up));
+            assert!(visible.iter().all(|state| state.face_up));
+            assert!(concealed
+                .iter()
+                .zip(visible)
+                .all(|(a, b)| a.instance == b.instance));
+        }
+        for id in [closed_id, open_id] {
+            for screen in [vec2(640., 360.), vec2(1280., 720.)] {
+                let mut table = GenericTable::new(id, 0)?;
+                let initial = table.game.clone();
+                let projection = Projection::fit(screen, vec2(1000., 685.), 0., 1., vec2(0., 0.));
+                let bounds = projection.bounds();
+                board::set_visible_span(bounds.x, bounds.w);
+                // Prove initial move availability does not block the stock action.
+                assert!(table
+                    .game
+                    .legal_actions()
+                    .iter()
+                    .any(|a| matches!(a, Action::Move { .. })));
+                for row in 0..=full {
+                    let geometry = GenericBoard::for_game(&table.game);
+                    let layout = geometry.slot(stock).unwrap();
+                    let device = projection.device(layout.center());
+                    assert!(
+                        device.x >= 0.
+                            && device.x < screen.x
+                            && device.y >= 0.
+                            && device.y < screen.y
+                    );
+                    let target = geometry
+                        .hit(&table.game, projection.logical(device))
+                        .unwrap();
+                    assert_eq!(target.zone, stock);
+                    let n = if row < full { width } else { last };
+                    let dealt: Vec<_> = table
+                        .game
+                        .zone(stock)
+                        .iter()
+                        .rev()
+                        .take(n)
+                        .map(|card| card.instance)
+                        .collect();
+                    table.activate(Spot {
+                        zone: stock,
+                        index: target.index,
+                    });
+                    assert_eq!(table.game.move_count(), row + 1);
+                    for (i, &col) in cols.iter().enumerate() {
+                        assert_eq!(table.game.zone(col).len(), i + 1 + row + usize::from(i < n));
+                        if let Some(instance) = dealt.get(i) {
+                            let card = table.game.zone(col).last().unwrap();
+                            assert!(card.face_up);
+                            assert_eq!(&card.instance, instance);
+                        }
+                    }
+                }
+                assert!(table.game.zone(stock).is_empty());
+                assert!(!table.game.can_apply(Action::DealRow));
+                let geometry = GenericBoard::for_game(&table.game);
+                for zone in &table.game.view().zones {
+                    let index = zone.cards.len().saturating_sub(1);
+                    hit(&table, zone.id, index);
+                    let point = geometry
+                        .card_rects(&table.game, zone.id)
+                        .last()
+                        .copied()
+                        .unwrap_or_else(|| geometry.slot(zone.id).unwrap())
+                        .center();
+                    let device = projection.device(point);
+                    assert!(
+                        device.x >= 0.
+                            && device.x < screen.x
+                            && device.y >= 0.
+                            && device.y < screen.y,
+                        "{id} {:?} {device:?}",
+                        zone.id
+                    );
+                }
+                checkpoint(&table)?;
+                for _ in 0..=full {
+                    table.undo();
+                }
+                assert_eq!(table.game.view(), initial.view());
+            }
+        }
+    }
+    board::set_visible_span(0., 1000.);
+    Ok(())
+}
+
+#[test]
+fn stepped_stock_yukon_moves_unordered_tails_and_deals_across_vacancies() -> std::io::Result<()> {
+    for id in ["lexington-harp", "mississippi"] {
+        let mut saw_flip = false;
+        let mut saw_vacant_deal = false;
+        for seed in 0..128 {
+            let mut table = GenericTable::new(id, seed)?;
+            if !saw_vacant_deal {
+                let cols = table.game.spec().zones_of(ZoneRole::Tableau);
+                let first = cols[0];
+                if let Some(Action::Move { from, to, count: 1 }) = table.game.legal_actions().into_iter().find(|action| {
+                    matches!(action, Action::Move { from, count: 1, .. } if *from == first)
+                }) {
+                    transfer(&mut table, from, 1, to);
+                    assert!(table.game.zone(first).is_empty());
+                    assert!(table.game.can_apply(Action::DealRow));
+                    table.game.apply(Action::DealRow).unwrap();
+                    assert_eq!(table.game.zone(first).len(), 1);
+                    saw_vacant_deal = true;
+                }
+            }
+            if !saw_flip {
+                let mut table = GenericTable::new(id, seed)?;
+                // First row creates two-card face-up tails over hidden cards.
+                let stock = table.game.spec().first_of(ZoneRole::Stock).unwrap();
+                let stock_hit = hit(&table, stock, table.game.zone(stock).len() - 1);
+                table.activate(stock_hit);
+                for a in table.game.legal_actions() {
+                    let Action::Move { from, to, count: 2 } = a else {
+                        continue;
+                    };
+                    if table.game.spec().zones[to.index()].role != ZoneRole::Tableau {
+                        continue;
+                    }
+                    let source = table.game.zone(from);
+                    if source.len() <= 2 || source[source.len() - 3].face_up {
+                        continue;
+                    }
+                    let tail = &source[source.len() - 2..];
+                    if tail[0].card.rank.value() == tail[1].card.rank.value() + 1
+                        && tail[0].card.suit.is_red() != tail[1].card.suit.is_red()
+                    {
+                        continue;
+                    }
+                    let before = table.game.clone();
+                    transfer(&mut table, from, 2, to);
+                    assert!(table.game.zone(from).last().unwrap().face_up);
+                    checkpoint(&table)?;
+                    table.undo();
+                    assert_eq!(table.game.view(), before.view());
+                    saw_flip = true;
+                    break;
+                }
+            }
+            if saw_flip && saw_vacant_deal {
+                break;
+            }
+        }
+        assert!(saw_flip && saw_vacant_deal, "{id}");
+    }
+    Ok(())
+}

@@ -9,7 +9,7 @@ use crate::desktop;
 use macroquad::prelude::{Rect, Vec2};
 use solgame_core::engine::{
     registry::{BoardProfile, DesktopProfile, Grid, Strip},
-    RuleGame, ZoneId, ZoneRole,
+    EmptyAccepts, Layout, RuleGame, ZoneId, ZoneRole,
 };
 
 /// What a point on the table is over: a zone and the card index within it.
@@ -348,6 +348,12 @@ impl GenericBoard {
                     BoardProfile::Grid(Grid::StockLattice { .. })
                 ))
             || (spec.role == ZoneRole::Discard && game.spec().group_rule().is_some())
+            || (spec.role == ZoneRole::Tableau
+                && spec.layout == Layout::Pile
+                && game.spec().rules.iter().any(|rule| {
+                    rule.to == ZoneRole::Tableau
+                        && spec.empty_override.unwrap_or(rule.empty) != EmptyAccepts::None
+                }))
             || spec.layout == solgame_core::engine::Layout::FanDown
             || game
                 .spec()

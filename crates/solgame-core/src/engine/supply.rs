@@ -397,3 +397,91 @@ pub fn board_patience() -> Arc<GameSpec> {
     ));
     checked(spec)
 }
+
+pub const CASTLE_OF_INDOLENCE: &str = "castle-of-indolence";
+
+pub fn castle_of_indolence() -> Arc<GameSpec> {
+    use ZoneRole::{Foundation, Reserve, Tableau};
+    let mut spec = game(CASTLE_OF_INDOLENCE, "Castle of Indolence", 2);
+    spec.stock = None;
+    spec.zones.extend(homes((0..8).map(|x| (x, 0)), false));
+    spec.zones
+        .extend(piles(Reserve, "reserve", (0..4).map(|x| (x, 1)), None));
+    spec.zones
+        .extend(piles(Tableau, "tableau", (0..8).map(|x| (x, 2)), None));
+    spec.deal = vec![
+        DealStep::Heights {
+            role: Reserve,
+            heights: vec![13; 4],
+            face_up_tail: 13,
+        },
+        DealStep::Heights {
+            role: Tableau,
+            heights: vec![7, 7, 7, 7, 6, 6, 6, 6],
+            face_up_tail: 7,
+        },
+    ];
+    spec.rules = builds(
+        [Tableau, Reserve],
+        Tableau,
+        Link {
+            rank: RankStep::Descending,
+            ..ANY
+        },
+        EmptyAccepts::Any,
+    );
+    spec.rules.extend(builds(
+        [Tableau, Reserve],
+        Foundation,
+        Link {
+            rank: RankStep::Ascending,
+            ..ANY
+        },
+        EmptyAccepts::Rank(Rank::Ace),
+    ));
+    checked(spec)
+}
+
+pub const FOUR_SEASONS: &str = "four-seasons";
+
+pub fn four_seasons() -> Arc<GameSpec> {
+    use ZoneRole::{Foundation, Tableau, Waste};
+    let mut spec = game(FOUR_SEASONS, "Four Seasons", 1);
+    spec.zones = supply((3, 0), (4, 0));
+    spec.zones
+        .extend(homes([(2, 1), (6, 1), (2, 3), (6, 3)], true));
+    spec.zones.extend(
+        piles(
+            Tableau,
+            "tableau",
+            [(4, 1), (3, 2), (4, 2), (5, 2), (4, 3)],
+            None,
+        )
+        .map(|mut zone| {
+            zone.layout = Layout::Pile;
+            zone
+        }),
+    );
+    spec.deal = vec![
+        DealStep::FirstCardToSuitPile { role: Foundation },
+        up(Tableau),
+        up(Waste),
+        stock_rest(),
+    ];
+    spec.rules = builds(
+        [Tableau, Waste],
+        Tableau,
+        Link {
+            rank: RankStep::DescendingWrap,
+            ..ANY
+        },
+        EmptyAccepts::Any,
+    );
+    spec.rules.extend(builds(
+        [Tableau, Waste],
+        Foundation,
+        suited(RankStep::AscendingWrap),
+        EmptyAccepts::InitialFoundationBase,
+    ));
+    checked(spec)
+}

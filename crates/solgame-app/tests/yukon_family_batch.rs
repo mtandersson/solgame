@@ -8,7 +8,9 @@ use solgame_app::{
 use solgame_core::engine::{
     klondike::YUKON,
     save::SaveGame,
-    yukon::{DOUBLE_YUKON, HAWAIIAN, MOOSEHIDE, ODESSA, RUSSIAN_POINT, YUKON_CELLS},
+    yukon::{
+        BRISBANE, DOUBLE_YUKON, HAWAIIAN, MOOSEHIDE, ODESSA, QUEENIE, RUSSIAN_POINT, YUKON_CELLS,
+    },
     Action, Game as _, ZoneId, ZoneRole,
 };
 
@@ -65,7 +67,21 @@ fn shared_desktop_yukon_recipes_have_distinct_openings_and_reachable_piles() -> 
         usize,
         usize,
     );
-    let cases: [Opening; 6] = [
+    let cases: [Opening; 8] = [
+        (
+            BRISBANE,
+            &[5, 6, 7, 7, 8, 9, 10],
+            &[5, 5, 5, 4, 4, 4, 4],
+            4,
+            0,
+        ),
+        (
+            QUEENIE,
+            &[1, 2, 3, 4, 5, 6, 7],
+            &[1, 2, 3, 4, 5, 6, 7],
+            4,
+            24,
+        ),
         (
             MOOSEHIDE,
             &[1, 6, 7, 8, 9, 10, 11],
@@ -257,4 +273,68 @@ fn moosehide_carries_unordered_same_colour_tail_on_a_different_suit() -> std::io
     table.redo();
     assert_eq!(table.game.view(), moved.view());
     checkpoint(&table)
+}
+
+#[test]
+fn brisbane_moves_same_colour_contact_or_unordered_tail() -> std::io::Result<()> {
+    for (count, dest) in [(1, 0), (2, 1)] {
+        let mut table = GenericTable::new(BRISBANE, 0)?;
+        let columns = table.game.spec().zones_of(ZoneRole::Tableau);
+        let before = table.game.clone();
+        let pile = before.zone(columns[2]);
+        let tail = &pile[pile.len() - usize::from(count)..];
+        let onto = before.zone(columns[dest]).last().unwrap().card;
+        assert_eq!(tail[0].card.rank.value() + 1, onto.rank.value());
+        if count == 1 {
+            assert_eq!(tail[0].card.suit.is_red(), onto.suit.is_red());
+        } else {
+            assert_ne!(tail[0].card.rank.value(), tail[1].card.rank.value() + 1);
+        }
+        transfer(&mut table, columns[2], count, columns[dest]);
+        assert_eq!(
+            &table.game.zone(columns[dest])[before.zone(columns[dest]).len()..],
+            tail
+        );
+        checkpoint(&table)?;
+        table.undo();
+        assert_eq!(table.game.view(), before.view());
+    }
+    Ok(())
+}
+
+#[test]
+fn queenie_deals_three_full_rows_and_one_partial_row() -> std::io::Result<()> {
+    let mut table = GenericTable::new(QUEENIE, 0)?;
+    let spec = table.game.spec();
+    let columns = spec.zones_of(ZoneRole::Tableau);
+    let stock = spec.first_of(ZoneRole::Stock).unwrap();
+    let opening = table.game.clone();
+    for remaining in [17, 10, 3] {
+        table.draw();
+        assert_eq!(table.game.zone(stock).len(), remaining);
+    }
+    let before = table.game.clone();
+    table.draw();
+    assert!(table.game.zone(stock).is_empty());
+    assert_eq!(
+        columns
+            .iter()
+            .map(|&z| table.game.zone(z).len())
+            .collect::<Vec<_>>(),
+        [5, 6, 7, 7, 8, 9, 10]
+    );
+    for (i, &z) in columns.iter().enumerate() {
+        let pile = table.game.zone(z);
+        assert!(pile.iter().all(|c| c.face_up));
+        assert_eq!(pile.len() - before.zone(z).len(), usize::from(i < 3));
+    }
+    assert!(!table.game.can_apply(Action::DealRow));
+    checkpoint(&table)?;
+    table.undo();
+    assert_eq!(table.game.view(), before.view());
+    for _ in 0..3 {
+        table.undo();
+    }
+    assert_eq!(table.game.view(), opening.view());
+    Ok(())
 }

@@ -95,8 +95,8 @@ use super::{
     tripeaks::{tripeaks, TRIPEAKS_NON_WRAPPING},
     trusty_twelve::{trusty_twelve, TRUSTY_TWELVE},
     yukon::{
-        double_yukon, hawaiian, moosehide, odessa, russian_point, yukon_cells, DOUBLE_YUKON,
-        HAWAIIAN, MOOSEHIDE, ODESSA, RUSSIAN_POINT, YUKON_CELLS,
+        brisbane, double_yukon, hawaiian, moosehide, odessa, queenie, russian_point, yukon_cells,
+        BRISBANE, DOUBLE_YUKON, HAWAIIAN, MOOSEHIDE, ODESSA, QUEENIE, RUSSIAN_POINT, YUKON_CELLS,
     },
     GameId, GameSpec, Redeals, RuleGame, SpecError,
 };
@@ -4542,6 +4542,54 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: BRISBANE,
+        factory: brisbane,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), ..DesktopProfile::DEFAULT },
+            name: "Brisbane",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Move any exposed tail onto the next higher rank.",
+                layout: "Seven columns start with 5, 6, 7, 7, 8, 9 and 10 cards. Five are open in the first three columns and four in each of the others.",
+                stock: "The whole deck is on the table; there is no stock or redeal.",
+                tip: "Look past the top card when choosing a tail; the whole visible tail can travel.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "The bottom card of a moved tail must be one rank below the target, regardless of suit and colour.",
+                    "Only a King-led tail fills a vacancy in an ordinary move.",
+                    "Only the top card can go to a foundation; foundation cards stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["Yukon", "mixed exposed tails"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: QUEENIE,
+        factory: queenie,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), ..DesktopProfile::DEFAULT },
+            name: "Queenie",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Move Yukon tails and decide when to deal another stock row.",
+                layout: "The seven columns start fully open at heights one through seven. The other 24 cards form the stock.",
+                stock: "Deal a card face up to every column, even empty ones. The fourth row has only three cards. There is no redeal.",
+                tip: "Look past the top card when choosing a tail; the whole visible tail can travel.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "The bottom card of a moved tail must be one rank below the target and of the opposite colour.",
+                    "Only a King-led tail fills a vacancy in an ordinary move.",
+                    "Only the top card can go to a foundation; foundation cards stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["Yukon", "mixed exposed tails"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -4941,6 +4989,8 @@ mod tests {
             doublets(),
             acme(),
             chameleon(),
+            brisbane(),
+            queenie(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

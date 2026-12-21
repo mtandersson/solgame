@@ -49,6 +49,7 @@ use super::{
     },
     forty_thieves::{busy_aces, famous_fifty, streets, BUSY_ACES, FAMOUS_FIFTY, STREETS},
     forty_thieves::{eight_sages, EIGHT_SAGES},
+    forty_thieves::{gypsy, nomad, yeast_dough, GYPSY, NOMAD, YEAST_DOUGH},
     foundation_routes::{
         aces_and_kings, betsy_ross, calculation, interregnum, odd_and_even, ACES_AND_KINGS,
         BETSY_ROSS, CALCULATION, INTERREGNUM, ODD_AND_EVEN,
@@ -4875,6 +4876,78 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: GYPSY,
+        factory: gypsy,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+            name: "Gypsy",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build alternating-colour runs and deal rows from the stock.",
+                layout: "Eight columns each start with two hidden and one exposed card. The other 80 cards form the stock.",
+                stock: "Deal one open card to every column, even vacant ones. No redeal.",
+                tip: "Uncover cards and make vacancies before dealing another row.",
+                objective: "Build eight suited foundations from Ace through King.",
+                moves: &[
+                    "Move a single card or alternating-colour descending run onto the next higher card of the opposite colour, or into a vacancy.",
+                    "Foundation tops can return to a legal column or move to the other foundation of their suit when accepted.",
+
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "alternating colours", "stock rows"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: YEAST_DOUGH,
+        factory: yeast_dough,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+            name: "Yeast Dough",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build alternating-colour runs and deal rows from the stock.",
+                layout: "Eight columns each start with three open cards. The other 80 cards form the stock.",
+                stock: "Deal one open card to every column, even vacant ones. No redeal.",
+                tip: "Uncover cards and make vacancies before dealing another row.",
+                objective: "Build eight suited foundations from Ace through King.",
+                moves: &[
+                    "Move a single card or alternating-colour descending run onto the next higher card of the opposite colour, or into a vacancy.",
+                    "Foundation tops can return to a legal column or move to the other foundation of their suit when accepted.",
+
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "alternating colours", "stock rows"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: NOMAD,
+        factory: nomad,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+            name: "Nomad",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build alternating-colour runs and deal rows from the stock.",
+                layout: "Eight columns each start with four open cards. A single-card cell starts empty. The other 72 cards form the stock.",
+                stock: "Deal one open card to every column, even vacant ones. No redeal.",
+                tip: "Use the cell to set a card aside while uncovering the next useful rank.",
+                objective: "Build eight suited foundations from Ace through King.",
+                moves: &[
+                    "Move a single card or alternating-colour descending run onto the next higher card of the opposite colour, or into a vacancy.",
+                    "Foundation tops can return to a legal column or move to the other foundation of their suit when accepted.",
+                    "The cell can hold a single tableau or foundation top; play its card to a legal tableau or foundation.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "alternating colours", "stock rows"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -5288,6 +5361,9 @@ mod tests {
             brunswick(),
             mississippi(),
             griffon(),
+            gypsy(),
+            yeast_dough(),
+            nomad(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

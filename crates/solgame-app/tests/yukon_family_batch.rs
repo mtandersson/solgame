@@ -523,3 +523,183 @@ fn stepped_stock_yukon_moves_unordered_tails_and_deals_across_vacancies() -> std
     }
     Ok(())
 }
+
+#[test]
+fn packed_stock_profiles_keep_visibility_layout_and_full_rows() -> std::io::Result<()> {
+    for (id, height, open, rows, has_cell) in [
+        ("gypsy", 3, 1, 10, false),
+        ("yeast-dough", 3, 3, 10, false),
+        ("nomad", 4, 4, 9, true),
+    ] {
+        let mut table = GenericTable::new(id, 0)?;
+        let initial = table.game.clone();
+        let spec = initial.spec();
+        let columns = spec.zones_of(ZoneRole::Tableau);
+        let homes = spec.zones_of(ZoneRole::Foundation);
+        let cell = spec.first_of(ZoneRole::Cell);
+        let stock = spec.first_of(ZoneRole::Stock).unwrap();
+        assert_eq!(columns.len(), 8);
+        assert_eq!(homes.len(), 8);
+        assert_eq!(cell.is_some(), has_cell);
+        assert_eq!(initial.zone(stock).len(), rows * 8);
+        assert!(spec.first_of(ZoneRole::Waste).is_none());
+        for (i, &home) in homes.iter().enumerate() {
+            assert_eq!(
+                spec.zones[home.index()].fixed_suit,
+                Some(solgame_core::Suit::ALL[i / 2])
+            );
+        }
+        for &column in &columns {
+            let cards = initial.zone(column);
+            assert_eq!(cards.len(), height);
+            assert!(cards[..height - open].iter().all(|c| !c.face_up));
+            assert!(cards[height - open..].iter().all(|c| c.face_up));
+        }
+        if let Some(cell) = cell {
+            assert!(initial.zone(cell).is_empty());
+            assert_eq!(spec.zones[cell.index()].capacity, Some(1));
+        }
+        for (left, span) in [(0., 1000.), (-280., 1560.)] {
+            board::set_visible_span(left, span);
+            for zone in &initial.view().zones {
+                hit(&table, zone.id, zone.cards.len().saturating_sub(1));
+            }
+        }
+        for row in 0..rows {
+            let cards: Vec<_> = table
+                .game
+                .zone(stock)
+                .iter()
+                .rev()
+                .take(8)
+                .map(|c| c.instance)
+                .collect();
+            let spot = hit(&table, stock, table.game.zone(stock).len() - 1);
+            table.activate(spot);
+            assert_eq!(table.game.move_count(), row + 1);
+            for (&column, instance) in columns.iter().zip(cards) {
+                let top = table.game.zone(column).last().unwrap();
+                assert!(top.face_up);
+                assert_eq!(top.instance, instance);
+            }
+        }
+        assert!(!table.game.can_apply(Action::DealRow));
+        assert!(table.game.zone(stock).is_empty());
+        checkpoint(&table)?;
+        for _ in 0..rows {
+            table.undo();
+        }
+        assert_eq!(table.game.view(), initial.view());
+    }
+    board::set_visible_span(0., 1000.);
+    Ok(())
+}
+
+#[test]
+fn packed_stock_routes_check_runs_flips_and_nomad_cell() -> std::io::Result<()> {
+    use solgame_core::Rank;
+    let mut saw_packed = false;
+    let mut saw_loose = false;
+    let mut saw_flip = false;
+    let mut saw_vacancy = false;
+    let mut saw_home = false;
+    let mut saw_takeback = false;
+    for seed in 0..1024 {
+        let yeast = GenericTable::new("yeast-dough", seed)?;
+        let ys = yeast.game.spec().zones_of(ZoneRole::Tableau);
+        for col in ys {
+            let tail = &yeast.game.zone(col)[1..];
+            let (bottom, top) = (tail[0].card, tail[1].card);
+            let packed = bottom.rank.value() == top.rank.value() + 1
+                && bottom.suit.is_red() != top.suit.is_red();
+            assert_eq!(yeast.game.can_lift(col, 2), packed);
+            saw_packed |= packed;
+            saw_loose |= !packed;
+        }
+        if !saw_flip {
+            let mut table = GenericTable::new("gypsy", seed)?;
+            if let Some(Action::Move { from, to, count: 1 }) = table
+                .game
+                .legal_actions()
+                .into_iter()
+                .find(|a| matches!(a, Action::Move { count: 1, .. }))
+            {
+                transfer(&mut table, from, 1, to);
+                assert!(table.game.zone(from).last().unwrap().face_up);
+                saw_flip = true;
+            }
+        }
+        if !saw_vacancy {
+            let mut table = GenericTable::new("yeast-dough", seed)?;
+            if let Some(Action::Move { from, to, count: 3 }) = table
+                .game
+                .legal_actions()
+                .into_iter()
+                .find(|a| matches!(a, Action::Move { count: 3, .. }))
+            {
+                transfer(&mut table, from, 3, to);
+                assert!(table.game.zone(from).is_empty());
+                let stock = table.game.spec().first_of(ZoneRole::Stock).unwrap();
+                let spot = hit(&table, stock, table.game.zone(stock).len() - 1);
+                table.activate(spot);
+                assert_eq!(table.game.zone(from).len(), 1);
+                checkpoint(&table)?;
+                saw_vacancy = true;
+            }
+        }
+        if !saw_home || !saw_takeback {
+            let mut table = GenericTable::new("nomad", seed)?;
+            let spec = table.game.spec();
+            let cols = spec.zones_of(ZoneRole::Tableau);
+            let homes = spec.zones_of(ZoneRole::Foundation);
+            let cell = spec.first_of(ZoneRole::Cell).unwrap();
+            let ace = cols.iter().find_map(|&col| {
+                let card = table.game.zone(col).last()?.card;
+                (card.rank == Rank::Ace).then_some((col, card.suit))
+            });
+            if let Some((source, suit)) = ace {
+                let same: Vec<_> = homes
+                    .iter()
+                    .copied()
+                    .filter(|home| spec.zones[home.index()].fixed_suit == Some(suit))
+                    .collect();
+                let wrong = *homes
+                    .iter()
+                    .find(|home| spec.zones[home.index()].fixed_suit != Some(suit))
+                    .unwrap();
+                assert!(!table.game.can_apply(move_cards(source, 1, wrong)));
+                transfer(&mut table, source, 1, same[0]);
+                assert!(!table.game.can_apply(move_cards(same[0], 1, wrong)));
+                transfer(&mut table, same[0], 1, same[1]);
+                transfer(&mut table, same[1], 1, cell);
+                assert!(!table.game.can_apply(move_cards(source, 1, cell)));
+                transfer(&mut table, cell, 1, same[0]);
+                assert!(table.game.zone(cell).is_empty());
+                if let Some(&target) = cols
+                    .iter()
+                    .find(|&&col| table.game.can_apply(move_cards(same[0], 1, col)))
+                {
+                    transfer(&mut table, same[0], 1, target);
+                    saw_takeback = true;
+                }
+                checkpoint(&table)?;
+                saw_home = true;
+            }
+        }
+        if saw_packed && saw_loose && saw_flip && saw_vacancy && saw_home && saw_takeback {
+            break;
+        }
+    }
+    assert_eq!(
+        (
+            saw_packed,
+            saw_loose,
+            saw_flip,
+            saw_vacancy,
+            saw_home,
+            saw_takeback
+        ),
+        (true, true, true, true, true, true)
+    );
+    Ok(())
+}

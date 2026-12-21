@@ -11,7 +11,7 @@ use super::{
     batsford::{batsford, BATSFORD},
     black_hole::{black_hole, BLACK_HOLE},
     bristol::{bristol, BRISTOL},
-    canfield::{canfield, CANFIELD},
+    canfield::{acme, canfield, chameleon, ACME, CANFIELD, CHAMELEON},
     cell_games::{
         clink, double_freecell_traditional, footling, four_colours, headquarters, king_only_bakers,
         CLINK, DOUBLE_FREECELL_TRADITIONAL, FOOTLING, FOUR_COLOURS, HEADQUARTERS, KING_ONLY_BAKERS,
@@ -4494,6 +4494,54 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: ACME,
+        factory: acme,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::ReserveColumns), ..DesktopProfile::DEFAULT },
+            name: "Acme",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build four suited homes from predealt Aces.",
+                layout: "Four Aces start the foundations, thirteen cards form the reserve and four cards start the tableau. The other 31 form the stock.",
+                stock: "Draw one card at a time; the waste may be recycled once.",
+                tip: "Each empty column refills from the reserve until the supply runs out.",
+                objective: "Build each suited foundation from Ace to King.",
+                moves: &[
+                    "Build down in suit, one card at a time, without wrapping.",
+                    "Only the top of the reserve or waste can be moved. Foundation cards stay where they are.",
+                    "After the reserve runs out, a valid move can fill an empty column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["reserve refill", "draw one", "four foundations"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: CHAMELEON,
+        factory: chameleon,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::ReserveColumns), ..DesktopProfile::DEFAULT },
+            name: "Chameleon",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build suited homes from a dealt base while linking tableau cards by rank alone.",
+                layout: "Twelve cards form the reserve, three cards start the tableau and one card sets the common base rank. The other 36 form the stock.",
+                stock: "Draw one card at a time; there is no redeal.",
+                tip: "Each empty column refills from the reserve until the supply runs out.",
+                objective: "Build four suited foundations upward from the base rank, wrapping from King to Ace.",
+                moves: &[
+                    "Build down regardless of suit and colour, wrapping from Ace to King. Valid runs may move together.",
+                    "Only the top of the reserve or waste can be moved. Foundation cards stay where they are.",
+                    "After the reserve runs out, a valid move can fill an empty column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["reserve refill", "draw one", "four foundations"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -4891,6 +4939,8 @@ mod tests {
             vertical(),
             patient_pairs(),
             doublets(),
+            acme(),
+            chameleon(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

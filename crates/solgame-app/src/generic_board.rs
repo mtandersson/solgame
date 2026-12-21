@@ -141,12 +141,29 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
             }),
             (0., 22.),
         ),
-        Grid::StockLattice { .. } => (
-            place(&|_, _, (column, row)| {
-                (57. + f32::from(column) * 100., 84. + f32::from(row) * 132.)
-            }),
-            (0., 22.),
-        ),
+        Grid::StockLattice { .. } => {
+            let columns = spec.zones.iter().map(|z| z.grid.0).max().unwrap_or(0);
+            let width = f32::from(columns) * 100. + CARD.0;
+            let left = if 57. + width > 1000. {
+                ((1000. - width) * 0.5).max(0.)
+            } else {
+                57.
+            };
+            let pitch = if columns == 0 {
+                100.
+            } else {
+                100_f32.min((1000. - left - CARD.0) / f32::from(columns))
+            };
+            (
+                place(&|_, _, (column, row)| {
+                    (
+                        left + f32::from(column) * pitch,
+                        84. + f32::from(row) * 132.,
+                    )
+                }),
+                (0., 22.),
+            )
+        }
         Grid::LayeredCells => (
             place(&|_, role, (column, _)| {
                 let x = f32::from(column);

@@ -9,6 +9,7 @@ pub const KING_ONLY_BAKERS: &str = "king-only-bakers-game";
 pub const FOUR_COLOURS: &str = "four-colours";
 pub const HEADQUARTERS: &str = "headquarters";
 pub const CLINK: &str = "clink";
+pub const DOUBLE_FREECELL_TRADITIONAL: &str = "double-freecell-traditional";
 pub const FOOTLING: &str = "footling";
 
 const ANY: Link = Link {
@@ -80,6 +81,41 @@ pub fn headquarters() -> Arc<GameSpec> {
         UP_SUITED,
         EmptyAccepts::Rank(Rank::Ace),
     );
+    finish(spec)
+}
+
+pub fn double_freecell_traditional() -> Arc<GameSpec> {
+    use ZoneRole::Tableau;
+    let mut spec = common(
+        DOUBLE_FREECELL_TRADITIONAL,
+        "Double FreeCell (Traditional)",
+        2,
+        10,
+    );
+    for zone in &mut spec.zones {
+        zone.grid.1 = 2;
+    }
+    spec.zones.extend((0..8).map(|i| {
+        let mut zone = cell(i, false);
+        zone.grid.1 = 1;
+        zone
+    }));
+    spec.zones.extend(homes(8, true, 13, 0));
+    spec.deal = vec![DealStep::RoundRobin {
+        role: Tableau,
+        face_up: true,
+    }];
+    spec.rules = routes(
+        EmptyAccepts::Any,
+        false,
+        UP_SUITED,
+        EmptyAccepts::Rank(Rank::Ace),
+    );
+    for rule in &mut spec.rules {
+        if rule.from == Tableau && rule.to == Tableau {
+            rule.max_run = MaxRun::FreeCells;
+        }
+    }
     finish(spec)
 }
 

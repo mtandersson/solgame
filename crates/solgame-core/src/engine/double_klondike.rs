@@ -1,4 +1,4 @@
-//! The two-deck, draw-one Double Klondike profile with one redeal.
+//! Two-deck Klondike profiles with a one-card draw and a single redeal.
 
 use std::sync::Arc;
 
@@ -7,7 +7,22 @@ use crate::Rank;
 
 pub const DOUBLE_KLONDIKE: &str = "double-klondike";
 
+pub const STEPS: &str = "steps";
+
 pub fn double_klondike() -> Arc<GameSpec> {
+    build(
+        DOUBLE_KLONDIKE,
+        "Double Klondike",
+        9,
+        EmptyAccepts::Rank(Rank::King),
+    )
+}
+
+pub fn steps() -> Arc<GameSpec> {
+    build(STEPS, "Steps", 7, EmptyAccepts::Any)
+}
+
+fn build(id: &str, title: &str, columns: u8, tableau_empty: EmptyAccepts) -> Arc<GameSpec> {
     let mut zones = vec![
         ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
         ZoneSpec::new("waste", ZoneRole::Waste, Layout::FanRight, (1, 0)),
@@ -21,7 +36,7 @@ pub fn double_klondike() -> Arc<GameSpec> {
         )
         .capacity(13)
     }));
-    zones.extend((0..9).map(|column| {
+    zones.extend((0..columns).map(|column| {
         ZoneSpec::new(
             format!("tableau{}", column + 1),
             ZoneRole::Tableau,
@@ -53,7 +68,7 @@ pub fn double_klondike() -> Arc<GameSpec> {
                 max_run,
                 run: alternating_down,
                 onto: alternating_down,
-                empty: EmptyAccepts::Rank(Rank::King),
+                empty: tableau_empty,
             },
             MoveRule {
                 from,
@@ -67,8 +82,8 @@ pub fn double_klondike() -> Arc<GameSpec> {
     })
     .collect();
     let spec = GameSpec {
-        id: GameId::new(DOUBLE_KLONDIKE),
-        title: "Double Klondike".into(),
+        id: GameId::new(id),
+        title: title.into(),
         rules_revision: 1,
         shuffle_revision: 1,
         decks: 2,

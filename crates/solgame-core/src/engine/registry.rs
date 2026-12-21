@@ -70,6 +70,7 @@ use super::{
     },
     klondike::{brigade, king_albert, raglan, stonewall, BRIGADE, KING_ALBERT, RAGLAN, STONEWALL},
     klondike::{double_trigon, trigon, DOUBLE_TRIGON, TRIGON},
+    klondike::{haystack, needle, pitchfork, HAYSTACK, NEEDLE, PITCHFORK},
     links::{links, LINKS},
     monte_carlo::{monte_carlo, MONTE_CARLO},
     nestor::{
@@ -5094,6 +5095,78 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: NEEDLE,
+        factory: needle,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }), ..DesktopProfile::DEFAULT },
+            name: "Needle",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build down by alternating colour with one stacked reserve.",
+                layout: "Nine open columns of 8, 8, 4, 2, 0, 2, 4, 8 and 8 cards. An eight-card reserve sits above them.",
+                stock: "All cards start on the board; there is no stock.",
+                tip: "Only the top reserve card can move.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move one card at a time onto the next higher card of the opposite colour or to an empty column.",
+                    "A top card from a column or foundation can be parked in the reserve until it reaches eighteen cards.",
+                    "Build up in suit from Ace. A foundation top can return to a legal column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["stacked reserve", "alternating colours"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: HAYSTACK,
+        factory: haystack,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }), ..DesktopProfile::DEFAULT },
+            name: "Haystack",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build down by alternating colour with one stacked reserve.",
+                layout: "Nine open columns of 8, 8, 4, 2, 0, 2, 4, 8 and 8 cards. An eight-card reserve sits above them.",
+                stock: "All cards start on the board; there is no stock.",
+                tip: "Only the top reserve card can move.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move one card at a time onto the next higher card of the opposite colour or to an empty column.",
+                    "A top card from a column or foundation can be parked in the reserve only while it holds fewer than eight cards.",
+                    "Build up in suit from Ace. A foundation top can return to a legal column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["stacked reserve", "alternating colours"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: PITCHFORK,
+        factory: pitchfork,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }), ..DesktopProfile::DEFAULT },
+            name: "Pitchfork",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build down by alternating colour with one stacked reserve.",
+                layout: "Nine open columns of 8, 8, 4, 2, 0, 2, 4, 8 and 8 cards. An eight-card reserve sits above them.",
+                stock: "All cards start on the board; there is no stock.",
+                tip: "Only the top reserve card can move.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move one card at a time onto the next higher card of the opposite colour or to an empty column.",
+                    "The reserve is one way: no card may be parked in it.",
+                    "Build up in suit from Ace. A foundation top can return to a legal column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["stacked reserve", "alternating colours"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -5516,6 +5589,9 @@ mod tests {
             raglan(),
             brigade(),
             stonewall(),
+            needle(),
+            haystack(),
+            pitchfork(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

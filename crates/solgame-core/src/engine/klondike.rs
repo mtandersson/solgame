@@ -565,13 +565,8 @@ fn single_use_reserves(
     colour: ColourRule,
     packed: bool,
 ) -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve, Stock, Tableau, Waste};
-    let mut spec = single_pass(id, title);
-    spec.zones
-        .retain(|z| !matches!(z.role, Stock | Waste | Tableau));
-    spec.stock = None;
-    spec.rules.retain(|rule| rule.from != Waste);
-    spec.flip_exposed = true;
+    use ZoneRole::{Foundation, Reserve};
+    let mut spec = tableau_reserve_base(id, title, columns, colour, packed);
     for (i, z) in spec
         .zones
         .iter_mut()
@@ -581,14 +576,6 @@ fn single_use_reserves(
         let start = if reserves > 9 && !packed { 5 } else { 0 };
         z.grid = (start + i as u8, 1);
     }
-    spec.zones.extend((0..columns).map(|i| {
-        ZoneSpec::new(
-            format!("tableau{}", i + 1),
-            Tableau,
-            Layout::FanDown,
-            (i, 2),
-        )
-    }));
     let reserve_width = if packed { 8 } else { 9 };
     spec.zones.extend((0..reserves).map(|i| {
         ZoneSpec::new(
@@ -598,6 +585,93 @@ fn single_use_reserves(
             (i % reserve_width, i / reserve_width),
         )
         .capacity(1)
+    }));
+    deal.push(DealStep::OneEach {
+        role: Reserve,
+        face_up: true,
+    });
+    spec.deal = deal;
+    validated(spec)
+}
+
+pub const NEEDLE: &str = "needle";
+pub const HAYSTACK: &str = "haystack";
+pub const PITCHFORK: &str = "pitchfork";
+
+pub fn needle() -> Arc<GameSpec> {
+    single_reserve_stack(NEEDLE, "Needle", Some(18))
+}
+
+pub fn haystack() -> Arc<GameSpec> {
+    single_reserve_stack(HAYSTACK, "Haystack", Some(8))
+}
+
+pub fn pitchfork() -> Arc<GameSpec> {
+    single_reserve_stack(PITCHFORK, "Pitchfork", None)
+}
+
+fn single_reserve_stack(id: &str, title: &str, writable_capacity: Option<u8>) -> Arc<GameSpec> {
+    use ZoneRole::{Foundation, Reserve, Tableau};
+    let mut spec = tableau_reserve_base(id, title, 9, ColourRule::Alternating, false);
+    for (i, zone) in spec
+        .zones
+        .iter_mut()
+        .filter(|z| z.role == Foundation)
+        .enumerate()
+    {
+        zone.grid = (i as u8 + 5, 0);
+    }
+    spec.zones.push(
+        ZoneSpec::new("reserve", Reserve, Layout::FanDown, (0, 0))
+            .capacity(writable_capacity.unwrap_or(8)),
+    );
+    if writable_capacity.is_some() {
+        spec.rules
+            .extend([Tableau, Foundation].map(|from| MoveRule {
+                from,
+                to: Reserve,
+                max_run: MaxRun::One,
+                run: ANY_COLOUR_SUIT,
+                onto: ANY_COLOUR_SUIT,
+                empty: EmptyAccepts::Any,
+            }));
+    }
+    spec.deal = vec![
+        DealStep::BatchEach {
+            role: Reserve,
+            count: 8,
+            face_up: true,
+        },
+        DealStep::Heights {
+            role: Tableau,
+            heights: vec![8, 8, 4, 2, 0, 2, 4, 8, 8],
+            face_up_tail: 8,
+        },
+    ];
+    validated(spec)
+}
+
+fn tableau_reserve_base(
+    id: &str,
+    title: &str,
+    columns: u8,
+    colour: ColourRule,
+    packed: bool,
+) -> GameSpec {
+    use ZoneRole::{Foundation, Reserve, Stock, Tableau, Waste};
+    let mut spec = single_pass(id, title);
+    spec.zones
+        .retain(|z| !matches!(z.role, Stock | Waste | Tableau));
+    spec.stock = None;
+    spec.rules.retain(|rule| rule.from != Waste);
+    spec.flip_exposed = true;
+    spec.zones.extend((0..columns).map(|i| {
+        ZoneSpec::new(
+            format!("tableau{}", i + 1),
+            Tableau,
+            Layout::FanDown,
+            (i, 2),
+        )
     }));
     for rule in tableau_rules(&mut spec) {
         rule.empty = EmptyAccepts::Any;
@@ -620,12 +694,7 @@ fn single_use_reserves(
         }
     });
     spec.rules.extend(reserve_routes);
-    deal.push(DealStep::OneEach {
-        role: Reserve,
-        face_up: true,
-    });
-    spec.deal = deal;
-    validated(spec)
+    spec
 }
 
 #[cfg(test)]

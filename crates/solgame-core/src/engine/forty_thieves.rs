@@ -407,6 +407,79 @@ pub fn forty_thieves() -> Arc<GameSpec> {
     Arc::new(base())
 }
 
+pub const INTERCHANGE: &str = "interchange";
+pub const BREAKWATER: &str = "breakwater";
+pub const ALTERNATIONS: &str = "alternations";
+
+pub fn interchange() -> Arc<GameSpec> {
+    interchange_family(
+        INTERCHANGE,
+        "Interchange",
+        Link {
+            rank: RankStep::Descending,
+            colour: ColourRule::Any,
+            suit: SuitRule::Same,
+        },
+        EmptyAccepts::Rank(Rank::King),
+    )
+}
+
+pub fn breakwater() -> Arc<GameSpec> {
+    interchange_family(
+        BREAKWATER,
+        "Breakwater",
+        Link {
+            rank: RankStep::Descending,
+            colour: ColourRule::Any,
+            suit: SuitRule::Any,
+        },
+        EmptyAccepts::Any,
+    )
+}
+
+pub fn alternations() -> Arc<GameSpec> {
+    interchange_family(
+        ALTERNATIONS,
+        "Alternations",
+        Link {
+            rank: RankStep::Descending,
+            colour: ColourRule::Alternating,
+            suit: SuitRule::Any,
+        },
+        EmptyAccepts::Any,
+    )
+}
+
+fn interchange_family(id: &str, title: &str, link: Link, empty: EmptyAccepts) -> Arc<GameSpec> {
+    use ZoneRole::{Stock, Tableau};
+    let mut spec = base();
+    spec.id = GameId::new(id);
+    spec.title = title.into();
+    spec.zones.retain(|z| z.role != Tableau || z.grid.0 < 7);
+    spec.deal = (0..7)
+        .map(|row| DealStep::OneEach {
+            role: Tableau,
+            face_up: row % 2 == 0,
+        })
+        .chain([DealStep::Rest {
+            role: Stock,
+            face_up: false,
+        }])
+        .collect();
+    spec.flip_exposed = true;
+    for rule in spec.rules.iter_mut().filter(|rule| rule.to == Tableau) {
+        rule.onto = link;
+        rule.empty = empty;
+        if rule.from == Tableau {
+            rule.run = link;
+            rule.max_run = MaxRun::Unlimited;
+        }
+    }
+    spec.validate()
+        .expect("built-in alternating-facing profile is valid");
+    Arc::new(spec)
+}
+
 fn base() -> GameSpec {
     let mut zones = vec![
         ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),

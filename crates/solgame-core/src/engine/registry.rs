@@ -27,6 +27,10 @@ use super::{
     five_piles::{five_piles, FIVE_PILES},
     flower_garden::{flower_garden, wildflower, FLOWER_GARDEN, WILDFLOWER},
     forty_thieves::{
+        alternations, breakwater, diplomat, interchange, limited, lucas, maria, napoleons_shoulder,
+        ALTERNATIONS, BREAKWATER, DIPLOMAT, INTERCHANGE, LIMITED, LUCAS, MARIA, NAPOLEONS_SHOULDER,
+    },
+    forty_thieves::{
         amber_lock, archipelago, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
         deuces, echo_chamber, emperor, evening_star, forty_and_eight, forty_thieves, garden_maze,
         glass_arcade, harbor_lights, hidden_brook, high_meadow, kingfisher, kings_ferry,
@@ -41,10 +45,6 @@ use super::{
         RANK_AND_FILE, REDWOOD_TRAIL, RIVER_JUNCTION, ROYAL_FOUNTAIN, SILK_ROAD, SILVER_SPIRE,
         SLATE_QUARRY, SNOW_BRIDGE, SPIRAL_COURT, SPRING_WELL, STONE_ORCHARD, SUNRISE_RIDGE,
         SUN_VAULT, SWITCHBACK, THREE_KEYS, TIDAL_RING, TURNING_MILL, TWIN_FALLS, WESTCLIFF,
-    },
-    forty_thieves::{
-        diplomat, limited, lucas, maria, napoleons_shoulder, DIPLOMAT, LIMITED, LUCAS, MARIA,
-        NAPOLEONS_SHOULDER,
     },
     foundation_routes::{
         aces_and_kings, betsy_ross, calculation, interregnum, odd_and_even, ACES_AND_KINGS,
@@ -4332,6 +4332,87 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: INTERCHANGE,
+        factory: interchange,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Interchange",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build eight foundations from two decks and seven partly hidden columns.",
+                layout: "Seven columns receive seven cards each. Cards two, four and six are face down. The other 55 cards form the stock.",
+                stock: "Draw one card at a time onto the waste. There is no redeal.",
+                tip: "Free a hidden card by clearing the visible cards above it.",
+                objective: "Build eight foundations from Ace through King, two in each suit.",
+                moves: &[
+                    "Build down by rank in the same suit. Move an exposed descending run in one suit.",
+                    "Only a King or a run headed by a King can fill an empty column.",
+                    "Play only the top of the waste. Cards sent to the foundations stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "alternating facing", "no redeal"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: BREAKWATER,
+        factory: breakwater,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Breakwater",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build eight foundations from two decks and seven partly hidden columns.",
+                layout: "Seven columns receive seven cards each. Cards two, four and six are face down. The other 55 cards form the stock.",
+                stock: "Draw one card at a time onto the waste. There is no redeal.",
+                tip: "Free a hidden card by clearing the visible cards above it.",
+                objective: "Build eight foundations from Ace through King, two in each suit.",
+                moves: &[
+                    "Build down by rank regardless of suit or colour. Move any exposed descending run.",
+                    "Any card or valid run can fill an empty column.",
+                    "Play only the top of the waste. Cards sent to the foundations stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "alternating facing", "no redeal"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: ALTERNATIONS,
+        factory: alternations,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Alternations",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build eight foundations from two decks and seven partly hidden columns.",
+                layout: "Seven columns receive seven cards each. Cards two, four and six are face down. The other 55 cards form the stock.",
+                stock: "Draw one card at a time onto the waste. There is no redeal.",
+                tip: "Free a hidden card by clearing the visible cards above it.",
+                objective: "Build eight foundations from Ace through King, two in each suit.",
+                moves: &[
+                    "Build down in alternating colours. Move an exposed descending run in alternating colours.",
+                    "Any card or valid run can fill an empty column.",
+                    "Play only the top of the waste. Cards sent to the foundations stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "alternating facing", "no redeal"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -4723,6 +4804,9 @@ mod tests {
             double_freecell_traditional(),
             steps(),
             moosehide(),
+            interchange(),
+            breakwater(),
+            alternations(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

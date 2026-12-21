@@ -308,3 +308,198 @@ fn la_belle_lucie_redeal_retains_homes_and_replays_identically() -> std::io::Res
     assert_eq!(snapshot(&restored), after);
     Ok(())
 }
+
+fn play_shared_fan(table: &mut GenericTable, from: ZoneId, to: ZoneId, count: usize) {
+    use macroquad::math::vec2;
+    use solgame_app::generic_table::Spot;
+    let board = GenericBoard::for_game(&table.game);
+    let at = |zone, count| {
+        let rects = board.card_rects(&table.game, zone);
+        let index = rects.len().saturating_sub(count);
+        let rect = rects
+            .get(index)
+            .copied()
+            .unwrap_or_else(|| board.slot(zone).unwrap());
+        let target = if count == 1 {
+            rect.center()
+        } else {
+            vec2(rect.center().x, rect.y + 2.)
+        };
+        let hit = board.hit(&table.game, target).unwrap();
+        assert_eq!((hit.zone, hit.index), (zone, index));
+        Spot { zone, index }
+    };
+    let before = table.game.move_count();
+    table.transfer(at(from, count), at(to, 1));
+    assert_eq!(table.game.move_count(), before + 1);
+}
+
+fn replay_shared_fan(
+    table: &GenericTable,
+    initial: &solgame_core::engine::RuleGame,
+) -> std::io::Result<()> {
+    let history = History::new(std::env::temp_dir().join("solgame-box-ceiling-free-fan"));
+    let save = SaveGame::decode(&table.save()?.encode().unwrap()).unwrap();
+    let mut resumed = GenericTable::from_save(save, &history)?;
+    assert_eq!(resumed.game, table.game);
+    for _ in 0..table.game.move_count() {
+        resumed.undo();
+    }
+    assert_eq!(resumed.game, *initial);
+    Ok(())
+}
+
+#[test]
+fn three_fan_variants_open_all_piles_and_project_the_desktop_hits() -> std::io::Result<()> {
+    use macroquad::math::vec2;
+    use solgame_app::{board::set_visible_span, host::Projection};
+    for id in ["box-fan", "ceiling-fan", "free-fan"] {
+        let table = GenericTable::new(id, 0)?;
+        let game = &table.game;
+        let spec = game.spec();
+        let fans = spec.zones_of(ZoneRole::Tableau);
+        let homes = spec.zones_of(ZoneRole::Foundation);
+        let cells = spec.zones_of(ZoneRole::Cell);
+        let expected = if id == "box-fan" {
+            vec![3; 16]
+        } else {
+            [vec![3; 17], vec![1]].concat()
+        };
+        assert_eq!(
+            fans.iter()
+                .map(|&pile| game.zone(pile).len())
+                .collect::<Vec<_>>(),
+            expected
+        );
+        assert!(game
+            .view()
+            .zones
+            .iter()
+            .all(|z| z.cards.iter().all(|c| c.face_up)));
+        assert_eq!(cells.len(), if id == "free-fan" { 2 } else { 0 });
+        assert!(cells.iter().all(
+            |&cell| game.zone(cell).is_empty() && spec.zones[cell.index()].capacity == Some(1)
+        ));
+        assert_eq!(homes.len(), 4);
+        for home in homes {
+            assert_eq!(game.zone(home).len(), usize::from(id == "box-fan"));
+            if let Some(card) = game.zone(home).first() {
+                assert_eq!(card.card.rank, solgame_core::Rank::Ace);
+                assert_eq!(Some(card.card.suit), spec.zones[home.index()].fixed_suit);
+            }
+        }
+        assert!(spec.first_of(ZoneRole::Stock).is_none());
+        for screen in [vec2(640., 360.), vec2(1280., 720.)] {
+            let projection = Projection::fit(screen, vec2(1000., 685.), 0., 1., vec2(0., 0.));
+            let bounds = projection.bounds();
+            set_visible_span(bounds.x, bounds.w);
+            let board = GenericBoard::for_game(game);
+            for zone in &game.view().zones {
+                let area = board
+                    .card_rects(game, zone.id)
+                    .last()
+                    .copied()
+                    .unwrap_or_else(|| board.slot(zone.id).unwrap());
+                let device = projection.device(area.center());
+                assert!(
+                    device.x > 0. && device.x < screen.x && device.y > 0. && device.y < screen.y,
+                    "{id} {:?} {device:?}",
+                    zone.id
+                );
+                assert_eq!(
+                    board.hit(game, projection.logical(device)).unwrap().zone,
+                    zone.id
+                );
+            }
+        }
+    }
+    set_visible_span(0., 1000.);
+    Ok(())
+}
+
+#[test]
+fn fan_single_colour_runs_and_free_cell_capacity_remain_distinct() -> std::io::Result<()> {
+    for (id, legal, illegal) in [("box-fan", 9, 13), ("ceiling-fan", 10, 14)] {
+        let mut table = GenericTable::new(id, 0)?;
+        let initial = table.game.clone();
+        let fans = initial.spec().zones_of(ZoneRole::Tableau);
+        assert_eq!(initial.zone(fans[0]).last().unwrap().instance.0, 30);
+        assert_eq!(initial.zone(fans[legal]).last().unwrap().instance.0, 44);
+        assert_eq!(initial.zone(fans[3]).last().unwrap().instance.0, 7);
+        assert_eq!(initial.zone(fans[illegal]).last().unwrap().instance.0, 8);
+        assert!(!initial.can_apply(move_one(fans[3], fans[illegal])));
+        assert!(fans.iter().all(|&fan| !initial.can_lift(fan, 2)));
+        play_shared_fan(&mut table, fans[0], fans[legal], 1);
+        replay_shared_fan(&table, &initial)?;
+    }
+
+    let mut table = GenericTable::new("free-fan", 321)?;
+    let initial = table.game.clone();
+    let fans = initial.spec().zones_of(ZoneRole::Tableau);
+    let cells = initial.spec().zones_of(ZoneRole::Cell);
+    let packed = Action::Move {
+        from: fans[3],
+        to: fans[1],
+        count: 3,
+    };
+    assert_eq!(
+        initial
+            .zone(fans[3])
+            .iter()
+            .map(|c| c.instance.0)
+            .collect::<Vec<_>>(),
+        [3, 2, 1]
+    );
+    assert_eq!(initial.zone(fans[1]).last().unwrap().instance.0, 4);
+    assert!(table.game.can_apply(packed));
+    assert_eq!(initial.zone(fans[0]).last().unwrap().instance.0, 37);
+    play_shared_fan(&mut table, fans[0], cells[0], 1);
+    assert!(!table.game.can_apply(packed));
+    play_shared_fan(&mut table, cells[0], cells[1], 1);
+    assert!(!table.game.can_apply(packed));
+    replay_shared_fan(&table, &initial)?;
+
+    let mut table = GenericTable::new("free-fan", 321)?;
+    play_shared_fan(&mut table, fans[3], fans[1], 3);
+    replay_shared_fan(&table, &initial)
+}
+
+#[test]
+fn new_fans_allow_legal_single_foundation_takeback() -> std::io::Result<()> {
+    for id in ["box-fan", "ceiling-fan", "free-fan"] {
+        let mut witnessed = false;
+        for seed in 0..128 {
+            let mut table = GenericTable::new(id, seed)?;
+            let initial = table.game.clone();
+            let homes = initial.spec().zones_of(ZoneRole::Foundation);
+            let fans = initial.spec().zones_of(ZoneRole::Tableau);
+            if id != "box-fan" {
+                let Some((from, home)) = fans.iter().find_map(|&fan| {
+                    let card = initial.zone(fan).last()?.card;
+                    let home = homes.iter().copied().find(|zone| {
+                        initial.spec().zones[zone.index()].fixed_suit == Some(card.suit)
+                    })?;
+                    initial
+                        .can_apply(move_one(fan, home))
+                        .then_some((fan, home))
+                }) else {
+                    continue;
+                };
+                play_shared_fan(&mut table, from, home, 1);
+            }
+            if let Some((home, fan)) = homes.iter().find_map(|&home| {
+                fans.iter()
+                    .copied()
+                    .find(|&fan| table.game.can_apply(move_one(home, fan)))
+                    .map(|fan| (home, fan))
+            }) {
+                play_shared_fan(&mut table, home, fan, 1);
+                replay_shared_fan(&table, &initial)?;
+                witnessed = true;
+                break;
+            }
+        }
+        assert!(witnessed, "{id}");
+    }
+    Ok(())
+}

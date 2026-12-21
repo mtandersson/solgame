@@ -47,6 +47,7 @@ use super::{
         SLATE_QUARRY, SNOW_BRIDGE, SPIRAL_COURT, SPRING_WELL, STONE_ORCHARD, SUNRISE_RIDGE,
         SUN_VAULT, SWITCHBACK, THREE_KEYS, TIDAL_RING, TURNING_MILL, TWIN_FALLS, WESTCLIFF,
     },
+    forty_thieves::{busy_aces, famous_fifty, streets, BUSY_ACES, FAMOUS_FIFTY, STREETS},
     foundation_routes::{
         aces_and_kings, betsy_ross, calculation, interregnum, odd_and_even, ACES_AND_KINGS,
         BETSY_ROSS, CALCULATION, INTERREGNUM, ODD_AND_EVEN,
@@ -4631,6 +4632,78 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: BUSY_ACES,
+        factory: busy_aces,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(12)), ..DesktopProfile::DEFAULT },
+            name: "Busy Aces",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down with single cards and build eight suited foundations.",
+                layout: "12 columns start with 1 open card each; 92 cards remain in the stock.",
+                stock: "Draw one card at a time; the waste cannot be turned over.",
+                tip: "Keep an empty column available for a waste card that does not fit elsewhere.",
+                objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
+                moves: &[
+                    "Move a single card onto the next higher card of the same suit.",
+                    "Any single playable card fills a vacant column.",
+                    "Only the top waste card can be played. Foundation cards stay where they are.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "draw one", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: FAMOUS_FIFTY,
+        factory: famous_fifty,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(10)), ..DesktopProfile::DEFAULT },
+            name: "Famous Fifty",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down with single cards and build eight suited foundations.",
+                layout: "10 columns start with 5 open cards each; 54 cards remain in the stock.",
+                stock: "Draw one card at a time; the waste cannot be turned over.",
+                tip: "Keep an empty column available for a waste card that does not fit elsewhere.",
+                objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
+                moves: &[
+                    "Move a single card onto the next higher card of the same suit.",
+                    "Any single playable card fills a vacant column.",
+                    "Only the top waste card can be played. Foundation cards stay where they are.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "draw one", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: STREETS,
+        factory: streets,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(10)), ..DesktopProfile::DEFAULT },
+            name: "Streets",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down with single cards and build eight suited foundations.",
+                layout: "10 columns start with 4 open cards each; 64 cards remain in the stock.",
+                stock: "Draw one card at a time; the waste cannot be turned over.",
+                tip: "Keep an empty column available for a waste card that does not fit elsewhere.",
+                objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
+                moves: &[
+                    "Move a single card onto the next higher card of the opposite colour.",
+                    "Any single playable card fills a vacant column.",
+                    "Only the top waste card can be played. Foundation cards stay where they are.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "draw one", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -5034,6 +5107,9 @@ mod tests {
             queenie(),
             floradora(),
             napoleons_square(),
+            busy_aces(),
+            famous_fifty(),
+            streets(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

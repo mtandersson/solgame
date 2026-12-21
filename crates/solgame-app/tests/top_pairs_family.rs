@@ -41,11 +41,10 @@ fn shared_pair_profiles_cover_each_rule_and_pile() -> std::io::Result<()> {
                 .enumerate()
                 .all(|(i, c)| c.face_up == (i >= len.saturating_sub(open))));
         }
-        let zone_count = spec.zones.len();
         for (left, width) in [(0., 1000.), (-280., 1560.)] {
             solgame_app::board::set_visible_span(left, width);
             let board = GenericBoard::for_game(&table.game);
-            for i in 0..zone_count {
+            for (i, zone) in spec.zones.iter().enumerate() {
                 let z = ZoneId(i as u16);
                 let slot = board.slot(z).expect("all piles have a slot");
                 assert!(slot.x >= left && slot.right() <= left + width, "{id} {z:?}");
@@ -56,7 +55,7 @@ fn shared_pair_profiles_cover_each_rule_and_pile() -> std::io::Result<()> {
                     .unwrap_or(slot);
                 // The discard and automatic supply are display piles, not
                 // pair targets; only verify input on playable piles.
-                if matches!(spec.zones[i].role, ZoneRole::Reserve | ZoneRole::Tableau) {
+                if matches!(zone.role, ZoneRole::Reserve | ZoneRole::Tableau) {
                     assert_eq!(
                         board.hit(&table.game, rect.center()).map(|hit| hit.zone),
                         Some(z),

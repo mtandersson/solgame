@@ -210,6 +210,9 @@ impl RuleGame {
             if !rule.from.contains(&role) {
                 return Err(IllegalMove::NoRule);
             }
+            if !self.zone(z).last().is_some_and(|card| card.face_up) {
+                return Err(IllegalMove::NotPlayable);
+            }
             cards.push(self.playable_top(z).ok_or(IllegalMove::NotPlayable)?);
         }
         let ok = match cards[..] {
@@ -1590,10 +1593,13 @@ impl Game for RuleGame {
                     Action::RemoveGroup(group) => group.as_slice().to_vec(),
                     _ => unreachable!(),
                 };
-                for from in zones {
+                for &from in &zones {
                     let c = self.state.zones[from.index()].pop().expect("checked");
                     self.state.zones[to.index()].push(c);
                     events.push(Event::CardsMoved { from, to, count: 1 });
+                }
+                for from in zones {
+                    self.flip_top(from, &mut events);
                 }
                 self.flip_uncovered(&mut events);
                 if self.spec.compaction.is_some_and(|rule| {

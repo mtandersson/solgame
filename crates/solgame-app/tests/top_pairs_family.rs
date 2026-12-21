@@ -98,7 +98,12 @@ fn doublets_refills_atomically_without_exposing_the_next_supply_card() -> std::i
     let columns = table.game.spec().zones_of(ZoneRole::Tableau);
     let stock = table.game.spec().first_of(ZoneRole::Stock).unwrap();
     for (a, b) in [(1, 10), (1, 2), (1, 6)] {
-        table.execute(Action::Pair(columns[a], columns[b])).unwrap();
+        let source = columns[a];
+        let old = table.game.zone(source).len();
+        assert!(table.game.zone(source).last().unwrap().face_up);
+        table.execute(Action::Pair(source, columns[b])).unwrap();
+        assert_eq!(table.game.zone(source).len(), old - 1);
+        assert!(table.game.zone(source).last().unwrap().face_up);
     }
     let before = table.game.clone();
     let next = *before.zone(stock).last().unwrap();

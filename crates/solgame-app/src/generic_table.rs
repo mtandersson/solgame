@@ -11,7 +11,7 @@ use solgame_core::engine::registry::Activation;
 use solgame_core::engine::{
     assist, registry,
     save::{SaveGame, MAX_ACTIONS},
-    Action, Game as _, GroupSlots, Layout, RuleGame, ZoneId, ZoneRole, MAX_GROUP_SLOTS,
+    Action, Game as _, GroupSlots, Layout, MaxRun, RuleGame, ZoneId, ZoneRole, MAX_GROUP_SLOTS,
 };
 use std::collections::VecDeque;
 use std::io;
@@ -187,9 +187,13 @@ impl GenericTable {
     fn source(&self, spot: Spot) -> Option<(ZoneId, usize)> {
         let len = self.game.zone(spot.zone).len();
         let count = match self.role(spot.zone) {
-            // A stacked (unfanned) pile is lifted whole, as in Accordion.
+            // Stacked rendering does not imply a whole-pile transfer. Only a
+            // typed whole-pile route (as in Accordion) changes the gesture.
             ZoneRole::Tableau
-                if self.game.spec().zones[spot.zone.index()].layout == Layout::Pile =>
+                if self.game.spec().zones[spot.zone.index()].layout == Layout::Pile
+                    && self.game.spec().rules.iter().any(|rule| {
+                        rule.from == ZoneRole::Tableau && rule.max_run == MaxRun::WholePile
+                    }) =>
             {
                 len
             }

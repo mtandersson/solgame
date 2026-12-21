@@ -137,6 +137,11 @@ fn four_seasons_has_a_seeded_rank_cross_and_one_stock_pass() -> std::io::Result<
             );
             assert_eq!(initial.zone(waste)[0].instance.0, 3);
             play(&mut table, cols[1], cols[3]);
+            assert_eq!(table.game.zone(cols[3]).len(), 2);
+            // The cross shows stacked cards like Accordion, but lifts the top only.
+            play(&mut table, cols[3], cols[1]);
+            assert_eq!(table.game.zone(cols[3]).len(), 1);
+            assert_eq!(table.game.zone(cols[1])[0].instance.0, 29);
         } else {
             assert_eq!(base.instance.0, 9);
             assert_eq!(initial.zone(waste)[0].instance.0, 48);

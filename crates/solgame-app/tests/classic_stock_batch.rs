@@ -357,3 +357,69 @@ fn shared_stock_boards_hit_and_replay_at_two_window_sizes() -> std::io::Result<(
     set_visible_span(0., 1000.);
     Ok(())
 }
+
+#[test]
+fn staircase_and_waste_only_games_share_desktop_hits_and_checkpoints() -> std::io::Result<()> {
+    use solgame_app::{board::set_visible_span, host::Projection};
+    for screen in [vec2(640., 360.), vec2(1280., 720.)] {
+        let projection = Projection::fit(screen, vec2(1000., 685.), 0., 1., vec2(0., 0.));
+        let bounds = projection.bounds();
+        set_visible_span(bounds.x, bounds.w);
+        for id in ["trigon", "double-trigon", "eight-sages"] {
+            let (mut table, from, to) = (0..128)
+                .find_map(|seed| {
+                    let table = GenericTable::new(id, seed).unwrap();
+                    let game = &table.game;
+                    let from_role = if id == "eight-sages" {
+                        ZoneRole::Waste
+                    } else {
+                        ZoneRole::Tableau
+                    };
+                    let (from, to) = game.legal_actions().into_iter().find_map(|a| {
+                        let Action::Move { from, to, count: 1 } = a else {
+                            return None;
+                        };
+                        let zones = &game.spec().zones;
+                        (zones[from.index()].role == from_role
+                            && zones[to.index()].role == ZoneRole::Tableau)
+                            .then_some((from, to))
+                    })?;
+                    Some((table, from, to))
+                })
+                .expect("a seeded opening has a qualifying move");
+            let initial = table.game.clone();
+            let board = GenericBoard::for_game(&table.game);
+            for zone in &initial.view().zones {
+                let point = board
+                    .card_rects(&initial, zone.id)
+                    .last()
+                    .copied()
+                    .unwrap_or_else(|| board.slot(zone.id).unwrap())
+                    .center();
+                let device = projection.device(point);
+                assert!(
+                    device.x >= 0. && device.x < screen.x && device.y >= 0. && device.y < screen.y,
+                    "{id} {:?} {device:?}",
+                    zone.id
+                );
+                assert_eq!(
+                    board
+                        .hit(&initial, projection.logical(device))
+                        .unwrap()
+                        .zone,
+                    zone.id
+                );
+            }
+            table.transfer(top(&table, &board, from), top(&table, &board, to));
+            assert_eq!(table.game.move_count(), 1);
+            let history = History::new(std::env::temp_dir().join("solgame-staircase-checkpoint"));
+            let save = SaveGame::decode(&table.save()?.encode().unwrap()).unwrap();
+            let mut resumed = GenericTable::from_save(save, &history)?;
+            assert_eq!(resumed.game, table.game);
+            resumed.undo();
+            assert_eq!(resumed.game, initial);
+        }
+    }
+    set_visible_span(0., 1000.);
+    Ok(())
+}

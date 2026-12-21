@@ -433,6 +433,47 @@ fn build(
     Arc::new(spec)
 }
 
+pub const TRIGON: &str = "trigon";
+pub const DOUBLE_TRIGON: &str = "double-trigon";
+
+pub fn trigon() -> Arc<GameSpec> {
+    suited_staircase(klondike(1), TRIGON, "Trigon")
+}
+
+pub fn double_trigon() -> Arc<GameSpec> {
+    suited_staircase(
+        super::double_klondike::double_klondike(),
+        DOUBLE_TRIGON,
+        "Double Trigon",
+    )
+}
+
+fn suited_staircase(mut game: Arc<GameSpec>, id: &str, title: &str) -> Arc<GameSpec> {
+    let spec = Arc::make_mut(&mut game);
+    spec.id = GameId::new(id);
+    spec.title = title.into();
+    spec.stock = Some(StockPolicy {
+        draw: 1,
+        redeals: Redeals::Unlimited,
+    });
+    spec.rules.retain(|rule| rule.from != ZoneRole::Foundation);
+    let link = Link {
+        rank: RankStep::Descending,
+        colour: ColourRule::Any,
+        suit: SuitRule::Same,
+    };
+    for rule in spec
+        .rules
+        .iter_mut()
+        .filter(|rule| rule.to == ZoneRole::Tableau)
+    {
+        rule.run = link;
+        rule.onto = link;
+    }
+    spec.validate().expect("valid suited staircase");
+    game
+}
+
 #[cfg(test)]
 mod catalog_opening_tests {
     use super::*;

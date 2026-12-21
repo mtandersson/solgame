@@ -1684,3 +1684,36 @@ pub fn evening_star() -> Arc<GameSpec> {
         },
     )
 }
+
+pub const EIGHT_SAGES: &str = "eight-sages";
+
+pub fn eight_sages() -> Arc<GameSpec> {
+    let mut game = classic_stock_game(
+        EIGHT_SAGES,
+        "Eight Sages",
+        (8, 1),
+        Link {
+            rank: RankStep::Descending,
+            colour: ColourRule::Alternating,
+            suit: SuitRule::Any,
+        },
+        MaxRun::One,
+        false,
+    );
+    let spec = Arc::make_mut(&mut game);
+    spec.rules
+        .retain(|rule| rule.from != ZoneRole::Tableau || rule.to != ZoneRole::Tableau);
+    spec.deal.insert(
+        1,
+        DealStep::OneEach {
+            role: ZoneRole::Waste,
+            face_up: true,
+        },
+    );
+    spec.stock = Some(StockPolicy {
+        draw: 1,
+        redeals: Redeals::Limited(1),
+    });
+    spec.validate().expect("valid Eight Sages rules");
+    game
+}

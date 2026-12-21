@@ -48,6 +48,7 @@ use super::{
         SUN_VAULT, SWITCHBACK, THREE_KEYS, TIDAL_RING, TURNING_MILL, TWIN_FALLS, WESTCLIFF,
     },
     forty_thieves::{busy_aces, famous_fifty, streets, BUSY_ACES, FAMOUS_FIFTY, STREETS},
+    forty_thieves::{eight_sages, EIGHT_SAGES},
     foundation_routes::{
         aces_and_kings, betsy_ross, calculation, interregnum, odd_and_even, ACES_AND_KINGS,
         BETSY_ROSS, CALCULATION, INTERREGNUM, ODD_AND_EVEN,
@@ -65,6 +66,7 @@ use super::{
         EASTCLIFF, EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, THUMB_AND_POUCH,
         WHITEHEAD, YUKON,
     },
+    klondike::{double_trigon, trigon, DOUBLE_TRIGON, TRIGON},
     links::{links, LINKS},
     monte_carlo::{monte_carlo, MONTE_CARLO},
     nestor::{
@@ -4704,6 +4706,77 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: TRIGON,
+        factory: trigon,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), ..DesktopProfile::DEFAULT },
+            name: "Trigon",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build down in suit and carry suited sequences together.",
+                layout: "7 columns start with a staircase from one to 7 cards, with only each top card exposed. The remaining 24 cards form the stock.",
+                stock: "Draw one to the waste. When the stock is empty, the waste can be recycled without limit.",
+                tip: "Protect vacant columns for Kings and King-led runs.",
+                objective: "Build 4 suited foundations from Ace through King.",
+                moves: &[
+                    "Move a card or suited descending run onto the next higher card of the same suit.",
+                    "Only a King or King-led suited run can fill a vacancy.",
+                    "Play only the top waste card. Turn an exposed hidden card face up. Foundation cards stay where they are.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["suited sequences", "draw one", "unlimited redeals"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: DOUBLE_TRIGON,
+        factory: double_trigon,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::NineCompact), ..DesktopProfile::DEFAULT },
+            name: "Double Trigon",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build down in suit and carry suited sequences together.",
+                layout: "9 columns start with a staircase from one to 9 cards, with only each top card exposed. The remaining 59 cards form the stock.",
+                stock: "Draw one to the waste. When the stock is empty, the waste can be recycled without limit.",
+                tip: "Protect vacant columns for Kings and King-led runs.",
+                objective: "Build 8 suited foundations from Ace through King.",
+                moves: &[
+                    "Move a card or suited descending run onto the next higher card of the same suit.",
+                    "Only a King or King-led suited run can fill a vacancy.",
+                    "Play only the top waste card. Turn an exposed hidden card face up. Foundation cards stay where they are.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["suited sequences", "draw one", "unlimited redeals"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: EIGHT_SAGES,
+        factory: eight_sages,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::EightCompact), ..DesktopProfile::DEFAULT },
+            name: "Eight Sages",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down from the waste only; tableau tops may go to foundations.",
+                layout: "Eight columns and the waste start with one open card each; 95 are left in the stock.",
+                stock: "Draw one card at a time; the waste can be recycled once.",
+                tip: "Avoid burying a useful card under a waste card that will not soon go home.",
+                objective: "Build eight suited foundations from Ace through King.",
+                moves: &[
+                    "Play the top waste card onto the next higher tableau card of the opposite colour or into any vacancy.",
+                    "Move top cards from the tableau or waste to suited foundations. No moves between columns or back from foundations.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "draw one", "one redeal", "waste only"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -5110,6 +5183,9 @@ mod tests {
             busy_aces(),
             famous_fifty(),
             streets(),
+            trigon(),
+            double_trigon(),
+            eight_sages(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

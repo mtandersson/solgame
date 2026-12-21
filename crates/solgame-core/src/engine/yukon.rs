@@ -6,6 +6,8 @@ use std::sync::Arc;
 use super::{klondike, spec::*};
 use crate::{Rank, Suit};
 
+pub const BRISBANE: &str = "brisbane";
+pub const QUEENIE: &str = "queenie";
 pub const MOOSEHIDE: &str = "moosehide";
 pub const ODESSA: &str = "odessa";
 pub const DOUBLE_YUKON: &str = "double-yukon";
@@ -18,6 +20,52 @@ const ANY: Link = Link {
     colour: ColourRule::Any,
     suit: SuitRule::Any,
 };
+
+pub fn brisbane() -> Arc<GameSpec> {
+    use ZoneRole::Tableau;
+    let mut spec = renamed(klondike::yukon(), BRISBANE, "Brisbane");
+    spec.deal = vec![
+        DealStep::Heights {
+            role: Tableau,
+            heights: vec![0, 1, 2, 3, 4, 5, 6],
+            face_up_tail: 0,
+        },
+        DealStep::Heights {
+            role: Tableau,
+            heights: vec![5, 5, 5, 4, 4, 4, 4],
+            face_up_tail: 5,
+        },
+    ];
+    for rule in &mut spec.rules {
+        if rule.from == Tableau && rule.to == Tableau {
+            rule.onto.colour = ColourRule::Any;
+        }
+    }
+    checked(spec)
+}
+
+pub fn queenie() -> Arc<GameSpec> {
+    let mut spec = renamed(klondike::yukon(), QUEENIE, "Queenie");
+    spec.zones.push(ZoneSpec::new(
+        "stock",
+        ZoneRole::Stock,
+        Layout::Pile,
+        (0, 0),
+    ));
+    spec.deal = vec![
+        opening([(1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 6), (7, 7)]),
+        DealStep::Rest {
+            role: ZoneRole::Stock,
+            face_up: false,
+        },
+    ];
+    spec.deal_row = Some(DealRowRule {
+        to: ZoneRole::Tableau,
+        require_no_empty: false,
+        width: DealRowWidth::AllowFinalPartial,
+    });
+    checked(spec)
+}
 
 pub fn moosehide() -> Arc<GameSpec> {
     let mut spec = renamed(klondike::yukon(), MOOSEHIDE, "Moosehide");

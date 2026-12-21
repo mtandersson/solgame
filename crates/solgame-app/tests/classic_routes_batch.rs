@@ -285,3 +285,198 @@ fn shared_empty_stack_geometry_retains_no_landing_accordion_piles() -> std::io::
     assert!(!board.shows_empty(&table.game, from));
     Ok(())
 }
+
+fn packed(table: &mut GenericTable, from: ZoneId, to: ZoneId, count: u8) {
+    let board = GenericBoard::for_game(&table.game);
+    let at = spot(table, to, vec2(640., 360.));
+    let rects = board.card_rects(&table.game, from);
+    let index = rects.len() - usize::from(count);
+    let rect = rects[index];
+    let hit = board
+        .hit(&table.game, vec2(rect.center().x, rect.y + 2.))
+        .unwrap();
+    assert_eq!((hit.zone, hit.index), (from, index));
+    let before = table.game.move_count();
+    table.transfer(Spot { zone: from, index }, at);
+    assert_eq!(table.game.move_count(), before + 1);
+}
+
+#[test]
+fn full_open_stock_run_games_have_distinct_openings_and_redeals() -> std::io::Result<()> {
+    for (id, count, height, supply, tops, waste_id, draw_id, home_count) in [
+        (
+            "eight-times-eight",
+            8,
+            8,
+            39,
+            &[33, 23, 50, 52, 64, 2, 44, 53][..],
+            14,
+            18,
+            8,
+        ),
+        ("single-rail", 4, 1, 47, &[35, 12, 29, 18][..], 43, 32, 4),
+    ] {
+        let mut table = GenericTable::new(id, 0)?;
+        let initial = table.game.clone();
+        let cols = initial.spec().zones_of(ZoneRole::Tableau);
+        let homes = initial.spec().zones_of(ZoneRole::Foundation);
+        let stock = initial.spec().first_of(ZoneRole::Stock).unwrap();
+        let waste = initial.spec().first_of(ZoneRole::Waste).unwrap();
+        assert_eq!(cols.len(), count);
+        assert!(
+            cols.iter()
+                .all(|&z| initial.zone(z).len() == height
+                    && initial.zone(z).iter().all(|c| c.face_up))
+        );
+        assert_eq!(
+            cols.iter()
+                .map(|&z| initial.zone(z).last().unwrap().instance.0)
+                .collect::<Vec<_>>(),
+            tops
+        );
+        assert_eq!(initial.zone(stock).len(), supply);
+        assert_eq!(homes.len(), home_count);
+        assert!(homes
+            .iter()
+            .all(|&h| initial.zone(h).is_empty()
+                && initial.spec().zones[h.index()].fixed_suit.is_some()));
+        assert_eq!(initial.zone(waste).len(), 1);
+        assert_eq!(initial.zone(waste)[0].instance.0, waste_id);
+        for size in [vec2(640., 360.), vec2(1280., 720.)] {
+            for z in &initial.view().zones {
+                spot(&table, z.id, size);
+            }
+        }
+        if id == "single-rail" {
+            play(&mut table, waste, cols[3]);
+        }
+        draw(&mut table, stock);
+        assert_eq!(table.game.zone(waste).last().unwrap().instance.0, draw_id);
+        while !table.game.zone(stock).is_empty() {
+            draw(&mut table, stock);
+        }
+        if id == "eight-times-eight" {
+            assert_eq!(table.game.zone(waste).len(), 40);
+            for _ in 0..2 {
+                draw(&mut table, stock);
+                assert!(table.game.zone(waste).is_empty());
+                assert_eq!(table.game.zone(stock).len(), 40);
+                while !table.game.zone(stock).is_empty() {
+                    draw(&mut table, stock);
+                }
+            }
+        } else {
+            assert!(!table.game.can_apply(Action::Draw));
+        }
+        replay(&table, &initial)?;
+    }
+
+    let mut table = GenericTable::new("eight-times-eight", 8)?;
+    let initial = table.game.clone();
+    let cols = initial.spec().zones_of(ZoneRole::Tableau);
+    let cards = initial.zone(cols[3]);
+    assert_eq!((cards[6].instance.0, cards[7].instance.0), (31, 4));
+    assert_eq!(initial.zone(cols[6]).last().unwrap().instance.0, 97);
+    packed(&mut table, cols[3], cols[6], 2);
+    replay(&table, &initial)
+}
+
+#[test]
+fn kingcell_uses_rank_only_packed_runs_limited_by_cells() -> std::io::Result<()> {
+    let mut table = GenericTable::new("king-cell", 1)?;
+    let initial = table.game.clone();
+    let cols = initial.spec().zones_of(ZoneRole::Tableau);
+    let cells = initial.spec().zones_of(ZoneRole::Cell);
+    let homes = initial.spec().zones_of(ZoneRole::Foundation);
+    assert_eq!(cells.len(), 4);
+    assert_eq!(homes.len(), 4);
+    assert!(cells
+        .iter()
+        .chain(&homes)
+        .all(|&z| initial.zone(z).is_empty()));
+    assert_eq!(
+        cols.iter()
+            .map(|&z| initial.zone(z).len())
+            .collect::<Vec<_>>(),
+        [7, 7, 7, 7, 6, 6, 6, 6]
+    );
+    assert!(initial
+        .view()
+        .zones
+        .iter()
+        .all(|z| z.cards.iter().all(|c| c.face_up)));
+    assert_eq!(
+        (
+            initial.zone(cols[1])[5].instance.0,
+            initial.zone(cols[1])[6].instance.0
+        ),
+        (17, 16)
+    );
+    assert_eq!(initial.zone(cols[4])[5].instance.0, 18);
+    assert!(initial.spec().first_of(ZoneRole::Stock).is_none());
+    for size in [vec2(640., 360.), vec2(1280., 720.)] {
+        for z in &initial.view().zones {
+            spot(&table, z.id, size);
+        }
+    }
+    packed(&mut table, cols[1], cols[4], 2);
+    replay(&table, &initial)?;
+    let mut table = GenericTable::new("king-cell", 1)?;
+    for (i, column) in [0, 2, 3, 5].into_iter().enumerate() {
+        play(&mut table, cols[column], cells[i]);
+    }
+    assert!(!table.game.can_apply(Action::Move {
+        from: cols[1],
+        to: cols[4],
+        count: 2
+    }));
+    replay(&table, &initial)
+}
+
+#[test]
+fn final_batch_foundation_takebacks_use_declared_shared_routes() -> std::io::Result<()> {
+    use solgame_core::Rank;
+    for id in ["eight-times-eight", "single-rail", "king-cell"] {
+        let mut witnessed = false;
+        for seed in 0..128 {
+            let mut table = GenericTable::new(id, seed)?;
+            let initial = table.game.clone();
+            let cols = initial.spec().zones_of(ZoneRole::Tableau);
+            let homes = initial.spec().zones_of(ZoneRole::Foundation);
+            let mut sources = cols.clone();
+            sources.extend(initial.spec().first_of(ZoneRole::Waste));
+            let Some((from, home)) = sources.iter().find_map(|&from| {
+                let top = initial.zone(from).last()?.card;
+                if top.rank != Rank::Ace {
+                    return None;
+                }
+                homes
+                    .iter()
+                    .copied()
+                    .find(|&home| initial.can_apply(mv(from, home)))
+                    .map(|home| (from, home))
+            }) else {
+                continue;
+            };
+            play(&mut table, from, home);
+            if id == "king-cell" {
+                let cells = initial.spec().zones_of(ZoneRole::Cell);
+                play(&mut table, home, cells[0]);
+                play(&mut table, cells[0], cells[1]);
+            } else if let Some(to) = cols
+                .iter()
+                .copied()
+                .find(|&to| table.game.can_apply(mv(home, to)))
+            {
+                play(&mut table, home, to);
+            } else {
+                continue;
+            }
+            replay(&table, &initial)?;
+            witnessed = true;
+            break;
+        }
+        assert!(witnessed, "{id}");
+    }
+    Ok(())
+}

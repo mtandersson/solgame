@@ -237,3 +237,90 @@ fn double_klondike_recycles_the_one_card_stock_exactly_once() -> std::io::Result
     assert_eq!(table.game.move_count(), 119);
     Ok(())
 }
+
+#[test]
+fn steps_deals_seven_columns_and_allows_exactly_one_redeal() -> std::io::Result<()> {
+    use solgame_core::engine::double_klondike::STEPS;
+    let mut table = GenericTable::new(STEPS, 0)?;
+    let spec = table.game.spec();
+    let stock = spec.first_of(ZoneRole::Stock).unwrap();
+    let waste = spec.first_of(ZoneRole::Waste).unwrap();
+    let columns = spec.zones_of(ZoneRole::Tableau);
+    let bases = spec.zones_of(ZoneRole::Foundation);
+    assert_eq!((columns.len(), bases.len()), (7, 8));
+    for (i, &z) in columns.iter().enumerate() {
+        let pile = table.game.zone(z);
+        assert_eq!(pile.len(), i + 1);
+        assert!(pile.iter().enumerate().all(|(j, c)| c.face_up == (j == i)));
+    }
+    assert!(table.game.zone(stock).iter().all(|c| !c.face_up));
+    assert_eq!(table.game.zone(stock).len(), 76);
+    assert!(table.game.zone(waste).is_empty());
+    let board = GenericBoard::for_game(&table.game);
+    for z in [stock, waste].into_iter().chain(columns).chain(bases) {
+        stock_top(&table, &board, z);
+    }
+    for _ in 0..76 {
+        table.draw();
+    }
+    assert_eq!(
+        (table.game.zone(stock).len(), table.game.zone(waste).len()),
+        (0, 76)
+    );
+    table.draw();
+    assert_eq!(
+        (table.game.zone(stock).len(), table.game.zone(waste).len()),
+        (76, 0)
+    );
+    table.undo();
+    assert_eq!(table.game.zone(waste).len(), 76);
+    table.redo();
+    assert_eq!(table.game.zone(stock).len(), 76);
+    assert_eq!(
+        SaveGame::decode(&table.save()?.encode().unwrap())
+            .unwrap()
+            .replay()
+            .unwrap(),
+        table.game
+    );
+    for _ in 0..76 {
+        table.draw();
+    }
+    assert_eq!(table.game.zone(stock).len(), 0);
+    assert_eq!(table.game.zone(waste).len(), 76);
+    assert!(!table.game.can_apply(Action::Redeal));
+    Ok(())
+}
+
+#[test]
+fn steps_accepts_a_non_king_in_a_reachable_vacancy() -> std::io::Result<()> {
+    use solgame_core::engine::double_klondike::STEPS;
+    for seed in 0..64 {
+        let mut table = GenericTable::new(STEPS, seed)?;
+        let columns = table.game.spec().zones_of(ZoneRole::Tableau);
+        let first = columns[0];
+        let Some(mv) = table
+            .game
+            .legal_actions()
+            .into_iter()
+            .find(|m| matches!(*m, Action::Move { from, count: 1, .. } if from == first))
+        else {
+            continue;
+        };
+        table.execute(mv).unwrap();
+        assert!(table.game.zone(first).is_empty());
+        let Some(&source) = columns[1..].iter().find(|&&z| {
+            table
+                .game
+                .zone(z)
+                .last()
+                .is_some_and(|c| c.card.rank != solgame_core::Rank::King)
+        }) else {
+            continue;
+        };
+        table.execute(one(source, first)).unwrap();
+        assert_eq!(table.game.zone(first).len(), 1);
+        return Ok(());
+    }
+    panic!("expected a seeded legal vacancy and non-king placement");
+}

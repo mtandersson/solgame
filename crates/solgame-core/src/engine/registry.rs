@@ -18,7 +18,7 @@ use super::{
     },
     clock::{clock, CLOCK},
     corner_suite::{corner_suite, CORNER_SUITE},
-    double_klondike::{double_klondike, DOUBLE_KLONDIKE},
+    double_klondike::{double_klondike, steps, DOUBLE_KLONDIKE, STEPS},
     fan::{
         bear_river, cruel, fan, la_belle_lucie, scotch_patience, shamrocks, super_flower_garden,
         three_shuffles_and_a_draw, trefoil, BEAR_RIVER, CRUEL, FAN, LA_BELLE_LUCIE,
@@ -4277,6 +4277,34 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: STEPS,
+        factory: steps,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 230 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Steps",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build eight foundations from a seven-column staircase and two decks.",
+                layout: "The seven columns start with one through seven cards. Only the top card of each column is face up. The other 76 cards form the stock.",
+                stock: "Draw one card at a time; when the stock runs out, recycle the waste once.",
+                tip: "An empty column can hold any exposed card or valid run, so uncover short columns early.",
+                objective: "Build eight foundations from Ace through King, two in each suit.",
+                moves: &[
+                    ALTERNATE,
+                    "Carry an exposed descending run in alternating colours, or play the top card of the waste.",
+                    "Any exposed card or valid run may fill a vacant column.",
+                    "Start an empty foundation with any Ace, then build up in that suit.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "one redeal", "open vacancies"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -4666,6 +4694,7 @@ mod tests {
             seven_by_four(),
             seven_by_five(),
             double_freecell_traditional(),
+            steps(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

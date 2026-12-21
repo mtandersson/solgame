@@ -4,7 +4,9 @@
 //! (row by row across the columns). Cards that have not left yet stay hidden in
 //! the deck, flying cards are drawn above the board, and landed cards are drawn
 //! as usual, so any input can finish the deal at once.
+use card_table::{Deal, DealPhase, DealTarget, EaseOutCubic, Rect as TableRect};
 use macroquad::prelude::Rect;
+use std::time::Duration;
 
 #[derive(Clone, Copy, Default)]
 pub struct DealMotion {
@@ -86,58 +88,78 @@ impl DealMotion {
         earlier_rows + this_row
     }
 
-    pub fn landed(self, rank: usize, total: usize) -> bool {
-        matches!(
-            self.place(Rect::default(), rank, total, Rect::default()),
-            Dealt::Landed
-        )
+    /// Sample the common card-table deal against current projected geometry.
+    /// Ordinals identify physical destinations, never card faces.
+    pub fn sample(self, origin: Rect, targets: &[Rect]) -> Vec<Dealt> {
+        let Some(time) = self.time else {
+            return Vec::new();
+        };
+        let to_table = |r: Rect| TableRect::new(r.x, r.y, r.w, r.h);
+        let Ok(deal) = Deal::staggered(
+            to_table(origin),
+            targets.iter().enumerate().map(|(key, &rect)| DealTarget {
+                key,
+                destination: to_table(rect),
+            }),
+            Duration::from_secs_f32(Self::span() / targets.len().max(1) as f32),
+            Duration::from_secs_f32(Self::flight()),
+        ) else {
+            // Invalid presentation geometry must not hide a playable board.
+            return Vec::new();
+        };
+        deal.sample(Duration::from_secs_f32(time), &EaseOutCubic)
+            .map(|frame| match frame.phase {
+                DealPhase::Waiting => Dealt::Waiting,
+                // Solgame treats the exact departure instant as still part
+                // of the deck; no duplicate back is painted at the source.
+                DealPhase::InFlight if frame.progress == 0.0 => Dealt::Waiting,
+                DealPhase::InFlight => {
+                    let target = targets[*frame.key];
+                    Dealt::Flying(Rect::new(frame.rect.x, frame.rect.y, target.w, target.h))
+                }
+                DealPhase::Arrived => Dealt::Landed,
+            })
+            .collect()
     }
 
-    fn delay(rank: usize, total: usize) -> f32 {
-        Self::span() * rank as f32 / total.max(1) as f32
-    }
-
-    /// Cards that haven't left the source, excluding cards already in flight.
-    pub fn waiting(self, total: usize) -> usize {
-        self.time.map_or(0, |time| {
-            (0..total)
-                .filter(|&rank| time <= Self::delay(rank, total))
-                .count()
-        })
-    }
-
-    /// The rendered depth represents the fraction left, not the physical
-    /// number of overlapping sprites. A one-card stack has only its top back.
-    pub fn source_layers(self, total: usize) -> usize {
+    /// The rendered depth is proportional to the sampled cards still waiting.
+    pub fn source_depth(self, frames: &[Dealt]) -> usize {
+        let total = frames.len();
         if total == 0 || self.is_spider_stock_row() {
             return 0;
         }
-        let max_layers = total.min(6);
-        self.waiting(total)
-            .saturating_mul(max_layers)
+        frames
+            .iter()
+            .filter(|&&frame| frame == Dealt::Waiting)
+            .count()
+            .saturating_mul(total.min(6))
             .div_ceil(total)
     }
 
-    /// Where the `rank`-th of `total` cards is drawn, leaving from `origin`.
+    #[cfg(test)]
+    fn waiting(self, total: usize) -> usize {
+        self.sample(Rect::default(), &vec![Rect::default(); total])
+            .iter()
+            .filter(|&&frame| frame == Dealt::Waiting)
+            .count()
+    }
+
+    #[cfg(test)]
+    fn source_layers(self, total: usize) -> usize {
+        self.source_depth(&self.sample(Rect::default(), &vec![Rect::default(); total]))
+    }
+
+    #[cfg(test)]
+    pub fn landed(self, rank: usize, total: usize) -> bool {
+        self.place(Rect::default(), rank, total, Rect::default()) == Dealt::Landed
+    }
+
+    #[cfg(test)]
     pub fn place(self, origin: Rect, rank: usize, total: usize, rect: Rect) -> Dealt {
-        let Some(time) = self.time else {
-            return Dealt::Landed;
-        };
-        let delay = Self::delay(rank, total);
-        let phase = (time - delay) / Self::flight();
-        if phase <= 0.0 {
-            return Dealt::Waiting;
-        }
-        if phase >= 1.0 {
-            return Dealt::Landed;
-        }
-        let t = 1.0 - (1.0 - phase).powi(3);
-        Dealt::Flying(Rect::new(
-            origin.x + (rect.x - origin.x) * t,
-            origin.y + (rect.y - origin.y) * t,
-            rect.w,
-            rect.h,
-        ))
+        self.sample(origin, &vec![rect; total])
+            .get(rank)
+            .copied()
+            .unwrap_or(Dealt::Landed)
     }
 }
 
@@ -339,7 +361,7 @@ mod tests {
 
     #[test]
     fn animation_speed_stretches_or_skips_the_deal_but_never_beats_reduced_motion() {
-        use crate::motion_speed::{set_for_test, Speed};
+        use crate::motion_speed::{Speed, set_for_test};
         let frames_until_done = |speed: Speed| {
             set_for_test(speed);
             let mut motion = DealMotion::default();

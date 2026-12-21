@@ -4,10 +4,10 @@
 //! Chrome and labels outside the piles stay with the caller.
 
 use crate::{
-    art, board_band, board_face, card_back_themed, card_flight, draw_dealing, empty, face_band,
-    face_themed, focus_frame, paint_dealt, rgb, Appearance, DealMotion,
+    Appearance, DealMotion, Dealt, art, board_band, board_face, card_back_themed, card_flight,
+    draw_dealing, empty, face_band, face_themed, focus_frame, paint_deal_frame, rgb,
 };
-use macroquad::prelude::{draw_line, draw_rectangle, Color, Rect, WHITE};
+use macroquad::prelude::{Color, Rect, WHITE, draw_line, draw_rectangle};
 use solgame_app::generic_board::GenericBoard;
 use solgame_app::stock_display::{StockAmounts, StockDisplay};
 use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
@@ -98,8 +98,13 @@ pub fn empty_stock(slot: Rect, display: StockDisplay, amounts: StockAmounts) {
         amounts.captions().next()
     };
     if let Some((number, unit)) = quantity.as_deref().and_then(|text| text.split_once(' ')) {
-        if let Some([(action_y, action_size), (number_y, number_size), (unit_y, unit_size)]) =
-            compact_quantity_lines(slot)
+        if let Some(
+            [
+                (action_y, action_size),
+                (number_y, number_size),
+                (unit_y, unit_size),
+            ],
+        ) = compact_quantity_lines(slot)
         {
             let ink = if contrast || ready {
                 WHITE
@@ -299,6 +304,24 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
     let stock_display = StockDisplay::for_game(game);
     use solgame_app::host::{BoardView, Pile};
     let view = BoardView { game, board };
+    let deal = if paint.motion.active() && total > 0 {
+        // Keep an ordinal even for a temporarily unprojected card so later
+        // cards preserve their stagger. Absent destinations never get drawn.
+        let mut targets = vec![paint.deal_from; total];
+        for pile in view.piles() {
+            for (index, rect) in pile.rects.into_iter().enumerate() {
+                if let Some(target) = (paint.deal_order)(pile.zone, index)
+                    .and_then(|ordinal| targets.get_mut(ordinal))
+                {
+                    *target = (paint.spread)(pile.zone, index).unwrap_or(rect);
+                }
+            }
+        }
+        paint.motion.sample(paint.deal_from, &targets)
+    } else {
+        Vec::new()
+    };
+    let phase = |ordinal: usize| deal.get(ordinal).copied().unwrap_or(Dealt::Landed);
     for Pile {
         zone,
         slot,
@@ -344,7 +367,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
         // stacked destination need a flight of their own.
         if paint.motion.active() && !fanned {
             if let Some(top_landed) = (0..cards.len()).rfind(|&index| {
-                (paint.deal_order)(zone, index).is_none_or(|o| paint.motion.landed(o, total))
+                (paint.deal_order)(zone, index).is_none_or(|o| phase(o) == Dealt::Landed)
             }) {
                 start = start.min(top_landed);
             }
@@ -354,14 +377,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
         for (index, (state, &rect)) in cards.iter().zip(&rects).enumerate().skip(first) {
             let ordinal = (paint.deal_order)(zone, index);
             if let Some(ordinal) = ordinal {
-                if !paint_dealt(
-                    paint.motion,
-                    paint.deal_from,
-                    (ordinal, total),
-                    rect,
-                    state.card,
-                    state.face_up,
-                ) {
+                if !paint_deal_frame(paint.motion, phase(ordinal), state.card, state.face_up) {
                     landed[index] = false;
                     continue;
                 }
@@ -370,7 +386,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                 continue;
             }
             let next_landed =
-                (paint.deal_order)(zone, index + 1).is_none_or(|o| paint.motion.landed(o, total));
+                (paint.deal_order)(zone, index + 1).is_none_or(|o| phase(o) == Dealt::Landed);
             let band = rects
                 .get(index + 1)
                 .filter(|_| fanned && next_landed)
@@ -482,12 +498,14 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
     // backs represent only the part of the opening deal yet to depart.
     let origin = paint.deal_from;
     let layer_step = (origin.w * 0.02).min(2.5);
-    for depth in (0..paint.motion.source_layers(total)).rev() {
-        let delta = depth as f32 * layer_step;
-        card_back_themed(
-            Rect::new(origin.x + delta, origin.y + delta, origin.w, origin.h),
-            paint.look.back,
-        );
+    let layers = paint.motion.source_depth(&deal);
+    let offset = layers.saturating_sub(1) as f32 * layer_step;
+    let back = card_table::Rect::new(origin.x + offset, origin.y + offset, origin.w, origin.h);
+    if let Some(pile) = card_table::Pile::fan(back, (-layer_step, -layer_step), layers) {
+        for slot in pile.slots(None) {
+            let r = slot.rect;
+            card_back_themed(Rect::new(r.x, r.y, r.w, r.h), paint.look.back);
+        }
     }
     draw_dealing(paint.look);
 }
@@ -558,9 +576,11 @@ mod tests {
                 let area = stock_count_area(game, &board, stock, slot, play, lines).unwrap();
                 assert!(area.y > slot.bottom(), "{size:?} {slot:?} {area:?}");
                 assert!(area.bottom() < play.bottom());
-                assert!(board
-                    .hit(game, slot.center())
-                    .is_some_and(|hit| hit.zone == stock));
+                assert!(
+                    board
+                        .hit(game, slot.center())
+                        .is_some_and(|hit| hit.zone == stock)
+                );
                 assert!(board.hit(game, area.center()).is_none());
             }
         }
@@ -570,8 +590,11 @@ mod tests {
     #[test]
     fn gaps_stock_reserves_a_large_digit_between_separate_action_and_unit_lines() {
         let slot = Rect::new(33., 515., 66., 84.);
-        let [(action, action_size), (number, number_size), (unit, unit_size)] =
-            compact_quantity_lines(slot).unwrap();
+        let [
+            (action, action_size),
+            (number, number_size),
+            (unit, unit_size),
+        ] = compact_quantity_lines(slot).unwrap();
         assert!(action - action_size > slot.y);
         assert!(action < number && number < unit && unit < slot.bottom());
         assert!(number_size > action_size && number_size > unit_size);

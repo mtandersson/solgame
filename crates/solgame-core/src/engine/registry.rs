@@ -27,8 +27,9 @@ use super::{
     five_piles::{five_piles, FIVE_PILES},
     flower_garden::{flower_garden, wildflower, FLOWER_GARDEN, WILDFLOWER},
     forty_thieves::{
-        alternations, breakwater, diplomat, interchange, limited, lucas, maria, napoleons_shoulder,
-        ALTERNATIONS, BREAKWATER, DIPLOMAT, INTERCHANGE, LIMITED, LUCAS, MARIA, NAPOLEONS_SHOULDER,
+        alternations, breakwater, diplomat, floradora, interchange, limited, lucas, maria,
+        napoleons_shoulder, napoleons_square, ALTERNATIONS, BREAKWATER, DIPLOMAT, FLORADORA,
+        INTERCHANGE, LIMITED, LUCAS, MARIA, NAPOLEONS_SHOULDER, NAPOLEONS_SQUARE,
     },
     forty_thieves::{
         amber_lock, archipelago, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
@@ -4590,6 +4591,46 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: FLORADORA,
+        factory: floradora,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }), ..DesktopProfile::DEFAULT },
+            name: "Floradora",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down with single cards and send the Kings to their own home.",
+                layout: "Six columns of six open cards; 68 cards in the stock.",
+                stock: "Draw one card at a time; the waste cannot be turned over.",
+                tip: "Clear a column to make space for a difficult top card.",
+                objective: "Build eight suited Ace-to-Queen foundations and place all eight Kings together.",
+                moves: &["Move one card onto the next higher rank in any suit, or into an empty column.", "Only the top waste card can be played. Foundation cards stay where they are."],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "draw one", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: NAPOLEONS_SQUARE,
+        factory: napoleons_square,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(12)), ..DesktopProfile::DEFAULT },
+            name: "Napoleon's Square",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build down with suited runs and build up suited foundations.",
+                layout: "Twelve columns of four open cards; 56 cards in the stock.",
+                stock: "Draw one card at a time; the waste cannot be turned over.",
+                tip: "Keep suited sequences together to move several cards in one turn.",
+                objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
+                moves: &["Place a single card or descending suited run on the next higher card of that suit, or in an empty column.", "Only the top waste card can be played. Foundation cards stay where they are."],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["two decks", "draw one", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -4991,6 +5032,8 @@ mod tests {
             chameleon(),
             brisbane(),
             queenie(),
+            floradora(),
+            napoleons_square(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

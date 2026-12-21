@@ -804,3 +804,74 @@ fn evening_star_opening_and_replay() {
         |a, b| a.rank.value() == b.rank.value() + 1 && a.suit == b.suit,
     );
 }
+
+#[test]
+fn floradora_and_napoleons_square_use_distinct_two_deck_rules() {
+    for (id, seed, cols, height, stock_count, first_draw) in [
+        ("floradora", 0, 6, 6, 68, 84),
+        ("napoleons-square", 2, 12, 4, 56, 102),
+    ] {
+        let mut game = registry::lookup_str(id).unwrap().start(seed).unwrap();
+        let initial = game.clone();
+        let columns = game.spec().zones_of(ZoneRole::Tableau);
+        let homes = game.spec().zones_of(ZoneRole::Foundation);
+        let stock = game.spec().first_of(ZoneRole::Stock).unwrap();
+        let waste = game.spec().first_of(ZoneRole::Waste).unwrap();
+        let floradora = id == "floradora";
+        assert_eq!(columns.len(), cols);
+        assert_eq!(homes.len(), if floradora { 9 } else { 8 });
+        for column in &columns {
+            assert_eq!(game.zone(*column).len(), height);
+            assert!(game.zone(*column).iter().all(|card| card.face_up));
+        }
+        assert!(game.zone(waste).is_empty());
+        assert_eq!(game.zone(stock).len(), stock_count);
+        assert_full_deck(&game);
+        let mv = |from, to, count| Action::Move { from, to, count };
+        if floradora {
+            assert!(game.can_apply(mv(columns[2], columns[0], 1)));
+            assert!(!game.can_apply(mv(columns[2], homes[8], 1)));
+            assert!(!game.can_apply(mv(columns[0], homes[0], 1)));
+            assert_eq!(
+                game.spec().zones[usize::from(homes[0].0)].capacity,
+                Some(12)
+            );
+            assert_eq!(game.spec().zones[usize::from(homes[8].0)].capacity, Some(8));
+        }
+        let action = if floradora {
+            mv(columns[0], homes[8], 1)
+        } else {
+            mv(columns[9], columns[3], 2)
+        };
+        game.apply(action).unwrap();
+        if floradora {
+            assert_eq!(game.zone(homes[8])[0].instance.0, 25);
+            assert!(!game.can_apply(mv(homes[8], columns[0], 1)));
+        } else {
+            let cards = game.zone(columns[3]);
+            assert_eq!(cards[cards.len() - 2].instance.0, 88);
+            assert_eq!(cards.last().unwrap().instance.0, 35);
+        }
+        let mut save = SaveGame::new(game.deal_id());
+        save.actions.push(action);
+        for n in 0..stock_count {
+            game.apply(Action::Draw).unwrap();
+            save.actions.push(Action::Draw);
+            if n == 0 {
+                assert_eq!(game.zone(waste).last().unwrap().instance.0, first_draw);
+            }
+        }
+        assert_eq!(game.apply(Action::Draw), Err(IllegalMove::NoRedeals));
+        assert_eq!(
+            SaveGame::decode(&save.encode().unwrap())
+                .unwrap()
+                .replay()
+                .unwrap(),
+            game
+        );
+        for _ in &save.actions {
+            assert!(game.undo());
+        }
+        assert_eq!(game.view(), initial.view());
+    }
+}

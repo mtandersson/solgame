@@ -279,3 +279,59 @@ fn napoleon_vacancy_accepts_the_waste_but_not_another_tableau() -> std::io::Resu
     assert!(game.zone(waste).is_empty());
     Ok(())
 }
+
+#[test]
+fn shared_stock_boards_hit_and_replay_at_two_window_sizes() -> std::io::Result<()> {
+    use solgame_app::{board::set_visible_span, host::Projection};
+    for screen in [vec2(640., 360.), vec2(1280., 720.)] {
+        let projection = Projection::fit(screen, vec2(1000., 685.), 0., 1., vec2(0., 0.));
+        let bounds = projection.bounds();
+        set_visible_span(bounds.x, bounds.w);
+        for (id, seed) in [("floradora", 0), ("napoleons-square", 2)] {
+            let mut table = GenericTable::new(id, seed)?;
+            let initial = table.game.clone();
+            let columns = initial.spec().zones_of(ZoneRole::Tableau);
+            let stock = initial.spec().first_of(ZoneRole::Stock).unwrap();
+            let board = GenericBoard::for_game(&table.game);
+            let hit = |zone, index: usize| {
+                let rects = board.card_rects(&table.game, zone);
+                let rect = rects
+                    .get(index)
+                    .copied()
+                    .unwrap_or_else(|| board.slot(zone).unwrap());
+                let point = if index + 1 < rects.len() {
+                    vec2(rect.center().x, rect.y + 2.)
+                } else {
+                    rect.center()
+                };
+                let device = projection.device(point);
+                assert!(device.x >= 0. && device.x < screen.x);
+                assert!(device.y >= 0. && device.y < screen.y);
+                let found = board.hit(&table.game, projection.logical(device)).unwrap();
+                assert_eq!((found.zone, found.index), (zone, index));
+                Spot { zone, index }
+            };
+            let (source, target) = if id == "floradora" {
+                let kings = initial.spec().zones_of(ZoneRole::Foundation)[8];
+                assert!(!board
+                    .slot(stock)
+                    .unwrap()
+                    .overlaps(&board.slot(kings).unwrap()));
+                (hit(columns[0], 5), hit(kings, 0))
+            } else {
+                hit(columns[11], 3);
+                (hit(columns[9], 2), hit(columns[3], 3))
+            };
+            table.transfer(source, target);
+            assert_eq!(table.game.move_count(), 1);
+            let history = History::new(std::env::temp_dir().join("solgame-stock-home-test"));
+            let save = SaveGame::decode(&table.save()?.encode().unwrap()).unwrap();
+            let mut resumed = GenericTable::from_save(save, &history)?;
+            assert_eq!(resumed.game, table.game);
+            resumed.undo();
+            assert_eq!(resumed.game, initial);
+        }
+    }
+    set_visible_span(0., 1000.);
+    Ok(())
+}

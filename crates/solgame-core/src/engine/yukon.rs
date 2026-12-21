@@ -6,6 +6,7 @@ use std::sync::Arc;
 use super::{klondike, spec::*};
 use crate::{Rank, Suit};
 
+pub const MOOSEHIDE: &str = "moosehide";
 pub const ODESSA: &str = "odessa";
 pub const DOUBLE_YUKON: &str = "double-yukon";
 pub const YUKON_CELLS: &str = "yukon-cells";
@@ -17,6 +18,20 @@ const ANY: Link = Link {
     colour: ColourRule::Any,
     suit: SuitRule::Any,
 };
+
+pub fn moosehide() -> Arc<GameSpec> {
+    let mut spec = renamed(klondike::yukon(), MOOSEHIDE, "Moosehide");
+    for rule in &mut spec.rules {
+        if rule.from == ZoneRole::Tableau && rule.to == ZoneRole::Tableau {
+            rule.onto = Link {
+                rank: RankStep::Descending,
+                colour: ColourRule::Any,
+                suit: SuitRule::Different,
+            };
+        }
+    }
+    checked(spec)
+}
 
 pub fn odessa() -> Arc<GameSpec> {
     let mut spec = renamed(klondike::russian(), ODESSA, "Odessa");

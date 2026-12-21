@@ -93,8 +93,8 @@ use super::{
     tripeaks::{tripeaks, TRIPEAKS_NON_WRAPPING},
     trusty_twelve::{trusty_twelve, TRUSTY_TWELVE},
     yukon::{
-        double_yukon, hawaiian, odessa, russian_point, yukon_cells, DOUBLE_YUKON, HAWAIIAN, ODESSA,
-        RUSSIAN_POINT, YUKON_CELLS,
+        double_yukon, hawaiian, moosehide, odessa, russian_point, yukon_cells, DOUBLE_YUKON,
+        HAWAIIAN, MOOSEHIDE, ODESSA, RUSSIAN_POINT, YUKON_CELLS,
     },
     GameId, GameSpec, Redeals, RuleGame, SpecError,
 };
@@ -4305,6 +4305,33 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: MOOSEHIDE,
+        factory: moosehide,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Columns(Strip::SevenSuited),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Moosehide",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Carry exposed tails as in Yukon, but build on a different suit.",
+                layout: "Seven columns start with 1, 6, 7, 8, 9, 10 and 11 cards. The first is open; the other columns show five cards each.",
+                stock: "The whole deck is on the table; there is no stock or redeal.",
+                tip: "Same-colour cards of different suits can connect. Use that extra freedom to expose a hidden card.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "A face-up tail can travel intact even when its own cards are out of sequence.",
+                    "The first card in the tail must be one rank below the destination and of a different suit. Only a King can fill an empty column.",
+                    "Only a top card can go to a foundation. Cards sent there stay there.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["yukon family", "different suits", "mixed tails"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -4695,6 +4722,7 @@ mod tests {
             seven_by_five(),
             double_freecell_traditional(),
             steps(),
+            moosehide(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

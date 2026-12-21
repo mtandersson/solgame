@@ -8,7 +8,7 @@ use solgame_app::{
 use solgame_core::engine::{
     klondike::YUKON,
     save::SaveGame,
-    yukon::{DOUBLE_YUKON, HAWAIIAN, ODESSA, RUSSIAN_POINT, YUKON_CELLS},
+    yukon::{DOUBLE_YUKON, HAWAIIAN, MOOSEHIDE, ODESSA, RUSSIAN_POINT, YUKON_CELLS},
     Action, Game as _, ZoneId, ZoneRole,
 };
 
@@ -65,7 +65,14 @@ fn shared_desktop_yukon_recipes_have_distinct_openings_and_reachable_piles() -> 
         usize,
         usize,
     );
-    let cases: [Opening; 5] = [
+    let cases: [Opening; 6] = [
+        (
+            MOOSEHIDE,
+            &[1, 6, 7, 8, 9, 10, 11],
+            &[1, 5, 5, 5, 5, 5, 5],
+            4,
+            0,
+        ),
         (ODESSA, &[6, 8, 8, 8, 8, 8, 6], &[3, 5, 5, 5, 5, 5, 3], 4, 0),
         (
             DOUBLE_YUKON,
@@ -213,5 +220,41 @@ fn hawaiian_plays_only_the_reserve_top_and_does_not_refill_it() -> std::io::Resu
     assert_eq!(table.game.zone(reserve), &before[..53]);
     assert_eq!(table.game.zone(columns[6]).last(), before.last());
     assert!(!table.game.can_apply(move_cards(columns[6], 1, reserve)));
+    checkpoint(&table)
+}
+
+#[test]
+fn moosehide_carries_unordered_same_colour_tail_on_a_different_suit() -> std::io::Result<()> {
+    let mut table = GenericTable::new(MOOSEHIDE, 0)?;
+    let legacy = GenericTable::new(YUKON, 0)?;
+    let columns = table.game.spec().zones_of(ZoneRole::Tableau);
+    let legacy_cols = legacy.game.spec().zones_of(ZoneRole::Tableau);
+    let before = table.game.clone();
+    let from = columns[6];
+    let to = columns[2];
+    let hidden = before.zone(from).len() - 5;
+    let tail = &before.zone(from)[hidden..];
+    let start = tail[0].card;
+    let dest = before.zone(to).last().unwrap().card;
+    assert_ne!(start.suit, dest.suit);
+    assert_eq!(start.suit.is_red(), dest.suit.is_red());
+    assert_eq!(start.rank.value() + 1, dest.rank.value());
+    assert!(tail
+        .windows(2)
+        .any(|p| p[0].card.rank.value() != p[1].card.rank.value() + 1));
+    assert!(!legacy
+        .game
+        .can_apply(move_cards(legacy_cols[6], 5, legacy_cols[2])));
+    assert!(!table.game.can_apply(move_cards(columns[3], 2, columns[5])));
+    transfer(&mut table, from, 5, to);
+    assert_eq!(&table.game.zone(to)[before.zone(to).len()..], tail);
+    let exposed = table.game.zone(from).last().unwrap();
+    assert_eq!(exposed.instance, before.zone(from)[hidden - 1].instance);
+    assert!(exposed.face_up && !before.zone(from)[hidden - 1].face_up);
+    let moved = table.game.clone();
+    table.undo();
+    assert_eq!(table.game.view(), before.view());
+    table.redo();
+    assert_eq!(table.game.view(), moved.view());
     checkpoint(&table)
 }

@@ -68,6 +68,7 @@ use super::{
         EASTCLIFF, EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, THUMB_AND_POUCH,
         WHITEHEAD, YUKON,
     },
+    klondike::{brigade, king_albert, raglan, stonewall, BRIGADE, KING_ALBERT, RAGLAN, STONEWALL},
     klondike::{double_trigon, trigon, DOUBLE_TRIGON, TRIGON},
     links::{links, LINKS},
     monte_carlo::{monte_carlo, MONTE_CARLO},
@@ -4997,6 +4998,102 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: KING_ALBERT,
+        factory: king_albert,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }), ..DesktopProfile::DEFAULT },
+            name: "King Albert",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build down on the tableau with a reserve that can only be used once.",
+                layout: "Nine open columns of one through nine cards and seven single-card reserves.",
+                stock: "All cards start on the board; there is no stock.",
+                tip: "Use a reserve card only when it creates a useful destination or goes home.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move one card at a time onto the next higher card of the opposite colour.",
+                    "Any otherwise movable card or run can fill a vacant column; no card can return to a reserve spot.",
+                    "Build up in suit from Ace. A foundation top can return to a legal column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["one-way reserve", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: RAGLAN,
+        factory: raglan,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }), ..DesktopProfile::DEFAULT },
+            name: "Raglan",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build down on the tableau with a reserve that can only be used once.",
+                layout: "Nine open columns of one through seven cards, then two more of seven. Six cards sit in single-card reserves. Aces start at home.",
+                stock: "All cards start on the board; there is no stock.",
+                tip: "Use a reserve card only when it creates a useful destination or goes home.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move one card at a time onto the next higher card of the opposite colour.",
+                    "Any otherwise movable card or run can fill a vacant column; no card can return to a reserve spot.",
+                    "Build up in suit from Ace. A foundation top can return to a legal column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["one-way reserve", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: BRIGADE,
+        factory: brigade,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }), ..DesktopProfile::DEFAULT },
+            name: "Brigade",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build down on the tableau with a reserve that can only be used once.",
+                layout: "Seven open columns of five and thirteen single-card reserves. Aces start at home.",
+                stock: "All cards start on the board; there is no stock.",
+                tip: "Use a reserve card only when it creates a useful destination or goes home.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move one card at a time onto the next higher rank in any suit or colour.",
+                    "Any otherwise movable card or run can fill a vacant column; no card can return to a reserve spot.",
+                    "Build up in suit from Ace. A foundation top can return to a legal column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["one-way reserve", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: STONEWALL,
+        factory: stonewall,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::ReserveRows), ..DesktopProfile::DEFAULT },
+            name: "Stonewall",
+            family: Family::Klondike,
+            rules: RuleText {
+                summary: "Build down on the tableau with a reserve that can only be used once.",
+                layout: "Six columns of six cards, alternating face down and face up, plus sixteen open single-card reserves.",
+                stock: "All cards start on the board; there is no stock.",
+                tip: "Use a reserve card only when it creates a useful destination or goes home.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    "Move a card or packed descending alternating-colour run onto the next higher card of the opposite colour. Turn newly exposed cards up.",
+                    "Any otherwise movable card or run can fill a vacant column; no card can return to a reserve spot.",
+                    "Build up in suit from Ace. A foundation top can return to a legal column.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["one-way reserve", "foundation building"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -5415,6 +5512,10 @@ mod tests {
             nomad(),
             portuguese_solitaire(),
             realm(),
+            king_albert(),
+            raglan(),
+            brigade(),
+            stonewall(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

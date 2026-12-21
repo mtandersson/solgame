@@ -266,3 +266,175 @@ fn bakers_dozen_seed_29_plays_all_cards_to_foundation() -> std::io::Result<()> {
         .all(|&zone| table.game.zone(zone).len() == 13));
     Ok(())
 }
+
+fn run_single_table_move(table: &mut GenericTable, from: ZoneId, to: ZoneId) {
+    let board = GenericBoard::for_game(&table.game);
+    let moves = table.game.move_count();
+    table.transfer(top(table, &board, from), top(table, &board, to));
+    assert_eq!(table.game.move_count(), moves + 1);
+}
+
+fn check_round_trip_after_moves(
+    table: &GenericTable,
+    initial: &solgame_core::engine::RuleGame,
+) -> std::io::Result<()> {
+    let count = table.game.move_count();
+    let history = History::new(std::env::temp_dir().join("solgame-baker-family-bridge"));
+    let save = SaveGame::decode(&table.save()?.encode().unwrap()).unwrap();
+    let mut resumed = GenericTable::from_save(save, &history)?;
+    assert_eq!(resumed.game, table.game);
+    for _ in 0..count {
+        resumed.undo();
+    }
+    assert_eq!(resumed.game, *initial);
+    Ok(())
+}
+
+#[test]
+fn portuguese_solitaire_keeps_unsorted_opening_and_only_kings_refill() -> std::io::Result<()> {
+    let mut table = GenericTable::new("portuguese-solitaire", 1)?;
+    let initial = table.game.clone();
+    let cols = initial.spec().zones_of(ZoneRole::Tableau);
+    let homes = initial.spec().zones_of(ZoneRole::Foundation);
+    assert_eq!(cols.len(), 13);
+    assert_eq!(homes.len(), 4);
+    assert!(cols
+        .iter()
+        .all(|&z| initial.zone(z).len() == 4 && initial.zone(z).iter().all(|c| c.face_up)));
+    for (to, instance) in [(5, 17), (3, 35), (12, 31), (0, 40)] {
+        assert_eq!(
+            table.game.zone(cols[2]).last().unwrap().instance.0,
+            instance
+        );
+        run_single_table_move(&mut table, cols[2], cols[to]);
+    }
+    assert!(table.game.zone(cols[2]).is_empty());
+    assert!(!table.game.can_apply(one(cols[0], cols[2])));
+    assert_eq!(table.game.zone(cols[1]).last().unwrap().instance.0, 25);
+    run_single_table_move(&mut table, cols[1], cols[2]);
+    assert_eq!(table.game.zone(cols[2])[0].card.rank, Rank::King);
+    check_round_trip_after_moves(&table, &initial)?;
+    Ok(())
+}
+
+#[test]
+fn portuguese_takeback_does_not_change_bakers_dozen() -> std::io::Result<()> {
+    for seed in 0..32 {
+        let mut table = GenericTable::new("portuguese-solitaire", seed)?;
+        let initial = table.game.clone();
+        let cols = initial.spec().zones_of(ZoneRole::Tableau);
+        let homes = initial.spec().zones_of(ZoneRole::Foundation);
+        let Some((source, home, target)) = cols.iter().find_map(|&source| {
+            let card = initial.zone(source).last()?.card;
+            let target = cols.iter().copied().find(|&col| {
+                col != source && initial.zone(col).last().unwrap().card.rank == Rank::Two
+            })?;
+            let home = homes
+                .iter()
+                .copied()
+                .find(|&home| initial.spec().zones[home.index()].fixed_suit == Some(card.suit))?;
+            (card.rank == Rank::Ace).then_some((source, home, target))
+        }) else {
+            continue;
+        };
+        run_single_table_move(&mut table, source, home);
+        run_single_table_move(&mut table, home, target);
+        assert!(table.game.zone(home).is_empty());
+        check_round_trip_after_moves(&table, &initial)?;
+        let old = GenericTable::new(BAKERS_DOZEN, seed)?;
+        assert!(!old
+            .game
+            .spec()
+            .rules
+            .iter()
+            .any(|rule| rule.from == ZoneRole::Foundation));
+        return Ok(());
+    }
+    panic!("expected an opening with an exposed Ace and Two")
+}
+
+#[test]
+fn realm_accepts_both_directions_and_fixed_foundation_banks() -> std::io::Result<()> {
+    for (seed, from, to, instance) in [
+        (0, 2, 4, 36),
+        (0, 4, 2, 9),
+        (2, 5, 14, 38),
+        (3, 3, 9, 13),
+        (3, 4, 10, 26),
+    ] {
+        let mut table = GenericTable::new("realm", seed)?;
+        let initial = table.game.clone();
+        let cols = initial.spec().zones_of(ZoneRole::Tableau);
+        let homes = initial.spec().zones_of(ZoneRole::Foundation);
+        assert_eq!(homes.len(), 8);
+        assert_eq!(
+            cols.iter()
+                .map(|&z| initial.zone(z).len())
+                .collect::<Vec<_>>(),
+            [7, 7, 7, 7, 6, 6, 6, 6]
+        );
+        assert!(initial
+            .view()
+            .zones
+            .iter()
+            .all(|z| z.cards.iter().all(|c| c.face_up)));
+        assert_eq!(
+            initial.zone(cols[from]).last().unwrap().instance.0,
+            instance
+        );
+        let target = if to < 8 {
+            assert!(!initial.can_apply(one(cols[1], cols[4])));
+            cols[to]
+        } else {
+            let home = homes[to - 8];
+            assert!(!initial.can_apply(one(
+                cols[from],
+                homes[(to - 8 + 1) % 4 + if to >= 12 { 4 } else { 0 }]
+            )));
+            assert!(!initial.can_apply(one(cols[from], homes[(to - 8 + 4) % 8])));
+            home
+        };
+        run_single_table_move(&mut table, cols[from], target);
+        if to >= 8 {
+            assert!(cols
+                .iter()
+                .all(|&column| !table.game.can_apply(one(target, column))));
+        }
+        check_round_trip_after_moves(&table, &initial)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn portuguese_and_realm_project_all_shared_board_targets() -> std::io::Result<()> {
+    use solgame_app::host::Projection;
+    for id in ["portuguese-solitaire", "realm"] {
+        let table = GenericTable::new(id, 0)?;
+        let game = &table.game;
+        assert!(game.spec().first_of(ZoneRole::Stock).is_none());
+        assert!(game.spec().first_of(ZoneRole::Waste).is_none());
+        for screen in [vec2(640., 360.), vec2(1280., 720.)] {
+            let projection = Projection::fit(screen, vec2(1000., 685.), 0., 1., vec2(0., 0.));
+            let bounds = projection.bounds();
+            board::set_visible_span(bounds.x, bounds.w);
+            let layout = GenericBoard::for_game(game);
+            for zone in &game.view().zones {
+                let area = layout
+                    .card_rects(game, zone.id)
+                    .last()
+                    .copied()
+                    .unwrap_or_else(|| layout.slot(zone.id).unwrap());
+                let device = projection.device(area.center());
+                assert!(
+                    device.x > 0. && device.x < screen.x && device.y > 0. && device.y < screen.y
+                );
+                assert_eq!(
+                    layout.hit(game, projection.logical(device)).unwrap().zone,
+                    zone.id
+                );
+            }
+        }
+    }
+    board::set_visible_span(0., 1000.);
+    Ok(())
+}

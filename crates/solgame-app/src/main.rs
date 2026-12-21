@@ -823,7 +823,9 @@ fn draw_foundation_motion(motion: &FoundationMotion, now: f64) {
 }
 
 thread_local! {
-    static DEALING: std::cell::RefCell<Vec<(Rect, solgame_core::Card, bool)>> = Default::default();
+    static DEALING: std::cell::RefCell<Vec<(Rect, Option<solgame_core::Card>)>> = const {
+        std::cell::RefCell::new(Vec::new())
+    };
 }
 
 /// Register a card in the shared opening draw pass; true means paint its
@@ -839,7 +841,11 @@ fn paint_dealt(
     match motion.place(origin, ordinal, total, target) {
         Dealt::Waiting => false,
         Dealt::Flying(at) => {
-            DEALING.with(|d| d.borrow_mut().push((at, card, face_up)));
+            // An opening card leaves the source face down and is revealed
+            // only once the settled board shows it. Spider's later stock row
+            // retains its existing face-up motion.
+            let face = (motion.is_spider_stock_row() && face_up).then_some(card);
+            DEALING.with(|d| d.borrow_mut().push((at, face)));
             false
         }
         Dealt::Landed => true,
@@ -848,8 +854,8 @@ fn paint_dealt(
 
 /// Draw the cards flying out of the deck above everything else.
 fn draw_dealing(look: Appearance) {
-    for (rect, card, face_up) in DEALING.with(|d| std::mem::take(&mut *d.borrow_mut())) {
-        if face_up {
+    for (rect, face) in DEALING.with(|d| std::mem::take(&mut *d.borrow_mut())) {
+        if let Some(card) = face {
             face_themed(rect, card, look.face);
         } else {
             card_back_themed(rect, look.back);
@@ -1111,7 +1117,7 @@ fn render_free(
     );
     // An empty foundation shows the suit it takes.
     for (at, &suit) in Suit::ALL.iter().enumerate() {
-        if table.game.foundation(suit).len() <= victory.departed(at) {
+        if !motion.active() && table.game.foundation(suit).len() <= victory.departed(at) {
             let r = layout
                 .slot(Zone::Foundation(suit))
                 .expect("FreeCell foundation");
@@ -1123,7 +1129,7 @@ fn render_free(
             pip(suit, r.x + r.w / 2., r.y + r.h / 2., 15., colour);
         }
     }
-    draw_dealing(look);
+
     for card in victory.cards() {
         let suit = Suit::ALL[card.foundation];
         let r = free_victory_rect(layout, &card);
@@ -1380,7 +1386,7 @@ fn render_spider(
             },
         },
     );
-    draw_dealing(look);
+
     let spoken = said(table.message, table.announcement());
     chrome::message(if switching {
         "Start a new Klondike deal? Press F9 again or Esc to cancel."
@@ -1607,7 +1613,7 @@ fn render(
     }
     // An empty foundation shows the suit it takes.
     for (at, &suit) in Suit::ALL.iter().enumerate() {
-        if table.game.foundation(suit).len() <= victory.departed(at) {
+        if !motion.active() && table.game.foundation(suit).len() <= victory.departed(at) {
             let r = slot(Spot::Base(suit));
             let colour = if view_options::current().contrast {
                 WHITE
@@ -2057,7 +2063,63 @@ fn empty_foundations_show_the_required_base() {
     }
 }
 
-fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, look: Appearance) {
+/// Opening order follows visible destinations row-by-row. Slots are used
+/// rather than card identity, so multiple copies never alias one another.
+fn generic_deal_piles(game: &RuleGame, board: &GenericBoard) -> (Vec<ZoneId>, Vec<usize>) {
+    (host::BoardView { game, board })
+        .piles()
+        .filter(|pile| {
+            !pile.rects.is_empty() && game.spec().zones[pile.zone.index()].role != ZoneRole::Stock
+        })
+        .map(|pile| (pile.zone, pile.rects.len()))
+        .unzip()
+}
+
+#[test]
+fn shared_two_deck_deal_orders_every_tableau_slot_without_dealing_the_stock() {
+    let active = GenericTable::new("forty-thieves", 33).unwrap();
+    let game = &active.game;
+    let board = GenericBoard::new(game, generic_layout(&active));
+    let (zones, lens) = generic_deal_piles(game, &board);
+    let stock = game.spec().first_of(ZoneRole::Stock).unwrap();
+    assert!(!zones.contains(&stock));
+    assert_eq!(game.zone(stock).len(), 64);
+    let mut ordinals = Vec::new();
+    for (column, &len) in lens.iter().enumerate() {
+        for index in 0..len {
+            ordinals.push(DealMotion::rank(&lens, column, index));
+        }
+    }
+    ordinals.sort_unstable();
+    assert_eq!(ordinals, (0..40).collect::<Vec<_>>());
+}
+
+#[test]
+fn even_a_face_up_destination_keeps_its_face_out_of_the_opening_overlay() {
+    let mut motion = DealMotion::default();
+    motion.begin(false);
+    motion.advance(0.005, false);
+    let origin = Rect::new(0., 0., 30., 40.);
+    let target = Rect::new(100., 100., 30., 40.);
+    let face = solgame_core::Card {
+        suit: Suit::Clubs,
+        rank: solgame_core::Rank::Ace,
+    };
+    assert!(!paint_dealt(motion, origin, (0, 1), target, face, true));
+    let flights = DEALING.with(|d| std::mem::take(&mut *d.borrow_mut()));
+    assert_eq!(flights.len(), 1);
+    assert_eq!(flights[0].1, None);
+    motion.advance(0.0, true);
+    assert!(paint_dealt(motion, origin, (0, 1), target, face, true));
+}
+
+fn render_generic(
+    active: &GenericTable,
+    keys: bool,
+    confirm: Option<Action>,
+    look: Appearance,
+    motion: DealMotion,
+) {
     shell(look, active.variant().title());
     toolbar(
         active.can_redo(),
@@ -2083,6 +2145,17 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
     let b = GenericBoard::new(&active.game, generic_layout(active));
     let game = &active.game;
     let amounts = StockAmounts::for_game(game);
+    let (deal_zones, deal_lens) = if motion.active() {
+        generic_deal_piles(game, &b)
+    } else {
+        (Vec::new(), Vec::new())
+    };
+    let view = viewport::visible();
+    let deck = game
+        .spec()
+        .first_of(ZoneRole::Stock)
+        .and_then(|zone| b.slot(zone))
+        .unwrap_or_else(|| Rect::new(view.x + (view.w - CW) / 2., TOP, CW, CH));
     let feed = game
         .spec()
         .refill
@@ -2095,13 +2168,16 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
             locate: card_overview::locating(),
             dimmed: &|_, _| false,
             look,
-            motion: DealMotion::default(),
+            motion,
             keys,
             focus: Some((active.focus.zone, active.focus.index)),
             selected: active.selected.map(|s| (s.zone, s.index)),
-            deal_from: Rect::default(),
-            deal_order: &|_, _| None,
-            deal_total: 0,
+            deal_from: deck,
+            deal_order: &|zone, index| {
+                let col = deal_zones.iter().position(|&id| id == zone)?;
+                (index < deal_lens[col]).then(|| DealMotion::rank(&deal_lens, col, index))
+            },
+            deal_total: deal_lens.iter().sum(),
             // Glides follow a card by its face, so two-deck games cannot use them yet.
             stock_amounts: amounts,
             track: game.spec().decks == 1,
@@ -2195,6 +2271,8 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         .map_or(0, |zone| game.zone(zone).len());
     let said: String = if confirm.is_some() {
         "Repeat the command to confirm or Esc to cancel.".into()
+    } else if motion.active() {
+        "Dealing… Click to skip, or use the keyboard to play.".into()
     } else if active.game.outcome() == GenericOutcome::Won {
         format!("You won! {}", active.announcement())
     } else if active.game.outcome() == GenericOutcome::Stuck {
@@ -2235,7 +2313,7 @@ fn render_generic(active: &GenericTable, keys: bool, confirm: Option<Action>, lo
         look.show_timer,
     );
     chrome::note_shown(chrome::Tool::PileHelp);
-    if confirm.is_none() && active.game.outcome() != GenericOutcome::Won {
+    if confirm.is_none() && !motion.active() && active.game.outcome() != GenericOutcome::Won {
         pile_help::show_generic(
             game,
             generic_hit(active, pointer()).map(|spot| spot.zone),
@@ -2380,7 +2458,7 @@ fn render_pyramid(
     } else {
         &spoken
     });
-    draw_dealing(look);
+
     chrome::status(
         "Pyramid",
         active.progress(),
@@ -5405,7 +5483,7 @@ async fn main() {
         macro_rules! draw_board {
             () => {{
                 if let Some(active) = &table.forty {
-                    render_generic(active, keys, confirm, look);
+                    render_generic(active, keys, confirm, look, DealMotion::default());
                 } else if let Some(active) = &pyramid {
                     render_pyramid(active, keys, confirm, look, deal_motion);
                 } else if let Some(active) = &spider {
@@ -6328,7 +6406,7 @@ async fn main() {
             panel = next_panel;
             next_auto = get_time() + 0.22;
             let variant = if let Some(active) = &table.forty {
-                render_generic(active, keys, confirm, look);
+                render_generic(active, keys, confirm, look, DealMotion::default());
                 catalog_for_table(active)
             } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look, DealMotion::default());
@@ -6444,7 +6522,7 @@ async fn main() {
                 }
             }
             if let Some(active) = &table.forty {
-                render_generic(active, keys, confirm, look);
+                render_generic(active, keys, confirm, look, DealMotion::default());
             } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look, DealMotion::default());
             } else if let Some(active) = &spider {
@@ -6551,7 +6629,7 @@ async fn main() {
                 }
             }
             if let Some(active) = &table.forty {
-                render_generic(active, keys, confirm, look);
+                render_generic(active, keys, confirm, look, deal_motion);
             } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look, deal_motion);
             } else if let Some(spider) = &spider {
@@ -6590,7 +6668,7 @@ async fn main() {
             spider_down = None;
             generic_down = None;
             if let Some(active) = &table.forty {
-                render_generic(active, keys, confirm, look);
+                render_generic(active, keys, confirm, look, DealMotion::default());
             } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look, DealMotion::default());
             } else if let Some(spider) = &spider {
@@ -6839,11 +6917,11 @@ async fn main() {
                 history_selection = history_replay::Selection::default();
             }
             if let Some(active) = &table.forty {
-                render_generic(active, keys, confirm, look);
+                render_generic(active, keys, confirm, look, deal_motion);
             } else if let Some(active) = &pyramid {
                 render_pyramid(active, keys, confirm, look, deal_motion);
             } else if let Some(active) = &spider {
-                render_spider(active, keys, confirm, false, look, DealMotion::default());
+                render_spider(active, keys, confirm, false, look, deal_motion);
             } else if let Some(active) = &free {
                 render_free(
                     active,
@@ -6851,11 +6929,11 @@ async fn main() {
                     confirm,
                     false,
                     look,
-                    DealMotion::default(),
+                    deal_motion,
                     &Victory::default(),
                 );
             } else {
-                render(&table, keys, confirm, look, &victory, DealMotion::default());
+                render(&table, keys, confirm, look, &victory, deal_motion);
             }
             if deal_input {
                 if let Some(dialog) = &picker {
@@ -6957,7 +7035,8 @@ async fn main() {
                         **active = GenericTable::new(active.game.spec().id.as_str(), seed)
                             .expect("registered shared game");
                         active.inherit_autoplay(choice, true);
-                        // A new deal is not a move: nothing glides from the old layout.
+                        deal_motion.begin(reduced_motion);
+                        // The opening motion starts at the source, not at an old layout.
                         card_flight::with(|f| f.reset());
                         confirm = None;
                         history_save_failed = false;
@@ -7034,6 +7113,7 @@ async fn main() {
                     || left_pressed
                     || was_holding
                     || generic_down.is_some()
+                    || deal_motion.active()
                     || request_hint
                     || confirm.is_some(),
             );
@@ -7049,9 +7129,12 @@ async fn main() {
             }
             card_flight::with(|f| {
                 f.set_back(look.back);
-                f.begin(get_time(), !(reduced_motion || cascade.active()));
+                f.begin(
+                    get_time(),
+                    !(reduced_motion || cascade.active() || deal_motion.active()),
+                );
             });
-            render_generic(active, keys, confirm, look);
+            render_generic(active, keys, confirm, look, deal_motion);
             draw_flights(look.face);
             if history_save_failed {
                 checkpoint_message(
@@ -7994,10 +8077,9 @@ mod tests {
             ));
             let flights = DEALING.with(|d| std::mem::take(&mut *d.borrow_mut()));
             assert_eq!(flights.len(), 1);
-            let (origin, face, up) = flights[0];
+            let (origin, face) = flights[0];
             assert!((origin.x - deck.x).abs() < 5.);
-            assert_eq!(face, spider_table::card_face(projected[0].1));
-            assert!(up);
+            assert_eq!(face, Some(spider_table::card_face(projected[0].1)));
 
             for _ in 0..30 {
                 motion.advance(0.05, false);

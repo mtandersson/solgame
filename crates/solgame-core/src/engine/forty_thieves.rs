@@ -1863,12 +1863,12 @@ pub fn indian() -> Arc<GameSpec> {
     game
 }
 
-pub const EIGHT_TIMES_EIGHT: &str = "eight-times-eight";
+pub const EIGHT_X_EIGHT: &str = "eight-x-eight";
 pub const SINGLE_RAIL: &str = "single-rail";
 
-pub fn eight_times_eight() -> Arc<GameSpec> {
+pub fn eight_x_eight() -> Arc<GameSpec> {
     open_stock_runs(
-        EIGHT_TIMES_EIGHT,
+        EIGHT_X_EIGHT,
         "8 × 8",
         (8, 8),
         2,

@@ -305,7 +305,7 @@ fn packed(table: &mut GenericTable, from: ZoneId, to: ZoneId, count: u8) {
 fn full_open_stock_run_games_have_distinct_openings_and_redeals() -> std::io::Result<()> {
     for (id, count, height, supply, tops, waste_id, draw_id, home_count) in [
         (
-            "eight-times-eight",
+            "eight-x-eight",
             8,
             8,
             40,
@@ -363,7 +363,7 @@ fn full_open_stock_run_games_have_distinct_openings_and_redeals() -> std::io::Re
         }
         draw(&mut table, stock);
         assert_eq!(table.game.zone(waste).last().unwrap().instance.0, draw_id);
-        if id == "eight-times-eight" {
+        if id == "eight-x-eight" {
             draw(&mut table, stock);
             assert_eq!(table.game.zone(waste).last().unwrap().instance.0, 18);
             assert!(!initial
@@ -375,7 +375,7 @@ fn full_open_stock_run_games_have_distinct_openings_and_redeals() -> std::io::Re
         while !table.game.zone(stock).is_empty() {
             draw(&mut table, stock);
         }
-        if id == "eight-times-eight" {
+        if id == "eight-x-eight" {
             assert_eq!(table.game.zone(waste).len(), 40);
             for _ in 0..2 {
                 draw(&mut table, stock);
@@ -391,7 +391,7 @@ fn full_open_stock_run_games_have_distinct_openings_and_redeals() -> std::io::Re
         replay(&table, &initial)?;
     }
 
-    let mut table = GenericTable::new("eight-times-eight", 8)?;
+    let mut table = GenericTable::new("eight-x-eight", 8)?;
     let initial = table.game.clone();
     let cols = initial.spec().zones_of(ZoneRole::Tableau);
     let cards = initial.zone(cols[3]);

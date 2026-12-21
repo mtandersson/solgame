@@ -51,7 +51,7 @@ use super::{
     },
     forty_thieves::{busy_aces, famous_fifty, streets, BUSY_ACES, FAMOUS_FIFTY, STREETS},
     forty_thieves::{eight_sages, EIGHT_SAGES},
-    forty_thieves::{eight_times_eight, single_rail, EIGHT_TIMES_EIGHT, SINGLE_RAIL},
+    forty_thieves::{eight_x_eight, single_rail, EIGHT_X_EIGHT, SINGLE_RAIL},
     forty_thieves::{gypsy, nomad, yeast_dough, GYPSY, NOMAD, YEAST_DOUGH},
     forty_thieves::{indian, INDIAN},
     foundation_routes::{
@@ -5366,8 +5366,8 @@ static DEFINITIONS: &[Definition] = &[
         },
     },
     Definition {
-        id: EIGHT_TIMES_EIGHT,
-        factory: eight_times_eight,
+        id: EIGHT_X_EIGHT,
+        factory: eight_x_eight,
         metadata: Metadata {
             desktop: DesktopProfile { board: BoardProfile::Columns(Strip::EightCompact), ..DesktopProfile::DEFAULT },
             name: "8 × 8",
@@ -5870,7 +5870,7 @@ mod tests {
             castle_of_indolence(),
             four_seasons(),
             indian(),
-            eight_times_eight(),
+            eight_x_eight(),
             single_rail(),
             king_cell(),
         ];

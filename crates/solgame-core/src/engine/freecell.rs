@@ -7,6 +7,8 @@ use super::spec::*;
 use crate::{freecell::Profile, Rank, Suit};
 
 pub const FREECELL: &str = "freecell";
+pub const SEVEN_BY_FOUR: &str = "seven-by-four";
+pub const SEVEN_BY_FIVE: &str = "seven-by-five";
 pub const FORECELL: &str = "forecell";
 pub const BAKERS: &str = "bakers";
 pub const EIGHT_OFF: &str = "eight-off";
@@ -32,10 +34,34 @@ pub fn seahaven() -> Arc<GameSpec> {
     build(Profile::Seahaven, SEAHAVEN, "Seahaven Towers")
 }
 
+pub fn seven_by_four() -> Arc<GameSpec> {
+    build_with_layout(Profile::Classic, SEVEN_BY_FOUR, "Seven by Four", 7, 4)
+}
+
+pub fn seven_by_five() -> Arc<GameSpec> {
+    build_with_layout(Profile::Classic, SEVEN_BY_FIVE, "Seven by Five", 7, 5)
+}
+
 fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
+    build_with_layout(
+        profile,
+        id,
+        title,
+        profile.column_count(),
+        profile.cell_count(),
+    )
+}
+
+fn build_with_layout(
+    profile: Profile,
+    id: &str,
+    title: &str,
+    columns: usize,
+    cells: usize,
+) -> Arc<GameSpec> {
     let forecell = id == FORECELL;
     let mut zones = Vec::new();
-    for i in 0..profile.cell_count() as u8 {
+    for i in 0..cells as u8 {
         zones.push(
             ZoneSpec::new(
                 format!("cell{}", i + 1),
@@ -52,12 +78,12 @@ fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
                 format!("foundation{}", i + 1),
                 ZoneRole::Foundation,
                 Layout::Pile,
-                (profile.cell_count() as u8 + i as u8, 0),
+                (cells as u8 + i as u8, 0),
             )
             .fixed_suit(suit),
         );
     }
-    for i in 0..profile.column_count() as u8 {
+    for i in 0..columns as u8 {
         zones.push(ZoneSpec::new(
             format!("tableau{}", i + 1),
             ZoneRole::Tableau,
@@ -137,7 +163,7 @@ fn build(profile: Profile, id: &str, title: &str) -> Arc<GameSpec> {
             vec![
                 DealStep::Heights {
                     role: ZoneRole::Tableau,
-                    heights: vec![height as u8; profile.column_count()],
+                    heights: vec![height as u8; columns],
                     face_up_tail: height as u8,
                 },
                 DealStep::RoundRobin {

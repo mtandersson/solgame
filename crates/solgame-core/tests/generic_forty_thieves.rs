@@ -875,3 +875,82 @@ fn floradora_and_napoleons_square_use_distinct_two_deck_rules() {
         assert_eq!(game.view(), initial.view());
     }
 }
+
+#[test]
+fn three_classic_stock_games_have_distinct_openings_and_single_moves() {
+    for (id, w, h, remain, first, from, to, instances) in [
+        ("busy-aces", 12, 1, 92, 96, 4, 5, (47, 48)),
+        ("famous-fifty", 10, 5, 54, 89, 4, 3, (71, 72)),
+        ("streets", 10, 4, 64, 42, 2, 0, (102, 25)),
+    ] {
+        let entry = registry::lookup_str(id).unwrap();
+        let mut game = entry.start(0).unwrap();
+        let initial = game.clone();
+        let cols = game.spec().zones_of(ZoneRole::Tableau);
+        let homes = game.spec().zones_of(ZoneRole::Foundation);
+        let stock = game.spec().first_of(ZoneRole::Stock).unwrap();
+        let waste = game.spec().first_of(ZoneRole::Waste).unwrap();
+        assert_eq!(cols.len(), w);
+        assert!(cols
+            .iter()
+            .all(|&z| game.zone(z).len() == h && game.zone(z).iter().all(|x| x.face_up)));
+        assert_eq!(homes.len(), 8);
+        assert!(homes.iter().all(|&z| game.zone(z).is_empty()));
+        assert!(game.zone(waste).is_empty());
+        assert_eq!(game.zone(stock).len(), remain);
+        assert_full_deck(&game);
+        let mv = |a: usize, b: usize| Action::Move {
+            from: cols[a],
+            to: cols[b],
+            count: 1,
+        };
+        assert_eq!(
+            (
+                game.zone(cols[from]).last().unwrap().instance.0,
+                game.zone(cols[to]).last().unwrap().instance.0
+            ),
+            instances
+        );
+        if id == "busy-aces" {
+            assert!(!game.can_apply(mv(4, 0)));
+        } else if id == "famous-fifty" {
+            assert!(!game.can_apply(mv(9, 2)));
+        } else {
+            assert!(!entry.start(1).unwrap().can_apply(mv(9, 1)));
+        }
+        let packed = match id {
+            "famous-fifty" => Some((1, 5, 7)),
+            "streets" => Some((5, 5, 8)),
+            _ => None,
+        };
+        if let Some((seed, a, b)) = packed {
+            assert!(!entry.start(seed).unwrap().can_apply(Action::Move {
+                from: cols[a],
+                to: cols[b],
+                count: 2
+            }));
+        }
+        let mut save = SaveGame::new(game.deal_id());
+        game.apply(mv(from, to)).unwrap();
+        save.actions.push(mv(from, to));
+        for n in 0..remain {
+            game.apply(Action::Draw).unwrap();
+            save.actions.push(Action::Draw);
+            if n == 0 {
+                assert_eq!(game.zone(waste).last().unwrap().instance.0, first);
+            }
+        }
+        assert_eq!(game.apply(Action::Draw), Err(IllegalMove::NoRedeals));
+        assert_eq!(
+            SaveGame::decode(&save.encode().unwrap())
+                .unwrap()
+                .replay()
+                .unwrap(),
+            game
+        );
+        for _ in &save.actions {
+            assert!(game.undo());
+        }
+        assert_eq!(game.view(), initial.view());
+    }
+}

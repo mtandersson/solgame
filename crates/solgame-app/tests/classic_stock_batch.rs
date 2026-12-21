@@ -287,7 +287,13 @@ fn shared_stock_boards_hit_and_replay_at_two_window_sizes() -> std::io::Result<(
         let projection = Projection::fit(screen, vec2(1000., 685.), 0., 1., vec2(0., 0.));
         let bounds = projection.bounds();
         set_visible_span(bounds.x, bounds.w);
-        for (id, seed) in [("floradora", 0), ("napoleons-square", 2)] {
+        for (id, seed) in [
+            ("floradora", 0),
+            ("napoleons-square", 2),
+            ("busy-aces", 0),
+            ("famous-fifty", 0),
+            ("streets", 0),
+        ] {
             let mut table = GenericTable::new(id, seed)?;
             let initial = table.game.clone();
             let columns = initial.spec().zones_of(ZoneRole::Tableau);
@@ -311,16 +317,32 @@ fn shared_stock_boards_hit_and_replay_at_two_window_sizes() -> std::io::Result<(
                 assert_eq!((found.zone, found.index), (zone, index));
                 Spot { zone, index }
             };
-            let (source, target) = if id == "floradora" {
-                let kings = initial.spec().zones_of(ZoneRole::Foundation)[8];
-                assert!(!board
-                    .slot(stock)
-                    .unwrap()
-                    .overlaps(&board.slot(kings).unwrap()));
-                (hit(columns[0], 5), hit(kings, 0))
-            } else {
-                hit(columns[11], 3);
-                (hit(columns[9], 2), hit(columns[3], 3))
+            let (source, target) = match id {
+                "floradora" => {
+                    let kings = initial.spec().zones_of(ZoneRole::Foundation)[8];
+                    assert!(!board
+                        .slot(stock)
+                        .unwrap()
+                        .overlaps(&board.slot(kings).unwrap()));
+                    (hit(columns[0], 5), hit(kings, 0))
+                }
+                "napoleons-square" => {
+                    hit(columns[11], 3);
+                    (hit(columns[9], 2), hit(columns[3], 3))
+                }
+                "busy-aces" => {
+                    hit(columns[11], 0);
+                    (hit(columns[4], 0), hit(columns[5], 0))
+                }
+                "famous-fifty" => {
+                    hit(columns[9], 4);
+                    (hit(columns[4], 4), hit(columns[3], 4))
+                }
+                "streets" => {
+                    hit(columns[9], 3);
+                    (hit(columns[2], 3), hit(columns[0], 3))
+                }
+                _ => unreachable!(),
             };
             table.transfer(source, target);
             assert_eq!(table.game.move_count(), 1);

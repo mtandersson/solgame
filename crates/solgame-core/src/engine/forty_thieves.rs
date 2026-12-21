@@ -142,6 +142,57 @@ pub fn napoleons_shoulder() -> Arc<GameSpec> {
     game
 }
 
+pub const BUSY_ACES: &str = "busy-aces";
+
+pub fn busy_aces() -> Arc<GameSpec> {
+    classic_stock_game(
+        BUSY_ACES,
+        "Busy Aces",
+        (12, 1),
+        Link {
+            rank: RankStep::Descending,
+            colour: ColourRule::Any,
+            suit: SuitRule::Same,
+        },
+        MaxRun::One,
+        false,
+    )
+}
+
+pub const FAMOUS_FIFTY: &str = "famous-fifty";
+
+pub fn famous_fifty() -> Arc<GameSpec> {
+    classic_stock_game(
+        FAMOUS_FIFTY,
+        "Famous Fifty",
+        (10, 5),
+        Link {
+            rank: RankStep::Descending,
+            colour: ColourRule::Any,
+            suit: SuitRule::Same,
+        },
+        MaxRun::One,
+        false,
+    )
+}
+
+pub const STREETS: &str = "streets";
+
+pub fn streets() -> Arc<GameSpec> {
+    classic_stock_game(
+        STREETS,
+        "Streets",
+        (10, 4),
+        Link {
+            rank: RankStep::Descending,
+            colour: ColourRule::Alternating,
+            suit: SuitRule::Any,
+        },
+        MaxRun::One,
+        false,
+    )
+}
+
 pub const FLORADORA: &str = "floradora";
 pub const NAPOLEONS_SQUARE: &str = "napoleons-square";
 

@@ -355,60 +355,6 @@ static DEFINITIONS: &[Definition] = &[
         },
     },
     Definition {
-        id: SEVEN_BY_FOUR,
-        factory: seven_by_four,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 210 }),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Seven by Four",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Play with seven columns and four temporary cells.",
-                layout: "Deal eight cards to each of the first three columns and seven to each of the remaining four. All are face up; four cells start empty.",
-                stock: "All 52 cards are dealt at the start; there is no stock or waste.",
-                tip: "Keep spaces available so you can carry longer sequences.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    ALTERNATE,
-                    "Each free cell holds a single card. Any card may fill an empty column.",
-                    "Move a sequence only if you have enough empty cells and spare columns.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["foundations", "open information", "temporary cells"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: SEVEN_BY_FIVE,
-        factory: seven_by_five,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 210 }),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Seven by Five",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Play with seven columns and five temporary cells.",
-                layout: "Deal eight cards to each of the first three columns and seven to each of the remaining four. All are face up; five cells start empty.",
-                stock: "All 52 cards are dealt at the start; there is no stock or waste.",
-                tip: "Keep spaces available so you can carry longer sequences.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    ALTERNATE,
-                    "Each free cell holds a single card. Any card may fill an empty column.",
-                    "Move a sequence only if you have enough empty cells and spare columns.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["foundations", "open information", "temporary cells"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
         id: SPIDER_1SUIT,
         factory: || spider(false),
         metadata: Metadata {
@@ -4249,6 +4195,60 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: SEVEN_BY_FOUR,
+        factory: seven_by_four,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 210 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Seven by Four",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Play with seven columns and four temporary cells.",
+                layout: "Deal eight cards to each of the first three columns and seven to each of the remaining four. All are face up; four cells start empty.",
+                stock: "All 52 cards are dealt at the start; there is no stock or waste.",
+                tip: "Keep spaces available so you can carry longer sequences.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    ALTERNATE,
+                    "Each free cell holds a single card. Any card may fill an empty column.",
+                    "Move a sequence only if you have enough empty cells and spare columns.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "open information", "temporary cells"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: SEVEN_BY_FIVE,
+        factory: seven_by_five,
+        metadata: Metadata {
+            desktop: DesktopProfile {
+                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 210 }),
+                ..DesktopProfile::DEFAULT
+            },
+            name: "Seven by Five",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Play with seven columns and five temporary cells.",
+                layout: "Deal eight cards to each of the first three columns and seven to each of the remaining four. All are face up; five cells start empty.",
+                stock: "All 52 cards are dealt at the start; there is no stock or waste.",
+                tip: "Keep spaces available so you can carry longer sequences.",
+                objective: FOUNDATIONS,
+                moves: &[
+                    ALTERNATE,
+                    "Each free cell holds a single card. Any card may fill an empty column.",
+                    "Move a sequence only if you have enough empty cells and spare columns.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["foundations", "open information", "temporary cells"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -4635,6 +4635,8 @@ mod tests {
             headquarters(),
             clink(),
             footling(),
+            seven_by_four(),
+            seven_by_five(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

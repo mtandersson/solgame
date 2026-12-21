@@ -314,7 +314,16 @@ fn full_open_stock_run_games_have_distinct_openings_and_redeals() -> std::io::Re
             14,
             8,
         ),
-        ("single-rail", 4, 1, 47, &[35, 12, 29, 18][..], 43, 32, 4),
+        (
+            "single-rail",
+            4,
+            1,
+            47,
+            &[35, 12, 29, 18][..],
+            Some(43),
+            32,
+            4,
+        ),
     ] {
         let mut table = GenericTable::new(id, 0)?;
         let initial = table.game.clone();

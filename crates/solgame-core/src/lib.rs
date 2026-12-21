@@ -484,7 +484,8 @@ impl Game {
                         engine::EmptyAccepts::Rank(rank) => base.rank == rank,
                         engine::EmptyAccepts::None
                         | engine::EmptyAccepts::FoundationBase
-                        | engine::EmptyAccepts::SharedFoundationBase => false,
+                        | engine::EmptyAccepts::SharedFoundationBase
+                        | engine::EmptyAccepts::InitialFoundationBase => false,
                     },
                     Some(c) => c.face_up && self.layout.onto().holds(base, c.card),
                 };

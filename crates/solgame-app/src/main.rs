@@ -1970,6 +1970,29 @@ fn shared_foundation_labels_leave_non_ace_and_unassigned_homes_alone() {
     }
 }
 
+#[test]
+fn shared_stock_lattice_keeps_the_initial_home_label_when_all_homes_empty() {
+    use solgame_core::engine::Action;
+    let mut table = GenericTable::new("board-patience", 16).unwrap();
+    let homes = table.game.spec().zones_of(ZoneRole::Foundation);
+    let columns = table.game.spec().zones_of(ZoneRole::Tableau);
+    for &zone in &homes {
+        assert_eq!(stock_lattice_home_label(&table.game, zone), "5");
+    }
+    table
+        .game
+        .apply(Action::Move {
+            from: homes[3],
+            to: columns[5],
+            count: 1,
+        })
+        .unwrap();
+    assert!(homes.iter().all(|&zone| table.game.zone(zone).is_empty()));
+    for zone in homes {
+        assert_eq!(stock_lattice_home_label(&table.game, zone), "5");
+    }
+}
+
 fn stock_lattice_home_label(game: &RuleGame, zone: ZoneId) -> &'static str {
     use solgame_core::engine::EmptyAccepts;
     const LABELS: [&str; 13] = [
@@ -1983,6 +2006,21 @@ fn stock_lattice_home_label(game: &RuleGame, zone: ZoneId) -> &'static str {
     }
     if let Some(EmptyAccepts::Rank(rank)) = game.spec().zones[zone.index()].empty_override {
         return LABELS[usize::from(rank.value() - 1)];
+    }
+    if let Some(rank) = game.initial_foundation_base() {
+        let home = &game.spec().zones[zone.index()];
+        let uses_initial = home.empty_override.map_or_else(
+            || {
+                game.spec().rules.iter().any(|rule| {
+                    rule.to == ZoneRole::Foundation
+                        && rule.empty == EmptyAccepts::InitialFoundationBase
+                })
+            },
+            |policy| policy == EmptyAccepts::InitialFoundationBase,
+        );
+        if uses_initial {
+            return LABELS[usize::from(rank.value() - 1)];
+        }
     }
     if game.spec().rules.iter().any(|rule| {
         rule.to == ZoneRole::Foundation && rule.empty == EmptyAccepts::SharedFoundationBase

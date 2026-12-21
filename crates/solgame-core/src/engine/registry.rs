@@ -74,6 +74,7 @@ use super::{
     klondike::{haystack, needle, pitchfork, HAYSTACK, NEEDLE, PITCHFORK},
     links::{links, LINKS},
     monte_carlo::{monte_carlo, MONTE_CARLO},
+    monte_carlo::{simple_carlo, SIMPLE_CARLO},
     nestor::{
         doublets, nestor, patient_pairs, vertical, DOUBLETS, NESTOR, PATIENT_PAIRS, VERTICAL,
     },
@@ -100,6 +101,7 @@ use super::{
         auld_lang_syne, carpet, congress, eagle_wing, royal_east, AULD_LANG_SYNE, CARPET, CONGRESS,
         EAGLE_WING, ROYAL_EAST,
     },
+    supply::{board_patience, BOARD_PATIENCE},
     thirteens::{simple_pairs, thirteens, SIMPLE_PAIRS, THIRTEENS},
     tripeaks::{tripeaks, TRIPEAKS_NON_WRAPPING},
     trusty_twelve::{trusty_twelve, TRUSTY_TWELVE},
@@ -5240,6 +5242,53 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
+    Definition {
+        id: SIMPLE_CARLO,
+        factory: simple_carlo,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::FiveByFive), ..DesktopProfile::DEFAULT },
+            name: "Simple Carlo",
+            family: Family::Pyramid,
+            rules: RuleText {
+                summary: "Pair equal ranks anywhere on the board.",
+                layout: "Twenty-five open cards form a five-by-five grid; twenty-seven more are in stock.",
+                stock: "After each pair, the remaining cards slide forward in reading order and stock cards fill the trailing spaces automatically.",
+                tip: "There is no need to wait for matching cards to touch.",
+                objective: "Discard all 52 cards in matching pairs.",
+                moves: &[
+                    "Select or drag together two different cards of the same rank, regardless of location or suit.",
+                    "The grid keeps sliding forward after the stock empties. There is no separate Fill action or redeal.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["equal ranks", "grid", "pairs"],
+            navigation: Navigation::Piles,
+        },
+    },
+    Definition {
+        id: BOARD_PATIENCE,
+        factory: board_patience,
+        metadata: Metadata {
+            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
+            name: "Board Patience",
+            family: Family::FreeCell,
+            rules: RuleText {
+                summary: "Build up or down by alternating colour; all homes start on the opening rank.",
+                layout: "The first card is dealt to its suited home. The first column holds six open cards; nine more hold five each.",
+                stock: "All cards start on the table; there is no stock.",
+                tip: "Look for moves between King and Ace in either direction.",
+                objective: "Move all 52 cards to the four suited foundations.",
+                moves: &[
+                    "Move one card to the next higher or lower rank of the opposite colour, wrapping between King and Ace.",
+                    "Any single playable card fills a vacancy, including from a foundation.",
+                    "An empty home accepts its own suit at the opening rank, even if all homes are empty. Then build up in suit, wrapping from King to Ace.",
+                ],
+            },
+            difficulty: Difficulty::Moderate,
+            tags: &["open tableau", "wrapping ranks", "seeded foundation"],
+            navigation: Navigation::Piles,
+        },
+    },
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -5668,6 +5717,8 @@ mod tests {
             box_fan(),
             ceiling_fan(),
             free_fan(),
+            simple_carlo(),
+            board_patience(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

@@ -1,4 +1,5 @@
 [workspace]
 members = ["crates/solgame-core", "crates/solgame-app"]
 default-members = ["crates/solgame-app"]
+exclude = ["vendor/card-table"]
 resolver = "2"

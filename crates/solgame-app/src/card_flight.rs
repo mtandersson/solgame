@@ -5,6 +5,7 @@
 //! it glides from the old place (or its current glide position) to the new one.
 //! Gliding cards are held back from the board pass and drawn on top at the end.
 use crate::art::BackTheme;
+use card_table::{ease_out_cubic, flight_progress, Rect as TableRect};
 use macroquad::prelude::Rect;
 use solgame_core::Card;
 use std::{
@@ -58,17 +59,8 @@ pub struct Flights {
     back: BackTheme,
 }
 
-fn ease(t: f64) -> f32 {
-    (1.0 - (1.0 - t).powi(3)) as f32
-}
-
-fn lerp(a: Rect, b: Rect, t: f32) -> Rect {
-    Rect::new(
-        a.x + (b.x - a.x) * t,
-        a.y + (b.y - a.y) * t,
-        a.w + (b.w - a.w) * t,
-        a.h + (b.h - a.h) * t,
-    )
+fn table_rect(rect: Rect) -> TableRect {
+    TableRect::new(rect.x, rect.y, rect.w, rect.h)
 }
 
 impl Flights {
@@ -167,8 +159,9 @@ impl Flights {
             self.aspect = rect.h / rect.w;
         }
         let visual = |f: &Flight, now: f64| {
-            let t = ((now - f.start) / duration()).clamp(0.0, 1.0);
-            lerp(f.from, f.to, ease(t))
+            let t = ease_out_cubic(flight_progress(now - f.start, duration())) as f32;
+            let rect = table_rect(f.from).lerp_to(table_rect(f.to), t);
+            Rect::new(rect.x, rect.y, rect.w, rect.h)
         };
         if let Some(origin) = self.spawn {
             if self.enabled
@@ -360,7 +353,15 @@ mod tests {
         let drawn = f.finish();
         assert_eq!(drawn.len(), 1);
         assert_eq!(drawn[0].2, Some(0.0));
-        assert!(drawn[0].1.x < waste.x);
+        assert_eq!(drawn[0].1, stock);
+        f.begin(0.1 + DURATION / 2.0, true);
+        f.spawn_from(Some(stock));
+        f.observe(other_card, other, false);
+        assert!(f.observe(card(), waste, false));
+        let mid = f.finish();
+        assert_eq!(mid.len(), 1);
+        assert!((mid[0].1.x - 52.5).abs() < 1e-4);
+        assert!(mid[0].2.is_some(), "turning overlay still in flight");
 
         // The first frame after a reset shows the whole board without motion.
         let mut g = Flights::default();

@@ -1,6 +1,10 @@
 //! The "You won!" panel shown after the celebration, for every game.
 //! State is thread-local so any game loop can open it through `save_win`.
-use crate::art::{centered, plate, rgb, strong};
+use crate::{
+    art::{centered, rgb, strong},
+    dialog_style,
+    palette::palette,
+};
 use macroquad::prelude::*;
 use solgame_app::history::{Win, WinStats};
 use std::cell::RefCell;
@@ -175,15 +179,11 @@ fn paint(mouse: Vec2) {
             PANEL.h,
             Color::new(0., 0., 0., 0.35),
         );
-        plate(PANEL, 6., rgb(0xc3cfdd));
-        plate(
-            Rect::new(PANEL.x + 1., PANEL.y + 1., PANEL.w - 2., PANEL.h - 2.),
-            5.,
-            rgb(0xf7f9fc),
-        );
+        dialog_style::panel(PANEL);
         let cx = PANEL.x + PANEL.w / 2.;
-        let ink = rgb(0x1b2430);
-        let muted = rgb(0x55606e);
+        let ink = rgb(palette().ink);
+        let muted = rgb(palette().muted);
+        let accent = rgb(palette().accent);
         let title = state.win.deal.variant.title();
         let heading = "You won!";
         strong(
@@ -200,14 +200,7 @@ fn paint(mouse: Vec2) {
             15.,
             muted,
         );
-        draw_line(
-            PANEL.x + 30.,
-            PANEL.y + 94.,
-            PANEL.x + PANEL.w - 30.,
-            PANEL.y + 94.,
-            1.,
-            rgb(0xc3cfdd),
-        );
+        dialog_style::rule(PANEL.x + 30., PANEL.y + 94., PANEL.w - 60.);
         let fields = results(&state.win);
         let width = (PANEL.w - 60.) / fields.len() as f32;
         for (i, (label, value)) in fields.into_iter().enumerate() {
@@ -223,32 +216,22 @@ fn paint(mouse: Vec2) {
                 ink,
             );
         }
-        draw_line(
-            PANEL.x + 30.,
-            PANEL.y + 156.,
-            PANEL.x + PANEL.w - 30.,
-            PANEL.y + 156.,
-            1.,
-            rgb(0xc3cfdd),
-        );
+        dialog_style::rule(PANEL.x + 30., PANEL.y + 156., PANEL.w - 60.);
         let note = if !state.saved {
             Some((
                 "Could not save local history. The deal is unchanged.",
-                rgb(0xa22d3d),
+                rgb(dialog_style::red(palette())),
             ))
         } else if !state.recorded {
             None
         } else if state.first_win {
-            Some(("First win of this game!", rgb(0x2a5ea8)))
+            Some(("First win of this game!", accent))
         } else if state.best_time && state.best_moves {
-            Some((
-                "New personal best: quickest time and fewest moves.",
-                rgb(0x2a5ea8),
-            ))
+            Some(("New personal best: quickest time and fewest moves.", accent))
         } else if state.best_time {
-            Some(("New personal best: quickest time.", rgb(0x2a5ea8)))
+            Some(("New personal best: quickest time.", accent))
         } else if state.best_moves {
-            Some(("New personal best: fewest moves.", rgb(0x2a5ea8)))
+            Some(("New personal best: fewest moves.", accent))
         } else {
             None
         };
@@ -256,21 +239,7 @@ fn paint(mouse: Vec2) {
             centered(text, cx, PANEL.y + 182., 15., color);
         }
         for (i, &(_, label)) in BUTTONS.iter().enumerate() {
-            let r = button(i);
-            let primary = i == state.focus;
-            let hover = r.contains(mouse);
-            let (fill, text) = if primary {
-                (if hover { 0x1f5fbf } else { 0x2a6fd6 }, 0xffffff)
-            } else {
-                (if hover { 0xe3ecf8 } else { 0xffffff }, 0x1b2430)
-            };
-            plate(
-                Rect::new(r.x - 1., r.y - 1., r.w + 2., r.h + 2.),
-                4.,
-                rgb(if primary { fill } else { 0xc3cfdd }),
-            );
-            plate(r, 4., rgb(fill));
-            centered(label, r.x + r.w / 2., r.y + 22., 15., rgb(text));
+            dialog_style::button(button(i), label, 15., i == 0, i == state.focus, mouse);
         }
     });
 }

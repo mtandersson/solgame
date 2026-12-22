@@ -4,7 +4,8 @@
 //! the player's own, additional pause: it survives regaining focus, freezes the
 //! clock, Auto and every gesture, and hides the cards until it is lifted.
 use crate::{
-    art::{centered, plate, rgb},
+    art::{centered, rgb},
+    dialog_style,
     palette::palette,
 };
 use macroquad::prelude::*;
@@ -68,31 +69,15 @@ pub fn draw() {
     let frame = frame();
     let mouse = frame.cursor();
     frame.paint(|| {
-        frame.scrim(Color::new(0.03, 0.06, 0.04, 1.));
+        frame.scrim(Color {
+            a: 1.,
+            ..dialog_style::SCRIM
+        });
         let plate_rect = Rect::new(ORIGIN.x, ORIGIN.y, SIZE.x, SIZE.y);
         let cx = ORIGIN.x + SIZE.x / 2.;
-        plate(plate_rect, 7., rgb(palette().surface));
+        dialog_style::panel(plate_rect);
         centered("Paused", cx, ORIGIN.y + 62., 34., rgb(palette().ink));
-        plate(
-            BUTTON,
-            5.,
-            rgb(if BUTTON.contains(mouse) {
-                palette().selected
-            } else {
-                palette().button
-            }),
-        );
-        centered(
-            "Resume (P)",
-            BUTTON.center().x,
-            BUTTON.center().y + 8.,
-            23.,
-            if BUTTON.contains(mouse) {
-                rgb(palette().ink)
-            } else {
-                WHITE
-            },
-        );
+        dialog_style::button(BUTTON, "Resume (P)", 23., true, false, mouse);
         centered(
             "Time and Auto are stopped",
             cx,

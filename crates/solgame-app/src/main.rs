@@ -19,6 +19,7 @@ mod context_menu;
 mod daily;
 mod deal_motion;
 mod deal_picker;
+mod dialog_style;
 mod drop_targets;
 mod foundation_motion;
 mod motion_speed;

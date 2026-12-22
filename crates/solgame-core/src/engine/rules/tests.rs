@@ -1088,3 +1088,62 @@ fn draw_three_fan_is_the_newest_batch_across_play_undo_redo_and_recycle() {
     assert!(played_from_waste > 20, "the scenario must play waste cards");
     assert!(reached_older_batch);
 }
+
+#[test]
+fn vacancy_matches_the_cards_every_game_accepts_on_an_empty_pile() {
+    for entry in crate::engine::registry::entries() {
+        let dealt = entry.start(7).unwrap();
+        for index in 0..dealt.spec.zones.len() {
+            let zone = ZoneId(index as u16);
+            let mut game = dealt.clone();
+            game.state.zones[index].clear();
+            let role = game.spec.zones[index].role;
+            let vacancy = game.vacancy(zone);
+            for card in Suit::ALL
+                .into_iter()
+                .flat_map(|suit| Rank::ALL.map(|rank| Card { suit, rank }))
+            {
+                let lands = game
+                    .spec
+                    .rules
+                    .iter()
+                    .filter(|rule| rule.to == role)
+                    .any(|rule| {
+                        game.spec.zones_of(rule.from).into_iter().any(|from| {
+                            from != zone && game.check_landing(from, card, 1, zone, rule).is_ok()
+                        })
+                    });
+                assert_eq!(
+                    vacancy.is_some_and(|v| v.accepts(card)),
+                    lands,
+                    "{} zone {index}: {card:?}",
+                    entry.id().as_str()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn vacancy_names_the_suit_and_rank_a_home_takes() {
+    let home = |id: &str, index: usize| {
+        let game = crate::engine::registry::lookup_str(id)
+            .unwrap()
+            .start(7)
+            .unwrap();
+        game.vacancy(game.spec().zones_of(ZoneRole::Foundation)[index])
+    };
+    let known = |rank, suit| Some(Vacancy { rank, suit });
+    assert_eq!(
+        home("double-yukon", 7),
+        known(Some(Rank::Ace), Some(Suit::Spades))
+    );
+    assert_eq!(
+        home("realm", 7),
+        known(Some(Rank::King), Some(Suit::Spades))
+    );
+    assert_eq!(home("forty-thieves", 0), known(Some(Rank::Ace), None));
+    assert_eq!(home("moon-ladder", 0), known(Some(Rank::King), None));
+    assert_eq!(home("chessboard", 0), known(None, Some(Suit::Clubs)));
+    assert_eq!(home("scorpion", 0), None);
+}

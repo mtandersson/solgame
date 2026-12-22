@@ -18,7 +18,7 @@ use super::model::{
 use super::spec::SuitRule;
 use super::spec::{
     ClockRule, DealId, EmptyAccepts, GameSpec, GroupRule, MaxRun, MoveRule, PairMatch, PairReach,
-    Redeals, SingleRemoval, SpecError, WinRule, ZoneId, ZoneRole,
+    Redeals, SingleRemoval, SpecError, Vacancy, WinRule, ZoneId, ZoneRole,
 };
 use crate::{Card, Rank, Suit};
 
@@ -734,6 +734,57 @@ impl RuleGame {
             .then(|| Rank::ALL[usize::from(card.card.rank.value()) % Rank::ALL.len()])
     }
 
+    /// What a move may put on `zone` when it holds no card. `None` when no move can
+    /// land there: piles filled only by a deal, a refill or a completed run.
+    pub fn vacancy(&self, zone: ZoneId) -> Option<Vacancy> {
+        let home = self.spec.zones.get(zone.index())?;
+        let any = Vacancy {
+            rank: None,
+            suit: home.fixed_suit,
+        };
+        let only = |rank| Vacancy {
+            rank: Some(rank),
+            ..any
+        };
+        let mut found = None;
+        for rule in self.spec.rules.iter().filter(|rule| rule.to == home.role) {
+            if self.spec.zones_of(rule.from).iter().all(|&id| id == zone) {
+                continue;
+            }
+            let accepts = if home.foundation_indicator.is_some() {
+                self.indicator_start_rank(zone).map(only)
+            } else if home.rank_groups.is_some() {
+                Some(only(Rank::Ace))
+            } else {
+                match home.empty_override.unwrap_or(rule.empty) {
+                    EmptyAccepts::Rank(rank) => Some(only(rank)),
+                    EmptyAccepts::FoundationBase => self.foundation_base().map(only),
+                    EmptyAccepts::SharedFoundationBase => {
+                        Some(self.shared_foundation_base().map_or(any, only))
+                    }
+                    EmptyAccepts::InitialFoundationBase => self.initial_foundation_base().map(only),
+                    EmptyAccepts::Any => Some(any),
+                    EmptyAccepts::None => None,
+                }
+            };
+            // Routes that disagree on the rank leave only the suit certain.
+            found = match (found, accepts) {
+                (Some(old), Some(new)) if old != new => Some(any),
+                (old, new) => old.or(new),
+            };
+        }
+        found
+    }
+
+    /// The rank the first card sent home set for every foundation.
+    fn shared_foundation_base(&self) -> Option<Rank> {
+        self.spec
+            .zones_of(ZoneRole::Foundation)
+            .iter()
+            .find_map(|&home| self.zone(home).first())
+            .map(|first| first.card.rank)
+    }
+
     fn check_landing(
         &self,
         from: ZoneId,
@@ -782,11 +833,8 @@ impl RuleGame {
                     self.foundation_base().is_some_and(|r| base.rank == r)
                 }
                 EmptyAccepts::SharedFoundationBase => self
-                    .spec
-                    .zones_of(ZoneRole::Foundation)
-                    .iter()
-                    .find_map(|&home| self.zone(home).first())
-                    .is_none_or(|first| first.card.rank == base.rank),
+                    .shared_foundation_base()
+                    .is_none_or(|rank| rank == base.rank),
                 EmptyAccepts::InitialFoundationBase => {
                     self.initial_foundation_base() == Some(base.rank)
                 }

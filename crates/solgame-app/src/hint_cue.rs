@@ -353,8 +353,12 @@ mod tests {
         assert!(game.zone(to).is_empty());
         for width in [1000., 1400.] {
             set_visible_span((1000. - width) / 2., width);
-            let spots =
-                crate::hint_rects(&game, solgame_app::board::BoardLayout::KLONDIKE, None, hint);
+            let spots = crate::ui::table::hint_rects(
+                &game,
+                solgame_app::board::BoardLayout::KLONDIKE,
+                None,
+                hint,
+            );
             let indices = visible_indices(&game, solgame_app::board::BoardLayout::KLONDIKE, None);
             let Cue::Transfer { tail, tip } = transfer(&spots, &indices) else {
                 panic!()

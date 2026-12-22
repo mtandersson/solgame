@@ -6,9 +6,10 @@
 use crate::card_flight::{Flights, Place, Show};
 use crate::empty_pile;
 use crate::held;
+use crate::ui::table::board::{draw_dealing, empty};
 use crate::{
-    art, card_back_themed, card_flight, card_turning, draw_dealing, empty, face_band, face_themed,
-    focus_frame, paint_dealt, rgb, Appearance, DealMotion,
+    art, card_back_themed, card_flight, card_turning, face_band, face_themed, focus_frame,
+    paint_dealt, rgb, Appearance, DealMotion,
 };
 use macroquad::prelude::{draw_line, draw_rectangle, Color, Rect, WHITE};
 use solgame_app::dial;

@@ -5242,6 +5242,7 @@ async fn main() {
                 active.resume_autoplay();
             }
             active.set_forced_reveals(look.forced_reveals);
+            active.set_animation_scale(motion_speed::scale());
             active.advance_autoplay(
                 get_time(),
                 pause

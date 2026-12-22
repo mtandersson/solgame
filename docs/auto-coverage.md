@@ -20,7 +20,7 @@ Safe Auto policies.
 | Shared collection route | 7 | Prove a complete visible, empty-stock finish via shifts that immediately collect suited runs. |
 | Shared pile-merge route | 1 | Accordion: prove a complete visible finish via whole-pile merges without losing cards. |
 | Shared gap-grid route | 1 | Gaps: prove a complete visible finish by extending suited rows without undoing completed prefixes or redealing. |
-| Shared, waits in Safe Auto | 2 | Clock and Trusty Twelve have no default action that avoids exposing a hidden card. |
+| Shared, no safe route | 2 | Clock is played through turn by turn (see below). Trusty Twelve has no default action that avoids exposing a hidden card. |
 
 The shared test derives families from the registry and checks the actual
 controller's first tick on one seeded opening per game. These are structural
@@ -60,16 +60,22 @@ finish in these games:
   not known yet, or differ from pile to pile, such as Sir Tommy and Bristol.
 - Games with a reshuffle left, such as Cruel, and games without homes.
 
+## Clock
+
+Clock never has more than one legal move, so there is nothing to choose. With
+Auto on it is played through to the win or the loss, at the pace set by
+**Animation speed**. Each turn is the one a manual press would make. Turn Auto
+off to stop at any point. No other game in the catalog lacks choices
+altogether. A single legal move in another game is left to the player, since
+drawing, redealing or letting the deal end can be a choice too.
+
 ## Optional forced reveals
 
 Under **Look → Options**, enable **Auto: forced moves may reveal cards** to
-allow the two cases below. It is off by default and does not turn on Auto
+allow the case below. It is off by default and does not turn on Auto
 itself. The normal pause, timing, manual-input and Undo behavior still
 applies, and resuming a saved game does not start automatic play.
 
-- **Clock:** With Auto on, the game may turn the one card that a manual
-  press would turn. It does not inspect a future card or branch between
-  outcomes, and stops when the game ends or no turn is left.
 - **Trusty Twelve:** Auto may only play the sole legal board move when it
   empties its source pile and a stock card actually remains to refill it.
   The refill uses the normal game rule; it is not a separate draw. When

@@ -1,6 +1,6 @@
 //! Player-chosen animation speed (#498): how long card glides, turns, deals
-//! and foundation pulses take (the win celebration is not included). Purely visual - rules, the clock and Auto
-//! scheduling never read it - and reduced motion still wins over any speed.
+//! and foundation pulses take (the win celebration is not included). Purely visual - rules and the clock never
+//! read it, and Auto only does in Clock, which it plays through - and reduced motion still wins over any speed.
 use crate::appearance::{atomic_save, user_config};
 use std::{
     cell::Cell,

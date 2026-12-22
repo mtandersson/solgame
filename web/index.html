@@ -36,6 +36,9 @@ function stopped() {
     fail(started ? "Solgame stopped because of an error. Reload the page to start again."
         : "Could not start Solgame. It needs a current browser with WebGL.");
 }
+// gl.js interrupts with a dialog for things Solgame can do without, such as depth
+// textures. What it cannot do without is reported by stopped().
+window.alert = message => console.warn(message);
 window.addEventListener("error", stopped);
 // 1: a deal that is safe if this browser saves. 2: something that is not saved.
 window.addEventListener("beforeunload", event => {
@@ -46,6 +49,11 @@ notice.querySelector("button").addEventListener("click", () => {
     window.dispatchEvent(new Event("resize"));
     canvas.focus();
 });
+
+// Some browsers only allow sound from inside a key press or click.
+for (const type of ["keydown", "pointerup"]) {
+    window.addEventListener(type, () => { if (audio?.state === "suspended") audio.resume().catch(() => {}); });
+}
 
 // Follow a drag that leaves the canvas, and learn that it ended there.
 canvas.addEventListener("pointerdown", event => canvas.setPointerCapture(event.pointerId));
@@ -234,8 +242,6 @@ miniquad_add_plugin({
             solgame_play(pointer, length, rate) {
                 try {
                     audio ??= new AudioContext();
-                    // Browsers allow sound only after a click or key press.
-                    if (audio.state === "suspended") audio.resume().catch(() => {});
                     const pcm = new DataView(wasm_memory.buffer, pointer, length);
                     const buffer = audio.createBuffer(1, length / 2, rate);
                     const channel = buffer.getChannelData(0);
@@ -243,7 +249,11 @@ miniquad_add_plugin({
                     const source = audio.createBufferSource();
                     source.buffer = buffer;
                     source.connect(audio.destination);
-                    source.start();
+                    if (audio.state === "running") { source.start(); return; }
+                    // Browsers allow sound only after a click or key press. Drop
+                    // what waited for one, or it would all be heard at once.
+                    const asked = performance.now();
+                    audio.resume().then(() => { if (performance.now() - asked < 300) source.start(); }, () => {});
                 } catch (error) {
                     console.warn("Sound unavailable:", error);
                 }

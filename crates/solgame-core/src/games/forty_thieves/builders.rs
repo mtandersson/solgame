@@ -2,24 +2,22 @@
 
 use std::sync::Arc;
 
-use super::classic::FORTY_THIEVES;
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::{Rank, Suit};
 
-pub(super) fn emperor_family(id: &str, title: &str, runs: MaxRun) -> Arc<GameSpec> {
-    alternating_ten_columns(id, title, runs, 4)
+pub(super) fn emperor_family(identity: BuiltinIdentity, runs: MaxRun) -> Arc<GameSpec> {
+    alternating_ten_columns(identity, runs, 4)
 }
 
 pub(super) fn alternating_ten_columns(
-    id: &str,
-    title: &str,
+    identity: BuiltinIdentity,
     runs: MaxRun,
     height: u8,
 ) -> Arc<GameSpec> {
     build_table(
-        id,
-        title,
+        identity.key,
+        identity.title,
         TableRules {
             cells: 0,
             build: Link {
@@ -57,9 +55,7 @@ pub(crate) struct TableRules {
 }
 
 pub(crate) fn build_table(id: &str, title: &str, table: TableRules) -> Arc<GameSpec> {
-    let mut spec = base();
-    spec.id = GameId::new(id);
-    spec.title = title.into();
+    let mut spec = base(id, title);
     spec.flip_exposed = table.heights.iter().any(|&h| h > table.visible);
     spec.deal[0] = DealStep::Heights {
         role: ZoneRole::Tableau,
@@ -138,7 +134,7 @@ pub(crate) fn build_table(id: &str, title: &str, table: TableRules) -> Arc<GameS
     Arc::new(spec)
 }
 
-pub(super) fn base() -> GameSpec {
+pub(super) fn base(id: &str, title: &str) -> GameSpec {
     let mut zones = vec![
         ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
         ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (1, 0)),
@@ -195,8 +191,8 @@ pub(super) fn base() -> GameSpec {
         });
     }
     let spec = GameSpec {
-        id: GameId::new(FORTY_THIEVES),
-        title: "Forty Thieves".into(),
+        id: GameId::new(id),
+        title: title.into(),
         rules_revision: 1,
         shuffle_revision: 1,
         decks: 2,
@@ -240,9 +236,7 @@ pub(crate) fn classic_stock_game(
     runs: MaxRun,
     aces_and_redeal: bool,
 ) -> Arc<GameSpec> {
-    let mut spec = base();
-    spec.id = GameId::new(identity.key);
-    spec.title = identity.title.into();
+    let mut spec = base(identity.key, identity.title);
     spec.zones.retain(|zone| zone.role != ZoneRole::Tableau);
     spec.zones.extend((0..columns).map(|index| {
         ZoneSpec::new(
@@ -294,15 +288,12 @@ pub(crate) fn classic_stock_game(
 }
 
 pub(super) fn interchange_family(
-    id: &str,
-    title: &str,
+    identity: BuiltinIdentity,
     link: Link,
     empty: EmptyAccepts,
 ) -> Arc<GameSpec> {
     use ZoneRole::{Stock, Tableau};
-    let mut spec = base();
-    spec.id = GameId::new(id);
-    spec.title = title.into();
+    let mut spec = base(identity.key, identity.title);
     spec.zones.retain(|z| z.role != Tableau || z.grid.0 < 7);
     spec.deal = (0..7)
         .map(|row| DealStep::OneEach {

@@ -2,17 +2,17 @@ use std::sync::Arc;
 
 use super::builders::base;
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
-use crate::engine::{DealStep, EmptyAccepts, GameId, GameSpec, RankStep, ZoneRole};
+use crate::engine::{DealStep, EmptyAccepts, GameSpec, RankStep, ZoneRole};
 use crate::{Rank, Suit};
 
-pub const DEUCES: &str = "deuces";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("deuces", "Deuces", None);
+pub const DEUCES: &str = IDENTITY.key;
 
 pub fn deuces() -> Arc<GameSpec> {
-    let mut spec = base();
-    spec.id = GameId::new(DEUCES);
-    spec.title = "Deuces".into();
+    let mut spec = base(IDENTITY.key, IDENTITY.title);
     for (foundation, suit) in spec
         .zones
         .iter_mut()
@@ -45,9 +45,8 @@ pub fn deuces() -> Arc<GameSpec> {
     Arc::new(spec)
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(DEUCES, deuces, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, deuces, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Deuces",
     family: Family::Other,
     rules: RuleText {
         summary: "Build eight suited foundations from Two through King, then Ace.",

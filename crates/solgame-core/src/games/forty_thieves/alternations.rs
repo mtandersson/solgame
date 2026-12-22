@@ -2,17 +2,17 @@ use std::sync::Arc;
 
 use super::builders::interchange_family;
 use crate::engine::registry::{
-    BoardProfile, Definition, DesktopProfile, Difficulty, Family, Grid, Metadata, Navigation,
-    RuleText,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, RankStep, SuitRule};
 
-pub const ALTERNATIONS: &str = "alternations";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("alternations", "Alternations", None);
+pub const ALTERNATIONS: &str = IDENTITY.key;
 
 pub fn alternations() -> Arc<GameSpec> {
     interchange_family(
-        ALTERNATIONS,
-        "Alternations",
+        IDENTITY,
         Link {
             rank: RankStep::Descending,
             colour: ColourRule::Alternating,
@@ -22,12 +22,11 @@ pub fn alternations() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(ALTERNATIONS, alternations, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, alternations, CatalogDetails {
     desktop: DesktopProfile {
         board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }),
         ..DesktopProfile::DEFAULT
     },
-    name: "Alternations",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build eight foundations from two decks and seven partly hidden columns.",

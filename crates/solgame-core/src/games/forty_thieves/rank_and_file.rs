@@ -2,19 +2,20 @@ use std::sync::Arc;
 
 use super::builders::emperor_family;
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{GameSpec, MaxRun};
 
-pub const RANK_AND_FILE: &str = "rank-and-file";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("rank-and-file", "Rank and File", None);
+pub const RANK_AND_FILE: &str = IDENTITY.key;
 
 pub fn rank_and_file() -> Arc<GameSpec> {
-    emperor_family(RANK_AND_FILE, "Rank and File", MaxRun::Unlimited)
+    emperor_family(IDENTITY, MaxRun::Unlimited)
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(RANK_AND_FILE, rank_and_file, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, rank_and_file, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Rank and File",
     family: Family::Klondike,
     rules: RuleText {
         summary: "Move packed runs between ten columns while uncovering the hidden cards.",

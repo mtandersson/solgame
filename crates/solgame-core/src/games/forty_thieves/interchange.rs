@@ -2,18 +2,18 @@ use std::sync::Arc;
 
 use super::builders::interchange_family;
 use crate::engine::registry::{
-    BoardProfile, Definition, DesktopProfile, Difficulty, Family, Grid, Metadata, Navigation,
-    RuleText,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, RankStep, SuitRule};
 use crate::Rank;
 
-pub const INTERCHANGE: &str = "interchange";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("interchange", "Interchange", None);
+pub const INTERCHANGE: &str = IDENTITY.key;
 
 pub fn interchange() -> Arc<GameSpec> {
     interchange_family(
-        INTERCHANGE,
-        "Interchange",
+        IDENTITY,
         Link {
             rank: RankStep::Descending,
             colour: ColourRule::Any,
@@ -23,12 +23,11 @@ pub fn interchange() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(INTERCHANGE, interchange, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, interchange, CatalogDetails {
     desktop: DesktopProfile {
         board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }),
         ..DesktopProfile::DEFAULT
     },
-    name: "Interchange",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build eight foundations from two decks and seven partly hidden columns.",

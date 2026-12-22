@@ -2,16 +2,17 @@ use std::sync::Arc;
 
 use super::builders::alternating_ten_columns;
 use crate::engine::registry::{
-    BoardProfile, Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
-    Strip,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{GameSpec, MaxRun, ZoneRole};
 use crate::Suit;
 
-pub const WESTCLIFF: &str = "westcliff";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("westcliff", "Westcliff", None);
+pub const WESTCLIFF: &str = IDENTITY.key;
 
 pub fn westcliff() -> Arc<GameSpec> {
-    let mut game = alternating_ten_columns(WESTCLIFF, "Westcliff", MaxRun::Unlimited, 3);
+    let mut game = alternating_ten_columns(IDENTITY, MaxRun::Unlimited, 3);
     let spec = Arc::make_mut(&mut game);
     spec.decks = 1;
     spec.zones
@@ -28,12 +29,11 @@ pub fn westcliff() -> Arc<GameSpec> {
     game
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(WESTCLIFF, westcliff, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, westcliff, CatalogDetails {
     desktop: DesktopProfile {
         board: BoardProfile::Columns(Strip::TenSuited),
         ..DesktopProfile::DEFAULT
     },
-    name: "Westcliff",
     family: Family::Klondike,
     rules: RuleText {
         summary: "Build four suited foundations from ten short columns that accept any run in a gap.",

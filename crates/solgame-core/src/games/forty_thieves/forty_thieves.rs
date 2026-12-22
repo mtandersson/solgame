@@ -2,19 +2,20 @@ use std::sync::Arc;
 
 use super::builders::base;
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::GameSpec;
 
-pub const FORTY_THIEVES: &str = "forty-thieves";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("forty-thieves", "Forty Thieves", None);
+pub const FORTY_THIEVES: &str = IDENTITY.key;
 
 pub fn forty_thieves() -> Arc<GameSpec> {
-    Arc::new(base())
+    Arc::new(base(IDENTITY.key, IDENTITY.title))
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(FORTY_THIEVES, forty_thieves, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, forty_thieves, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Forty Thieves",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Make room in ten columns and build eight foundations with two decks.",

@@ -6,7 +6,6 @@ use std::sync::{Arc, LazyLock};
 use super::{
     accordion::{accordion, ACCORDION},
     aces_up::{aces_up, ACES_UP},
-    australian_patience::{australian_patience, AUSTRALIAN_PATIENCE},
     black_hole::{black_hole, BLACK_HOLE},
     bristol::{bristol, BRISTOL},
     canfield::{acme, canfield, chameleon, ACME, CANFIELD, CHAMELEON},
@@ -49,12 +48,6 @@ use super::{
     thirteens::{simple_pairs, thirteens, SIMPLE_PAIRS, THIRTEENS},
     tripeaks::{tripeaks, TRIPEAKS_NON_WRAPPING},
     trusty_twelve::{trusty_twelve, TRUSTY_TWELVE},
-    yukon::{
-        brisbane, brunswick, double_yukon, griffon, hawaiian, lexington_harp, mississippi,
-        moosehide, odessa, queenie, russian_point, yukon_cells, BRISBANE, BRUNSWICK, DOUBLE_YUKON,
-        GRIFFON, HAWAIIAN, LEXINGTON_HARP, MISSISSIPPI, MOOSEHIDE, ODESSA, QUEENIE, RUSSIAN_POINT,
-        YUKON_CELLS,
-    },
     GameId, GameSpec, RuleGame, SpecError,
 };
 
@@ -654,34 +647,7 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
-    Definition {
-        id: AUSTRALIAN_PATIENCE,
-        factory: australian_patience,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::SevenSuited),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Australian Patience",
-            family: Family::Klondike,
-            rules: RuleText {
-                summary: "Move open packets even when the cards inside them are out of sequence.",
-                layout: "Seven columns start with four open cards each. The 24 remaining cards form the stock; the waste and foundations start empty.",
-                stock: "Draw one card onto the waste at a time. Only its top card is playable, and the stock is not recycled.",
-                tip: "Keep an empty column for a King, and think twice before burying a useful waste card.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "Move a face-up tableau card together with every card covering it. The packet does not need to be ordered or in one suit.",
-                    "The first card in the packet must be one rank below the destination card and match its suit.",
-                    "Only a King or a packet led by a King can fill an empty column.",
-                    "Move a single top card from the tableau or waste to a matching foundation. Cards do not return from foundations.",
-                ],
-            },
-            difficulty: Difficulty::Hard,
-            tags: &["foundations", "unordered groups", "same suit", "one pass"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::yukon::australian_patience::DEFINITION,
     crate::games::klondike::alaska::DEFINITION,
     crate::games::klondike::double_klondike::DEFINITION,
     Definition {
@@ -1475,141 +1441,11 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::fan::super_flower_garden::DEFINITION,
     crate::games::fan::bear_river::DEFINITION,
     crate::games::fan::three_shuffles_and_a_draw::DEFINITION,
-    Definition {
-        id: ODESSA,
-        factory: odessa,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::SevenSuited),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Odessa",
-            family: Family::Klondike,
-            rules: RuleText {
-                summary: "Uncover cards from a mirrored tableau by moving exposed tails in the same suit.",
-                layout: "Each column starts with three hidden cards. The two outside columns have three open cards; each middle column has five.",
-                stock: "There is no stock or redeal.",
-                tip: "Choose a move that clears the whole visible tail when you need the hidden card beneath it.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "A fully face-up tail can travel even when its own cards are out of sequence.",
-                    "The tail's bottom card must sit one rank below a card of its own suit, or be a King to fill a gap.",
-                    "Only a top card can go home. Home cards stay there.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["Yukon", "suit building", "mirrored opening"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: DOUBLE_YUKON,
-        factory: double_yukon,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::WideStock(10)),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Double Yukon",
-            family: Family::Klondike,
-            rules: RuleText {
-                summary: "Free the hidden cards across ten columns in a two-deck Yukon deal.",
-                layout: "Each column starts with six open cards; hidden cards form a staircase from zero through eight, with eight in both rightmost columns.",
-                stock: "There is no stock or redeal.",
-                tip: "The two rightmost columns hide the most cards. Try to free a useful tail from either side.",
-                objective: "Move all 104 cards home in eight suited Ace-to-King piles, two per suit.",
-                moves: &[
-                    "Carry any face-up tail even when its cards do not make a sequence.",
-                    "Build down in alternating colours, or lead an empty column with a King.",
-                    "Only a top card can go home. Home cards stay there.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["Yukon", "two decks", "ten columns"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: YUKON_CELLS,
-        factory: yukon_cells,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::TwoCellsSeven),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Yukon Cells",
-            family: Family::Klondike,
-            rules: RuleText {
-                summary: "Give a trapped top card a temporary home in one of two cells.",
-                layout: "The seven columns use the regular Yukon deal. The two cells and four foundations start empty.",
-                stock: "There is no stock or redeal.",
-                tip: "Keep a cell free when you need to lift the top card to expose a useful tail.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "Each cell holds one card. A card from a cell can go to a column, an empty cell or a foundation.",
-                    "A face-up tail can move between columns even if unsorted. Match down a rank in the opposite colour or lead a gap with a King.",
-                    "A free cell does not limit the size of a face-up tail. Home cards stay there.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["Yukon", "two cells", "open suffix"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: RUSSIAN_POINT,
-        factory: russian_point,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::SevenSuited),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Russian Point",
-            family: Family::Klondike,
-            rules: RuleText {
-                summary: "Open a pointed layout by mixing same-suit tail moves with four stock rounds.",
-                layout: "Seven columns start at heights 1, 3, 5, 7, 5, 3 and 1. Only each column's top card is face up. The stock holds the other 27 cards.",
-                stock: "Deal one card face up per column, including gaps. The last row contains only six cards. There is no redeal.",
-                tip: "Try moving useful tails before a fresh row covers them.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "Move any face-up tail onto a card exactly one rank higher of the same suit.",
-                    "Only a King-led tail can fill a gap in an ordinary move. A stock row may deal into gaps.",
-                    "Only a top card can go home. Home cards stay there.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["Yukon", "suited building", "partial last row"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: HAWAIIAN,
-        factory: hawaiian,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::TenReserve),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Hawaiian",
-            family: Family::Klondike,
-            rules: RuleText {
-                summary: "Work through an open reserve while building ten columns from two decks.",
-                layout: "Ten columns receive five open cards each. A single open reserve holds the other 54 cards, with eight empty foundations.",
-                stock: "There is no stock or redeal. Play the reserve's top card rather than drawing from it.",
-                tip: "An open column is a useful parking place for the next reserve card.",
-                objective: "Move all 104 cards home in eight suited Ace-to-King piles, two per suit.",
-                moves: &[
-                    "Carry any face-up tail onto a card one rank higher of the opposite colour, even when the tail is out of order.",
-                    "Any tail or reserve top card can fill an empty column. Nothing can be placed back in the reserve.",
-                    "Only one exposed top card travels to a foundation. Home cards stay there.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["Yukon", "two decks", "reserve"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::yukon::odessa::DEFINITION,
+    crate::games::yukon::double_yukon::DEFINITION,
+    crate::games::yukon::yukon_cells::DEFINITION,
+    crate::games::yukon::russian_point::DEFINITION,
+    crate::games::yukon::hawaiian::DEFINITION,
     Definition {
         id: CONGRESS,
         factory: congress,
@@ -1871,33 +1707,7 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::freecell::seven_by_five::DEFINITION,
     crate::games::freecell::double_freecell_traditional::DEFINITION,
     crate::games::klondike::steps::DEFINITION,
-    Definition {
-        id: MOOSEHIDE,
-        factory: moosehide,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::SevenSuited),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Moosehide",
-            family: Family::Klondike,
-            rules: RuleText {
-                summary: "Carry exposed tails as in Yukon, but build on a different suit.",
-                layout: "Seven columns start with 1, 6, 7, 8, 9, 10 and 11 cards. The first is open; the other columns show five cards each.",
-                stock: "The whole deck is on the table; there is no stock or redeal.",
-                tip: "Same-colour cards of different suits can connect. Use that extra freedom to expose a hidden card.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "A face-up tail can travel intact even when its own cards are out of sequence.",
-                    "The first card in the tail must be one rank below the destination and of a different suit. Only a King can fill an empty column.",
-                    "Only a top card can go to a foundation. Cards sent there stay there.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["yukon family", "different suits", "mixed tails"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::yukon::moosehide::DEFINITION,
     crate::games::forty_thieves::interchange::DEFINITION,
     crate::games::forty_thieves::breakwater::DEFINITION,
     crate::games::forty_thieves::alternations::DEFINITION,
@@ -2027,54 +1837,8 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
-    Definition {
-        id: BRISBANE,
-        factory: brisbane,
-        metadata: Metadata {
-            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), ..DesktopProfile::DEFAULT },
-            name: "Brisbane",
-            family: Family::Klondike,
-            rules: RuleText {
-                summary: "Move any exposed tail onto the next higher rank.",
-                layout: "Seven columns start with 5, 6, 7, 7, 8, 9 and 10 cards. Five are open in the first three columns and four in each of the others.",
-                stock: "The whole deck is on the table; there is no stock or redeal.",
-                tip: "Look past the top card when choosing a tail; the whole visible tail can travel.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "The bottom card of a moved tail must be one rank below the target, regardless of suit and colour.",
-                    "Only a King-led tail fills a vacancy in an ordinary move.",
-                    "Only the top card can go to a foundation; foundation cards stay there.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["Yukon", "mixed exposed tails"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: QUEENIE,
-        factory: queenie,
-        metadata: Metadata {
-            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), ..DesktopProfile::DEFAULT },
-            name: "Queenie",
-            family: Family::Klondike,
-            rules: RuleText {
-                summary: "Move Yukon tails and decide when to deal another stock row.",
-                layout: "The seven columns start fully open at heights one through seven. The other 24 cards form the stock.",
-                stock: "Deal a card face up to every column, even empty ones. The fourth row has only three cards. There is no redeal.",
-                tip: "Look past the top card when choosing a tail; the whole visible tail can travel.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "The bottom card of a moved tail must be one rank below the target and of the opposite colour.",
-                    "Only a King-led tail fills a vacancy in an ordinary move.",
-                    "Only the top card can go to a foundation; foundation cards stay there.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["Yukon", "mixed exposed tails"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::yukon::brisbane::DEFINITION,
+    crate::games::yukon::queenie::DEFINITION,
     crate::games::forty_thieves::floradora::DEFINITION,
     crate::games::forty_thieves::napoleons_square::DEFINITION,
     crate::games::forty_thieves::busy_aces::DEFINITION,
@@ -2083,102 +1847,10 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::klondike::trigon::DEFINITION,
     crate::games::klondike::double_trigon::DEFINITION,
     crate::games::forty_thieves::eight_sages::DEFINITION,
-    Definition {
-        id: LEXINGTON_HARP,
-        factory: lexington_harp,
-        metadata: Metadata {
-            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
-            name: "Lexington Harp",
-            family: Family::Klondike,
-            rules: RuleText {
-                summary: "Move exposed tails and add more cards a row at a time.",
-                layout: "8 columns have one through 8 cards, with only their top cards open. The stock has 68 cards.",
-                stock: "Deal one open card to each column, even vacant ones. The final row deals 4 cards from the left. No redeal.",
-                tip: "Use vacancies to uncover more cards before dealing another row.",
-                objective: "Build eight suited foundations from Ace through King.",
-                moves: &[
-                    "Move any exposed tail; its bottom card must fit on the next higher rank of the opposite colour.",
-                    "Any exposed tail can fill a vacancy, and newly exposed hidden cards turn up.",
-                    "Only a single top card goes home; foundation cards stay there.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["two decks", "Yukon", "stock rows"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: BRUNSWICK,
-        factory: brunswick,
-        metadata: Metadata {
-            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
-            name: "Brunswick",
-            family: Family::Klondike,
-            rules: RuleText {
-                summary: "Move exposed tails and add more cards a row at a time.",
-                layout: "8 columns have one through 8 cards, with every card open. The stock has 68 cards.",
-                stock: "Deal one open card to each column, even vacant ones. The final row deals 4 cards from the left. No redeal.",
-                tip: "Use vacancies to uncover more cards before dealing another row.",
-                objective: "Build eight suited foundations from Ace through King.",
-                moves: &[
-                    "Move any exposed tail; its bottom card must fit on the next higher rank of the opposite colour.",
-                    "Any exposed tail can fill a vacancy, and newly exposed hidden cards turn up.",
-                    "Only a single top card goes home; foundation cards stay there.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["two decks", "Yukon", "stock rows"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: MISSISSIPPI,
-        factory: mississippi,
-        metadata: Metadata {
-            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
-            name: "Mississippi",
-            family: Family::Klondike,
-            rules: RuleText {
-                summary: "Move exposed tails and add more cards a row at a time.",
-                layout: "7 columns have one through 7 cards, with only their top cards open. The stock has 76 cards.",
-                stock: "Deal one open card to each column, even vacant ones. The final row deals 6 cards from the left. No redeal.",
-                tip: "Use vacancies to uncover more cards before dealing another row.",
-                objective: "Build eight suited foundations from Ace through King.",
-                moves: &[
-                    "Move any exposed tail; its bottom card must fit on the next higher rank of the opposite colour.",
-                    "Any exposed tail can fill a vacancy, and newly exposed hidden cards turn up.",
-                    "Only a single top card goes home; foundation cards stay there.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["two decks", "Yukon", "stock rows"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: GRIFFON,
-        factory: griffon,
-        metadata: Metadata {
-            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
-            name: "Griffon",
-            family: Family::Klondike,
-            rules: RuleText {
-                summary: "Move exposed tails and add more cards a row at a time.",
-                layout: "7 columns have one through 7 cards, with every card open. The stock has 76 cards.",
-                stock: "Deal one open card to each column, even vacant ones. The final row deals 6 cards from the left. No redeal.",
-                tip: "Use vacancies to uncover more cards before dealing another row.",
-                objective: "Build eight suited foundations from Ace through King.",
-                moves: &[
-                    "Move any exposed tail; its bottom card must fit on the next higher rank of the opposite colour.",
-                    "Any exposed tail can fill a vacancy, and newly exposed hidden cards turn up.",
-                    "Only a single top card goes home; foundation cards stay there.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["two decks", "Yukon", "stock rows"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::yukon::lexington_harp::DEFINITION,
+    crate::games::yukon::brunswick::DEFINITION,
+    crate::games::yukon::mississippi::DEFINITION,
+    crate::games::yukon::griffon::DEFINITION,
     crate::games::forty_thieves::gypsy::DEFINITION,
     crate::games::forty_thieves::yeast_dough::DEFINITION,
     crate::games::forty_thieves::nomad::DEFINITION,
@@ -2378,6 +2050,13 @@ pub fn lookup_str(id: &str) -> Option<&'static Entry> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::{
+        australian_patience::australian_patience,
+        yukon::{
+            brisbane, brunswick, double_yukon, griffon, hawaiian, lexington_harp, mississippi,
+            moosehide, odessa, queenie, russian_point, yukon_cells,
+        },
+    };
     use crate::engine::{
         bakers_dozen::{bakers_dozen, portuguese_solitaire, realm},
         streets_and_alleys::{

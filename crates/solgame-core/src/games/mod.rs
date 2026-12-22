@@ -7,3 +7,4 @@ pub(crate) mod forty_thieves;
 pub(crate) mod freecell;
 pub(crate) mod klondike;
 pub(crate) mod streets_and_alleys;
+pub(crate) mod yukon;

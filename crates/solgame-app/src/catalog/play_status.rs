@@ -10,6 +10,9 @@ pub(super) enum PlayStatus {
     NotWon,
 }
 
+/// "Any status", which clears the filter, followed by every status.
+pub(super) const STATUS_CHIPS: usize = 1 + PlayStatus::ALL.len();
+
 impl PlayStatus {
     pub(super) const ALL: [Self; 5] = [
         Self::Unplayed,
@@ -54,13 +57,27 @@ impl Catalog {
             PlayStatus::Unplayed => !started,
             PlayStatus::Started => started,
             PlayStatus::Won => won,
-            PlayStatus::NotWon => started && !won,
+            // Unplayed games have not been won either.
+            PlayStatus::NotWon => !won,
             PlayStatus::InProgress => unreachable!("answered without history"),
         })
     }
 
+    pub(super) fn choose_status(&mut self, chip: usize) {
+        self.status = chip.checked_sub(1).map(|i| PlayStatus::ALL[i]);
+        self.rebuild();
+    }
+
+    pub(super) fn status_position(&self) -> usize {
+        PlayStatus::ALL
+            .iter()
+            .position(|&s| Some(s) == self.status)
+            .map_or(0, |i| i + 1)
+    }
+
+    /// Games with this status in the chosen category and search.
     pub(super) fn status_count(&self, status: PlayStatus) -> Option<usize> {
-        (0..VARIANTS.len()).try_fold(0, |count, index| {
+        self.scope.iter().try_fold(0, |count, &index| {
             Some(count + usize::from(self.has_status(index, status)?))
         })
     }

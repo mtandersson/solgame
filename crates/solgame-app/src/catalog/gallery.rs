@@ -1,7 +1,7 @@
 //! The game library draws its own layout diagrams from the rules registry.
 //! They illustrate zones, not particular shuffled deals.
 use super::layout::Layout as PickerLayout;
-use super::{Catalog, PlayStatus, Variant, FIRST_FAMILY, FIRST_STATUS, VARIANTS};
+use super::{Catalog, PlayStatus, Variant, FIRST_FAMILY, STATUS_CHIPS, VARIANTS};
 use crate::art::{plate, rgb, strong, text_width, words};
 use crate::dialog_style;
 use crate::palette::palette;
@@ -79,7 +79,7 @@ impl PickerLayout {
         if self.compact {
             100.
         } else {
-            119. + (self.extra.y / 8.).min(35.)
+            114. + (self.extra.y / 8.).min(35.)
         }
     }
 
@@ -97,34 +97,41 @@ impl PickerLayout {
 
     pub(super) fn rail(self, i: usize) -> Rect {
         let rect = if self.compact {
-            // Everything must end above the gallery at y 216. Two tall rows need
-            // a wide window; otherwise three lower rows keep the names readable.
-            let (columns, pitch) = if self.extra.x >= 180. {
-                (7, 50.)
-            } else {
-                (5, 33.5)
-            };
-            let width = (948. + self.extra.x + 8.) / columns as f32;
             Rect::new(
-                25. + (i % columns) as f32 * width,
-                113. + (i / columns) as f32 * pitch,
-                width - 8.,
-                pitch - 4.,
+                25. + (i % 5) as f32 * self.rail_pitch(),
+                112. + (i / 5) as f32 * 34.,
+                self.rail_pitch() - 8.,
+                30.,
             )
         } else {
-            // Fourteen filters share the space above the footer line.
-            let pitch = ((384. + self.extra.y) / 14.).min(35.);
-            Rect::new(50., 168. + i as f32 * pitch, 141., pitch - 4.)
+            Rect::new(50., 181. + i as f32 * 35., 141., 30.)
         };
         rect.offset(self.upper_left())
+    }
+
+    fn rail_pitch(self) -> f32 {
+        (956. + self.extra.x) / 5.
+    }
+
+    /// Play status chips: one row above the games, wide enough for each name.
+    pub(super) fn chip(self, i: usize) -> Rect {
+        const SHARES: [f32; STATUS_CHIPS] = [0.145, 0.18, 0.155, 0.185, 0.128, 0.207];
+        let row = if self.compact {
+            Rect::new(25., 180., 954. + self.extra.x, 30.)
+        } else {
+            Rect::new(209., 141., 745. + self.extra.x, 26.)
+        };
+        let before: f32 = SHARES[..i].iter().sum();
+        Rect::new(row.x + before * row.w, row.y, SHARES[i] * row.w - 6., row.h)
+            .offset(self.upper_left())
     }
 }
 pub(super) const PREV: Rect = Rect::new(575., 525., 70., 24.);
 pub(super) const NEXT: Rect = Rect::new(652., 525., 74., 24.);
-pub(super) const FILTER: Rect = Rect::new(209., 109., 325., 35.);
-pub(super) const SORT: Rect = Rect::new(542., 109., 186., 35.);
-pub(super) const SURPRISE: Rect = Rect::new(748., 109., 200., 35.);
-pub(super) const GALLERY: Rect = Rect::new(209., 167., 520., 352.);
+pub(super) const FILTER: Rect = Rect::new(209., 102., 325., 33.);
+pub(super) const SORT: Rect = Rect::new(542., 102., 186., 33.);
+pub(super) const SURPRISE: Rect = Rect::new(748., 102., 200., 33.);
+pub(super) const GALLERY: Rect = Rect::new(209., 181., 520., 338.);
 pub(super) const BACK: Rect = Rect::new(50., 584., 132., 36.);
 pub(super) const RULES_BUTTON: Rect = Rect::new(748., 477., 200., 35.);
 pub(super) const STAR: Rect = Rect::new(748., 431., 200., 35.);
@@ -133,13 +140,15 @@ pub(super) const START: Rect = Rect::new(726., 576., 222., 46.);
 pub(super) enum Focus {
     Search,
     Rail,
+    Status,
     Gallery,
 }
 impl Focus {
     pub(super) const fn next(self, back: bool) -> Self {
         match (self, back) {
-            (Self::Search, false) | (Self::Gallery, true) => Self::Rail,
-            (Self::Rail, false) | (Self::Search, true) => Self::Gallery,
+            (Self::Search, false) | (Self::Status, true) => Self::Rail,
+            (Self::Rail, false) | (Self::Gallery, true) => Self::Status,
+            (Self::Status, false) | (Self::Search, true) => Self::Gallery,
             _ => Self::Search,
         }
     }
@@ -258,41 +267,72 @@ fn count_positions(r: Rect, digits: f32) -> (f32, f32) {
 }
 
 fn category_button(c: &Catalog, i: usize) {
-    let r = c.layout.rail(i);
     let (name, count) = category(c, i);
-    let active = c.active(i);
-    button_surface(r, active, c.focus == Focus::Rail && c.rail_index == i);
-    let size = if c.layout.compact { 18. } else { 15. };
-    let ink = if active { 0xffffff } else { palette().ink };
-    let count = count.map_or_else(|| "–".into(), |n| n.to_string());
-    let (count_x, name_w) = count_positions(r, text_width(&count, size));
-    let y = r.center().y + size / 3.;
-    label(name, r.x + 10., y, size, name_w, ink);
-    words(&count, count_x, y, size, rgb(ink));
+    let focused = c.focus == Focus::Rail && c.rail_index == i;
+    counted_button(
+        c.layout,
+        c.layout.rail(i),
+        name,
+        &count.to_string(),
+        c.active(i),
+        focused,
+    );
 }
 
-fn category(c: &Catalog, i: usize) -> (&'static str, Option<usize>) {
-    match i {
-        0 => ("All games", Some(VARIANTS.len())),
-        1 => (
-            "Favorites",
-            Some(c.favorites.iter().filter(|v| **v).count()),
+fn status_button(c: &Catalog, i: usize) {
+    let (name, count) = match i.checked_sub(1).map(|i| PlayStatus::ALL[i]) {
+        None => ("Any status", String::new()),
+        Some(status) => (
+            status.label(),
+            c.status_count(status)
+                .map_or_else(|| "–".into(), |n| n.to_string()),
         ),
-        2 => ("Recent", Some(c.recent.len())),
-        _ if i < FIRST_FAMILY => {
-            let status = PlayStatus::ALL[i - FIRST_STATUS];
-            (status.label(), c.status_count(status))
-        }
+    };
+    let active = c.status_position() == i;
+    counted_button(
+        c.layout,
+        c.layout.chip(i),
+        name,
+        &count,
+        active,
+        c.focus == Focus::Status && active,
+    );
+}
+
+fn counted_button(
+    layout: PickerLayout,
+    r: Rect,
+    name: &str,
+    count: &str,
+    active: bool,
+    focused: bool,
+) {
+    button_surface(r, active, focused);
+    let size = if layout.compact { 18. } else { 15. };
+    let ink = if active { 0xffffff } else { palette().ink };
+    let (count_x, name_w) = if count.is_empty() {
+        (r.right(), r.w - 20.)
+    } else {
+        count_positions(r, text_width(count, size))
+    };
+    let y = r.center().y + size / 3.;
+    label(name, r.x + 10., y, size, name_w, ink);
+    words(count, count_x, y, size, rgb(ink));
+}
+
+fn category(c: &Catalog, i: usize) -> (&'static str, usize) {
+    match i {
+        0 => ("All games", VARIANTS.len()),
+        1 => ("Favorites", c.favorites.iter().filter(|v| **v).count()),
+        2 => ("Recent", c.recent.len()),
         _ => {
             let family = c.families[i - FIRST_FAMILY];
             (
                 family_name(family),
-                Some(
-                    VARIANTS
-                        .iter()
-                        .filter(|v| v.metadata().family == family)
-                        .count(),
-                ),
+                VARIANTS
+                    .iter()
+                    .filter(|v| v.metadata().family == family)
+                    .count(),
             )
         }
     }
@@ -477,6 +517,9 @@ fn compact_draw(c: &Catalog, notice: Option<&str>) {
     for i in 0..c.filter_count() {
         category_button(c, i);
     }
+    for i in 0..STATUS_CHIPS {
+        status_button(c, i);
+    }
     for (i, &id) in c.visible() {
         let r = l.row(i);
         let v = VARIANTS[id];
@@ -642,13 +685,13 @@ pub(super) fn draw(c: &Catalog, notice: Option<&str>) {
     );
     draw_line(
         50. + top.x,
-        153. + top.y,
+        174. + top.y,
         949. - top.x,
-        153. + top.y,
+        174. + top.y,
         1.,
         rgb(palette().border),
     );
-    strong("Browse", 50. + top.x, 137. + top.y, 17., rgb(palette().ink));
+    strong("Browse", 50. + top.x, 160. + top.y, 17., rgb(palette().ink));
     button(
         FILTER,
         if c.query.is_empty() {
@@ -668,6 +711,9 @@ pub(super) fn draw(c: &Catalog, notice: Option<&str>) {
     button(SURPRISE, "Surprise: unwon (F6)", false, false);
     for i in 0..c.filter_count() {
         category_button(c, i);
+    }
+    for i in 0..STATUS_CHIPS {
+        status_button(c, i);
     }
     for (i, &id) in c.visible() {
         let v = VARIANTS[id];
@@ -714,7 +760,7 @@ pub(super) fn draw(c: &Catalog, notice: Option<&str>) {
             rgb(palette().ink),
         );
         words(
-            "Try another search or collection.",
+            "Try another search, category or status.",
             GALLERY.x + top.x + 8.,
             GALLERY.y + top.y + 78.,
             16.,
@@ -811,7 +857,6 @@ mod tests {
     fn all_games_count_has_its_own_untruncated_rail_space() {
         let c = Catalog::new(Variant::DrawOne);
         let (label, count) = category(&c, 0);
-        let count = count.unwrap();
         assert_eq!(label, "All games");
         assert_eq!(count, VARIANTS.len());
         assert!(count >= 100);

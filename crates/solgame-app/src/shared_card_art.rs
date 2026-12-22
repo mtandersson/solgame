@@ -1,7 +1,9 @@
 //! Opt-in FreeCell adapter. Game layout, accessibility and existing art stay local.
 use std::cell::{Cell, RefCell};
 
-use card_table::render::{CardRenderer, CardSide, CardSprite, Rect, StandardFace, Suit};
+use card_table::render::{
+    CardFraming, CardRenderer, CardSide, CardSprite, Rect, StandardFace, Suit,
+};
 use macroquad::prelude::{screen_dpi_scale, screen_width, Rect as WorldRect};
 use solgame_core::{Card, Suit as GameSuit};
 
@@ -75,6 +77,14 @@ pub fn back(rect: WorldRect, theme: BackTheme) -> bool {
         && standard_back(theme, crate::view_options::current().contrast)
         && draw(rect, CardSide::Back, None, Some(theme))
 }
+fn framing_for(side: CardSide, face: Option<FaceTheme>) -> CardFraming {
+    // Illustrated's atlas already includes the entire card, including its edge.
+    match (side, face) {
+        (CardSide::Front(_), Some(FaceTheme::Illustrated)) => CardFraming::ArtworkOnly,
+        _ => CardFraming::Framed,
+    }
+}
+
 fn faces(theme: FaceTheme) -> card_table::render::AtlasSet<'static, 52> {
     if theme == FaceTheme::Illustrated {
         card_table::assets::illustrated_faces()
@@ -118,7 +128,8 @@ fn draw(rect: WorldRect, side: CardSide, face: Option<FaceTheme>, back: Option<B
             *b = new;
         }
         let scale = screen_width() * screen_dpi_scale() / crate::viewport::projected().w;
-        let sprite = CardSprite::new(Rect::new(rect.x, rect.y, rect.w, rect.h), side);
+        let sprite = CardSprite::new(Rect::new(rect.x, rect.y, rect.w, rect.h), side)
+            .with_framing(framing_for(side, face));
         renderer.draw(&sprite, scale);
         true
     })
@@ -145,6 +156,19 @@ mod tests {
         assert!(standard_back(BackTheme::Crown, false));
         assert!(!standard_back(BackTheme::Crown, true));
         assert!(!standard_back(BackTheme::Beacon, false));
+    }
+    #[test]
+    fn only_illustrated_fronts_supply_their_own_frame() {
+        let front = CardSide::Front(StandardFace::new(Suit::Spades, 12).unwrap());
+        assert_eq!(
+            framing_for(front, Some(FaceTheme::Illustrated)),
+            CardFraming::ArtworkOnly
+        );
+        assert_eq!(
+            framing_for(front, Some(FaceTheme::Classic)),
+            CardFraming::Framed
+        );
+        assert_eq!(framing_for(CardSide::Back, None), CardFraming::Framed);
     }
     #[test]
     fn pilot_scope_restores_the_non_freecell_path() {

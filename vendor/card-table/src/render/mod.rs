@@ -70,11 +70,33 @@ pub enum CardSide {
     Front(StandardFace),
 }
 
+/// How a sprite's atlas image is composed against the board.
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum CardFraming {
+    /// Add the palette shadow, edge and paper, and inset the image (the default).
+    #[default]
+    Framed,
+    /// The image already contains the complete card. Draw to the full bounds,
+    /// preserving transparent corners without adding a shadow, edge or paper.
+    ArtworkOnly,
+}
+
+impl CardFraming {
+    fn inset_art(self, outer: Rect, unit: f32) -> Option<Rect> {
+        match self {
+            Self::Framed => Some(inset(outer, 1.4 * unit)),
+            Self::ArtworkOnly => None,
+        }
+    }
+}
+
 /// One card in board units. Order sprites back-to-front to draw a stack.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CardSprite {
     bounds: Rect,
     side: CardSide,
+    framing: CardFraming,
     clip: Option<Rect>,
     width_scale: f32,
     dim: bool,
@@ -87,11 +109,18 @@ impl CardSprite {
         Self {
             bounds,
             side,
+            framing: CardFraming::Framed,
             clip: None,
             width_scale: 1.,
             dim: false,
             highlight: false,
         }
+    }
+
+    /// Choose how to frame this side. Clipping, flip, highlight and dim still apply.
+    pub const fn with_framing(mut self, framing: CardFraming) -> Self {
+        self.framing = framing;
+        self
     }
 
     /// Clip to this rectangle without distorting the remaining artwork.
@@ -110,6 +139,12 @@ impl CardSprite {
             1.
         };
         self
+    }
+
+    fn projected_bounds(&self) -> Rect {
+        let full = self.bounds;
+        let w = full.w * self.width_scale;
+        Rect::new(full.x + (full.w - w) * 0.5, full.y, w, full.h)
     }
 
     /// Visually de-emphasize the card.
@@ -238,8 +273,7 @@ impl CardRenderer {
     /// Does not present the frame, change the camera or read input.
     pub fn draw(&self, sprite: &CardSprite, physical_scale: f32) {
         let full = sprite.bounds;
-        let w = full.w * sprite.width_scale;
-        let outer = Rect::new(full.x + (full.w - w) * 0.5, full.y, w, full.h);
+        let outer = sprite.projected_bounds();
         if clip_rect(outer, sprite.clip).is_none() {
             return;
         }
@@ -253,8 +287,11 @@ impl CardRenderer {
         let p = self.palette;
         let clip = sprite.clip;
         let radius = (5.5 * unit).min(outer.w * 0.5);
-        let shadow = Rect::new(outer.x + 1.6 * unit, outer.y + 3.2 * unit, outer.w, outer.h);
-        rounded(shadow, radius, clip, p.shadow);
+        let inset_art = sprite.framing.inset_art(outer, unit);
+        if inset_art.is_some() {
+            let shadow = Rect::new(outer.x + 1.6 * unit, outer.y + 3.2 * unit, outer.w, outer.h);
+            rounded(shadow, radius, clip, p.shadow);
+        }
         if sprite.highlight {
             rounded(
                 inset(outer, -2.0 * unit),
@@ -263,8 +300,6 @@ impl CardRenderer {
                 p.highlight,
             );
         }
-        rounded(outer, radius, clip, p.edge);
-        let interior = inset(outer, 1.4 * unit);
         let (paper, (texture, source)) = match sprite.side {
             CardSide::Back => (p.back_paper, self.back.texture(0, height)),
             CardSide::Front(face) => (
@@ -272,8 +307,11 @@ impl CardRenderer {
                 self.fronts.texture(face.atlas_index(), height),
             ),
         };
-        rounded(interior, (radius - 1.4 * unit).max(0.), clip, paper);
-        if let Some((dest, source)) = crop_art(interior, clip, source.rect()) {
+        if let Some(interior) = inset_art {
+            rounded(outer, radius, clip, p.edge);
+            rounded(interior, (radius - 1.4 * unit).max(0.), clip, paper);
+        }
+        if let Some((dest, source)) = crop_art(inset_art.unwrap_or(outer), clip, source.rect()) {
             draw_texture_ex(
                 texture,
                 dest.x,
@@ -414,6 +452,31 @@ mod tests {
             crop_art(full, Some(Rect::new(-1., -1., f32::NAN, 1.)), source),
             None
         );
+    }
+    #[test]
+    fn embedded_frame_keeps_full_atlas_at_rest_and_when_flipped_or_clipped() {
+        let full = Rect::new(10., 20., 80., 98.);
+        let source = Rect::new(2., 2., 120., 168.);
+        let default = CardSprite::new(full, CardSide::Back);
+        assert_eq!(default.framing.inset_art(full, 1.), Some(inset(full, 1.4)));
+        let sprite = default.with_framing(CardFraming::ArtworkOnly);
+        assert_eq!(sprite.framing.inset_art(full, 1.), None);
+        let cropped = |s: CardSprite| {
+            let outer = s.projected_bounds();
+            crop_art(
+                s.framing.inset_art(outer, 1.).unwrap_or(outer),
+                s.clip,
+                source,
+            )
+        };
+        assert_eq!(cropped(sprite), Some((full, source)));
+        let half = sprite.with_width_scale(0.5);
+        let left_half = Rect::new(30., 20., 20., 98.);
+        assert_eq!(
+            cropped(half.with_clip(left_half)),
+            Some((left_half, Rect::new(2., 2., 60., 168.)))
+        );
+        assert_eq!(cropped(sprite.with_width_scale(0.)), None);
     }
     #[test]
     fn hidden_view_preserves_only_side_and_presentation() {

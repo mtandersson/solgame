@@ -63,6 +63,20 @@ pub fn extra_height() -> f32 {
     EXTRA_HEIGHT.get()
 }
 
+/// Run `f` as if the window showed exactly the nominal board, for diagrams of a
+/// table that must not depend on the window they are drawn in.
+pub fn at_nominal_size<T>(f: impl FnOnce() -> T) -> T {
+    struct Restore((f32, f32), f32);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            SPAN.set(self.0);
+            EXTRA_HEIGHT.set(self.1);
+        }
+    }
+    let _restore = Restore(SPAN.replace((0., BOARD_WIDTH)), EXTRA_HEIGHT.replace(0.));
+    f()
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct BoardLayout {
     pub card_width: f32,

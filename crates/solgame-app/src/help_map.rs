@@ -1,14 +1,51 @@
-//! Opening geometry only. Neither live state nor card identities enter Help.
+//! Opening geometry of every game, read from the table itself, for the diagram
+//! in Help and the thumbnails in the game library. Neither live state nor card
+//! identities enter it.
 use crate::{
     art::{centered, plate, rgb, words},
     variant::Variant,
 };
 use macroquad::prelude::*;
-use solgame_app::{board::BoardLayout, generic_board::GenericBoard, pyramid_board};
+use solgame_app::{
+    board::{at_nominal_size, BoardLayout},
+    dial,
+    generic_board::GenericBoard,
+    pyramid_board,
+};
 use solgame_core::engine::{registry, ZoneRole};
 
+/// One pile as the table deals it.
+pub struct Pile {
+    pub role: ZoneRole,
+    /// Upright card outlines, bottom to top; an empty pile has its slot.
+    pub cards: Vec<Rect>,
+    pub empty: bool,
+    /// Turn of each card around its own centre, in radians.
+    pub angle: f32,
+}
+
+impl Pile {
+    fn upright(role: ZoneRole, card: Rect, empty: bool) -> Self {
+        Self {
+            role,
+            cards: vec![card],
+            empty,
+            angle: 0.,
+        }
+    }
+
+    /// The upright box around the whole pile.
+    fn bounds(&self) -> Rect {
+        self.cards
+            .iter()
+            .map(|&card| dial::bounds(card, self.angle))
+            .reduce(|a, b| a.combine_with(b))
+            .expect("a pile has a card or a slot")
+    }
+}
+
 pub struct Map {
-    piles: Vec<(ZoneRole, Vec<Rect>)>,
+    piles: Vec<Pile>,
 }
 
 fn label(role: ZoneRole) -> &'static str {
@@ -26,6 +63,10 @@ fn label(role: ZoneRole) -> &'static str {
 
 impl Map {
     pub fn opening(variant: Variant) -> Option<Self> {
+        at_nominal_size(|| Self::deal(variant))
+    }
+
+    fn deal(variant: Variant) -> Option<Self> {
         use ZoneRole::*;
         let game = registry::lookup_str(variant.spec().id.as_str())?
             .start(0)
@@ -33,11 +74,13 @@ impl Map {
         // A pyramid also maps its removed pile, which starts with no outline.
         if pyramid_board::layout(game.spec()).is_some() {
             let mut piles = vec![
-                (Stock, vec![pyramid_board::stock_rect()]),
-                (Waste, vec![pyramid_board::waste_rect()]),
-                (Discard, vec![pyramid_board::removed_rect()]),
+                Pile::upright(Stock, pyramid_board::stock_rect(), false),
+                Pile::upright(Waste, pyramid_board::waste_rect(), true),
+                Pile::upright(Discard, pyramid_board::removed_rect(), true),
             ];
-            piles.extend(pyramid_board::pyramid_rects().map(|(_, r)| (Pyramid, vec![r])));
+            piles.extend(
+                pyramid_board::pyramid_rects().map(|(_, r)| Pile::upright(Pyramid, r, false)),
+            );
             return Some(Self { piles });
         }
         let layout = match variant {
@@ -57,28 +100,38 @@ impl Map {
             };
             let mut cards = board.card_rects(&game, zone);
             cards.dedup();
-            if cards.is_empty() {
+            let empty = cards.is_empty();
+            if empty {
                 if !board.shows_empty(&game, zone) {
                     continue;
                 }
                 cards.push(slot);
             }
-            piles.push((role, cards));
+            piles.push(Pile {
+                role,
+                cards,
+                empty,
+                angle: board.angle(zone),
+            });
         }
         (!piles.is_empty()).then_some(Self { piles })
     }
 
+    pub fn piles(&self) -> &[Pile] {
+        &self.piles
+    }
+
     fn key(&self) -> Vec<(ZoneRole, String)> {
         let mut roles = Vec::new();
-        for (role, _) in &self.piles {
-            if !roles.contains(role) {
-                roles.push(*role);
+        for pile in &self.piles {
+            if !roles.contains(&pile.role) {
+                roles.push(pile.role);
             }
         }
         roles
             .into_iter()
             .map(|role| {
-                let n = self.piles.iter().filter(|(r, _)| *r == role).count();
+                let n = self.piles.iter().filter(|p| p.role == role).count();
                 let name = label(role);
                 (
                     role,
@@ -96,10 +149,10 @@ impl Map {
         self.key().len().max(6)
     }
 
-    fn bounds(&self) -> Rect {
+    pub fn bounds(&self) -> Rect {
         self.piles
             .iter()
-            .flat_map(|(_, cards)| cards.iter().copied())
+            .map(Pile::bounds)
             .reduce(|a, b| a.combine_with(b))
             .unwrap()
     }
@@ -113,8 +166,8 @@ impl Map {
             let area = self
                 .piles
                 .iter()
-                .filter(|(r, _)| *r == role)
-                .flat_map(|(_, cards)| cards.iter().copied())
+                .filter(|p| p.role == role)
+                .map(Pile::bounds)
                 .reduce(|a, b| a.combine_with(b))
                 .unwrap();
             let y = (area.center().y - bounds.y) / bounds.h;
@@ -160,19 +213,13 @@ impl Map {
                 r.h * scale,
             )
         };
-        for (_, cards) in &self.piles {
-            for &r in cards {
-                if let Some(card) = project(r).intersect(clip) {
-                    draw_rectangle(card.x, card.y, card.w, card.h, rgb(0xbde2d3));
-                    if card.w > 2. && card.h > 2. {
-                        draw_rectangle(
-                            card.x + 1.,
-                            card.y + 1.,
-                            card.w - 2.,
-                            card.h - 2.,
-                            rgb(0x327366),
-                        );
-                    }
+        for pile in &self.piles {
+            for &card in &pile.cards {
+                let card = project(card);
+                fill(card, pile.angle, clip, rgb(0xbde2d3));
+                if card.w > 2. && card.h > 2. {
+                    let inner = Rect::new(card.x + 1., card.y + 1., card.w - 2., card.h - 2.);
+                    fill(inner, pile.angle, clip, rgb(0x327366));
                 }
             }
         }
@@ -185,8 +232,8 @@ impl Map {
         };
         let mut badges: Vec<Vec2> = Vec::new();
         for (i, (role, name)) in key.iter().enumerate() {
-            let (_, cards) = self.piles.iter().find(|(r, _)| r == role).unwrap();
-            let anchor = project(*cards.last().unwrap()).center();
+            let pile = self.piles.iter().find(|p| p.role == *role).unwrap();
+            let anchor = project(*pile.cards.last().unwrap()).center();
             let mut p = anchor;
             for delta in [0., 22., -22., 44., -44.] {
                 let candidate = anchor + vec2(0., delta);
@@ -216,9 +263,87 @@ impl Map {
     }
 }
 
+/// Fill the part of a turned rectangle that lies inside `clip`.
+fn fill(rect: Rect, angle: f32, clip: Rect, color: Color) {
+    let shape = clipped(&dial::corners(rect, angle), clip);
+    for i in 2..shape.len() {
+        draw_triangle(shape[0], shape[i - 1], shape[i], color);
+    }
+}
+
+/// Cut a convex shape along the four edges of `clip`.
+fn clipped(shape: &[Vec2], clip: Rect) -> Vec<Vec2> {
+    let edges = [
+        (Vec2::X, clip.x),
+        (Vec2::NEG_X, -clip.right()),
+        (Vec2::Y, clip.y),
+        (Vec2::NEG_Y, -clip.bottom()),
+    ];
+    edges.iter().fold(shape.to_vec(), |shape, &(inward, edge)| {
+        let depth = |p: Vec2| p.dot(inward) - edge;
+        let mut kept = Vec::new();
+        for (i, &to) in shape.iter().enumerate() {
+            let from = shape[(i + shape.len() - 1) % shape.len()];
+            let (a, b) = (depth(from), depth(to));
+            if (a < 0.) != (b < 0.) {
+                kept.push(from.lerp(to, a / (a - b)));
+            }
+            if b >= 0. {
+                kept.push(to);
+            }
+        }
+        kept
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clock_opens_as_a_ring_of_turned_piles() {
+        let clock = Variant::from_favorite_key("clock").unwrap();
+        let map = Map::opening(clock).unwrap();
+        assert_eq!(map.piles().len(), 13);
+        let middle = map.piles()[12].bounds().center();
+        for (i, pile) in map.piles()[..12].iter().enumerate() {
+            let hour = std::f32::consts::TAU * (i + 1) as f32 / 12.;
+            let out = (pile.cards[0].center() - middle).normalize();
+            assert!(out.dot(vec2(hour.sin(), -hour.cos())) > 0.9, "pile {i}");
+            assert_eq!(pile.angle.abs() > 0.01, (i + 1) % 6 != 0, "pile {i}");
+        }
+    }
+
+    #[test]
+    fn the_map_does_not_depend_on_the_window() {
+        use solgame_app::board::{extra_height, set_extra_height, set_visible_span, visible_span};
+        for key in ["clock", "klondike-one", "spider-four", "golf"] {
+            let Some(v) = Variant::from_favorite_key(key) else {
+                panic!("{key}")
+            };
+            let nominal = Map::opening(v).unwrap().bounds();
+            set_visible_span(-300., 1600.);
+            set_extra_height(400.);
+            let wide = Map::opening(v).unwrap().bounds();
+            let kept = (visible_span(), extra_height());
+            set_visible_span(0., 1000.);
+            set_extra_height(0.);
+            assert_eq!(nominal, wide, "{key}");
+            assert_eq!(kept, ((-300., 1600.), 400.));
+        }
+    }
+
+    #[test]
+    fn clipping_cuts_turned_cards_at_the_edge() {
+        let clip = Rect::new(0., 0., 10., 10.);
+        let card = Rect::new(2., 2., 4., 6.);
+        assert_eq!(clipped(&dial::corners(card, 0.), clip).len(), 4);
+        assert!(clipped(&dial::corners(card.offset(vec2(0., 20.)), 0.5), clip).is_empty());
+        let cut = clipped(&dial::corners(card.offset(vec2(0., 5.)), 0.5), clip);
+        assert!(cut.len() >= 3);
+        assert!(cut.iter().all(|p| p.y <= 10.001 && p.y >= 0.));
+    }
+
     #[test]
     fn whitehead_text_describes_the_strip_in_order() {
         let map = Map::opening(Variant::Whitehead).unwrap();
@@ -232,7 +357,7 @@ mod tests {
     fn previews_only_label_present_zones() {
         for &v in crate::variant::VARIANTS.iter() {
             if let Some(map) = Map::opening(v) {
-                for (role, cards) in map.piles {
+                for Pile { role, cards, .. } in map.piles {
                     assert!(v.spec().first_of(role).is_some(), "{v:?} {role:?}");
                     assert!(cards.iter().all(|r| r.w > 0. && r.h > 0.));
                 }
@@ -257,7 +382,7 @@ mod tests {
             for role in roles {
                 assert!(key.iter().any(|(r, _)| *r == role));
                 assert_eq!(
-                    map.piles.iter().filter(|(r, _)| *r == role).count(),
+                    map.piles.iter().filter(|p| p.role == role).count(),
                     v.spec().zones_of(role).len()
                 );
             }

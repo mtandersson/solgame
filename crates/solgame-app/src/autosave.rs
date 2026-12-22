@@ -9,7 +9,7 @@ use crate::{
 use solgame_app::platform::Closing;
 use solgame_app::{
     files as fs,
-    history::History,
+    history::{AttemptId, History},
     resume::{Saved, Store},
     spec_game::SpecGame,
 };
@@ -119,7 +119,7 @@ fn unfinished(
     save: SaveGame,
     history: &io::Result<History>,
 ) -> Result<Option<PreparedCheckpoint>, String> {
-    if let Some(attempt) = solgame_app::history::AttemptId::from_bytes(&save.attempt) {
+    if let Some(attempt) = AttemptId::from_bytes(&save.attempt) {
         if history
             .as_ref()
             .map_err(ToString::to_string)?
@@ -333,7 +333,7 @@ fn retire_at(path: &Path, slot: impl FnOnce(&str) -> io::Result<Store>) -> io::R
     forget_record(path)
 }
 
-fn read(store: &Store, game: &str) -> Result<Option<Saved>, String> {
+pub fn read(store: &Store, game: &str) -> Result<Option<Saved>, String> {
     let saved = store.load_any().map_err(|e| e.to_string())?;
     if let Some(Saved::Generic(save)) = &saved {
         if save.deal.game.as_str() != game {
@@ -369,6 +369,18 @@ pub fn take(
 /// An explicit new deal discards only a readable save of the intended game.
 pub fn discard(store: &Store, game: &str) -> Result<(), String> {
     if read(store, game)?.is_some() {
+        store.clear().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+pub fn holds(saved: &Saved, attempt: AttemptId) -> bool {
+    matches!(saved, Saved::Generic(save) if save.attempt == attempt.to_bytes())
+}
+
+/// A deal that ended takes its own save with it, not that of another deal.
+pub fn discard_attempt(store: &Store, game: &str, ended: AttemptId) -> Result<(), String> {
+    if read(store, game)?.is_some_and(|saved| holds(&saved, ended)) {
         store.clear().map_err(|e| e.to_string())?;
     }
     Ok(())

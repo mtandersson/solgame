@@ -4,199 +4,23 @@ use std::sync::Arc;
 
 use super::spec::*;
 use crate::games::forty_thieves::builders::{
-    alternating_ten_columns, base, build_table, emperor_family, Supply, TableRules,
+    alternating_ten_columns, base, build_table, classic_stock_game, emperor_family, Supply,
+    TableRules,
 };
 use crate::{Rank, Suit};
 
 // Keep the existing public paths while declarations move to the games catalog.
+pub use crate::games::forty_thieves::busy_aces::{busy_aces, BUSY_ACES};
 pub use crate::games::forty_thieves::classic::{forty_thieves, FORTY_THIEVES};
+pub use crate::games::forty_thieves::deuces::{deuces, DEUCES};
 pub use crate::games::forty_thieves::emperor::{emperor, EMPEROR};
-
-pub const FORTY_AND_EIGHT: &str = "forty-and-eight";
-pub const DEUCES: &str = "deuces";
-
-pub fn deuces() -> Arc<GameSpec> {
-    let mut spec = base();
-    spec.id = GameId::new(DEUCES);
-    spec.title = "Deuces".into();
-    for (foundation, suit) in spec
-        .zones
-        .iter_mut()
-        .filter(|zone| zone.role == ZoneRole::Foundation)
-        .zip(Suit::ALL.into_iter().cycle())
-    {
-        foundation.fixed_suit = Some(suit);
-    }
-    spec.deal = vec![
-        DealStep::RankToSuitPiles {
-            role: ZoneRole::Foundation,
-            rank: Rank::Two,
-        },
-        DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        },
-        DealStep::Rest {
-            role: ZoneRole::Stock,
-            face_up: false,
-        },
-    ];
-    for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Foundation {
-            rule.onto.rank = RankStep::AscendingWrap;
-            rule.empty = EmptyAccepts::Rank(Rank::Two);
-        }
-    }
-    spec.validate().expect("built-in Deuces rules are valid");
-    Arc::new(spec)
-}
-
-pub fn forty_and_eight() -> Arc<GameSpec> {
-    let mut spec = base();
-    spec.id = GameId::new(FORTY_AND_EIGHT);
-    spec.title = "Forty and Eight".into();
-    spec.zones
-        .retain(|zone| zone.role != ZoneRole::Tableau || zone.grid.0 < 8);
-    spec.deal[0] = DealStep::Heights {
-        role: ZoneRole::Tableau,
-        heights: vec![5; 8],
-        face_up_tail: 5,
-    };
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(1),
-    });
-    spec.validate()
-        .expect("built-in Forty and Eight rules are valid");
-    Arc::new(spec)
-}
-
-pub const LIMITED: &str = "limited";
-
-pub fn limited() -> Arc<GameSpec> {
-    classic_stock_game(
-        LIMITED,
-        "Limited",
-        (12, 3),
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Any,
-            suit: SuitRule::Same,
-        },
-        MaxRun::OneWithEmptyBuffers,
-        false,
-    )
-}
-
-pub const LUCAS: &str = "lucas";
-
-pub fn lucas() -> Arc<GameSpec> {
-    classic_stock_game(
-        LUCAS,
-        "Lucas",
-        (13, 3),
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Any,
-            suit: SuitRule::Same,
-        },
-        MaxRun::Unlimited,
-        true,
-    )
-}
-
-pub const MARIA: &str = "maria";
-
-pub fn maria() -> Arc<GameSpec> {
-    classic_stock_game(
-        MARIA,
-        "Maria",
-        (9, 4),
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Alternating,
-            suit: SuitRule::Any,
-        },
-        MaxRun::OneWithEmptyBuffers,
-        false,
-    )
-}
-
-pub const NAPOLEONS_SHOULDER: &str = "napoleons-shoulder";
-
-pub fn napoleons_shoulder() -> Arc<GameSpec> {
-    let mut game = classic_stock_game(
-        NAPOLEONS_SHOULDER,
-        "Napoleon's Shoulder",
-        (12, 4),
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Any,
-            suit: SuitRule::Any,
-        },
-        MaxRun::One,
-        false,
-    );
-    let spec = Arc::make_mut(&mut game);
-    for rule in &mut spec.rules {
-        if rule.from == ZoneRole::Tableau && rule.to == ZoneRole::Tableau {
-            rule.empty = EmptyAccepts::None;
-        }
-    }
-    spec.validate().expect("valid Napoleon's Shoulder rules");
-    game
-}
-
-pub const BUSY_ACES: &str = "busy-aces";
-
-pub fn busy_aces() -> Arc<GameSpec> {
-    classic_stock_game(
-        BUSY_ACES,
-        "Busy Aces",
-        (12, 1),
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Any,
-            suit: SuitRule::Same,
-        },
-        MaxRun::One,
-        false,
-    )
-}
-
-pub const FAMOUS_FIFTY: &str = "famous-fifty";
-
-pub fn famous_fifty() -> Arc<GameSpec> {
-    classic_stock_game(
-        FAMOUS_FIFTY,
-        "Famous Fifty",
-        (10, 5),
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Any,
-            suit: SuitRule::Same,
-        },
-        MaxRun::One,
-        false,
-    )
-}
-
-pub const STREETS: &str = "streets";
-
-pub fn streets() -> Arc<GameSpec> {
-    classic_stock_game(
-        STREETS,
-        "Streets",
-        (10, 4),
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Alternating,
-            suit: SuitRule::Any,
-        },
-        MaxRun::One,
-        false,
-    )
-}
+pub use crate::games::forty_thieves::famous_fifty::{famous_fifty, FAMOUS_FIFTY};
+pub use crate::games::forty_thieves::forty_and_eight::{forty_and_eight, FORTY_AND_EIGHT};
+pub use crate::games::forty_thieves::limited::{limited, LIMITED};
+pub use crate::games::forty_thieves::lucas::{lucas, LUCAS};
+pub use crate::games::forty_thieves::maria::{maria, MARIA};
+pub use crate::games::forty_thieves::napoleons_shoulder::{napoleons_shoulder, NAPOLEONS_SHOULDER};
+pub use crate::games::forty_thieves::streets::{streets, STREETS};
 
 pub const FLORADORA: &str = "floradora";
 pub const NAPOLEONS_SQUARE: &str = "napoleons-square";
@@ -286,67 +110,6 @@ pub fn diplomat() -> Arc<GameSpec> {
         MaxRun::OneWithEmptyBuffers,
         false,
     )
-}
-
-fn classic_stock_game(
-    id: &str,
-    title: &str,
-    (columns, height): (u8, u8),
-    build: Link,
-    runs: MaxRun,
-    aces_and_redeal: bool,
-) -> Arc<GameSpec> {
-    let mut spec = base();
-    spec.id = GameId::new(id);
-    spec.title = title.into();
-    spec.zones.retain(|zone| zone.role != ZoneRole::Tableau);
-    spec.zones.extend((0..columns).map(|index| {
-        ZoneSpec::new(
-            format!("tableau{}", index + 1),
-            ZoneRole::Tableau,
-            Layout::FanDown,
-            (index, 1),
-        )
-    }));
-    spec.deal[0] = DealStep::Heights {
-        role: ZoneRole::Tableau,
-        heights: vec![height; usize::from(columns)],
-        face_up_tail: height,
-    };
-    for rule in spec
-        .rules
-        .iter_mut()
-        .filter(|rule| rule.to == ZoneRole::Tableau)
-    {
-        rule.onto = build;
-        if rule.from == ZoneRole::Tableau {
-            rule.run = build;
-            rule.max_run = runs;
-        }
-    }
-    if aces_and_redeal {
-        for (foundation, suit) in spec
-            .zones
-            .iter_mut()
-            .filter(|zone| zone.role == ZoneRole::Foundation)
-            .zip(Suit::ALL.into_iter().cycle())
-        {
-            foundation.fixed_suit = Some(suit);
-        }
-        spec.deal.insert(
-            0,
-            DealStep::RankToSuitPiles {
-                role: ZoneRole::Foundation,
-                rank: Rank::Ace,
-            },
-        );
-        spec.stock = Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Limited(1),
-        });
-    }
-    spec.validate().expect("valid classic two-deck stock game");
-    Arc::new(spec)
 }
 
 pub const COPPER_GATE: &str = "copper-gate";

@@ -1147,3 +1147,36 @@ fn vacancy_names_the_suit_and_rank_a_home_takes() {
     assert_eq!(home("chessboard", 0), known(None, Some(Suit::Clubs)));
     assert_eq!(home("scorpion", 0), None);
 }
+
+#[test]
+fn a_finish_is_offered_only_with_every_card_up_and_the_stock_empty() {
+    let mut game = RuleGame::new(super::super::klondike::klondike(1), 0).unwrap();
+    let mut deck: Vec<_> = game
+        .state
+        .zones
+        .iter_mut()
+        .flat_map(|pile| pile.drain(..))
+        .collect();
+    // One column per suit, King at the bottom, so that every card can go home.
+    let columns = game.spec.zones_of(ZoneRole::Tableau);
+    for (&column, suit) in columns.iter().zip(Suit::ALL) {
+        for rank in Rank::ALL.into_iter().rev() {
+            let card = Card { rank, suit };
+            let at = deck.iter().position(|state| state.card == card).unwrap();
+            game.state.zones[column.index()].push(CardState {
+                face_up: true,
+                ..deck.swap_remove(at)
+            });
+        }
+    }
+    let finish = crate::engine::assist::finish_plan;
+    assert_eq!(finish(&game).map(|plan| plan.len()), Some(52));
+    let mut hidden = game.clone();
+    hidden.state.zones[columns[0].index()][0].face_up = false;
+    assert_eq!(finish(&hidden), None);
+    let mut stocked = game.clone();
+    let stock = game.spec.first_of(ZoneRole::Stock).unwrap();
+    let card = stocked.state.zones[columns[0].index()].pop().unwrap();
+    stocked.state.zones[stock.index()].push(card);
+    assert_eq!(finish(&stocked), None);
+}

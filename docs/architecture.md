@@ -80,7 +80,7 @@ solgame-tools     CLI: validate specs, run solver/random-playout smoke tests, pr
 
 - **Per game, required:** spec validates; a seeded deal fixture pins the first deal; a recorded winning or representative replay passes through `apply` and rewinds through `undo`. Specs without a fixture fail CI-style checks in `solgame-tools`.
 - **Engine-level:** property tests that every action from `legal_actions` applies, every illegal one is rejected, undo after any action restores the exact board, and card count is conserved.
-- **Stable deals:** recorded fingerprints of openings and play (`crates/solgame-core/tests/stable_deals.rs`) catch a change to a seeded deal or to the set of legal actions.
+- **Stable deals:** `crates/solgame-core/tests/stable_deals.rs` records fingerprints for the oldest games, a few seeds and one line of play each. It catches a changed deal or changed legal actions along those lines only.
 - **Solvability smoke tests** where games promise winnable deals (FreeCell) via a bounded solver in `solgame-tools`.
 - **UI:** the renderer is exercised against `View` snapshots; native interaction checks follow `docs/linux-playtest.md`.
 

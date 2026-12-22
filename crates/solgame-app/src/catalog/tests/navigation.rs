@@ -1,0 +1,224 @@
+use super::*;
+
+#[test]
+fn narrow_gallery_keeps_selection_reachable_and_hit_targets_disjoint() {
+    let mut picker = Catalog::new(Variant::Spiderette);
+    for width in [640., 1000.] {
+        picker.resize(Frame::new(vec2(
+            width,
+            if width == 640. { 360. } else { 685. },
+        )));
+        assert!(picker.visible().any(|(_, &index)| index == picker.selected));
+        assert_eq!(picker.layout.columns(), if width < 820. { 2 } else { 3 });
+        for i in 0..picker.layout.capacity() {
+            let r = picker.layout.row(i);
+            assert!(picker.layout.control(GALLERY).contains(r.center()));
+            assert!(picker.row_under_pointer(r.center()).is_some());
+            for hit in [
+                STAR,
+                RULES_BUTTON,
+                FILTER,
+                BACK,
+                START,
+                SORT,
+                SURPRISE,
+                PREV,
+                NEXT,
+            ] {
+                assert!(!r.overlaps(&picker.layout.control(hit)));
+                if picker.layout.compact {
+                    assert!(picker.layout.control(hit).h * (360. / 685.) >= 23.);
+                }
+            }
+        }
+    }
+    let mut focus = Focus::Search;
+    for _ in 0..3 {
+        focus = focus.next(false);
+    }
+    assert!(matches!(focus, Focus::Search));
+    assert!(matches!(focus.next(true), Focus::Gallery));
+}
+
+#[test]
+fn opening_and_in_game_launch_buttons_are_visible_and_hittable_at_common_scales() {
+    use macroquad::camera::Camera;
+
+    // Test the reported screen size both as a logical size and as high-DPI
+    // backing pixels, plus short, narrow, and unusually wide clients.
+    for size in [
+        vec2(2048., 1566.),
+        vec2(2048., 1566.) / 1.5,
+        vec2(2048., 1566.) / 2.,
+        vec2(640., 480.),
+        vec2(640., 360.),
+        vec2(720., 1100.),
+        vec2(2390., 510.),
+    ] {
+        let frame = Frame::new(size);
+        let project = |world: Vec2| {
+            let clip = frame.camera().matrix().transform_point3(world.extend(0.));
+            vec2((clip.x + 1.) * size.x / 2., (1. - clip.y) * size.y / 2.)
+        };
+        for mut picker in [
+            Catalog::opening(Variant::FreeCell),
+            Catalog::new(Variant::FreeCell),
+        ] {
+            picker.resize(frame);
+            let launch = picker.layout.control(START);
+            let back = picker.layout.control(BACK);
+            for rect in [launch, back] {
+                let top = project(rect.point());
+                let bottom = project(vec2(rect.right(), rect.bottom()));
+                assert!(top.x >= 0. && top.y >= 0., "{size:?}: {rect:?}");
+                assert!(
+                    bottom.x <= size.x && bottom.y < size.y - 7.,
+                    "{size:?}: {rect:?}"
+                );
+                assert!(bottom.y - top.y >= 25., "{size:?}: {rect:?}");
+            }
+            assert!(!launch.overlaps(&back));
+            assert!(!launch.overlaps(&picker.layout.control(RULES_BUTTON)));
+            assert!(!launch.overlaps(&picker.layout.control(STAR)));
+            assert!(!launch.overlaps(&picker.layout.control(GALLERY)));
+            assert!(picker.layout.columns() <= 5);
+            let cursor = project(vec2(launch.center().x, launch.bottom() - 3.));
+            let mouse = frame.pointer(cursor);
+            assert!(picker.open_requested(false, true, mouse));
+            assert!(!picker.open_requested(false, false, mouse));
+            let back_pointer = frame.pointer(project(back.center()));
+            assert!(!picker.open_requested(false, true, back_pointer));
+            assert!(picker.open_requested(true, false, back_pointer));
+            if picker.opening {
+                assert!(matches!(
+                    picker.begin(),
+                    Some(CatalogAction::Replace(Variant::FreeCell))
+                ));
+            }
+        }
+    }
+    let large = Frame::new(vec2(2048., 1566.)).layout;
+    assert_eq!(large.columns(), 5);
+    assert!(large.capacity() <= 25);
+    assert!(large.row(0).w >= 220. && large.row(0).h >= 140.);
+}
+
+#[test]
+fn resizing_library_keeps_selection_pages_pointer_and_nested_rules_in_sync() {
+    let mut picker = Catalog::opening(Variant::DrawOne);
+    picker.rebuild();
+    let selected = picker.matches[52];
+    picker.select(selected);
+    for (width, height) in [
+        (640., 360.),
+        (1270., 805.),
+        (1600., 1040.),
+        (720., 1100.),
+        (1000., 685.),
+    ] {
+        let frame = Frame::new(vec2(width, height));
+        picker.last_tile = Some((selected, 1.));
+        picker.resize(frame);
+        assert!(picker.last_tile.is_none());
+        assert_eq!(picker.selected, selected);
+        let i = picker
+            .visible()
+            .find(|(_, &index)| index == selected)
+            .unwrap()
+            .0;
+        let rect = picker.layout.row(i);
+        assert_eq!(picker.row_under_pointer(rect.center()), Some((i, selected)));
+        for n in 0..picker.layout.capacity() {
+            let r = picker.layout.row(n);
+            let gallery = picker.layout.control(GALLERY);
+            assert!(gallery.contains(r.center()));
+            assert!(r.bottom() <= gallery.bottom() + 0.01);
+            for control in [NEXT, PREV, START, RULES_BUTTON] {
+                assert!(!r.overlaps(&picker.layout.control(control)));
+            }
+        }
+        let at = picker.matches.iter().position(|&i| i == selected).unwrap();
+        picker.direction(picker.layout.columns() as isize);
+        assert_eq!(
+            picker.selected,
+            picker.matches[at + picker.layout.columns()]
+        );
+        picker.select(selected);
+        let before = picker.first_visible;
+        picker.page(true);
+        assert!(picker.first_visible >= before);
+        assert!(picker.visible().any(|(_, &i)| i == picker.selected));
+        picker.select(selected);
+
+        assert!(picker.preview_input(true, false));
+        assert_eq!(picker.preview, Some(VARIANTS[selected]));
+        assert!(picker.start().is_none());
+        picker.resize(Frame::new(vec2(width + 10., height + 5.)));
+        assert_eq!(picker.preview, Some(VARIANTS[selected]));
+        assert!(picker.preview_input(false, true));
+        assert_eq!(picker.selected, selected);
+    }
+}
+
+#[test]
+fn visible_variant_rows_fit_before_catalog_controls() {
+    let layout = GalleryLayout::default();
+    for index in 0..layout.capacity() {
+        let item = layout.row(index);
+        assert!(item.bottom() < START.y);
+        assert!(!item.overlaps(&RULES_BUTTON));
+        if index + 1 < layout.capacity() {
+            assert!(!item.overlaps(&layout.row(index + 1)));
+        }
+    }
+}
+
+#[test]
+fn catalog_scroll_hit_window_follows_selection_and_clamps_after_filtering() {
+    let mut catalog = Catalog::new(Variant::DrawOne);
+    let last = VARIANTS.len() - 1;
+    let bottom = catalog.layout.row(catalog.layout.capacity() - 1);
+    let hit = vec2(bottom.x + 5., bottom.y + 5.);
+    assert_eq!(
+        catalog.row_under_pointer(hit),
+        Some((catalog.layout.capacity() - 1, catalog.layout.capacity() - 1))
+    );
+    assert!(!catalog.scroll(vec2(0., 0.), -1.));
+    for _ in 0..VARIANTS.len() {
+        assert!(catalog.scroll(hit, -1.));
+    }
+    assert_eq!(
+        catalog.first_visible,
+        VARIANTS.len() - catalog.layout.capacity()
+    );
+    assert_eq!(
+        catalog.row_under_pointer(hit),
+        Some((catalog.layout.capacity() - 1, last))
+    );
+    let (_, selected) = catalog.row_under_pointer(hit).unwrap();
+    catalog.select(selected);
+    catalog.step(true);
+    assert_eq!(catalog.first_visible, 0);
+    assert_eq!(catalog.selected, 0);
+    catalog.step(false);
+    assert_eq!(
+        catalog.row_under_pointer(hit),
+        Some((catalog.layout.capacity() - 1, last))
+    );
+    let baker = VARIANTS.iter().position(|v| *v == Variant::Bakers).unwrap();
+    catalog.query = "Baker's Game".into();
+    catalog.rebuild();
+    let king_only = VARIANTS
+        .iter()
+        .position(|v| v.spec().id.as_str() == solgame_core::engine::cell_games::KING_ONLY_BAKERS)
+        .unwrap();
+    assert_eq!(catalog.matches, [baker, king_only]);
+    assert_eq!(catalog.first_visible, 0);
+    assert!(catalog.row_under_pointer(hit).is_none());
+    assert!(!catalog.scroll(hit, 1.));
+    let top = catalog.layout.row(0);
+    assert_eq!(
+        catalog.row_under_pointer(vec2(top.x + 5., top.y + 5.)),
+        Some((0, baker))
+    );
+}

@@ -7,6 +7,7 @@ pub(crate) mod forty_thieves;
 pub(crate) mod foundation_routes;
 pub(crate) mod freecell;
 pub(crate) mod klondike;
+pub(crate) mod pairing;
 pub(crate) mod spider;
 pub(crate) mod streets_and_alleys;
 pub(crate) mod supply;

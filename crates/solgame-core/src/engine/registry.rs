@@ -12,22 +12,11 @@ use super::{
     clock::{clock, CLOCK},
     corner_suite::{corner_suite, CORNER_SUITE},
     five_piles::{five_piles, FIVE_PILES},
-    fourteen_out::{fourteen_out, FOURTEEN_OUT},
     gaps::{gaps, GAPS},
     golf::{golf, golf_rush, GOLF_NON_WRAPPING, GOLF_RUSH},
     links::{links, LINKS},
-    monte_carlo::{monte_carlo, MONTE_CARLO},
-    monte_carlo::{simple_carlo, SIMPLE_CARLO},
-    nestor::{
-        doublets, nestor, patient_pairs, vertical, DOUBLETS, NESTOR, PATIENT_PAIRS, VERTICAL,
-    },
-    pairing_grid::{
-        aces_square, elevens, fifteens, neighbour, tens, ACES_SQUARE, ELEVENS, FIFTEENS, NEIGHBOUR,
-        TENS,
-    },
     pyramid::{giza, pyramid, GIZA, PYRAMID},
     robert::{robert, ROBERT},
-    thirteens::{simple_pairs, thirteens, SIMPLE_PAIRS, THIRTEENS},
     tripeaks::{tripeaks, TRIPEAKS_NON_WRAPPING},
     trusty_twelve::{trusty_twelve, TRUSTY_TWELVE},
     GameId, GameSpec, RuleGame, SpecError,
@@ -534,33 +523,7 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::yukon::australian_patience::DEFINITION,
     crate::games::klondike::alaska::DEFINITION,
     crate::games::klondike::double_klondike::DEFINITION,
-    Definition {
-        id: THIRTEENS,
-        factory: thirteens,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::TenDiscard),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Thirteens",
-            family: Family::Pyramid,
-            rules: RuleText {
-                summary: "Make 13 with two cards, or remove a King by itself.",
-                layout: "Ten slots start with a single open card each. The other 42 cards wait face down in the reserve.",
-                stock: "The reserve replaces removed cards immediately; it is not drawn from by hand.",
-                tip: "Ace counts as 1, Jack as 11 and Queen as 12. Suits do not affect a match.",
-                objective: "Discard the entire deck.",
-                moves: &[
-                    "Select two cards that add up to 13, or drag one onto the other.",
-                    "Click or activate a King to discard it on its own.",
-                    "Once the reserve is empty, vacated slots stay empty.",
-                ],
-            },
-            difficulty: Difficulty::Easy,
-            tags: &["pairs", "sum 13", "automatic refill"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::pairing::thirteens::DEFINITION,
     crate::games::forty_thieves::emperor::DEFINITION,
     Definition {
         id: LINKS,
@@ -646,33 +609,7 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
-    Definition {
-        id: FOURTEEN_OUT,
-        factory: fourteen_out,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::TwelveDiscard),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Fourteen Out",
-            family: Family::Pyramid,
-            rules: RuleText {
-                summary: "Clear an open deck by pairing cards whose ranks add to 14.",
-                layout: "Twelve open piles hold the whole deck. The four leftmost piles each have one more card than the other eight.",
-                stock: "There is no stock and no replacement after a match.",
-                tip: "Either pair two Sevens or use complementary ranks, such as Ace and King. Suits are irrelevant.",
-                objective: "Discard all 52 cards in 26 pairs.",
-                moves: &[
-                    "Match only the top cards of two different piles.",
-                    "Count Ace as 1, Jack as 11, Queen as 12 and King as 13.",
-                    "No card can be discarded alone. Clearing a pile leaves it empty.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["pairs", "sum 14", "no stock", "all visible"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::pairing::fourteen_out::DEFINITION,
     crate::games::klondike::batsford::DEFINITION,
     Definition {
         id: BLACK_HOLE,
@@ -789,168 +726,12 @@ static DEFINITIONS: &[Definition] = &[
     },
     crate::games::bakers_dozen::classic::DEFINITION,
     crate::games::freecell::forecell::DEFINITION,
-    Definition {
-        id: MONTE_CARLO,
-        factory: monte_carlo,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::FiveByFive),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Monte Carlo",
-            family: Family::Pyramid,
-            rules: RuleText {
-                summary: "Pair neighboring cards of equal rank, and choose when to close the gaps.",
-                layout: "The grid starts with twenty-five open cards across five rows, with twenty-seven more in stock.",
-                stock: "Use Fill (the stock slot or D) to slide cards into the first gaps in reading order, then deal new cards at the end. You can consolidate even after the stock runs out.",
-                tip: "Filling early can create a different set of neighbors. Look at the gaps before clearing them.",
-                objective: "Discard all 52 cards in matching pairs.",
-                moves: &[
-                    "Select or drag together two equal ranks touching side-to-side, above and below, or across a corner.",
-                    "The last card in a row does not touch the first card of the next row.",
-                    "You may Fill while a pair still exists, but not if filling would leave the board unchanged.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["equal ranks", "grid", "pairs", "fill"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: ACES_SQUARE,
-        factory: aces_square,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Aces Square",
-            family: Family::Pyramid,
-            rules: RuleText {
-                summary: "Match non-Aces of the same suit in a shared row or column.",
-                layout: "Sixteen open cards fill a four-by-four grid; the other thirty-six start in stock.",
-                stock: "The stock fills the exact two spaces just cleared, in reading order. There is no manual draw or redeal.",
-                tip: "A match can span a gap or another card as long as it stays in one row or column.",
-                objective: "Discard forty-eight cards, leaving just the four Aces.",
-                moves: &[
-                    "Select or drag together two non-Aces of the same suit in the same row or column.",
-                    "Diagonals do not count and Aces stay on the grid.",
-                    "Once the stock is empty, the gaps stay where they are.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["same suit", "pairing grid", "automatic refill"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: NEIGHBOUR,
-        factory: neighbour,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::FiveByFive),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Neighbour",
-            family: Family::Pyramid,
-            rules: RuleText {
-                summary: "Remove neighboring cards that add up to thirteen, or a King by itself.",
-                layout: "The starting grid has twenty-five open cards across five rows, with twenty-seven in stock.",
-                stock: "After each removal, survivors slide forward in reading order and stock fills the spaces at the end. There is no manual draw or redeal.",
-                tip: "A lone King can change which cards touch, even when the stock has run out.",
-                objective: "Discard all fifty-two cards.",
-                moves: &[
-                    "Pair cards totaling thirteen that touch by an edge or corner. Suit does not matter.",
-                    "Ace is one, Jack eleven and Queen twelve. Remove a King on its own.",
-                    "The last card of one row does not touch the first card of the next row.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["sum thirteen", "neighbors", "automatic compaction"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: ELEVENS,
-        factory: elevens,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Elevens",
-            family: Family::Pyramid,
-            rules: RuleText {
-                summary: "Remove pairs adding to eleven or a Jack, Queen and King together.",
-                layout: "Nine open cards begin in a three-by-three grid, with forty-three in stock.",
-                stock: "The stock fills the exact spaces just cleared in reading order. There is no manual draw or redeal.",
-                tip: "Click a card or press Space on it to toggle its selection. Press Esc to clear all marks.",
-                objective: "Discard all fifty-two cards.",
-                moves: &[
-                    "Select two number cards adding to eleven. Ace counts as one; the largest number card is ten.",
-                    "Instead choose one Jack, one Queen and one King of any suits.",
-                    "Click the discard pile or press Enter to remove the selected group together.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["group selection", "arithmetic", "automatic refill"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: TENS,
-        factory: tens,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Tens",
-            family: Family::Pyramid,
-            rules: RuleText {
-                summary: "Remove pairs adding to ten or a quartet of the same high rank.",
-                layout: "Thirteen open cards start on the grid, with thirty-nine in stock.",
-                stock: "The stock fills the exact spaces just cleared in reading order. There is no manual draw or redeal.",
-                tip: "Click a card or press Space on it to toggle its selection. Press Esc to clear all marks.",
-                objective: "Discard all fifty-two cards.",
-                moves: &[
-                    "Select two cards ranked Ace through Nine adding to ten.",
-                    "For tens and court cards, choose all four of one rank. Mixed ranks cannot form a quartet.",
-                    "Click the discard pile or press Enter to remove the selected group together.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["group selection", "arithmetic", "automatic refill"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: FIFTEENS,
-        factory: fifteens,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Fifteens",
-            family: Family::Pyramid,
-            rules: RuleText {
-                summary: "Remove number-card groups adding to fifteen or a quartet of equal high cards.",
-                layout: "Sixteen open cards start in a four-by-four grid, with thirty-six in stock.",
-                stock: "The stock fills the exact spaces just cleared in reading order. There is no manual draw or redeal.",
-                tip: "Click a card or press Space on it to toggle its selection. Press Esc to clear all marks.",
-                objective: "Discard all fifty-two cards.",
-                moves: &[
-                    "Choose any two to nine Ace-through-Nine cards adding to fifteen.",
-                    "Tens and court cards belong only in four-card sets of a single rank.",
-                    "Click the discard pile or press Enter to remove the selected group together.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["group selection", "arithmetic", "automatic refill"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::pairing::monte_carlo::DEFINITION,
+    crate::games::pairing::aces_square::DEFINITION,
+    crate::games::pairing::neighbour::DEFINITION,
+    crate::games::pairing::elevens::DEFINITION,
+    crate::games::pairing::tens::DEFINITION,
+    crate::games::pairing::fifteens::DEFINITION,
     Definition {
         id: TRUSTY_TWELVE,
         factory: trusty_twelve,
@@ -1005,33 +786,7 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
-    Definition {
-        id: NESTOR,
-        factory: nestor,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::ReserveStrip),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Nestor",
-            family: Family::Pyramid,
-            rules: RuleText {
-                summary: "Find equal ranks among eight columns and four independent reserve cards.",
-                layout: "Each column has six open cards with no repeated rank. Four other cards start individually available in the reserve.",
-                stock: "The whole deck is already dealt. No spaces refill and there is no stock.",
-                tip: "Removing a pair of column tops exposes two cards. Reserve cards can be useful when the columns stop offering matches.",
-                objective: "Discard all 52 cards as equal-rank pairs.",
-                moves: &[
-                    "Use a column's exposed top or any remaining reserve card.",
-                    "Match two cards of the same rank, regardless of suit and position.",
-                    "No single card may be removed, and cards never move to vacant columns or reserve spaces.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["equal ranks", "open tableau", "reserves", "no stock"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::pairing::nestor::DEFINITION,
     crate::games::forty_thieves::westcliff::DEFINITION,
     Definition {
         id: GIZA,
@@ -1092,33 +847,7 @@ static DEFINITIONS: &[Definition] = &[
         },
     },
     crate::games::streets_and_alleys::fortress::DEFINITION,
-    Definition {
-        id: SIMPLE_PAIRS,
-        factory: simple_pairs,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::ThreeByThree),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Simple Pairs",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Find two cards of the same rank anywhere in the nine-card grid.",
-                layout: "Nine cards start face up, one in each slot. The other 43 form the replacement stock.",
-                stock: "The stock fills the empty slots immediately after each pair. It cannot be drawn from manually.",
-                tip: "Suits and distance do not matter. Look at all nine cards before giving up.",
-                objective: "Discard all 52 cards in pairs.",
-                moves: &[
-                    "Select any two exposed cards with the same rank to discard them.",
-                    "Every card needs a partner, including a King.",
-                    "Vacated slots stay empty once their replacements run out.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["jamestown", "same rank", "pair matching", "automatic refill"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::pairing::simple_pairs::DEFINITION,
     crate::games::fan::trefoil::DEFINITION,
     crate::games::supply::sir_tommy::DEFINITION,
     crate::games::forty_thieves::deuces::DEFINITION,
@@ -1176,84 +905,9 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::forty_thieves::interchange::DEFINITION,
     crate::games::forty_thieves::breakwater::DEFINITION,
     crate::games::forty_thieves::alternations::DEFINITION,
-    Definition {
-        id: VERTICAL,
-        factory: vertical,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 240 }),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Vertical",
-            family: Family::Pyramid,
-            rules: RuleText {
-                summary: "Clear the table by removing equal ranks in pairs.",
-                layout: "Seven open columns hold six cards each except the seven-card middle column. Nine single-card reserves are open.",
-                stock: "Cards cannot be drawn or redealt by hand.",
-                tip: "Pair cards to reveal the ranks buried deepest in the columns.",
-                objective: "Remove all 52 cards in matching pairs.",
-                moves: &[
-                    "Pair two equal ranks from exposed column ends or the reserves. Reserve cards never refill.",
-                    "Suits do not matter when two exposed ranks match.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["equal-rank pairs", "no manual draws"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: PATIENT_PAIRS,
-        factory: patient_pairs,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::PairingColumns { columns: 13, refill: false }),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Patient Pairs",
-            family: Family::Pyramid,
-            rules: RuleText {
-                summary: "Clear the table by removing equal ranks in pairs.",
-                layout: "Thirteen columns start with four face-up cards each. There are no reserve cards.",
-                stock: "Cards cannot be drawn or redealt by hand.",
-                tip: "Pair cards to reveal the ranks buried deepest in the columns.",
-                objective: "Remove all 52 cards in matching pairs.",
-                moves: &[
-                    "Pair equal ranks from two exposed column ends. Vacant columns stay empty.",
-                    "Suits do not matter when two exposed ranks match.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["equal-rank pairs", "no manual draws"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: DOUBLETS,
-        factory: doublets,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::PairingColumns { columns: 12, refill: true }),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Doublets",
-            family: Family::Pyramid,
-            rules: RuleText {
-                summary: "Clear the table by removing equal ranks in pairs.",
-                layout: "Twelve columns contain four cards each and only their tops are visible. Four cards start in a hidden refill pile.",
-                stock: "Cards cannot be drawn or redealt by hand.",
-                tip: "Pair cards to reveal the ranks buried deepest in the columns.",
-                objective: "Remove all 52 cards in matching pairs.",
-                moves: &[
-                    "Pair equal ranks at column ends. Removing a pair turns up the newly exposed cards. An emptied column takes one card from the hidden supply if any remain.",
-                    "Suits do not matter when two exposed ranks match.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["equal-rank pairs", "no manual draws"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::pairing::vertical::DEFINITION,
+    crate::games::pairing::patient_pairs::DEFINITION,
+    crate::games::pairing::doublets::DEFINITION,
     Definition {
         id: ACME,
         factory: acme,
@@ -1331,29 +985,7 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::fan::box_fan::DEFINITION,
     crate::games::fan::ceiling_fan::DEFINITION,
     crate::games::fan::free_fan::DEFINITION,
-    Definition {
-        id: SIMPLE_CARLO,
-        factory: simple_carlo,
-        metadata: Metadata {
-            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::FiveByFive), ..DesktopProfile::DEFAULT },
-            name: "Simple Carlo",
-            family: Family::Pyramid,
-            rules: RuleText {
-                summary: "Pair equal ranks anywhere on the board.",
-                layout: "Twenty-five open cards form a five-by-five grid; twenty-seven more are in stock.",
-                stock: "After each pair, the remaining cards slide forward in reading order and stock cards fill the trailing spaces automatically.",
-                tip: "There is no need to wait for matching cards to touch.",
-                objective: "Discard all 52 cards in matching pairs.",
-                moves: &[
-                    "Select or drag together two different cards of the same rank, regardless of location or suit.",
-                    "The grid keeps sliding forward after the stock empties. There is no separate Fill action or redeal.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["equal ranks", "grid", "pairs"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::pairing::simple_carlo::DEFINITION,
     crate::games::supply::board_patience::DEFINITION,
     crate::games::supply::castle_of_indolence::DEFINITION,
     crate::games::supply::four_seasons::DEFINITION,
@@ -1496,6 +1128,13 @@ mod tests {
             auld_lang_syne, board_patience, carpet, castle_of_indolence, congress, eagle_wing,
             four_seasons, royal_east,
         },
+    };
+    use crate::engine::{
+        fourteen_out::fourteen_out,
+        monte_carlo::{monte_carlo, simple_carlo},
+        nestor::{doublets, nestor, patient_pairs, vertical},
+        pairing_grid::{aces_square, elevens, fifteens, neighbour, tens},
+        thirteens::{simple_pairs, thirteens},
     };
     use crate::engine::{
         klondike::{

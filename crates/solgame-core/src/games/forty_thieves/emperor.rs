@@ -2,19 +2,20 @@ use std::sync::Arc;
 
 use super::builders::emperor_family;
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{GameSpec, MaxRun};
 
-pub const EMPEROR: &str = "emperor";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("emperor", "Emperor", None);
+pub const EMPEROR: &str = IDENTITY.key;
 
 pub fn emperor() -> Arc<GameSpec> {
-    emperor_family(EMPEROR, "Emperor", MaxRun::OneWithEmptyBuffers)
+    emperor_family(IDENTITY, MaxRun::OneWithEmptyBuffers)
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(EMPEROR, emperor, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, emperor, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Emperor",
     family: Family::Klondike,
     rules: RuleText {
         summary: "Build down in alternating colours, moving one card at a time.",

@@ -2,17 +2,16 @@ use std::sync::Arc;
 
 use super::builders::base;
 use crate::engine::registry::{
-    BoardProfile, Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
-    Strip,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Navigation, RuleText, Strip,
 };
-use crate::engine::{DealStep, GameId, GameSpec, Redeals, StockPolicy, ZoneRole};
+use crate::engine::{DealStep, GameSpec, Redeals, StockPolicy, ZoneRole};
 
-pub const FORTY_AND_EIGHT: &str = "forty-and-eight";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("forty-and-eight", "Forty and Eight", None);
+pub const FORTY_AND_EIGHT: &str = IDENTITY.key;
 
 pub fn forty_and_eight() -> Arc<GameSpec> {
-    let mut spec = base();
-    spec.id = GameId::new(FORTY_AND_EIGHT);
-    spec.title = "Forty and Eight".into();
+    let mut spec = base(IDENTITY.key, IDENTITY.title);
     spec.zones
         .retain(|zone| zone.role != ZoneRole::Tableau || zone.grid.0 < 8);
     spec.deal[0] = DealStep::Heights {
@@ -29,12 +28,11 @@ pub fn forty_and_eight() -> Arc<GameSpec> {
     Arc::new(spec)
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(FORTY_AND_EIGHT, forty_and_eight, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, forty_and_eight, CatalogDetails {
     desktop: DesktopProfile {
         board: BoardProfile::Columns(Strip::EightCompact),
         ..DesktopProfile::DEFAULT
     },
-    name: "Forty and Eight",
     family: Family::Klondike,
     rules: RuleText {
         summary: "Build suited foundations with eight open columns and one stock recycle.",

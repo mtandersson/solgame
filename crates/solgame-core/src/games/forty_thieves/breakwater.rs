@@ -2,17 +2,17 @@ use std::sync::Arc;
 
 use super::builders::interchange_family;
 use crate::engine::registry::{
-    BoardProfile, Definition, DesktopProfile, Difficulty, Family, Grid, Metadata, Navigation,
-    RuleText,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, RankStep, SuitRule};
 
-pub const BREAKWATER: &str = "breakwater";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("breakwater", "Breakwater", None);
+pub const BREAKWATER: &str = IDENTITY.key;
 
 pub fn breakwater() -> Arc<GameSpec> {
     interchange_family(
-        BREAKWATER,
-        "Breakwater",
+        IDENTITY,
         Link {
             rank: RankStep::Descending,
             colour: ColourRule::Any,
@@ -22,12 +22,11 @@ pub fn breakwater() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(BREAKWATER, breakwater, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, breakwater, CatalogDetails {
     desktop: DesktopProfile {
         board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }),
         ..DesktopProfile::DEFAULT
     },
-    name: "Breakwater",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build eight foundations from two decks and seven partly hidden columns.",

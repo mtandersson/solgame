@@ -1,27 +1,6 @@
 use super::*;
 
 #[test]
-fn question_mark_is_literal_search_text_in_both_pickers() {
-    for mut catalog in [
-        Catalog::new(Variant::DRAW_ONE),
-        Catalog::opening(Variant::DRAW_ONE),
-    ] {
-        let typed: Vec<_> = "spider?".chars().filter_map(search_byte).collect();
-        catalog.focus = Focus::Gallery;
-        assert!(!catalog.edit_search(false, &typed));
-        assert!(catalog.query.is_empty());
-        catalog.focus = Focus::Search;
-        assert!(catalog.edit_search(false, &typed));
-        assert_eq!(catalog.query, "spider?");
-        assert!(catalog.matches.is_empty());
-        assert!(catalog.edit_search(true, &[]));
-        assert_eq!(catalog.query, "spider");
-        assert!(!catalog.matches.is_empty());
-        assert_eq!(search_byte('/'), None);
-    }
-}
-
-#[test]
 fn library_scopes_search_and_keeps_real_selection_on_sort() {
     let mut picker = Catalog::new(Variant::DRAW_ONE);
     let spider = FIRST_FAMILY

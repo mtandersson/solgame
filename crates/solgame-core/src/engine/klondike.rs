@@ -3,48 +3,30 @@
 use std::sync::Arc;
 
 use super::spec::*;
-use crate::{DrawProfile, Game, KlondikeLayout, Rank, Suit};
+use crate::games::klondike::{build, single_pass, tableau_rules, validated, ANY_COLOUR_SUIT};
+use crate::{DrawProfile, KlondikeLayout, Rank};
 
-pub const KLONDIKE_DRAW1: &str = "klondike-draw1";
-pub const KLONDIKE_DRAW3: &str = "klondike-draw3";
+// Compatibility paths for the public game declarations.
+pub use crate::games::klondike::alaska::{alaska, ALASKA};
+pub use crate::games::klondike::aunt_mary::{aunt_mary, AUNT_MARY};
+pub use crate::games::klondike::big_harp::{big_harp, BIG_HARP};
+pub use crate::games::klondike::blind_alleys::{blind_alleys, BLIND_ALLEYS};
+pub use crate::games::klondike::draw_one::KLONDIKE_DRAW1;
+pub use crate::games::klondike::draw_three::KLONDIKE_DRAW3;
+pub use crate::games::klondike::eastcliff::{eastcliff, EASTCLIFF};
+pub use crate::games::klondike::easthaven::{easthaven, EASTHAVEN};
+pub use crate::games::klondike::klondike;
+pub use crate::games::klondike::russian::{russian, RUSSIAN};
+pub use crate::games::klondike::thoughtful::{thoughtful, THOUGHTFUL};
+pub use crate::games::klondike::thumb_and_pouch::{thumb_and_pouch, THUMB_AND_POUCH};
+pub use crate::games::klondike::whitehead::{whitehead, WHITEHEAD};
+pub use crate::games::klondike::yukon::{yukon, YUKON};
+
 pub const VEGAS_DRAW1: &str = "klondike-vegas-draw1";
 pub const VEGAS_DRAW3: &str = "klondike-vegas-draw3";
-pub const EASTHAVEN: &str = "easthaven";
 pub(crate) const EASTHAVEN_OPENING_HEIGHT: u8 = 3;
 pub(crate) const EASTHAVEN_ROW_WIDTH: DealRowWidth = DealRowWidth::AllowFinalPartial;
-pub const YUKON: &str = "yukon";
 const YUKON_OPENING_UP: u8 = 5;
-pub const RUSSIAN: &str = "russian";
-pub const ALASKA: &str = "alaska";
-pub const WHITEHEAD: &str = "whitehead";
-pub const THOUGHTFUL: &str = "thoughtful";
-pub const THUMB_AND_POUCH: &str = "thumb-and-pouch";
-pub const BLIND_ALLEYS: &str = "blind-alleys";
-pub const EASTCLIFF: &str = "eastcliff";
-pub const BIG_HARP: &str = "big-harp";
-pub const AUNT_MARY: &str = "aunt-mary";
-
-const ANY_COLOUR_SUIT: Link = Link {
-    rank: RankStep::Any,
-    colour: ColourRule::Any,
-    suit: SuitRule::Any,
-};
-
-/// Klondike with `draw` cards turned per stock click (1 or 3) and unlimited redeals.
-pub fn klondike(draw: u8) -> Arc<GameSpec> {
-    let (id, title) = if draw == 3 {
-        (KLONDIKE_DRAW3, "Klondike (draw three)")
-    } else {
-        (KLONDIKE_DRAW1, "Klondike")
-    };
-    build(
-        GameId::new(id),
-        title,
-        draw,
-        Redeals::Unlimited,
-        KlondikeLayout::Classic,
-    )
-}
 
 /// Classic Klondike layout with Vegas stock limits: one initial pass and
 /// either zero (Draw One) or two (Draw Three) recycles.
@@ -60,185 +42,6 @@ pub fn vegas(draw: DrawProfile) -> Arc<GameSpec> {
         Redeals::Limited(recycle_limit),
         KlondikeLayout::Classic,
     )
-}
-
-/// Thoughtful keeps Klondike's layout and transfers, but opens every tableau
-/// card. The default catalog ID is reserved for Draw Three with unlimited redeals.
-pub fn thoughtful(draw: DrawProfile, redeals: Redeals) -> Arc<GameSpec> {
-    let draw = draw.count() as u8;
-    let id = match (draw, redeals) {
-        (3, Redeals::Unlimited) => GameId::new(THOUGHTFUL),
-        (_, Redeals::Unlimited) => GameId::new(format!("thoughtful-draw{draw}")),
-        (_, Redeals::Limited(limit)) => {
-            GameId::new(format!("thoughtful-draw{draw}-redeals{limit}"))
-        }
-    };
-    build(id, "Thoughtful", draw, redeals, KlondikeLayout::Thoughtful)
-}
-
-pub fn whitehead() -> Arc<GameSpec> {
-    build(
-        GameId::new(WHITEHEAD),
-        "Whitehead",
-        1,
-        Redeals::Limited(0),
-        KlondikeLayout::Whitehead,
-    )
-}
-
-/// Easthaven (Kings only): no waste, one stock row per draw.
-pub fn easthaven() -> Arc<GameSpec> {
-    build(
-        GameId::new(EASTHAVEN),
-        "Easthaven",
-        1,
-        Redeals::Limited(0),
-        KlondikeLayout::Easthaven,
-    )
-}
-
-/// Yukon has neither a stock nor a waste; any fully exposed suffix can travel.
-pub fn yukon() -> Arc<GameSpec> {
-    build(
-        GameId::new(YUKON),
-        "Yukon",
-        1,
-        Redeals::Limited(0),
-        KlondikeLayout::Yukon,
-    )
-}
-
-/// Russian Solitaire shares the Yukon layout, with same-suit destinations.
-pub fn russian() -> Arc<GameSpec> {
-    build(
-        GameId::new(RUSSIAN),
-        "Russian Solitaire",
-        1,
-        Redeals::Limited(0),
-        KlondikeLayout::Russian,
-    )
-}
-
-/// Alaska uses the Yukon opening with bidirectional same-suit building.
-pub fn alaska() -> Arc<GameSpec> {
-    let mut spec = Arc::unwrap_or_clone(russian());
-    spec.id = GameId::new(ALASKA);
-    spec.title = "Alaska".into();
-    spec.rules.retain(|rule| rule.from != ZoneRole::Foundation);
-    for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Tableau {
-            rule.onto.rank = RankStep::Adjacent;
-        }
-    }
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
-}
-
-pub fn thumb_and_pouch() -> Arc<GameSpec> {
-    let mut spec = single_pass(THUMB_AND_POUCH, "Thumb and Pouch");
-    for rule in tableau_rules(&mut spec) {
-        rule.run.colour = ColourRule::Any;
-        rule.run.suit = SuitRule::Different;
-        rule.onto = rule.run;
-        rule.empty = EmptyAccepts::Any;
-    }
-    validated(spec)
-}
-
-pub fn blind_alleys() -> Arc<GameSpec> {
-    short_columns(BLIND_ALLEYS, "Blind Alleys", 6, 1)
-}
-
-pub fn eastcliff() -> Arc<GameSpec> {
-    short_columns(EASTCLIFF, "Eastcliff", 7, 0)
-}
-
-pub fn big_harp() -> Arc<GameSpec> {
-    let mut spec = Arc::unwrap_or_clone(super::double_klondike::double_klondike());
-    spec.id = GameId::new(BIG_HARP);
-    spec.title = "Big Harp".into();
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(0),
-    });
-    spec.zones.push(ZoneSpec::new(
-        "tableau10",
-        ZoneRole::Tableau,
-        Layout::FanDown,
-        (9, 1),
-    ));
-    for rule in tableau_rules(&mut spec) {
-        rule.empty = EmptyAccepts::Any;
-    }
-    let takeback = tableau_rules(&mut spec)
-        .find(|rule| rule.from == ZoneRole::Tableau)
-        .expect("tableau rule");
-    let takeback = MoveRule {
-        from: ZoneRole::Foundation,
-        max_run: MaxRun::One,
-        ..*takeback
-    };
-    spec.rules.push(takeback);
-    validated(spec)
-}
-
-pub fn aunt_mary() -> Arc<GameSpec> {
-    let mut spec = single_pass(AUNT_MARY, "Aunt Mary");
-    keep_six_columns(&mut spec);
-    spec.deal[0] = DealStep::OpenTails {
-        role: ZoneRole::Tableau,
-        columns: (1..=6).rev().map(|open| (6, open)).collect(),
-    };
-    validated(spec)
-}
-
-fn single_pass(id: &str, title: &str) -> GameSpec {
-    Arc::unwrap_or_clone(build(
-        GameId::new(id),
-        title,
-        1,
-        Redeals::Limited(0),
-        KlondikeLayout::Classic,
-    ))
-}
-
-fn short_columns(id: &str, title: &str, columns: usize, recycles: u8) -> Arc<GameSpec> {
-    let mut spec = single_pass(id, title);
-    if columns == 6 {
-        keep_six_columns(&mut spec);
-    }
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(recycles),
-    });
-    spec.deal[0] = DealStep::Heights {
-        role: ZoneRole::Tableau,
-        heights: vec![3; columns],
-        face_up_tail: 1,
-    };
-    for rule in tableau_rules(&mut spec) {
-        rule.empty = EmptyAccepts::Any;
-    }
-    validated(spec)
-}
-
-fn tableau_rules(spec: &mut GameSpec) -> impl Iterator<Item = &mut MoveRule> {
-    spec.rules
-        .iter_mut()
-        .filter(|rule| rule.to == ZoneRole::Tableau)
-}
-
-fn keep_six_columns(spec: &mut GameSpec) {
-    let removed = spec
-        .zones
-        .pop()
-        .expect("classic layout has seven tableau zones");
-    debug_assert_eq!(removed.role, ZoneRole::Tableau);
-}
-
-fn validated(spec: GameSpec) -> Arc<GameSpec> {
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
 }
 
 impl KlondikeLayout {
@@ -300,137 +103,6 @@ impl KlondikeLayout {
             EmptyAccepts::Rank(Rank::King)
         }
     }
-}
-
-fn build(
-    id: GameId,
-    title: &str,
-    draw: u8,
-    redeals: Redeals,
-    layout: KlondikeLayout,
-) -> Arc<GameSpec> {
-    let mut zones = Vec::new();
-    if layout.has_stock() {
-        zones.push(ZoneSpec::new(
-            "stock",
-            ZoneRole::Stock,
-            Layout::Pile,
-            (0, 0),
-        ));
-    }
-    if layout.has_waste() {
-        zones.push(ZoneSpec::new(
-            "waste",
-            ZoneRole::Waste,
-            Layout::FanRight,
-            (1, 0),
-        ));
-    }
-    for (i, suit) in Suit::ALL.into_iter().enumerate() {
-        zones.push(
-            ZoneSpec::new(
-                format!("foundation{}", i + 1),
-                ZoneRole::Foundation,
-                Layout::Pile,
-                (3 + i as u8, 0),
-            )
-            .fixed_suit(suit),
-        );
-    }
-    for i in 0..7u8 {
-        zones.push(ZoneSpec::new(
-            format!("tableau{}", i + 1),
-            ZoneRole::Tableau,
-            Layout::FanDown,
-            (i, 1),
-        ));
-    }
-    let build_up = Link {
-        rank: RankStep::Ascending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
-    let to_tableau = |from| MoveRule {
-        from,
-        to: ZoneRole::Tableau,
-        max_run: if from == ZoneRole::Tableau && layout.is_whitehead() {
-            MaxRun::UnlimitedWithEmptyBuffers
-        } else if from == ZoneRole::Tableau {
-            MaxRun::Unlimited
-        } else {
-            MaxRun::One
-        },
-        run: layout.run(),
-        onto: layout.onto(),
-        empty: layout.vacancy(),
-    };
-    let to_foundation = |from| MoveRule {
-        from,
-        to: ZoneRole::Foundation,
-        max_run: MaxRun::One,
-        run: ANY_COLOUR_SUIT,
-        onto: build_up,
-        empty: EmptyAccepts::Rank(Rank::Ace),
-    };
-    let spec = GameSpec {
-        id,
-        title: title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
-        zones,
-        deal: [
-            Some(match layout {
-                KlondikeLayout::Classic => DealStep::Staircase(ZoneRole::Tableau),
-                KlondikeLayout::Thoughtful | KlondikeLayout::Whitehead => {
-                    DealStep::OpenStaircase(ZoneRole::Tableau)
-                }
-                KlondikeLayout::Easthaven | KlondikeLayout::Yukon | KlondikeLayout::Russian => {
-                    DealStep::Heights {
-                        role: ZoneRole::Tableau,
-                        heights: (0..Game::COLUMN_COUNT as u8)
-                            .map(|column| layout.opening_height(column))
-                            .collect(),
-                        face_up_tail: layout.opening_face_up_tail(),
-                    }
-                }
-            }),
-            layout.has_stock().then_some(DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            }),
-        ]
-        .into_iter()
-        .flatten()
-        .collect(),
-        rules: [
-            Some(to_tableau(ZoneRole::Tableau)),
-            layout.has_waste().then(|| to_tableau(ZoneRole::Waste)),
-            (!layout.is_whitehead()).then(|| to_tableau(ZoneRole::Foundation)),
-            Some(to_foundation(ZoneRole::Tableau)),
-            layout.has_waste().then(|| to_foundation(ZoneRole::Waste)),
-        ]
-        .into_iter()
-        .flatten()
-        .collect(),
-        stock: layout.has_waste().then_some(StockPolicy { draw, redeals }),
-        deal_row: layout.is_easthaven().then_some(DealRowRule {
-            to: ZoneRole::Tableau,
-            require_no_empty: false,
-            width: EASTHAVEN_ROW_WIDTH,
-        }),
-        collect: None,
-        pair: None,
-        flip_exposed: true,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
-    };
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
 }
 
 pub const TRIGON: &str = "trigon";
@@ -701,7 +373,7 @@ fn tableau_reserve_base(
 mod catalog_opening_tests {
     use super::*;
     use crate::engine::{registry, save::SaveGame, Action, Game as _, IllegalMove};
-    use crate::Card;
+    use crate::{Card, Suit};
 
     #[test]
     fn new_openings_have_their_own_hidden_patterns_and_replayable_stock_limits() {

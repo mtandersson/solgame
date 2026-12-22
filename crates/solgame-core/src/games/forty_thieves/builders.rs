@@ -234,16 +234,15 @@ pub(super) fn base() -> GameSpec {
 }
 
 pub(crate) fn classic_stock_game(
-    id: &str,
-    title: &str,
+    identity: BuiltinIdentity,
     (columns, height): (u8, u8),
     build: Link,
     runs: MaxRun,
     aces_and_redeal: bool,
 ) -> Arc<GameSpec> {
     let mut spec = base();
-    spec.id = GameId::new(id);
-    spec.title = title.into();
+    spec.id = GameId::new(identity.key);
+    spec.title = identity.title.into();
     spec.zones.retain(|zone| zone.role != ZoneRole::Tableau);
     spec.zones.extend((0..columns).map(|index| {
         ZoneSpec::new(
@@ -330,8 +329,7 @@ pub(super) fn interchange_family(
 }
 
 pub(super) fn open_stock_runs(
-    id: &str,
-    title: &str,
+    identity: BuiltinIdentity,
     opening: (u8, u8),
     decks: u8,
     colour: ColourRule,
@@ -343,7 +341,7 @@ pub(super) fn open_stock_runs(
         colour,
         suit: SuitRule::Any,
     };
-    let mut game = classic_stock_game(id, title, opening, descending, MaxRun::Unlimited, false);
+    let mut game = classic_stock_game(identity, opening, descending, MaxRun::Unlimited, false);
     let spec = Arc::make_mut(&mut game);
     spec.decks = decks;
     spec.stock = Some(StockPolicy { draw: 1, redeals });
@@ -378,14 +376,7 @@ pub(super) fn packed_stock_rows(
         colour: ColourRule::Any,
         suit: SuitRule::Same,
     };
-    let mut game = classic_stock_game(
-        identity.key,
-        identity.title,
-        (8, height),
-        descending,
-        MaxRun::Unlimited,
-        false,
-    );
+    let mut game = classic_stock_game(identity, (8, height), descending, MaxRun::Unlimited, false);
     let spec = Arc::make_mut(&mut game);
     spec.stock = None;
     spec.deal_row = Some(DealRowRule {

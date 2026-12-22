@@ -2,18 +2,19 @@ use std::sync::Arc;
 
 use super::builders::classic_stock_game;
 use crate::engine::registry::{
-    BoardProfile, Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
-    Strip,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{ColourRule, GameSpec, Link, MaxRun, RankStep, SuitRule, ZoneRole};
 use crate::Suit;
 
-pub const NAPOLEONS_SQUARE: &str = "napoleons-square";
+const IDENTITY: BuiltinIdentity =
+    BuiltinIdentity::new("napoleons-square", "Napoleon's Square", None);
+pub const NAPOLEONS_SQUARE: &str = IDENTITY.key;
 
 pub fn napoleons_square() -> Arc<GameSpec> {
     let mut game = classic_stock_game(
-        NAPOLEONS_SQUARE,
-        "Napoleon's Square",
+        IDENTITY,
         (12, 4),
         Link {
             rank: RankStep::Descending,
@@ -36,9 +37,8 @@ pub fn napoleons_square() -> Arc<GameSpec> {
     game
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(NAPOLEONS_SQUARE, napoleons_square, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, napoleons_square, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(12)), ..DesktopProfile::DEFAULT },
-    name: "Napoleon's Square",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down with suited runs and build up suited foundations.",

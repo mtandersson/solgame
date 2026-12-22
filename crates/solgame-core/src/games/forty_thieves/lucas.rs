@@ -2,17 +2,17 @@ use std::sync::Arc;
 
 use super::builders::classic_stock_game;
 use crate::engine::registry::{
-    BoardProfile, Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
-    Strip,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{ColourRule, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const LUCAS: &str = "lucas";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lucas", "Lucas", None);
+pub const LUCAS: &str = IDENTITY.key;
 
 pub fn lucas() -> Arc<GameSpec> {
     classic_stock_game(
-        LUCAS,
-        "Lucas",
+        IDENTITY,
         (13, 3),
         Link {
             rank: RankStep::Descending,
@@ -24,9 +24,8 @@ pub fn lucas() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(LUCAS, lucas, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lucas, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(13)), ..DesktopProfile::DEFAULT },
-    name: "Lucas",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down on the tableau in the same suit and build suited foundations.",

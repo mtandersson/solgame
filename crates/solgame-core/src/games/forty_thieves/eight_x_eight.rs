@@ -2,17 +2,17 @@ use std::sync::Arc;
 
 use super::builders::open_stock_runs;
 use crate::engine::registry::{
-    BoardProfile, Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
-    Strip,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{ColourRule, GameSpec, Redeals};
 
-pub const EIGHT_X_EIGHT: &str = "eight-x-eight";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("eight-x-eight", "8 × 8", None);
+pub const EIGHT_X_EIGHT: &str = IDENTITY.key;
 
 pub fn eight_x_eight() -> Arc<GameSpec> {
     open_stock_runs(
-        EIGHT_X_EIGHT,
-        "8 × 8",
+        IDENTITY,
         (8, 8),
         2,
         ColourRule::Alternating,
@@ -20,9 +20,8 @@ pub fn eight_x_eight() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(EIGHT_X_EIGHT, eight_x_eight, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eight_x_eight, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Columns(Strip::EightCompact), ..DesktopProfile::DEFAULT },
-    name: "8 × 8",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down with alternating colours across eight columns.",

@@ -2,17 +2,17 @@ use std::sync::Arc;
 
 use super::builders::classic_stock_game;
 use crate::engine::registry::{
-    BoardProfile, Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
-    Strip,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{ColourRule, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const BUSY_ACES: &str = "busy-aces";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("busy-aces", "Busy Aces", None);
+pub const BUSY_ACES: &str = IDENTITY.key;
 
 pub fn busy_aces() -> Arc<GameSpec> {
     classic_stock_game(
-        BUSY_ACES,
-        "Busy Aces",
+        IDENTITY,
         (12, 1),
         Link {
             rank: RankStep::Descending,
@@ -24,15 +24,14 @@ pub fn busy_aces() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(
-    BUSY_ACES,
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
     busy_aces,
-    Metadata {
+    CatalogDetails {
         desktop: DesktopProfile {
             board: BoardProfile::Columns(Strip::WideStock(12)),
             ..DesktopProfile::DEFAULT
         },
-        name: "Busy Aces",
         family: Family::FreeCell,
         rules: RuleText {
             summary: "Build down with single cards and build eight suited foundations.",

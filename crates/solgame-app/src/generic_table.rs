@@ -121,6 +121,7 @@ impl GenericTable {
                 table.focus = table.at(n);
             }
         }
+        table.follow_clock();
         Ok(table)
     }
 
@@ -202,6 +203,14 @@ impl GenericTable {
     fn refocus(&mut self, spot: Spot) {
         self.focus = self.at(self.ordinal(spot));
         self.settle_focus();
+        self.follow_clock();
+    }
+
+    /// Clock has one playable card at a time, so focus goes to it by itself.
+    fn follow_clock(&mut self) {
+        if let Some(zone) = self.game.clock_active() {
+            self.focus = self.at(self.ordinal(Spot { zone, index: 0 }));
+        }
     }
 
     fn settle_focus(&mut self) {
@@ -1131,6 +1140,7 @@ impl GenericTable {
             self.selected = None;
             if let [action] = self.game.legal_actions()[..] {
                 if self.apply(action) {
+                    self.follow_clock();
                     self.message = "Card turned.";
                     return;
                 }
@@ -2005,6 +2015,34 @@ mod tests {
             assert_eq!(restored.game.view(), table.game.view(), "{id}");
         }
         Ok(())
+    }
+
+    #[test]
+    fn clock_keeps_focus_on_the_one_card_that_can_be_turned() {
+        let mut table = GenericTable::new("clock", 4).unwrap();
+        let playable = |table: &GenericTable| {
+            let zone = table.game.clock_active().unwrap();
+            let index = table.game.zone(zone).len() - 1;
+            assert_eq!(table.focus, Spot { zone, index });
+        };
+        playable(&table);
+        for _ in 0..10 {
+            table.activate(table.focus);
+            playable(&table);
+        }
+        table.undo();
+        playable(&table);
+        table.redo();
+        playable(&table);
+        // Another pile can still be read, and the next turn comes back.
+        table.change_pile(1);
+        table.activate(table.focus);
+        playable(&table);
+        assert!(GenericTable::new("accordion", 4)
+            .unwrap()
+            .game
+            .clock_active()
+            .is_none());
     }
 
     #[test]

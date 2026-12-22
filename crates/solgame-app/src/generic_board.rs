@@ -6,6 +6,7 @@
 
 use crate::board::{BoardLayout, TableauView, Zone};
 use crate::desktop;
+use crate::dial::{self, Dial};
 use macroquad::prelude::{Rect, Vec2};
 use solgame_core::engine::{
     registry::{BoardProfile, DesktopProfile, Grid, Strip},
@@ -32,9 +33,13 @@ struct Free {
     /// Maximum height of a fan in a row facing another row.
     fan_height: Option<f32>,
     cell_fan_height: Option<f32>,
+    /// Turned piles that fan along their own axis (Clock).
+    dial: Option<Dial>,
 }
 
 const CARD: (f32, f32) = (86., 108.);
+/// First board row below the toolbar.
+const TABLE_TOP: f32 = 76.;
 
 fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
     let BoardProfile::Grid(grid) = profile.board else {
@@ -53,6 +58,14 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
     };
     let order: Vec<ZoneId> = (0..spec.zones.len()).map(|i| ZoneId(i as u16)).collect();
     let fan_all = profile.fan_all;
+    let dial = matches!(grid, Grid::Dial).then(|| {
+        let (x, width) = crate::board::visible_span();
+        let bottom = crate::board::TABLEAU_BOTTOM + crate::board::extra_height();
+        Dial::fit(
+            Rect::new(x, TABLE_TOP, width, bottom - TABLE_TOP),
+            crate::card_spacing::factor(),
+        )
+    });
     let (slots, step) = match grid {
         Grid::CentralTarget => (
             place(&|_, role, (column, row)| {
@@ -212,8 +225,10 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
             (0., 0.),
         ),
         Grid::Dial => (
-            place(&|_, _, (c, r)| (60. + f32::from(c) * 150., 108. + f32::from(r) * 175.)),
-            (4., 18.),
+            dial.iter()
+                .flat_map(|dial| dial.spokes.iter().map(|spoke| spoke.top))
+                .collect(),
+            (0., 0.),
         ),
         Grid::Peaks => (
             place(&|_, role, (c, r)| match role {
@@ -228,6 +243,7 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         order,
         step,
         fan_all,
+        dial,
         cell_fan_height: matches!(grid, Grid::LayeredCells).then_some(145.),
         fan_height: match grid {
             Grid::Fans(_) => Some(190.),
@@ -420,6 +436,7 @@ impl GenericBoard {
                     fan_all: false,
                     fan_height: None,
                     cell_fan_height: None,
+                    dial: None,
                 })
                 .or_else(|| free_layout(game, profile)),
             layout,
@@ -440,12 +457,30 @@ impl GenericBoard {
         self.layout.slot((*self.zones.get(zone.index())?)?)
     }
 
+    /// How far the zone's cards are turned, in radians clockwise, each around
+    /// the centre of its rectangle. Zero on every table but Clock's ring.
+    pub fn angle(&self, zone: ZoneId) -> f32 {
+        self.free
+            .as_ref()
+            .and_then(|free| free.dial.as_ref()?.spokes.get(zone.index()))
+            .map_or(0., |spoke| spoke.angle)
+    }
+
+    /// Whether covered face-up cards show the edge of a normal face instead of
+    /// a label strip: a turned pile has no upright strip to put a label on.
+    pub fn whole_faces(&self) -> bool {
+        self.free.as_ref().is_some_and(|free| free.dial.is_some())
+    }
+
     /// One rectangle per card of the zone, bottom to top. Non-tableau piles stack
     /// every card on the slot.
     pub fn card_rects(&self, game: &RuleGame, zone: ZoneId) -> Vec<Rect> {
         if let Some(free) = &self.free {
             let base = free.slots[zone.index()];
             let cards = game.zone(zone);
+            if let Some(dial) = &free.dial {
+                return dial.cards(zone.index(), cards.iter().map(|card| card.face_up));
+            }
             let steps: Vec<f32> = if self.fanned(game, zone) {
                 cards
                     .iter()
@@ -516,7 +551,9 @@ impl GenericBoard {
             // empty piles must never cover a card that overlaps their slot.
             for &zone in free.order.iter().rev().filter(|&&zone| allows_input(zone)) {
                 let rects = self.card_rects(game, zone);
-                if let Some(index) = rects.iter().rposition(|r| r.contains(point)) {
+                let angle = self.angle(zone);
+                let covers = |r: &Rect| r.contains(dial::turn(point, r.center(), -angle));
+                if let Some(index) = rects.iter().rposition(covers) {
                     return Some(Hit { zone, index });
                 }
             }
@@ -529,7 +566,10 @@ impl GenericBoard {
                     allows_input(zone)
                         && game.zone(zone).is_empty()
                         && self.shows_empty(game, zone)
-                        && free.slots[zone.index()].contains(point)
+                        && {
+                            let slot = free.slots[zone.index()];
+                            slot.contains(dial::turn(point, slot.center(), -self.angle(zone)))
+                        }
                 })
                 .map(|zone| Hit { zone, index: 0 });
         }
@@ -661,6 +701,49 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn clock_hits_the_turned_card_and_not_the_empty_corners_of_its_box() {
+        let mut game = generic("clock", 9);
+        for _ in 0..12 {
+            let action = game.legal_actions()[0];
+            game.apply(action).unwrap();
+        }
+        for (span, extra) in [((0., 1000.), 0.), ((0., 1000.), 156.), ((-312., 1624.), 0.)] {
+            crate::board::set_visible_span(span.0, span.1);
+            crate::board::set_extra_height(extra);
+            let board = GenericBoard::for_game(&game);
+            for i in 0..13 {
+                let zone = ZoneId(i);
+                let angle = board.angle(zone);
+                let rects = board.card_rects(&game, zone);
+                assert_eq!(rects.len(), game.zone(zone).len());
+                let hit = |p| board.hit(&game, p);
+                for (index, rect) in rects.iter().enumerate() {
+                    // The middle of the edge that sticks out from under the next card.
+                    let point = match rects.get(index + 1) {
+                        Some(next) => {
+                            let out = (rect.center() - next.center()).normalize();
+                            rect.center() + out * (rect.h / 2. - 2.)
+                        }
+                        None => rect.center(),
+                    };
+                    assert_eq!(hit(point), Some(Hit { zone, index }));
+                }
+                let top = *rects.last().unwrap();
+                if angle.abs() > 0.1 && angle.abs() < 1.5 {
+                    let b = dial::bounds(top, angle);
+                    let corners = [b.point(), Vec2::new(b.right(), b.y)];
+                    assert!(corners
+                        .into_iter()
+                        .any(|c| hit(c + Vec2::new(0., 1.)).is_none()));
+                }
+            }
+        }
+        crate::board::set_visible_span(0., 1000.);
+        crate::board::set_extra_height(0.);
+        assert!(!GenericBoard::for_game(&generic("accordion", 9)).whole_faces());
     }
 
     #[test]

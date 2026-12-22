@@ -8,6 +8,7 @@ use crate::{
     face_themed, focus_frame, paint_dealt, rgb, Appearance, DealMotion,
 };
 use macroquad::prelude::{draw_line, draw_rectangle, Color, Rect, WHITE};
+use solgame_app::dial;
 use solgame_app::generic_board::GenericBoard;
 use solgame_app::stock_display::{StockAmounts, StockDisplay};
 use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
@@ -304,6 +305,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
         slot,
         mut rects,
         fanned,
+        angle,
     } in view.piles()
     {
         let all = game.zone(zone);
@@ -326,7 +328,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                         empty_stock(slot, display, paint.stock_amounts);
                     }
                 } else {
-                    empty(slot, label);
+                    art::turned(slot, angle, || empty(slot, label));
                 }
             }
         }
@@ -358,7 +360,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                     paint.motion,
                     paint.deal_from,
                     (ordinal, total),
-                    rect,
+                    (rect, angle),
                     state.card,
                     state.face_up,
                 ) {
@@ -373,18 +375,23 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                 (paint.deal_order)(zone, index + 1).is_none_or(|o| paint.motion.landed(o, total));
             let band = rects
                 .get(index + 1)
-                .filter(|_| fanned && next_landed)
+                .filter(|_| fanned && next_landed && !board.whole_faces())
                 .map(|next| Rect::new(rect.x, rect.y, rect.w, next.y - rect.y));
             crate::card_peek::painted(
-                rect,
+                (rect, angle),
                 (state.face_up && game.spec().zones[zone.index()].role != ZoneRole::Stock)
                     .then_some(state.card),
             );
-            match (state.face_up, band, paint.track) {
+            art::turned(rect, angle, || match (state.face_up, band, paint.track) {
                 // Face-down places are noted even untracked, so a turned card flips.
                 (false, _, _) => {
                     card_flight::with(|f| f.note_down(rect));
                     card_back_themed(rect, paint.look.back);
+                }
+                // On a turned pile the next card slides into the place of the one
+                // that left, so a back drawn there before is not this card.
+                (true, _, _) if board.whole_faces() => {
+                    face_themed(rect, state.card, paint.look.face)
                 }
                 (true, Some(band), true) => board_band(band, state.card, paint.look.face),
                 (true, Some(band), false) => {
@@ -394,9 +401,11 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                 (true, None, false) => {
                     art::face_turning(rect, |r| face_themed(r, state.card, paint.look.face))
                 }
-            }
+            });
             if state.face_up && (paint.dimmed)(zone, index) {
-                draw_rectangle(rect.x, rect.y, rect.w, rect.h, DIM);
+                art::turned(rect, angle, || {
+                    draw_rectangle(rect.x, rect.y, rect.w, rect.h, DIM)
+                });
             }
         }
         if from_stock {
@@ -426,7 +435,9 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                         .get(index + 1)
                         .filter(|_| fanned)
                         .map_or(rect, |next| {
-                            if next.y - rect.y > 1. {
+                            if board.whole_faces() {
+                                dial::exposed(rect, *next)
+                            } else if next.y - rect.y > 1. {
                                 Rect::new(rect.x, rect.y, rect.w, next.y - rect.y)
                             } else if next.x - rect.x > 1. {
                                 Rect::new(rect.x, rect.y, next.x - rect.x, rect.h)
@@ -434,7 +445,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                                 rect
                             }
                         });
-                    focus_frame(shown, rgb(LOCATE));
+                    art::turned(shown, angle, || focus_frame(shown, rgb(LOCATE)));
                 }
             }
         }
@@ -470,11 +481,18 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
             } else {
                 rects.last().copied().unwrap_or(slot)
             };
-            if selected {
-                art::selection_frame(rect);
-            } else {
-                focus_frame(rect, rgb(FOCUS));
-            }
+            // On a turned pile a frame never runs across the cards above.
+            let rect = rects
+                .get(index + 1)
+                .filter(|_| fanned && board.whole_faces())
+                .map_or(rect, |&next| dial::exposed(rect, next));
+            art::turned(rect, angle, || {
+                if selected {
+                    art::selection_frame(rect);
+                } else {
+                    focus_frame(rect, rgb(FOCUS));
+                }
+            });
         }
     }
 

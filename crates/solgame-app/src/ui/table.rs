@@ -5,9 +5,9 @@ pub(crate) mod klondike;
 pub(crate) mod pyramid;
 pub(crate) mod spider;
 
-use crate::{drop_targets, hint_cue};
+use crate::{art, drop_targets, hint_cue};
 use macroquad::prelude::Rect;
-use solgame_app::generic_board::GenericBoard;
+use solgame_app::{dial, generic_board::GenericBoard};
 use solgame_core::engine::{Action as EngineAction, RuleGame, ZoneId, ZoneRole};
 
 pub(crate) fn draw_hint(
@@ -17,8 +17,18 @@ pub(crate) fn draw_hint(
     hint: EngineAction,
 ) {
     let rects = hint_rects(game, layout, waste, hint);
-    for &rect in &rects {
-        drop_targets::mark(rect);
+    // Clock's piles are turned; the mark follows the card, the arrow its box.
+    let board = GenericBoard::new(game, layout);
+    let angle = |index: usize| match hint {
+        EngineAction::Move { from, to, .. } => {
+            board.angle(if index + 1 == rects.len() { to } else { from })
+        }
+        _ => 0.,
+    };
+    let mut spots = Vec::with_capacity(rects.len());
+    for (index, &rect) in rects.iter().enumerate() {
+        art::turned(rect, angle(index), || drop_targets::mark(rect));
+        spots.push(dial::bounds(rect, angle(index)));
     }
     let indices = match hint {
         EngineAction::Move { .. } => hint_cue::visible_indices(game, layout, waste),
@@ -30,7 +40,7 @@ pub(crate) fn draw_hint(
             EngineAction::Move { .. } | EngineAction::ExtractBuried { .. }
         ),
         matches!(hint, EngineAction::Pair(..)),
-        &rects,
+        &spots,
         &indices,
     );
 }

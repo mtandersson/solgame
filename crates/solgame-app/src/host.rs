@@ -529,6 +529,8 @@ pub struct Pile {
     pub slot: Rect,
     pub rects: Vec<Rect>,
     pub fanned: bool,
+    /// How far each card is turned around its own centre, in radians.
+    pub angle: f32,
 }
 impl BoardView<'_> {
     pub fn hit(&self, logical: Vec2) -> Option<Hit> {
@@ -544,6 +546,7 @@ impl BoardView<'_> {
                     slot: self.board.slot(zone)?,
                     rects: self.board.card_rects(self.game, zone),
                     fanned: self.board.fanned(self.game, zone),
+                    angle: self.board.angle(zone),
                 })
             })
     }

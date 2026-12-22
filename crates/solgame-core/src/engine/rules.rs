@@ -565,6 +565,11 @@ impl RuleGame {
         }
     }
 
+    /// The pile whose top card Clock turns next; `None` in every other game.
+    pub fn clock_active(&self) -> Option<ZoneId> {
+        self.spec.clock.and(self.state.active)
+    }
+
     /// Clock still has a face-down active card, without resolving its rank.
     pub fn clock_can_turn(&self) -> bool {
         self.spec.clock.is_some()

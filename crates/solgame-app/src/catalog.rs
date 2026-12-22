@@ -11,13 +11,18 @@ use std::io;
 mod favorites_store;
 mod gallery;
 mod layout;
+mod play_status;
 use favorites_store::{read_favorites, save_favorites};
 use gallery::*;
 pub use layout::Frame;
 use layout::Layout as GalleryLayout;
+use play_status::PlayStatus;
 use solgame_app::history::Summary;
 use solgame_core::{engine::registry::Family, scoring::Mode};
 const MAX_QUERY: usize = 32;
+/// Sidebar positions after All games, Favorites and Recent.
+const FIRST_STATUS: usize = 3;
+const FIRST_FAMILY: usize = FIRST_STATUS + PlayStatus::ALL.len();
 
 fn search_byte(character: char) -> Option<u8> {
     (character.is_ascii_alphanumeric() || matches!(character, ' ' | '-' | '?'))
@@ -69,7 +74,12 @@ const CONTINUE_SAVED: Rect = Rect::new(267., 354., 252., 45.);
 const FRESH: Rect = Rect::new(535., 354., 194., 45.);
 
 pub struct Catalog {
+    /// Games whose unfinished deal can be continued with the current settings.
     saved: Vec<bool>,
+    /// Games with any save slot, even one the current settings do not offer.
+    unfinished: Vec<bool>,
+    /// The game on the table, once a move has been made in it.
+    live: Option<Variant>,
     choosing: bool,
     pub resume: bool,
     pub slot_error: bool,
@@ -90,6 +100,7 @@ pub struct Catalog {
     favorites_only: bool,
     recent: Vec<Variant>,
     recent_only: bool,
+    status: Option<PlayStatus>,
     focus: Focus,
     family: Option<Family>,
     families: Vec<Family>,
@@ -114,6 +125,8 @@ impl Catalog {
             });
         let mut catalog = Self {
             saved: vec![false; VARIANTS.len()],
+            unfinished: vec![false; VARIANTS.len()],
+            live: None,
             choosing: false,
             resume: false,
             slot_error: false,
@@ -132,6 +145,7 @@ impl Catalog {
             favorites_only: false,
             recent: crate::recent_games::load(),
             recent_only: false,
+            status: None,
             focus: Focus::Search,
             family: None,
             families: families(),
@@ -226,7 +240,10 @@ impl Catalog {
                     v.title(),
                     self.family.is_none_or(|f| f == v.metadata().family)
                         && (!self.favorites_only || self.favorites[i])
-                        && (!self.recent_only || self.recent.contains(v)),
+                        && (!self.recent_only || self.recent.contains(v))
+                        && self
+                            .status
+                            .is_none_or(|s| self.has_status(i, s) == Some(true)),
                 )
             }),
             &query,
@@ -278,20 +295,31 @@ impl Catalog {
 
     fn choose_filter(&mut self, pos: usize) {
         self.rail_index = pos;
-        self.family = self.families.get(pos.wrapping_sub(3)).copied();
+        self.family = self.families.get(pos.wrapping_sub(FIRST_FAMILY)).copied();
+        self.status = PlayStatus::ALL.get(pos.wrapping_sub(FIRST_STATUS)).copied();
         self.favorites_only = pos == 1;
         self.recent_only = pos == 2;
         self.rebuild();
     }
 
+    fn filter_count(&self) -> usize {
+        FIRST_FAMILY + self.families.len()
+    }
+
     fn active(&self, i: usize) -> bool {
         match i {
-            0 => !self.favorites_only && !self.recent_only && self.family.is_none(),
+            0 => {
+                !self.favorites_only
+                    && !self.recent_only
+                    && self.status.is_none()
+                    && self.family.is_none()
+            }
             1 => self.favorites_only,
             2 => self.recent_only,
+            _ if i < FIRST_FAMILY => self.status == Some(PlayStatus::ALL[i - FIRST_STATUS]),
             _ => self
                 .families
-                .get(i - 3)
+                .get(i - FIRST_FAMILY)
                 .is_some_and(|f| Some(*f) == self.family),
         }
     }
@@ -332,14 +360,16 @@ impl Catalog {
 
     pub fn load_slots(&mut self, mode: Mode) {
         self.rules_mode = mode;
+        let exists = |v, mode| {
+            solgame_app::resume::Store::for_game(crate::autosave::id(v, mode))
+                .is_ok_and(|s| s.exists())
+        };
+        self.unfinished = VARIANTS
+            .iter()
+            .map(|&v| exists(v, Mode::Standard) || exists(v, Mode::Vegas))
+            .collect();
         if crate::view_options::current().autosave {
-            self.saved = VARIANTS
-                .iter()
-                .map(|&v| {
-                    solgame_app::resume::Store::for_game(crate::autosave::id(v, mode))
-                        .is_ok_and(|s| s.exists())
-                })
-                .collect();
+            self.saved = VARIANTS.iter().map(|&v| exists(v, mode)).collect();
         }
     }
 
@@ -562,7 +592,7 @@ impl Catalog {
                 return CatalogAction::KeepOpen;
             }
             if let Some(pos) =
-                (0..3 + self.families.len()).find(|&i| self.layout.rail(i).contains(mouse))
+                (0..self.filter_count()).find(|&i| self.layout.rail(i).contains(mouse))
             {
                 self.focus = Focus::Rail;
                 self.choose_filter(pos);
@@ -614,7 +644,7 @@ impl Catalog {
                     let pos = self
                         .rail_index
                         .saturating_add_signed(delta.signum())
-                        .min(2 + self.families.len());
+                        .min(self.filter_count() - 1);
                     self.choose_filter(pos);
                 } else {
                     self.focus = Focus::Gallery;

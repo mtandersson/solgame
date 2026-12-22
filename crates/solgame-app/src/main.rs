@@ -5831,6 +5831,9 @@ async fn main() {
                 other => other,
             });
             picker.load_slots(table.next_scoring());
+            if matches!(open_attempt, Some((_, Some(_)))) {
+                picker.mark_live(active_variant);
+            }
             picker.draw(
                 catalog::Frame::new(vec2(screen_width(), screen_height())),
                 vec2(mx, my),

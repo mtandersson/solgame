@@ -214,6 +214,16 @@ fn scroll_input() -> Option<ScrollBy> {
 }
 
 impl RulesScroll {
+    #[cfg(test)]
+    pub fn start(&self) -> usize {
+        self.start
+    }
+
+    #[cfg(test)]
+    pub fn scroll_to(&mut self, start: usize) {
+        self.start = start;
+    }
+
     pub fn for_help(variant: crate::variant::Variant) -> Self {
         Self {
             start: 0,
@@ -435,7 +445,7 @@ mod tests {
 
     #[test]
     fn layout_wraps_bullets_and_places_diagram_above_or_beside_layout() {
-        let rect = crate::HELP_BODY;
+        let rect = crate::ui::help_dialog::HELP_BODY;
         for &v in crate::variant::VARIANTS.iter() {
             let rule = v.metadata().rules;
             for wide in [false, true] {
@@ -494,7 +504,7 @@ mod tests {
             .find(|v| v.title() == "Evening Star")
             .unwrap();
         let map = crate::help_map::Map::opening(variant).unwrap();
-        let rect = crate::HELP_BODY;
+        let rect = crate::ui::help_dialog::HELP_BODY;
         let measure = |s: &str| s.chars().count() as f32 * 9.;
         let rule = variant.metadata().rules;
         for wide in [false, true] {
@@ -559,7 +569,7 @@ mod tests {
             stock: "Stock.",
             tip: "Tip.",
         };
-        let rect = crate::HELP_BODY;
+        let rect = crate::ui::help_dialog::HELP_BODY;
         let doc = layout(rule, rect, true, 5, |s| s.chars().count() as f32 * 10.);
         let first = doc
             .rows

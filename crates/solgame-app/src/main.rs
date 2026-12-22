@@ -50,6 +50,10 @@ mod table_theme;
 mod ui;
 use solgame_app::table_motion::TableMotion;
 use table_input::{release, Gesture};
+use ui::help_dialog::{
+    active_rules, help_clock_transition, help_panel_route, render_rules_dialog, HelpFrame,
+    HelpOverlay,
+};
 use ui::table::draw_hint;
 #[cfg(test)]
 #[cfg(test)]
@@ -77,6 +81,7 @@ use macroquad::prelude::*;
 use solgame_app::history::Variant;
 use solgame_app::history::{AttemptId, History, Outcome, RecordedScore, Summary, Win};
 use solgame_app::resume::{Profile as CheckpointProfile, Store};
+#[cfg(test)]
 use solgame_core::scoring::Mode as ScoringMode;
 use solgame_core::DrawProfile;
 use variant::Variant as CatalogVariant;
@@ -569,11 +574,6 @@ fn draw_dealing(look: Appearance) {
 const MODE_RECT: Rect = chrome::Tool::Change.rect();
 const HISTORY_RECT: Rect = chrome::Tool::History.rect();
 const HELP_RECT: Rect = chrome::Tool::Help.rect();
-const HELP_CLOSE: Rect = Rect::new(798., 596., 100., 35.);
-const HELP_RULES: Rect = Rect::new(660., 58., 102., 37.);
-const HELP_SHORTCUTS: Rect = Rect::new(774., 58., 124., 37.);
-const PICKER_RULES_CLOSE: Rect = Rect::new(738., 596., 160., 35.);
-const HELP_BODY: Rect = Rect::new(102., 114., 796., 468.);
 const HISTORY_CLOSE: Rect = Rect::new(707., 528., 102., 35.);
 const HISTORY_PANEL: Rect = Rect::new(38., 94., 924., 492.);
 
@@ -1183,50 +1183,6 @@ impl macroquad::miniquad::EventHandler for WindowInput {
     }
 }
 
-fn help_panel_route(
-    panel: Option<Panel>,
-    help: bool,
-    appearance: bool,
-    escape: bool,
-    eligible: bool,
-    question: bool,
-) -> (Option<Panel>, Option<rules_help::Tab>) {
-    let shortcuts = question && eligible && !escape && !help && panel != Some(Panel::Appearance);
-    let next = appearance_panel::route(
-        panel,
-        help || (shortcuts && panel.is_none()),
-        appearance,
-        escape,
-        eligible,
-    );
-    (next, shortcuts.then_some(rules_help::Tab::Shortcuts))
-}
-
-fn help_clock_transition(current: Option<Panel>, next: Option<Panel>) -> Option<bool> {
-    let was_help = current == Some(Panel::Help);
-    let show_help = next == Some(Panel::Help);
-    (was_help != show_help).then_some(show_help)
-}
-
-fn active_rules(
-    variant: CatalogVariant,
-    mode: ScoringMode,
-) -> solgame_core::engine::registry::RuleText {
-    let mut rules = variant.metadata().rules;
-    if mode == ScoringMode::Vegas {
-        let stock = match variant {
-            CatalogVariant::DRAW_ONE => Some("Turn one card at a time. Vegas allows one pass through the stock, with no recycling."),
-            CatalogVariant::DRAW_THREE => Some("Turn up to three cards at a time. Vegas allows three passes through the stock, including the first pass."),
-            _ => None,
-        };
-        if let Some(stock) = stock {
-            rules.stock = stock;
-            rules.tip = "Vegas uses simulated points. Each deal starts at −52; each card in a foundation earns 5 points.";
-        }
-    }
-    rules
-}
-
 /// Keep the board-only hidden-header mask out of the independently projected library.
 fn routed_left_presses(
     press: bool,
@@ -1239,148 +1195,6 @@ fn routed_left_presses(
         modal_press && (toolbar || board_y >= chrome::HEADER),
         modal_press,
     )
-}
-
-#[derive(Clone, Copy)]
-struct HelpFrame(viewport::ModalFrame);
-
-impl HelpFrame {
-    fn new(client: Vec2) -> Self {
-        Self(viewport::ModalFrame::new(client, vec2(860., 613.), 440.))
-    }
-
-    // Keep the existing logical content origin; hand input and painting the
-    // exact same positions, independent of the board and library cameras.
-    fn pointer(self, cursor: Vec2) -> Vec2 {
-        self.0.pointer(cursor) + vec2(70., 36.)
-    }
-
-    fn body(self) -> Rect {
-        Rect {
-            h: HELP_BODY.h + self.height_delta(),
-            ..HELP_BODY
-        }
-    }
-
-    fn close(self, picker: bool) -> Rect {
-        let button = if picker {
-            PICKER_RULES_CLOSE
-        } else {
-            HELP_CLOSE
-        };
-        Rect {
-            y: button.y + self.height_delta(),
-            ..button
-        }
-    }
-
-    fn height_delta(self) -> f32 {
-        self.0.size.y - 613.
-    }
-
-    fn clicked_close(self, cursor: Vec2, pressed: bool, picker: bool) -> bool {
-        pressed && self.close(picker).contains(self.pointer(cursor))
-    }
-}
-
-fn render_rules_dialog(
-    variant: CatalogVariant,
-    mode: ScoringMode,
-    help_tab: Option<rules_help::Tab>,
-    scroll: &rules_help::RulesScroll,
-    shortcuts: &rules_help::RulesScroll,
-    cursor: Vec2,
-    projection: HelpFrame,
-) {
-    use rules_help::Tab;
-    let mouse = projection.pointer(cursor);
-    let body = projection.body();
-    let origin = vec2(70., 36.);
-    let mut camera = projection.0.camera();
-    camera.target += origin;
-    let bounds = Rect {
-        x: projection.0.bounds().x + origin.x,
-        y: projection.0.bounds().y + origin.y,
-        ..projection.0.bounds()
-    };
-    push_camera_state();
-    set_camera(&camera);
-    draw_rectangle(bounds.x, bounds.y, bounds.w, bounds.h, dialog_style::SCRIM);
-    dialog_style::panel(Rect::new(
-        70.,
-        36.,
-        projection.0.size.x,
-        projection.0.size.y,
-    ));
-    let (heading, title_x) = if help_tab.is_some() {
-        ("Help", 184.)
-    } else {
-        ("Rules", 196.)
-    };
-    words(heading, 102., 86., 27., rgb(palette().muted));
-    let title = variant.title();
-    let size = (28. * (636. - title_x) / art::text_width(title, 28.))
-        .min(28.)
-        .floor();
-    words(title, title_x, 86., size, rgb(palette().ink));
-    if let Some(tab) = help_tab {
-        for (candidate, label, rect) in [
-            (Tab::Rules, "Rules", HELP_RULES),
-            (Tab::Shortcuts, "Shortcuts", HELP_SHORTCUTS),
-        ] {
-            shortcut_button(rect, label, 19., mouse);
-            if tab == candidate {
-                frame(rect, rgb(palette().accent));
-            }
-        }
-    }
-    match help_tab.unwrap_or(Tab::Rules) {
-        Tab::Rules => scroll.draw(active_rules(variant, mode), body),
-        Tab::Shortcuts => {
-            let common = variant.common_shortcuts();
-            let specific = variant.specific();
-            let start = shortcuts.shortcut_start(common.len() + specific.len(), body);
-            for (index, &(key, action)) in common
-                .iter()
-                .chain(specific)
-                .skip(start)
-                .take(rules_help::shortcut_capacity(body))
-                .enumerate()
-            {
-                let y = body.y + 18. + index as f32 * rules_help::SHORTCUT_ROW;
-                let key_size = (18. * 210. / art::text_width(key, 18.).max(1.))
-                    .min(18.)
-                    .floor();
-                words(key, 102., y, key_size, rgb(palette().accent));
-                let width = art::text_width(action, 18.).max(1.);
-                let size = (18. * (556. / width).min(1.)).floor();
-                words(action, 334., y, size, rgb(palette().ink));
-            }
-        }
-    }
-    let (hint, label) = match help_tab {
-        None => (
-            "Wheel or arrows: scroll · F2 or Esc: back to games",
-            "Back to games",
-        ),
-        Some(Tab::Rules) => (
-            "Tab: Shortcuts · Wheel or arrows: scroll · F1 or Esc: close",
-            "Close",
-        ),
-        Some(Tab::Shortcuts) => (
-            "Tab: Rules · Wheel or arrows: scroll · F1 or Esc: close",
-            "Close",
-        ),
-    };
-    words(
-        hint,
-        102.,
-        621. + projection.height_delta(),
-        17.,
-        rgb(palette().muted),
-    );
-    shortcut_button(projection.close(help_tab.is_none()), label, 20., mouse);
-    pop_camera_state();
 }
 
 fn render_history(
@@ -3366,9 +3180,7 @@ async fn main() {
     let mut panel = None;
     let mut appearance_focus = 0usize;
     let mut face_picker: Option<FacePicker> = None;
-    let mut help_tab = rules_help::Tab::default();
-    let mut rules_scroll = rules_help::RulesScroll::default();
-    let mut shortcuts_scroll = rules_help::RulesScroll::default();
+    let mut help = HelpOverlay::default();
     let mut checkpoint_status = None::<String>;
     let mut unrecorded_win = false;
     let mut recent = None;
@@ -4196,7 +4008,6 @@ async fn main() {
             || control && is_key_pressed(chrome::Tool::CopyDeal.code());
         let deal_input = picker.is_some() || (!pause && !victory_busy && (open_picker || copy));
         let help_frame = HelpFrame::new(client);
-        let help_mouse = help_frame.pointer(cursor);
         let help_key = shortcut(
             is_key_pressed(chrome::Tool::Help.code()),
             left_pressed && panel != Some(Panel::Help),
@@ -4257,32 +4068,18 @@ async fn main() {
             let was_help = panel == Some(Panel::Help);
             let show_help = next_panel == Some(Panel::Help);
             if help_clock_transition(panel, next_panel) == Some(true) {
-                help_tab = rules_help::Tab::default();
-                rules_scroll = rules_help::RulesScroll::for_help(active_variant);
-                shortcuts_scroll = rules_help::RulesScroll::default();
+                help.reset(active_variant);
             }
             if let Some(tab) = requested_tab {
-                help_tab = tab;
+                help.show(tab);
             } else if was_help && show_help {
-                let clicked_tab = if modal_pressed && HELP_RULES.contains(help_mouse) {
-                    Some(rules_help::Tab::Rules)
-                } else if modal_pressed && HELP_SHORTCUTS.contains(help_mouse) {
-                    Some(rules_help::Tab::Shortcuts)
-                } else {
-                    None
-                };
-                help_tab.switch(is_key_pressed(KeyCode::Tab), clicked_tab);
-                if help_tab == rules_help::Tab::Rules {
-                    rules_scroll.input(
-                        active_rules(active_variant, table.scoring_mode()),
-                        help_frame.body(),
-                    );
-                } else {
-                    shortcuts_scroll.input_shortcuts(
-                        active_variant.common_shortcuts().len() + active_variant.specific().len(),
-                        help_frame.body(),
-                    );
-                }
+                help.input(
+                    active_variant,
+                    table.scoring_mode(),
+                    help_frame,
+                    cursor,
+                    modal_pressed,
+                );
             }
             if let Some(picker) = &mut face_picker {
                 match picker.input(modal_pressed) {
@@ -4371,15 +4168,7 @@ async fn main() {
             render_generic(&table, keys, confirm, look, DealMotion::default());
             let variant = catalog_for_table(&table);
             match panel {
-                Some(Panel::Help) => render_rules_dialog(
-                    variant,
-                    table.scoring_mode(),
-                    Some(help_tab),
-                    &rules_scroll,
-                    &shortcuts_scroll,
-                    cursor,
-                    help_frame,
-                ),
+                Some(Panel::Help) => help.draw(variant, table.scoring_mode(), cursor, help_frame),
                 Some(Panel::Appearance) => {
                     if let Some(picker) = face_picker {
                         picker.draw(look);
@@ -5407,7 +5196,7 @@ mod shortcut_tests {
             HISTORY_CLOSE,
             HISTORY_VIEW,
             HELP_RECT,
-            HELP_CLOSE,
+            ui::help_dialog::HELP_CLOSE,
         ] {
             assert!(shortcut(true, false, Vec2::ZERO, rect));
             assert!(shortcut(false, true, center(rect), rect));

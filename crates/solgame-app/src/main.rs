@@ -2410,6 +2410,70 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
 
 #[cfg(test)]
 #[test]
+fn continuing_the_game_on_the_table_never_loses_a_deal() -> std::io::Result<()> {
+    let dir = std::env::temp_dir().join(format!("solgame-continue-same-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let history = Ok(History::new(dir.join("history")));
+    let slot = |id: &str| Store::in_dir(&dir, id);
+    let klondike = |seed| {
+        let mut table = Table::new(seed);
+        table.draw();
+        table
+    };
+    let golf = |seed| {
+        let mut table = Table::new(seed);
+        let mut golf = GenericTable::new("golf-non-wrapping", seed).unwrap();
+        golf.draw();
+        table.forty = Some(Box::new(golf));
+        table
+    };
+    let pairs = [
+        (CatalogVariant::DrawOne, klondike(5), klondike(6)),
+        (spider_spec("golf-non-wrapping"), golf(5), golf(6)),
+    ];
+    for (variant, mut table, other) in pairs {
+        let go = |table: &mut Table| {
+            switch_game_with_autosave(table, variant, &history, false, &slot, true).unwrap()
+        };
+        let mine = current_save(&table).unwrap();
+        let theirs = current_save(&other).unwrap();
+        let game = mine.deal.game.as_str();
+        let slot = slot(game)?;
+        let stored = || match slot.load_any().unwrap() {
+            Some(solgame_app::resume::Saved::Generic(save)) => save.attempt,
+            _ => panic!("the slot is empty"),
+        };
+
+        // As after a launch: the slot still holds the deal on the table.
+        slot.save_generic(&mine)?;
+        assert!(go(&mut table).resumed);
+        let now = current_save(&table).unwrap();
+        assert_eq!(
+            (now.attempt, now.actions),
+            (mine.attempt.clone(), mine.actions.clone())
+        );
+
+        // Another deal of the same game changes places with it, and back.
+        slot.save_generic(&theirs)?;
+        for (on_table, in_slot) in [(&theirs, &mine), (&mine, &theirs)] {
+            let change = go(&mut table);
+            assert!(change.saved && change.resumed);
+            assert_eq!(current_save(&table).unwrap().attempt, on_table.attempt);
+            assert_eq!(stored(), in_slot.attempt);
+        }
+
+        // Ending the deal on the table leaves the other one saved.
+        let attempt = active_attempt_state(&table).0;
+        autosave::discard_attempt(&slot, game, attempt).unwrap();
+        assert_eq!(stored(), theirs.attempt);
+        autosave::discard_attempt(&slot, game, active_attempt_state(&other).0).unwrap();
+        assert!(!slot.exists());
+    }
+    std::fs::remove_dir_all(dir)
+}
+
+#[cfg(test)]
+#[test]
 fn unsupported_generic_checkpoint_does_not_replace_the_current_deal() -> std::io::Result<()> {
     let path = std::env::temp_dir().join(format!("solgame-reject-generic-{}", std::process::id()));
     let store = Store::new(path.join("checkpoint"));
@@ -2560,17 +2624,34 @@ fn switch_game_with_autosave(
     let target = autosave::id(variant, table.next_scoring());
     let active = live_rules(table);
     let same = target == active.spec().id.as_str();
-    if !same
-        && active.outcome() == GenericOutcome::Playing
-        && active_attempt_state(table).1.is_some()
-    {
+    let (attempt, open) = active_attempt_state(table);
+    let unfinished = active.outcome() == GenericOutcome::Playing && open.is_some();
+    if !same && unfinished {
         let save = current_save(table)?;
         let store = slot(save.deal.game.as_str()).map_err(|e| e.to_string())?;
         autosave::keep(&store, &save)?;
         outcome.saved = true;
     }
     let store = slot(target).map_err(|e| e.to_string())?;
-    if resume && !same {
+    if resume && same {
+        if let Some(saved) = autosave::read(&store, target)? {
+            outcome.resumed = true;
+            if open.is_some() && autosave::holds(&saved, attempt) {
+                // Continued at launch, which leaves its save in the slot.
+                return Ok(outcome);
+            }
+            let ready = PreparedCheckpoint::prepare(saved, history, unrecorded_win)?;
+            if unfinished {
+                // The two deals change places.
+                autosave::keep(&store, &current_save(table)?)?;
+                outcome.saved = true;
+            } else {
+                store.clear().map_err(|e| e.to_string())?;
+            }
+            ready.install(table);
+            return Ok(outcome);
+        }
+    } else if resume {
         if let Some(saved) = autosave::take(&store, target, history, unrecorded_win)? {
             saved.install(table);
             outcome.resumed = true;
@@ -3810,12 +3891,16 @@ async fn main() {
             if view_options::current().autosave {
                 let game = rules.spec().id.as_str();
                 if let Some((previous, was_won)) = last_slot.as_ref() {
-                    if (previous == game && !was_won && rules.is_won())
-                        || (rules.move_count() == 0
-                            && open_attempt.is_some_and(|(old, _)| old != id))
-                    {
+                    let ended = if previous == game && !was_won && rules.is_won() {
+                        Some(id)
+                    } else {
+                        open_attempt
+                            .map(|(old, _)| old)
+                            .filter(|old| rules.move_count() == 0 && *old != id)
+                    };
+                    if let Some(ended) = ended {
                         if let Ok(store) = Store::for_game(game) {
-                            if let Err(e) = autosave::discard(&store, game) {
+                            if let Err(e) = autosave::discard_attempt(&store, game, ended) {
                                 eprintln!("Keeping unreadable save: {e}");
                             }
                         }

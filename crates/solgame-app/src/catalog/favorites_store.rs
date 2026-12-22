@@ -28,7 +28,7 @@ pub(super) fn read_favorites(path: &std::path::Path, games: &[Variant]) -> io::R
 
 /// The stored keys, including any this build does not know.
 fn read_keys(path: &std::path::Path) -> io::Result<Vec<String>> {
-    let metadata = match std::fs::symlink_metadata(path) {
+    let metadata = match solgame_app::files::symlink_metadata(path) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => return Err(error),
@@ -37,7 +37,7 @@ fn read_keys(path: &std::path::Path) -> io::Result<Vec<String>> {
         return Err(invalid());
     }
     let mut input = String::new();
-    std::fs::File::open(path)?
+    solgame_app::files::File::open(path)?
         .take(MAX_BYTES as u64 + 1)
         .read_to_string(&mut input)?;
     if input.len() > MAX_BYTES {
@@ -74,7 +74,7 @@ pub(super) fn save_favorites(
         Variant::from_favorite_key(key).is_none_or(|variant| !games.contains(&variant))
     });
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
+        solgame_app::files::create_dir_all(parent)?;
     }
     let mut text = format!("{HEADER}\n");
     let chosen = games

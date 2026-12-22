@@ -34,7 +34,7 @@ pub fn load() {
 
 fn read(path: &Path) -> io::Result<(Vec<Named>, Vec<String>)> {
     let invalid = || io::Error::new(io::ErrorKind::InvalidData, "Invalid own-rules list");
-    let file = match std::fs::File::open(path) {
+    let file = match solgame_app::files::File::open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Default::default()),
         Err(error) => return Err(error),
@@ -60,7 +60,7 @@ fn change(path: &Path, old: Option<SpecGame>, new: Option<Named>) -> io::Result<
         return Err(io::Error::other("Too many saved rules"));
     }
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
+        solgame_app::files::create_dir_all(parent)?;
     }
     atomic_save(path, text.as_bytes())?;
     Ok(list)

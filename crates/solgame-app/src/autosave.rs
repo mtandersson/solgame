@@ -6,6 +6,7 @@ use crate::{
     PreparedCheckpoint,
 };
 use solgame_app::{
+    files as fs,
     history::History,
     resume::{Saved, Store},
     spec_game::SpecGame,
@@ -19,7 +20,6 @@ use solgame_core::{
     scoring::Mode,
 };
 use std::{
-    fs,
     io::{self, Read},
     path::Path,
 };
@@ -34,7 +34,7 @@ pub fn id(variant: Variant, mode: Mode) -> &'static str {
 
 pub fn remember(save: &SaveGame) -> io::Result<()> {
     let path = user_config("last-game").ok_or_else(|| io::Error::other("no config directory"))?;
-    std::fs::create_dir_all(path.parent().unwrap())?;
+    solgame_app::files::create_dir_all(path.parent().unwrap())?;
     atomic_save(&path, token(save).as_bytes())
 }
 
@@ -158,7 +158,7 @@ fn marker_id(record: &str) -> Result<&str, String> {
 }
 
 fn forget_record(path: &std::path::Path) -> io::Result<()> {
-    match std::fs::remove_file(path) {
+    match solgame_app::files::remove_file(path) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(e),

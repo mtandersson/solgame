@@ -48,8 +48,9 @@ Then open <http://localhost:8000/>. Without `--serve` the page is only built, in
 start over when the page is closed or reloaded, so Save, Continue, Automatic
 saving and Exit are left out. Browsers keep Ctrl+T and Ctrl+W for their tabs, so
 there **Ctrl+A** toggles the toolbar and **Ctrl+S** changes Auto on new deals.
-What differs from the desktop lives in `crates/solgame-app/src/platform.rs` and
-`web/index.html`. Phones and tablets are not supported.
+What differs from the desktop lives in `web/index.html` and, in
+`crates/solgame-app/src`, `platform.rs` and `files.rs` (files held in memory).
+Use `files` instead of `std::fs` for anything the player keeps. Phones and tablets are not supported.
 
 ### Window name in development builds
 

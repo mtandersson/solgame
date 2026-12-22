@@ -37,7 +37,7 @@ pub fn observe_launch(previous: &mut Option<Variant>, variant: Variant) {
 /// The stored keys, newest first, including any this build does not know.
 fn read(path: &Path) -> io::Result<Vec<String>> {
     let invalid = || io::Error::new(io::ErrorKind::InvalidData, "Invalid recent-games list");
-    let metadata = match std::fs::symlink_metadata(path) {
+    let metadata = match solgame_app::files::symlink_metadata(path) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => return Err(error),
@@ -46,7 +46,7 @@ fn read(path: &Path) -> io::Result<Vec<String>> {
         return Err(invalid());
     }
     let mut input = String::new();
-    std::fs::File::open(path)?
+    solgame_app::files::File::open(path)?
         .take(MAX_BYTES as u64 + 1)
         .read_to_string(&mut input)?;
     if input.len() > MAX_BYTES {
@@ -97,7 +97,7 @@ fn record(path: &Path, variant: Variant) -> io::Result<()> {
     keys.retain(|key| Variant::from_favorite_key(key) != Some(variant));
     keys.insert(0, variant.favorite_key().to_string());
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
+        solgame_app::files::create_dir_all(parent)?;
     }
     atomic_save(path, encode(&keys).as_bytes())
 }

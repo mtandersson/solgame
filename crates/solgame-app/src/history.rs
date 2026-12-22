@@ -1,12 +1,12 @@
 //! Native, local completed attempts. A future importer should use a separate
 //! store: imported observations do not have a native attempt identity.
 use crate::{
+    files::{self as fs, File, OpenOptions},
     platform::{self, Instant},
     spec_game::SpecGame,
 };
 use std::{
     collections::HashMap,
-    fs::{self, File, OpenOptions},
     io::{self, Read, Write},
     path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},
@@ -397,19 +397,8 @@ impl History {
     }
 
     pub fn for_user() -> io::Result<Self> {
-        fn absolute(key: &str) -> Option<PathBuf> {
-            std::env::var_os(key)
-                .map(PathBuf::from)
-                .filter(|p| p.is_absolute())
-        }
-        let base = if cfg!(target_os = "windows") {
-            absolute("LOCALAPPDATA")
-        } else if cfg!(target_os = "macos") {
-            absolute("HOME").map(|p| p.join("Library/Application Support"))
-        } else {
-            absolute("XDG_DATA_HOME").or_else(|| absolute("HOME").map(|p| p.join(".local/share")))
-        };
-        base.map(|path| Self::new(path.join("solgame/history-v1/native")))
+        fs::data_dir()
+            .map(|dir| Self::new(dir.join("history-v1/native")))
             .ok_or_else(|| io::Error::other("No user data directory"))
     }
 

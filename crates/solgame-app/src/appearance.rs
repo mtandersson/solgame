@@ -188,7 +188,7 @@ impl Appearance {
         use std::io::Read;
         let mut input = String::new();
         if path()
-            .and_then(|path| std::fs::File::open(path).ok())
+            .and_then(|path| solgame_app::files::File::open(path).ok())
             .is_some_and(|file| file.take(1024).read_to_string(&mut input).is_ok())
         {
             // The old 'Contrast' window style is now the High contrast setting.
@@ -208,7 +208,7 @@ impl Appearance {
     pub fn save(self) -> std::io::Result<()> {
         let path = path().ok_or_else(|| std::io::Error::other("No user data directory"))?;
         if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
+            solgame_app::files::create_dir_all(dir)?;
         }
         atomic_save(&path, self.encode().as_bytes())
     }

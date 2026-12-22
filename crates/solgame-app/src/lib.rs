@@ -7,6 +7,7 @@ pub mod card_spacing;
 mod desktop;
 pub mod dial;
 pub mod feedback;
+pub mod files;
 pub mod freecell_game;
 #[doc(hidden)]
 pub mod freecell_motion;

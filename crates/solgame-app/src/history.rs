@@ -1,13 +1,16 @@
 //! Native, local completed attempts. A future importer should use a separate
 //! store: imported observations do not have a native attempt identity.
-use crate::spec_game::SpecGame;
+use crate::{
+    platform::{self, Instant},
+    spec_game::SpecGame,
+};
 use std::{
     collections::HashMap,
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
     path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 const MAX_RECORD_BYTES: u64 = 256;
@@ -26,11 +29,11 @@ impl AttemptId {
     #[allow(clippy::new_without_default)] // Every id differs, so none is a default.
     pub fn new() -> Self {
         Self {
-            nanos: SystemTime::now()
+            nanos: platform::wall_clock()
                 .duration_since(UNIX_EPOCH)
                 .unwrap_or_default()
                 .as_nanos(),
-            process: std::process::id(),
+            process: platform::process_id(),
             serial: SEQUENCE.fetch_add(1, Ordering::Relaxed),
         }
     }

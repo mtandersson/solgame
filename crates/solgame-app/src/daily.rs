@@ -43,7 +43,7 @@ pub const POOL_V1: [&str; 16] = [
 pub type Day = i64;
 
 pub fn today() -> Day {
-    std::time::SystemTime::now()
+    solgame_app::platform::wall_clock()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| (since.as_secs() / 86_400) as Day)
 }

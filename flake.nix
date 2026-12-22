@@ -16,10 +16,12 @@
       {
         default = pkgs.mkShell {
           packages = (with rust; [ cargo rustc rustfmt clippy ])
-            ++ (with pkgs; [ pkg-config alsa-utils xdotool xorg-server ]);
+            ++ (with pkgs; [ pkg-config alsa-utils xdotool xorg-server lld python3 ]);
           buildInputs = desktopLibs;
           # Some window-system and graphics libraries are loaded at runtime.
           LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath desktopLibs;
+          # For scripts/build-web.sh; nixpkgs does not ship rust-lld.
+          CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER = "lld";
         };
       }
     );

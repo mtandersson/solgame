@@ -1,5 +1,6 @@
 use solgame_app::generic_board::GenericBoard;
 use solgame_app::generic_table::{GenericTable, Spot as GenericSpot};
+use solgame_app::platform;
 use solgame_app::stock_display::{StockAmounts, StockDisplay};
 use solgame_core::engine::{
     Action as EngineAction, Game as _, Outcome as GenericOutcome, RuleGame, ZoneId, ZoneRole,
@@ -15,6 +16,7 @@ mod card_overview;
 mod card_peek;
 mod catalog;
 mod chrome;
+mod clipboard;
 mod context_menu;
 mod daily;
 mod deal_motion;
@@ -2133,7 +2135,7 @@ fn start_seed() -> u64 {
             }
         }
     }
-    std::time::SystemTime::now()
+    platform::wall_clock()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs()
@@ -3484,6 +3486,9 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
 }
 
 fn exit_requested() -> bool {
+    if !chrome::Tool::Exit.available() {
+        return false;
+    }
     is_quit_requested()
         || ((is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl))
             && is_key_pressed(chrome::Tool::Exit.code()))
@@ -3573,6 +3578,8 @@ async fn choose_opening_game(
         } else {
             chrome::message(if resume_failed {
                 "Could not resume the last deal. Its saved file was left untouched."
+            } else if !chrome::Tool::Exit.available() {
+                "Select a game to begin."
             } else {
                 "Select a game to begin. Ctrl+Q quits."
             });
@@ -3695,6 +3702,12 @@ async fn main() {
     loop {
         if exit_requested() {
             break;
+        }
+        clipboard::settle(&mut checkpoint_status);
+        #[cfg(target_arch = "wasm32")]
+        {
+            view_options::sync_fullscreen();
+            platform::in_progress(active_attempt_state(&table).1.is_some());
         }
         macroquad::input::utils::repeat_all_miniquad_input(&mut window, subscriber);
         // Consume once each frame, including frames dispatched to another
@@ -4284,15 +4297,15 @@ async fn main() {
                     ],
                 },
             );
-            macroquad::miniquad::window::clipboard_set(&text);
+            let copied = clipboard::Copied::GameState.copy(&text);
             // Shown until the next key or click, like Copy deal.
-            checkpoint_status = Some("Game state copied to clipboard.");
+            checkpoint_status = Some(copied);
             down = None;
             generic_down = None;
             held::take();
             clicks = table_input::Clicks::default();
             draw_board!();
-            chrome::message("Game state copied to clipboard.");
+            chrome::message(copied);
             present().await;
             continue;
         }
@@ -4691,8 +4704,8 @@ async fn main() {
         }
         let (checkpoint_key, checkpoint_cancelled) = checkpoint_input(
             pending_checkpoint,
-            is_key_pressed(chrome::Tool::Save.code()),
-            is_key_pressed(chrome::Tool::Resume.code()),
+            chrome::Tool::Save.available() && is_key_pressed(chrome::Tool::Save.code()),
+            chrome::Tool::Resume.available() && is_key_pressed(chrome::Tool::Resume.code()),
             is_key_pressed(KeyCode::Escape),
             left_pressed,
             mouse,
@@ -4923,8 +4936,7 @@ async fn main() {
                 } else {
                     let identity =
                         deal_picker::current_identity(active_variant, seed, table.scoring_mode());
-                    macroquad::miniquad::window::clipboard_set(&identity);
-                    checkpoint_status = Some("Deal copied to clipboard.");
+                    checkpoint_status = Some(clipboard::Copied::Deal.copy(&identity));
                 }
             } else if recent.is_some() && (history_key || (escape && !cancelled_replay)) {
                 recent = None;

@@ -2,8 +2,9 @@
 
 mod opening;
 mod redeal;
+mod stock;
 
-use std::{cmp::Ordering, sync::Arc};
+use std::sync::Arc;
 
 use opening::deal;
 
@@ -104,69 +105,6 @@ impl RuleGame {
         })
     }
 
-    /// How many waste cards are shown fanned: the cards of the newest stock draw
-    /// that are still there (draw-three games), never an older draw's cards. One
-    /// for draw-one games, and at most the whole waste.
-    pub fn waste_fan(&self) -> usize {
-        let Some(waste) = self.spec.first_of(ZoneRole::Waste) else {
-            return 0;
-        };
-        let len = self.state.zones[waste.index()].len();
-        let draw = self.spec.stock.map_or(1, |p| usize::from(p.draw));
-        if draw <= 1 {
-            return len.min(1);
-        }
-        let batches = &self.state.waste_batches;
-        match batches.last() {
-            Some(&top) if batches.iter().map(|&b| usize::from(b)).sum::<usize>() == len => {
-                usize::from(top)
-            }
-            _ => len.min(draw),
-        }
-    }
-
-    /// Keep `waste_batches` equal to what the waste's history says: a draw adds a
-    /// batch, a played card shrinks the top one, a recycle empties them.
-    fn track_waste_batches(&mut self, before: &Snapshot) {
-        if self.spec.stock.is_none_or(|p| p.draw <= 1) {
-            return;
-        }
-        let Some(waste) = self.spec.first_of(ZoneRole::Waste) else {
-            return;
-        };
-        let (was, now) = (
-            before.zones[waste.index()].len(),
-            self.state.zones[waste.index()].len(),
-        );
-        let batches = &mut self.state.waste_batches;
-        match now.cmp(&was) {
-            Ordering::Greater => {
-                // A draw, or anything else that put cards on the waste, is one batch.
-                batches.push((now - was) as u8);
-            }
-            Ordering::Less => {
-                let mut left = was - now;
-                while left > 0 {
-                    match batches.last_mut() {
-                        Some(top) if usize::from(*top) > left => {
-                            *top -= left as u8;
-                            left = 0;
-                        }
-                        Some(top) => {
-                            left -= usize::from(*top);
-                            batches.pop();
-                        }
-                        None => break,
-                    }
-                }
-                if now == 0 {
-                    batches.clear();
-                }
-            }
-            Ordering::Equal => {}
-        }
-    }
-
     pub fn spec(&self) -> &GameSpec {
         &self.spec
     }
@@ -192,35 +130,6 @@ impl RuleGame {
             .rules
             .iter()
             .find(|r| r.from == from && r.to == to)
-    }
-
-    fn check_draw(&self) -> Result<(), IllegalMove> {
-        let policy = self.spec.stock.ok_or(IllegalMove::NoStock)?;
-        let stock = self
-            .spec
-            .first_of(ZoneRole::Stock)
-            .ok_or(IllegalMove::NoStock)?;
-        let waste = self
-            .spec
-            .first_of(ZoneRole::Waste)
-            .ok_or(IllegalMove::NoStock)?;
-        let draw = usize::from(policy.draw).min(self.zone(stock).len());
-        if draw > 0 {
-            if self.spec.zones[waste.index()]
-                .capacity
-                .is_some_and(|room| self.zone(waste).len() + draw > usize::from(room))
-            {
-                return Err(IllegalMove::DoesNotFit);
-            }
-            return Ok(());
-        }
-        if self.zone(waste).is_empty() {
-            return Err(IllegalMove::Empty);
-        }
-        match policy.redeals {
-            Redeals::Limited(n) if self.state.redeals_used >= n => Err(IllegalMove::NoRedeals),
-            _ => Ok(()),
-        }
     }
 
     /// A zone's top card can be played unless covering zones still hold cards.
@@ -1491,33 +1400,7 @@ impl Game for RuleGame {
                     face_up: true,
                 });
             }
-            Action::Draw => {
-                let policy = self.spec.stock.expect("checked");
-                let stock = self.spec.first_of(ZoneRole::Stock).expect("checked");
-                let waste = self.spec.first_of(ZoneRole::Waste).expect("checked");
-                let zones = &mut self.state.zones;
-                if zones[stock.index()].is_empty() {
-                    let cards: Vec<_> = zones[waste.index()].drain(..).rev().collect();
-                    zones[stock.index()].extend(cards.into_iter().map(|c| CardState {
-                        face_up: false,
-                        ..c
-                    }));
-                    self.state.redeals_used = self.state.redeals_used.saturating_add(1);
-                    events.push(Event::StockRecycled);
-                } else {
-                    let n = zones[stock.index()].len().min(policy.draw as usize);
-                    for _ in 0..n {
-                        let mut c = zones[stock.index()].pop().expect("bounded by stock size");
-                        c.face_up = true;
-                        zones[waste.index()].push(c);
-                    }
-                    events.push(Event::CardsMoved {
-                        from: stock,
-                        to: waste,
-                        count: n as u8,
-                    });
-                }
-            }
+            Action::Draw => self.apply_checked_draw(&mut events),
             Action::Move { from, count, to } if self.spec.clock.is_some() => {
                 let mut card = self.state.zones[from.index()].pop().expect("checked");
                 card.face_up = true;

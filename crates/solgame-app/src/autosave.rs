@@ -28,8 +28,8 @@ use std::{
 
 pub fn id(variant: Variant, mode: Mode) -> &'static str {
     match (variant, mode) {
-        (Variant::DrawOne, Mode::Vegas) => VEGAS_DRAW1,
-        (Variant::DrawThree, Mode::Vegas) => VEGAS_DRAW3,
+        (Variant::DRAW_ONE, Mode::Vegas) => VEGAS_DRAW1,
+        (Variant::DRAW_THREE, Mode::Vegas) => VEGAS_DRAW3,
         _ => variant.spec().id.as_str(),
     }
 }
@@ -416,7 +416,7 @@ fn empty_wrong_game_and_corrupt_slots_are_never_consumed() -> io::Result<()> {
     let path = dir.join("slot.bin");
     let store = Store::new(path.clone());
     let history = Ok(History::new(dir.join("history")));
-    let mut t = crate::Table::new(5);
+    let mut t = solgame_app::generic_table::GenericTable::new("klondike-draw1", 5)?;
     keep(&store, &t.save()?).unwrap();
     assert!(!store.exists());
     t.draw();
@@ -440,7 +440,7 @@ fn empty_wrong_game_and_corrupt_slots_are_never_consumed() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{column_spot, Table};
+    use crate::column_spot;
     use solgame_app::generic_table::{GenericTable, Spot};
     use solgame_app::history::{AttemptId, Deal, Variant, Win};
     use solgame_core::engine::ZoneRole;
@@ -470,7 +470,7 @@ mod tests {
         let history = Ok(History::new(root.join("history")));
         let load = |enabled| load_last(enabled, &marker, &history, slot).map_err(io::Error::other);
 
-        let mut vegas = Table::classic(19, DrawProfile::Three, Mode::Vegas);
+        let mut vegas = GenericTable::classic(DrawProfile::Three, 19, Mode::Vegas)?;
         vegas.draw();
         let vegas = vegas.save()?;
         slot(vegas.deal.game.as_str())?.save_generic(&vegas)?;
@@ -483,7 +483,7 @@ mod tests {
         assert!(slot(vegas.deal.game.as_str())?.exists());
         fs::write(&marker, token(&vegas))?;
         let resuming = Instant::now();
-        let Some(PreparedCheckpoint::Klondike(restored)) = load(true)? else {
+        let Some(PreparedCheckpoint(restored)) = load(true)? else {
             panic!("expected Vegas")
         };
         assert_eq!(restored.scoring_mode(), Mode::Vegas);
@@ -502,7 +502,7 @@ mod tests {
         fs::write(&marker, token(&save))?;
         assert!(load(false)?.is_none());
         let resuming = Instant::now();
-        let Some(PreparedCheckpoint::FortyThieves(mut resumed)) = load(true)? else {
+        let Some(PreparedCheckpoint(mut resumed)) = load(true)? else {
             panic!("expected FreeCell")
         };
         assert_eq!(resumed.game.zone(cell.zone), free.game.zone(cell.zone));
@@ -572,11 +572,8 @@ mod tests {
         let mut file = TableFile::new(Ok(Store::new(path.clone())));
         let restored = || {
             let file = TableFile::new(Ok(Store::new(path.clone())));
-            match file.restore(true, &history).unwrap() {
-                Some(PreparedCheckpoint::FortyThieves(table)) => Some(table.save().unwrap()),
-                Some(_) => panic!("expected FreeCell"),
-                None => None,
-            }
+            let saved = file.restore(true, &history).unwrap();
+            saved.map(|PreparedCheckpoint(table)| table.save().unwrap())
         };
 
         // An unreadable file from an earlier visit stays until there is a new deal.

@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     generic_held, generic_hit, generic_layout, launch_deal, replace_catalog_deal, spider_spec,
-    GenericSpot, PreparedCheckpoint, Table,
+    GenericSpot, PreparedCheckpoint,
 };
 use macroquad::prelude::Vec2;
 use solgame_app::{
@@ -45,8 +45,8 @@ fn same_board(a: &RuleGame, b: &RuleGame) -> bool {
 }
 
 /// Save the deal on the board, leave it for another game and come back to it.
-fn round_trip(table: &mut Table) -> io::Result<()> {
-    let active = table.forty.as_ref().unwrap();
+fn round_trip(table: &mut GenericTable) -> io::Result<()> {
+    let active = &*table;
     let id = active.game.spec().id.as_str().to_owned();
     let board = active.game.clone();
     let save = active.save()?;
@@ -56,19 +56,18 @@ fn round_trip(table: &mut Table) -> io::Result<()> {
     let history = Ok(History::new(dir.join("history")));
     store.save_generic(&save)?;
     launch_deal(table, Profile::Klondike(solgame_core::DrawProfile::One), 1);
-    assert!(table.forty.is_none());
     PreparedCheckpoint::load(&store, &history, false)
         .unwrap()
         .install(table);
-    let restored = table.forty.as_ref().unwrap();
+    let restored = table;
     assert!(same_board(&restored.game, &board));
     assert_eq!(restored.save()?.attempt, save.attempt);
     std::fs::remove_dir_all(dir)
 }
 
 /// A recorded win of `id` replays that game's deal.
-fn replays_from_history(table: &mut Table, id: &str, seed: u64) -> io::Result<()> {
-    let active = table.forty.as_ref().unwrap();
+fn replays_from_history(table: &mut GenericTable, id: &str, seed: u64) -> io::Result<()> {
+    let active = &*table;
     let mut attempt = solgame_app::history::Attempt::start(solgame_app::history::Deal {
         variant: history_variant(id),
         shuffle_version: active.game.spec().shuffle_revision,
@@ -83,10 +82,7 @@ fn replays_from_history(table: &mut Table, id: &str, seed: u64) -> io::Result<()
     assert!(replay.request(&wins).is_none());
     let (profile, seed) = replay.request(&wins).unwrap();
     launch_deal(table, profile, seed);
-    assert!(same_board(
-        &table.forty.as_ref().unwrap().game,
-        &dealt(id, seed)
-    ));
+    assert!(same_board(&table.game, &dealt(id, seed)));
     std::fs::remove_dir_all(dir)
 }
 
@@ -115,9 +111,9 @@ fn bakers_catalog_route_keeps_its_suit_building_through_save_and_replay() -> io:
     assert!(picker.start().is_none());
     let chosen = picker.start().unwrap();
 
-    let mut table = Table::new(0);
+    let mut table = GenericTable::new("klondike-draw1", 0).unwrap();
     replace_catalog_deal(&mut table, chosen);
-    let active = table.forty.as_mut().unwrap();
+    let active = &mut table;
     assert!(same_board(&active.game, &dealt("bakers", 1)));
     assert!(generic_held(active, column(active, 1, 5), Vec2::ZERO).is_some());
     // Ordinary FreeCell can move the 8♥ onto 9♣; Baker's refuses it.
@@ -148,9 +144,9 @@ fn eight_off_routes_all_eight_cells_and_preserves_save_and_replay() -> io::Resul
     assert!(picker.start().is_none());
     let chosen = picker.start().unwrap();
 
-    let mut table = Table::new(809);
+    let mut table = GenericTable::new("klondike-draw1", 809).unwrap();
     replace_catalog_deal(&mut table, chosen);
-    let active = table.forty.as_mut().unwrap();
+    let active = &mut table;
     assert!(same_board(&active.game, &dealt("eight-off", 810)));
     assert_eq!(active.focus, column(active, 0, 5));
     let layout = generic_layout(active);
@@ -219,9 +215,9 @@ fn seahaven_routes_ten_columns_and_persists_a_real_win() -> io::Result<()> {
     assert!(picker.start().is_none());
     let chosen = picker.start().unwrap();
 
-    let mut table = Table::new(2);
+    let mut table = GenericTable::new("klondike-draw1", 2).unwrap();
     replace_catalog_deal(&mut table, chosen);
-    let active = table.forty.as_mut().unwrap();
+    let active = &mut table;
     assert!(same_board(&active.game, &dealt("seahaven-towers", 3)));
     assert_eq!(active.focus, column(active, 0, 4));
 
@@ -273,7 +269,7 @@ fn seahaven_routes_ten_columns_and_persists_a_real_win() -> io::Result<()> {
         apply(active, mv);
     }
     round_trip(&mut table)?;
-    let active = table.forty.as_mut().unwrap();
+    let active = &mut table;
     active.undo();
     assert_eq!(active.save()?.actions.len(), 12);
     let attempt = active.save()?.attempt;

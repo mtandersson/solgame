@@ -151,9 +151,9 @@ mod tests {
         with_list("order", |path| {
             assert!(read(path)?.is_empty());
             for variant in [
-                Variant::DrawOne,
+                Variant::DRAW_ONE,
                 pyramid(),
-                Variant::DrawOne,
+                Variant::DRAW_ONE,
                 crate::spider_spec("freecell"),
                 crate::spider_spec("freecell"),
             ] {
@@ -161,7 +161,7 @@ mod tests {
             }
             assert_eq!(
                 recent(path)?,
-                [crate::spider_spec("freecell"), Variant::DrawOne, pyramid()]
+                [crate::spider_spec("freecell"), Variant::DRAW_ONE, pyramid()]
             );
             let unknown = b"solgame-recent-v2\nfuture-variant\n";
             std::fs::write(path, unknown)?;
@@ -185,9 +185,9 @@ mod tests {
             let before = recent(path)?;
             assert_eq!(before.len(), 23);
             assert_eq!(before[0], crate::spider_spec("freecell"));
-            record(path, Variant::Yukon)?;
+            record(path, Variant::from_favorite_key("yukon").unwrap())?;
             let after = recent(path)?;
-            assert_eq!(after[0], Variant::Yukon);
+            assert_eq!(after[0], Variant::from_favorite_key("yukon").unwrap());
             assert_eq!(after[1..], before);
             Ok(())
         })
@@ -249,11 +249,11 @@ mod tests {
 
     #[test]
     fn opening_choice_is_the_last_played_patience_or_the_fallback() {
-        assert_eq!(opening_choice(&[], Variant::DrawOne), Variant::DrawOne);
+        assert_eq!(opening_choice(&[], Variant::DRAW_ONE), Variant::DRAW_ONE);
         assert_eq!(
             opening_choice(
                 &[pyramid(), crate::spider_spec("freecell")],
-                Variant::DrawOne
+                Variant::DRAW_ONE
             ),
             pyramid()
         );

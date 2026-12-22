@@ -1,6 +1,8 @@
 //! View-only confirmation of successful Klondike foundation transfers.
-use solgame_app::klondike_game::KlondikeGame as Game;
-use solgame_core::Suit;
+use solgame_core::{
+    engine::{RuleGame, ZoneRole},
+    Suit,
+};
 use std::cmp::Ordering;
 
 const DURATION: f64 = 0.26;
@@ -11,8 +13,16 @@ pub struct FoundationMotion {
 }
 
 impl FoundationMotion {
-    pub fn lengths(game: &Game) -> [usize; 4] {
-        Suit::ALL.map(|suit| game.foundation(suit).len())
+    /// Cards on each suit's home.
+    pub fn lengths(game: &RuleGame) -> [usize; 4] {
+        let spec = game.spec();
+        let homes = spec.zones_of(ZoneRole::Foundation);
+        Suit::ALL.map(|suit| {
+            homes
+                .iter()
+                .find(|zone| spec.zones[zone.index()].fixed_suit == Some(suit))
+                .map_or(0, |&zone| game.zone(zone).len())
+        })
     }
 
     /// One pulse per suit; rapid arrivals refresh the existing pulse, never queue.

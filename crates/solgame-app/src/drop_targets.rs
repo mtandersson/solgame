@@ -1,13 +1,11 @@
 //! Only mark destinations the live controller can accept for the held suffix.
 use crate::{
-    column_layout, frame,
+    frame,
     held::{self, Source},
-    slot, Spot, Table,
 };
 use macroquad::prelude::*;
 use solgame_app::{generic_board::GenericBoard, generic_table::GenericTable};
 use solgame_core::engine::{Action, Game as _, ZoneId};
-use solgame_core::{Destination, Move};
 
 pub fn mark(r: Rect) {
     frame(r, BLACK);
@@ -23,43 +21,6 @@ fn landing(r: Rect) {
                 draw_line(x, y, x, y + dy * 18., width, colour);
             }
         }
-    }
-}
-
-pub fn klondike_targets(table: &Table, source: Source) -> Vec<Spot> {
-    let from = match source {
-        Source::Column(column, index) => solgame_core::Source::Tableau { column, index },
-        Source::Waste => solgame_core::Source::Waste,
-        _ => return vec![],
-    };
-    let game = &table.game;
-    let mut targets = Vec::new();
-    for i in 0..solgame_app::klondike_game::KlondikeGame::COLUMN_COUNT {
-        if game.can_transfer_explicitly(from, Destination::Tableau(i)) {
-            targets.push(Spot::Column(i, game.column(i).len().saturating_sub(1)));
-        }
-    }
-    if let Some(Move::Transfer {
-        to: Destination::Foundation(s),
-        ..
-    }) = game.foundation_move(from)
-    {
-        targets.push(Spot::Base(s));
-    }
-    targets
-}
-
-pub fn klondike(table: &Table) {
-    let Some(src) = held::current() else { return };
-    for spot in klondike_targets(table, src.source()) {
-        let r = match spot {
-            Spot::Column(i, _) => column_layout(&table.game, i)
-                .last()
-                .copied()
-                .unwrap_or_else(|| slot(spot)),
-            _ => slot(spot),
-        };
-        landing(r);
     }
 }
 
@@ -137,6 +98,12 @@ mod tests {
     }
     #[test]
     fn no_targets_for_empty_waste() {
-        assert!(klondike_targets(&Table::new(5), Source::Waste).is_empty());
+        let active = GenericTable::new("klondike-draw1", 5).unwrap();
+        let waste = active
+            .game
+            .spec()
+            .first_of(solgame_core::engine::ZoneRole::Waste)
+            .unwrap();
+        assert!(shared_targets(&active, waste, 0).is_empty());
     }
 }

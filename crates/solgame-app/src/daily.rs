@@ -500,7 +500,10 @@ mod tests {
         let day = from_civil(2026, 12, 20);
         let (variant, seed) = challenge(day);
         assert_eq!(challenge(day).1, seed);
-        assert_eq!((variant.favorite_key(), seed), FROZEN_SAMPLE);
+        assert_eq!(
+            (Some(variant), seed),
+            (Variant::from_favorite_key(FROZEN_SAMPLE.0), FROZEN_SAMPLE.1)
+        );
         let games: std::collections::HashSet<_> = (0..60)
             .map(|offset| challenge(day + offset).0.favorite_key())
             .collect();

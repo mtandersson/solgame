@@ -350,12 +350,13 @@ mod tests {
         assert!(game.zone(to).is_empty());
         for width in [1000., 1400.] {
             set_visible_span((1000. - width) / 2., width);
-            let spots = crate::hint_rects(&game, crate::LAYOUT, None, hint);
-            let indices = visible_indices(&game, crate::LAYOUT, None);
+            let spots =
+                crate::hint_rects(&game, solgame_app::board::BoardLayout::KLONDIKE, None, hint);
+            let indices = visible_indices(&game, solgame_app::board::BoardLayout::KLONDIKE, None);
             let Cue::Transfer { tail, tip } = transfer(&spots, &indices) else {
                 panic!()
             };
-            let board = GenericBoard::new(&game, crate::LAYOUT);
+            let board = GenericBoard::new(&game, solgame_app::board::BoardLayout::KLONDIKE);
             assert_eq!(board.hit(&game, tail).unwrap().zone, from);
             assert_eq!(board.hit(&game, tip).unwrap().zone, to);
             assert!(!indices.iter().any(|&r| blocked(tail, tip, r)));

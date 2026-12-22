@@ -158,10 +158,8 @@ impl Editor {
         if rows.len() == 1 {
             return None;
         }
-        let original = match variant {
-            Variant::Spec(game) => own_rules::find(game),
-            _ => None,
-        };
+        let Variant::Spec(game) = variant;
+        let original = own_rules::find(game);
         Some(Self {
             base,
             original,
@@ -514,7 +512,7 @@ mod tests {
         let cells = Editor::open(Variant::from_favorite_key("freecell").unwrap()).unwrap();
         assert_eq!(cells.rows, [Row::Name, Row::Empty]);
 
-        let mut editor = Editor::open(Variant::DrawOne).unwrap();
+        let mut editor = Editor::open(Variant::DRAW_ONE).unwrap();
         assert_eq!(editor.rows.len(), 4);
         assert_eq!(refused(&editor), "Change at least one rule to save.");
         editor.step(Row::Draw, true);

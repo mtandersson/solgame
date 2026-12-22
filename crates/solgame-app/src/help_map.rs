@@ -6,12 +6,7 @@ use crate::{
     variant::Variant,
 };
 use macroquad::prelude::*;
-use solgame_app::{
-    board::{at_nominal_size, BoardLayout},
-    dial,
-    generic_board::GenericBoard,
-    pyramid_board,
-};
+use solgame_app::{board::at_nominal_size, dial, generic_board::GenericBoard, pyramid_board};
 use solgame_core::engine::{registry, ZoneRole};
 
 /// One pile as the table deals it.
@@ -83,10 +78,7 @@ impl Map {
             );
             return Some(Self { piles });
         }
-        let layout = match variant {
-            Variant::Spec(_) => GenericBoard::layout_for_game(&game),
-            _ => BoardLayout::KLONDIKE,
-        };
+        let layout = GenericBoard::layout_for_game(&game);
         let board = GenericBoard::new(&game, layout);
         let mut piles = Vec::new();
         for zone in board.draw_order(&game) {
@@ -343,7 +335,7 @@ mod tests {
 
     #[test]
     fn whitehead_text_describes_the_strip_in_order() {
-        let map = Map::opening(Variant::Whitehead).unwrap();
+        let map = Map::opening(Variant::from_favorite_key("whitehead").unwrap()).unwrap();
         assert_eq!(
             map.description(),
             "Top from left — Stock, Waste, Foundations (4) · Bottom — Tableau (7)"
@@ -366,7 +358,10 @@ mod tests {
     fn opening_maps_follow_the_game_zones() {
         use ZoneRole::*;
         for (v, roles) in [
-            (Variant::Whitehead, vec![Stock, Waste, Foundation, Tableau]),
+            (
+                Variant::from_favorite_key("whitehead").unwrap(),
+                vec![Stock, Waste, Foundation, Tableau],
+            ),
             (
                 crate::spider_spec("freecell"),
                 vec![Cell, Foundation, Tableau],

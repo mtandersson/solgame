@@ -883,34 +883,35 @@ mod tests {
     }
     #[test]
     fn edit_menu_pauses_real_klondike_scheduler_through_open_idle_and_close() {
-        use crate::{command, play_keys, tick_klondike_automation, Action, Table};
+        use crate::{command, Action};
+        use solgame_app::generic_table::GenericTable;
+        use solgame_core::engine::Game as _;
         let edit = MENUS.iter().position(|(name, _)| *name == "Edit").unwrap();
         let auto = MENUS[edit]
             .1
             .iter()
             .position(|&tool| tool == Tool::Auto)
             .unwrap();
-        let mut table = Table::new(5);
-        let mut due = 0.0;
+        let mut table = GenericTable::new("klondike-draw1", 5).unwrap();
         let mut confirmation = None;
-        assert!(play_keys(&mut table, |key| key == KeyCode::F7, false).handled());
+        table.toggle_autoplay();
 
         let opened = menu_input_with(true, false, || Some(edit), |_, _| false);
         assert!(opened.consumed && opened.pauses_auto);
-        tick_klondike_automation(&mut table, &mut due, 1.0, opened.pauses_auto);
+        table.advance_autoplay(1.0, opened.pauses_auto);
         let idle = menu_input_with(false, false, || None, |_, _| false);
         assert!(!idle.consumed && idle.pauses_auto);
-        tick_klondike_automation(&mut table, &mut due, 10.0, idle.pauses_auto);
+        table.advance_autoplay(10.0, idle.pauses_auto);
         assert_eq!(table.game.move_count(), 0);
 
         let closed = menu_input_with(true, false, || None, |_, _| false);
         assert!(closed.consumed && closed.pauses_auto);
-        tick_klondike_automation(&mut table, &mut due, 11.0, closed.pauses_auto);
-        tick_klondike_automation(&mut table, &mut due, 11.21, false);
+        table.advance_autoplay(11.0, closed.pauses_auto);
+        table.advance_autoplay(11.21, false);
         assert_eq!(table.game.move_count(), 0);
-        tick_klondike_automation(&mut table, &mut due, 11.23, false);
+        table.advance_autoplay(11.23, false);
         assert_eq!(table.game.move_count(), 1);
-        tick_klondike_automation(&mut table, &mut due, 11.23, false);
+        table.advance_autoplay(11.23, false);
         assert_eq!(table.game.move_count(), 1);
 
         menu_input_with(true, false, || Some(edit), |_, _| false);
@@ -925,8 +926,8 @@ mod tests {
             })
             .unwrap();
         command(&mut table, *action, &mut confirmation);
-        tick_klondike_automation(&mut table, &mut due, 12.0, chosen.pauses_auto);
-        tick_klondike_automation(&mut table, &mut due, 30.0, false);
+        table.advance_autoplay(12.0, chosen.pauses_auto);
+        table.advance_autoplay(30.0, false);
         assert_eq!(table.game.move_count(), 1);
         assert!(!table.autoplay_enabled());
 

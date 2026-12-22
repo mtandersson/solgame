@@ -108,7 +108,7 @@ fn opening_and_in_game_launch_buttons_are_visible_and_hittable_at_common_scales(
 
 #[test]
 fn resizing_library_keeps_selection_pages_pointer_and_nested_rules_in_sync() {
-    let mut picker = Catalog::opening(Variant::DrawOne);
+    let mut picker = Catalog::opening(Variant::DRAW_ONE);
     picker.rebuild();
     let selected = picker.matches[52];
     picker.select(selected);
@@ -178,7 +178,7 @@ fn visible_variant_rows_fit_before_catalog_controls() {
 
 #[test]
 fn catalog_scroll_hit_window_follows_selection_and_clamps_after_filtering() {
-    let mut catalog = Catalog::new(Variant::DrawOne);
+    let mut catalog = Catalog::new(Variant::DRAW_ONE);
     let last = VARIANTS.len() - 1;
     let bottom = catalog.layout.row(catalog.layout.capacity() - 1);
     let hit = vec2(bottom.x + 5., bottom.y + 5.);

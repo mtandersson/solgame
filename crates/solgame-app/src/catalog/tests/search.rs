@@ -3,8 +3,8 @@ use super::*;
 #[test]
 fn question_mark_is_literal_search_text_in_both_pickers() {
     for mut catalog in [
-        Catalog::new(Variant::DrawOne),
-        Catalog::opening(Variant::DrawOne),
+        Catalog::new(Variant::DRAW_ONE),
+        Catalog::opening(Variant::DRAW_ONE),
     ] {
         let typed: Vec<_> = "spider?".chars().filter_map(search_byte).collect();
         catalog.focus = Focus::Gallery;
@@ -23,7 +23,7 @@ fn question_mark_is_literal_search_text_in_both_pickers() {
 
 #[test]
 fn library_scopes_search_and_keeps_real_selection_on_sort() {
-    let mut picker = Catalog::new(Variant::DrawOne);
+    let mut picker = Catalog::new(Variant::DRAW_ONE);
     let spider = FIRST_FAMILY
         + picker
             .families
@@ -98,11 +98,11 @@ fn golf_search_keeps_rush_and_classic_identities_separate() {
 
 #[test]
 fn recent_view_keeps_order_and_combines_search_and_favorites() {
-    let mut catalog = Catalog::new(Variant::DrawOne);
+    let mut catalog = Catalog::new(Variant::DRAW_ONE);
     catalog.recent = vec![
         Variant::from_favorite_key("pyramid").unwrap(),
-        Variant::DrawThree,
-        Variant::DrawOne,
+        Variant::DRAW_THREE,
+        Variant::DRAW_ONE,
     ];
     catalog.recent_only = true;
     catalog.favorites[0] = true;
@@ -121,8 +121,8 @@ fn recent_view_keeps_order_and_combines_search_and_favorites() {
         catalog.recent,
         [
             Variant::from_favorite_key("pyramid").unwrap(),
-            Variant::DrawThree,
-            Variant::DrawOne
+            Variant::DRAW_THREE,
+            Variant::DRAW_ONE
         ]
     );
     for rect in [FILTER, GalleryLayout::default().rail(1)] {
@@ -148,7 +148,7 @@ fn favorites_round_trip_without_overwriting_bad_data() -> std::io::Result<()> {
         let favorites: Vec<bool> = VARIANTS
             .iter()
             .map(|variant| {
-                *variant == Variant::DrawOne || *variant == crate::spider_spec("spider-1suit")
+                *variant == Variant::DRAW_ONE || *variant == crate::spider_spec("spider-1suit")
             })
             .collect();
         std::fs::write(&path, "solgame-favorites-v1\nklondike-one\nspider-one\n")?;

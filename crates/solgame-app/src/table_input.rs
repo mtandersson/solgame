@@ -1,22 +1,19 @@
 //! Translate keyboard and pointer gestures once for every pile-based board.
 //! Controllers decide which moves are legal and how to animate them.
-use crate::{held::Held, Spot};
+use crate::held::Held;
 use macroquad::prelude::*;
+use solgame_app::generic_table::Spot;
 
 pub const DRAG_DISTANCE: f32 = 7.;
 
-pub use solgame_app::host::{navigation, Navigation};
+#[cfg(test)]
+use solgame_app::host::{navigation, Navigation};
 
 pub trait PileSpot: Copy {
     fn same(self, other: Self) -> bool;
 }
 
 impl PileSpot for Spot {
-    fn same(self, other: Self) -> bool {
-        self.same_pile(other)
-    }
-}
-impl PileSpot for solgame_app::generic_table::Spot {
     fn same(self, other: Self) -> bool {
         solgame_app::generic_table::GenericTable::same_pile(self, other)
     }
@@ -42,6 +39,14 @@ pub fn release<S: PileSpot>(
         Some(Gesture::Transfer(source, target))
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+fn spot(zone: u16, index: usize) -> Spot {
+    Spot {
+        zone: solgame_core::engine::ZoneId(zone),
+        index,
     }
 }
 
@@ -81,21 +86,15 @@ mod tests {
             assert_eq!(drop(5., to), None);
             assert_eq!(drop(10., to), Some(Gesture::Transfer(start, to)));
         }
-        check(Spot::Column(0, 1), Spot::Column(0, 2), Spot::Column(1, 0));
+        check(super::spot(0, 1), super::spot(0, 2), super::spot(1, 0));
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BoardCard {
-    Klondike(Spot),
-    Shared(crate::GenericSpot),
 }
 
 /// A second press is provisional until it ends as a click on the same
 /// exposed band. Never launch a transfer while the user may still drag.
 #[derive(Default)]
 pub struct Clicks {
-    previous: Option<(BoardCard, f64, Vec2)>,
+    previous: Option<(Spot, f64, Vec2)>,
     moved: Option<(f64, Vec2)>,
     press: Option<(f64, Vec2)>,
 }
@@ -141,7 +140,7 @@ impl Clicks {
         }
     }
 
-    pub fn finish(&mut self, card: BoardCard, exact_hit: bool, selected: bool) -> bool {
+    pub fn finish(&mut self, card: Spot, exact_hit: bool, selected: bool) -> bool {
         let previous = self.previous.take();
         let Some((at, point)) = self.press.take().filter(|_| exact_hit) else {
             return false;
@@ -160,9 +159,8 @@ impl Clicks {
 
 #[test]
 fn double_click_requires_two_completed_clicks_on_the_same_card() {
-    use BoardCard::Klondike;
-    let card = Klondike(Spot::Column(0, 3));
-    let neighbor = Klondike(Spot::Column(0, 4));
+    let card = spot(0, 3);
+    let neighbor = spot(0, 4);
     let p = vec2(50., 50.);
     for (target, delay, blocked, drag, selected, exact, expected) in [
         (card, 0.2, false, false, true, true, true),

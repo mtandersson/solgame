@@ -106,7 +106,7 @@ fn random_index_has_injected_words_and_rejects_a_biased_prefix() {
 
 #[test]
 fn filter_disarms_confirmation_and_cannot_start_empty_results() {
-    let mut picker = Catalog::new(Variant::DrawOne);
+    let mut picker = Catalog::new(Variant::DRAW_ONE);
     assert!(picker.start().is_none());
     picker.query = "sPiDer suit".into();
     picker.rebuild();
@@ -117,21 +117,21 @@ fn filter_disarms_confirmation_and_cannot_start_empty_results() {
     picker.rebuild();
     assert!(picker.matches.is_empty());
     assert!(picker.start().is_none());
-    assert_eq!(picker.current, Variant::DrawOne);
+    assert_eq!(picker.current, Variant::DRAW_ONE);
 }
 
 #[test]
 fn current_attempt_selected_and_replacement_requires_confirmation() {
-    let mut catalog = Catalog::new(Variant::DrawThree);
+    let mut catalog = Catalog::new(Variant::DRAW_THREE);
     assert!(catalog.start().is_none());
-    assert_eq!(catalog.start(), Some(Variant::DrawThree));
+    assert_eq!(catalog.start(), Some(Variant::DRAW_THREE));
     // Every other entry, wrapping around, needs one press to select and one to start.
     for &next in VARIANTS[2..].iter().chain(&VARIANTS[..1]) {
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(next));
     }
-    assert_eq!(catalog.current, Variant::DrawThree);
+    assert_eq!(catalog.current, Variant::DRAW_THREE);
 }
 
 #[test]
@@ -140,8 +140,8 @@ fn classic_stock_variants_search_preview_and_launch_from_opening_picker() {
         DIPLOMAT, LIMITED, LUCAS, MARIA, NAPOLEONS_SHOULDER,
     };
 
-    let mut picker = Catalog::opening(Variant::DrawOne);
-    let mut table = crate::Table::new(0);
+    let mut picker = Catalog::opening(Variant::DRAW_ONE);
+    let mut table = solgame_app::generic_table::GenericTable::new("klondike-draw1", 0).unwrap();
     for (name, id) in [
         ("limited", LIMITED),
         ("lucas", LUCAS),
@@ -161,10 +161,7 @@ fn classic_stock_variants_search_preview_and_launch_from_opening_picker() {
         let chosen = picker.start().unwrap();
         assert_eq!(chosen, preview);
         crate::replace_catalog_deal(&mut table, chosen);
-        assert_eq!(
-            table.forty.as_ref().unwrap().game.deal_id().game.as_str(),
-            id
-        );
+        assert_eq!(table.game.deal_id().game.as_str(), id);
     }
 }
 
@@ -206,7 +203,7 @@ fn own_rules_follow_their_original_in_the_library() {
         vec![two, own("alaska--ea")],
     );
     assert_eq!(games.len(), VARIANTS.len() + 3);
-    assert_eq!(games[..2], [Variant::DrawOne, Variant::Spec(two)]);
+    assert_eq!(games[..2], [Variant::DRAW_ONE, Variant::Spec(two)]);
     // Rules on the table stay listed even when they are not saved.
     let cell = games
         .iter()
@@ -219,7 +216,10 @@ fn own_rules_follow_their_original_in_the_library() {
         still_listed(Variant::Spec(kings)),
         Variant::from_favorite_key("freecell").unwrap()
     );
-    assert_eq!(still_listed(Variant::Yukon), Variant::Yukon);
+    assert_eq!(
+        still_listed(Variant::from_favorite_key("yukon").unwrap()),
+        Variant::from_favorite_key("yukon").unwrap()
+    );
 
     let picker = Catalog::new(Variant::Spec(kings));
     assert_eq!(picker.games[picker.selected], Variant::Spec(kings));

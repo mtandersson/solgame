@@ -2,7 +2,7 @@
 //! progress on a particular deal; see docs/auto-coverage.md.
 use solgame_app::{
     generic_table::{GenericTable, Spot},
-    spec_game::{SpecGame, NATIVE_IDS},
+    spec_game::SpecGame,
 };
 use solgame_core::engine::{
     assist, registry, trusty_twelve::TRUSTY_TWELVE, Action, Game as _, GameSpec, MaxRun, WinRule,
@@ -74,10 +74,7 @@ fn classify(spec: &GameSpec) -> ProofRoute {
 #[test]
 fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
     let mut groups = std::collections::BTreeMap::<ProofRoute, Vec<_>>::new();
-    assert_eq!(
-        registry::entries().len(),
-        NATIVE_IDS.len() + SpecGame::all().len()
-    );
+    assert_eq!(registry::entries().len(), SpecGame::all().len());
     for spec_game in SpecGame::all() {
         let id = spec_game.id();
         let mut table = GenericTable::new(id, 5).unwrap();

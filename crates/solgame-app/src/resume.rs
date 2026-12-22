@@ -664,7 +664,7 @@ mod tests {
         let seed = 42;
         let shuffle_version = profile.shuffle_version();
         let attempt = Attempt::start(Deal {
-            variant: Variant::KlondikeDrawOne,
+            variant: Variant::KLONDIKE_DRAW_ONE,
             shuffle_version,
             seed,
         });

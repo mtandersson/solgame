@@ -7,25 +7,14 @@
 
 use solgame_core::engine::{
     house_rules,
-    klondike::{EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON},
+    klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3},
     registry::{self, Entry},
     spider::{SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
 };
 use std::sync::LazyLock;
 
-/// Registry games that the app still plays through a per-game native table.
-pub const NATIVE_IDS: [&str; 7] = [
-    KLONDIKE_DRAW1,
-    KLONDIKE_DRAW3,
-    THOUGHTFUL,
-    WHITEHEAD,
-    EASTHAVEN,
-    YUKON,
-    RUSSIAN,
-];
-
 /// Storage keys written by earlier builds, and the registry id each one means.
-const LEGACY_KEYS: [(&str, &str); 11] = [
+const LEGACY_KEYS: [(&str, &str); 15] = [
     (
         "tripeaks",
         solgame_core::engine::tripeaks::TRIPEAKS_NON_WRAPPING,
@@ -43,6 +32,11 @@ const LEGACY_KEYS: [(&str, &str); 11] = [
     ("spider-1", SPIDER_1SUIT),
     ("spider-2", SPIDER_2SUIT),
     ("spider-4", SPIDER_4SUIT),
+    // And classic Klondike.
+    ("klondike-one", KLONDIKE_DRAW1),
+    ("klondike-three", KLONDIKE_DRAW3),
+    ("klondike-1", KLONDIKE_DRAW1),
+    ("klondike-3", KLONDIKE_DRAW3),
 ];
 
 /// A registered game played only through the shared engine.
@@ -52,13 +46,16 @@ pub struct SpecGame(&'static str);
 static ALL: LazyLock<Vec<SpecGame>> = LazyLock::new(|| {
     registry::entries()
         .iter()
-        .map(|entry| entry.id().as_str())
-        .filter(|id| !NATIVE_IDS.contains(id))
-        .map(SpecGame)
+        .map(|entry| SpecGame(entry.id().as_str()))
         .collect()
 });
 
 impl SpecGame {
+    /// A built-in game named in code; `id` must be its registry id.
+    pub const fn built_in(id: &'static str) -> Self {
+        Self(id)
+    }
+
     /// Every spec game, in registry (catalog) order.
     pub fn all() -> &'static [Self] {
         &ALL
@@ -136,15 +133,8 @@ mod tests {
     }
 
     #[test]
-    fn every_registered_game_is_native_or_spec_exactly_once() {
-        for id in NATIVE_IDS {
-            assert!(registry::lookup_str(id).is_some(), "{id}");
-            assert!(SpecGame::from_id(id).is_none());
-        }
-        assert_eq!(
-            NATIVE_IDS.len() + SpecGame::all().len(),
-            registry::entries().len()
-        );
+    fn every_registered_game_is_a_spec_game_exactly_once() {
+        assert_eq!(SpecGame::all().len(), registry::entries().len());
         assert_eq!(
             SpecGame::from_key("tripeaks"),
             SpecGame::from_id("tripeaks-non-wrapping")

@@ -336,6 +336,9 @@ pub struct GenericBoard {
     /// Board zone of every engine zone, where the layout has a place for it.
     zones: Vec<Option<Zone>>,
     tableau: Vec<ZoneId>,
+    /// The waste of a draw-three game beside seven columns, which shows the
+    /// cards of the last draw fanned downwards.
+    fanned_waste: Option<ZoneId>,
 }
 
 struct Columns<'a> {
@@ -553,8 +556,13 @@ impl GenericBoard {
             })
             .collect();
         let profile = desktop::profile(spec);
+        let fanned_waste = spec.first_of(ZoneRole::Waste).filter(|_| {
+            profile.board == BoardProfile::Columns(Strip::SevenSuited)
+                && spec.stock.is_some_and(|stock| stock.draw > 1)
+        });
         Self {
             profile,
+            fanned_waste,
             free: crate::pyramid_board::layout(spec)
                 .map(|(slots, order)| Free {
                     slots,
@@ -669,10 +677,28 @@ impl GenericBoard {
             ),
             Some(other) => {
                 let slot = self.layout.slot(other).expect("mapped zones have slots");
-                vec![slot; game.zone(zone).len()]
+                let mut rects = vec![slot; game.zone(zone).len()];
+                if self.fanned_waste == Some(zone) {
+                    let first = rects.len().saturating_sub(game.waste_fan());
+                    for (i, rect) in rects[first..].iter_mut().enumerate() {
+                        rect.y = slot.y - 19. + i as f32 * 25.;
+                    }
+                }
+                rects
             }
             None => Vec::new(),
         }
+    }
+
+    /// Where a card of the draw-three waste fan lies, apart from the stack.
+    pub fn fanned_rect(&self, game: &RuleGame, zone: ZoneId, index: usize) -> Option<Rect> {
+        if self.fanned_waste != Some(zone) {
+            return None;
+        }
+        let first = game.zone(zone).len().saturating_sub(game.waste_fan());
+        (index >= first)
+            .then(|| self.card_rects(game, zone).get(index).copied())
+            .flatten()
     }
 
     /// Topmost card (or empty slot) under `point`, tableau columns first.
@@ -721,9 +747,16 @@ impl GenericBoard {
                 return Some(Hit { zone, index });
             }
         }
-        let zone = (0..self.zones.len())
-            .map(|i| ZoneId(i as u16))
-            .find(|&z| allows_input(z) && self.slot(z).is_some_and(|r| r.contains(point)))?;
+        let zone = (0..self.zones.len()).map(|i| ZoneId(i as u16)).find(|&z| {
+            // A fanned waste is picked up by its top card, wherever that lies.
+            let fanned = (self.fanned_waste == Some(z))
+                .then(|| self.card_rects(game, z).pop())
+                .flatten();
+            allows_input(z)
+                && fanned
+                    .or_else(|| self.slot(z))
+                    .is_some_and(|r| r.contains(point))
+        })?;
         Some(Hit {
             zone,
             index: game.zone(zone).len().saturating_sub(1),

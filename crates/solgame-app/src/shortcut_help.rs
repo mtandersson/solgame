@@ -1,6 +1,7 @@
 use crate::variant::{Navigation, Variant};
-use solgame_app::resume::Profile;
+use solgame_core::engine::klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3};
 
+const FINISH_KEYS: (&str, &str) = ("F7 / F8", "Toggle safe autoplay / start or stop Finish");
 const DEAL_ROW: (&str, &str) = ("D", "Deal a row from the stock");
 const DRAW_THREE: (&str, &str) = (
     "D",
@@ -41,9 +42,7 @@ impl Variant {
 
     fn pairs_in_rows(self) -> bool {
         use solgame_core::engine::{Layout, ZoneRole};
-        let Self::Spec(game) = self else {
-            return false;
-        };
+        let Self::Spec(game) = self;
         let spec = game.entry().spec();
         spec.pair.is_some()
             && spec.zones.iter().any(|zone| {
@@ -53,77 +52,73 @@ impl Variant {
     }
 
     pub fn specific(self) -> &'static [(&'static str, &'static str)] {
-        match self.checkpoint_profile() {
-            // Spec games: the keys follow from the piles the game has.
-            Some(Profile::Spec(game)) => {
-                use solgame_core::engine::ZoneRole;
-                if game.entry().metadata().desktop.safe_home {
-                    return &[FOUNDATION_SHORTCUT, SAFE_AUTO, HINT_SHORTCUT];
-                }
-                let spec = game.entry().spec();
-                let stock = spec.first_of(ZoneRole::Stock).is_some();
-                let foundation = spec.first_of(ZoneRole::Foundation).is_some();
-                let once = spec.stock.is_some_and(|stock| {
-                    stock.redeals == solgame_core::engine::Redeals::Limited(0)
-                });
-                let draw = if spec.deal_row.is_some() {
-                    DEAL_ROW
-                } else if spec.stock.is_some_and(|stock| stock.draw == 3) {
-                    DRAW_THREE
-                } else {
-                    DRAW
-                };
-                match (stock, foundation, draw) {
-                    (true, true, DEAL_ROW) => &[DEAL_ROW, SPEC_FOUNDATION, HINT_SHORTCUT],
-                    (true, true, DRAW_THREE) => &[DRAW_THREE, SPEC_FOUNDATION, HINT_SHORTCUT],
-                    (true, true, _) if once => &[DRAW_ONCE, SPEC_FOUNDATION, HINT_SHORTCUT],
-                    (true, true, _) => &[DRAW, SPEC_FOUNDATION, HINT_SHORTCUT],
-                    (true, false, DEAL_ROW) => &[DEAL_ROW, HINT_SHORTCUT],
-                    (true, false, DRAW_THREE) => &[DRAW_THREE, HINT_SHORTCUT],
-                    (true, false, _) if once => &[DRAW_ONCE, HINT_SHORTCUT],
-                    (true, false, _) => &[DRAW, HINT_SHORTCUT],
-                    (false, true, _) => &[SPEC_FOUNDATION, HINT_SHORTCUT],
-                    (false, false, _) => &[HINT_SHORTCUT],
-                }
+        // The keys follow from the piles the game has, except that the
+        // Klondike family also has F6 and F8.
+        let Self::Spec(game) = self;
+        use solgame_core::engine::ZoneRole;
+        let id = game.id();
+        // The player's own rules of one of these games keep its keys, less F6.
+        let base = id.split_once("--").map_or(id, |(base, _)| base);
+        match base {
+            KLONDIKE_DRAW1 | KLONDIKE_DRAW3 if base == id => {
+                return &[
+                    ("D", "Draw or recycle the stock"),
+                    FOUNDATION_SHORTCUT,
+                    ("F6", "Switch Draw One / Draw Three for a new deal"),
+                    FINISH_KEYS,
+                ]
             }
-            Some(Profile::Klondike(_)) => &[
-                ("D", "Draw or recycle the stock"),
-                FOUNDATION_SHORTCUT,
-                ("F6", "Switch Draw One / Draw Three for a new deal"),
-                ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
-            ],
-            Some(Profile::Thoughtful) => &[
-                ("D", "Draw or recycle the stock"),
-                FOUNDATION_SHORTCUT,
-                ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
-            ],
-            Some(Profile::Yukon | Profile::Russian) => &[
-                FOUNDATION_SHORTCUT,
-                ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
-            ],
-            Some(Profile::Easthaven) => &[
-                ("D", "Deal a stock row to the tableau; no redeal"),
-                FOUNDATION_SHORTCUT,
-                ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
-            ],
-            Some(Profile::Whitehead) => &[
-                ("D", "Draw one card from the stock; no redeal"),
-                FOUNDATION_SHORTCUT,
-                ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
-            ],
-            // These resolve to spec games; the profiles remain for old saves.
-            Some(Profile::PyramidSinglePass | Profile::GolfNonWrapping) => &[DRAW_ONCE],
-            Some(
-                Profile::SpiderOne
-                | Profile::SpiderTwo
-                | Profile::SpiderFour
-                | Profile::Spiderette
-                | Profile::FreeCell
-                | Profile::Bakers
-                | Profile::EightOff
-                | Profile::Seahaven,
-            )
-            | None => &[("Enter on stock", "Deal a row when allowed")],
+            KLONDIKE_DRAW1 | KLONDIKE_DRAW3 | "thoughtful" => {
+                return &[
+                    ("D", "Draw or recycle the stock"),
+                    FOUNDATION_SHORTCUT,
+                    FINISH_KEYS,
+                ]
+            }
+            "yukon" | "russian" => return &[FOUNDATION_SHORTCUT, FINISH_KEYS],
+            "easthaven" => {
+                return &[
+                    ("D", "Deal a stock row to the tableau; no redeal"),
+                    FOUNDATION_SHORTCUT,
+                    FINISH_KEYS,
+                ]
+            }
+            "whitehead" => {
+                return &[
+                    ("D", "Draw one card from the stock; no redeal"),
+                    FOUNDATION_SHORTCUT,
+                    FINISH_KEYS,
+                ]
+            }
+            _ => {}
+        }
+        if game.entry().metadata().desktop.safe_home {
+            return &[FOUNDATION_SHORTCUT, SAFE_AUTO, HINT_SHORTCUT];
+        }
+        let spec = game.entry().spec();
+        let stock = spec.first_of(ZoneRole::Stock).is_some();
+        let foundation = spec.first_of(ZoneRole::Foundation).is_some();
+        let once = spec
+            .stock
+            .is_some_and(|stock| stock.redeals == solgame_core::engine::Redeals::Limited(0));
+        let draw = if spec.deal_row.is_some() {
+            DEAL_ROW
+        } else if spec.stock.is_some_and(|stock| stock.draw == 3) {
+            DRAW_THREE
+        } else {
+            DRAW
+        };
+        match (stock, foundation, draw) {
+            (true, true, DEAL_ROW) => &[DEAL_ROW, SPEC_FOUNDATION, HINT_SHORTCUT],
+            (true, true, DRAW_THREE) => &[DRAW_THREE, SPEC_FOUNDATION, HINT_SHORTCUT],
+            (true, true, _) if once => &[DRAW_ONCE, SPEC_FOUNDATION, HINT_SHORTCUT],
+            (true, true, _) => &[DRAW, SPEC_FOUNDATION, HINT_SHORTCUT],
+            (true, false, DEAL_ROW) => &[DEAL_ROW, HINT_SHORTCUT],
+            (true, false, DRAW_THREE) => &[DRAW_THREE, HINT_SHORTCUT],
+            (true, false, _) if once => &[DRAW_ONCE, HINT_SHORTCUT],
+            (true, false, _) => &[DRAW, HINT_SHORTCUT],
+            (false, true, _) => &[SPEC_FOUNDATION, HINT_SHORTCUT],
+            (false, false, _) => &[HINT_SHORTCUT],
         }
     }
 }
@@ -283,7 +278,7 @@ mod tests {
     #[test]
     fn variant_specific_actions_are_not_advertised_on_other_games() {
         assert_eq!(
-            Variant::DrawOne
+            Variant::DRAW_ONE
                 .specific()
                 .iter()
                 .map(|row| row.0)
@@ -302,7 +297,7 @@ mod tests {
         assert!(!COMMON
             .iter()
             .any(|(key, _)| ["D", "Q", "F6", "F7 / F8"].contains(key)));
-        assert_eq!(Variant::DrawOne.specific(), Variant::DrawThree.specific());
+        assert_eq!(Variant::DRAW_ONE.specific(), Variant::DRAW_THREE.specific());
         for &variant in crate::variant::VARIANTS.iter() {
             let common = variant.common_shortcuts();
             assert!(common.iter().any(|(key, _)| *key == "F11 / F12"));
@@ -314,12 +309,10 @@ mod tests {
             assert!(common.iter().any(|(key, _)| *key == "H"));
             assert_eq!(
                 variant.specific().contains(&FOUNDATION_SHORTCUT),
-                matches!(variant, |Variant::DrawOne| Variant::DrawThree
-                    | Variant::Thoughtful
-                    | Variant::Whitehead
-                    | Variant::Easthaven
-                    | Variant::Yukon
-                    | Variant::Russian)
+                ["thoughtful", "whitehead", "easthaven", "yukon", "russian",]
+                    .iter()
+                    .any(|id| variant == crate::spider_spec(id))
+                    || [Variant::DRAW_ONE, Variant::DRAW_THREE].contains(&variant)
                     || ["freecell", "bakers", "eight-off", "seahaven-towers"]
                         .iter()
                         .any(|id| variant == crate::spider_spec(id))

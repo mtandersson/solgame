@@ -31,16 +31,16 @@ fn status_filters_follow_history_saves_and_the_deal_on_the_table() -> io::Result
     let history = History::new(dir.clone());
     history.record(record(crate::spider_spec("freecell"), 1))?;
     history.record_abandoned(record(crate::spider_spec("freecell"), 2))?;
-    history.record_lost(record(Variant::Yukon, 3))?;
+    history.record_lost(record(Variant::from_favorite_key("yukon").unwrap(), 3))?;
     history.record_abandoned(record(Variant::from_favorite_key("pyramid").unwrap(), 4))?;
     let summary = history.summary();
     std::fs::remove_dir_all(&dir)?;
 
-    let mut picker = Catalog::new(Variant::DrawOne);
+    let mut picker = Catalog::new(Variant::DRAW_ONE);
     picker.stats = Some(Ok(summary?));
     let saved = VARIANTS
         .iter()
-        .position(|&v| v == Variant::Russian)
+        .position(|&v| v == Variant::from_favorite_key("russian").unwrap())
         .unwrap();
     picker.saved[saved] = true;
     picker.unfinished[saved] = true;
@@ -64,7 +64,8 @@ fn status_filters_follow_history_saves_and_the_deal_on_the_table() -> io::Result
     let going = games(&mut picker, PlayStatus::InProgress);
     assert_eq!(going.len(), 2);
     assert!(
-        going.contains(&Variant::Russian) && going.contains(&crate::spider_spec("spider-1suit"))
+        going.contains(&Variant::from_favorite_key("russian").unwrap())
+            && going.contains(&crate::spider_spec("spider-1suit"))
     );
     let fresh = games(&mut picker, PlayStatus::Unplayed);
     assert_eq!(fresh.len() + started.len(), VARIANTS.len());
@@ -74,7 +75,7 @@ fn status_filters_follow_history_saves_and_the_deal_on_the_table() -> io::Result
 
 #[test]
 fn status_combines_with_category_search_and_favorites_and_clears() {
-    let mut picker = Catalog::new(Variant::DrawOne);
+    let mut picker = Catalog::new(Variant::DRAW_ONE);
     picker.stats = Some(Ok(Summary::default()));
     let spider = picker
         .families
@@ -101,7 +102,10 @@ fn status_combines_with_category_search_and_favorites_and_clears() {
     picker.choose_status(0);
     assert_eq!((picker.status, picker.matches.len()), (None, spiders));
 
-    picker.favorites = VARIANTS.iter().map(|&v| v == Variant::Yukon).collect();
+    picker.favorites = VARIANTS
+        .iter()
+        .map(|&v| v == Variant::from_favorite_key("yukon").unwrap())
+        .collect();
     picker.choose_filter(1);
     picker.choose_status(not_won);
     assert_eq!(picker.matches.len(), 1);
@@ -109,16 +113,16 @@ fn status_combines_with_category_search_and_favorites_and_clears() {
 
 #[test]
 fn unreadable_history_is_not_reported_as_not_started() {
-    let mut picker = Catalog::new(Variant::DrawOne);
+    let mut picker = Catalog::new(Variant::DRAW_ONE);
     picker.stats = Some(Err(()));
-    picker.mark_live(Variant::DrawOne);
+    picker.mark_live(Variant::DRAW_ONE);
     picker.choose_status(1);
     assert!(picker.matches.is_empty() && picker.status_unreadable());
     assert_eq!(picker.status_count(PlayStatus::Unplayed), None);
     // Saves do not depend on history.
     assert_eq!(
         games(&mut picker, PlayStatus::InProgress),
-        [Variant::DrawOne]
+        [Variant::DRAW_ONE]
     );
 }
 
@@ -131,7 +135,7 @@ fn every_filter_has_its_own_space_in_both_layouts() {
         vec2(640., 480.),
         vec2(720., 1100.),
     ] {
-        let picker = Catalog::new(Variant::DrawOne);
+        let picker = Catalog::new(Variant::DRAW_ONE);
         let layout = Frame::new(size).layout;
         let filters: Vec<_> = (0..picker.filter_count())
             .map(|i| layout.rail(i))

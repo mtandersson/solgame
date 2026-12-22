@@ -1,11 +1,9 @@
 //! A built-in game with the player's own rules, from play to storage.
-use macroquad::prelude::Rect;
 use solgame_app::{
     generic_board::GenericBoard,
     generic_table::GenericTable,
     history::{Attempt, Deal, History, Variant},
     resume::{Saved, Store},
-    spec_game::NATIVE_IDS,
 };
 use solgame_core::engine::{
     house_rules::{EmptyColumns, HouseRules},
@@ -89,20 +87,8 @@ fn the_shared_board_has_a_place_for_every_pile() {
         let original = GenericBoard::for_game(&built_in.game);
         for (i, slot) in slots.iter().enumerate() {
             // Piles that the built-in shared table hides may stay hidden.
-            let Some(slot) = slot else {
-                if NATIVE_IDS.contains(&entry.id().as_str())
-                    || original.slot(ZoneId(i as u16)).is_some()
-                {
-                    problems.push(format!("{id}: no place for {}", zones[i].name));
-                }
-                continue;
-            };
-            // Eight Off's row of twelve piles touches; anything more hides a card.
-            let hides = |b: &Rect| slot.intersect(*b).is_some_and(|r| r.w > 4. && r.h > 4.);
-            if NATIVE_IDS.contains(&entry.id().as_str())
-                && slots[i + 1..].iter().flatten().any(hides)
-            {
-                problems.push(format!("{id}: {} is covered", zones[i].name));
+            if slot.is_none() && original.slot(ZoneId(i as u16)).is_some() {
+                problems.push(format!("{id}: no place for {}", zones[i].name));
             }
         }
     }

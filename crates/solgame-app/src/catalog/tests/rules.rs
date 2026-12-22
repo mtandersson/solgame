@@ -2,8 +2,8 @@ use super::*;
 
 #[test]
 fn rules_preview_consumes_input_and_preserves_filters_but_disarms_start() {
-    let mut catalog = Catalog::new(Variant::DrawThree);
-    catalog.recent = vec![Variant::DrawThree, Variant::DrawOne];
+    let mut catalog = Catalog::new(Variant::DRAW_THREE);
+    catalog.recent = vec![Variant::DRAW_THREE, Variant::DRAW_ONE];
     catalog.recent_only = true;
     catalog.favorites[0] = true;
     catalog.favorites[1] = true;
@@ -14,7 +14,7 @@ fn rules_preview_consumes_input_and_preserves_filters_but_disarms_start() {
     assert!(catalog.start().is_none());
     assert!(catalog.armed);
     assert!(catalog.preview_input(true, false));
-    assert_eq!(catalog.preview, Some(Variant::DrawThree));
+    assert_eq!(catalog.preview, Some(Variant::DRAW_THREE));
     assert!(!catalog.armed);
     assert!(catalog.preview_input(false, false));
     assert!(catalog.start().is_none());
@@ -25,7 +25,7 @@ fn rules_preview_consumes_input_and_preserves_filters_but_disarms_start() {
     assert_eq!(catalog.query, "klondike");
     assert!(catalog.recent_only && catalog.favorites_only);
     assert!(catalog.start().is_none());
-    assert_eq!(catalog.start(), Some(Variant::DrawThree));
+    assert_eq!(catalog.start(), Some(Variant::DRAW_THREE));
     assert!(!RULES_BUTTON.overlaps(&BACK) && !RULES_BUTTON.overlaps(&START));
 }
 
@@ -33,9 +33,9 @@ fn rules_preview_consumes_input_and_preserves_filters_but_disarms_start() {
 fn rules_dialog_captures_selected_aces_up_in_both_pickers() {
     for opening in [false, true] {
         let mut catalog = if opening {
-            Catalog::opening(Variant::DrawThree)
+            Catalog::opening(Variant::DRAW_THREE)
         } else {
-            Catalog::new(Variant::DrawThree)
+            Catalog::new(Variant::DRAW_THREE)
         };
         catalog.query = "aces up".into();
         catalog.rebuild();
@@ -49,7 +49,7 @@ fn rules_dialog_captures_selected_aces_up_in_both_pickers() {
         // F2 describes both directions; the initial press only opens.
         assert!(catalog.preview_input(true, true));
         assert_eq!(catalog.preview, Some(selected));
-        assert_eq!(catalog.current, Variant::DrawThree);
+        assert_eq!(catalog.current, Variant::DRAW_THREE);
         assert!(catalog.last_tile.is_none());
         assert!(catalog.preview_scroll.has_board_guide());
         assert!(catalog.start().is_none());
@@ -67,7 +67,7 @@ fn rules_dialog_captures_selected_aces_up_in_both_pickers() {
 
 #[test]
 fn shared_rules_accept_every_picker_variant_with_or_without_a_board_guide() {
-    let mut catalog = Catalog::new(Variant::DrawOne);
+    let mut catalog = Catalog::new(Variant::DRAW_ONE);
     for (index, &variant) in VARIANTS.iter().enumerate() {
         catalog.selected = index;
         assert!(catalog.preview_input(true, false));
@@ -88,8 +88,8 @@ fn shared_rules_accept_every_picker_variant_with_or_without_a_board_guide() {
 #[test]
 fn previews_cover_each_variant_and_its_distinctive_rule() {
     let cases = [
-        (Variant::DrawOne, "turn one card"),
-        (Variant::DrawThree, "turn up to three"),
+        (Variant::DRAW_ONE, "turn one card"),
+        (Variant::DRAW_THREE, "turn up to three"),
         (crate::spider_spec("freecell"), "reserve cells start empty"),
         (
             crate::spider_spec("spider-1suit"),
@@ -104,11 +104,26 @@ fn previews_cover_each_variant_and_its_distinctive_rule() {
             "hearts and spades each appear",
         ),
         (crate::spider_spec("spider-4suit"), "two decks are split"),
-        (Variant::Thoughtful, "stock remains hidden"),
-        (Variant::Whitehead, "same-suit descending groups"),
-        (Variant::Easthaven, "final row of three"),
-        (Variant::Yukon, "opposite colour"),
-        (Variant::Russian, "lower in the same suit"),
+        (
+            Variant::from_favorite_key("thoughtful").unwrap(),
+            "stock remains hidden",
+        ),
+        (
+            Variant::from_favorite_key("whitehead").unwrap(),
+            "same-suit descending groups",
+        ),
+        (
+            Variant::from_favorite_key("easthaven").unwrap(),
+            "final row of three",
+        ),
+        (
+            Variant::from_favorite_key("yukon").unwrap(),
+            "opposite colour",
+        ),
+        (
+            Variant::from_favorite_key("russian").unwrap(),
+            "lower in the same suit",
+        ),
         (crate::spider_spec("bakers"), "build down in one suit"),
         (crate::spider_spec("eight-off"), "four of eight reserve"),
         (

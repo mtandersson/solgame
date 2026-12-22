@@ -1,12 +1,15 @@
 //! The game library draws its own layout diagrams from the rules registry.
-//! They illustrate zones, not particular shuffled deals.
+//! They show the piles where the table deals them, not particular cards.
 use super::layout::Layout as PickerLayout;
 use super::{Catalog, PlayStatus, Variant, FIRST_FAMILY, STATUS_CHIPS, VARIANTS};
-use crate::art::{plate, rgb, strong, text_width, words};
+use crate::art::{plate, rgb, strong, text_width, turned, words};
 use crate::dialog_style;
+use crate::help_map::Map;
 use crate::palette::palette;
 use macroquad::prelude::*;
-use solgame_core::engine::{registry::Family, GameSpec, Layout, ZoneRole};
+use solgame_app::card_spacing;
+use solgame_core::engine::{registry::Family, ZoneRole};
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 impl PickerLayout {
     pub(super) fn control(self, rect: Rect) -> Rect {
@@ -337,56 +340,57 @@ fn category(c: &Catalog, i: usize) -> (&'static str, usize) {
         }
     }
 }
-fn zone_rects(spec: &GameSpec, rect: Rect) -> impl Iterator<Item = (ZoneRole, Layout, Rect)> + '_ {
-    let nx = spec
-        .zones
-        .iter()
-        .map(|z| u16::from(z.grid.0) + 1)
-        .max()
-        .unwrap_or(1) as f32;
-    let ny = spec
-        .zones
-        .iter()
-        .map(|z| u16::from(z.grid.1) + 1)
-        .max()
-        .unwrap_or(1) as f32;
-    let step = ((rect.w - 8.) / (nx + 0.25))
-        .min((rect.h - 8.) / (ny + 0.45))
-        .min(16.);
-    let ox = rect.center().x - nx * step * 0.5;
-    let oy = rect.center().y - (ny + 0.3) * step * 0.5;
-    spec.zones.iter().map(move |z| {
-        (
-            z.role,
-            z.layout,
-            Rect::new(
-                ox + f32::from(z.grid.0) * step,
-                oy + f32::from(z.grid.1) * step,
-                step * 0.77,
-                step * 0.96,
-            ),
-        )
+/// Thumbnail cards never get larger than this share of the table's cards.
+const MAX_THUMBNAIL_SCALE: f32 = 0.3;
+
+/// Scale and offset that centre a map in a thumbnail.
+fn thumbnail_fit(map: &Map, rect: Rect) -> impl Fn(Rect) -> Rect {
+    let bounds = map.bounds();
+    let scale = ((rect.w - 8.) / bounds.w)
+        .min((rect.h - 8.) / bounds.h)
+        .min(MAX_THUMBNAIL_SCALE);
+    move |card| {
+        let at = rect.center() + (card.point() - bounds.center()) * scale;
+        Rect::new(at.x, at.y, card.w * scale, card.h * scale)
+    }
+}
+
+type MapKey = (&'static str, u32);
+
+thread_local! {
+    /// Opening maps by game and card spacing; dealing one is too slow for every frame.
+    static MAPS: RefCell<HashMap<MapKey, Option<Rc<Map>>>> = RefCell::default();
+}
+
+fn opening_map(v: Variant) -> Option<Rc<Map>> {
+    let key = (v.spec().id.as_str(), card_spacing::factor().to_bits());
+    MAPS.with_borrow_mut(|maps| {
+        maps.entry(key)
+            .or_insert_with(|| Map::opening(v).map(Rc::new))
+            .clone()
     })
 }
+
 fn diagram(v: Variant, r: Rect) {
     plate(r, 4., rgb(0x275947));
-    for (role, layout, z) in zone_rects(v.spec(), r) {
-        let ink = match role {
+    let Some(map) = opening_map(v) else {
+        return;
+    };
+    let fit = thumbnail_fit(&map, r);
+    for pile in map.piles() {
+        let ink = match pile.role {
+            _ if pile.empty => 0x77a38a,
             ZoneRole::Stock => 0xba6c51,
             ZoneRole::Cell | ZoneRole::Foundation | ZoneRole::Discard => 0x77a38a,
             _ => 0xf4ead5,
         };
-        let count = if matches!(layout, Layout::FanDown | Layout::FanRight) {
-            3
-        } else {
-            1
-        };
-        for i in 0..count {
-            let d = i as f32 * z.w * 0.14;
-            let x = z.x + if layout == Layout::FanRight { d } else { 0. };
-            let y = z.y + if layout == Layout::FanDown { d } else { 0. };
-            draw_rectangle(x, y, z.w, z.h, rgb(ink));
-            draw_rectangle_lines(x, y, z.w, z.h, 0.65, rgb(0x365745));
+        for &card in &pile.cards {
+            let z = fit(card);
+            turned(z, pile.angle, || {
+                draw_rectangle(z.x, z.y, z.w, z.h, rgb(ink));
+                // Half of the line falls outside, so this is one pixel at least.
+                draw_rectangle_lines(z.x, z.y, z.w, z.h, 2., rgb(0x365745));
+            });
         }
     }
 }
@@ -838,12 +842,15 @@ mod tests {
     fn preview_zones_fit_within_each_thumbnail() {
         for &v in VARIANTS.iter() {
             let r = Rect::new(10., 10., 112., 62.);
-            let zones: Vec<_> = zone_rects(v.spec(), r).collect();
-            assert_eq!(zones.len(), v.spec().zones.len());
-            assert!(!zones.is_empty());
-            for (_, _, z) in zones {
-                assert!(r.contains(z.point()));
-                assert!(z.right() <= r.right() && z.bottom() <= r.bottom());
+            let map = opening_map(v).expect("every game has an opening map");
+            let fit = thumbnail_fit(&map, r);
+            assert!(!map.piles().is_empty());
+            for pile in map.piles() {
+                for &card in &pile.cards {
+                    let z = solgame_app::dial::bounds(fit(card), pile.angle);
+                    assert!(z.x >= r.x && z.y >= r.y, "{v:?}");
+                    assert!(z.right() <= r.right() && z.bottom() <= r.bottom(), "{v:?}");
+                }
             }
         }
         let layout = PickerLayout::default();

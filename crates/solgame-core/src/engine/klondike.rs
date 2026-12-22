@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::spec::*;
-use crate::games::klondike::{build, single_pass, tableau_rules, validated, ANY_COLOUR_SUIT};
+use crate::games::klondike::{build, ANY_COLOUR_SUIT};
 use crate::{DrawProfile, KlondikeLayout, Rank};
 
 // Compatibility paths for the public game declarations.
@@ -11,14 +11,23 @@ pub use crate::games::klondike::alaska::{alaska, ALASKA};
 pub use crate::games::klondike::aunt_mary::{aunt_mary, AUNT_MARY};
 pub use crate::games::klondike::big_harp::{big_harp, BIG_HARP};
 pub use crate::games::klondike::blind_alleys::{blind_alleys, BLIND_ALLEYS};
+pub use crate::games::klondike::brigade::{brigade, BRIGADE};
+pub use crate::games::klondike::double_trigon::{double_trigon, DOUBLE_TRIGON};
 pub use crate::games::klondike::draw_one::KLONDIKE_DRAW1;
 pub use crate::games::klondike::draw_three::KLONDIKE_DRAW3;
 pub use crate::games::klondike::eastcliff::{eastcliff, EASTCLIFF};
 pub use crate::games::klondike::easthaven::{easthaven, EASTHAVEN};
+pub use crate::games::klondike::haystack::{haystack, HAYSTACK};
+pub use crate::games::klondike::king_albert::{king_albert, KING_ALBERT};
 pub use crate::games::klondike::klondike;
+pub use crate::games::klondike::needle::{needle, NEEDLE};
+pub use crate::games::klondike::pitchfork::{pitchfork, PITCHFORK};
+pub use crate::games::klondike::raglan::{raglan, RAGLAN};
 pub use crate::games::klondike::russian::{russian, RUSSIAN};
+pub use crate::games::klondike::stonewall::{stonewall, STONEWALL};
 pub use crate::games::klondike::thoughtful::{thoughtful, THOUGHTFUL};
 pub use crate::games::klondike::thumb_and_pouch::{thumb_and_pouch, THUMB_AND_POUCH};
+pub use crate::games::klondike::trigon::{trigon, TRIGON};
 pub use crate::games::klondike::whitehead::{whitehead, WHITEHEAD};
 pub use crate::games::klondike::yukon::{yukon, YUKON};
 
@@ -103,270 +112,6 @@ impl KlondikeLayout {
             EmptyAccepts::Rank(Rank::King)
         }
     }
-}
-
-pub const TRIGON: &str = "trigon";
-pub const DOUBLE_TRIGON: &str = "double-trigon";
-
-pub fn trigon() -> Arc<GameSpec> {
-    suited_staircase(klondike(1), TRIGON, "Trigon")
-}
-
-pub fn double_trigon() -> Arc<GameSpec> {
-    suited_staircase(
-        super::double_klondike::double_klondike(),
-        DOUBLE_TRIGON,
-        "Double Trigon",
-    )
-}
-
-fn suited_staircase(mut game: Arc<GameSpec>, id: &str, title: &str) -> Arc<GameSpec> {
-    let spec = Arc::make_mut(&mut game);
-    spec.id = GameId::new(id);
-    spec.title = title.into();
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Unlimited,
-    });
-    spec.rules.retain(|rule| rule.from != ZoneRole::Foundation);
-    let link = Link {
-        rank: RankStep::Descending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
-    for rule in spec
-        .rules
-        .iter_mut()
-        .filter(|rule| rule.to == ZoneRole::Tableau)
-    {
-        rule.run = link;
-        rule.onto = link;
-    }
-    spec.validate().expect("valid suited staircase");
-    game
-}
-
-pub const KING_ALBERT: &str = "king-albert";
-pub const RAGLAN: &str = "raglan";
-pub const BRIGADE: &str = "brigade";
-pub const STONEWALL: &str = "stonewall";
-
-pub fn king_albert() -> Arc<GameSpec> {
-    use ZoneRole::Tableau;
-    single_use_reserves(
-        KING_ALBERT,
-        "King Albert",
-        9,
-        7,
-        vec![DealStep::OpenStaircase(Tableau)],
-        ColourRule::Alternating,
-        false,
-    )
-}
-
-pub fn raglan() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau};
-    single_use_reserves(
-        RAGLAN,
-        "Raglan",
-        9,
-        6,
-        vec![
-            DealStep::RankToSuitPiles {
-                role: Foundation,
-                rank: Rank::Ace,
-            },
-            DealStep::Heights {
-                role: Tableau,
-                heights: vec![1, 2, 3, 4, 5, 6, 7, 7, 7],
-                face_up_tail: 7,
-            },
-        ],
-        ColourRule::Alternating,
-        false,
-    )
-}
-
-pub fn brigade() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau};
-    single_use_reserves(
-        BRIGADE,
-        "Brigade",
-        7,
-        13,
-        vec![
-            DealStep::RankToSuitPiles {
-                role: Foundation,
-                rank: Rank::Ace,
-            },
-            DealStep::Heights {
-                role: Tableau,
-                heights: vec![5; 7],
-                face_up_tail: 5,
-            },
-        ],
-        ColourRule::Any,
-        false,
-    )
-}
-
-pub fn stonewall() -> Arc<GameSpec> {
-    let deal = (0..6)
-        .map(|row| DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: row % 2 == 1,
-        })
-        .collect();
-    single_use_reserves(
-        STONEWALL,
-        "Stonewall",
-        6,
-        16,
-        deal,
-        ColourRule::Alternating,
-        true,
-    )
-}
-
-fn single_use_reserves(
-    id: &str,
-    title: &str,
-    columns: u8,
-    reserves: u8,
-    mut deal: Vec<DealStep>,
-    colour: ColourRule,
-    packed: bool,
-) -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve};
-    let mut spec = tableau_reserve_base(id, title, columns, colour, packed);
-    for (i, z) in spec
-        .zones
-        .iter_mut()
-        .filter(|z| z.role == Foundation)
-        .enumerate()
-    {
-        let start = if reserves > 9 && !packed { 5 } else { 0 };
-        z.grid = (start + i as u8, 1);
-    }
-    let reserve_width = if packed { 8 } else { 9 };
-    spec.zones.extend((0..reserves).map(|i| {
-        ZoneSpec::new(
-            format!("reserve{}", i + 1),
-            Reserve,
-            Layout::Pile,
-            (i % reserve_width, i / reserve_width),
-        )
-        .capacity(1)
-    }));
-    deal.push(DealStep::OneEach {
-        role: Reserve,
-        face_up: true,
-    });
-    spec.deal = deal;
-    validated(spec)
-}
-
-pub const NEEDLE: &str = "needle";
-pub const HAYSTACK: &str = "haystack";
-pub const PITCHFORK: &str = "pitchfork";
-
-pub fn needle() -> Arc<GameSpec> {
-    single_reserve_stack(NEEDLE, "Needle", Some(18))
-}
-
-pub fn haystack() -> Arc<GameSpec> {
-    single_reserve_stack(HAYSTACK, "Haystack", Some(8))
-}
-
-pub fn pitchfork() -> Arc<GameSpec> {
-    single_reserve_stack(PITCHFORK, "Pitchfork", None)
-}
-
-fn single_reserve_stack(id: &str, title: &str, writable_capacity: Option<u8>) -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Reserve, Tableau};
-    let mut spec = tableau_reserve_base(id, title, 9, ColourRule::Alternating, false);
-    for (i, zone) in spec
-        .zones
-        .iter_mut()
-        .filter(|z| z.role == Foundation)
-        .enumerate()
-    {
-        zone.grid = (i as u8 + 5, 0);
-    }
-    spec.zones.push(
-        ZoneSpec::new("reserve", Reserve, Layout::FanDown, (0, 0))
-            .capacity(writable_capacity.unwrap_or(8)),
-    );
-    if writable_capacity.is_some() {
-        spec.rules
-            .extend([Tableau, Foundation].map(|from| MoveRule {
-                from,
-                to: Reserve,
-                max_run: MaxRun::One,
-                run: ANY_COLOUR_SUIT,
-                onto: ANY_COLOUR_SUIT,
-                empty: EmptyAccepts::Any,
-            }));
-    }
-    spec.deal = vec![
-        DealStep::BatchEach {
-            role: Reserve,
-            count: 8,
-            face_up: true,
-        },
-        DealStep::Heights {
-            role: Tableau,
-            heights: vec![8, 8, 4, 2, 0, 2, 4, 8, 8],
-            face_up_tail: 8,
-        },
-    ];
-    validated(spec)
-}
-
-fn tableau_reserve_base(
-    id: &str,
-    title: &str,
-    columns: u8,
-    colour: ColourRule,
-    packed: bool,
-) -> GameSpec {
-    use ZoneRole::{Foundation, Reserve, Stock, Tableau, Waste};
-    let mut spec = single_pass(id, title);
-    spec.zones
-        .retain(|z| !matches!(z.role, Stock | Waste | Tableau));
-    spec.stock = None;
-    spec.rules.retain(|rule| rule.from != Waste);
-    spec.flip_exposed = true;
-    spec.zones.extend((0..columns).map(|i| {
-        ZoneSpec::new(
-            format!("tableau{}", i + 1),
-            Tableau,
-            Layout::FanDown,
-            (i, 2),
-        )
-    }));
-    for rule in tableau_rules(&mut spec) {
-        rule.empty = EmptyAccepts::Any;
-        if !packed {
-            rule.max_run = MaxRun::One;
-        }
-        rule.onto.colour = colour;
-        rule.run.colour = colour;
-    }
-    let reserve_routes = [Tableau, Foundation].map(|to| {
-        let rule = spec
-            .rules
-            .iter()
-            .find(|r| r.from == Tableau && r.to == to)
-            .expect("Klondike route");
-        MoveRule {
-            from: Reserve,
-            max_run: MaxRun::One,
-            ..*rule
-        }
-    });
-    spec.rules.extend(reserve_routes);
-    spec
 }
 
 #[cfg(test)]

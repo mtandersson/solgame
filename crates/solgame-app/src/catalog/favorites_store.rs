@@ -66,7 +66,9 @@ pub(super) fn save_favorites(path: &std::path::Path, value: &[bool]) -> io::Resu
     // Refuse a destination in another format or an unreadable one. The rename
     // publishes atomically, but does not serialize independently racing writers.
     let mut unknown = read_keys(path)?;
-    unknown.retain(|key| Variant::from_favorite_key(key).is_none());
+    unknown.retain(|key| {
+        Variant::from_favorite_key(key).is_none_or(|variant| !VARIANTS.contains(&variant))
+    });
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -104,14 +106,14 @@ mod tests {
             let both = on(&[Variant::DrawOne, Variant::SpiderOneSuit]);
             std::fs::write(
                 &path,
-                "solgame-favorites-v1\nfuture-game\nklondike-one\nspider-one\nklondike-one\n",
+                "solgame-favorites-v1\nfuture-game\nfreecell--ek\nklondike-one\nspider-one\nklondike-one\n",
             )?;
             assert_eq!(read_favorites(&path)?, both);
-            // Removing one favorite keeps the entry only another build knows.
+            // Removing one favorite keeps entries that are not in this catalog.
             save_favorites(&path, &on(&[Variant::SpiderOneSuit]))?;
             assert_eq!(
                 std::fs::read_to_string(&path)?,
-                "solgame-favorites-v1\nspider-one\nfuture-game\n"
+                "solgame-favorites-v1\nspider-one\nfuture-game\nfreecell--ek\n"
             );
             for (stored, expected) in [
                 ("", on(&[])),

@@ -195,6 +195,11 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// An entry built from another one, outside the built-in catalog.
+    pub(super) fn derived(spec: Arc<GameSpec>, metadata: Metadata) -> Self {
+        Self { spec, metadata }
+    }
+
     pub fn id(&self) -> &GameId {
         &self.spec.id
     }
@@ -1759,14 +1764,18 @@ pub fn entries() -> &'static [Entry] {
     &BUILT_INS
 }
 
-/// Resolve the built-in spec for an engine game ID.
+/// Resolve the spec for an engine game ID: a built-in game, or one played by the
+/// player's own rules (see [`super::house_rules`]).
 pub fn lookup(id: &GameId) -> Option<&'static Entry> {
     lookup_str(id.as_str())
 }
 
 /// Resolve a stored string exactly, without interpreting a native codec key.
 pub fn lookup_str(id: &str) -> Option<&'static Entry> {
-    entries().iter().find(|entry| entry.id().as_str() == id)
+    entries()
+        .iter()
+        .find(|entry| entry.id().as_str() == id)
+        .or_else(|| super::house_rules::lookup(id))
 }
 
 #[cfg(test)]

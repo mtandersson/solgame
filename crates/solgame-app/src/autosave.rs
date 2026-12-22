@@ -8,6 +8,7 @@ use crate::{
 use solgame_app::{
     history::History,
     resume::{Saved, Store},
+    spec_game::SpecGame,
 };
 use solgame_core::engine::Game as _;
 use solgame_core::{
@@ -148,6 +149,7 @@ fn marker_id(record: &str) -> Result<&str, String> {
     if !VARIANTS
         .iter()
         .copied()
+        .chain(SpecGame::from_id(game_id).map(Variant::Spec))
         .any(|v| [id(v, Mode::None), id(v, Mode::Vegas)].contains(&game_id))
     {
         return Err("Invalid last-game record".into());

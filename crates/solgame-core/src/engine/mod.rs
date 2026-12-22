@@ -26,6 +26,7 @@ pub mod fourteen_out;
 pub mod freecell;
 pub mod gaps;
 pub mod golf;
+pub mod house_rules;
 pub mod klondike;
 pub mod links;
 mod model;

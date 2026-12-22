@@ -1,6 +1,6 @@
 //! Checkpoint slot paths, bounded filesystem reads, and atomic replacement.
 
-use super::{invalid, Store, OLD_FORMAT};
+use super::{invalid, Store};
 use crate::files::{self as fs, File, OpenOptions};
 use crate::spec_game::SpecGame;
 use solgame_core::engine::save;
@@ -117,12 +117,16 @@ impl Store {
                 .open(&lock)?,
         );
         let _lock = Cleanup(&lock);
-        if self.read()?.is_some_and(|old| old.starts_with(OLD_FORMAT)) {
-            // Keep the first old file that is found; a later one is replaced.
-            let aside = self.0.with_extension("old");
-            if fs::symlink_metadata(&aside).is_err() {
-                fs::rename(&self.0, aside)?;
-            }
+        if self.is_outdated()? {
+            // An earlier old file may already be there; never replace one.
+            let aside = (1..100)
+                .map(|n| match n {
+                    1 => self.0.with_extension("old"),
+                    n => self.0.with_extension(format!("old{n}")),
+                })
+                .find(|path| fs::symlink_metadata(path).is_err())
+                .ok_or_else(|| io::Error::other("Too many old saves beside this one"))?;
+            fs::rename(&self.0, aside)?;
         } else {
             self.load()?; // Preserve any unreadable prior file.
         }

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Solgame</title>
+<link rel="icon" href="data:,">
+<style>
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: #214d40; font: 14px system-ui, sans-serif; overflow: hidden; }
+#notice { display: flex; gap: 12px; align-items: center; justify-content: center; padding: 5px 12px; background: #fff3cd; color: #3d2f00; }
+#stage { position: relative; flex: 1; min-height: 0; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+#status { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; color: #fffff0; font-size: 18px; background: #214d40; }
+[hidden] { display: none !important; }
+button { font: inherit; padding: 2px 10px; cursor: pointer; }
+</style>
+<div id="notice">Preview: games, settings and statistics are not saved yet. Closing or reloading this page starts over. <button type="button">Hide</button></div>
+<div id="stage">
+<canvas id="glcanvas" tabindex="0" aria-label="Solgame card table"></canvas>
+<p id="status" role="status">Loading Solgame…</p>
+</div>
+<script src="./gl.js"></script>
+<script>
+"use strict";
+const status = document.getElementById("status");
+const notice = document.getElementById("notice");
+let started = false, broken = false, inProgress = false, copied = 0, audio = null;
+
+function fail(text) {
+    if (broken) return;
+    broken = true;
+    inProgress = false;
+    status.textContent = text;
+    status.hidden = false;
+}
+function stopped() {
+    fail(started ? "Solgame stopped because of an error. Reload the page to start again."
+        : "Could not start Solgame. It needs a current browser with WebGL.");
+}
+window.addEventListener("error", stopped);
+window.addEventListener("beforeunload", event => { if (inProgress) event.preventDefault(); });
+notice.querySelector("button").addEventListener("click", () => {
+    notice.hidden = true;
+    window.dispatchEvent(new Event("resize"));
+    canvas.focus();
+});
+
+canvas.addEventListener("contextmenu", event => event.preventDefault());
+// Keys Solgame uses that would otherwise also act on the browser. gl.js covers
+// F1 to F10 and the arrows. Ctrl+T, Ctrl+W and Ctrl+N cannot be taken over.
+const ctrlKeys = new Set(["KeyA", "KeyB", "KeyC", "KeyD", "KeyE", "KeyF", "KeyG", "KeyH", "KeyI",
+    "KeyJ", "KeyK", "KeyL", "KeyM", "KeyO", "KeyP", "KeyR", "KeyS", "KeyU", "KeyX", "KeyY", "KeyZ",
+    "Equal", "Minus", "Digit0", "Enter"]);
+const altKeys = new Set(["KeyG", "KeyE", "KeyV", "KeyO", "KeyH"]);
+function ownKey(event) {
+    if (event.metaKey) return false;
+    if (event.code === "AltLeft" || event.code === "AltRight") return true;
+    if (event.altKey) return !event.ctrlKey && altKeys.has(event.code);
+    if (event.ctrlKey) return ctrlKeys.has(event.code) && (!event.shiftKey || event.code === "KeyZ" || event.code === "Equal");
+    return false;
+}
+for (const type of ["keydown", "keyup"]) {
+    canvas.addEventListener(type, event => { if (ownKey(event)) event.preventDefault(); });
+}
+// A key released in another window never reports back; do not leave it held.
+window.addEventListener("blur", () => {
+    if (!started || broken) return;
+    for (const key of [340, 341, 342, 344, 345, 346]) wasm_exports.key_up(key, 0);
+});
+
+const memory = (pointer, length) => new Uint8Array(wasm_memory.buffer, pointer, length);
+miniquad_add_plugin({
+    register_plugin(imports) {
+        Object.assign(imports.env, {
+            solgame_monotonic_ms: () => performance.now(),
+            solgame_wall_ms: () => Date.now(),
+            solgame_random: () => crypto.getRandomValues(new Uint32Array(1))[0],
+            solgame_fullscreen: () => document.fullscreenElement ? 1 : 0,
+            solgame_in_progress: active => { inProgress = active !== 0; },
+            solgame_copied: () => copied,
+            solgame_copy(pointer, length) {
+                const text = new TextDecoder().decode(memory(pointer, length));
+                copied = 0;
+                // Missing when the page is not served over HTTPS or from localhost.
+                if (!navigator.clipboard) { copied = 2; return; }
+                navigator.clipboard.writeText(text).then(() => { copied = 1; }, () => { copied = 2; });
+            },
+            solgame_play(pointer, length, rate) {
+                try {
+                    audio ??= new AudioContext();
+                    // Browsers allow sound only after a click or key press.
+                    if (audio.state === "suspended") audio.resume().catch(() => {});
+                    const pcm = new DataView(wasm_memory.buffer, pointer, length);
+                    const buffer = audio.createBuffer(1, length / 2, rate);
+                    const channel = buffer.getChannelData(0);
+                    for (let i = 0; i < channel.length; i++) channel[i] = pcm.getInt16(i * 2, true) / 32768;
+                    const source = audio.createBufferSource();
+                    source.buffer = buffer;
+                    source.connect(audio.destination);
+                    source.start();
+                } catch (error) {
+                    console.warn("Sound unavailable:", error);
+                }
+            },
+        });
+    },
+});
+
+// Same steps as load() in gl.js, which only logs a failed download or start.
+(async () => {
+    let bytes;
+    try {
+        const response = await fetch("./solgame.wasm");
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        bytes = await response.arrayBuffer();
+    } catch (error) {
+        console.error(error);
+        fail("Could not download Solgame. Check the connection and reload the page.");
+        return;
+    }
+    try {
+        register_plugins(plugins);
+        const module = await WebAssembly.compile(bytes);
+        add_missing_functions_stabs(module);
+        const { exports } = await WebAssembly.instantiate(module, importObject);
+        wasm_memory = exports.memory;
+        wasm_exports = exports;
+        if (version !== exports.crate_version()) throw new Error("gl.js does not match solgame.wasm");
+        exports.main();
+        if (broken) return;
+        started = true;
+        status.hidden = true;
+        canvas.focus();
+    } catch (error) {
+        console.error(error);
+        stopped();
+    }
+})();
+</script>
+</html>

@@ -162,7 +162,9 @@ pub fn set_bookmark(can_mark: bool, can_return: bool) {
 
 /// Note that the toolbar drew `tool` this frame.
 pub fn note_shown(tool: Tool) {
-    MENU.with(|m| m.borrow_mut().drawn.push(tool));
+    if tool.available() {
+        MENU.with(|m| m.borrow_mut().drawn.push(tool));
+    }
 }
 
 /// Run `tool` as if it had been chosen in the menu bar, on the next frame.
@@ -495,7 +497,7 @@ pub fn draw_menu(mouse: Vec2) {
 /// One toolbar button. `label` replaces the default caption (for toggles and
 /// confirmations); `hot` marks a pressed or pending state.
 pub fn button(tool: Tool, label: Option<&str>, hot: bool, mouse: Vec2) {
-    if !crate::view_options::current().toolbar {
+    if !crate::view_options::current().toolbar || !tool.available() {
         return;
     }
     let r = tool.rect();
@@ -525,7 +527,7 @@ pub fn button(tool: Tool, label: Option<&str>, hot: bool, mouse: Vec2) {
 }
 
 pub fn disabled(tool: Tool) {
-    if !crate::view_options::current().toolbar {
+    if !crate::view_options::current().toolbar || !tool.available() {
         return;
     }
     let r = tool.rect();

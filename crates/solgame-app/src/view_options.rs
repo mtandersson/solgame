@@ -17,7 +17,7 @@ pub struct View {
 impl Default for View {
     fn default() -> Self {
         Self {
-            autosave: true,
+            autosave: solgame_app::platform::PERSISTENT,
             zoom: 100,
             contrast: false,
             toolbar: true,
@@ -78,6 +78,13 @@ pub fn enable_contrast() {
     if let Err(e) = view.save() {
         eprintln!("Could not save window settings: {e}");
     }
+}
+/// Follow the browser when it leaves fullscreen by itself.
+#[cfg(target_arch = "wasm32")]
+pub fn sync_fullscreen() {
+    let mut view = current();
+    view.fullscreen = solgame_app::platform::fullscreen();
+    CURRENT.with(|c| c.set(view));
 }
 pub fn toggle(tool: Tool) {
     let mut view = current();

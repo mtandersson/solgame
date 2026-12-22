@@ -34,6 +34,23 @@ X11/Wayland/OpenGL/audio libraries on x86-64 and AArch64. This is a development
 shell, not a system-wide Rust installation. Playing still requires a graphical
 Linux desktop and working graphics drivers; the rules tests need no display.
 
+### Browser version
+
+Solgame also runs in a current desktop browser with WebGL. Inside the development
+shell, build it and serve it on your own computer:
+
+```sh
+./scripts/build-web.sh --serve
+```
+
+Then open <http://localhost:8000/>. Without `--serve` the page is only built, into
+`target/web`. Nothing is kept between visits yet: games, settings and statistics
+start over when the page is closed or reloaded, so Save, Continue, Automatic
+saving and Exit are left out. Browsers keep Ctrl+T and Ctrl+W for their tabs, so
+there **Ctrl+A** toggles the toolbar and **Ctrl+S** changes Auto on new deals.
+What differs from the desktop lives in `crates/solgame-app/src/platform.rs` and
+`web/index.html`. Phones and tablets are not supported.
+
 ### Window name in development builds
 
 The window title is `Solgame`. On Linux the window also sets its X11 `WM_CLASS`
@@ -61,7 +78,10 @@ cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 cargo build --locked -p solgame-app
+cargo check --locked --target wasm32-unknown-unknown -p solgame-app --bin solgame
 ```
+
+The last command catches changes that only break the browser version.
 
 On the initial bootstrap only, if no lockfile is present, run
 `cargo generate-lockfile` before the checks above. CI also publishes its

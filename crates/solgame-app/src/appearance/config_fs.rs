@@ -1,15 +1,16 @@
 //! Filesystem helpers shared by locally stored preferences.
 
+use solgame_app::platform;
 use std::path::PathBuf;
 
 pub(crate) fn atomic_save(path: &std::path::Path, contents: &[u8]) -> std::io::Result<()> {
     use std::{fs, io::Write, time::SystemTime};
 
-    let nonce = SystemTime::now()
+    let nonce = platform::wall_clock()
         .duration_since(SystemTime::UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    let scratch = path.with_extension(format!("{}.{}.tmp", std::process::id(), nonce));
+    let scratch = path.with_extension(format!("{}.{}.tmp", platform::process_id(), nonce));
     let mut file = fs::OpenOptions::new()
         .write(true)
         .create_new(true)

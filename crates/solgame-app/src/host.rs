@@ -74,8 +74,31 @@ impl Command {
         self as usize
     }
 
+    /// Whether this build can carry the command out. A browser tab is closed by
+    /// the browser, and nothing is kept there between visits yet.
+    pub const fn available(self) -> bool {
+        !cfg!(target_arch = "wasm32")
+            || !matches!(
+                self,
+                Self::Save | Self::Resume | Self::Autosave | Self::Exit
+            )
+    }
+
+    /// Toolbar position, closing the gap left by unavailable buttons.
+    const fn slot(self) -> usize {
+        if Self::Save.available() || self.index() < Self::Save.index() {
+            self.index()
+        } else {
+            self.index() - 2
+        }
+    }
+
     pub const fn rect(self) -> Rect {
-        Rect::new(X0 + PITCH * self.index() as f32, Y, WIDTH, HEIGHT)
+        if !self.available() {
+            // Out of reach of any pointer.
+            return Rect::new(-10_000., -10_000., 0., 0.);
+        }
+        Rect::new(X0 + PITCH * self.slot() as f32, Y, WIDTH, HEIGHT)
     }
 
     pub const fn command(self) -> (&'static str, KeyCode, bool) {
@@ -98,6 +121,12 @@ impl Command {
             Self::PileHelp => ("Pile help", KeyCode::P, true),
             Self::SelectDeal => ("Select deal…", KeyCode::G, true),
             Self::CopyDeal => ("Copy deal", KeyCode::C, true),
+            // Browsers keep Ctrl+T and Ctrl+W for their own tabs.
+            #[cfg(target_arch = "wasm32")]
+            Self::Toolbar => ("Toolbar", KeyCode::A, true),
+            #[cfg(target_arch = "wasm32")]
+            Self::AutoStart => ("Auto on new deals", KeyCode::S, true),
+            #[cfg(not(target_arch = "wasm32"))]
             Self::Toolbar => ("Toolbar", KeyCode::T, true),
             Self::Status => ("Status bar", KeyCode::B, true),
             Self::Fullscreen => ("Fullscreen", KeyCode::F, true),
@@ -116,6 +145,7 @@ impl Command {
             Self::Overview => ("Card overview", KeyCode::O, false),
             Self::Practice => ("Klondike practice", KeyCode::B, false),
             Self::Daily => ("Daily patience…", KeyCode::E, true),
+            #[cfg(not(target_arch = "wasm32"))]
             Self::AutoStart => ("Auto on new deals", KeyCode::W, true),
             Self::Notes => ("Notes…", KeyCode::X, true),
             Self::Mark => ("Mark position", KeyCode::D, true),
@@ -156,8 +186,11 @@ pub const MENUS: [(&str, &[Command]); 5] = [
             Command::CopyState,
             Command::Games,
             Command::Change,
+            #[cfg(not(target_arch = "wasm32"))]
             Command::Save,
+            #[cfg(not(target_arch = "wasm32"))]
             Command::Resume,
+            #[cfg(not(target_arch = "wasm32"))]
             Command::Exit,
         ],
     ),
@@ -197,6 +230,7 @@ pub const MENUS: [(&str, &[Command]); 5] = [
             Command::Speed,
             Command::Spacing,
             Command::AutoStart,
+            #[cfg(not(target_arch = "wasm32"))]
             Command::Autosave,
         ],
     ),

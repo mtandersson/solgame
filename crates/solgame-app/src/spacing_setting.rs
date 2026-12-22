@@ -32,7 +32,7 @@ pub fn cycle() -> Spacing {
 
 fn read(path: &Path) -> Option<Spacing> {
     let mut text = String::new();
-    std::fs::File::open(path)
+    solgame_app::files::File::open(path)
         .ok()?
         .take(64)
         .read_to_string(&mut text)
@@ -44,7 +44,7 @@ fn read(path: &Path) -> Option<Spacing> {
 
 fn write(path: &Path, spacing: Spacing) -> io::Result<()> {
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
+        solgame_app::files::create_dir_all(parent)?;
     }
     atomic_save(path, format!("{HEADER}\n{}\n", spacing.key()).as_bytes())
 }

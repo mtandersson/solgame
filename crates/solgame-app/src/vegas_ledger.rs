@@ -8,10 +8,12 @@
 //! attempt can still settle against its original epoch without affecting the
 //! new balance.
 
-use crate::history::AttemptId;
+use crate::{
+    files::{self as fs, File, OpenOptions},
+    history::AttemptId,
+};
 use std::{
     collections::HashMap,
-    fs::{self, File, OpenOptions},
     io::{self, Read, Write},
     path::{Path, PathBuf},
 };

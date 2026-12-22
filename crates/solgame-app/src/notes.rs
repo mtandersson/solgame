@@ -57,7 +57,7 @@ fn load(path: &Option<PathBuf>) -> String {
         return String::new();
     };
     let mut bytes = Vec::new();
-    let read = std::fs::File::open(path)
+    let read = solgame_app::files::File::open(path)
         .and_then(|file| file.take(4 * MAX_CHARS as u64).read_to_end(&mut bytes));
     if read.is_err() {
         return String::new();
@@ -94,13 +94,13 @@ fn store(path: &Option<PathBuf>, text: &str) -> std::io::Result<()> {
         return Err(std::io::Error::other("No user data directory"));
     };
     if text.trim().is_empty() {
-        return match std::fs::remove_file(path) {
+        return match solgame_app::files::remove_file(path) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
             _ => Ok(()),
         };
     }
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
+        solgame_app::files::create_dir_all(parent)?;
     }
     atomic_save(path, text.as_bytes())
 }

@@ -1,10 +1,10 @@
 //! Checkpoint slot paths, bounded filesystem reads, and atomic replacement.
 
 use super::{invalid, Store, MAX_FILE};
+use crate::files::{self as fs, File, OpenOptions};
 use crate::spec_game::SpecGame;
 use solgame_core::engine::save;
 use std::{
-    fs::{self, File, OpenOptions},
     io::{self, Read, Write},
     path::{Path, PathBuf},
 };
@@ -22,19 +22,8 @@ impl Store {
     }
 
     pub fn for_user() -> io::Result<Self> {
-        fn absolute(key: &str) -> Option<PathBuf> {
-            std::env::var_os(key)
-                .map(PathBuf::from)
-                .filter(|p| p.is_absolute())
-        }
-        let base = if cfg!(target_os = "windows") {
-            absolute("LOCALAPPDATA")
-        } else if cfg!(target_os = "macos") {
-            absolute("HOME").map(|p| p.join("Library/Application Support"))
-        } else {
-            absolute("XDG_DATA_HOME").or_else(|| absolute("HOME").map(|p| p.join(".local/share")))
-        };
-        base.map(|path| Self::new(path.join("solgame/checkpoint.bin")))
+        fs::data_dir()
+            .map(|dir| Self::new(dir.join("checkpoint.bin")))
             .ok_or_else(|| io::Error::other("No user data directory"))
     }
 

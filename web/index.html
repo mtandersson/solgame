@@ -45,7 +45,31 @@ notice.querySelector("button").addEventListener("click", () => {
     canvas.focus();
 });
 
+// Follow a drag that leaves the canvas, and learn that it ended there.
+canvas.addEventListener("pointerdown", event => canvas.setPointerCapture(event.pointerId));
 canvas.addEventListener("contextmenu", event => event.preventDefault());
+// Firefox opens Quick Find on these. The game still gets the character.
+canvas.addEventListener("keypress", event => { if (event.key === "'" || event.key === "/") event.preventDefault(); });
+
+// gl.js reads the position of a key; Solgame's shortcuts mean what is printed on
+// it. Rename the key before gl.js sees it, and release it under the same name.
+const printed = { "-": "Minus", "+": "Equal", "=": "Equal", ",": "Comma", ".": "Period", "/": "Slash" };
+const pressed = new Map();
+function keyName(event) {
+    if (event.code.startsWith("Numpad")) return event.code;
+    if (/^[a-z]$/i.test(event.key)) return "Key" + event.key.toUpperCase();
+    return printed[event.key] ?? event.code;
+}
+for (const type of ["keydown", "keyup"]) {
+    window.addEventListener(type, event => {
+        // Command shortcuts on a Mac belong to the browser.
+        if (event.metaKey) { event.stopPropagation(); return; }
+        const position = event.code;
+        const name = type === "keydown" ? keyName(event) : pressed.get(position) ?? position;
+        if (type === "keydown") pressed.set(position, name); else pressed.delete(position);
+        if (name !== position) Object.defineProperty(event, "code", { value: name });
+    }, true);
+}
 // Keys Solgame uses that would otherwise also act on the browser. gl.js covers
 // F1 to F10 and the arrows. Ctrl+T, Ctrl+W and Ctrl+N cannot be taken over.
 const ctrlKeys = new Set(["KeyA", "KeyB", "KeyC", "KeyD", "KeyE", "KeyF", "KeyG", "KeyH", "KeyI",
@@ -62,6 +86,17 @@ function ownKey(event) {
 for (const type of ["keydown", "keyup"]) {
     canvas.addEventListener(type, event => { if (ownKey(event)) event.preventDefault(); });
 }
+// No frames run in a hidden tab, so the game cannot pause its clock by itself.
+let hiddenMs = 0, hiddenSince = document.hidden ? performance.now() : null;
+const visibleMs = () => (hiddenSince ?? performance.now()) - hiddenMs;
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+        hiddenSince ??= performance.now();
+    } else if (hiddenSince !== null) {
+        hiddenMs += performance.now() - hiddenSince;
+        hiddenSince = null;
+    }
+});
 // A key released in another window never reports back; do not leave it held.
 window.addEventListener("blur", () => {
     if (!started || broken) return;
@@ -72,7 +107,7 @@ const memory = (pointer, length) => new Uint8Array(wasm_memory.buffer, pointer, 
 miniquad_add_plugin({
     register_plugin(imports) {
         Object.assign(imports.env, {
-            solgame_monotonic_ms: () => performance.now(),
+            solgame_monotonic_ms: visibleMs,
             solgame_wall_ms: () => Date.now(),
             solgame_random: () => crypto.getRandomValues(new Uint32Array(1))[0],
             solgame_fullscreen: () => document.fullscreenElement ? 1 : 0,

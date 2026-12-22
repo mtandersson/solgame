@@ -53,7 +53,7 @@ impl Settings {
     fn save(self) -> io::Result<()> {
         let path =
             user_config("sound.conf").ok_or_else(|| io::Error::other("no config directory"))?;
-        std::fs::create_dir_all(path.parent().unwrap())?;
+        solgame_app::files::create_dir_all(path.parent().unwrap())?;
         atomic_save(&path, self.encode().as_bytes())
     }
 }
@@ -138,7 +138,7 @@ pub struct Player {
 impl Player {
     pub fn load() -> Self {
         let settings = user_config("sound.conf")
-            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|p| solgame_app::files::read_to_string(p).ok())
             .map(|s| Settings::parse(&s))
             .unwrap_or_default();
         OPTIONS.set(settings);

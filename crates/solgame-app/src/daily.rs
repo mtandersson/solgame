@@ -188,7 +188,7 @@ pub fn note_attempt(day: Day) {
 
 fn read(path: &Path) -> std::io::Result<Vec<Day>> {
     let invalid = || std::io::Error::new(std::io::ErrorKind::InvalidData, "Invalid daily file");
-    let text = match std::fs::read_to_string(path) {
+    let text = match solgame_app::files::read_to_string(path) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => return Err(error),
@@ -215,7 +215,7 @@ fn record(path: &Path, day: Day) -> std::io::Result<()> {
         text.push_str(&format!("{day}\n"));
     }
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
+        solgame_app::files::create_dir_all(parent)?;
     }
     atomic_save(path, text.as_bytes())
 }

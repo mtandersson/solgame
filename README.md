@@ -251,6 +251,9 @@ or a chat. It lists the version, deal, moves, time, main options and every
 pile. Cards in square brackets are face down, so the text reveals them. The last
 line replays the moves: it is a save file in base64. A won deal has no replay line.
 
+If the desktop game cannot confirm that the text is on the clipboard, for either copy
+command, it says so and saves the text to `copied.txt` in its settings folder.
+
 ### Play standard FreeCell in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game freecell --seed 5`.

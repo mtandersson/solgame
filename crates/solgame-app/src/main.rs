@@ -3657,7 +3657,7 @@ async fn main() {
     let mut help_tab = rules_help::Tab::default();
     let mut rules_scroll = rules_help::RulesScroll::default();
     let mut shortcuts_scroll = rules_help::RulesScroll::default();
-    let mut checkpoint_status = None;
+    let mut checkpoint_status = None::<String>;
     let mut unrecorded_win = false;
     let mut recent = None;
     let mut history_summary = None;
@@ -4298,14 +4298,14 @@ async fn main() {
                 },
             );
             let copied = clipboard::Copied::GameState.copy(&text);
-            // Shown until the next key or click, like Copy deal.
-            checkpoint_status = Some(copied);
             down = None;
             generic_down = None;
             held::take();
             clicks = table_input::Clicks::default();
             draw_board!();
-            chrome::message(copied);
+            chrome::message(&copied);
+            // Shown until the next key or click, like Copy deal.
+            checkpoint_status = Some(copied);
             present().await;
             continue;
         }
@@ -4759,7 +4759,7 @@ async fn main() {
                                 CheckpointCommand::Resume => "Could not resume a saved unfinished deal. This deal is unchanged.",
                             }
                         }
-                    });
+                    }.to_owned());
                 }
             }
             if let Some(active) = &table.forty {
@@ -4769,7 +4769,7 @@ async fn main() {
             }
             if let Some(request) = dialogs.pending() {
                 checkpoint_dialog(request.command);
-            } else if let Some(status) = checkpoint_status {
+            } else if let Some(status) = &checkpoint_status {
                 checkpoint_message(status);
             }
             next_auto = get_time() + 0.22;
@@ -5084,7 +5084,7 @@ async fn main() {
                         active_variant,
                         table.next_scoring(),
                     ));
-                } else if let Some(message) = checkpoint_status {
+                } else if let Some(message) = &checkpoint_status {
                     checkpoint_message(message);
                 }
             } else if let Some(loaded) = &recent {
@@ -5300,7 +5300,7 @@ async fn main() {
                     "You won! Could not save local history. Your deal is unchanged.",
                 );
             }
-            if let Some(status) = checkpoint_status {
+            if let Some(status) = &checkpoint_status {
                 checkpoint_message(status);
             }
             if staged {
@@ -5520,7 +5520,7 @@ async fn main() {
             }
         }
 
-        if let Some(status) = checkpoint_status {
+        if let Some(status) = &checkpoint_status {
             checkpoint_message(status);
         }
         if history_save_failed && table.game.is_won() && confirm.is_none() && !victory.active() {

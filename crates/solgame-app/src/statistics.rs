@@ -13,6 +13,8 @@ pub(crate) const ROWS: usize = 10;
 
 #[derive(Default)]
 pub struct Statistics {
+    /// The rows: every built-in game, then the player's own rules that have a record.
+    games: Vec<Variant>,
     selected: usize,
     armed: Option<Option<Variant>>,
     failed: bool,
@@ -48,15 +50,29 @@ impl Statistics {
     pub fn open(&mut self, variant: Variant) {
         *self = Self {
             current: Some(variant),
-            selected: Variant::all()
-                .iter()
-                .position(|v| *v == variant)
-                .unwrap_or_default(),
+            games: Variant::all().to_vec(),
             ..Self::default()
         };
+        self.selected = self.include(variant);
+    }
+
+    /// The row of `variant`, added if it is not a built-in game.
+    fn include(&mut self, variant: Variant) -> usize {
+        self.games
+            .iter()
+            .position(|v| *v == variant)
+            .unwrap_or_else(|| {
+                self.games.push(variant);
+                self.games.len() - 1
+            })
     }
     /// The attempts to list under the current filter, newest start first.
     pub fn load(&mut self, history: &History) -> Result<Vec<Win>, String> {
+        // Rows for own rules cover every result, whatever the list below shows.
+        // A damaged record of another kind must not hide the list itself.
+        for (win, _) in history.attempts(None).unwrap_or_default() {
+            self.include(win.deal.variant);
+        }
         let mut attempts = history.attempts(self.filter).map_err(|e| e.to_string())?;
         if let Some(variant) = self.current.filter(|_| self.only_current) {
             attempts.retain(|(win, _)| win.deal.variant == variant);
@@ -118,11 +134,11 @@ impl Statistics {
         }
         if next != self.selected {
             self.cancel();
-            self.selected = next.min(Variant::all().len() - 1);
+            self.selected = next.min(self.games.len().saturating_sub(1));
             self.failed = false;
         }
         let request = if click && RESET.contains(mouse) {
-            Some(Some(Variant::all()[self.selected]))
+            self.games.get(self.selected).copied().map(Some)
         } else if click && ALL.contains(mouse) {
             Some(None)
         } else {
@@ -168,12 +184,7 @@ impl Statistics {
             ],
             gold,
         );
-        for (i, &game) in Variant::all()
-            .iter()
-            .skip(self.start())
-            .take(ROWS)
-            .enumerate()
-        {
+        for (i, &game) in self.games.iter().skip(self.start()).take(ROWS).enumerate() {
             let r = row(i);
             if self.selected == self.start() + i {
                 plate(r, 4., rgb(palette().selected));
@@ -217,7 +228,7 @@ impl Statistics {
             format!(
                 "↑ ↓ or scroll · Game {} of {}",
                 self.selected + 1,
-                Variant::all().len()
+                self.games.len()
             )
         };
         words(&hint, 62., 551., 16., rgb(palette().muted));
@@ -323,6 +334,31 @@ mod tests {
         stats.cycle_filter();
         assert_eq!(stats.filter_label(), "Show: Abandoned (F)");
         assert_eq!(stats.load(&history).unwrap().len(), 1);
+        std::fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn own_rules_get_a_row_of_their_own_apart_from_the_built_in_game() -> std::io::Result<()> {
+        let dir = std::env::temp_dir().join(format!("solgame-own-stats-{}", std::process::id()));
+        let history = History::new(dir.clone());
+        let own = Variant::from_game_id("klondike-draw1--d2").unwrap();
+        history.record(
+            Attempt::start(Deal {
+                variant: own,
+                shuffle_version: 1,
+                seed: 3,
+            })
+            .won(5),
+        )?;
+        let mut stats = Statistics::default();
+        stats.open(Variant::KlondikeDrawOne);
+        assert!(!stats.games.contains(&own));
+        stats.load(&history).unwrap();
+        stats.load(&history).unwrap();
+        assert_eq!(stats.games.iter().filter(|v| **v == own).count(), 1);
+        let summary = history.summary()?;
+        assert_eq!(summary.for_variant(own).wins, 1);
+        assert_eq!(summary.for_variant(Variant::KlondikeDrawOne).played(), 0);
         std::fs::remove_dir_all(dir)
     }
 }

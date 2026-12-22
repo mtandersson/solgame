@@ -7,6 +7,7 @@
 
 use solgame_core::engine::{
     freecell::{BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
+    house_rules,
     klondike::{EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON},
     registry::{self, Entry},
     spider::{SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
@@ -65,9 +66,23 @@ impl SpecGame {
         &ALL
     }
 
-    /// The spec game with this registry id, also used as its storage key.
+    /// The spec game with this registry id, also used as its storage key. A game
+    /// with the player's own rules is one too, whatever table its original uses.
     pub fn from_id(id: &str) -> Option<Self> {
-        Self::all().iter().copied().find(|game| game.0 == id)
+        Self::all()
+            .iter()
+            .copied()
+            .find(|game| game.0 == id)
+            .or_else(|| {
+                house_rules::parts(id)?;
+                registry::lookup_str(id).map(|entry| Self(entry.id().as_str()))
+            })
+    }
+
+    /// Whether this is a built-in game with the player's own rules. Such games
+    /// are not in [`SpecGame::all`].
+    pub fn has_own_rules(self) -> bool {
+        house_rules::parts(self.0).is_some()
     }
 
     /// The spec game stored under `key`: its registry id, or a key that an
@@ -109,6 +124,18 @@ impl SpecGame {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn own_rules_are_a_separate_game_with_a_stable_key() {
+        let game = SpecGame::from_key("klondike-draw1--d2-r1").unwrap();
+        assert_eq!(game.id(), "klondike-draw1--d2-r1");
+        assert_eq!(Some(game), SpecGame::from_id("klondike-draw1--d2-r1"));
+        assert!(game.has_own_rules());
+        assert!(!SpecGame::all().contains(&game));
+        assert_eq!(game.title(), "Klondike: draw 2, 1 redeal");
+        assert_eq!(SpecGame::from_id("klondike-draw1--d1"), None);
+        assert!(!SpecGame::from_id("alaska").unwrap().has_own_rules());
+    }
 
     #[test]
     fn every_registered_game_is_native_or_spec_exactly_once() {

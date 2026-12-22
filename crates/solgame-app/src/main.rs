@@ -3051,11 +3051,16 @@ fn live_rules<'a>(
 }
 
 fn catalog_for_table(active: &GenericTable) -> CatalogVariant {
-    crate::variant::VARIANTS
-        .iter()
-        .copied()
-        .find(|item| item.history_variant() == active.variant())
-        .expect("generic game has a catalog entry")
+    CatalogVariant::from_history(active.variant()).expect("generic game has a catalog identity")
+}
+
+#[test]
+fn own_rules_on_the_board_have_a_catalog_identity() {
+    let own = GenericTable::new("klondike-draw1--d2-r1", 5).unwrap();
+    assert_eq!(
+        catalog_for_table(&own).favorite_key(),
+        "klondike-draw1--d2-r1"
+    );
 }
 
 fn launch_deal(

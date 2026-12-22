@@ -16,11 +16,7 @@ pub fn row_at(wins: &[Win], mouse: Vec2) -> Option<usize> {
 }
 
 pub fn replay_profile(deal: Deal) -> Option<Profile> {
-    let profile = crate::variant::VARIANTS
-        .iter()
-        .copied()
-        .find(|v| v.history_variant() == deal.variant)?
-        .checkpoint_profile()?;
+    let profile = crate::variant::Variant::from_history(deal.variant)?.checkpoint_profile()?;
     (profile.shuffle_version() == deal.shuffle_version).then_some(profile)
 }
 

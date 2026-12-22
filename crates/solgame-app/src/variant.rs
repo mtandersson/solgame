@@ -221,6 +221,16 @@ impl Variant {
         }
     }
 
+    /// The catalog identity of a game in history.
+    pub fn from_history(variant: solgame_app::history::Variant) -> Option<Self> {
+        match variant {
+            solgame_app::history::Variant::Spec(game) => Some(Self::Spec(game)),
+            native => NATIVE
+                .into_iter()
+                .find(|candidate| candidate.history_variant() == native),
+        }
+    }
+
     pub fn navigation(self) -> Navigation {
         self.metadata().navigation
     }

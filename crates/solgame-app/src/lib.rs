@@ -5,6 +5,7 @@ pub mod auto_pacing;
 pub mod board;
 pub mod card_spacing;
 mod desktop;
+pub mod dial;
 pub mod feedback;
 pub mod freecell_game;
 #[doc(hidden)]

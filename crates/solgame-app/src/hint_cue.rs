@@ -72,6 +72,7 @@ pub(crate) fn visible_indices(
             continue;
         }
         let rects = board.card_rects(game, zone);
+        let angle = board.angle(zone);
         for (i, (&r, card)) in rects.iter().zip(cards).enumerate() {
             if !card.face_up {
                 continue;
@@ -81,15 +82,31 @@ pub(crate) fn visible_indices(
             } else {
                 r
             };
-            let height = rects.get(i + 1).map_or(r.h, |next| next.y - r.y);
+            // A covered card on a turned pile shows either end, so both count.
+            let turned = |index: Rect| {
+                let center = solgame_app::dial::turn(index.center(), r.center(), angle);
+                index.offset(center - index.center())
+            };
+            let height = rects.get(i + 1).map_or(r.h, |next| {
+                if board.whole_faces() {
+                    next.center().distance(r.center())
+                } else {
+                    next.y - r.y
+                }
+            });
             if height <= 0. {
                 continue;
             }
             let w = r.w * 0.22 + 7.;
             let h = (r.h * 0.25).min(height) + 7.;
-            indices.push(Rect::new(r.x - 7., r.y - 7., w + 7., h + 7.));
-            if i + 1 == cards.len() {
-                indices.push(Rect::new(r.right() - w, r.bottom() - h, w + 7., h + 7.));
+            indices.push(turned(Rect::new(r.x - 7., r.y - 7., w + 7., h + 7.)));
+            if i + 1 == cards.len() || board.whole_faces() {
+                indices.push(turned(Rect::new(
+                    r.right() - w,
+                    r.bottom() - h,
+                    w + 7.,
+                    h + 7.,
+                )));
             }
         }
     }

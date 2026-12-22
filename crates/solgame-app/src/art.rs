@@ -699,6 +699,22 @@ fn squeezed(r: Rect, scale: f32, draw: impl FnOnce()) {
     unsafe { get_internal_gl() }.quad_gl.pop_model_matrix();
 }
 
+/// Draw `draw` turned by `angle` radians around the centre of `r`.
+pub fn turned(r: Rect, angle: f32, draw: impl FnOnce()) {
+    if angle == 0. {
+        return draw();
+    }
+    let center = r.center().extend(0.);
+    let matrix = Mat4::from_translation(center)
+        * Mat4::from_rotation_z(angle)
+        * Mat4::from_translation(-center);
+    unsafe { get_internal_gl() }
+        .quad_gl
+        .push_model_matrix(matrix);
+    draw();
+    unsafe { get_internal_gl() }.quad_gl.pop_model_matrix();
+}
+
 /// Horizontal scale of a card turning over: 1 -> 0 -> 1 as `phase` runs 0..1,
 /// and whether the face (second half) is the side showing.
 pub fn flip_shape(phase: f32) -> (f32, bool) {

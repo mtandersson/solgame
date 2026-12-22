@@ -801,7 +801,7 @@ fn draw_foundation_motion(motion: &FoundationMotion, now: f64) {
 }
 
 thread_local! {
-    static DEALING: std::cell::RefCell<Vec<(Rect, Option<solgame_core::Card>)>> = const {
+    static DEALING: std::cell::RefCell<Vec<(Rect, f32, Option<solgame_core::Card>)>> = const {
         std::cell::RefCell::new(Vec::new())
     };
 }
@@ -812,7 +812,7 @@ fn paint_dealt(
     motion: DealMotion,
     origin: Rect,
     (ordinal, total): (usize, usize),
-    target: Rect,
+    (target, angle): (Rect, f32),
     card: solgame_core::Card,
     face_up: bool,
 ) -> bool {
@@ -823,7 +823,7 @@ fn paint_dealt(
             // only once the settled board shows it. Spider's later stock row
             // retains its existing face-up motion.
             let face = (motion.is_spider_stock_row() && face_up).then_some(card);
-            DEALING.with(|d| d.borrow_mut().push((at, face)));
+            DEALING.with(|d| d.borrow_mut().push((at, angle, face)));
             false
         }
         Dealt::Landed => true,
@@ -832,12 +832,14 @@ fn paint_dealt(
 
 /// Draw the cards flying out of the deck above everything else.
 fn draw_dealing(look: Appearance) {
-    for (rect, face) in DEALING.with(|d| std::mem::take(&mut *d.borrow_mut())) {
-        if let Some(card) = face {
-            face_themed(rect, card, look.face);
-        } else {
-            card_back_themed(rect, look.back);
-        }
+    for (rect, angle, face) in DEALING.with(|d| std::mem::take(&mut *d.borrow_mut())) {
+        art::turned(rect, angle, || {
+            if let Some(card) = face {
+                face_themed(rect, card, look.face);
+            } else {
+                card_back_themed(rect, look.back);
+            }
+        });
     }
 }
 
@@ -1332,12 +1334,26 @@ fn even_a_face_up_destination_keeps_its_face_out_of_the_opening_overlay() {
         suit: Suit::Clubs,
         rank: solgame_core::Rank::Ace,
     };
-    assert!(!paint_dealt(motion, origin, (0, 1), target, face, true));
+    assert!(!paint_dealt(
+        motion,
+        origin,
+        (0, 1),
+        (target, 0.),
+        face,
+        true
+    ));
     let flights = DEALING.with(|d| std::mem::take(&mut *d.borrow_mut()));
     assert_eq!(flights.len(), 1);
-    assert_eq!(flights[0].1, None);
+    assert_eq!(flights[0].2, None);
     motion.advance(0.0, true);
-    assert!(paint_dealt(motion, origin, (0, 1), target, face, true));
+    assert!(paint_dealt(
+        motion,
+        origin,
+        (0, 1),
+        (target, 0.),
+        face,
+        true
+    ));
 }
 
 fn render_generic(
@@ -1414,7 +1430,8 @@ fn render_generic(
             } else {
                 amounts
             },
-            track: game.spec().decks == 1,
+            // They also glide upright, so the turned cards of Clock wait for #805.
+            track: game.spec().decks == 1 && !b.whole_faces(),
             waste_from_stock: false,
             // A pyramid's removed pile shows as one counted card back.
             shown: &|zone, len| {
@@ -6906,7 +6923,7 @@ mod tests {
                 motion,
                 deck,
                 (0, COLUMN_COUNT),
-                projected[0].0,
+                (projected[0].0, 0.),
                 spider_table::card_face(projected[0].1),
                 projected[0].1.face_up,
             ));
@@ -6914,13 +6931,13 @@ mod tests {
                 motion,
                 deck,
                 (1, COLUMN_COUNT),
-                projected[1].0,
+                (projected[1].0, 0.),
                 spider_table::card_face(projected[1].1),
                 projected[1].1.face_up,
             ));
             let flights = DEALING.with(|d| std::mem::take(&mut *d.borrow_mut()));
             assert_eq!(flights.len(), 1);
-            let (origin, face) = flights[0];
+            let (origin, _, face) = flights[0];
             assert!((origin.x - deck.x).abs() < 5.);
             assert_eq!(face, Some(spider_table::card_face(projected[0].1)));
 

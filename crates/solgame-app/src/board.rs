@@ -32,6 +32,11 @@ pub fn set_visible_span(x: f32, width: f32) {
     SPAN.with(|span| span.set((x, width.max(BOARD_WIDTH))));
 }
 
+/// The horizontal span of board space on screen, as `(x, width)`.
+pub fn visible_span() -> (f32, f32) {
+    SPAN.with(std::cell::Cell::get)
+}
+
 /// Additional logical board height made available by a taller client.
 pub fn set_extra_height(extra: f32) {
     EXTRA_HEIGHT.set(extra.max(0.));

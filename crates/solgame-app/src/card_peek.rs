@@ -2,12 +2,17 @@
 //! the actual paint order covers waste fans, free layouts and Pyramid too.
 use crate::art::{centered, face_themed, plate, rgb, FaceTheme};
 use macroquad::prelude::*;
+use solgame_app::dial::{bounds, turn};
 use solgame_core::Card;
 use std::cell::RefCell;
 
 struct Face {
     card: Card,
+    /// Visible parts, turned back by `angle` around the origin of the board.
     visible: Vec<Rect>,
+    /// How far the card is turned, in radians. Cards only cover others that
+    /// are turned the same way: differently turned piles never overlap.
+    angle: f32,
     covered: bool,
 }
 
@@ -17,10 +22,12 @@ thread_local! {
 
 /// Later cards can hide any part of an earlier one. A back masks what is
 /// under it without ever supplying a card identity.
-pub fn painted(rect: Rect, face: Option<Card>) {
+pub fn painted((rect, angle): (Rect, f32), face: Option<Card>) {
+    let center = turn(rect.center(), Vec2::ZERO, -angle);
+    let rect = rect.offset(center - rect.center());
     CAPTURE.with_borrow_mut(|slot| {
         let Some(faces) = slot else { return };
-        for old in faces.iter_mut() {
+        for old in faces.iter_mut().filter(|old| old.angle == angle) {
             if old
                 .visible
                 .iter()
@@ -34,10 +41,17 @@ pub fn painted(rect: Rect, face: Option<Card>) {
             faces.push(Face {
                 card,
                 visible: vec![rect],
+                angle,
                 covered: false,
             });
         }
     });
+}
+
+/// The box around `r`, a part stored turned back by `angle`, where it is drawn.
+fn turned_bounds(r: Rect, angle: f32) -> Rect {
+    let center = turn(r.center(), Vec2::ZERO, angle);
+    bounds(r.offset(center - r.center()), angle)
 }
 
 fn outside(r: Rect, cover: Rect) -> Vec<Rect> {
@@ -65,6 +79,7 @@ fn candidates(draw: impl FnOnce()) -> Vec<Face> {
 
 fn at(faces: &[Face], point: Vec2) -> Option<usize> {
     faces.iter().rposition(|face| {
+        let point = turn(point, Vec2::ZERO, -face.angle);
         face.visible.iter().any(|r| {
             point.x >= r.x && point.x < r.right() && point.y >= r.y && point.y < r.bottom()
         })
@@ -122,6 +137,13 @@ impl Peek {
         let view = crate::viewport::projected();
         let mut faces = candidates(board);
         faces.retain_mut(|face| {
+            if face.angle != 0. {
+                // Turned parts are kept whole when any of them is in a zoomed view.
+                let angle = face.angle;
+                face.visible
+                    .retain(|&r| turned_bounds(r, angle).overlaps(&view));
+                return !face.visible.is_empty();
+            }
             face.visible = face
                 .visible
                 .iter()
@@ -154,12 +176,16 @@ impl Peek {
             }
         };
         let face = &faces[index];
-        let anchor = face.visible[0].center();
+        let anchor = turn(face.visible[0].center(), Vec2::ZERO, face.angle);
         let panel = panel_for(anchor, view);
         let y = panel.y;
         let gold = rgb(0xffdb87);
         for r in &face.visible {
-            draw_rectangle_lines(r.x, r.y, r.w, r.h, 4., gold);
+            let center = turn(r.center(), Vec2::ZERO, face.angle);
+            let r = r.offset(center - r.center());
+            crate::art::turned(r, face.angle, || {
+                draw_rectangle_lines(r.x, r.y, r.w, r.h, 4., gold)
+            });
         }
         plate(panel, 9., gold);
         plate(
@@ -210,10 +236,10 @@ mod tests {
     #[test]
     fn only_a_partly_visible_face_is_inspectable() {
         let faces = candidates(|| {
-            painted(Rect::new(0., 0., 80., 100.), Some(ACE));
-            painted(Rect::new(0., 0., 80., 100.), None);
-            painted(Rect::new(0., 20., 80., 100.), Some(ACE));
-            painted(Rect::new(0., 40., 80., 100.), Some(ACE));
+            painted((Rect::new(0., 0., 80., 100.), 0.), Some(ACE));
+            painted((Rect::new(0., 0., 80., 100.), 0.), None);
+            painted((Rect::new(0., 20., 80., 100.), 0.), Some(ACE));
+            painted((Rect::new(0., 40., 80., 100.), 0.), Some(ACE));
         });
         assert_eq!(faces.len(), 1);
         assert_eq!(at(&faces, vec2(20., 10.)), None);
@@ -224,10 +250,26 @@ mod tests {
     #[test]
     fn two_neighbors_can_cover_a_card_completely() {
         let faces = candidates(|| {
-            painted(Rect::new(0., 0., 80., 100.), Some(ACE));
-            painted(Rect::new(-40., 0., 80., 100.), None);
-            painted(Rect::new(40., 0., 80., 100.), None);
+            painted((Rect::new(0., 0., 80., 100.), 0.), Some(ACE));
+            painted((Rect::new(-40., 0., 80., 100.), 0.), None);
+            painted((Rect::new(40., 0., 80., 100.), 0.), None);
         });
         assert!(faces.is_empty());
+    }
+
+    #[test]
+    fn a_turned_card_is_found_on_its_visible_edge_and_kept_when_half_in_view() {
+        let angle = std::f32::consts::FRAC_PI_2;
+        let card = |x| Rect::new(x, 300., 80., 100.);
+        // Three o'clock: the covered card sticks out to the right.
+        let faces = candidates(|| {
+            painted((card(420.), angle), Some(ACE));
+            painted((card(400.), angle), None);
+        });
+        assert_eq!(at(&faces, vec2(502., 350.)), Some(0));
+        assert_eq!(at(&faces, vec2(450., 350.)), None);
+        let part = turned_bounds(faces[0].visible[0], angle);
+        assert!((part.x - 490.).abs() < 0.01 && (part.w - 20.).abs() < 0.01);
+        assert!(part.overlaps(&Rect::new(0., 0., 495., 600.)));
     }
 }

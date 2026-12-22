@@ -327,7 +327,6 @@ impl Practice {
                 deal_total: 0,
                 stock_amounts: StockAmounts::for_game(game),
                 track: false,
-                waste_from_stock: false,
                 shown: &|_, n| n,
                 spread: &|_, _| None,
                 empty: &|_| Some(None),

@@ -143,7 +143,6 @@ pub(crate) fn render_free(
             deal_total: total,
             stock_amounts: StockAmounts::default(),
             track: flight.is_none(),
-            waste_from_stock: false,
             // The one flying card is drawn once above the stage's other cards.
             shown: &|zone, len| {
                 if let Some(step) = &flight {

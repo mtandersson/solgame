@@ -3,13 +3,16 @@
 //! outlines, the deal animation, and the selection and keyboard focus frames.
 //! Chrome and labels outside the piles stay with the caller.
 
+use crate::card_flight::{Flights, Place, Show};
+use crate::held;
 use crate::{
-    art, board_band, board_face, card_back_themed, card_flight, draw_dealing, empty, face_band,
-    face_themed, focus_frame, paint_dealt, rgb, Appearance, DealMotion,
+    art, card_back_themed, card_flight, card_turning, draw_dealing, empty, face_band, face_themed,
+    focus_frame, paint_dealt, rgb, Appearance, DealMotion,
 };
 use macroquad::prelude::{draw_line, draw_rectangle, Color, Rect, WHITE};
 use solgame_app::dial;
 use solgame_app::generic_board::GenericBoard;
+use solgame_app::host::{BoardView, Pile};
 use solgame_app::stock_display::{StockAmounts, StockDisplay};
 use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
 
@@ -36,8 +39,6 @@ pub struct Paint<'a> {
     /// Report cards to the shared glide queue, so moves glide and turns flip.
     /// The caller brackets the frame with `card_flight` begin and `draw_flights`.
     pub track: bool,
-    /// Cards newly shown on the waste glide in from the stock (Klondike's draw).
-    pub waste_from_stock: bool,
     /// How many of a zone's cards (it holds the second argument) stay on the
     /// board; the rest are dragged or flying off. Usually `held::zone_shown`.
     pub shown: &'a dyn Fn(ZoneId, usize) -> usize,
@@ -293,33 +294,125 @@ fn blocked_stock(slot: Rect, label: &str) {
     crate::centered(label, band.center().x, band.center().y + 4., size, WHITE);
 }
 
+/// One pile as it is drawn this frame.
+struct Laid {
+    pile: Pile,
+    /// How many of its cards are on the board; the rest are held or gone.
+    count: usize,
+    /// The lowest card of a stacked pile that shows apart from the stack.
+    spread: Option<usize>,
+    /// How each card is drawn while it may be moving.
+    shows: Vec<Show>,
+}
+
+/// Lay out every pile and report each physical card of it to the glide queue.
+fn lay_out(
+    game: &RuleGame,
+    board: &GenericBoard,
+    shown: &dyn Fn(ZoneId, usize) -> usize,
+    spread: &dyn Fn(ZoneId, usize) -> Option<Rect>,
+    mut flights: Option<&mut Flights>,
+) -> Vec<Laid> {
+    let held = held::current().map_or_else(Vec::new, |held| held.rects());
+    let view = BoardView { game, board };
+    view.piles()
+        .map(|mut pile| {
+            let cards = game.zone(pile.zone);
+            let count = shown(pile.zone, cards.len()).min(cards.len());
+            let mut lowest = None;
+            let mut apart = vec![false; cards.len()];
+            if !pile.fanned {
+                for (index, rect) in pile.rects.iter_mut().enumerate().take(count) {
+                    if let Some(at) = spread(pile.zone, index) {
+                        *rect = at;
+                        apart[index] = true;
+                        lowest = lowest.or(Some(index));
+                    }
+                }
+            }
+            // The cards missing from the pile are the ones under the pointer,
+            // unless they left it for good (a victory, Pyramid's removed pile).
+            let missing = &cards[count..];
+            let dragged = !missing.is_empty()
+                && missing.len() == held.len()
+                && missing
+                    .iter()
+                    .zip(&held)
+                    .all(|(c, (card, _))| c.card == *card);
+            let shows = cards
+                .iter()
+                .zip(&pile.rects)
+                .enumerate()
+                .map(|(index, (state, &rect))| {
+                    let Some(flights) = flights.as_deref_mut() else {
+                        return Show::Rest;
+                    };
+                    let place = Place {
+                        zone: pile.zone,
+                        slot: pile.slot,
+                        rect,
+                        angle: pile.angle,
+                        face_up: state.face_up,
+                        visible: index < count
+                            && (pile.fanned || index + 1 == count || apart[index]),
+                    };
+                    if index >= count && dragged {
+                        let rect = held[index - count].1;
+                        let held = Place {
+                            rect,
+                            angle: 0.,
+                            ..place
+                        };
+                        flights.hold(state.instance, held);
+                        return Show::Away;
+                    }
+                    flights.place(state.instance, state.card, place)
+                })
+                .collect();
+            Laid {
+                pile,
+                count,
+                spread: lowest,
+                shows,
+            }
+        })
+        .collect()
+}
+
 /// Every pile of the table. Stacked piles show their top card only.
 pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
     let total = paint.deal_total;
     let stock = game.spec().first_of(ZoneRole::Stock);
     let stock_display = StockDisplay::for_game(game);
-    use solgame_app::host::{BoardView, Pile};
-    let view = BoardView { game, board };
-    for Pile {
-        zone,
-        slot,
-        mut rects,
-        fanned,
-        angle,
-    } in view.piles()
+    let piles = if paint.track {
+        card_flight::with(|f| lay_out(game, board, paint.shown, paint.spread, Some(f)))
+    } else {
+        lay_out(game, board, paint.shown, paint.spread, None)
+    };
+    for Laid {
+        pile:
+            Pile {
+                zone,
+                slot,
+                mut rects,
+                fanned,
+                angle,
+            },
+        count,
+        spread,
+        shows,
+    } in piles
     {
-        let all = game.zone(zone);
         // Cards being dragged are drawn under the pointer, not on their pile.
-        let cards = &all[..(paint.shown)(zone, all.len()).min(all.len())];
-        rects.truncate(cards.len());
-        let mut start = cards.len().saturating_sub(1);
-        if !fanned {
-            for (index, rect) in rects.iter_mut().enumerate() {
-                if let Some(spread) = (paint.spread)(zone, index) {
-                    *rect = spread;
-                    start = start.min(index);
-                }
-            }
+        let cards = &game.zone(zone)[..count];
+        rects.truncate(count);
+        let mut start = count.saturating_sub(1);
+        if let Some(lowest) = spread {
+            start = start.min(lowest);
+        }
+        // Until its new top lands, a stacked pile shows the card beneath.
+        if let Some(rest) = shows[..count].iter().rposition(|s| *s != Show::Away) {
+            start = start.min(rest);
         }
         if cards.is_empty() {
             if let Some(label) = (paint.empty)(zone) {
@@ -334,13 +427,6 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
         }
         if fanned {
             start = 0;
-        }
-        let from_stock = paint.track
-            && paint.waste_from_stock
-            && game.spec().zones[zone.index()].role == ZoneRole::Waste;
-        if from_stock {
-            let stock = game.spec().first_of(ZoneRole::Stock);
-            card_flight::with(|f| f.spawn_from(stock.and_then(|z| board.slot(z))));
         }
         // During an opening, even cards that will be covered on a
         // stacked destination need a flight of their own.
@@ -368,11 +454,12 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                     continue;
                 }
             }
-            if index < start {
+            if index < start || shows[index] == Show::Away {
                 continue;
             }
-            let next_landed =
-                (paint.deal_order)(zone, index + 1).is_none_or(|o| paint.motion.landed(o, total));
+            let next_landed = shows.get(index + 1) != Some(&Show::Away)
+                && (paint.deal_order)(zone, index + 1)
+                    .is_none_or(|o| paint.motion.landed(o, total));
             let band = rects
                 .get(index + 1)
                 .filter(|_| fanned && next_landed && !board.whole_faces())
@@ -382,25 +469,18 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                 (state.face_up && game.spec().zones[zone.index()].role != ZoneRole::Stock)
                     .then_some(state.card),
             );
-            art::turned(rect, angle, || match (state.face_up, band, paint.track) {
-                // Face-down places are noted even untracked, so a turned card flips.
-                (false, _, _) => {
-                    card_flight::with(|f| f.note_down(rect));
-                    card_back_themed(rect, paint.look.back);
-                }
-                // On a turned pile the next card slides into the place of the one
-                // that left, so a back drawn there before is not this card.
-                (true, _, _) if board.whole_faces() => {
-                    face_themed(rect, state.card, paint.look.face)
-                }
-                (true, Some(band), true) => board_band(band, state.card, paint.look.face),
-                (true, Some(band), false) => {
-                    art::face_turning(band, |r| face_band(r, state.card, paint.look.face))
-                }
-                (true, None, true) => board_face(rect, state.card, paint.look.face),
-                (true, None, false) => {
-                    art::face_turning(rect, |r| face_themed(r, state.card, paint.look.face))
-                }
+            art::turned(rect, angle, || match (shows[index], state.face_up, band) {
+                (Show::Turning(phase), face_up, _) => card_turning(
+                    rect,
+                    phase,
+                    state.card,
+                    face_up,
+                    paint.look.face,
+                    paint.look.back,
+                ),
+                (_, false, _) => card_back_themed(rect, paint.look.back),
+                (_, true, Some(band)) => face_band(band, state.card, paint.look.face),
+                (_, true, None) => face_themed(rect, state.card, paint.look.face),
             });
             if state.face_up && (paint.dimmed)(zone, index) {
                 art::turned(rect, angle, || {
@@ -408,16 +488,14 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                 });
             }
         }
-        if from_stock {
-            card_flight::with(|f| f.spawn_from(None));
-        }
         // A stacked pile whose card is still on its way shows its outline.
-        if !fanned && !landed.iter().any(|&card| card) && !landed.is_empty() {
+        let settled = |index: usize| landed[index] && shows[index] != Show::Away;
+        if !fanned && !cards.is_empty() && !(0..count).any(settled) {
             if let Some(label) = (paint.empty)(zone) {
                 empty(slot, label);
             }
         }
-        if Some(zone) == stock && landed.last() == Some(&true) {
+        if Some(zone) == stock && count > 0 && settled(count - 1) {
             if let Some(&rect) = rects.last() {
                 if let Some(StockDisplay::Blocked(label)) = stock_display {
                     blocked_stock(rect, label);
@@ -429,7 +507,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                 // A stacked pile shows only its top card (or a spread-out one).
                 let drawn =
                     fanned || index + 1 == cards.len() || (paint.spread)(zone, index).is_some();
-                if drawn && state.face_up && state.card == wanted && landed[index] {
+                if drawn && state.face_up && state.card == wanted && settled(index) {
                     // On a fanned pile only the part not covered by the next card shows.
                     let shown = rects
                         .get(index + 1)
@@ -595,5 +673,87 @@ mod tests {
         assert!(number_size > action_size && number_size > unit_size);
         assert!(compact_quantity_lines(Rect::new(0., 0., 66., 55.)).is_none());
         assert!(compact_quantity_lines(Rect::new(0., 0., 117., 145.)).is_none());
+    }
+
+    /// Every registered game: a card that can be seen before or after a move
+    /// and changes piles travels there, turning if its side changed, and undo
+    /// takes it back the same way.
+    #[test]
+    fn every_card_that_changes_piles_glides_in_every_game() {
+        use crate::card_flight::{Flights, Show};
+        use solgame_app::board::BoardLayout;
+        use solgame_core::engine::{registry, CardInstanceId, Game as _, RuleGame, ZoneId};
+        use std::collections::HashMap;
+
+        type Seen = HashMap<CardInstanceId, (ZoneId, Rect, bool, bool, Show)>;
+        fn frame(game: &RuleGame, flights: &mut Flights, now: f64) -> (Seen, usize) {
+            // Native tables choose their own layout.
+            let layout = match game.spec().id.as_str() {
+                "eight-off" => BoardLayout::EIGHT_OFF,
+                "seahaven-towers" => BoardLayout::SEAHAVEN,
+                _ => GenericBoard::layout_for_game(game),
+            };
+            let board = GenericBoard::new(game, layout);
+            flights.begin(now, true);
+            let piles = super::lay_out(game, &board, &|_, len| len, &|_, _| None, Some(flights));
+            let mut seen = Seen::new();
+            for laid in piles {
+                let cards = game.zone(laid.pile.zone);
+                for (i, card) in cards.iter().enumerate() {
+                    let visible = laid.pile.fanned || i + 1 == cards.len();
+                    let rect = laid.pile.rects[i];
+                    let show = laid.shows[i];
+                    seen.insert(
+                        card.instance,
+                        (laid.pile.zone, rect, card.face_up, visible, show),
+                    );
+                }
+            }
+            (seen, flights.finish().len())
+        }
+        fn check(id: &str, before: &Seen, after: &Seen, flown: usize) -> usize {
+            let mut moved = 0;
+            for (card, new) in after {
+                let Some(old) = before.get(card) else {
+                    continue;
+                };
+                if old.0 != new.0 && old.1.point().distance(new.1.point()) > 2. {
+                    assert_eq!(new.4, Show::Away, "{id}: {card:?} did not travel");
+                    moved += usize::from(old.3 || new.3);
+                }
+            }
+            assert!(flown >= moved, "{id}: {flown} of {moved} cards fly");
+            moved
+        }
+
+        for entry in registry::entries() {
+            let id = entry.id().as_str();
+            let mut game = entry.start(7).unwrap();
+            let mut flights = Flights::default();
+            let (mut now, mut moves, mut pick) = (0., 0, 11_usize);
+            for _ in 0..12 {
+                let actions = game.legal_actions();
+                if actions.is_empty() {
+                    break;
+                }
+                pick = pick.wrapping_mul(31).wrapping_add(7);
+                now += 10.;
+                let (before, _) = frame(&game, &mut flights, now);
+                assert!(before.values().all(|card| card.4 == Show::Rest), "{id}");
+                game.apply(actions[pick % actions.len()]).unwrap();
+                now += 0.01;
+                let (after, flown) = frame(&game, &mut flights, now);
+                moves += check(id, &before, &after, flown);
+                now += 10.;
+                frame(&game, &mut flights, now);
+                assert!(game.undo());
+                now += 0.01;
+                let (back, flown) = frame(&game, &mut flights, now);
+                check(id, &after, &back, flown);
+                game.apply(actions[pick % actions.len()]).unwrap();
+                frame(&game, &mut flights, now);
+            }
+            assert!(moves > 0, "{id}: no card ever travelled");
+        }
     }
 }

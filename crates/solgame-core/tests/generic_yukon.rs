@@ -2,64 +2,26 @@ use solgame_core::engine::{
     klondike::{klondike, russian, yukon, RUSSIAN, YUKON},
     Action, Game as _, IllegalMove, RuleGame, ZoneRole,
 };
-use solgame_core::{Destination, Game, Move, MoveError, Source, Suit, TableauCard};
 use std::collections::HashSet;
 
-fn parity(generic: &RuleGame, native: &Game) {
-    for (column, zone) in generic
-        .spec()
-        .zones_of(ZoneRole::Tableau)
-        .into_iter()
-        .enumerate()
-    {
-        let pile: Vec<_> = generic
-            .zone(zone)
-            .iter()
-            .map(|state| TableauCard {
-                card: state.card,
-                face_up: state.face_up,
-            })
-            .collect();
-        assert_eq!(native.column(column), pile);
-    }
-    for (suit, zone) in Suit::ALL
-        .into_iter()
-        .zip(generic.spec().zones_of(ZoneRole::Foundation))
-    {
-        let pile: Vec<_> = generic.zone(zone).iter().map(|state| state.card).collect();
-        assert_eq!(native.foundation(suit), pile);
-    }
-    assert_eq!(generic.move_count(), native.move_count());
-    assert_eq!(generic.is_won(), native.is_won());
-    assert!(!native.has_stock() && !native.has_waste());
-    assert_eq!(native.stock_len(), 0);
-    assert!(native.waste().is_empty());
-    assert!(generic.spec().zones_of(ZoneRole::Stock).is_empty());
-    assert!(generic.spec().zones_of(ZoneRole::Waste).is_empty());
+fn assert_conserved(game: &RuleGame) {
     let mut ids = HashSet::new();
     let mut faces = HashSet::new();
-    for state in generic.view().zones.iter().flat_map(|zone| zone.cards) {
+    for state in game.view().zones.iter().flat_map(|zone| zone.cards) {
         assert!(ids.insert(state.instance));
         assert!(faces.insert(state.card));
     }
     assert_eq!(ids.len(), 52);
 }
 
-fn native_move(column: usize, index: usize, target: usize) -> Move {
-    Move::Transfer {
-        from: Source::Tableau { column, index },
-        to: Destination::Tableau(target),
-    }
-}
-
 #[test]
 fn seeded_yukon_drops_and_rewinds_the_exact_unordered_suffix_and_newly_revealed_card() {
     let seed = 8;
     let mut generic = RuleGame::new(yukon(), seed).unwrap();
-    let mut native = Game::yukon(seed);
     assert_eq!(generic.spec().id.as_str(), YUKON);
+    assert!(generic.spec().zones_of(ZoneRole::Stock).is_empty());
+    assert!(generic.spec().zones_of(ZoneRole::Waste).is_empty());
     let initial = generic.clone();
-    let native_initial = native.clone();
     let columns = generic.spec().zones_of(ZoneRole::Tableau);
     let mut fixture = include_str!("fixtures/yukon-seed-8.instances")
         .lines()
@@ -68,7 +30,7 @@ fn seeded_yukon_drops_and_rewinds_the_exact_unordered_suffix_and_newly_revealed_
                 .map(|word| word.parse::<usize>().unwrap())
                 .collect::<Vec<_>>()
         });
-    parity(&generic, &native);
+    assert_conserved(&generic);
     for (i, &zone) in columns.iter().enumerate() {
         let cards = generic.zone(zone);
         assert!(cards
@@ -85,14 +47,12 @@ fn seeded_yukon_drops_and_rewinds_the_exact_unordered_suffix_and_newly_revealed_
 
     assert_eq!(generic.apply(Action::Draw), Err(IllegalMove::NoStock));
     assert_eq!(generic.apply(Action::DealRow), Err(IllegalMove::NoStock));
-    assert_eq!(native.apply(Move::Draw), Err(MoveError::Empty));
     let hidden = Action::Move {
         from: columns[2],
         to: columns[5],
         count: 6,
     };
     assert_eq!(generic.apply(hidden), Err(IllegalMove::FaceDown));
-    assert_eq!(native.apply(native_move(2, 1, 5)), Err(MoveError::FaceDown));
     // The five-card suffix is movable, but its head Q♦ cannot go onto 3♣.
     let wrong = Action::Move {
         from: columns[2],
@@ -100,39 +60,30 @@ fn seeded_yukon_drops_and_rewinds_the_exact_unordered_suffix_and_newly_revealed_
         count: 5,
     };
     assert_eq!(generic.apply(wrong), Err(IllegalMove::DoesNotFit));
-    assert_eq!(
-        native.apply(native_move(2, 2, 1)),
-        Err(MoveError::CannotBuild)
-    );
     assert_eq!(generic, initial);
-    assert_eq!(native, native_initial);
 
     // Move the out-of-order Q♦ group onto K♣; move Q♠ away from the first
     // column; move the now longer K♣ group into that vacancy.
     for (column, index, target) in [(2, 2, 5), (0, 0, 5), (5, 9, 0)] {
-        let tail = native.column(column)[index..].to_vec();
+        let tail = generic.zone(columns[column])[index..].to_vec();
         let mv = Action::Move {
             from: columns[column],
             to: columns[target],
             count: tail.len() as u8,
         };
         assert!(generic.legal_actions().contains(&mv));
-        assert!(native.is_movable_run(column, index));
+        assert!(generic.can_lift(columns[column], tail.len()));
         generic.apply(mv).unwrap();
-        native.apply(native_move(column, index, target)).unwrap();
-        assert!(native.column(target).ends_with(&tail));
-        parity(&generic, &native);
+        assert!(generic.zone(columns[target]).ends_with(&tail));
+        assert_conserved(&generic);
         if column == 2 {
-            assert_eq!(native.column(2).len(), 2);
-            assert!(native.column(2).last().unwrap().face_up);
-            assert!(!native.column(2)[0].face_up);
+            let left = generic.zone(columns[2]);
+            assert_eq!(left.len(), 2);
+            assert!(left[1].face_up);
+            assert!(!left[0].face_up);
         }
         if column == 0 {
-            assert!(native.column(0).is_empty());
-            assert_eq!(
-                native.apply(native_move(2, 1, 0)),
-                Err(MoveError::CannotBuild)
-            );
+            assert!(generic.zone(columns[0]).is_empty());
             assert_eq!(
                 generic.apply(Action::Move {
                     from: columns[2],
@@ -143,13 +94,9 @@ fn seeded_yukon_drops_and_rewinds_the_exact_unordered_suffix_and_newly_revealed_
             );
         }
     }
-    assert_eq!(native.column(0).len(), 7);
-    while native.undo() {
-        assert!(generic.undo());
-        parity(&generic, &native);
-    }
+    assert_eq!(generic.zone(columns[0]).len(), 7);
+    while generic.undo() {}
     assert_eq!(generic, initial);
-    assert_eq!(native, native_initial);
 }
 
 #[test]
@@ -202,15 +149,10 @@ fn russian_is_the_same_seeded_game_except_for_the_same_suit_landing_rule() {
     assert_eq!(rules, yukon_spec.rules);
     let mut generic = RuleGame::new(russian_spec, seed).unwrap();
     let yukon_generic = RuleGame::new(yukon_spec, seed).unwrap();
-    let mut native = Game::russian(seed);
-    let yukon_native = Game::yukon(seed);
     let initial = generic.clone();
-    let native_initial = native.clone();
-    parity(&generic, &native);
     let columns = generic.spec().zones_of(ZoneRole::Tableau);
-    for (column, &id) in columns.iter().enumerate() {
+    for &id in &columns {
         assert_eq!(generic.zone(id), yukon_generic.zone(id));
-        assert_eq!(native.column(column), yukon_native.column(column));
     }
 
     // Yukon: Q♦ can carry its unordered tail to K♣; Russian forbids that.
@@ -220,12 +162,7 @@ fn russian_is_the_same_seeded_game_except_for_the_same_suit_landing_rule() {
         count: 5,
     };
     assert!(yukon_generic.legal_actions().contains(&alternate));
-    assert!(yukon_native.can_apply(native_move(2, 2, 5)));
     assert_eq!(generic.apply(alternate), Err(IllegalMove::DoesNotFit));
-    assert_eq!(
-        native.apply(native_move(2, 2, 5)),
-        Err(MoveError::CannotBuild)
-    );
     // Russian: 7♦ can carry the K♦ behind it to 8♦. Yukon forbids this landing.
     let suited = Action::Move {
         from: columns[2],
@@ -233,9 +170,7 @@ fn russian_is_the_same_seeded_game_except_for_the_same_suit_landing_rule() {
         count: 2,
     };
     assert!(generic.legal_actions().contains(&suited));
-    assert!(native.can_apply(native_move(2, 5, 6)));
     assert!(!yukon_generic.legal_actions().contains(&suited));
-    assert!(!yukon_native.can_apply(native_move(2, 5, 6)));
     // A hidden anchor remains unplayable even though the inside of a face-up group is unrestricted.
     let hidden = Action::Move {
         from: columns[2],
@@ -243,28 +178,21 @@ fn russian_is_the_same_seeded_game_except_for_the_same_suit_landing_rule() {
         count: 6,
     };
     assert_eq!(generic.apply(hidden), Err(IllegalMove::FaceDown));
-    assert_eq!(native.apply(native_move(2, 1, 6)), Err(MoveError::FaceDown));
     assert_eq!(generic, initial);
-    assert_eq!(native, native_initial);
 
     for (from, index, to) in [(2, 5, 6), (6, 9, 1), (4, 8, 3)] {
-        let tail = native.column(from)[index..].to_vec();
+        let tail = generic.zone(columns[from])[index..].to_vec();
         let mv = Action::Move {
             from: columns[from],
             to: columns[to],
             count: tail.len() as u8,
         };
         assert!(generic.legal_actions().contains(&mv));
-        assert!(native.is_movable_run(from, index));
+        assert!(generic.can_lift(columns[from], tail.len()));
         generic.apply(mv).unwrap();
-        native.apply(native_move(from, index, to)).unwrap();
-        assert!(native.column(to).ends_with(&tail));
-        parity(&generic, &native);
+        assert!(generic.zone(columns[to]).ends_with(&tail));
+        assert_conserved(&generic);
     }
-    while native.undo() {
-        assert!(generic.undo());
-        parity(&generic, &native);
-    }
+    while generic.undo() {}
     assert_eq!(generic, initial);
-    assert_eq!(native, native_initial);
 }

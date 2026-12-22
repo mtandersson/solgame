@@ -111,14 +111,14 @@ solgame-tools     CLI: validate specs, run solver/random-playout smoke tests, pr
 
 ## Progress
 
-- Shared types (`Game` trait, `Action`, `Event`, `View`, `GameId`/`DealId`), the declarative spec vocabulary and the generic `RuleGame` interpreter live in `solgame_core::engine`. Klondike (draw 1 and 3) is ported as `engine::klondike::klondike(draw)` and verified against the legacy engine by deal, per-position legality, state and undo equivalence tests plus the seed-5 replay (`crates/solgame-core/tests/generic_klondike.rs`). The app still uses the legacy engines.
+- Shared types (`Game` trait, `Action`, `Event`, `View`, `GameId`/`DealId`), the declarative spec vocabulary and the generic `RuleGame` interpreter live in `solgame_core::engine`. Klondike (draw 1 and 3) is ported as `engine::klondike::klondike(draw)` and verified against the legacy engine by deal, per-position legality, state and undo equivalence tests plus the seed-5 replay (`crates/solgame-core/tests/generic_klondike.rs`).
 - FreeCell is ported too (`engine::freecell::freecell()`, adds cell capacity, `MaxRun::FreeCells`, `DealStep::RoundRobin`), verified by random-playout equivalence tests.
 - Spider (1 and 2 suits) is ported (`engine::spider::spider(two_suit)`; adds `Action::DealRow`, `CollectRule`, `DealStep::Heights`, custom `run_suits`), verified the same way.
 - Pyramid is ported (`engine::pyramid::pyramid()`; adds `Action::Remove`/`Pair`, `PairRule`, zone `blocked_by` exposure, `WinRule::ZonesEmpty`). All four legacy engines now have generic equivalents; a finished game accepts no further actions (`IllegalMove::GameOver`).
 - `engine::assist` provides `foundation_action`, `safe_foundation_action` and `finish_plan` over any spec, matching the legacy advice (Klondike seed-5 replay, FreeCell playouts).
-- `solgame_app::generic_table::GenericTable` is the shared-engine controller (focus, selection, undo, autoplay, finish, generic save) for stock/waste/foundation/cell/tableau games; `generic_board::GenericBoard` gives its geometry. Wiring them into `main.rs` replaces the per-game Klondike and FreeCell tables.
+- `solgame_app::generic_table::GenericTable` is the shared-engine controller (focus, selection, undo, autoplay, finish, generic save) for stock/waste/foundation/cell/tableau games; `generic_board::GenericBoard` gives its geometry.
 - The generic save format lives in `engine::save` (`SaveGame`: `DealId` plus ordered `Action`s, length-prefixed, CRC-checked, schema version separate from rule revisions; replay refuses unknown games and changed revisions). `resume.rs` reads both formats and converts legacy Klondike-family files on load.
-- The Klondike family (Klondike, Thoughtful, Whitehead, Easthaven, Yukon, Russian) now runs on the shared engine in the app: `klondike_game::KlondikeGame` adapts `RuleGame` to the old Klondike vocabulary, `table::Table` drives it, and saves are written in the generic format. FreeCell, Spider, Pyramid and Golf tables still use their legacy engines; the unified `View` renderer and retiring the legacy `Game` types are next.
+- Every game in the app is a registry game on `generic_table::GenericTable`, and saves are written in the generic format. What is left of the old vocabulary (`klondike_game::KlondikeGame` and the other `*_game` adapters, `save_bridge`, the old checkpoint reader in `resume.rs` and the legacy `Game` types in core) serves old save files and tests; retiring it is #366.
 
 ## Order of work
 

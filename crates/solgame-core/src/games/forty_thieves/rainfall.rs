@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const RAINFALL: &str = "rainfall";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("rainfall", "Rainfall", None);
+pub const RAINFALL: &str = IDENTITY.key;
 
 pub fn rainfall() -> Arc<GameSpec> {
     build_table(
-        RAINFALL,
-        "Rainfall",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::Descending,
@@ -31,9 +33,8 @@ pub fn rainfall() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(RAINFALL, rainfall, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, rainfall, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Rainfall",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down by alternating colour. Move ordered runs.",

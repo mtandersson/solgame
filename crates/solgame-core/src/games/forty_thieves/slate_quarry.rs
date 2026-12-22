@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const SLATE_QUARRY: &str = "slate-quarry";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("slate-quarry", "Slate Quarry", None);
+pub const SLATE_QUARRY: &str = IDENTITY.key;
 
 pub fn slate_quarry() -> Arc<GameSpec> {
     build_table(
-        SLATE_QUARRY,
-        "Slate Quarry",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::Descending,
@@ -31,9 +33,8 @@ pub fn slate_quarry() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(SLATE_QUARRY, slate_quarry, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, slate_quarry, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Slate Quarry",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down in suit. Move single cards.",

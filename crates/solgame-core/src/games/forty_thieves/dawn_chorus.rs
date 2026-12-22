@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const DAWN_CHORUS: &str = "dawn-chorus";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("dawn-chorus", "Dawn Chorus", None);
+pub const DAWN_CHORUS: &str = IDENTITY.key;
 
 pub fn dawn_chorus() -> Arc<GameSpec> {
     build_table(
-        DAWN_CHORUS,
-        "Dawn Chorus",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::Ascending,
@@ -31,9 +33,8 @@ pub fn dawn_chorus() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(DAWN_CHORUS, dawn_chorus, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, dawn_chorus, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Dawn Chorus",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build up by matching colour. Move single cards.",

@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const SUNRISE_RIDGE: &str = "sunrise-ridge";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("sunrise-ridge", "Sunrise Ridge", None);
+pub const SUNRISE_RIDGE: &str = IDENTITY.key;
 
 pub fn sunrise_ridge() -> Arc<GameSpec> {
     build_table(
-        SUNRISE_RIDGE,
-        "Sunrise Ridge",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::Ascending,
@@ -31,9 +33,8 @@ pub fn sunrise_ridge() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(SUNRISE_RIDGE, sunrise_ridge, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sunrise_ridge, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Sunrise Ridge",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build up in suit. Move ordered runs.",

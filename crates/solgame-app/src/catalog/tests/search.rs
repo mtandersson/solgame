@@ -24,11 +24,12 @@ fn question_mark_is_literal_search_text_in_both_pickers() {
 #[test]
 fn library_scopes_search_and_keeps_real_selection_on_sort() {
     let mut picker = Catalog::new(Variant::DrawOne);
-    let spider = 3 + picker
-        .families
-        .iter()
-        .position(|&f| f == Family::Spider)
-        .unwrap();
+    let spider = FIRST_FAMILY
+        + picker
+            .families
+            .iter()
+            .position(|&f| f == Family::Spider)
+            .unwrap();
     picker.choose_filter(spider);
     assert!(picker
         .matches

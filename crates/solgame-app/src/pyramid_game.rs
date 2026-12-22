@@ -2,7 +2,6 @@
 //! vocabulary over the shared rules engine. Rules, dealing and undo/redo come
 //! from the engine; this translates names.
 
-use macroquad::prelude::Rect;
 use solgame_core::engine::{
     pyramid::PYRAMID, registry, Action as Generic, Game as _, IllegalMove, RuleGame, ZoneId,
     ZoneRole,
@@ -75,23 +74,6 @@ impl PyramidGame {
         } else {
             Outcome::InProgress
         }
-    }
-
-    /// Every engine zone with the place it holds on the Pyramid table: the stock,
-    /// the waste and the removed pile, then the 28 pyramid cells.
-    pub fn zone_slots(
-        &self,
-        stock: Rect,
-        waste: Rect,
-        removed: Rect,
-        cells: impl Iterator<Item = (Position, Rect)>,
-    ) -> Vec<(ZoneId, Rect)> {
-        let mut places = vec![(self.stock, stock), (self.waste, waste)];
-        places.extend(
-            cells.filter_map(|(position, rect)| Some((*self.cells.get(position.index())?, rect))),
-        );
-        places.push((self.removed, removed));
-        places
     }
 
     /// The engine zone a board source stands for (for announcements).

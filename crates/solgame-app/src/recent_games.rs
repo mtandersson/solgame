@@ -86,6 +86,10 @@ fn record(path: &Path, variant: Variant) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn pyramid() -> Variant {
+        Variant::from_favorite_key("pyramid").expect("the old Pyramid key still resolves")
+    }
+
     #[test]
     fn list_persists_distinct_variants_newest_first_and_preserves_unknown_bytes() -> io::Result<()>
     {
@@ -100,7 +104,7 @@ mod tests {
             assert!(read(&path)?.is_empty());
             for variant in [
                 Variant::DrawOne,
-                Variant::Pyramid,
+                pyramid(),
                 Variant::DrawOne,
                 Variant::FreeCell,
             ] {
@@ -108,12 +112,12 @@ mod tests {
             }
             assert_eq!(
                 read(&path)?,
-                [Variant::FreeCell, Variant::DrawOne, Variant::Pyramid]
+                [Variant::FreeCell, Variant::DrawOne, pyramid()]
             );
             record(&path, Variant::FreeCell)?;
             assert_eq!(
                 read(&path)?,
-                [Variant::FreeCell, Variant::DrawOne, Variant::Pyramid]
+                [Variant::FreeCell, Variant::DrawOne, pyramid()]
             );
             let unknown = b"solgame-recent-v2\nfuture-variant\n";
             std::fs::write(&path, unknown)?;
@@ -132,8 +136,8 @@ mod tests {
     fn opening_choice_is_the_last_played_patience_or_the_fallback() {
         assert_eq!(opening_choice(&[], Variant::DrawOne), Variant::DrawOne);
         assert_eq!(
-            opening_choice(&[Variant::Pyramid, Variant::FreeCell], Variant::DrawOne),
-            Variant::Pyramid
+            opening_choice(&[pyramid(), Variant::FreeCell], Variant::DrawOne),
+            pyramid()
         );
     }
 }

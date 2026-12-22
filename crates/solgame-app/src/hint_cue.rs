@@ -333,7 +333,7 @@ mod tests {
         assert!(game.zone(to).is_empty());
         for width in [1000., 1400.] {
             set_visible_span((1000. - width) / 2., width);
-            let spots = crate::hint_rects(&game, Some(crate::LAYOUT), None, hint);
+            let spots = crate::hint_rects(&game, crate::LAYOUT, None, hint);
             let indices = visible_indices(&game, crate::LAYOUT, None);
             let Cue::Transfer { tail, tip } = transfer(&spots, &indices) else {
                 panic!()

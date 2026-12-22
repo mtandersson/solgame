@@ -412,27 +412,20 @@ impl GenericBoard {
         let profile = desktop::profile(spec);
         Self {
             profile,
-            free: free_layout(game, profile),
+            free: crate::pyramid_board::layout(spec)
+                .map(|(slots, order)| Free {
+                    slots,
+                    order,
+                    step: (0., 0.),
+                    fan_all: false,
+                    fan_height: None,
+                    cell_fan_height: None,
+                })
+                .or_else(|| free_layout(game, profile)),
             layout,
             zones,
             tableau,
         }
-    }
-
-    /// A board whose zones sit at the given rectangles (one per engine zone) and
-    /// draw in the given order, for tables with their own geometry (Pyramid).
-    /// Piles stack; nothing fans.
-    pub fn with_slots(game: &RuleGame, slots: Vec<Rect>, order: Vec<ZoneId>) -> Self {
-        let mut board = Self::for_game(game);
-        board.free = Some(Free {
-            slots,
-            order,
-            step: (0., 0.),
-            fan_all: false,
-            fan_height: None,
-            cell_fan_height: None,
-        });
-        board
     }
 
     pub const fn layout(&self) -> BoardLayout {
@@ -859,7 +852,7 @@ mod tests {
 
     #[test]
     fn zones_without_a_place_in_the_layout_have_no_rectangle() {
-        let game = generic("pyramid-single-pass", 1);
+        let game = generic("aces-up", 1);
         let board = GenericBoard::new(&game, BoardLayout::KLONDIKE);
         let removed = game.spec().first_of(ZoneRole::Discard).unwrap();
         assert!(board.slot(removed).is_none());

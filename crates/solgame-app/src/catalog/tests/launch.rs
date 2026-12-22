@@ -97,7 +97,7 @@ fn filter_disarms_confirmation_and_cannot_start_empty_results() {
     assert!(picker.start().is_none());
     picker.query = "sPiDer suit".into();
     picker.rebuild();
-    assert_eq!(picker.matches, vec![3, 5, 6]);
+    assert_eq!(picker.matches, vec![3, 7, 8]);
     assert!(picker.start().is_none());
     assert_eq!(picker.start(), Some(Variant::SpiderOneSuit));
     picker.query = "missing".into();
@@ -129,7 +129,7 @@ fn classic_stock_variants_search_preview_and_launch_from_opening_picker() {
 
     let mut picker = Catalog::opening(Variant::DrawOne);
     let mut table = crate::Table::new(0);
-    let (mut free, mut spider, mut pyramid) = (None, None, None);
+    let (mut free, mut spider) = (None, None);
     for (name, id) in [
         ("limited", LIMITED),
         ("lucas", LUCAS),
@@ -148,7 +148,7 @@ fn classic_stock_variants_search_preview_and_launch_from_opening_picker() {
         assert!(picker.preview_input(false, true));
         let chosen = picker.start().unwrap();
         assert_eq!(chosen, preview);
-        crate::replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, chosen);
+        crate::replace_catalog_deal(&mut table, &mut free, &mut spider, chosen);
         assert_eq!(
             table.forty.as_ref().unwrap().game.deal_id().game.as_str(),
             id

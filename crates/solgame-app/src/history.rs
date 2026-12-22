@@ -85,7 +85,6 @@ pub enum Variant {
     KlondikeDrawThree,
     FreeCell,
     SpiderOne,
-    PyramidSinglePass,
     SpiderTwo,
     SpiderFour,
     Thoughtful,
@@ -141,12 +140,11 @@ impl Variant {
         &ALL
     }
 
-    pub const NATIVE: [Self; 16] = [
+    pub const NATIVE: [Self; 15] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
         Self::SpiderOne,
-        Self::PyramidSinglePass,
         Self::SpiderTwo,
         Self::SpiderFour,
         Self::Thoughtful,
@@ -177,7 +175,6 @@ impl Variant {
             Self::EightOff => "Eight Off",
             Self::Seahaven => "Seahaven Towers",
             Self::Spiderette => "Spiderette",
-            Self::PyramidSinglePass => "Pyramid",
             Self::Spec(game) => game.title(),
         }
     }
@@ -755,7 +752,6 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::EightOff => "eight-off",
         Variant::Seahaven => "seahaven-towers",
         Variant::Spiderette => "spiderette",
-        Variant::PyramidSinglePass => "pyramid-1",
         Variant::Spec(game) => game.id(),
     };
     encode_with_key(win, magic, variant)
@@ -823,7 +819,6 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("eight-off") => Variant::EightOff,
         Some("seahaven-towers") => Variant::Seahaven,
         Some("spiderette") => Variant::Spiderette,
-        Some("pyramid-1") => Variant::PyramidSinglePass,
         other => other
             .and_then(SpecGame::from_key)
             .map(Variant::Spec)
@@ -1067,7 +1062,9 @@ mod tests {
                 ..Attempt::start(native).won(40)
             });
         }
-        native.variant = Variant::PyramidSinglePass;
+        let pyramid = Variant::from_game_id(solgame_core::engine::pyramid::PYRAMID)
+            .expect("Pyramid is a registered spec game");
+        native.variant = pyramid;
         wins.push(Win {
             elapsed_ms: 12_345,
             ..Attempt::start(native).won(45)
@@ -1096,7 +1093,7 @@ mod tests {
             }
         );
         assert_eq!(
-            summary.for_variant(Variant::PyramidSinglePass),
+            summary.for_variant(pyramid),
             WinStats {
                 wins: 1,
                 quickest_ms: Some(12_345),

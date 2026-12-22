@@ -32,7 +32,7 @@ fn status_filters_follow_history_saves_and_the_deal_on_the_table() -> io::Result
     history.record(record(Variant::FreeCell, 1))?;
     history.record_abandoned(record(Variant::FreeCell, 2))?;
     history.record_lost(record(Variant::Yukon, 3))?;
-    history.record_abandoned(record(Variant::Pyramid, 4))?;
+    history.record_abandoned(record(Variant::from_favorite_key("pyramid").unwrap(), 4))?;
     let summary = history.summary();
     std::fs::remove_dir_all(&dir)?;
 

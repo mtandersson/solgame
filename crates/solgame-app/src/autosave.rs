@@ -250,7 +250,11 @@ impl TableFile {
         let store = self.store.as_ref().map_err(ToString::to_string)?;
         // The store never replaces a file it cannot read, but in a browser the
         // player has no way to remove it, and no deal would be kept again.
-        if !self.written && store.load().is_err() {
+        // A file in the old format is left to the store, which moves it aside.
+        if !self.written
+            && !store.is_outdated().map_err(|e| e.to_string())?
+            && store.load().is_err()
+        {
             store.clear().map_err(|e| e.to_string())?;
         }
         store.save_generic(save).map_err(|e| e.to_string())?;
@@ -426,6 +430,7 @@ fn a_slot_in_the_old_format_counts_as_empty_and_is_moved_aside() -> io::Result<(
     assert!(read(&store, "freecell").unwrap().is_none());
     assert!(take(&store, "freecell", &history, false).unwrap().is_none());
     discard(&store, "freecell").unwrap();
+    discard_attempt(&store, "freecell", AttemptId::new()).unwrap();
     assert_eq!(std::fs::read(&path)?, old);
     let mut t = solgame_app::generic_table::GenericTable::new("freecell", 5)?;
     let first = t.game.legal_actions()[0];
@@ -433,6 +438,12 @@ fn a_slot_in_the_old_format_counts_as_empty_and_is_moved_aside() -> io::Result<(
     keep(&store, &t.save()?).unwrap();
     assert!(read(&store, "freecell").unwrap().is_some());
     assert_eq!(std::fs::read(dir.join("slot.old"))?, old);
+    // The browser's table file clears what it cannot read, but not an old save.
+    let table_path = dir.join("table.bin");
+    std::fs::write(&table_path, old)?;
+    let mut file = TableFile::new(Ok(Store::new(table_path)));
+    file.write(&t.save()?).unwrap();
+    assert_eq!(std::fs::read(dir.join("table.old"))?, old);
     std::fs::remove_dir_all(dir)
 }
 

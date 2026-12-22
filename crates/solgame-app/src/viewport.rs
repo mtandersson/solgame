@@ -10,6 +10,19 @@ thread_local! {
     static PROJECTED: Cell<Rect> = const { Cell::new(Rect { x: 0., y: 0., w: 1000., h: 685. }) };
 }
 
+thread_local! {
+    static LIMIT: Cell<f32> = const { Cell::new(f32::INFINITY) };
+}
+
+/// A board unit is at most this large on screen at 100% zoom (#818): a Klondike
+/// card is then up to 47 mm wide, a little smaller than a real playing card.
+const UNIT_MM: f32 = 0.4;
+
+/// Limit the size of cards on a monitor with this many client pixels per mm.
+pub fn limit_for(pixels_per_mm: f32) {
+    LIMIT.set(UNIT_MM * pixels_per_mm);
+}
+
 /// Currently visible world coordinates after magnification and panning.
 pub fn projected() -> Rect {
     PROJECTED.with(Cell::get)
@@ -70,15 +83,26 @@ impl Viewport {
         if !view.status {
             board.y -= crate::H - crate::chrome::STATUS_TOP;
         }
-        let base = Projection::fit(screen, board, top, 1., Vec2::ZERO);
+        // Zoom first lets the table outgrow the size limit, as far as the window
+        // has room, and only magnifies and pans what goes beyond the window.
+        let zoom = f32::from(view.zoom) / 100.;
+        let full = (screen / board).min_element();
+        let normal = full.min(LIMIT.get());
+        let wanted = normal * zoom;
+        let limit = if solgame_app::board::cards_fill_table() {
+            normal
+        } else {
+            wanted.min(full)
+        };
+        let zoom = (wanted / limit).max(1.);
+        let base = Projection::fit_within(screen, board, top, limit, 1., Vec2::ZERO);
         let visible = base.bounds();
         VISIBLE.set(visible);
         solgame_app::board::set_visible_span(visible.x, visible.w);
         solgame_app::board::set_extra_height((visible.h - board.y).max(0.));
-        let zoom = f32::from(view.zoom) / 100.;
         let pan = PAN.get().clamp(Vec2::ZERO, Vec2::splat(zoom - 1.));
         PAN.set(pan);
-        let projection = Projection::fit(screen, board, top, zoom, pan);
+        let projection = Projection::fit_within(screen, board, top, limit, zoom, pan);
         PROJECTED.set(projection.bounds());
         Self { projection }
     }
@@ -248,6 +272,56 @@ mod tests {
         );
         PAN.set(Vec2::ZERO);
         let _viewport = Viewport::new(board, board);
+    }
+
+    #[test]
+    fn a_big_screen_gets_more_table_instead_of_larger_cards_until_zoomed() {
+        let board = vec2(1000., 685.);
+        // A maximised window on a 32-inch 4K monitor.
+        let screen = vec2(3840., 2160.);
+        let at = |zoom: u16| {
+            let view = crate::view_options::View {
+                zoom,
+                ..Default::default()
+            };
+            Viewport::with_view(screen, board, view)
+        };
+        PAN.set(Vec2::ZERO);
+        limit_for(5.43);
+        let normal = at(100);
+        assert!((normal.projection.scale - 0.4 * 5.43).abs() < 0.001);
+        let table = visible();
+        assert!((table.center().x - 500.).abs() < 0.01 && table.w > 1700.);
+        assert!(solgame_app::board::extra_height() > 300.);
+        assert_eq!(super::projected(), table);
+        // There is room for 125% without panning anything out of view.
+        let larger = at(125);
+        assert!((larger.projection.scale / normal.projection.scale - 1.25).abs() < 0.001);
+        assert_eq!(super::projected(), visible());
+        let magnified = at(200);
+        assert!((magnified.projection.scale / normal.projection.scale - 2.).abs() < 0.001);
+        assert!(super::projected().w < visible().w);
+        for view in [normal, larger, magnified] {
+            let point = vec2(420., 300.);
+            let click = projected(view.camera(), screen, point);
+            assert!((view.pointer(click) - point).abs().max_element() < 0.01);
+        }
+        // Pyramid and Clock size their cards by the table, so it stays the same.
+        solgame_app::board::set_cards_fill_table(true);
+        for zoom in [100, 125, 200] {
+            let view = at(zoom);
+            assert_eq!(visible(), table);
+            let magnified = view.projection.scale / normal.projection.scale;
+            assert!((magnified - f32::from(zoom) / 100.).abs() < 0.001);
+        }
+        solgame_app::board::set_cards_fill_table(false);
+        // A window below the limit is laid out as if there were none.
+        let small = Viewport::with_view(vec2(1280., 800.), board, Default::default());
+        let bounds = visible();
+        LIMIT.set(f32::INFINITY);
+        let free = Viewport::with_view(vec2(1280., 800.), board, Default::default());
+        assert_eq!(small.projection.scale, free.projection.scale);
+        assert_eq!(bounds, visible());
     }
 
     fn assert_close(actual: Vec2, expected: Vec2) {

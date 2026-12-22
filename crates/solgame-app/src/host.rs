@@ -496,7 +496,23 @@ pub struct Projection {
 }
 impl Projection {
     pub fn fit(device: Vec2, board: Vec2, top: f32, zoom: f32, pan: Vec2) -> Self {
-        let scale = (device.x / board.x).min(device.y / board.y).max(0.01);
+        Self::fit_within(device, board, top, f32::INFINITY, zoom, pan)
+    }
+
+    /// Like `fit`, but a board unit never takes more than `limit` device units
+    /// before `zoom`; a larger window then shows more table around the board.
+    pub fn fit_within(
+        device: Vec2,
+        board: Vec2,
+        top: f32,
+        limit: f32,
+        zoom: f32,
+        pan: Vec2,
+    ) -> Self {
+        let scale = (device.x / board.x)
+            .min(device.y / board.y)
+            .min(limit)
+            .max(0.01);
         let extent = device / scale;
         let origin = Vec2::new(-(extent.x - board.x) / 2., top);
         let zoom = zoom.max(1.);

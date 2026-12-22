@@ -4209,6 +4209,7 @@ async fn choose_opening_game(
 async fn main() {
     art::load_fonts();
     view_options::load();
+    let monitor = window_size::Monitor::watch(APP_ID);
     motion_speed::load();
     spacing_setting::load();
     auto_policy::load();
@@ -4445,6 +4446,7 @@ async fn main() {
         if panel != Some(Panel::Help) {
             viewport::scroll();
         }
+        viewport::limit_for(monitor.pixels_per_mm(screen_dpi_scale()));
         let client = vec2(screen_width(), screen_height());
         let viewport = Viewport::new(client, vec2(W, H));
         set_camera(&viewport.camera());

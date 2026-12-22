@@ -5,8 +5,8 @@ use solgame_app::{
     spec_game::{SpecGame, NATIVE_IDS},
 };
 use solgame_core::engine::{
-    assist, clock::CLOCK, registry, trusty_twelve::TRUSTY_TWELVE, Action, Game as _, GameSpec,
-    MaxRun, WinRule, ZoneRole,
+    assist, registry, trusty_twelve::TRUSTY_TWELVE, Action, Game as _, GameSpec, MaxRun, WinRule,
+    ZoneRole,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -107,6 +107,12 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             .and_then(|line| line.first().copied())
         } else {
             None
+        }
+        .or_else(|| assist::safe_foundation_action(&table.game));
+        // Clock has no route to a proven finish, but also no choice to make.
+        let expected = match assist::forced_reveal_action(&table.game) {
+            Some(assist::ForcedReveal::Clock(turn)) => Some(turn),
+            _ => expected,
         };
         let mut after = table.game.clone();
         if let Some(action) = expected {
@@ -158,6 +164,59 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
     }
 }
 
+/// Alaska builds up and down in suit, so a card that could go home may still be
+/// needed: the next card up can lie on it. Russian only builds down.
+#[test]
+fn auto_plays_safe_cards_mid_game_and_leaves_useful_ones() -> std::io::Result<()> {
+    let homes = |table: &GenericTable| -> usize {
+        table
+            .game
+            .spec()
+            .zones_of(ZoneRole::Foundation)
+            .into_iter()
+            .map(|zone| table.game.zone(zone).len())
+            .sum()
+    };
+    let has_home_move = |table: &GenericTable| {
+        table
+            .game
+            .spec()
+            .zones_of(ZoneRole::Tableau)
+            .into_iter()
+            .any(|zone| assist::foundation_action(&table.game, zone).is_some())
+    };
+    for (id, plays) in [
+        ("russian", true),
+        ("yukon", true),
+        ("silk-road", true),
+        ("alaska", false),
+    ] {
+        let mut table = (0..200)
+            .map(|seed| GenericTable::new(id, seed).unwrap())
+            .find(has_home_move)
+            .expect("some deal opens with an exposed ace");
+        table.toggle_autoplay();
+        for tick in 1..40 {
+            table.advance_autoplay(f64::from(tick), false);
+        }
+        assert_eq!(homes(&table) > 0, plays, "{id}");
+        assert_eq!(
+            table.game.move_count(),
+            homes(&table),
+            "{id}: only home moves"
+        );
+        assert!(table.autoplay_enabled() && table.autoplay, "{id}");
+        // Only a move of the player's own makes the deal count as started.
+        assert!(!table.counts_as_played(), "{id}");
+        assert_eq!(table.attempt_state().1.is_some(), plays, "{id}: autosave");
+        if id == "silk-road" {
+            table.draw();
+            assert!(table.counts_as_played(), "{id}");
+        }
+    }
+    Ok(())
+}
+
 fn assert_waits_without_changes(table: &mut GenericTable, start: f64) -> std::io::Result<()> {
     // Capture only visible cards and face-down placeholders. In Clock, merely
     // requesting the engine's next legal move could disclose the next rank.
@@ -196,31 +255,6 @@ fn assert_waits_without_changes(table: &mut GenericTable, start: f64) -> std::io
 }
 
 #[test]
-fn clock_auto_waits_without_turning_cards_but_manual_play_still_works() -> std::io::Result<()> {
-    let mut table = GenericTable::new(CLOCK, 4)?;
-    let exposed = |table: &GenericTable| {
-        table
-            .game
-            .view()
-            .zones
-            .iter()
-            .flat_map(|zone| zone.cards)
-            .filter(|card| card.face_up)
-            .count()
-    };
-    assert_eq!(exposed(&table), 0);
-    table.toggle_autoplay();
-    assert_waits_without_changes(&mut table, 1.)?;
-
-    table.activate(table.focus); // The user's gesture turns one card.
-    assert_eq!(table.game.move_count(), 1);
-    assert_eq!(exposed(&table), 1);
-    assert_eq!(table.save()?.actions.len(), 1);
-    assert!(table.autoplay_enabled() && !table.autoplay);
-    assert_waits_without_changes(&mut table, 10.)
-}
-
-#[test]
 fn trusty_twelve_auto_waits_without_refill_but_manual_play_still_works() -> std::io::Result<()> {
     let mut table = GenericTable::new(TRUSTY_TWELVE, 0)?;
     let stock = table.game.spec().first_of(ZoneRole::Stock).unwrap();
@@ -247,5 +281,48 @@ fn trusty_twelve_auto_waits_without_refill_but_manual_play_still_works() -> std:
     assert!(table.autoplay_enabled() && !table.autoplay);
     assert_waits_without_changes(&mut table, 10.)?;
     assert_eq!(table.game.zone(stock).len(), 39);
+    Ok(())
+}
+
+#[test]
+fn auto_leaves_a_card_the_player_just_took_back() -> std::io::Result<()> {
+    let took_back = (0..200).any(|seed| {
+        let mut table = GenericTable::new("gypsy", seed).unwrap();
+        let zones = |table: &GenericTable, role| table.game.spec().zones_of(role);
+        table.toggle_autoplay();
+        let mut now = 1.;
+        for _ in 0..12 {
+            for _ in 0..20 {
+                table.advance_autoplay(now, false);
+                now += 1.;
+            }
+            let back = table.game.legal_actions().into_iter().find(|action| {
+                matches!(*action, Action::Move { from, to, .. }
+                    if zones(&table, ZoneRole::Foundation).contains(&from)
+                        && zones(&table, ZoneRole::Tableau).contains(&to))
+            });
+            let Some(back) = back else {
+                if table.game.can_apply(Action::Draw) {
+                    table.draw();
+                } else {
+                    return false;
+                }
+                continue;
+            };
+            table.execute(back).unwrap();
+            if assist::safe_foundation_action(&table.game).is_none() {
+                return false;
+            }
+            let moves = table.game.move_count();
+            for _ in 0..5 {
+                table.advance_autoplay(now, false);
+                now += 1.;
+            }
+            assert_eq!(table.game.move_count(), moves);
+            return true;
+        }
+        false
+    });
+    assert!(took_back, "no deal reached a card that could come back");
     Ok(())
 }

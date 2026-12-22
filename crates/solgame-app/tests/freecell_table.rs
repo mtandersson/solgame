@@ -240,7 +240,7 @@ fn auto_plays_one_safe_card_each_interval_and_undo_pauses_it() {
     let start = table.game.move_count();
 
     let mut expected = table.game.clone();
-    let safe = assist::safe_home_action(&expected).unwrap();
+    let safe = assist::safe_foundation_action(&expected).unwrap();
     assert!(matches!(safe, Action::Move { from, .. } if from == zone(&table, 8)));
     expected.apply(safe).unwrap();
     table.advance_autoplay(4., false);
@@ -266,7 +266,7 @@ fn auto_plays_one_safe_card_each_interval_and_undo_pauses_it() {
 fn auto_waits_when_no_card_is_safe() {
     let mut table = (0..256)
         .map(|seed| GenericTable::new("freecell", seed).unwrap())
-        .find(|table| assist::safe_home_action(&table.game).is_none())
+        .find(|table| assist::safe_foundation_action(&table.game).is_none())
         .unwrap();
     let initial = table.game.clone();
     table.toggle_autoplay();

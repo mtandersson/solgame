@@ -148,7 +148,7 @@ fn corner_suite_shared_layout_hits_all_fifteen_zones() -> std::io::Result<()> {
 }
 
 #[test]
-fn corner_suite_auto_never_draws_or_moves_unproven_aces_and_can_finish() -> std::io::Result<()> {
+fn corner_suite_auto_never_draws_but_plays_a_safe_ace_and_can_finish() -> std::io::Result<()> {
     use solgame_core::engine::assist;
     let mut table = GenericTable::new(CORNER_SUITE, 0)?;
     let spec = table.game.spec();
@@ -170,10 +170,14 @@ fn corner_suite_auto_never_draws_or_moves_unproven_aces_and_can_finish() -> std:
         table.draw();
     }
     assert!(assist::foundation_action(&table.game, waste).is_some());
-    let partial = table.game.clone();
+    let mut expected = table.game.clone();
+    let ace = assist::foundation_action(&expected, waste).unwrap();
+    expected.apply(ace).unwrap();
     table.inherit_autoplay(true, true);
     table.advance_autoplay(1., false);
-    assert_eq!(table.game, partial, "a legal Ace is not a complete finish");
+    assert_eq!(table.game, expected, "nothing can lie on an Ace here");
+    table.advance_autoplay(2., false);
+    assert_eq!(table.game, expected, "Auto still cannot draw");
     assert!(table.autoplay_enabled() && table.autoplay);
 
     // Independent seed-0 line to the last draw. Only foundation moves remain.

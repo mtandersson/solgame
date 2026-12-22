@@ -47,6 +47,8 @@ pub struct GenericTable {
     observed_win: bool,
     pub autoplay: bool,
     allow_forced_reveals: bool,
+    /// The player, not only Auto, has moved a card in this deal.
+    touched: bool,
     auto: AutoPacing,
     announcer: std::cell::RefCell<Announcer>,
     /// The last move's sentence, with the move count and focus it was made at.
@@ -164,6 +166,7 @@ impl GenericTable {
             observed_win: false,
             autoplay: false,
             allow_forced_reveals: false,
+            touched: false,
             auto: AutoPacing::default(),
             announcer: Default::default(),
             last_move: Default::default(),
@@ -606,6 +609,14 @@ impl GenericTable {
         self.execute(action).is_ok()
     }
 
+    /// Play a move for Auto, which does not make a fresh deal the player's own.
+    fn apply_for_auto(&mut self, action: Action) -> bool {
+        let touched = self.touched;
+        let applied = self.apply(action);
+        self.touched = touched;
+        applied
+    }
+
     /// Apply an engine-validated board action and extend the same timeline
     /// used by the desktop controller. Invalid actions leave it untouched.
     pub fn execute(&mut self, action: Action) -> Result<(), solgame_core::engine::IllegalMove> {
@@ -630,6 +641,7 @@ impl GenericTable {
         self.group.clear();
         crate::feedback::applied(&self.game, &events);
         self.serial += 1;
+        self.touched = true;
         *self.last_move.borrow_mut() =
             announcer::move_phrase(&self.game, &events).map(|text| LastMove {
                 moves: self.game.move_count(),
@@ -732,6 +744,7 @@ impl GenericTable {
         table.scoring = (mode != ScoringMode::None).then_some(scores);
         table.attempt = Attempt::resume_unwon(attempt, table.attempt.deal(), save.elapsed_ms);
         table.timeline = save.actions;
+        table.touched = true;
         table.message = "Saved deal resumed.";
         Ok(table)
     }
@@ -765,6 +778,12 @@ impl GenericTable {
         let moves = self.game.move_count();
         let open = !self.game.is_won() && !self.attempt.has_won() && moves > 0;
         (self.attempt.id(), open.then(|| self.progress()))
+    }
+
+    /// Whether leaving this deal counts as abandoning it. A deal in which only
+    /// Auto has moved cards does not, unless Auto played it to its end.
+    pub fn counts_as_played(&self) -> bool {
+        self.touched || (self.game.spec().clock.is_some() && !self.game.clock_can_turn())
     }
 
     pub fn is_finishing(&self) -> bool {
@@ -939,7 +958,7 @@ impl GenericTable {
             }
             None => return false,
         };
-        if !self.apply(action) {
+        if !self.apply_for_auto(action) {
             return false;
         }
         self.refocus(self.focus);
@@ -987,24 +1006,9 @@ impl GenericTable {
             return;
         }
 
-        if desktop::profile(self.game.spec()).safe_home {
-            let safe = assist::safe_home_action(&self.game);
-            if safe.is_some_and(|action| self.apply(action)) {
-                self.refocus(self.focus);
-                self.message = "Safe card moved to foundation.";
-                if self.game.is_won() {
-                    self.pause_autoplay();
-                }
-            } else {
-                self.auto.stall(self.game.move_count());
-                self.message = "No safe foundation moves.";
-            }
-            return;
-        }
-
-        // The conventional colour-based heuristic is not valid for an arbitrary
-        // profile. Require a fully visible, complete win using only the proven
-        // action family. Never use a stale or partial plan.
+        // A fully visible board may have a complete win using only the proven
+        // action family. Never use a stale or partial plan. Otherwise a single
+        // card may go home once the rules show that it has no other use.
         let visible = self.game.view().zones.iter().all(|zone| {
             (zone.role != ZoneRole::Stock || zone.cards.is_empty())
                 && zone.cards.iter().all(|card| card.face_up)
@@ -1024,9 +1028,14 @@ impl GenericTable {
             })
             .flatten()
             .and_then(|plan| plan.first().copied())
-            .or_else(|| assist::final_fan_home_action(&self.game));
+            .or_else(|| assist::final_fan_home_action(&self.game))
+            .or_else(|| {
+                (!self.just_took_back())
+                    .then(|| assist::safe_foundation_action(&self.game))
+                    .flatten()
+            });
         if let Some(action) = action {
-            if self.apply(action) {
+            if self.apply_for_auto(action) {
                 self.refocus(self.focus);
                 self.message = match action {
                     Action::Pair(..) => "Safe pair removed.",
@@ -1069,10 +1078,25 @@ impl GenericTable {
                     .is_some_and(|limit| self.game.redeals_used() < limit)
             {
                 "Waiting for a complete finish. Redeals are manual."
+            } else if self.safe_home() {
+                "No safe foundation moves."
             } else {
                 "No proven safe automatic move."
             };
         }
+    }
+
+    /// Whether the last move took a card back from a home. Auto then leaves
+    /// single cards alone, so the player can put the card to use.
+    fn just_took_back(&self) -> bool {
+        self.game
+            .move_count()
+            .checked_sub(1)
+            .and_then(|last| self.timeline.get(last))
+            .is_some_and(|action| {
+                matches!(*action, Action::Move { from, .. }
+                    if self.role(from) == ZoneRole::Foundation)
+            })
     }
 
     /// Pointer moves never inherit keyboard selection. Prefer a single
@@ -1726,9 +1750,12 @@ mod tests {
         t.quick_move(); // Stock focus is never a foundation transfer.
         assert_eq!(t.game.move_count(), 0);
         t.toggle_autoplay();
+        t.tick_autoplay(); // Nothing can ever lie on the exposed heart ace.
+        assert_eq!(t.game.move_count(), 1);
+        assert_eq!(foundation_len(&t, 2), 1);
+        // No further safe move: Auto keeps waiting instead of switching itself off.
         t.tick_autoplay();
-        assert_eq!(t.game.move_count(), 0);
-        // No proven safe move: Auto keeps waiting instead of switching itself off.
+        assert_eq!(t.game.move_count(), 1);
         assert!(t.autoplay_enabled() && t.autoplay);
         t.undo();
         t.tick_autoplay();

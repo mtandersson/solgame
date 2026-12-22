@@ -3,16 +3,7 @@
 
 use std::sync::{Arc, LazyLock};
 
-use super::{
-    accordion::{accordion, ACCORDION},
-    bristol::{bristol, BRISTOL},
-    canfield::{acme, canfield, chameleon, ACME, CANFIELD, CHAMELEON},
-    clock::{clock, CLOCK},
-    corner_suite::{corner_suite, CORNER_SUITE},
-    gaps::{gaps, GAPS},
-    trusty_twelve::{trusty_twelve, TRUSTY_TWELVE},
-    GameId, GameSpec, RuleGame, SpecError,
-};
+use super::{GameId, GameSpec, RuleGame, SpecError};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Family {
@@ -349,90 +340,9 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::forty_thieves::moon_ladder::DEFINITION,
     crate::games::forty_thieves::switchback::DEFINITION,
     crate::games::forty_thieves::silk_road::DEFINITION,
-    Definition {
-        id: CANFIELD,
-        factory: canfield,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::ReserveColumns),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Canfield",
-            family: Family::Klondike,
-            rules: RuleText {
-                summary: "Build four foundations from a random base rank, fed by a 13-card reserve.",
-                layout: "Thirteen cards form the reserve, one card starts the first foundation and sets the base rank for all four, and four cards start the tableau. The other 34 cards form the stock.",
-                stock: "Turn three cards at a time onto the waste. The waste can be recycled any number of times.",
-                tip: "Empty the reserve early: an empty tableau column refills from it automatically.",
-                objective: "Move all 52 cards to the foundations.",
-                moves: &[
-                    "Build tableau columns downward in alternating colours; ranks wrap from Ace to King.",
-                    "Move a whole run or any card from the reserve or waste onto a column.",
-                    "Start each foundation with the base rank and build upward in suit, wrapping past King.",
-                    "A column that empties is filled from the reserve at once.",
-                ],
-            },
-            difficulty: Difficulty::Hard,
-            tags: &["reserve", "wrapping", "draw three", "redeals"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: ACCORDION,
-        factory: accordion,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::PackedRows),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Accordion",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Fold a row of 52 cards into a single pile by matching rank or suit.",
-                layout: "All 52 cards lie face up in a row, one per pile. There is no stock.",
-                stock: "There is no stock.",
-                tip: "Prefer moves that keep several matches available instead of the first one you see.",
-                objective: "Combine every card into one pile.",
-                moves: &[
-                    "Move a pile onto the pile immediately to its left or three piles to its left.",
-                    "The top cards must match in rank or suit.",
-                    "Gaps close up, so the next pile along becomes the neighbour.",
-                ],
-            },
-            difficulty: Difficulty::Hard,
-            tags: &["matching", "single pile", "no stock"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: CLOCK,
-        factory: clock,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::Dial),
-                activation: Activation::Forced,
-                fan_all: true,
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Clock",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Turn cards around a clock face and find the kings last. Pure luck.",
-                layout: "Thirteen piles of four face-down cards: twelve around the clock for Ace to Queen, and one in the middle for the kings.",
-                stock: "There is no stock.",
-                tip: "There is nothing to decide. Each move is forced, so just play it out.",
-                objective: "Turn every card face up before the fourth king appears.",
-                moves: &[
-                    "Turn the top card of the middle pile and slide it face up under the pile of its rank.",
-                    "Then turn the top face-down card of that pile and repeat.",
-                    "The game is lost when the fourth king is turned with cards still face down.",
-                ],
-            },
-            difficulty: Difficulty::Easy,
-            tags: &["luck", "no decisions", "no stock"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::canfield::classic::DEFINITION,
+    crate::games::other::accordion::DEFINITION,
+    crate::games::other::clock::DEFINITION,
     crate::games::streets_and_alleys::classic::DEFINITION,
     crate::games::spider::simple_simon::DEFINITION,
     crate::games::yukon::australian_patience::DEFINITION,
@@ -442,33 +352,7 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::forty_thieves::emperor::DEFINITION,
     crate::games::removal::links::DEFINITION,
     crate::games::forty_thieves::rank_and_file::DEFINITION,
-    Definition {
-        id: CORNER_SUITE,
-        factory: corner_suite,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::NineNumbered),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Corner Suite",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Build nine columns from an entirely undealt deck.",
-                layout: "Nine columns and four foundations start empty. All 52 cards begin face down in the stock.",
-                stock: "Draw one to the waste each turn. The waste cannot be recycled.",
-                tip: "A gap gives the waste a new home, but you cannot move a tableau card into it.",
-                objective: "Build four foundations in suit from Ace through King.",
-                moves: &[
-                    "Play one top card at a time. On a column, play exactly one rank lower, in any suit or colour.",
-                    "Only the top waste card can occupy a vacant column.",
-                    "Start a foundation with an Ace and follow it with the next rank in the same suit.",
-                ],
-            },
-            difficulty: Difficulty::Easy,
-            tags: &["empty tableau", "single cards", "draw one", "no redeal"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::other::corner_suite::DEFINITION,
     crate::games::spider::scorpion::DEFINITION,
     crate::games::golf::golf_rush::DEFINITION,
     crate::games::pairing::fourteen_out::DEFINITION,
@@ -490,92 +374,12 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::pairing::elevens::DEFINITION,
     crate::games::pairing::tens::DEFINITION,
     crate::games::pairing::fifteens::DEFINITION,
-    Definition {
-        id: TRUSTY_TWELVE,
-        factory: trusty_twelve,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::TwelveStock),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Trusty Twelve",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Build down among twelve piles until the last stock card is on the table.",
-                layout: "A single open card starts each pile. The other forty are face down in stock.",
-                stock: "The stock cannot be drawn manually. It automatically replaces the card in a pile that has just emptied.",
-                tip: "When a move empties a pile, it brings the next stock card into play. Prefer building longer descending sequences.",
-                objective: "Win as soon as the last stock card is placed onto the tableau. There are no foundations.",
-                moves: &[
-                    "Move only the exposed top card of a pile.",
-                    "Place it on a card one rank higher, regardless of suit.",
-                    "Vacancies fill as part of the same move, so Undo also returns that replacement to stock.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["automatic refills", "twelve piles", "single cards", "no foundation"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: BRISTOL,
-        factory: bristol,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::EightMultiWaste),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Bristol",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Build four mixed-suit foundations using the tops of three separate waste piles.",
-                layout: "Eight columns start with three open cards each. Kings sit at the bottom of their own column.",
-                stock: "Deal one card onto each waste pile from left to right, even before playing other moves. The final card goes to the first pile; no redeal.",
-                tip: "Each waste has its own playable top. Check all three before covering useful cards with another draw.",
-                objective: "Move all 52 cards to four Ace-to-King foundations. Suits need not match.",
-                moves: &[
-                    "Move one exposed card from a column or a waste pile.",
-                    "Columns build down by one rank, and foundations build up by one; ignore suits in both cases.",
-                    "Cleared columns are closed permanently. Stock is the only way to add to a waste pile.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["three wastes", "any suit", "single cards", "no redeal"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::other::trusty_twelve::DEFINITION,
+    crate::games::other::bristol::DEFINITION,
     crate::games::pairing::nestor::DEFINITION,
     crate::games::forty_thieves::westcliff::DEFINITION,
     crate::games::removal::giza::DEFINITION,
-    Definition {
-        id: GAPS,
-        factory: gaps,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::FourByThirteen),
-                activation: Activation::SelectThenPlace,
-                focus: FocusPolicy::ColumnsAndStock,
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Gaps",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Slide cards into gaps and make four suited rows.",
-                layout: "Thirteen open slots per row, four rows. The Aces are set aside, leaving four gaps.",
-                stock: "When no move remains, use Redeal (D). You can do this twice.",
-                tip: "Control which suit starts a row by choosing the Two that goes into its first slot.",
-                objective: "Build each row from Two through King in one suit, with its gap at the right.",
-                moves: &[
-                    "Put any Two in a gap at the start of a row.",
-                    "For other gaps, move the next card in the same suit as its immediate left neighbor.",
-                    "A redeal keeps only consecutive suited cards correctly placed from the start of each row.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["montana", "spaces", "grid", "suit sequences", "two redeals"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::other::gaps::DEFINITION,
     crate::games::streets_and_alleys::fortress::DEFINITION,
     crate::games::pairing::simple_pairs::DEFINITION,
     crate::games::fan::trefoil::DEFINITION,
@@ -638,54 +442,8 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::pairing::vertical::DEFINITION,
     crate::games::pairing::patient_pairs::DEFINITION,
     crate::games::pairing::doublets::DEFINITION,
-    Definition {
-        id: ACME,
-        factory: acme,
-        metadata: Metadata {
-            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::ReserveColumns), ..DesktopProfile::DEFAULT },
-            name: "Acme",
-            family: Family::Klondike,
-            rules: RuleText {
-                summary: "Build four suited homes from predealt Aces.",
-                layout: "Four Aces start the foundations, thirteen cards form the reserve and four cards start the tableau. The other 31 form the stock.",
-                stock: "Draw one card at a time; the waste may be recycled once.",
-                tip: "Each empty column refills from the reserve until the supply runs out.",
-                objective: "Build each suited foundation from Ace to King.",
-                moves: &[
-                    "Build down in suit, one card at a time, without wrapping.",
-                    "Only the top of the reserve or waste can be moved. Foundation cards stay where they are.",
-                    "After the reserve runs out, a valid move can fill an empty column.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["reserve refill", "draw one", "four foundations"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: CHAMELEON,
-        factory: chameleon,
-        metadata: Metadata {
-            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::ReserveColumns), ..DesktopProfile::DEFAULT },
-            name: "Chameleon",
-            family: Family::Klondike,
-            rules: RuleText {
-                summary: "Build suited homes from a dealt base while linking tableau cards by rank alone.",
-                layout: "Twelve cards form the reserve, three cards start the tableau and one card sets the common base rank. The other 36 form the stock.",
-                stock: "Draw one card at a time; there is no redeal.",
-                tip: "Each empty column refills from the reserve until the supply runs out.",
-                objective: "Build four suited foundations upward from the base rank, wrapping from King to Ace.",
-                moves: &[
-                    "Build down regardless of suit and colour, wrapping from Ace to King. Valid runs may move together.",
-                    "Only the top of the reserve or waste can be moved. Foundation cards stay where they are.",
-                    "After the reserve runs out, a valid move can fill an empty column.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["reserve refill", "draw one", "four foundations"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::canfield::acme::DEFINITION,
+    crate::games::canfield::chameleon::DEFINITION,
     crate::games::yukon::brisbane::DEFINITION,
     crate::games::yukon::queenie::DEFINITION,
     crate::games::forty_thieves::floradora::DEFINITION,
@@ -813,6 +571,11 @@ pub fn lookup_str(id: &str) -> Option<&'static Entry> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::canfield::{acme, canfield, chameleon};
+    use crate::engine::{
+        accordion::accordion, bristol::bristol, clock::clock, corner_suite::corner_suite,
+        gaps::gaps, trusty_twelve::trusty_twelve,
+    };
     use crate::engine::{
         aces_up::aces_up,
         five_piles::five_piles,

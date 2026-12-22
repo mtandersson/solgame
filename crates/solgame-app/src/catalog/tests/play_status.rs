@@ -47,7 +47,7 @@ fn status_filters_follow_history_saves_and_the_deal_on_the_table() -> io::Result
     // A save that cannot be continued now still means the game was started.
     let parked = VARIANTS.iter().position(|&v| v == Variant::Bakers).unwrap();
     picker.unfinished[parked] = true;
-    picker.mark_live(Variant::SpiderOneSuit);
+    picker.mark_live(crate::spider_spec("spider-1suit"));
 
     let started = games(&mut picker, PlayStatus::Started);
     assert_eq!(started.len(), 6);
@@ -57,7 +57,9 @@ fn status_filters_follow_history_saves_and_the_deal_on_the_table() -> io::Result
     assert!(!not_won.contains(&Variant::FreeCell));
     let going = games(&mut picker, PlayStatus::InProgress);
     assert_eq!(going.len(), 2);
-    assert!(going.contains(&Variant::Russian) && going.contains(&Variant::SpiderOneSuit));
+    assert!(
+        going.contains(&Variant::Russian) && going.contains(&crate::spider_spec("spider-1suit"))
+    );
     let fresh = games(&mut picker, PlayStatus::Unplayed);
     assert_eq!(fresh.len() + started.len(), VARIANTS.len());
     assert!(started.iter().all(|v| !fresh.contains(v)));

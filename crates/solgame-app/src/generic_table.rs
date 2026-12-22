@@ -7,12 +7,13 @@ use crate::announcer::{self, Announcer};
 use crate::auto_pacing::AutoPacing;
 use crate::desktop;
 use crate::history::{Attempt, AttemptId, Deal, History, Variant, Win};
+use crate::table_motion::{self, StockShape, TableMotion};
 use macroquad::prelude::Rect;
-use solgame_core::engine::registry::Activation;
+use solgame_core::engine::registry::{Activation, BoardProfile, Strip};
 use solgame_core::engine::{
     assist, registry,
     save::{SaveGame, MAX_ACTIONS},
-    Action, Game as _, GroupSlots, Layout, MaxRun, PairMatch, RuleGame, ZoneId, ZoneRole,
+    Action, Event, Game as _, GroupSlots, Layout, MaxRun, PairMatch, RuleGame, ZoneId, ZoneRole,
     MAX_GROUP_SLOTS,
 };
 use std::collections::VecDeque;
@@ -45,6 +46,7 @@ pub struct GenericTable {
     last_move: std::cell::RefCell<Option<LastMove>>,
     /// Bumped on every move, undo and redo so a cached sentence never outlives its board.
     serial: u64,
+    motions: Vec<TableMotion>,
     finish: VecDeque<Action>,
     pub focus: Spot,
     pub selected: Option<Spot>,
@@ -97,6 +99,7 @@ impl GenericTable {
             announcer: Default::default(),
             last_move: Default::default(),
             serial: 0,
+            motions: Vec::new(),
             finish: VecDeque::new(),
             focus: Spot {
                 zone: piles[0],
@@ -105,7 +108,9 @@ impl GenericTable {
             selected: None,
             group: Vec::new(),
             // A pyramid deal opens by saying what makes a pair.
-            message: if crate::pyramid_board::layout(spec).is_some() {
+            message: if matches!(profile.board, BoardProfile::Columns(Strip::CountedRuns(_))) {
+                "Move descending runs. Fill every column before dealing a stock row."
+            } else if crate::pyramid_board::layout(spec).is_some() {
                 "Match two cards that sum to 13. Remove kings alone."
             } else {
                 "Ready to play."
@@ -532,7 +537,9 @@ impl GenericTable {
     /// Apply an engine-validated board action and extend the same timeline
     /// used by the desktop controller. Invalid actions leave it untouched.
     pub fn execute(&mut self, action: Action) -> Result<(), solgame_core::engine::IllegalMove> {
+        let before = StockShape::of(&self.game);
         let events = self.game.apply(action)?;
+        self.queue_motions(&before, &events);
         self.group.clear();
         crate::feedback::applied(&self.game, &events);
         self.serial += 1;
@@ -550,6 +557,22 @@ impl GenericTable {
             self.timeline.push(action);
         }
         Ok(())
+    }
+
+    fn queue_motions(&mut self, before: &StockShape, events: &[Event]) {
+        if before.dealt_a_row_to(&StockShape::of(&self.game)) {
+            self.motions.push(TableMotion::StockRow);
+        }
+        self.motions.extend(
+            table_motion::swept_runs(&self.game, events)
+                .into_iter()
+                .map(TableMotion::Swept),
+        );
+    }
+
+    /// What the last board changes ask the desktop to animate, once.
+    pub fn take_motions(&mut self) -> Vec<TableMotion> {
+        std::mem::take(&mut self.motions)
     }
 
     /// The unfinished attempt as a generic save.
@@ -966,6 +989,18 @@ impl GenericTable {
         self.message = "Selection cleared.";
     }
 
+    fn deal_row_waits_for_a_gap(&self) -> bool {
+        let spec = self.game.spec();
+        spec.deal_row.is_some_and(|row| row.require_no_empty)
+            && spec
+                .first_of(ZoneRole::Stock)
+                .is_some_and(|stock| !self.game.zone(stock).is_empty())
+            && spec
+                .zones_of(ZoneRole::Tableau)
+                .into_iter()
+                .any(|zone| self.game.zone(zone).is_empty())
+    }
+
     pub fn draw(&mut self) {
         self.stop_autoplay();
         let spec = self.game.spec();
@@ -1009,6 +1044,9 @@ impl GenericTable {
                     "Redeal would leave the fans unchanged."
                 }
                 Action::Redeal => "Play the available moves before redealing.",
+                _ if self.deal_row_waits_for_a_gap() => {
+                    "Fill every column before dealing a stock row."
+                }
                 _ => "No cards to draw.",
             }
         };
@@ -1021,6 +1059,7 @@ impl GenericTable {
         self.stop_finish();
         self.pause_autoplay();
         self.selected = None;
+        self.motions = vec![TableMotion::Reverted];
         self.message = if self.game.undo() {
             "Move undone."
         } else {
@@ -1035,7 +1074,9 @@ impl GenericTable {
         self.stop_finish();
         self.pause_autoplay();
         self.selected = None;
+        let before = StockShape::of(&self.game);
         self.message = if self.game.redo() {
+            self.queue_motions(&before, &[]);
             "Move redone."
         } else {
             "Nothing to redo."

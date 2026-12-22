@@ -1,7 +1,7 @@
 //! Presentation identity and capability metadata. Persistence codecs own their
 //! wire IDs; this mapping does not use Rust enum discriminants.
 pub use registry::Navigation;
-use solgame_app::{resume::Profile, spec_game::SpecGame, spider_game::SpiderProfile};
+use solgame_app::{resume::Profile, spec_game::SpecGame};
 use solgame_core::{
     engine::{
         freecell::{BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
@@ -9,7 +9,6 @@ use solgame_core::{
             EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
         },
         registry::{self, Metadata},
-        spider::{SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
     },
     DrawProfile,
 };
@@ -20,9 +19,6 @@ pub enum Variant {
     DrawOne,
     DrawThree,
     FreeCell,
-    SpiderOneSuit,
-    SpiderTwoSuit,
-    SpiderFourSuit,
     Thoughtful,
     Whitehead,
     Easthaven,
@@ -31,7 +27,6 @@ pub enum Variant {
     Bakers,
     EightOff,
     Seahaven,
-    Spiderette,
     /// A game played only through the shared engine; see [`SpecGame`].
     Spec(SpecGame),
 }
@@ -52,13 +47,10 @@ pub static VARIANTS: LazyLock<Vec<Variant>> = LazyLock::new(|| {
         .collect()
 });
 
-const NATIVE: [Variant; 15] = [
+const NATIVE: [Variant; 11] = [
     Variant::DrawOne,
     Variant::DrawThree,
     Variant::FreeCell,
-    Variant::SpiderOneSuit,
-    Variant::SpiderTwoSuit,
-    Variant::SpiderFourSuit,
     Variant::Thoughtful,
     Variant::Whitehead,
     Variant::Easthaven,
@@ -67,7 +59,6 @@ const NATIVE: [Variant; 15] = [
     Variant::Bakers,
     Variant::EightOff,
     Variant::Seahaven,
-    Variant::Spiderette,
 ];
 
 impl Variant {
@@ -76,9 +67,6 @@ impl Variant {
             Self::DrawOne => KLONDIKE_DRAW1,
             Self::DrawThree => KLONDIKE_DRAW3,
             Self::FreeCell => FREECELL,
-            Self::SpiderOneSuit => SPIDER_1SUIT,
-            Self::SpiderTwoSuit => SPIDER_2SUIT,
-            Self::SpiderFourSuit => SPIDER_4SUIT,
             Self::Thoughtful => THOUGHTFUL,
             Self::Whitehead => WHITEHEAD,
             Self::Easthaven => EASTHAVEN,
@@ -87,7 +75,6 @@ impl Variant {
             Self::Bakers => BAKERS,
             Self::EightOff => EIGHT_OFF,
             Self::Seahaven => SEAHAVEN,
-            Self::Spiderette => SPIDERETTE,
             Self::Spec(game) => game.id(),
         }
     }
@@ -117,9 +104,6 @@ impl Variant {
             Self::DrawOne => "klondike-one",
             Self::DrawThree => "klondike-three",
             Self::FreeCell => "freecell",
-            Self::SpiderOneSuit => "spider-one",
-            Self::SpiderTwoSuit => "spider-two",
-            Self::SpiderFourSuit => "spider-four",
             Self::Thoughtful => "thoughtful",
             Self::Whitehead => "whitehead",
             Self::Easthaven => "easthaven",
@@ -128,7 +112,6 @@ impl Variant {
             Self::Bakers => "bakers",
             Self::EightOff => "eight-off",
             Self::Seahaven => "seahaven-towers",
-            Self::Spiderette => "spiderette",
             Self::Spec(game) => game.id(),
         }
     }
@@ -146,9 +129,6 @@ impl Variant {
             Self::DrawOne => Some(Profile::Klondike(DrawProfile::One)),
             Self::DrawThree => Some(Profile::Klondike(DrawProfile::Three)),
             Self::FreeCell => Some(Profile::FreeCell),
-            Self::SpiderOneSuit => Some(Profile::SpiderOne),
-            Self::SpiderTwoSuit => Some(Profile::SpiderTwo),
-            Self::SpiderFourSuit => Some(Profile::SpiderFour),
             Self::Thoughtful => Some(Profile::Thoughtful),
             Self::Whitehead => Some(Profile::Whitehead),
             Self::Easthaven => Some(Profile::Easthaven),
@@ -157,7 +137,6 @@ impl Variant {
             Self::Bakers => Some(Profile::Bakers),
             Self::EightOff => Some(Profile::EightOff),
             Self::Seahaven => Some(Profile::Seahaven),
-            Self::Spiderette => Some(Profile::Spiderette),
             Self::Spec(game) => Some(Profile::Spec(game)),
         }
     }
@@ -168,9 +147,6 @@ impl Variant {
             Self::DrawOne => Native::KlondikeDrawOne,
             Self::DrawThree => Native::KlondikeDrawThree,
             Self::FreeCell => Native::FreeCell,
-            Self::SpiderOneSuit => Native::SpiderOne,
-            Self::SpiderTwoSuit => Native::SpiderTwo,
-            Self::SpiderFourSuit => Native::SpiderFour,
             Self::Thoughtful => Native::Thoughtful,
             Self::Whitehead => Native::Whitehead,
             Self::Easthaven => Native::Easthaven,
@@ -179,7 +155,6 @@ impl Variant {
             Self::Bakers => Native::Bakers,
             Self::EightOff => Native::EightOff,
             Self::Seahaven => Native::Seahaven,
-            Self::Spiderette => Native::Spiderette,
             Self::Spec(game) => Native::Spec(game),
         }
     }
@@ -209,15 +184,6 @@ impl Variant {
             solgame_core::freecell::Profile::Bakers => Self::Bakers,
             solgame_core::freecell::Profile::EightOff => Self::EightOff,
             solgame_core::freecell::Profile::Seahaven => Self::Seahaven,
-        }
-    }
-
-    pub const fn from_spider(profile: SpiderProfile) -> Self {
-        match profile {
-            SpiderProfile::OneSuit => Self::SpiderOneSuit,
-            SpiderProfile::TwoSuit => Self::SpiderTwoSuit,
-            SpiderProfile::FourSuit => Self::SpiderFourSuit,
-            SpiderProfile::Spiderette => Self::Spiderette,
         }
     }
 
@@ -291,9 +257,6 @@ mod tests {
             ("klondike-draw1", "Klondike · Draw 1", Navigation::Piles),
             ("klondike-draw3", "Klondike · Draw 3", Navigation::Piles),
             ("freecell", "FreeCell", Navigation::Piles),
-            ("spider-1suit", "Spider · One Suit", Navigation::Piles),
-            ("spider-2suit", "Spider · Two Suits", Navigation::Piles),
-            ("spider-4suit", "Spider · Four Suits", Navigation::Piles),
             ("thoughtful", "Thoughtful", Navigation::Piles),
             ("whitehead", "Whitehead", Navigation::Piles),
             ("easthaven", "Easthaven", Navigation::Piles),
@@ -302,7 +265,6 @@ mod tests {
             ("bakers", "Baker’s Game", Navigation::Piles),
             ("eight-off", "Eight Off", Navigation::Piles),
             ("seahaven-towers", "Seahaven Towers", Navigation::Piles),
-            ("spiderette", "Spiderette", Navigation::Piles),
         ];
         let natives: Vec<_> = VARIANTS
             .iter()
@@ -389,12 +351,12 @@ mod tests {
                 "klondike-one",
                 "klondike-three",
                 "freecell",
-                "spider-one",
+                "spider-1suit",
                 "pyramid-single-pass",
                 "golf-non-wrapping",
                 "tripeaks-non-wrapping",
-                "spider-two",
-                "spider-four",
+                "spider-2suit",
+                "spider-4suit",
                 "thoughtful",
                 "whitehead",
                 "easthaven",
@@ -415,12 +377,12 @@ mod tests {
                 Some(Profile::Klondike(DrawProfile::One)),
                 Some(Profile::Klondike(DrawProfile::Three)),
                 Some(Profile::FreeCell),
-                Some(Profile::SpiderOne),
+                spec("spider-1suit"),
                 spec("pyramid-single-pass"),
                 spec("golf-non-wrapping"),
                 spec("tripeaks-non-wrapping"),
-                Some(Profile::SpiderTwo),
-                Some(Profile::SpiderFour),
+                spec("spider-2suit"),
+                spec("spider-4suit"),
                 Some(Profile::Thoughtful),
                 Some(Profile::Whitehead),
                 Some(Profile::Easthaven),
@@ -429,7 +391,7 @@ mod tests {
                 Some(Profile::Bakers),
                 Some(Profile::EightOff),
                 Some(Profile::Seahaven),
-                Some(Profile::Spiderette),
+                spec("spiderette"),
             ]
         );
         // Favourites and recents written under TriPeaks' earlier key still load.
@@ -437,6 +399,17 @@ mod tests {
             Variant::from_favorite_key("tripeaks"),
             SpecGame::from_id("tripeaks-non-wrapping").map(Variant::Spec)
         );
+        // So do the keys of the former Spider table.
+        for (old, id) in [
+            ("spider-one", "spider-1suit"),
+            ("spider-two", "spider-2suit"),
+            ("spider-four", "spider-4suit"),
+        ] {
+            assert_eq!(
+                Variant::from_favorite_key(old),
+                SpecGame::from_id(id).map(Variant::Spec)
+            );
+        }
         // Keys Pyramid was stored under while it had its own table still load.
         assert_eq!(
             Variant::from_favorite_key("pyramid"),

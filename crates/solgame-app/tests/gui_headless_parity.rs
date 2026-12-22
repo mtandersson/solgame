@@ -11,9 +11,6 @@ use solgame_app::generic_table::{GenericTable, Spot};
 use solgame_core::engine::registry::Activation;
 use solgame_core::engine::{registry, Action, Game as _, Outcome, RuleGame, ZoneId, ZoneRole};
 
-/// Games the window plays on dedicated native tables rather than `GenericTable`.
-const OWN_TABLE: [&str; 3] = ["spider-1suit", "spider-2suit", "spider-4suit"];
-
 type Board = (Vec<Vec<(String, bool)>>, usize, Outcome);
 
 fn board(game: &RuleGame) -> Board {
@@ -115,12 +112,9 @@ fn play(id: &str, seed: u64, steps: usize, differences: &mut Vec<String>) {
     let entry = registry::lookup_str(id).unwrap();
     let mut head = entry.start(seed).unwrap();
     let Ok(mut gui) = GenericTable::new(id, seed) else {
-        // These play on their own tables, not the shared one (see gui_native_parity).
-        if !OWN_TABLE.contains(&id) {
-            differences.push(format!(
-                "{id}: the desktop controller cannot open this game"
-            ));
-        }
+        differences.push(format!(
+            "{id}: the desktop controller cannot open this game"
+        ));
         return;
     };
     let mut rng = Lcg(seed ^ 0x9e37_79b9);

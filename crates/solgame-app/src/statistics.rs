@@ -313,16 +313,21 @@ mod tests {
             shuffle_version: 1,
             seed: 3,
         };
-        history.record(Attempt::start(deal(Variant::SpiderOne)).won(5))?;
-        history.record_lost(Attempt::start(deal(Variant::SpiderOne)).progress(2))?;
+        history
+            .record(Attempt::start(deal(Variant::from_game_id("spider-1suit").unwrap())).won(5))?;
+        history.record_lost(
+            Attempt::start(deal(Variant::from_game_id("spider-1suit").unwrap())).progress(2),
+        )?;
         history.record_abandoned(Attempt::start(deal(Variant::Easthaven)).progress(1))?;
         let mut stats = Statistics::default();
-        stats.open(Variant::SpiderOne);
+        stats.open(Variant::from_game_id("spider-1suit").unwrap());
         assert_eq!(stats.load(&history).unwrap().len(), 3);
         stats.only_current = true;
         let spider = stats.load(&history).unwrap();
         assert_eq!(spider.len(), 2);
-        assert!(spider.iter().all(|w| w.deal.variant == Variant::SpiderOne));
+        assert!(spider
+            .iter()
+            .all(|w| w.deal.variant == Variant::from_game_id("spider-1suit").unwrap()));
         stats.cycle_filter();
         let won = stats.load(&history).unwrap();
         assert_eq!(

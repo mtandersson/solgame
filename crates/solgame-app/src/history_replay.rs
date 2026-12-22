@@ -89,14 +89,18 @@ mod tests {
 
     #[test]
     fn row_select_cancel_and_confirm_do_not_mutate_results() {
-        let wins = [win(Variant::Easthaven, 0), win(Variant::SpiderOne, 28)];
+        let wins = [
+            win(Variant::Easthaven, 0),
+            win(Variant::from_game_id("spider-1suit").unwrap(), 28),
+        ];
         let snapshot = wins;
         let mut selected = Selection::default();
         selected.select(row_at(&wins, row(1).center()).unwrap());
         assert_eq!(selected.request(&wins), None);
         assert!(selected.cancel());
         assert_eq!(selected.request(&wins), None);
-        assert_eq!(selected.request(&wins), Some((Profile::SpiderOne, 28)));
+        let spider = solgame_app::spec_game::SpecGame::from_id("spider-1suit").unwrap();
+        assert_eq!(selected.request(&wins), Some((Profile::Spec(spider), 28)));
         selected.step(wins.len(), true);
         assert_eq!(selected.index(), 0);
         assert_eq!(selected.request(&wins), None);
@@ -176,34 +180,34 @@ fn every_catalog_game_resumes_exactly_and_replays_with_a_fresh_attempt() -> std:
     let history = Ok(History::new(dir.join("history")));
     let store = Store::new(dir.join("manual"));
     let mut table = Table::new(0);
-    let (mut free, mut spider) = (None, None);
+    let mut free = None;
     for &game in crate::variant::VARIANTS.iter() {
         let profile = game.checkpoint_profile().unwrap();
-        launch_deal(&mut table, &mut free, &mut spider, profile, 5);
-        let opening = live_rules(&table, &free, &spider).clone();
+        launch_deal(&mut table, &mut free, profile, 5);
+        let opening = live_rules(&table, &free).clone();
         assert_eq!(opening.spec().id, game.spec().id);
-        let mut snapshot = current_save(&table, &free, &spider).unwrap();
+        let mut snapshot = current_save(&table, &free).unwrap();
         snapshot.actions.push(opening.legal_actions()[0]);
         snapshot.elapsed_ms = 42_000;
         store.save_generic(&snapshot)?;
         let saved = PreparedCheckpoint::load(&store, &history, false).unwrap();
-        saved.install(&mut table, &mut free, &mut spider);
-        let restored = live_rules(&table, &free, &spider);
+        saved.install(&mut table, &mut free);
+        let restored = live_rules(&table, &free);
         assert_eq!(restored, &snapshot.replay().unwrap(), "{game:?}");
-        let resumed = current_save(&table, &free, &spider).unwrap();
+        let resumed = current_save(&table, &free).unwrap();
         assert_eq!(resumed.attempt, snapshot.attempt);
         assert_eq!(resumed.actions, snapshot.actions);
         assert!(resumed.elapsed_ms >= snapshot.elapsed_ms);
-        let (old_id, progress) = active_attempt_state(&table, &free, &spider);
+        let (old_id, progress) = active_attempt_state(&table, &free);
         let deal = progress.unwrap().deal;
         assert_eq!(deal.variant, game.history_variant());
         let win = Attempt::start(deal).won(70);
         let records = history.as_ref().unwrap();
         assert!(records.record(win)?);
         let replay = replay_profile(win.deal).unwrap();
-        launch_deal(&mut table, &mut free, &mut spider, replay, win.deal.seed);
-        assert_eq!(live_rules(&table, &free, &spider), &opening);
-        let (fresh, _) = active_attempt_state(&table, &free, &spider);
+        launch_deal(&mut table, &mut free, replay, win.deal.seed);
+        assert_eq!(live_rules(&table, &free), &opening);
+        let (fresh, _) = active_attempt_state(&table, &free);
         assert_ne!(fresh, old_id);
         assert_ne!(fresh, win.attempt);
         assert_eq!(records.get(win.attempt)?, Some(win));
@@ -221,16 +225,12 @@ fn every_native_opening_has_pointer_targets_at_two_widths() {
             continue;
         }
         let mut table = crate::Table::new(0);
-        let (mut free, mut spider) = (None, None);
-        crate::launch_deal(&mut table, &mut free, &mut spider, profile, 5);
-        let opening = crate::live_rules(&table, &free, &spider);
+        let mut free = None;
+        crate::launch_deal(&mut table, &mut free, profile, 5);
+        let opening = crate::live_rules(&table, &free);
         for width in [1000., 1400.] {
             set_visible_span((1000. - width) / 2., width);
-            let layout = free
-                .as_ref()
-                .map(|t| t.layout())
-                .or_else(|| spider.as_ref().map(|t| t.layout()))
-                .unwrap_or(crate::LAYOUT);
+            let layout = free.as_ref().map(|t| t.layout()).unwrap_or(crate::LAYOUT);
             let board = GenericBoard::new(opening, layout);
             let check = |zone, count: usize| {
                 let cards = board.card_rects(opening, zone);

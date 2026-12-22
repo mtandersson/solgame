@@ -1,5 +1,4 @@
-//! The native desktop tables (Klondike family and FreeCell family; Spider's table lives in the binary crate)
-//! must offer exactly the moves the headless engine allows.
+//! The native desktop tables (Klondike family and FreeCell family) must offer exactly the moves the headless engine allows.
 //!
 //! At every position along a deterministic play-through, every click gesture
 //! the table accepts (select a card or pile, then a destination, or press the
@@ -9,29 +8,9 @@
 //! no gesture can reach is a move the window cannot play.
 use solgame_app::board::Zone;
 
-// The Spider table lives in the binary crate (it feeds the sweep animation).
-// Compile the real file here; the two window-only hooks it calls are no-ops.
-#[allow(dead_code, unused_imports)]
-#[path = "../src/spider_table.rs"]
-mod spider_table;
-mod run_clear {
-    pub fn clear() {}
-    pub fn queue(
-        _: Vec<(solgame_core::Card, macroquad::prelude::Rect)>,
-        _: macroquad::prelude::Rect,
-        _: f64,
-    ) {
-    }
-}
-mod art {
-    pub fn text_width(text: &str, size: f32) -> f32 {
-        text.len() as f32 * size * 0.5
-    }
-}
 use solgame_app::{freecell_table::FreeTable, table::Table};
 use solgame_core::engine::{registry, Game as _, Outcome, RuleGame, ZoneId};
 use solgame_core::{freecell::Profile as FreeProfile, DrawProfile, Suit};
-use spider_table::SpiderTable;
 
 type Board = (Vec<Vec<(String, bool)>>, usize, Outcome);
 
@@ -101,29 +80,6 @@ impl Gui for FreeTable {
             .iter()
             .flat_map(|&s| dests.iter().map(move |&d| vec![s, d]))
             .collect()
-    }
-    fn tap(&mut self, spot: Self::S) {
-        self.activate(spot);
-    }
-}
-
-impl Gui for SpiderTable {
-    type S = spider_table::Spot;
-    fn rules(&self) -> &RuleGame {
-        self.game.rules()
-    }
-    fn gestures(&self) -> Vec<Vec<Self::S>> {
-        use spider_table::Spot;
-        let mut all = vec![vec![Spot(Zone::Stock, 0)]];
-        let columns = self.game.columns();
-        for (c, cards) in columns.iter().enumerate() {
-            for i in 0..cards.len() {
-                for d in 0..columns.len() {
-                    all.push(vec![Spot(Zone::Column(c), i), Spot(Zone::Column(d), 0)]);
-                }
-            }
-        }
-        all
     }
     fn tap(&mut self, spot: Self::S) {
         self.activate(spot);
@@ -292,33 +248,6 @@ fn native_tables_offer_exactly_the_engine_moves() {
             check(
                 &format!("{name} seed {seed}"),
                 &|| FreeTable::with_profile(seed, profile),
-                10,
-                &mut problems,
-            );
-        }
-    }
-    for seed in [5, 11] {
-        for (name, profile) in [
-            (
-                "spider-1suit",
-                solgame_app::spider_game::SpiderProfile::OneSuit,
-            ),
-            (
-                "spider-2suit",
-                solgame_app::spider_game::SpiderProfile::TwoSuit,
-            ),
-            (
-                "spider-4suit",
-                solgame_app::spider_game::SpiderProfile::FourSuit,
-            ),
-            (
-                "spiderette",
-                solgame_app::spider_game::SpiderProfile::Spiderette,
-            ),
-        ] {
-            check(
-                &format!("{name} seed {seed}"),
-                &|| SpiderTable::with_profile(seed, profile),
                 10,
                 &mut problems,
             );

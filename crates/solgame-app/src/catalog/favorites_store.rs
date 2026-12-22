@@ -103,17 +103,17 @@ mod tests {
             let on = |games: &[Variant]| -> Vec<bool> {
                 VARIANTS.iter().map(|v| games.contains(v)).collect()
             };
-            let both = on(&[Variant::DrawOne, Variant::SpiderOneSuit]);
+            let both = on(&[Variant::DrawOne, crate::spider_spec("spider-1suit")]);
             std::fs::write(
                 &path,
                 "solgame-favorites-v1\nfuture-game\nfreecell--ek\nklondike-one\nspider-one\nklondike-one\n",
             )?;
             assert_eq!(read_favorites(&path)?, both);
             // Removing one favorite keeps entries that are not in this catalog.
-            save_favorites(&path, &on(&[Variant::SpiderOneSuit]))?;
+            save_favorites(&path, &on(&[crate::spider_spec("spider-1suit")]))?;
             assert_eq!(
                 std::fs::read_to_string(&path)?,
-                "solgame-favorites-v1\nspider-one\nfuture-game\nfreecell--ek\n"
+                "solgame-favorites-v1\nspider-1suit\nfuture-game\nfreecell--ek\n"
             );
             for (stored, expected) in [
                 ("", on(&[])),

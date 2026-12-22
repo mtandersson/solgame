@@ -38,8 +38,7 @@ fn bakers_catalog_render_save_replay_and_new_preserve_the_freecell_profile() -> 
 
     let mut table = Table::new(0);
     let mut free = None;
-    let mut spider = None;
-    replace_catalog_deal(&mut table, &mut free, &mut spider, chosen);
+    replace_catalog_deal(&mut table, &mut free, chosen);
     let active = free.as_mut().unwrap();
     assert_eq!(active.game, Game::with_profile(1, RulesProfile::Bakers));
     let spot = |column, index| FreeSpot(Zone::Column(column), index);
@@ -64,11 +63,11 @@ fn bakers_catalog_render_save_replay_and_new_preserve_the_freecell_profile() -> 
     let history = Ok(History::new(dir.join("history")));
     let result = (|| {
         store.save(&checkpoint)?;
-        launch_deal(&mut table, &mut free, &mut spider, Profile::FreeCell, 1);
+        launch_deal(&mut table, &mut free, Profile::FreeCell, 1);
         assert_eq!(free.as_ref().unwrap().game, Game::new(1));
         PreparedCheckpoint::load(&store, &history, false)
             .unwrap()
-            .install(&mut table, &mut free, &mut spider);
+            .install(&mut table, &mut free);
         let restored = free.as_mut().unwrap();
         assert_eq!(restored.game, board);
         assert_eq!(restored.checkpoint()?.attempt, checkpoint.attempt);
@@ -105,7 +104,7 @@ fn bakers_catalog_render_save_replay_and_new_preserve_the_freecell_profile() -> 
         let mut replay = crate::history_replay::Selection::default();
         assert!(replay.request(&wins).is_none());
         let (profile, seed) = replay.request(&wins).unwrap();
-        launch_deal(&mut table, &mut free, &mut spider, profile, seed);
+        launch_deal(&mut table, &mut free, profile, seed);
         let active = free.as_mut().unwrap();
         assert_eq!(active.game, Game::with_profile(1, RulesProfile::Bakers));
         assert_ne!(active.checkpoint()?.attempt, checkpoint.attempt);
@@ -149,8 +148,7 @@ fn eight_off_routes_all_eight_cells_and_preserves_checkpoint_and_replay() -> io:
 
     let mut table = Table::new(809);
     let mut free = None;
-    let mut spider = None;
-    replace_catalog_deal(&mut table, &mut free, &mut spider, chosen);
+    replace_catalog_deal(&mut table, &mut free, chosen);
     let active = free.as_mut().unwrap();
     assert_eq!(active.game, Game::with_profile(810, RulesProfile::EightOff));
     assert_eq!(active.focus, FreeSpot(Zone::Column(0), 5));
@@ -212,11 +210,11 @@ fn eight_off_routes_all_eight_cells_and_preserves_checkpoint_and_replay() -> io:
     let history = Ok(History::new(dir.join("history")));
     let result = (|| {
         store.save(&checkpoint)?;
-        launch_deal(&mut table, &mut free, &mut spider, Profile::FreeCell, 810);
+        launch_deal(&mut table, &mut free, Profile::FreeCell, 810);
         assert_eq!(free.as_ref().unwrap().game, Game::new(810));
         PreparedCheckpoint::load(&store, &history, false)
             .unwrap()
-            .install(&mut table, &mut free, &mut spider);
+            .install(&mut table, &mut free);
         let restored = free.as_mut().unwrap();
         assert_eq!(restored.game, board);
         assert_eq!(restored.checkpoint()?.attempt, checkpoint.attempt);
@@ -256,7 +254,7 @@ fn eight_off_routes_all_eight_cells_and_preserves_checkpoint_and_replay() -> io:
         let mut replay = crate::history_replay::Selection::default();
         assert!(replay.request(&wins).is_none());
         let (profile, seed) = replay.request(&wins).unwrap();
-        launch_deal(&mut table, &mut free, &mut spider, profile, seed);
+        launch_deal(&mut table, &mut free, profile, seed);
         let active = free.as_ref().unwrap();
         assert_eq!(active.game, Game::with_profile(810, RulesProfile::EightOff));
         assert_ne!(active.checkpoint()?.attempt, checkpoint.attempt);
@@ -291,8 +289,8 @@ fn seahaven_routes_ten_columns_and_persists_a_real_win() -> io::Result<()> {
     let chosen = picker.start().unwrap();
 
     let mut table = Table::new(2);
-    let (mut free, mut spider) = (None, None);
-    replace_catalog_deal(&mut table, &mut free, &mut spider, chosen);
+    let mut free = None;
+    replace_catalog_deal(&mut table, &mut free, chosen);
     let active = free.as_mut().unwrap();
     let initial = Game::with_profile(3, RulesProfile::Seahaven);
     assert_eq!(active.game, initial);
@@ -369,10 +367,10 @@ fn seahaven_routes_ten_columns_and_persists_a_real_win() -> io::Result<()> {
         // These exact new codes cannot silently become Eight Off reserve cells.
         assert!(bytes.windows(4).any(|record| record == [1, 20, 1, 1]));
         assert!(bytes.windows(4).any(|record| record == [1, 20, 1, 21]));
-        launch_deal(&mut table, &mut free, &mut spider, Profile::EightOff, 3);
+        launch_deal(&mut table, &mut free, Profile::EightOff, 3);
         PreparedCheckpoint::load(&store, &history, false)
             .unwrap()
-            .install(&mut table, &mut free, &mut spider);
+            .install(&mut table, &mut free);
         let active = free.as_mut().unwrap();
         assert_eq!(active.game, board);
         assert_eq!(active.checkpoint()?.attempt, checkpoint.attempt);
@@ -400,7 +398,7 @@ fn seahaven_routes_ten_columns_and_persists_a_real_win() -> io::Result<()> {
         let mut replay = crate::history_replay::Selection::default();
         assert!(replay.request(&wins).is_none());
         let (profile, seed) = replay.request(&wins).unwrap();
-        launch_deal(&mut table, &mut free, &mut spider, profile, seed);
+        launch_deal(&mut table, &mut free, profile, seed);
         let active = free.as_ref().unwrap();
         assert_eq!(active.game, initial);
         assert_ne!(active.checkpoint()?.attempt, checkpoint.attempt);

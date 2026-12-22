@@ -23,6 +23,13 @@ fn shared_games_expose_every_opening_action_to_pointer_and_keyboard() {
             let rules = &table.game;
             for i in 0..rules.spec().zones.len() {
                 let z = ZoneId(i as u16);
+                // A board that counts completed runs has no place for their piles.
+                if board.counts_completed_runs()
+                    && rules.spec().zones[z.index()].role == ZoneRole::Foundation
+                {
+                    assert!(board.slot(z).is_none(), "{id}");
+                    continue;
+                }
                 let slot = board
                     .slot(z)
                     .unwrap_or_else(|| panic!("{id} {z:?} missing slot"));

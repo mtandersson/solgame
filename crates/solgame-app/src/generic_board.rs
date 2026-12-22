@@ -7,11 +7,13 @@
 use crate::board::{BoardLayout, TableauView, Zone};
 use crate::desktop;
 use crate::dial::{self, Dial};
+use crate::table_motion::SweptRun;
 use macroquad::prelude::{Rect, Vec2};
 use solgame_core::engine::{
     registry::{BoardProfile, DesktopProfile, Grid, Strip},
     EmptyAccepts, Layout, RuleGame, ZoneId, ZoneRole,
 };
+use solgame_core::Card;
 
 /// What a point on the table is over: a zone and the card index within it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -355,6 +357,26 @@ impl TableauView for Columns<'_> {
     }
 }
 
+/// One column as it stood before a sweep, for the layout's fan spacing.
+struct Sweeping {
+    column: usize,
+    faces: Vec<bool>,
+}
+
+impl TableauView for Sweeping {
+    fn column_count(&self) -> usize {
+        self.column + 1
+    }
+    fn face_up(&self, column: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
+        let faces: &[bool] = if column == self.column {
+            &self.faces
+        } else {
+            &[]
+        };
+        faces.iter().copied()
+    }
+}
+
 impl GenericBoard {
     /// Zones the layout cannot place (extra foundations, discards) get no rectangle.
     /// Games that place their own zones (Canfield, Accordion, Clock, TriPeaks) ignore `layout`.
@@ -395,9 +417,38 @@ impl GenericBoard {
             BoardProfile::Columns(Strip::SevenSuited) => BoardLayout::KLONDIKE,
             BoardProfile::Columns(Strip::SixSuited) => BoardLayout::SIX_SUITED,
             BoardProfile::Columns(Strip::SevenRuns) => BoardLayout::SPIDERETTE_RUNS,
+            BoardProfile::Columns(Strip::CountedRuns(7)) => BoardLayout::SPIDERETTE,
+            BoardProfile::Columns(Strip::CountedRuns(_)) => BoardLayout::SPIDER,
             _ if game.spec().first_of(ZoneRole::Cell).is_some() => BoardLayout::STOCK_WITH_CELLS,
             _ => BoardLayout::FORTY_THIEVES,
         }
+    }
+
+    /// Whether the board shows a count of completed runs instead of their piles.
+    pub fn counts_completed_runs(&self) -> bool {
+        matches!(
+            self.profile.board,
+            BoardProfile::Columns(Strip::CountedRuns(_))
+        )
+    }
+
+    /// Where each card of a swept run lay on its column, bottom to top.
+    pub fn swept_rects(&self, run: &SweptRun) -> Vec<(Card, Rect)> {
+        let Some(column) = self.tableau.iter().position(|&zone| zone == run.from) else {
+            return Vec::new();
+        };
+        let faces = run
+            .below
+            .iter()
+            .copied()
+            .chain(std::iter::repeat_n(true, run.cards.len()))
+            .collect();
+        let rects = self.layout.column(&Sweeping { column, faces }, column);
+        run.cards
+            .iter()
+            .copied()
+            .zip(rects.into_iter().skip(run.below.len()))
+            .collect()
     }
 
     /// Zones in the order they are drawn, so later ones overlap earlier ones.

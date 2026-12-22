@@ -1,6 +1,6 @@
 //! Translate keyboard and pointer gestures once for every pile-based board.
 //! Controllers decide which moves are legal and how to animate them.
-use crate::{held::Held, FreeSpot, SpiderSpot, Spot};
+use crate::{held::Held, FreeSpot, Spot};
 use macroquad::prelude::*;
 
 pub const DRAG_DISTANCE: f32 = 7.;
@@ -24,11 +24,6 @@ impl PileSpot for FreeSpot {
 impl PileSpot for solgame_app::generic_table::Spot {
     fn same(self, other: Self) -> bool {
         solgame_app::generic_table::GenericTable::same_pile(self, other)
-    }
-}
-impl PileSpot for SpiderSpot {
-    fn same(self, other: Self) -> bool {
-        self.0 == other.0
     }
 }
 
@@ -97,11 +92,6 @@ mod tests {
             FreeSpot(Zone::Column(0), 1),
             FreeSpot(Zone::Column(0), 2),
             FreeSpot(Zone::Cell(0), 0),
-        );
-        check(
-            SpiderSpot(Zone::Column(0), 1),
-            SpiderSpot(Zone::Column(0), 2),
-            SpiderSpot(Zone::Column(1), 0),
         );
     }
 }

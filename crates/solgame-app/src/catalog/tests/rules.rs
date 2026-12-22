@@ -91,13 +91,19 @@ fn previews_cover_each_variant_and_its_distinctive_rule() {
         (Variant::DrawOne, "turn one card"),
         (Variant::DrawThree, "turn up to three"),
         (Variant::FreeCell, "reserve cells start empty"),
-        (Variant::SpiderOneSuit, "both decks use one suit"),
+        (
+            crate::spider_spec("spider-1suit"),
+            "both decks use one suit",
+        ),
         (
             Variant::from_favorite_key("pyramid").unwrap(),
             "remove an exposed king",
         ),
-        (Variant::SpiderTwoSuit, "hearts and spades each appear"),
-        (Variant::SpiderFourSuit, "two decks are split"),
+        (
+            crate::spider_spec("spider-2suit"),
+            "hearts and spades each appear",
+        ),
+        (crate::spider_spec("spider-4suit"), "two decks are split"),
         (Variant::Thoughtful, "stock remains hidden"),
         (Variant::Whitehead, "same-suit descending groups"),
         (Variant::Easthaven, "final row of three"),
@@ -106,7 +112,7 @@ fn previews_cover_each_variant_and_its_distinctive_rule() {
         (Variant::Bakers, "build down in one suit"),
         (Variant::EightOff, "four of eight reserve"),
         (Variant::Seahaven, "first two of four reserve"),
-        (Variant::Spiderette, "final three cards"),
+        (crate::spider_spec("spiderette"), "final three cards"),
     ];
     // The cases are listed in catalog order.
     assert_eq!(

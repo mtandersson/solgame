@@ -84,9 +84,6 @@ pub enum Variant {
     KlondikeDrawOne,
     KlondikeDrawThree,
     FreeCell,
-    SpiderOne,
-    SpiderTwo,
-    SpiderFour,
     Thoughtful,
     Whitehead,
     Easthaven,
@@ -95,7 +92,6 @@ pub enum Variant {
     Bakers,
     EightOff,
     Seahaven,
-    Spiderette,
     /// A game played only through the shared engine, keyed by its registry id.
     Spec(SpecGame),
 }
@@ -110,7 +106,6 @@ static ALL: std::sync::LazyLock<Vec<Variant>> = std::sync::LazyLock::new(|| {
 impl Variant {
     /// History identity of a shared-engine game, by its registry id.
     pub fn from_game_id(id: &str) -> Option<Self> {
-        use solgame_core::engine::spider::SPIDERETTE;
         use solgame_core::engine::{
             freecell::{BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
             klondike::{
@@ -130,7 +125,6 @@ impl Variant {
             BAKERS => Self::Bakers,
             EIGHT_OFF => Self::EightOff,
             SEAHAVEN => Self::Seahaven,
-            SPIDERETTE => Self::Spiderette,
             _ => return SpecGame::from_id(id).map(Self::Spec),
         })
     }
@@ -140,13 +134,10 @@ impl Variant {
         &ALL
     }
 
-    pub const NATIVE: [Self; 15] = [
+    pub const NATIVE: [Self; 11] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
         Self::FreeCell,
-        Self::SpiderOne,
-        Self::SpiderTwo,
-        Self::SpiderFour,
         Self::Thoughtful,
         Self::Whitehead,
         Self::Easthaven,
@@ -155,7 +146,6 @@ impl Variant {
         Self::Bakers,
         Self::EightOff,
         Self::Seahaven,
-        Self::Spiderette,
     ];
 
     pub fn title(self) -> &'static str {
@@ -163,9 +153,6 @@ impl Variant {
             Self::KlondikeDrawOne => "Klondike · Draw one",
             Self::KlondikeDrawThree => "Klondike · Draw three",
             Self::FreeCell => "FreeCell",
-            Self::SpiderOne => "Spider · One suit",
-            Self::SpiderTwo => "Spider · Two suits",
-            Self::SpiderFour => "Spider · Four suits",
             Self::Thoughtful => "Thoughtful",
             Self::Whitehead => "Whitehead",
             Self::Easthaven => "Easthaven",
@@ -174,7 +161,6 @@ impl Variant {
             Self::Bakers => "Baker’s Game",
             Self::EightOff => "Eight Off",
             Self::Seahaven => "Seahaven Towers",
-            Self::Spiderette => "Spiderette",
             Self::Spec(game) => game.title(),
         }
     }
@@ -740,9 +726,6 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::KlondikeDrawOne => "klondike-1",
         Variant::KlondikeDrawThree => "klondike-3",
         Variant::FreeCell => "freecell",
-        Variant::SpiderOne => "spider-1",
-        Variant::SpiderTwo => "spider-2",
-        Variant::SpiderFour => "spider-4",
         Variant::Thoughtful => "thoughtful",
         Variant::Whitehead => "whitehead",
         Variant::Easthaven => "easthaven",
@@ -751,7 +734,6 @@ fn encode(win: Win, magic: &str) -> String {
         Variant::Bakers => "bakers",
         Variant::EightOff => "eight-off",
         Variant::Seahaven => "seahaven-towers",
-        Variant::Spiderette => "spiderette",
         Variant::Spec(game) => game.id(),
     };
     encode_with_key(win, magic, variant)
@@ -807,9 +789,6 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("klondike-1") => Variant::KlondikeDrawOne,
         Some("klondike-3") => Variant::KlondikeDrawThree,
         Some("freecell") => Variant::FreeCell,
-        Some("spider-1") => Variant::SpiderOne,
-        Some("spider-2") => Variant::SpiderTwo,
-        Some("spider-4") => Variant::SpiderFour,
         Some("thoughtful") => Variant::Thoughtful,
         Some("whitehead") => Variant::Whitehead,
         Some("easthaven") => Variant::Easthaven,
@@ -818,7 +797,6 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         Some("bakers") => Variant::Bakers,
         Some("eight-off") => Variant::EightOff,
         Some("seahaven-towers") => Variant::Seahaven,
-        Some("spiderette") => Variant::Spiderette,
         other => other
             .and_then(SpecGame::from_key)
             .map(Variant::Spec)
@@ -1184,10 +1162,17 @@ mod tests {
         let id = AttemptId::new();
         let data = format!("SOLGAME-WIN-1\n{}\nspider-1\n1\n5\n1234\n42\n", id.key());
         let old = decode(id, data.as_bytes(), WIN_MAGIC)?;
-        assert_eq!(old.deal.variant, Variant::SpiderOne);
-        assert_eq!(encode(old, WIN_MAGIC), data);
+        assert_eq!(
+            old.deal.variant,
+            Variant::from_game_id("spider-1suit").unwrap()
+        );
+        // Old records stay readable; new ones use the registry id.
+        assert_eq!(
+            encode(old, WIN_MAGIC),
+            data.replace("spider-1", "spider-1suit")
+        );
         let mut two = Attempt::start(Deal {
-            variant: Variant::SpiderTwo,
+            variant: Variant::from_game_id("spider-2suit").unwrap(),
             ..old.deal
         });
         let abandoned = two.progress(9);
@@ -1196,21 +1181,46 @@ mod tests {
         assert!(history.record(old)?);
         assert!(history.record_abandoned(abandoned)?);
         let summary = history.summary()?;
-        assert_eq!(summary.for_variant(Variant::SpiderOne).wins, 1);
-        assert_eq!(summary.for_variant(Variant::SpiderOne).abandoned, 0);
-        assert_eq!(summary.for_variant(Variant::SpiderTwo).wins, 0);
-        assert_eq!(summary.for_variant(Variant::SpiderTwo).abandoned, 1);
+        assert_eq!(
+            summary
+                .for_variant(Variant::from_game_id("spider-1suit").unwrap())
+                .wins,
+            1
+        );
+        assert_eq!(
+            summary
+                .for_variant(Variant::from_game_id("spider-1suit").unwrap())
+                .abandoned,
+            0
+        );
+        assert_eq!(
+            summary
+                .for_variant(Variant::from_game_id("spider-2suit").unwrap())
+                .wins,
+            0
+        );
+        assert_eq!(
+            summary
+                .for_variant(Variant::from_game_id("spider-2suit").unwrap())
+                .abandoned,
+            1
+        );
 
         let won = two.won(40);
         assert!(encode(won, WIN_MAGIC)
             .lines()
-            .any(|line| line == "spider-2"));
+            .any(|line| line == "spider-2suit"));
         assert!(history.record(won)?);
         assert!(!history.record(two.won(41))?);
         assert_eq!(history.get(won.attempt)?, Some(won));
         let summary = history.summary()?;
-        assert_eq!(summary.for_variant(Variant::SpiderOne).played(), 1);
-        let row = summary.for_variant(Variant::SpiderTwo);
+        assert_eq!(
+            summary
+                .for_variant(Variant::from_game_id("spider-1suit").unwrap())
+                .played(),
+            1
+        );
+        let row = summary.for_variant(Variant::from_game_id("spider-2suit").unwrap());
         assert_eq!((row.wins, row.abandoned, row.played()), (1, 0, 1));
         std::fs::remove_dir_all(path)
     }

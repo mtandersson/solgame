@@ -1,7 +1,7 @@
 use super::spider;
 use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    FocusPolicy, Navigation, RuleText, Strip,
 };
 
 pub(super) const IDENTITY: BuiltinIdentity = BuiltinIdentity::new(
@@ -12,7 +12,11 @@ pub(super) const IDENTITY: BuiltinIdentity = BuiltinIdentity::new(
 pub const SPIDER_2SUIT: &str = IDENTITY.key;
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, || spider(true), CatalogDetails {
-    desktop: DesktopProfile::DEFAULT,
+    desktop: DesktopProfile {
+        board: BoardProfile::Columns(Strip::CountedRuns(10)),
+        focus: FocusPolicy::ColumnsAndStock,
+        ..DesktopProfile::DEFAULT
+    },
     family: Family::Spider,
     rules: RuleText {
         summary: "Build runs of hearts or spades from king to ace.",

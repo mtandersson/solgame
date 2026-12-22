@@ -11,10 +11,10 @@ fn surprise_filters_native_wins_and_arms_the_normal_replace_path() {
     // Use the ordinary Favorites filter to give the scripted draw a stable
     // four-game pool, without narrowing what the real gallery search matches.
     let native_spider = [
-        Variant::SpiderOneSuit,
-        Variant::SpiderTwoSuit,
-        Variant::SpiderFourSuit,
-        Variant::Spiderette,
+        crate::spider_spec("spider-1suit"),
+        crate::spider_spec("spider-2suit"),
+        crate::spider_spec("spider-4suit"),
+        crate::spider_spec("spiderette"),
     ];
     picker.favorites = VARIANTS.iter().map(|v| native_spider.contains(v)).collect();
     picker.choose_filter(1);
@@ -34,30 +34,43 @@ fn surprise_filters_native_wins_and_arms_the_normal_replace_path() {
         }
     };
     picker.arm_surprise(
-        Ok([NativeVariant::SpiderOne].into_iter().collect()),
+        Ok([NativeVariant::from_game_id("spider-1suit").unwrap()]
+            .into_iter()
+            .collect()),
         first(),
     );
     assert_eq!(picker.surprise, Some(Surprise::Picked));
-    assert_eq!(VARIANTS[picker.selected], Variant::SpiderTwoSuit);
+    assert_eq!(
+        VARIANTS[picker.selected],
+        crate::spider_spec("spider-2suit")
+    );
     // Only a subsequent normal Start accepts the already highlighted pick.
-    assert_eq!(picker.start(), Some(Variant::SpiderTwoSuit));
+    assert_eq!(picker.start(), Some(crate::spider_spec("spider-2suit")));
 
     picker.arm_surprise(
-        Ok([NativeVariant::SpiderOne].into_iter().collect()),
+        Ok([NativeVariant::from_game_id("spider-1suit").unwrap()]
+            .into_iter()
+            .collect()),
         first(),
     );
     assert!(picker.preview_input(true, false));
     assert!(picker.preview_input(false, true));
     assert!(!picker.armed && picker.surprise.is_none());
 
-    let won_old_profiles = [NativeVariant::SpiderOne, NativeVariant::SpiderTwo];
+    let won_old_profiles = [
+        NativeVariant::from_game_id("spider-1suit").unwrap(),
+        NativeVariant::from_game_id("spider-2suit").unwrap(),
+    ];
     picker.arm_surprise(Ok(won_old_profiles.into_iter().collect()), first());
-    assert_eq!(picker.start(), Some(Variant::SpiderFourSuit));
+    assert_eq!(picker.start(), Some(crate::spider_spec("spider-4suit")));
 
     picker.arm_surprise(
         Ok(won_old_profiles
             .into_iter()
-            .chain([NativeVariant::SpiderFour, NativeVariant::Spiderette])
+            .chain([
+                NativeVariant::from_game_id("spider-4suit").unwrap(),
+                NativeVariant::from_game_id("spiderette").unwrap(),
+            ])
             .collect()),
         || panic!("empty pool must not draw"),
     );
@@ -99,7 +112,7 @@ fn filter_disarms_confirmation_and_cannot_start_empty_results() {
     picker.rebuild();
     assert_eq!(picker.matches, vec![3, 7, 8]);
     assert!(picker.start().is_none());
-    assert_eq!(picker.start(), Some(Variant::SpiderOneSuit));
+    assert_eq!(picker.start(), Some(crate::spider_spec("spider-1suit")));
     picker.query = "missing".into();
     picker.rebuild();
     assert!(picker.matches.is_empty());
@@ -129,7 +142,7 @@ fn classic_stock_variants_search_preview_and_launch_from_opening_picker() {
 
     let mut picker = Catalog::opening(Variant::DrawOne);
     let mut table = crate::Table::new(0);
-    let (mut free, mut spider) = (None, None);
+    let mut free = None;
     for (name, id) in [
         ("limited", LIMITED),
         ("lucas", LUCAS),
@@ -148,7 +161,7 @@ fn classic_stock_variants_search_preview_and_launch_from_opening_picker() {
         assert!(picker.preview_input(false, true));
         let chosen = picker.start().unwrap();
         assert_eq!(chosen, preview);
-        crate::replace_catalog_deal(&mut table, &mut free, &mut spider, chosen);
+        crate::replace_catalog_deal(&mut table, &mut free, chosen);
         assert_eq!(
             table.forty.as_ref().unwrap().game.deal_id().game.as_str(),
             id

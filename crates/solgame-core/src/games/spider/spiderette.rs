@@ -3,8 +3,8 @@ use std::sync::Arc;
 use super::builders::build;
 use super::spider_with_profile;
 use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    FocusPolicy, Navigation, RuleText, Strip,
 };
 use crate::engine::spider::{SpiderProfile, SpideretteSuits, SPIDERETTE_SHUFFLE_REVISION};
 use crate::engine::GameSpec;
@@ -38,7 +38,11 @@ pub fn spiderette(suits: SpideretteSuits) -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, || spider_with_profile(SpiderProfile::Spiderette), CatalogDetails {
-    desktop: DesktopProfile::DEFAULT,
+    desktop: DesktopProfile {
+        board: BoardProfile::Columns(Strip::CountedRuns(7)),
+        focus: FocusPolicy::ColumnsAndStock,
+        ..DesktopProfile::DEFAULT
+    },
     family: Family::Spider,
     rules: RuleText {
         summary: "Clear four suited runs on a seven-column, one-deck board.",

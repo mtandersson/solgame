@@ -206,10 +206,22 @@ impl Timeline {
             HistoryProfile::Bakers => Variant::Bakers,
             HistoryProfile::EightOff => Variant::EightOff,
             HistoryProfile::Seahaven => Variant::Seahaven,
-            HistoryProfile::Spiderette => Variant::Spiderette,
-            HistoryProfile::SpiderOne => Variant::SpiderOne,
-            HistoryProfile::SpiderTwo => Variant::SpiderTwo,
-            HistoryProfile::SpiderFour => Variant::SpiderFour,
+            HistoryProfile::Spiderette => {
+                Variant::from_game_id(solgame_core::engine::spider::SPIDERETTE)
+                    .expect("Spider is a registered spec game")
+            }
+            HistoryProfile::SpiderOne => {
+                Variant::from_game_id(solgame_core::engine::spider::SPIDER_1SUIT)
+                    .expect("Spider is a registered spec game")
+            }
+            HistoryProfile::SpiderTwo => {
+                Variant::from_game_id(solgame_core::engine::spider::SPIDER_2SUIT)
+                    .expect("Spider is a registered spec game")
+            }
+            HistoryProfile::SpiderFour => {
+                Variant::from_game_id(solgame_core::engine::spider::SPIDER_4SUIT)
+                    .expect("Spider is a registered spec game")
+            }
             HistoryProfile::PyramidSinglePass => {
                 Variant::from_game_id(solgame_core::engine::pyramid::PYRAMID)
                     .expect("Pyramid is a registered spec game")
@@ -976,9 +988,18 @@ mod tests {
         use crate::history::History;
         for (profile, variant) in [
             (Profile::FreeCell, Variant::FreeCell),
-            (Profile::SpiderOne, Variant::SpiderOne),
-            (Profile::SpiderTwo, Variant::SpiderTwo),
-            (Profile::SpiderFour, Variant::SpiderFour),
+            (
+                Profile::SpiderOne,
+                Variant::from_game_id("spider-1suit").unwrap(),
+            ),
+            (
+                Profile::SpiderTwo,
+                Variant::from_game_id("spider-2suit").unwrap(),
+            ),
+            (
+                Profile::SpiderFour,
+                Variant::from_game_id("spider-4suit").unwrap(),
+            ),
         ] {
             let mut checkpoint = checkpoint(profile, Vec::new());
             checkpoint.elapsed_ms = 31_000;

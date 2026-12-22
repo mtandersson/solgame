@@ -169,7 +169,7 @@ impl PileCascade {
                 }
                 let origin = board.as_ref().and_then(|b| b.slot(id)).unwrap_or_else(|| {
                     if role == ZoneRole::Foundation {
-                        crate::spider_table::completed_runs_dest()
+                        crate::ui::table::spider::completed_runs_dest()
                     } else {
                         solgame_app::pyramid_board::removed_rect()
                     }

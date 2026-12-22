@@ -4,6 +4,7 @@
 //! Chrome and labels outside the piles stay with the caller.
 
 use crate::card_flight::{Flights, Place, Show};
+use crate::empty_pile;
 use crate::held;
 use crate::{
     art, card_back_themed, card_flight, card_turning, draw_dealing, empty, face_band, face_themed,
@@ -15,6 +16,21 @@ use solgame_app::generic_board::GenericBoard;
 use solgame_app::host::{BoardView, Pile};
 use solgame_app::stock_display::{StockAmounts, StockDisplay};
 use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
+
+/// A pile with no card on it, as seen: its card may still be on its way, or
+/// dragged or flying off. Pictures what it takes, or else shows `label`.
+fn vacant(game: &RuleGame, zone: ZoneId, slot: Rect, label: Option<&str>) {
+    match game
+        .vacancy(zone)
+        .filter(|&takes| empty_pile::is_specific(takes))
+    {
+        Some(takes) => {
+            empty(slot, None);
+            empty_pile::draw(slot, takes);
+        }
+        None => empty(slot, label),
+    }
+}
 
 /// What the caller decides about one drawing of the table.
 pub struct Paint<'a> {
@@ -46,6 +62,7 @@ pub struct Paint<'a> {
     /// draw-three waste fan; `None` keeps it hidden under the top card.
     pub spread: &'a dyn Fn(ZoneId, usize) -> Option<Rect>,
     /// The outline of an empty pile: `None` draws nothing, `Some(label)` an outline.
+    /// A pile that takes only certain cards shows them dimmed instead of the label.
     pub empty: &'a dyn Fn(ZoneId) -> Option<Option<&'static str>>,
     /// Face-up copies of this card get an outline (the card overview, #497).
     pub locate: Option<solgame_core::Card>,
@@ -422,7 +439,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                         empty_stock(slot, display, paint.stock_amounts);
                     }
                 } else {
-                    art::turned(slot, angle, || empty(slot, label));
+                    art::turned(slot, angle, || vacant(game, zone, slot, label));
                 }
             }
         }
@@ -493,7 +510,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
         let settled = |index: usize| landed[index] && shows[index] != Show::Away;
         if !fanned && !cards.is_empty() && !(0..count).any(settled) {
             if let Some(label) = (paint.empty)(zone) {
-                empty(slot, label);
+                vacant(game, zone, slot, label);
             }
         }
         if Some(zone) == stock && count > 0 && settled(count - 1) {

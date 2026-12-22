@@ -21,6 +21,7 @@ mod deal_motion;
 mod deal_picker;
 mod dialog_style;
 mod drop_targets;
+mod empty_pile;
 mod foundation_motion;
 mod motion_speed;
 mod notes;
@@ -969,196 +970,6 @@ impl Hints {
     }
 }
 
-fn descending_fixed_home_label(game: &RuleGame, zone: ZoneId) -> Option<&'static str> {
-    use solgame_core::{
-        engine::{EmptyAccepts, RankStep, SuitRule},
-        Rank, Suit,
-    };
-    let home = &game.spec().zones[zone.index()];
-    if home.role != ZoneRole::Foundation
-        || home.foundation_indicator.is_some()
-        || home.empty_override != Some(EmptyAccepts::Rank(Rank::King))
-        || !home
-            .onto_override
-            .is_some_and(|link| link.rank == RankStep::Descending && link.suit == SuitRule::Same)
-    {
-        return None;
-    }
-    home.fixed_suit.map(|suit| match suit {
-        Suit::Clubs => "K clubs",
-        Suit::Diamonds => "K diamonds",
-        Suit::Hearts => "K hearts",
-        Suit::Spades => "K spades",
-    })
-}
-
-#[test]
-fn shared_labels_name_the_suit_of_fixed_king_down_homes() {
-    let table = GenericTable::new("realm", 0).unwrap();
-    let homes = table.game.spec().zones_of(ZoneRole::Foundation);
-    for (i, suit) in solgame_core::Suit::ALL.into_iter().enumerate() {
-        let lower = solgame_app::announcer::suit_name(suit);
-        assert_eq!(fixed_foundation_label(&table.game, homes[i]), Some(lower));
-        assert_eq!(descending_fixed_home_label(&table.game, homes[i]), None);
-        assert_eq!(
-            descending_fixed_home_label(&table.game, homes[i + 4]).unwrap(),
-            format!("K {lower}")
-        );
-    }
-    let table = GenericTable::new("floradora", 0).unwrap();
-    let homes = table.game.spec().zones_of(ZoneRole::Foundation);
-    assert_eq!(descending_fixed_home_label(&table.game, homes[8]), None);
-    assert_eq!(stock_lattice_home_label(&table.game, homes[8]), "K");
-}
-
-fn fixed_foundation_label(game: &RuleGame, zone: ZoneId) -> Option<&'static str> {
-    use solgame_core::{engine::EmptyAccepts, Rank};
-    let spec = game.spec();
-    let home = &spec.zones[zone.index()];
-    let suit = home.fixed_suit?;
-    if home.role != ZoneRole::Foundation
-        || home.foundation_indicator.is_some()
-        || home.empty_override.is_some()
-        || home.onto_override.is_some()
-        || !spec.zones.iter().enumerate().any(|(index, other)| {
-            index != zone.index()
-                && other.role == ZoneRole::Foundation
-                && other.fixed_suit == Some(suit)
-        })
-    {
-        return None;
-    }
-    let mut rules = spec
-        .rules
-        .iter()
-        .filter(|rule| rule.to == ZoneRole::Foundation);
-    let accepts_ace =
-        |rule: &solgame_core::engine::MoveRule| rule.empty == EmptyAccepts::Rank(Rank::Ace);
-    (rules.next().is_some_and(accepts_ace) && rules.all(accepts_ace))
-        .then(|| solgame_app::announcer::suit_name(suit))
-}
-
-#[test]
-fn shared_foundation_labels_distinguish_fixed_suits_and_unsuited_kings() {
-    for id in ["floradora", "napoleons-square"] {
-        let table = GenericTable::new(id, 0).unwrap();
-        let homes = table.game.spec().zones_of(ZoneRole::Foundation);
-        for suit in solgame_core::Suit::ALL {
-            assert_eq!(
-                homes
-                    .iter()
-                    .filter(|&&zone| {
-                        fixed_foundation_label(&table.game, zone)
-                            == Some(solgame_app::announcer::suit_name(suit))
-                    })
-                    .count(),
-                2
-            );
-        }
-        if homes.len() == 9 {
-            assert_eq!(fixed_foundation_label(&table.game, homes[8]), None);
-            assert_eq!(stock_lattice_home_label(&table.game, homes[8]), "K");
-        }
-    }
-}
-
-#[test]
-fn shared_foundation_labels_leave_non_ace_and_unassigned_homes_alone() {
-    for id in ["deuces", "forty-thieves", "bakers-dozen"] {
-        let table = GenericTable::new(id, 0).unwrap();
-        for zone in table.game.spec().zones_of(ZoneRole::Foundation) {
-            assert_eq!(fixed_foundation_label(&table.game, zone), None, "{id}");
-        }
-    }
-}
-
-#[test]
-fn shared_stock_lattice_keeps_the_initial_home_label_when_all_homes_empty() {
-    use solgame_core::engine::Action;
-    let mut table = GenericTable::new("board-patience", 16).unwrap();
-    let homes = table.game.spec().zones_of(ZoneRole::Foundation);
-    let columns = table.game.spec().zones_of(ZoneRole::Tableau);
-    for &zone in &homes {
-        assert_eq!(stock_lattice_home_label(&table.game, zone), "5");
-    }
-    table
-        .game
-        .apply(Action::Move {
-            from: homes[3],
-            to: columns[5],
-            count: 1,
-        })
-        .unwrap();
-    assert!(homes.iter().all(|&zone| table.game.zone(zone).is_empty()));
-    for zone in homes {
-        assert_eq!(stock_lattice_home_label(&table.game, zone), "5");
-    }
-}
-
-fn stock_lattice_home_label(game: &RuleGame, zone: ZoneId) -> &'static str {
-    use solgame_core::engine::EmptyAccepts;
-    const LABELS: [&str; 13] = [
-        "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K",
-    ];
-    if let Some(rank) = game.indicator_start_rank(zone) {
-        return LABELS[usize::from(rank.value() - 1)];
-    }
-    if let Some(label) = descending_fixed_home_label(game, zone) {
-        return label;
-    }
-    if let Some(EmptyAccepts::Rank(rank)) = game.spec().zones[zone.index()].empty_override {
-        return LABELS[usize::from(rank.value() - 1)];
-    }
-    if let Some(rank) = game.initial_foundation_base() {
-        let home = &game.spec().zones[zone.index()];
-        let uses_initial = home.empty_override.map_or_else(
-            || {
-                game.spec().rules.iter().any(|rule| {
-                    rule.to == ZoneRole::Foundation
-                        && rule.empty == EmptyAccepts::InitialFoundationBase
-                })
-            },
-            |policy| policy == EmptyAccepts::InitialFoundationBase,
-        );
-        if uses_initial {
-            return LABELS[usize::from(rank.value() - 1)];
-        }
-    }
-    if game.spec().rules.iter().any(|rule| {
-        rule.to == ZoneRole::Foundation && rule.empty == EmptyAccepts::SharedFoundationBase
-    }) {
-        game.spec()
-            .zones_of(ZoneRole::Foundation)
-            .into_iter()
-            .find_map(|zone| game.zone(zone).first())
-            .map_or("", |card| LABELS[usize::from(card.card.rank.value() - 1)])
-    } else {
-        "A"
-    }
-}
-
-fn foundation_label(active: &GenericTable) -> &'static str {
-    use solgame_core::{engine::EmptyAccepts, Rank};
-    if active
-        .game
-        .spec()
-        .rules
-        .iter()
-        .any(|rule| rule.to == ZoneRole::Foundation && rule.empty == EmptyAccepts::Rank(Rank::King))
-    {
-        "K"
-    } else {
-        "A"
-    }
-}
-
-#[test]
-fn empty_foundations_show_the_required_base() {
-    for (id, label) in [("moon-ladder", "K"), ("forty-thieves", "A")] {
-        assert_eq!(foundation_label(&GenericTable::new(id, 33).unwrap()), label);
-    }
-}
-
 /// Opening order follows visible destinations row-by-row. Slots are used
 /// rather than card identity, so multiple copies never alias one another.
 fn generic_deal_piles(game: &RuleGame, board: &GenericBoard) -> (Vec<ZoneId>, Vec<usize>) {
@@ -1351,30 +1162,8 @@ fn render_generic(
                     return matches!(role, ZoneRole::Stock | ZoneRole::Waste).then_some(None);
                 }
                 b.shows_empty(game, zone).then(|| {
-                    if let Some(label) = fixed_foundation_label(game, zone) {
-                        return Some(label);
-                    }
                     Some(match game.spec().zones[zone.index()].role {
-                        ZoneRole::Foundation
-                            if matches!(
-                                solgame_core::engine::registry::lookup(&game.spec().id)
-                                    .map(|entry| entry.metadata().desktop.board),
-                                Some(solgame_core::engine::registry::BoardProfile::Grid(
-                                    solgame_core::engine::registry::Grid::StockLattice { .. }
-                                ))
-                            ) =>
-                        {
-                            stock_lattice_home_label(game, zone)
-                        }
-                        ZoneRole::Foundation if b.places_own_zones() && feed.is_none() => "",
-                        ZoneRole::Foundation => foundation_label(active),
-                        ZoneRole::Cell => match game.spec().zones[zone.index()].fixed_suit {
-                            Some(solgame_core::Suit::Clubs) => "Clubs",
-                            Some(solgame_core::Suit::Diamonds) => "Diamonds",
-                            Some(solgame_core::Suit::Hearts) => "Hearts",
-                            Some(solgame_core::Suit::Spades) => "Spades",
-                            None => "Cell",
-                        },
+                        ZoneRole::Cell => "Cell",
                         // Board paint supplies the same stock status as native games.
                         ZoneRole::Stock => "",
                         ZoneRole::Waste => "Waste",

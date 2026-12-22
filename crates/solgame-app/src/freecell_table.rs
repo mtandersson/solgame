@@ -805,6 +805,9 @@ mod tests {
         table.focus = Spot(Zone::Cell(0), 0);
         assert_eq!(table.announcement(), "Free cell 1, empty");
         table.focus = Spot(Zone::Foundation(solgame_core::Suit::Spades), 0);
-        assert_eq!(table.announcement(), "Spades foundation, empty");
+        assert_eq!(
+            table.announcement(),
+            "Spades foundation, empty, takes the ace of spades"
+        );
     }
 }

@@ -1,0 +1,56 @@
+//! The dimmed picture of the card an empty pile takes.
+//!
+//! One muted ink on the sunken slot, with no card face, shadow or suit colours,
+//! so it cannot be mistaken for a card in play.
+use crate::{
+    art::{pip, rank_label, rgb, strong, text_width_bold},
+    view_options,
+};
+use macroquad::prelude::{Color, Rect, WHITE};
+use solgame_core::{engine::Vacancy, Suit};
+
+/// At least 3:1 against the slot, the guideline for graphics.
+const INK: u32 = 0x7fa593;
+
+/// Whether there is anything to picture; a pile open to any card stays plain.
+pub fn is_specific(vacancy: Vacancy) -> bool {
+    vacancy.rank.is_some() || vacancy.suit.is_some()
+}
+
+pub fn draw(slot: Rect, vacancy: Vacancy) {
+    let ink = if view_options::current().contrast {
+        WHITE
+    } else {
+        rgb(INK)
+    };
+    // The same 96 x 134 reference card as the real faces.
+    let (u, v) = (slot.w / 96., slot.h / 134.);
+    let (cx, cy) = (slot.x + slot.w / 2., slot.y + slot.h / 2.);
+    if let Some(rank) = vacancy.rank {
+        let label = rank_label(rank.value());
+        let size = 20. * u;
+        let x = slot.x + 13. * u - text_width_bold(label, size) / 2.;
+        strong(label, x, slot.y + 22. * v, size, ink);
+    }
+    match vacancy.suit {
+        Some(suit) => {
+            if vacancy.rank.is_some() {
+                pip(suit, slot.x + 13. * u, slot.y + 33. * v, 6. * u, ink);
+            }
+            pip(suit, cx, cy, 22. * u, ink);
+        }
+        None => any_suit(cx, cy, u, ink),
+    }
+}
+
+/// The four suits as one emblem. Not in two rows of two: that is a real four.
+fn any_suit(cx: f32, cy: f32, u: f32, ink: Color) {
+    for (suit, x, y) in [
+        (Suit::Spades, 0., -21.),
+        (Suit::Hearts, -19., 0.),
+        (Suit::Diamonds, 19., 0.),
+        (Suit::Clubs, 0., 21.),
+    ] {
+        pip(suit, cx + x * u, cy + y * u, 12. * u, ink);
+    }
+}

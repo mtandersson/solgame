@@ -4,7 +4,7 @@
 //! It feeds the status bar today and is the one place a screen reader bridge
 //! (a live region, or speech) would take its words from later. Concealed cards
 //! are never named, so announcing a pile cannot leak a face-down rank.
-use solgame_core::engine::{Event, Game as _, RuleGame, ZoneId, ZoneRole};
+use solgame_core::engine::{Event, Game as _, RuleGame, Vacancy, ZoneId, ZoneRole};
 use solgame_core::{Card, Rank, Suit};
 
 pub fn rank_name(rank: Rank) -> &'static str {
@@ -62,7 +62,19 @@ pub fn zone_phrase(game: &RuleGame, zone: ZoneId) -> String {
         ZoneRole::Tableau => format!("column {ordinal}"),
         ZoneRole::Foundation => z.fixed_suit.map_or_else(
             || numbered("foundation"),
-            |s| format!("{} foundation", suit_name(s)),
+            |s| {
+                // Two decks give each suit two homes; number those.
+                let twins: Vec<_> = spec
+                    .zones_of(z.role)
+                    .into_iter()
+                    .filter(|id| spec.zones[id.index()].fixed_suit == Some(s))
+                    .collect();
+                let name = format!("{} foundation", suit_name(s));
+                match twins.iter().position(|&id| id == zone) {
+                    Some(at) if twins.len() > 1 => format!("{name} {}", at + 1),
+                    _ => name,
+                }
+            },
         ),
         ZoneRole::Waste => numbered("waste"),
         ZoneRole::Stock => numbered("stock"),
@@ -75,6 +87,18 @@ pub fn zone_phrase(game: &RuleGame, zone: ZoneId) -> String {
 
 fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
+}
+
+/// What an empty pile takes, in words: "the ace of spades", "any king". `None`
+/// when it takes any card, which needs no saying.
+fn vacancy_phrase(vacancy: Vacancy) -> Option<String> {
+    let rank = |rank| rank_name(rank).to_lowercase();
+    match (vacancy.rank, vacancy.suit) {
+        (Some(r), Some(suit)) => Some(format!("the {} of {}", rank(r), suit_name(suit))),
+        (Some(r), None) => Some(format!("any {}", rank(r))),
+        (None, Some(suit)) => Some(format!("any of the {}", suit_name(suit))),
+        (None, None) => None,
+    }
 }
 
 /// What a player hears on landing at `index` (bottom is 0) of `zone`.
@@ -91,7 +115,10 @@ pub fn focus_phrase(game: &RuleGame, zone: ZoneId, index: usize, selected: bool)
                 format!("{place}, {}", plural(cards.len(), "card", "cards"))
             }
         }
-        (_, None) => format!("{place}, empty"),
+        (_, None) => match game.vacancy(zone).and_then(vacancy_phrase) {
+            Some(takes) if cards.is_empty() => format!("{place}, empty, takes {takes}"),
+            _ => format!("{place}, empty"),
+        },
         (_, Some(c)) if !c.face_up => format!("Face-down card, {place}"),
         (_, Some(c)) => {
             let below = cards.len() - index - 1;
@@ -472,6 +499,36 @@ mod tests {
                     assert!(!said.contains(suit_name(c.card.suit)), "{said}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn empty_piles_say_what_they_take() {
+        let said = |id: &str, home: usize| {
+            let g = registry::lookup_str(id).unwrap().start(7).unwrap();
+            let zone = g.spec().zones_of(ZoneRole::Foundation)[home];
+            focus_phrase(&g, zone, 0, false)
+        };
+        for (id, home, text) in [
+            (
+                "double-yukon",
+                3,
+                "Spades foundation 1, empty, takes the ace of spades",
+            ),
+            (
+                "double-yukon",
+                7,
+                "Spades foundation 2, empty, takes the ace of spades",
+            ),
+            ("forty-thieves", 2, "Foundation 3, empty, takes any ace"),
+            (
+                "chessboard",
+                0,
+                "Clubs foundation, empty, takes any of the clubs",
+            ),
+            ("scorpion", 0, "Foundation 1, empty"),
+        ] {
+            assert_eq!(said(id, home), text);
         }
     }
 

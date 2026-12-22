@@ -482,7 +482,7 @@ impl Catalog {
         self.rules_mode = mode;
         let exists = |v, mode| {
             solgame_app::resume::Store::for_game(crate::autosave::id(v, mode))
-                .is_ok_and(|s| s.exists())
+                .is_ok_and(|s| s.exists() && !s.is_outdated().unwrap_or(false))
         };
         self.unfinished = self
             .games

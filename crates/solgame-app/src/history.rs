@@ -5,6 +5,7 @@ use crate::{
     platform::{self, Instant},
     spec_game::SpecGame,
 };
+use solgame_core::scoring::Natural;
 use std::{
     collections::HashMap,
     io::{self, Read, Write},
@@ -162,8 +163,10 @@ pub struct WinStats {
     /// Consecutive wins ending at the newest recorded deal; abandoning resets it.
     pub current_streak: usize,
     pub best_streak: usize,
-    /// Best winning Standard score for this exact game variant, never the total row.
-    pub best_standard_score: Option<i64>,
+    /// Best Standard or natural score for this exact game variant, never the
+    /// total row. Only wins count, except where a natural score also ranks
+    /// unfinished deals.
+    pub best_score: Option<RecordedScore>,
 }
 
 impl WinStats {
@@ -190,10 +193,13 @@ impl Summary {
     }
 
     /// Record outcomes oldest first so streaks follow play order.
-    fn count(&mut self, variant: Variant, win: Option<Win>, lost: bool, date: Option<SystemTime>) {
-        let game = self.by_game.entry(variant).or_default();
-        if let Some(RecordedScore::Standard(points)) = win.and_then(|win| win.score) {
-            game.best_standard_score = game.best_standard_score.max(Some(points));
+    fn count(&mut self, record: Win, won: bool, lost: bool, date: Option<SystemTime>) {
+        let win = won.then_some(record);
+        let game = self.by_game.entry(record.deal.variant).or_default();
+        if let Some(score) = record.score.filter(|score| score.ranks(won)) {
+            if game.best_score.is_none_or(|best| score.beats(best)) {
+                game.best_score = Some(score);
+            }
         }
         for row in [game, &mut self.total] {
             if let Some(win) = win {
@@ -230,12 +236,14 @@ pub struct Deal {
 pub enum RecordedScore {
     Standard(i64),
     Vegas(i64),
+    /// The game's own score, such as cards left in Golf.
+    Natural(Natural, i64),
 }
 
 impl RecordedScore {
     pub const fn points(self) -> i64 {
         match self {
-            Self::Standard(points) | Self::Vegas(points) => points,
+            Self::Standard(points) | Self::Vegas(points) | Self::Natural(_, points) => points,
         }
     }
 
@@ -243,6 +251,23 @@ impl RecordedScore {
         match self {
             Self::Standard(_) => solgame_core::scoring::Mode::Standard,
             Self::Vegas(_) => solgame_core::scoring::Mode::Vegas,
+            Self::Natural(..) => solgame_core::scoring::Mode::None,
+        }
+    }
+
+    /// Whether a deal that ended this way may hold the game's best score.
+    const fn ranks(self, won: bool) -> bool {
+        match self {
+            Self::Standard(_) => won,
+            Self::Vegas(_) => false,
+            Self::Natural(kind, _) => won || kind.ranks_unfinished(),
+        }
+    }
+
+    fn beats(self, other: Self) -> bool {
+        match self {
+            Self::Natural(kind, points) if kind.lower_is_better() => points < other.points(),
+            _ => self.points() > other.points(),
         }
     }
 
@@ -250,6 +275,8 @@ impl RecordedScore {
         match self {
             Self::Standard(points) => format!("Standard {points}"),
             Self::Vegas(points) => format!("Vegas {points}"),
+            Self::Natural(Natural::Golf, points) => format!("Cards left {points}"),
+            Self::Natural(_, points) => format!("Score {points}"),
         }
     }
 }
@@ -474,8 +501,8 @@ impl History {
         let mut summary = Summary::default();
         for (_, record, is_win, lost) in outcomes {
             summary.count(
-                record.deal.variant,
-                is_win.then_some(record),
+                record,
+                is_win,
                 lost,
                 is_win.then(|| self.win_date(record.attempt)).flatten(),
             );
@@ -512,17 +539,20 @@ impl History {
         read_record(&self.abandoned_dir().join(id.key()), id, ABANDON_MAGIC)
     }
 
-    /// Persist an abandoned deal once. A second call for the same attempt is a
-    /// no-op: the first abandonment stands.
+    /// Persist an abandoned deal once. A deal that was lost, or left before,
+    /// and then played on keeps its first record but gets its latest score.
     pub fn record_abandoned(&self, record: Win) -> io::Result<bool> {
-        if read_record(
-            &self.dir.join("lost").join(record.attempt.key()),
-            record.attempt,
-            LOST_MAGIC,
-        )?
-        .is_some()
-        {
-            return Ok(false);
+        for (dir, magic) in [
+            (self.dir.join("lost"), LOST_MAGIC),
+            (self.abandoned_dir(), ABANDON_MAGIC),
+        ] {
+            let path = dir.join(record.attempt.key());
+            if let Some(known) = read_record(&path, record.attempt, magic)? {
+                if record.score.is_some() && known.score != record.score {
+                    replace_record(&dir, record, magic)?;
+                }
+                return Ok(false);
+            }
         }
         write_record(&self.abandoned_dir(), record, ABANDON_MAGIC)
     }
@@ -603,6 +633,24 @@ impl History {
         Ok(found)
     }
 
+    /// Simulated Vegas points over all finished deals, apart from `except`,
+    /// which is still on the table. Resetting statistics starts over from zero.
+    pub fn vegas_total(&self, except: AttemptId) -> io::Result<i64> {
+        let mut counted = std::collections::HashSet::from([except.key()]);
+        let mut total = 0;
+        // A win supersedes a loss, and both supersede leaving the deal.
+        for outcome in Outcome::ALL {
+            for (record, _) in self.attempts(Some(outcome))? {
+                if let Some(RecordedScore::Vegas(points)) = record.score {
+                    if counted.insert(record.attempt.key()) {
+                        total += points;
+                    }
+                }
+            }
+        }
+        Ok(total)
+    }
+
     pub fn recent(&self) -> io::Result<Vec<Win>> {
         self.wins(RECENT_LIMIT)
     }
@@ -653,12 +701,12 @@ fn read_record(path: &std::path::Path, id: AttemptId, magic: &str) -> io::Result
     decode(id, &bytes, magic).map(Some)
 }
 
-fn write_record(dir: &std::path::Path, win: Win, magic: &str) -> io::Result<bool> {
+/// Write a complete hidden record, ready to be published under its own name.
+fn stage_record(dir: &std::path::Path, win: Win, magic: &str) -> io::Result<PathBuf> {
     if let Some(score) = win.score {
         validate_score(win.deal.variant, score)?;
     }
     fs::create_dir_all(dir)?;
-    let dest = dir.join(win.attempt.key());
     let scratch = dir.join(format!(
         ".{}-{}.tmp",
         win.attempt.key(),
@@ -672,9 +720,30 @@ fn write_record(dir: &std::path::Path, win: Win, magic: &str) -> io::Result<bool
         .write_all(encode(win, magic).as_bytes())
         .and_then(|_| file.sync_all());
     drop(file);
+    if let Err(error) = ready {
+        let _ = fs::remove_file(scratch);
+        return Err(error);
+    }
+    Ok(scratch)
+}
+
+fn replace_record(dir: &std::path::Path, win: Win, magic: &str) -> io::Result<()> {
+    let scratch = stage_record(dir, win, magic)?;
+    if let Err(error) = fs::rename(&scratch, dir.join(win.attempt.key())) {
+        let _ = fs::remove_file(scratch);
+        return Err(error);
+    }
+    #[cfg(unix)]
+    File::open(dir)?.sync_all()?;
+    Ok(())
+}
+
+fn write_record(dir: &std::path::Path, win: Win, magic: &str) -> io::Result<bool> {
+    let scratch = stage_record(dir, win, magic)?;
+    let dest = dir.join(win.attempt.key());
     // Link rather than rename so a concurrent writer cannot overwrite a
     // prior record. A failed/interrupted write only leaves a hidden temp.
-    let result = ready.and_then(|_| fs::hard_link(&scratch, &dest));
+    let result = fs::hard_link(&scratch, &dest);
     let _ = fs::remove_file(scratch);
     match result {
         Ok(()) => {
@@ -721,6 +790,7 @@ fn encode_with_key(win: Win, magic: &str, variant: &str) -> String {
         let tag = match score {
             RecordedScore::Standard(_) => "standard",
             RecordedScore::Vegas(_) => "vegas",
+            RecordedScore::Natural(..) => "natural",
         };
         record.push_str(&format!("{tag} {}\n", score.points()));
     }
@@ -734,16 +804,28 @@ fn bad_record() -> io::Error {
     )
 }
 
+fn natural_kind(variant: Variant) -> Option<Natural> {
+    match variant {
+        Variant::Spec(game) => Natural::from_spec(game.entry().spec()),
+        _ => None,
+    }
+}
+
 fn validate_score(variant: Variant, score: RecordedScore) -> io::Result<()> {
     let classic = matches!(
         variant,
         Variant::KlondikeDrawOne | Variant::KlondikeDrawThree
     );
     let valid = match score {
-        RecordedScore::Standard(points) => points >= 0,
-        RecordedScore::Vegas(points) => (-52..=208).contains(&points) && (points + 52) % 5 == 0,
+        RecordedScore::Standard(points) => classic && points >= 0,
+        RecordedScore::Vegas(points) => {
+            classic && (-52..=208).contains(&points) && (points + 52) % 5 == 0
+        }
+        RecordedScore::Natural(kind, points) => {
+            natural_kind(variant) == Some(kind) && kind.allows(points)
+        }
     };
-    (classic && valid).then_some(()).ok_or_else(bad_record)
+    valid.then_some(()).ok_or_else(bad_record)
 }
 
 fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
@@ -791,6 +873,9 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         let score = match tag {
             "standard" => RecordedScore::Standard(points),
             "vegas" => RecordedScore::Vegas(points),
+            "natural" => {
+                RecordedScore::Natural(natural_kind(variant).ok_or_else(bad_record)?, points)
+            }
             _ => return Err(bad_record()),
         };
         validate_score(variant, score)?;
@@ -1216,7 +1301,7 @@ mod tests {
             history
                 .summary()?
                 .for_variant(Variant::KlondikeDrawOne)
-                .best_standard_score,
+                .best_score,
             None
         );
         let scored_win = |variant, points| {
@@ -1255,19 +1340,108 @@ mod tests {
         assert!(history.record(freecell).is_err());
         let summary = history.summary()?;
         assert_eq!(
-            summary
-                .for_variant(Variant::KlondikeDrawOne)
-                .best_standard_score,
-            Some(0)
+            summary.for_variant(Variant::KlondikeDrawOne).best_score,
+            Some(RecordedScore::Standard(0))
         );
         assert_eq!(
-            summary
-                .for_variant(Variant::KlondikeDrawThree)
-                .best_standard_score,
-            Some(450)
+            summary.for_variant(Variant::KlondikeDrawThree).best_score,
+            Some(RecordedScore::Standard(450))
         );
-        assert_eq!(summary.total.best_standard_score, None);
+        assert_eq!(summary.total.best_score, None);
         assert_eq!(summary.total.played(), 5);
+        fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn natural_scores_keep_the_best_result_of_each_game() -> io::Result<()> {
+        let dir = std::env::temp_dir().join(format!("solgame-natural-{}", AttemptId::new().key()));
+        let history = History::new(dir.clone());
+        let deal = |id| Deal {
+            variant: Variant::from_game_id(id).unwrap(),
+            shuffle_version: 1,
+            seed: 5,
+        };
+        let scored = |id, kind, points| Win {
+            score: Some(RecordedScore::Natural(kind, points)),
+            ..Attempt::start(deal(id)).progress(9)
+        };
+        let (spider, golf, pyramid) = ("spider-1suit", "golf-non-wrapping", "pyramid-single-pass");
+        for (won, record) in [
+            (true, scored(spider, Natural::Spider, 1150)),
+            (true, scored(spider, Natural::Spider, 1100)),
+            (false, scored(spider, Natural::Spider, 1200)),
+            (false, scored(golf, Natural::Golf, 12)),
+            (false, scored(golf, Natural::Golf, 4)),
+            (false, scored(golf, Natural::Golf, 9)),
+            (false, scored(pyramid, Natural::Pyramid, 85)),
+            (false, scored(pyramid, Natural::Pyramid, 40)),
+        ] {
+            if won {
+                history.record(record)?;
+                assert_eq!(history.get(record.attempt)?, Some(record));
+            } else {
+                history.record_abandoned(record)?;
+                assert_eq!(history.get_abandoned(record.attempt)?, Some(record));
+            }
+        }
+        let summary = history.summary()?;
+        for (id, best) in [(spider, 1150), (golf, 4), (pyramid, 85)] {
+            let stats = summary.for_variant(deal(id).variant);
+            assert_eq!(
+                stats.best_score.map(RecordedScore::points),
+                Some(best),
+                "{id}"
+            );
+        }
+        assert_eq!(summary.total.best_score, None);
+        for wrong in [
+            scored(golf, Natural::Spider, 5),
+            scored(golf, Natural::Golf, 36),
+            scored(pyramid, Natural::Pyramid, 41),
+            scored("freecell", Natural::Spider, 500),
+        ] {
+            assert!(history.record_abandoned(wrong).is_err());
+        }
+        fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn the_vegas_total_counts_every_finished_deal_once() -> io::Result<()> {
+        let dir = std::env::temp_dir().join(format!("solgame-total-{}", AttemptId::new().key()));
+        let history = History::new(dir.clone());
+        let vegas = |points| Win {
+            score: Some(RecordedScore::Vegas(points)),
+            ..Attempt::start(deal()).progress(9)
+        };
+        let (lost, left, open) = (vegas(-32), vegas(-52), vegas(-2));
+        assert_eq!(history.vegas_total(open.attempt)?, 0);
+        history.record_abandoned(Win {
+            attempt: lost.attempt,
+            ..vegas(-52)
+        })?;
+        history.record_lost(lost)?;
+        history.record_abandoned(left)?;
+        history.record_lost(open)?;
+        history.record(vegas(208))?;
+        // Other scores never enter the total.
+        history.record(
+            Attempt::start(deal()).won_with_score(9, |_| Some(RecordedScore::Standard(700))),
+        )?;
+        assert_eq!(history.vegas_total(open.attempt)?, 208 - 32 - 52);
+        assert_eq!(history.vegas_total(AttemptId::new())?, 208 - 32 - 52 - 2);
+        // Undo after a loss, or resume a deal that was left, and play on: the
+        // deal still counts once, with its latest points.
+        for (deal, points) in [(lost, 8), (left, -12)] {
+            let further = Win {
+                score: Some(RecordedScore::Vegas(points)),
+                ..deal
+            };
+            assert!(!history.record_abandoned(further)?);
+        }
+        assert_eq!(history.vegas_total(open.attempt)?, 208 + 8 - 12);
+        assert_eq!(history.summary()?.total.lost, 2);
+        history.reset(None)?;
+        assert_eq!(history.vegas_total(open.attempt)?, 0);
         fs::remove_dir_all(dir)
     }
 
@@ -1295,8 +1469,8 @@ mod tests {
         );
         let stats = history.summary()?.for_variant(standard.deal.variant);
         assert_eq!(
-            (stats.wins, stats.lost, stats.best_standard_score),
-            (2, 1, Some(1))
+            (stats.wins, stats.lost, stats.best_score),
+            (2, 1, Some(RecordedScore::Standard(1)))
         );
         fs::remove_dir_all(dir)
     }

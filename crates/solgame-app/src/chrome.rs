@@ -5,6 +5,7 @@ use crate::palette::palette;
 use macroquad::prelude::*;
 use std::cell::RefCell;
 
+use solgame_app::history::RecordedScore;
 pub use solgame_app::host::{Command as Tool, HEIGHT};
 use solgame_app::host::{Commands, MENUS};
 /// Header band height; game boards start below it.
@@ -226,6 +227,21 @@ pub struct MenuInput {
     pub consumed: bool,
     pub tool: Option<Tool>,
     pub pauses_auto: bool,
+}
+
+/// The Vegas points of every finished deal, shown next to a Vegas score.
+pub fn set_vegas_total(others: Option<i64>) {
+    VEGAS_TOTAL.set(others);
+}
+
+/// In Vegas the running total over all deals follows the deal's own score.
+fn score_text(score: RecordedScore, others: Option<i64>) -> String {
+    match (score, others) {
+        (RecordedScore::Vegas(points), Some(others)) => {
+            format!("{} · Total {}", score.label(), others + points)
+        }
+        _ => score.label(),
+    }
 }
 
 pub fn set_auto(on: bool) {
@@ -723,6 +739,7 @@ pub fn clock(ms: u64) -> String {
 
 thread_local! {
     /// Where `status` last drew the game and deal; empty while the bar is hidden.
+    static VEGAS_TOTAL: std::cell::Cell<Option<i64>> = const { std::cell::Cell::new(None) };
     static IDENTITY: std::cell::Cell<Option<Rect>> = const { std::cell::Cell::new(None) };
 }
 
@@ -743,14 +760,21 @@ pub fn status(
     if !crate::view_options::current().status {
         return;
     }
-    let score = progress.score;
+    let score = progress
+        .score
+        .map(|score| score_text(score, VEGAS_TOTAL.get()));
+    let vegas = matches!(progress.score, Some(RecordedScore::Vegas(_)));
     let v = crate::viewport::visible();
     let top = status_top();
     draw_rectangle(v.x, top, v.w, v.bottom() - top, rgb(palette().bar));
     draw_line(v.x, top, v.x + v.w, top, 1., rgb(palette().border));
     let cells = [
         (
-            if score.is_some() { 0.32 } else { 0.44 },
+            match (score.is_some(), vegas) {
+                (true, true) => 0.26,
+                (true, false) => 0.32,
+                _ => 0.44,
+            },
             format!("{title} · Deal #{}", progress.deal.seed),
         ),
         (0.16, format!("Moves {}", progress.moves)),
@@ -767,8 +791,12 @@ pub fn status(
             remaining.map_or_else(String::new, |(label, count)| format!("{label} {count}")),
         ),
         (
-            if score.is_some() { 0.12 } else { 0. },
-            score.map(|score| score.label()).unwrap_or_default(),
+            match (score.is_some(), vegas) {
+                (true, true) => 0.18,
+                (true, false) => 0.12,
+                _ => 0.,
+            },
+            score.unwrap_or_default(),
         ),
         (0.10, String::from("F1 Help")),
     ];
@@ -797,6 +825,16 @@ pub fn status(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_vegas_score_shows_the_running_total() {
+        let vegas = RecordedScore::Vegas(-42);
+        assert_eq!(score_text(vegas, Some(-52)), "Vegas -42 · Total -94");
+        assert_eq!(score_text(vegas, None), "Vegas -42");
+        let standard = RecordedScore::Standard(15);
+        assert_eq!(score_text(standard, Some(-52)), "Standard 15");
+    }
+
     #[test]
     fn timer_changes_format_after_an_hour() {
         assert_eq!(clock(0), "00:00");

@@ -4,7 +4,7 @@ use crate::{
     shortcut_button,
 };
 use macroquad::prelude::*;
-use solgame_app::history::{History, Outcome, Summary, Variant, Win, WinStats};
+use solgame_app::history::{History, Outcome, RecordedScore, Summary, Variant, Win, WinStats};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub(crate) const RESET: Rect = Rect::new(386., 528., 160., 35.);
@@ -180,7 +180,7 @@ impl Statistics {
                 "Quickest",
                 "Fewest moves",
                 "Last win (UTC)",
-                "Best Standard win",
+                "Best score",
             ],
             gold,
         );
@@ -282,8 +282,7 @@ fn stats(y: f32, name: &str, r: WinStats, color: Color) {
             &quickest,
             &r.fewest_moves.map_or("—".into(), |v| v.to_string()),
             &date(r.last_win),
-            &r.best_standard_score
-                .map_or("—".into(), |score| score.to_string()),
+            &r.best_score.map_or("—".into(), RecordedScore::label),
         ],
         color,
     );

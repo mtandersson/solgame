@@ -17,7 +17,7 @@ use solgame_core::engine::{
     Action, Event, Game as _, GroupSlots, Layout, MaxRun, PairMatch, RuleGame, ZoneId, ZoneRole,
     MAX_GROUP_SLOTS,
 };
-use solgame_core::scoring::{Mode as ScoringMode, Score};
+use solgame_core::scoring::{Mode as ScoringMode, Natural, Score};
 use solgame_core::DrawProfile;
 use std::collections::VecDeque;
 use std::io;
@@ -115,6 +115,13 @@ impl GenericTable {
 
     fn score(&self) -> Option<Score> {
         self.scoring.as_ref()?.get(self.game.move_count()).copied()
+    }
+
+    /// The score that belongs to the game itself, such as cards left in Golf.
+    fn natural_score(&self) -> Option<RecordedScore> {
+        let kind = Natural::from_spec(self.game.spec())?;
+        let points = kind.points(&self.game.view(), self.game.move_count());
+        Some(RecordedScore::Natural(kind, points))
     }
 
     fn recorded_score(score: Option<Score>, elapsed_ms: u64) -> Option<RecordedScore> {
@@ -755,10 +762,10 @@ impl GenericTable {
         let won = self.game.is_won();
         let was_won = std::mem::replace(&mut self.observed_win, won);
         (won && !was_won).then(|| {
-            let score = self.score();
+            let (score, natural) = (self.score(), self.natural_score());
             self.attempt
                 .won_with_score(self.game.move_count() as u64, |elapsed_ms| {
-                    Self::recorded_score(score, elapsed_ms)
+                    Self::recorded_score(score, elapsed_ms).or(natural)
                 })
         })
     }
@@ -770,7 +777,8 @@ impl GenericTable {
 
     pub fn progress(&self) -> Win {
         let mut record = self.attempt.progress(self.game.move_count() as u64);
-        record.score = Self::recorded_score(self.score(), record.elapsed_ms);
+        record.score =
+            Self::recorded_score(self.score(), record.elapsed_ms).or_else(|| self.natural_score());
         record
     }
 

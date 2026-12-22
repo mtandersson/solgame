@@ -1582,7 +1582,9 @@ fn history_body(
                     let outcome = statistics.outcomes.get(index).copied();
                     let score = match outcome {
                         Some(Outcome::Lost | Outcome::Abandoned) => {
-                            outcome.map(|o| o.label().to_owned()).unwrap_or_default()
+                            let ended = outcome.map(Outcome::label).unwrap_or_default();
+                            win.score
+                                .map_or(ended.into(), |s| format!("{ended} · {}", s.points()))
                         }
                         _ => win.score.map_or("Won".into(), RecordedScore::label),
                     };
@@ -3665,6 +3667,7 @@ async fn main() {
     let mut history_selection = history_replay::Selection::default();
     let mut history_save_failed = false;
     let mut open_attempt = None;
+    let mut vegas_total = None::<(AttemptId, Option<i64>)>;
     let mut confirm = None;
     let mut next_auto = 0.;
     let mut session_auto = look.auto_move;
@@ -3811,6 +3814,16 @@ async fn main() {
             }
         }
         open_attempt = state;
+        if history_summary.is_some() {
+            vegas_total = None; // Statistics are open and may be reset.
+        }
+        if matches!(live_progress(&table).score, Some(RecordedScore::Vegas(_))) {
+            if vegas_total.is_none_or(|(deal, _)| deal != id) {
+                let others = history.as_ref().ok().and_then(|h| h.vegas_total(id).ok());
+                vegas_total = Some((id, others));
+            }
+            chrome::set_vegas_total(vegas_total.and_then(|(_, others)| others));
+        }
         if let Some(example) = &mut practice {
             if example.frame(look, window.focused) {
                 practice = None;

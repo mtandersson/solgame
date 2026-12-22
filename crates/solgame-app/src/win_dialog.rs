@@ -6,7 +6,8 @@ use crate::{
     palette::palette,
 };
 use macroquad::prelude::*;
-use solgame_app::history::{Win, WinStats};
+use solgame_app::history::{RecordedScore, Win, WinStats};
+use solgame_core::scoring::Natural;
 use std::cell::RefCell;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,7 +111,11 @@ fn results(win: &Win) -> Vec<(&'static str, String)> {
         ("Moves", win.moves.to_string()),
     ];
     if let Some(score) = win.score {
-        fields.push(("Score", score.label()));
+        fields.push(match score {
+            RecordedScore::Natural(Natural::Golf, points) => ("Cards left", points.to_string()),
+            RecordedScore::Natural(_, points) => ("Score", points.to_string()),
+            _ => ("Score", score.label()),
+        });
     }
     fields
 }

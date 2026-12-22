@@ -2,6 +2,9 @@
 //! desktop is asked for the text back, and it is saved to a file if that fails.
 use solgame_app::platform;
 
+#[cfg(any(test, target_os = "windows", target_os = "macos"))]
+#[cfg_attr(target_os = "linux", allow(dead_code))]
+mod keep;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
 
@@ -39,8 +42,11 @@ impl Copied {
     }
 }
 
-/// Replace a "Copying…" message once the outcome is known.
+/// Once a frame: replace a "Copying…" message when the outcome is known, and
+/// keep the copied text on the clipboard.
 pub fn settle(status: &mut Option<String>) {
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    keep::restore();
     settle_with(status, platform::copied());
 }
 

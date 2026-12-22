@@ -56,6 +56,8 @@ fn set(text: &str) -> Result<(), String> {
     for _ in 0..10 {
         platform::copy(text);
         if clipboard_get().as_deref() == Some(text) {
+            #[cfg(any(target_os = "windows", target_os = "macos"))]
+            super::keep::remember(text);
             return Ok(());
         }
         std::thread::sleep(std::time::Duration::from_millis(20));

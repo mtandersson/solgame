@@ -20,6 +20,8 @@ pub enum Zone {
 const BOARD_WIDTH: f32 = 1000.;
 /// Piles never spread beyond this multiple of their nominal pitch.
 const MAX_GAP_GROWTH: f32 = 1.6;
+/// Stacks never spread beyond this multiple of the chosen card spacing.
+const MAX_STEP_GROWTH: f32 = 1.4;
 
 thread_local! {
     static EXTRA_HEIGHT: std::cell::Cell<f32> = const { std::cell::Cell::new(0.) };
@@ -30,8 +32,8 @@ thread_local! {
     static CARDS_FILL_TABLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// Whether the table being shown sizes its cards by the room it has (Pyramid,
-/// Clock). Zoom has to magnify such a table as a whole: with less room in board
+/// Whether the table being shown sizes its cards by the room it has
+/// (Clock, Pyramid and the other grid games). Zoom has to magnify such a table as a whole: with less room in board
 /// units, its cards would only shrink again.
 pub fn set_cards_fill_table(fill: bool) {
     CARDS_FILL_TABLE.set(fill);
@@ -600,12 +602,12 @@ impl BoardLayout {
         let fits = |spacing: f32| (visible as f32 * 25. + hidden as f32 * 13.) * spacing <= room;
         // Roomy only spends spare room: a stack that no longer fits is laid out
         // exactly as at Standard, never tighter than the default.
-        self.steps_at(
-            spacing.min(if fits(spacing) { spacing } else { 1. }),
-            visible,
-            hidden,
-            room,
-        )
+        let base = spacing.min(if fits(spacing) { spacing } else { 1. });
+        // A taller table lets a stack show more of every card, as far as this
+        // stack still fits.
+        let looser = spacing * (1. + extra_height() / 500.).min(MAX_STEP_GROWTH);
+        let most = room / (visible as f32 * 25. + hidden as f32 * 13.).max(1.);
+        self.steps_at(looser.min(most).max(base), visible, hidden, room)
     }
 
     fn steps_at(self, spacing: f32, visible: usize, hidden: usize, room: f32) -> (f32, f32) {

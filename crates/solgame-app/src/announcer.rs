@@ -133,7 +133,7 @@ pub fn move_phrase(game: &RuleGame, events: &[Event]) -> Option<String> {
     if dealt > 1 {
         parts.push(format!("Dealt {}", plural(dealt, "card", "cards")));
     }
-    for event in events {
+    for (nth, event) in events.iter().enumerate() {
         match *event {
             Event::CardsMoved { from, to, count } => {
                 if role(from) == Some(ZoneRole::Stock)
@@ -142,11 +142,22 @@ pub fn move_phrase(game: &RuleGame, events: &[Event]) -> Option<String> {
                 {
                     continue;
                 }
-                // The moved run ends at the top of `to`, unless a sweep took it away.
+                // The moved run ends at the top of `to`, unless a sweep took it
+                // away or a later move of the same action (the other half of a
+                // pair) landed on it.
+                let later: usize = events[nth + 1..]
+                    .iter()
+                    .filter_map(|e| match *e {
+                        Event::CardsMoved {
+                            to: other, count, ..
+                        } if other == to => Some(usize::from(count)),
+                        _ => None,
+                    })
+                    .sum();
                 let cards = game.zone(to);
                 let moved = cards
                     .len()
-                    .checked_sub(usize::from(count))
+                    .checked_sub(usize::from(count) + later)
                     .and_then(|i| cards.get(i))
                     .filter(|c| c.face_up);
                 let text =

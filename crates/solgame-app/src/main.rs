@@ -2811,16 +2811,18 @@ fn returning_to_a_mark_restores_that_position_keeps_the_attempt_and_swaps_back(
             .unwrap()
             .install(table, &mut free, &mut spider, &mut pyramid);
     };
+    let resuming = std::time::Instant::now();
     restore(&mut table, marked.clone());
-    assert_eq!(save(&table), marked);
+    autosave::assert_resumed_save(save(&table), &marked, resuming);
     assert_eq!(table.attempt_state().0, attempt);
     table.undo();
     assert_eq!(save(&table).actions.len(), 0);
     table.redo();
-    assert_eq!(save(&table), marked);
+    autosave::assert_resumed_save(save(&table), &marked, resuming);
     // Returning again swaps back to where the branch was.
+    let resuming = std::time::Instant::now();
     restore(&mut table, branch.clone());
-    assert_eq!(save(&table), branch);
+    autosave::assert_resumed_save(save(&table), &branch, resuming);
     assert_eq!(table.attempt_state().0, attempt);
     // No result was written for any of this.
     assert!(history.as_ref().unwrap().attempts(None)?.is_empty());
@@ -2853,8 +2855,10 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
             .unwrap()
         };
     }
-    // Klondike with one real move (a stock draw), then on to FreeCell.
+    // Klondike with one real move (a stock draw), then on to FreeCell. Its
+    // clock keeps running until the switch saves it.
     table.draw();
+    let running = std::time::Instant::now();
     let klondike = current_save(&table, &free, &spider, &pyramid).unwrap();
     assert_eq!(klondike.actions.len(), 1);
     let first = go!(CatalogVariant::FreeCell);
@@ -2877,7 +2881,8 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
         }
     );
     let back = current_save(&table, &free, &spider, &pyramid).unwrap();
-    assert_eq!(back, klondike, "same deal, actions and attempt come back");
+    // The same deal, actions and attempt come back.
+    autosave::assert_resumed_save(back, &klondike, running);
     assert!(free.is_none());
     assert!(
         !slot(klondike.deal.game.as_str())?.exists(),
@@ -2989,11 +2994,12 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
     let klondike = Table::new(71).save()?;
     store.save_generic(&klondike)?;
     let history = Ok(history);
+    let resuming = std::time::Instant::now();
     PreparedCheckpoint::load(&store, &history, false)
         .map_err(std::io::Error::other)?
         .install(&mut legacy, &mut free, &mut spider, &mut pyramid);
     assert!(legacy.forty.is_none());
-    assert_eq!(legacy.save()?, klondike);
+    autosave::assert_resumed_save(legacy.save()?, &klondike, resuming);
     let freecell = FreeTable::new(72).checkpoint()?;
     store.save(&freecell)?;
     PreparedCheckpoint::load(&store, &history, false)

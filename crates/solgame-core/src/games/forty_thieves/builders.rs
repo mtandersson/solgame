@@ -327,3 +327,35 @@ pub(super) fn interchange_family(
         .expect("built-in alternating-facing profile is valid");
     Arc::new(spec)
 }
+
+pub(super) fn open_stock_runs(
+    id: &str,
+    title: &str,
+    opening: (u8, u8),
+    decks: u8,
+    colour: ColourRule,
+    redeals: Redeals,
+) -> Arc<GameSpec> {
+    use ZoneRole::Foundation;
+    let descending = Link {
+        rank: RankStep::Descending,
+        colour,
+        suit: SuitRule::Any,
+    };
+    let mut game = classic_stock_game(id, title, opening, descending, MaxRun::Unlimited, false);
+    let spec = Arc::make_mut(&mut game);
+    spec.decks = decks;
+    spec.stock = Some(StockPolicy { draw: 1, redeals });
+    spec.zones
+        .retain(|z| z.role != Foundation || z.grid.0 < 2 + 4 * decks);
+    for (i, home) in spec
+        .zones
+        .iter_mut()
+        .filter(|z| z.role == Foundation)
+        .enumerate()
+    {
+        home.fixed_suit = Some(Suit::ALL[i / usize::from(decks)]);
+    }
+    spec.validate().expect("valid open stock run game");
+    game
+}

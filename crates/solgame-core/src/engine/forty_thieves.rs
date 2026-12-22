@@ -11,274 +11,35 @@ pub use crate::games::forty_thieves::alternations::{alternations, ALTERNATIONS};
 pub use crate::games::forty_thieves::breakwater::{breakwater, BREAKWATER};
 pub use crate::games::forty_thieves::busy_aces::{busy_aces, BUSY_ACES};
 pub use crate::games::forty_thieves::classic::{forty_thieves, FORTY_THIEVES};
+pub use crate::games::forty_thieves::copper_gate::{copper_gate, COPPER_GATE};
 pub use crate::games::forty_thieves::deuces::{deuces, DEUCES};
 pub use crate::games::forty_thieves::diplomat::{diplomat, DIPLOMAT};
 pub use crate::games::forty_thieves::eight_sages::{eight_sages, EIGHT_SAGES};
+pub use crate::games::forty_thieves::eight_x_eight::{eight_x_eight, EIGHT_X_EIGHT};
 pub use crate::games::forty_thieves::emperor::{emperor, EMPEROR};
 pub use crate::games::forty_thieves::famous_fifty::{famous_fifty, FAMOUS_FIFTY};
 pub use crate::games::forty_thieves::floradora::{floradora, FLORADORA};
 pub use crate::games::forty_thieves::forty_and_eight::{forty_and_eight, FORTY_AND_EIGHT};
+pub use crate::games::forty_thieves::harbor_lights::{harbor_lights, HARBOR_LIGHTS};
+pub use crate::games::forty_thieves::high_meadow::{high_meadow, HIGH_MEADOW};
 pub use crate::games::forty_thieves::indian::{indian, INDIAN};
 pub use crate::games::forty_thieves::interchange::{interchange, INTERCHANGE};
 pub use crate::games::forty_thieves::limited::{limited, LIMITED};
 pub use crate::games::forty_thieves::lucas::{lucas, LUCAS};
 pub use crate::games::forty_thieves::maria::{maria, MARIA};
+pub use crate::games::forty_thieves::mirror_hall::{mirror_hall, MIRROR_HALL};
+pub use crate::games::forty_thieves::moon_ladder::{moon_ladder, MOON_LADDER};
 pub use crate::games::forty_thieves::napoleons_shoulder::{napoleons_shoulder, NAPOLEONS_SHOULDER};
 pub use crate::games::forty_thieves::napoleons_square::{napoleons_square, NAPOLEONS_SQUARE};
+pub use crate::games::forty_thieves::painted_steps::{painted_steps, PAINTED_STEPS};
 pub use crate::games::forty_thieves::rank_and_file::{rank_and_file, RANK_AND_FILE};
+pub use crate::games::forty_thieves::silk_road::{silk_road, SILK_ROAD};
+pub use crate::games::forty_thieves::single_rail::{single_rail, SINGLE_RAIL};
+pub use crate::games::forty_thieves::snow_bridge::{snow_bridge, SNOW_BRIDGE};
 pub use crate::games::forty_thieves::streets::{streets, STREETS};
+pub use crate::games::forty_thieves::switchback::{switchback, SWITCHBACK};
+pub use crate::games::forty_thieves::tidal_ring::{tidal_ring, TIDAL_RING};
 pub use crate::games::forty_thieves::westcliff::{westcliff, WESTCLIFF};
-
-pub const COPPER_GATE: &str = "copper-gate";
-
-pub fn copper_gate() -> Arc<GameSpec> {
-    build_table(
-        COPPER_GATE,
-        "Copper Gate",
-        TableRules {
-            cells: 0,
-            build: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Alternating,
-                suit: SuitRule::Any,
-            },
-            runs: MaxRun::Unlimited,
-            empty: EmptyAccepts::Rank(Rank::King),
-            heights: [4; 10],
-            visible: 4,
-            supply: Supply::Waste {
-                draw: 1,
-                redeals: 0,
-            },
-            reverse: false,
-        },
-    )
-}
-
-pub const SILK_ROAD: &str = "silk-road";
-pub fn silk_road() -> Arc<GameSpec> {
-    build_table(
-        SILK_ROAD,
-        "Silk Road",
-        TableRules {
-            cells: 0,
-            build: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Any,
-                suit: SuitRule::Same,
-            },
-            runs: MaxRun::Unlimited,
-            empty: EmptyAccepts::Any,
-            heights: [4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
-            visible: 4,
-            supply: Supply::Waste {
-                draw: 1,
-                redeals: 0,
-            },
-            reverse: false,
-        },
-    )
-}
-
-pub const SWITCHBACK: &str = "switchback";
-pub fn switchback() -> Arc<GameSpec> {
-    build_table(
-        SWITCHBACK,
-        "Switchback",
-        TableRules {
-            cells: 0,
-            build: Link {
-                rank: RankStep::Adjacent,
-                colour: ColourRule::Alternating,
-                suit: SuitRule::Any,
-            },
-            runs: MaxRun::OneWithEmptyBuffers,
-            empty: EmptyAccepts::Any,
-            heights: [2, 3, 4, 5, 6, 6, 5, 4, 3, 2],
-            visible: 6,
-            supply: Supply::Waste {
-                draw: 1,
-                redeals: 0,
-            },
-            reverse: false,
-        },
-    )
-}
-
-pub const MOON_LADDER: &str = "moon-ladder";
-pub fn moon_ladder() -> Arc<GameSpec> {
-    build_table(
-        MOON_LADDER,
-        "Moon Ladder",
-        TableRules {
-            cells: 0,
-            build: Link {
-                rank: RankStep::Ascending,
-                colour: ColourRule::Same,
-                suit: SuitRule::Any,
-            },
-            runs: MaxRun::Unlimited,
-            empty: EmptyAccepts::Rank(Rank::Ace),
-            heights: [5, 4, 3, 2, 2, 3, 4, 5, 6, 6],
-            visible: 2,
-            supply: Supply::Waste {
-                draw: 2,
-                redeals: 1,
-            },
-            reverse: true,
-        },
-    )
-}
-
-pub const PAINTED_STEPS: &str = "painted-steps";
-pub fn painted_steps() -> Arc<GameSpec> {
-    build_table(
-        PAINTED_STEPS,
-        "Painted Steps",
-        TableRules {
-            cells: 0,
-            build: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Same,
-                suit: SuitRule::Any,
-            },
-            runs: MaxRun::Unlimited,
-            empty: EmptyAccepts::Any,
-            heights: [1, 2, 3, 4, 5, 6, 7, 6, 5, 4],
-            visible: 2,
-            supply: Supply::Waste {
-                draw: 3,
-                redeals: 2,
-            },
-            reverse: false,
-        },
-    )
-}
-
-pub const TIDAL_RING: &str = "tidal-ring";
-pub fn tidal_ring() -> Arc<GameSpec> {
-    build_table(
-        TIDAL_RING,
-        "Tidal Ring",
-        TableRules {
-            cells: 0,
-            build: Link {
-                rank: RankStep::DescendingWrap,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            },
-            runs: MaxRun::Unlimited,
-            empty: EmptyAccepts::Rank(Rank::King),
-            heights: [5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
-            visible: 5,
-            supply: Supply::Waste {
-                draw: 1,
-                redeals: 0,
-            },
-            reverse: false,
-        },
-    )
-}
-
-pub const HIGH_MEADOW: &str = "high-meadow";
-pub fn high_meadow() -> Arc<GameSpec> {
-    build_table(
-        HIGH_MEADOW,
-        "High Meadow",
-        TableRules {
-            cells: 0,
-            build: Link {
-                rank: RankStep::Ascending,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            },
-            runs: MaxRun::OneWithEmptyBuffers,
-            empty: EmptyAccepts::Any,
-            heights: [7, 6, 5, 4, 3, 2, 3, 4, 5, 6],
-            visible: 1,
-            supply: Supply::Waste {
-                draw: 1,
-                redeals: 1,
-            },
-            reverse: true,
-        },
-    )
-}
-
-pub const HARBOR_LIGHTS: &str = "harbor-lights";
-pub fn harbor_lights() -> Arc<GameSpec> {
-    build_table(
-        HARBOR_LIGHTS,
-        "Harbor Lights",
-        TableRules {
-            cells: 0,
-            build: Link {
-                rank: RankStep::Adjacent,
-                colour: ColourRule::Any,
-                suit: SuitRule::Same,
-            },
-            runs: MaxRun::Unlimited,
-            empty: EmptyAccepts::Any,
-            heights: [3, 5, 3, 5, 3, 5, 3, 5, 3, 5],
-            visible: 3,
-            supply: Supply::Waste {
-                draw: 2,
-                redeals: 2,
-            },
-            reverse: false,
-        },
-    )
-}
-
-pub const SNOW_BRIDGE: &str = "snow-bridge";
-pub fn snow_bridge() -> Arc<GameSpec> {
-    build_table(
-        SNOW_BRIDGE,
-        "Snow Bridge",
-        TableRules {
-            cells: 0,
-            build: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Alternating,
-                suit: SuitRule::Any,
-            },
-            runs: MaxRun::Unlimited,
-            empty: EmptyAccepts::None,
-            heights: [6, 5, 4, 3, 2, 1, 2, 3, 4, 5],
-            visible: 1,
-            supply: Supply::Waste {
-                draw: 1,
-                redeals: 2,
-            },
-            reverse: false,
-        },
-    )
-}
-
-pub const MIRROR_HALL: &str = "mirror-hall";
-pub fn mirror_hall() -> Arc<GameSpec> {
-    build_table(
-        MIRROR_HALL,
-        "Mirror Hall",
-        TableRules {
-            cells: 0,
-            build: Link {
-                rank: RankStep::Ascending,
-                colour: ColourRule::Alternating,
-                suit: SuitRule::Any,
-            },
-            runs: MaxRun::Unlimited,
-            empty: EmptyAccepts::Rank(Rank::Ace),
-            heights: [6, 6, 6, 4, 4, 4, 4, 6, 6, 6],
-            visible: 3,
-            supply: Supply::Waste {
-                draw: 3,
-                redeals: 1,
-            },
-            reverse: true,
-        },
-    )
-}
 
 pub const POCKET_PARADE: &str = "pocket-parade";
 pub fn pocket_parade() -> Arc<GameSpec> {
@@ -1132,83 +893,5 @@ fn packed_stock_rows(id: &str, title: &str, height: u8, open: u8, cell: bool) ->
         ]);
     }
     spec.validate().expect("valid packed stock row game");
-    game
-}
-
-pub const EIGHT_X_EIGHT: &str = "eight-x-eight";
-pub const SINGLE_RAIL: &str = "single-rail";
-
-pub fn eight_x_eight() -> Arc<GameSpec> {
-    open_stock_runs(
-        EIGHT_X_EIGHT,
-        "8 × 8",
-        (8, 8),
-        2,
-        ColourRule::Alternating,
-        Redeals::Unlimited,
-    )
-}
-
-pub fn single_rail() -> Arc<GameSpec> {
-    let mut game = open_stock_runs(
-        SINGLE_RAIL,
-        "Single Rail",
-        (4, 1),
-        1,
-        ColourRule::Any,
-        Redeals::Limited(0),
-    );
-    let spec = Arc::make_mut(&mut game);
-    use ZoneRole::{Foundation, Tableau, Waste};
-    spec.deal.insert(
-        1,
-        DealStep::OneEach {
-            role: Waste,
-            face_up: true,
-        },
-    );
-    let takeback = spec
-        .rules
-        .iter()
-        .find(|r| r.from == Tableau && r.to == Tableau)
-        .expect("stock family tableau rule");
-    spec.rules.push(MoveRule {
-        from: Foundation,
-        max_run: MaxRun::One,
-        ..*takeback
-    });
-    spec.validate().expect("valid Single Rail");
-    game
-}
-
-fn open_stock_runs(
-    id: &str,
-    title: &str,
-    opening: (u8, u8),
-    decks: u8,
-    colour: ColourRule,
-    redeals: Redeals,
-) -> Arc<GameSpec> {
-    use ZoneRole::Foundation;
-    let descending = Link {
-        rank: RankStep::Descending,
-        colour,
-        suit: SuitRule::Any,
-    };
-    let mut game = classic_stock_game(id, title, opening, descending, MaxRun::Unlimited, false);
-    let spec = Arc::make_mut(&mut game);
-    spec.decks = decks;
-    spec.stock = Some(StockPolicy { draw: 1, redeals });
-    spec.zones
-        .retain(|z| z.role != Foundation || z.grid.0 < 2 + 4 * decks);
-    for (i, home) in spec
-        .zones
-        .iter_mut()
-        .filter(|z| z.role == Foundation)
-        .enumerate()
-    {
-        home.fixed_suit = Some(Suit::ALL[i / usize::from(decks)]);
-    }
-    spec.validate().expect("valid open stock run game");
     game
 }

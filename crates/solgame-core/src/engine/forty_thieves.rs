@@ -8,10 +8,12 @@ use crate::{Rank, Suit};
 
 // Keep the existing public paths while declarations move to the games catalog.
 pub use crate::games::forty_thieves::alternations::{alternations, ALTERNATIONS};
+pub use crate::games::forty_thieves::amber_lock::{amber_lock, AMBER_LOCK};
 pub use crate::games::forty_thieves::breakwater::{breakwater, BREAKWATER};
 pub use crate::games::forty_thieves::busy_aces::{busy_aces, BUSY_ACES};
 pub use crate::games::forty_thieves::classic::{forty_thieves, FORTY_THIEVES};
 pub use crate::games::forty_thieves::copper_gate::{copper_gate, COPPER_GATE};
+pub use crate::games::forty_thieves::crown_relay::{crown_relay, CROWN_RELAY};
 pub use crate::games::forty_thieves::deuces::{deuces, DEUCES};
 pub use crate::games::forty_thieves::diplomat::{diplomat, DIPLOMAT};
 pub use crate::games::forty_thieves::eight_sages::{eight_sages, EIGHT_SAGES};
@@ -20,10 +22,13 @@ pub use crate::games::forty_thieves::emperor::{emperor, EMPEROR};
 pub use crate::games::forty_thieves::famous_fifty::{famous_fifty, FAMOUS_FIFTY};
 pub use crate::games::forty_thieves::floradora::{floradora, FLORADORA};
 pub use crate::games::forty_thieves::forty_and_eight::{forty_and_eight, FORTY_AND_EIGHT};
+pub use crate::games::forty_thieves::glass_arcade::{glass_arcade, GLASS_ARCADE};
 pub use crate::games::forty_thieves::harbor_lights::{harbor_lights, HARBOR_LIGHTS};
 pub use crate::games::forty_thieves::high_meadow::{high_meadow, HIGH_MEADOW};
 pub use crate::games::forty_thieves::indian::{indian, INDIAN};
 pub use crate::games::forty_thieves::interchange::{interchange, INTERCHANGE};
+pub use crate::games::forty_thieves::kingfisher::{kingfisher, KINGFISHER};
+pub use crate::games::forty_thieves::lantern_walk::{lantern_walk, LANTERN_WALK};
 pub use crate::games::forty_thieves::limited::{limited, LIMITED};
 pub use crate::games::forty_thieves::lucas::{lucas, LUCAS};
 pub use crate::games::forty_thieves::maria::{maria, MARIA};
@@ -31,265 +36,20 @@ pub use crate::games::forty_thieves::mirror_hall::{mirror_hall, MIRROR_HALL};
 pub use crate::games::forty_thieves::moon_ladder::{moon_ladder, MOON_LADDER};
 pub use crate::games::forty_thieves::napoleons_shoulder::{napoleons_shoulder, NAPOLEONS_SHOULDER};
 pub use crate::games::forty_thieves::napoleons_square::{napoleons_square, NAPOLEONS_SQUARE};
+pub use crate::games::forty_thieves::north_wind::{north_wind, NORTH_WIND};
 pub use crate::games::forty_thieves::painted_steps::{painted_steps, PAINTED_STEPS};
+pub use crate::games::forty_thieves::pocket_parade::{pocket_parade, POCKET_PARADE};
 pub use crate::games::forty_thieves::rank_and_file::{rank_and_file, RANK_AND_FILE};
+pub use crate::games::forty_thieves::redwood_trail::{redwood_trail, REDWOOD_TRAIL};
 pub use crate::games::forty_thieves::silk_road::{silk_road, SILK_ROAD};
+pub use crate::games::forty_thieves::silver_spire::{silver_spire, SILVER_SPIRE};
 pub use crate::games::forty_thieves::single_rail::{single_rail, SINGLE_RAIL};
 pub use crate::games::forty_thieves::snow_bridge::{snow_bridge, SNOW_BRIDGE};
 pub use crate::games::forty_thieves::streets::{streets, STREETS};
 pub use crate::games::forty_thieves::switchback::{switchback, SWITCHBACK};
+pub use crate::games::forty_thieves::three_keys::{three_keys, THREE_KEYS};
 pub use crate::games::forty_thieves::tidal_ring::{tidal_ring, TIDAL_RING};
 pub use crate::games::forty_thieves::westcliff::{westcliff, WESTCLIFF};
-
-pub const POCKET_PARADE: &str = "pocket-parade";
-pub fn pocket_parade() -> Arc<GameSpec> {
-    build_table(
-        POCKET_PARADE,
-        "Pocket Parade",
-        TableRules {
-            build: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Any,
-                suit: SuitRule::Same,
-            },
-            cells: 2,
-            runs: MaxRun::OneWithEmptyBuffers,
-            empty: EmptyAccepts::Any,
-            heights: [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
-            visible: 3,
-            supply: Supply::Waste {
-                draw: 1,
-                redeals: 0,
-            },
-            reverse: false,
-        },
-    )
-}
-
-pub const KINGFISHER: &str = "kingfisher";
-pub fn kingfisher() -> Arc<GameSpec> {
-    build_table(
-        KINGFISHER,
-        "Kingfisher",
-        TableRules {
-            build: Link {
-                rank: RankStep::Ascending,
-                colour: ColourRule::Any,
-                suit: SuitRule::Same,
-            },
-            cells: 1,
-            runs: MaxRun::Unlimited,
-            empty: EmptyAccepts::Rank(Rank::Ace),
-            heights: [4, 3, 2, 1, 2, 2, 1, 2, 3, 4],
-            visible: 1,
-            supply: Supply::Waste {
-                draw: 1,
-                redeals: 1,
-            },
-            reverse: true,
-        },
-    )
-}
-
-pub const GLASS_ARCADE: &str = "glass-arcade";
-pub fn glass_arcade() -> Arc<GameSpec> {
-    build_table(
-        GLASS_ARCADE,
-        "Glass Arcade",
-        TableRules {
-            build: Link {
-                rank: RankStep::Adjacent,
-                colour: ColourRule::Same,
-                suit: SuitRule::Any,
-            },
-            cells: 4,
-            runs: MaxRun::One,
-            empty: EmptyAccepts::None,
-            heights: [4, 2, 4, 2, 4, 2, 4, 2, 4, 2],
-            visible: 4,
-            supply: Supply::Waste {
-                draw: 2,
-                redeals: 1,
-            },
-            reverse: false,
-        },
-    )
-}
-
-pub const LANTERN_WALK: &str = "lantern-walk";
-pub fn lantern_walk() -> Arc<GameSpec> {
-    build_table(
-        LANTERN_WALK,
-        "Lantern Walk",
-        TableRules {
-            build: Link {
-                rank: RankStep::DescendingWrap,
-                colour: ColourRule::Alternating,
-                suit: SuitRule::Any,
-            },
-            cells: 1,
-            runs: MaxRun::Unlimited,
-            empty: EmptyAccepts::Any,
-            heights: [1, 2, 3, 4, 5, 5, 4, 3, 2, 1],
-            visible: 1,
-            supply: Supply::Waste {
-                draw: 3,
-                redeals: 1,
-            },
-            reverse: false,
-        },
-    )
-}
-
-pub const THREE_KEYS: &str = "three-keys";
-pub fn three_keys() -> Arc<GameSpec> {
-    build_table(
-        THREE_KEYS,
-        "Three Keys",
-        TableRules {
-            build: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            },
-            cells: 3,
-            runs: MaxRun::One,
-            empty: EmptyAccepts::Rank(Rank::King),
-            heights: [5, 4, 3, 2, 1, 2, 3, 4, 5, 4],
-            visible: 2,
-            supply: Supply::Waste {
-                draw: 1,
-                redeals: 0,
-            },
-            reverse: false,
-        },
-    )
-}
-
-pub const SILVER_SPIRE: &str = "silver-spire";
-pub fn silver_spire() -> Arc<GameSpec> {
-    build_table(
-        SILVER_SPIRE,
-        "Silver Spire",
-        TableRules {
-            build: Link {
-                rank: RankStep::DescendingWrap,
-                colour: ColourRule::Any,
-                suit: SuitRule::Same,
-            },
-            cells: 2,
-            runs: MaxRun::OneWithEmptyBuffers,
-            empty: EmptyAccepts::Any,
-            heights: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5],
-            visible: 1,
-            supply: Supply::Waste {
-                draw: 1,
-                redeals: 2,
-            },
-            reverse: false,
-        },
-    )
-}
-
-pub const CROWN_RELAY: &str = "crown-relay";
-pub fn crown_relay() -> Arc<GameSpec> {
-    build_table(
-        CROWN_RELAY,
-        "Crown Relay",
-        TableRules {
-            build: Link {
-                rank: RankStep::Adjacent,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            },
-            cells: 2,
-            runs: MaxRun::Unlimited,
-            empty: EmptyAccepts::Rank(Rank::Ace),
-            heights: [5, 4, 3, 2, 1, 2, 3, 4, 5, 6],
-            visible: 2,
-            supply: Supply::Waste {
-                draw: 3,
-                redeals: 0,
-            },
-            reverse: true,
-        },
-    )
-}
-
-pub const REDWOOD_TRAIL: &str = "redwood-trail";
-pub fn redwood_trail() -> Arc<GameSpec> {
-    build_table(
-        REDWOOD_TRAIL,
-        "Redwood Trail",
-        TableRules {
-            build: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Same,
-                suit: SuitRule::Any,
-            },
-            cells: 3,
-            runs: MaxRun::One,
-            empty: EmptyAccepts::None,
-            heights: [2, 2, 2, 4, 4, 4, 4, 2, 2, 2],
-            visible: 1,
-            supply: Supply::Waste {
-                draw: 2,
-                redeals: 2,
-            },
-            reverse: false,
-        },
-    )
-}
-
-pub const NORTH_WIND: &str = "north-wind";
-pub fn north_wind() -> Arc<GameSpec> {
-    build_table(
-        NORTH_WIND,
-        "North Wind",
-        TableRules {
-            build: Link {
-                rank: RankStep::Ascending,
-                colour: ColourRule::Alternating,
-                suit: SuitRule::Any,
-            },
-            cells: 4,
-            runs: MaxRun::OneWithEmptyBuffers,
-            empty: EmptyAccepts::Any,
-            heights: [6, 5, 4, 3, 2, 1, 1, 2, 3, 4],
-            visible: 3,
-            supply: Supply::Waste {
-                draw: 2,
-                redeals: 1,
-            },
-            reverse: true,
-        },
-    )
-}
-
-pub const AMBER_LOCK: &str = "amber-lock";
-pub fn amber_lock() -> Arc<GameSpec> {
-    build_table(
-        AMBER_LOCK,
-        "Amber Lock",
-        TableRules {
-            build: Link {
-                rank: RankStep::DescendingWrap,
-                colour: ColourRule::Same,
-                suit: SuitRule::Any,
-            },
-            cells: 1,
-            runs: MaxRun::Unlimited,
-            empty: EmptyAccepts::Rank(Rank::King),
-            heights: [4, 1, 4, 1, 4, 1, 4, 1, 4, 1],
-            visible: 1,
-            supply: Supply::Waste {
-                draw: 1,
-                redeals: 1,
-            },
-            reverse: false,
-        },
-    )
-}
 
 pub const RAINFALL: &str = "rainfall";
 pub fn rainfall() -> Arc<GameSpec> {

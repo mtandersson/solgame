@@ -1,12 +1,14 @@
 //! Shared stock-and-tableau recipes and the games declared with them.
 
 pub(crate) mod alternations;
+pub(crate) mod amber_lock;
 pub(crate) mod breakwater;
 pub(crate) mod builders;
 pub(crate) mod busy_aces;
 #[path = "forty_thieves.rs"]
 pub(crate) mod classic;
 pub(crate) mod copper_gate;
+pub(crate) mod crown_relay;
 pub(crate) mod deuces;
 pub(crate) mod diplomat;
 pub(crate) mod eight_sages;
@@ -15,10 +17,13 @@ pub(crate) mod emperor;
 pub(crate) mod famous_fifty;
 pub(crate) mod floradora;
 pub(crate) mod forty_and_eight;
+pub(crate) mod glass_arcade;
 pub(crate) mod harbor_lights;
 pub(crate) mod high_meadow;
 pub(crate) mod indian;
 pub(crate) mod interchange;
+pub(crate) mod kingfisher;
+pub(crate) mod lantern_walk;
 pub(crate) mod limited;
 pub(crate) mod lucas;
 pub(crate) mod maria;
@@ -26,12 +31,17 @@ pub(crate) mod mirror_hall;
 pub(crate) mod moon_ladder;
 pub(crate) mod napoleons_shoulder;
 pub(crate) mod napoleons_square;
+pub(crate) mod north_wind;
 pub(crate) mod painted_steps;
+pub(crate) mod pocket_parade;
 pub(crate) mod rank_and_file;
+pub(crate) mod redwood_trail;
 pub(crate) mod silk_road;
+pub(crate) mod silver_spire;
 pub(crate) mod single_rail;
 pub(crate) mod snow_bridge;
 pub(crate) mod streets;
 pub(crate) mod switchback;
+pub(crate) mod three_keys;
 pub(crate) mod tidal_ring;
 pub(crate) mod westcliff;

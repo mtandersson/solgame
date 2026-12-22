@@ -934,6 +934,14 @@ impl GenericTable {
         self.auto.resume(&mut self.autoplay);
     }
 
+    /// Clock turns follow the player's animation speed; safe moves elsewhere
+    /// keep their steady pace.
+    pub fn set_animation_scale(&mut self, scale: f32) {
+        if self.game.spec().clock.is_some() {
+            self.auto.follow_speed(scale);
+        }
+    }
+
     /// Permit forced reveals without enabling, resuming, or repacing Auto.
     pub fn set_forced_reveals(&mut self, enabled: bool) {
         if self.allow_forced_reveals != enabled {
@@ -943,10 +951,12 @@ impl GenericTable {
     }
 
     fn try_forced_reveal(&mut self) -> bool {
-        if !self.allow_forced_reveals {
+        // Clock never offers a choice, so Auto plays it to the end. Elsewhere
+        // turning a hidden card is up to the player's preference.
+        let clock = self.game.spec().clock.is_some();
+        if !clock && !self.allow_forced_reveals {
             return false;
         }
-        let clock = self.game.spec().clock.is_some();
         if clock && !self.game.clock_can_turn() {
             self.pause_autoplay();
             return true;

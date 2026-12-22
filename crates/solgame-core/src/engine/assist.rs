@@ -688,7 +688,7 @@ pub fn gap_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     None
 }
 
-/// An opt-in automatic action that will expose exactly one card while playing.
+/// An automatic action that will expose exactly one card while playing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ForcedReveal {
     Clock(Action),
@@ -696,7 +696,8 @@ pub enum ForcedReveal {
 }
 
 /// Resolve only an involuntary reveal, never choose between legal board moves.
-/// Call this only when both Auto and the separate reveal preference are on.
+/// Clock never leaves a choice, so Auto may always take its turn. Call this for
+/// other games only when the separate reveal preference is on.
 pub fn forced_reveal_action(game: &RuleGame) -> Option<ForcedReveal> {
     let spec = game.spec();
     if spec.clock.is_some() {

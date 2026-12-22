@@ -85,6 +85,10 @@ pub enum Strip {
     FourDiscard,
     TenDiscard,
     Cells,
+    /// Eight cells and four foundations above eight columns.
+    EightCells,
+    /// Four cells and four foundations above ten columns.
+    TenCells,
     TwoCellsSeven,
     ThirteenHomes,
     TwelveStock,
@@ -160,6 +164,11 @@ pub struct DesktopProfile {
     pub activation: Activation,
     pub focus: FocusPolicy,
     pub fan_all: bool,
+    /// Auto plays safe cards home one at a time, and a double or right click
+    /// sends a card home unless the player turned that off.
+    pub safe_home: bool,
+    /// A run moved in one step is shown card by card through the free places.
+    pub staged_runs: bool,
 }
 
 impl DesktopProfile {
@@ -168,6 +177,8 @@ impl DesktopProfile {
         activation: Activation::Automatic,
         focus: FocusPolicy::Automatic,
         fan_all: false,
+        safe_home: false,
+        staged_runs: false,
     };
 }
 

@@ -5,7 +5,7 @@ use macroquad::prelude::{draw_rectangle, Rect, Vec2};
 use solgame_app::board::Zone;
 use solgame_app::klondike_game::KlondikeGame as Game;
 use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
-use solgame_core::{freecell, DrawProfile, KlondikeLayout};
+use solgame_core::{DrawProfile, KlondikeLayout};
 
 #[derive(Debug, Default)]
 pub struct PileHelp {
@@ -28,14 +28,12 @@ impl PileHelp {
         let zone = context.hover.or(context.keyboard_focus)?;
         match board {
             Board::Klondike(game) => klondike(game, zone),
-            Board::FreeCell(game) => freecell(game, zone),
         }
     }
 }
 
 pub enum Board<'a> {
     Klondike(&'a Game),
-    FreeCell(&'a solgame_app::freecell_game::FreecellGame),
 }
 
 impl Board<'_> {
@@ -45,7 +43,6 @@ impl Board<'_> {
                 game.layout(),
                 KlondikeLayout::Classic | KlondikeLayout::Thoughtful
             ),
-            Self::FreeCell(game) => game.profile() == freecell::Profile::Classic,
         }
     }
 }
@@ -216,6 +213,30 @@ fn fit(text: &str, budget: f32, measure: impl Fn(&str) -> f32) -> String {
     "…".into()
 }
 
+/// FreeCell says what its rules add to the shared sentences.
+fn freecell(role: ZoneRole, count: usize) -> Option<Guidance> {
+    Some(match role {
+        ZoneRole::Cell => Guidance::new("Free cell", count, "of 1", "Temporarily hold one card."),
+        ZoneRole::Foundation => Guidance::new(
+            "Foundation",
+            count,
+            "cards",
+            "Build one suit from ace through king.",
+        ),
+        ZoneRole::Tableau => Guidance::new(
+            "Tableau",
+            count,
+            "visible",
+            if count == 0 {
+                "Empty: any rank may start a column."
+            } else {
+                "Build down by alternating colors."
+            },
+        ),
+        _ => return None,
+    })
+}
+
 /// What every spec-driven patience can honestly say about a pile: its role,
 /// how many cards it holds and what that role is for, from the spec alone.
 fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
@@ -223,6 +244,9 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
     let cards = game.zone(zone);
     let count = cards.len();
     let face_up = cards.iter().filter(|card| card.face_up).count();
+    if game.spec().id.as_str() == solgame_core::engine::freecell::FREECELL {
+        return freecell(spec.role, count);
+    }
     // Only what holds for every patience: no build rule, redeal or pass count.
     let (name, units, count, mut rule) = match spec.role {
         ZoneRole::Stock => (
@@ -361,40 +385,6 @@ fn klondike(game: &Game, zone: Zone) -> Option<Guidance> {
     })
 }
 
-fn freecell(game: &solgame_app::freecell_game::FreecellGame, zone: Zone) -> Option<Guidance> {
-    if game.profile() != freecell::Profile::Classic {
-        return None;
-    }
-    Some(match zone {
-        Zone::Cell(index) => Guidance::new(
-            "Free cell",
-            usize::from(game.cells().get(index)?.is_some()),
-            "of 1",
-            "Temporarily hold one card.",
-        ),
-        Zone::Foundation(suit) => Guidance::new(
-            "Foundation",
-            game.foundation(suit).len(),
-            "cards",
-            "Build one suit from ace through king.",
-        ),
-        Zone::Column(index) => {
-            let count = game.columns().get(index)?.len();
-            Guidance::new(
-                "Tableau",
-                count,
-                "visible",
-                if count == 0 {
-                    "Empty: any rank may start a column."
-                } else {
-                    "Build down by alternating colors."
-                },
-            )
-        }
-        _ => return None,
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -497,17 +487,16 @@ mod tests {
 
     #[test]
     fn freecell_public_counts_and_utf8_narrow_fit() {
-        let game = solgame_app::freecell_game::FreecellGame::new(42);
-        let before = game.clone();
-        let help = PileHelp { enabled: true };
-        let info = help
-            .guidance(Board::FreeCell(&game), focus(Zone::Cell(0)))
-            .unwrap();
-        assert_eq!(info.count, 0);
+        let entry =
+            solgame_core::engine::registry::lookup_str("freecell").expect("FreeCell is registered");
+        let game = entry.start(42).expect("FreeCell deals");
+        let cell = game.spec().zones_of(ZoneRole::Cell)[0];
+        let info = generic(&game, cell).unwrap();
+        assert_eq!((info.name.as_str(), info.count), ("Free cell", 0));
+        assert_eq!(info.units, "of 1");
         let measure = |s: &str| s.chars().count() as f32 * 8.;
         let clipped = fit(&info.line(), 80., measure);
         assert!(clipped.ends_with('…') && measure(&clipped) <= 80.);
         assert!(fit(&info.line(), 2., measure).is_empty());
-        assert_eq!(game, before);
     }
 }

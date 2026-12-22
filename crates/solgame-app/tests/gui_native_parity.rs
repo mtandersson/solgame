@@ -1,4 +1,4 @@
-//! The native desktop tables (Klondike family and FreeCell family) must offer exactly the moves the headless engine allows.
+//! The native Klondike-family table must offer exactly the moves the headless engine allows.
 //!
 //! At every position along a deterministic play-through, every click gesture
 //! the table accepts (select a card or pile, then a destination, or press the
@@ -6,11 +6,9 @@
 //! be exactly the boards of the engine's legal actions: a gesture that gives
 //! a board the engine does not allow is a controller bug, and a legal action
 //! no gesture can reach is a move the window cannot play.
-use solgame_app::board::Zone;
-
-use solgame_app::{freecell_table::FreeTable, table::Table};
+use solgame_app::table::Table;
 use solgame_core::engine::{registry, Game as _, Outcome, RuleGame, ZoneId};
-use solgame_core::{freecell::Profile as FreeProfile, DrawProfile, Suit};
+use solgame_core::{DrawProfile, Suit};
 
 type Board = (Vec<Vec<(String, bool)>>, usize, Outcome);
 
@@ -53,33 +51,6 @@ impl Gui for Table {
             all.extend(dests.iter().map(|&d| vec![s, d]));
         }
         all
-    }
-    fn tap(&mut self, spot: Self::S) {
-        self.activate(spot);
-    }
-}
-
-impl Gui for FreeTable {
-    type S = solgame_app::freecell_table::Spot;
-    fn rules(&self) -> &RuleGame {
-        self.game.rules()
-    }
-    fn gestures(&self) -> Vec<Vec<Self::S>> {
-        use solgame_app::freecell_table::Spot;
-        let mut sources = Vec::new();
-        let mut dests: Vec<_> = Suit::ALL.map(|s| Spot(Zone::Foundation(s), 0)).to_vec();
-        for (i, _) in self.game.cells().iter().enumerate() {
-            sources.push(Spot(Zone::Cell(i), 0));
-            dests.push(Spot(Zone::Cell(i), 0));
-        }
-        for (c, cards) in self.game.columns().iter().enumerate() {
-            sources.extend((0..cards.len()).map(|i| Spot(Zone::Column(c), i)));
-            dests.push(Spot(Zone::Column(c), 0));
-        }
-        sources
-            .iter()
-            .flat_map(|&s| dests.iter().map(move |&d| vec![s, d]))
-            .collect()
     }
     fn tap(&mut self, spot: Self::S) {
         self.activate(spot);
@@ -239,19 +210,6 @@ fn native_tables_offer_exactly_the_engine_moves() {
             10,
             &mut problems,
         );
-        for (name, profile) in [
-            ("freecell", FreeProfile::Classic),
-            ("bakers", FreeProfile::Bakers),
-            ("eight-off", FreeProfile::EightOff),
-            ("seahaven", FreeProfile::Seahaven),
-        ] {
-            check(
-                &format!("{name} seed {seed}"),
-                &|| FreeTable::with_profile(seed, profile),
-                10,
-                &mut problems,
-            );
-        }
     }
     assert!(
         problems.is_empty(),

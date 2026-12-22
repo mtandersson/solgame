@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn surprise_filters_native_wins_and_arms_the_normal_replace_path() {
-    let mut picker = Catalog::new(Variant::FreeCell);
+    let mut picker = Catalog::new(crate::spider_spec("freecell"));
     picker.query = "spider".into();
     picker.rebuild();
     let relaxed = Variant::from_favorite_key("relaxed-spider").unwrap();
@@ -142,7 +142,6 @@ fn classic_stock_variants_search_preview_and_launch_from_opening_picker() {
 
     let mut picker = Catalog::opening(Variant::DrawOne);
     let mut table = crate::Table::new(0);
-    let mut free = None;
     for (name, id) in [
         ("limited", LIMITED),
         ("lucas", LUCAS),
@@ -161,7 +160,7 @@ fn classic_stock_variants_search_preview_and_launch_from_opening_picker() {
         assert!(picker.preview_input(false, true));
         let chosen = picker.start().unwrap();
         assert_eq!(chosen, preview);
-        crate::replace_catalog_deal(&mut table, &mut free, chosen);
+        crate::replace_catalog_deal(&mut table, chosen);
         assert_eq!(
             table.forty.as_ref().unwrap().game.deal_id().game.as_str(),
             id
@@ -171,8 +170,8 @@ fn classic_stock_variants_search_preview_and_launch_from_opening_picker() {
 
 #[test]
 fn opening_catalog_selects_without_an_abandon_confirmation() {
-    let mut picker = Catalog::opening(Variant::FreeCell);
-    assert_eq!(picker.start(), Some(Variant::FreeCell));
+    let mut picker = Catalog::opening(crate::spider_spec("freecell"));
+    assert_eq!(picker.start(), Some(crate::spider_spec("freecell")));
 }
 
 #[test]
@@ -182,13 +181,13 @@ fn a_double_click_needs_the_same_tile_soon_after_and_starts_through_the_start_fl
     assert!(!is_double_click(Some((7, 10.0)), 7, 10.5), "too slow");
     assert!(!is_double_click(None, 7, 10.0), "first click");
     // The shared Start flow: the opening picker starts at once ...
-    let mut picker = Catalog::opening(Variant::FreeCell);
+    let mut picker = Catalog::opening(crate::spider_spec("freecell"));
     assert!(matches!(
         picker.begin(),
-        Some(CatalogAction::Replace(Variant::FreeCell))
+        Some(CatalogAction::Replace(v)) if v == crate::spider_spec("freecell")
     ));
     // ... and an unfinished save asks Continue or New deal instead of replacing it.
-    let mut picker = Catalog::opening(Variant::FreeCell);
+    let mut picker = Catalog::opening(crate::spider_spec("freecell"));
     let at = picker.selected;
     picker.saved[at] = true;
     assert!(matches!(picker.begin(), Some(CatalogAction::KeepOpen)));
@@ -209,11 +208,17 @@ fn own_rules_follow_their_original_in_the_library() {
     assert_eq!(games.len(), VARIANTS.len() + 3);
     assert_eq!(games[..2], [Variant::DrawOne, Variant::Spec(two)]);
     // Rules on the table stay listed even when they are not saved.
-    let cell = games.iter().position(|v| *v == Variant::FreeCell).unwrap();
+    let cell = games
+        .iter()
+        .position(|v| *v == Variant::from_favorite_key("freecell").unwrap())
+        .unwrap();
     assert_eq!(games[cell + 1], Variant::Spec(kings));
 
     // Deleted rules without a deal are not brought back at the next launch.
-    assert_eq!(still_listed(Variant::Spec(kings)), Variant::FreeCell);
+    assert_eq!(
+        still_listed(Variant::Spec(kings)),
+        Variant::from_favorite_key("freecell").unwrap()
+    );
     assert_eq!(still_listed(Variant::Yukon), Variant::Yukon);
 
     let picker = Catalog::new(Variant::Spec(kings));

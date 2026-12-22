@@ -202,10 +202,20 @@ pub struct Timeline {
 impl Timeline {
     fn deal(profile: HistoryProfile, seed: u64) -> Deal {
         let variant = match profile {
-            HistoryProfile::FreeCell => Variant::FreeCell,
-            HistoryProfile::Bakers => Variant::Bakers,
-            HistoryProfile::EightOff => Variant::EightOff,
-            HistoryProfile::Seahaven => Variant::Seahaven,
+            HistoryProfile::FreeCell => {
+                Variant::from_game_id(solgame_core::engine::freecell::FREECELL)
+                    .expect("FreeCell is a registered spec game")
+            }
+            HistoryProfile::Bakers => Variant::from_game_id(solgame_core::engine::freecell::BAKERS)
+                .expect("FreeCell is a registered spec game"),
+            HistoryProfile::EightOff => {
+                Variant::from_game_id(solgame_core::engine::freecell::EIGHT_OFF)
+                    .expect("FreeCell is a registered spec game")
+            }
+            HistoryProfile::Seahaven => {
+                Variant::from_game_id(solgame_core::engine::freecell::SEAHAVEN)
+                    .expect("FreeCell is a registered spec game")
+            }
             HistoryProfile::Spiderette => {
                 Variant::from_game_id(solgame_core::engine::spider::SPIDERETTE)
                     .expect("Spider is a registered spec game")
@@ -987,7 +997,10 @@ mod tests {
     fn native_variant_attempts_keep_canonical_first_win_after_resume_and_undo() -> io::Result<()> {
         use crate::history::History;
         for (profile, variant) in [
-            (Profile::FreeCell, Variant::FreeCell),
+            (
+                Profile::FreeCell,
+                Variant::from_game_id("freecell").unwrap(),
+            ),
             (
                 Profile::SpiderOne,
                 Variant::from_game_id("spider-1suit").unwrap(),

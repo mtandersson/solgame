@@ -22,8 +22,7 @@ fn thoughtful_catalog_restore_rules_and_history_keep_the_same_profile() -> io::R
     let chosen = picker.start().unwrap();
 
     let mut table = Table::with_draw_profile(4, DrawProfile::One);
-    let mut free = None;
-    replace_catalog_deal(&mut table, &mut free, chosen);
+    replace_catalog_deal(&mut table, chosen);
     assert!(table.game.is_thoughtful());
     assert_eq!(table.game.draw_profile(), DrawProfile::Three);
     assert_eq!(table.game.seed(), 5);
@@ -47,12 +46,12 @@ fn thoughtful_catalog_restore_rules_and_history_keep_the_same_profile() -> io::R
     let history = Ok(History::new(dir.join("history")));
     let result = (|| {
         store.save_generic(&checkpoint)?;
-        launch_deal(&mut table, &mut free, Profile::FreeCell, 901);
-        assert!(free.is_some());
+        launch_deal(&mut table, Profile::FreeCell, 901);
+        assert!(table.forty.is_some());
         PreparedCheckpoint::load(&store, &history, false)
             .unwrap()
-            .install(&mut table, &mut free);
-        assert!(free.is_none());
+            .install(&mut table);
+        assert!(table.forty.is_none());
         assert!(table.game.is_thoughtful());
         assert_eq!(table.save()?.attempt, checkpoint.attempt);
         assert_eq!(table.game.waste().len(), 3);
@@ -91,7 +90,7 @@ fn thoughtful_catalog_restore_rules_and_history_keep_the_same_profile() -> io::R
         let mut replay = crate::history_replay::Selection::default();
         assert!(replay.request(&wins).is_none());
         let (profile, seed) = replay.request(&wins).unwrap();
-        launch_deal(&mut table, &mut free, profile, seed);
+        launch_deal(&mut table, profile, seed);
         assert!(table.game.is_thoughtful());
         assert_eq!(table.game.seed(), 5);
         assert_ne!(table.save()?.attempt, checkpoint.attempt);
@@ -126,8 +125,7 @@ fn whitehead_catalog_restore_rules_and_history_keep_the_same_profile() -> io::Re
     let chosen = picker.start().unwrap();
 
     let mut table = Table::with_draw_profile(4, DrawProfile::One);
-    let mut free = None;
-    replace_catalog_deal(&mut table, &mut free, chosen);
+    replace_catalog_deal(&mut table, chosen);
     assert!(table.game.is_whitehead());
     assert_eq!(table.game.draw_profile(), DrawProfile::One);
     assert_eq!(table.game.seed(), 5);
@@ -161,12 +159,12 @@ fn whitehead_catalog_restore_rules_and_history_keep_the_same_profile() -> io::Re
     let history = Ok(History::new(dir.join("history")));
     let result = (|| {
         store.save_generic(&checkpoint)?;
-        launch_deal(&mut table, &mut free, Profile::FreeCell, 901);
-        assert!(free.is_some());
+        launch_deal(&mut table, Profile::FreeCell, 901);
+        assert!(table.forty.is_some());
         PreparedCheckpoint::load(&store, &history, false)
             .unwrap()
-            .install(&mut table, &mut free);
-        assert!(free.is_none());
+            .install(&mut table);
+        assert!(table.forty.is_none());
         assert!(table.game.is_whitehead());
         assert_eq!(table.save()?.attempt, checkpoint.attempt);
         assert_eq!(table.game.waste().len(), 1);
@@ -215,7 +213,7 @@ fn whitehead_catalog_restore_rules_and_history_keep_the_same_profile() -> io::Re
         let mut replay = crate::history_replay::Selection::default();
         assert!(replay.request(&wins).is_none());
         let (profile, seed) = replay.request(&wins).unwrap();
-        launch_deal(&mut table, &mut free, profile, seed);
+        launch_deal(&mut table, profile, seed);
         assert!(table.game.is_whitehead());
         assert_eq!(table.game.seed(), 5);
         assert_ne!(table.save()?.attempt, checkpoint.attempt);
@@ -252,8 +250,7 @@ fn easthaven_routes_stock_to_tableau_and_preserves_catalog_save_and_replay() -> 
     let chosen = picker.start().unwrap();
 
     let mut table = Table::new(3);
-    let mut free = None;
-    replace_catalog_deal(&mut table, &mut free, chosen);
+    replace_catalog_deal(&mut table, chosen);
     assert!(table.game.is_easthaven());
     assert_eq!(table.game.seed(), 4);
     let opening: Vec<_> = (0..7).map(|c| table.game.column(c).len()).collect();
@@ -291,12 +288,12 @@ fn easthaven_routes_stock_to_tableau_and_preserves_catalog_save_and_replay() -> 
     let history = Ok(History::new(dir.join("history")));
     let result = (|| {
         store.save_generic(&checkpoint)?;
-        launch_deal(&mut table, &mut free, Profile::FreeCell, 901);
-        assert!(free.is_some());
+        launch_deal(&mut table, Profile::FreeCell, 901);
+        assert!(table.forty.is_some());
         PreparedCheckpoint::load(&store, &history, false)
             .unwrap()
-            .install(&mut table, &mut free);
-        assert!(free.is_none());
+            .install(&mut table);
+        assert!(table.forty.is_none());
         assert_eq!(table.game, board);
         assert_eq!(table.save()?.attempt, checkpoint.attempt);
         assert_eq!(table.history_deal().variant, NativeVariant::Easthaven);
@@ -335,7 +332,7 @@ fn easthaven_routes_stock_to_tableau_and_preserves_catalog_save_and_replay() -> 
         let mut replay = crate::history_replay::Selection::default();
         assert!(replay.request(&wins).is_none());
         let (profile, seed) = replay.request(&wins).unwrap();
-        launch_deal(&mut table, &mut free, profile, seed);
+        launch_deal(&mut table, profile, seed);
         assert!(table.game.is_easthaven());
         assert_eq!(table.game.seed(), 4);
         assert_eq!(table.game.stock_len(), 31);

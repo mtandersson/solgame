@@ -285,8 +285,10 @@ fn empty_wrong_game_and_corrupt_slots_are_never_consumed() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{FreeSpot, FreeTable, Table, Zone};
+    use crate::{column_spot, Table};
+    use solgame_app::generic_table::{GenericTable, Spot};
     use solgame_app::history::{AttemptId, Deal, Variant, Win};
+    use solgame_core::engine::ZoneRole;
     use solgame_core::{scoring::Mode, DrawProfile};
     use std::time::Instant;
 
@@ -332,26 +334,29 @@ mod tests {
         assert_eq!(restored.scoring_mode(), Mode::Vegas);
         assert_resumed_save(restored.save()?, &vegas, resuming);
 
-        let mut free = FreeTable::new(5);
-        free.transfer(FreeSpot(Zone::Column(3), 6), FreeSpot(Zone::Cell(0), 0));
-        let cp = free.checkpoint()?;
-        let mut save = solgame_app::save_bridge::checkpoint_to_save(&cp)?;
+        let mut free = GenericTable::new("freecell", 5)?;
+        let cell = Spot {
+            zone: free.game.spec().zones_of(ZoneRole::Cell)[0],
+            index: 0,
+        };
+        free.transfer(column_spot(&free, 3, 6), cell);
+        let mut save = free.save()?;
         save.elapsed_ms = 9_876;
         assert!(!save.actions.is_empty());
         slot(save.deal.game.as_str())?.save_generic(&save)?;
         fs::write(&marker, token(&save))?;
         assert!(load(false)?.is_none());
         let resuming = Instant::now();
-        let Some(PreparedCheckpoint::FreeCell(mut resumed)) = load(true)? else {
+        let Some(PreparedCheckpoint::FortyThieves(mut resumed)) = load(true)? else {
             panic!("expected FreeCell")
         };
-        assert_eq!(resumed.game.columns(), free.game.columns());
-        let restored = resumed.checkpoint()?;
-        assert_eq!(restored.seed, cp.seed);
+        assert_eq!(resumed.game.zone(cell.zone), free.game.zone(cell.zone));
+        let restored = resumed.save()?;
+        assert_eq!(restored.deal.seed, save.deal.seed);
         assert_resumed_clock(restored.elapsed_ms, save.elapsed_ms, resuming);
-        assert_eq!(restored.actions, cp.actions);
+        assert_eq!(restored.actions, save.actions);
         resumed.undo();
-        assert!(resumed.checkpoint()?.actions.is_empty());
+        assert!(resumed.save()?.actions.is_empty());
 
         let free_slot = slot(save.deal.game.as_str())?;
         let mut different = save.clone();
@@ -381,8 +386,8 @@ mod tests {
         history.as_ref().unwrap().record(Win {
             attempt: AttemptId::from_bytes(&save.attempt).unwrap(),
             deal: Deal {
-                variant: Variant::FreeCell,
-                seed: cp.seed,
+                variant: Variant::from_game_id("freecell").unwrap(),
+                seed: save.deal.seed,
                 shuffle_version: save.deal.shuffle_revision,
             },
             moves: 1,

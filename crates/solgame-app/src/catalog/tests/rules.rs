@@ -90,7 +90,7 @@ fn previews_cover_each_variant_and_its_distinctive_rule() {
     let cases = [
         (Variant::DrawOne, "turn one card"),
         (Variant::DrawThree, "turn up to three"),
-        (Variant::FreeCell, "reserve cells start empty"),
+        (crate::spider_spec("freecell"), "reserve cells start empty"),
         (
             crate::spider_spec("spider-1suit"),
             "both decks use one suit",
@@ -109,9 +109,12 @@ fn previews_cover_each_variant_and_its_distinctive_rule() {
         (Variant::Easthaven, "final row of three"),
         (Variant::Yukon, "opposite colour"),
         (Variant::Russian, "lower in the same suit"),
-        (Variant::Bakers, "build down in one suit"),
-        (Variant::EightOff, "four of eight reserve"),
-        (Variant::Seahaven, "first two of four reserve"),
+        (crate::spider_spec("bakers"), "build down in one suit"),
+        (crate::spider_spec("eight-off"), "four of eight reserve"),
+        (
+            crate::spider_spec("seahaven-towers"),
+            "first two of four reserve",
+        ),
         (crate::spider_spec("spiderette"), "final three cards"),
     ];
     // The cases are listed in catalog order.

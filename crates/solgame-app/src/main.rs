@@ -30,7 +30,6 @@ mod pause;
 mod practice;
 mod spacing_setting;
 use crate::palette::palette;
-use solgame_app::freecell_table;
 mod held;
 mod help_map;
 mod hint_cue;
@@ -50,9 +49,7 @@ mod ui;
 use solgame_app::table_motion::TableMotion;
 use table_input::{navigation, release, Gesture, Navigation};
 use ui::table::draw_hint;
-use ui::table::freecell::render_free;
 #[cfg(test)]
-use ui::table::freecell::{free_supermove_rect, free_victory_rect, freecell_cell_rank};
 #[cfg(test)]
 use ui::table::hint_rects;
 use ui::table::klondike::render;
@@ -74,7 +71,6 @@ use art::{
 use catalog::{Catalog, CatalogAction};
 use deal_motion::{DealMotion, DealPointer, Dealt};
 use foundation_motion::FoundationMotion;
-use freecell_table::{FreeTable, Spot as FreeSpot};
 use macroquad::prelude::*;
 #[cfg(test)]
 use solgame_app::history::Variant;
@@ -86,7 +82,7 @@ use solgame_app::table::{Spot, Table};
 use solgame_core::scoring::Mode as ScoringMode;
 use solgame_core::{DrawProfile, KlondikeLayout, Suit};
 use variant::Variant as CatalogVariant;
-use victory::{FreeVictory, Victory};
+use victory::Victory;
 use viewport::Viewport;
 
 const W: f32 = 1000.;
@@ -162,32 +158,6 @@ fn klondike_held(table: &Table, spot: Spot, press: Vec2) -> Option<held::Held> {
     }
 }
 
-fn free_held(table: &FreeTable, spot: FreeSpot, press: Vec2) -> Option<held::Held> {
-    match spot.0 {
-        Zone::Column(c) => {
-            let cards = table.game.columns().get(c)?.get(spot.1..)?;
-            if !table.game.is_ordered_run(cards)
-                || (!table.game.profile().can_move_runs() && cards.len() != 1)
-            {
-                return None;
-            }
-            let rects = table.layout().column(&table.game, c);
-            let lifted: Vec<_> = cards
-                .iter()
-                .zip(&rects[spot.1..])
-                .map(|(&card, &r)| (card, r))
-                .collect();
-            held::Held::lift(held::Source::Column(c, spot.1), press, &lifted)
-        }
-        Zone::Cell(i) => {
-            let card = (*table.game.cells().get(i)?)?;
-            let rect = table.layout().slot(spot.0)?;
-            held::Held::lift(held::Source::Cell(i), press, &[(card, rect)])
-        }
-        _ => None,
-    }
-}
-
 /// A card released by a drag glides from the pointer to where the board
 /// puts it, which is back home when the drop was refused.
 fn generic_hit(table: &GenericTable, p: Vec2) -> Option<GenericSpot> {
@@ -241,43 +211,12 @@ fn klondike_click(
     }
 }
 
-fn free_click(
-    free: &mut FreeTable,
-    source: FreeSpot,
-    exact: bool,
-    clicks: &mut table_input::Clicks,
-    look: Appearance,
-) {
-    if look.input == InputStyle::Drag {
-        return;
-    }
-    let single = look.single && clicks.is_click() && exact && free.selected.is_none();
-    let double = clicks.finish(
-        table_input::BoardCard::FreeCell(source),
-        exact,
-        free.selected == Some(source),
-    );
-    if double
-        && free.quick_at(
-            source,
-            look.double_foundation.unwrap_or(true),
-            look.double_tableau,
-        )
-    {
-        return;
-    }
-    free.activate(source);
-    if single && free.selected == Some(source) {
-        let src = match source.0 {
-            Zone::Column(c) => held::Source::Column(c, source.1),
-            Zone::Cell(c) => held::Source::Cell(c),
-            _ => return,
-        };
-        if let [target] = drop_targets::free_targets(free, src)[..] {
-            free.transfer(source, FreeSpot(target, 0));
-            clicks.committed();
-        }
-    }
+/// A right click sends the card under the pointer on its way, where allowed.
+fn shared_right_click(active: &mut GenericTable, mouse: Vec2, look: Appearance) -> bool {
+    generic_hit(active, mouse).is_some_and(|spot| {
+        let home = look.right_foundation.unwrap_or(active.safe_home());
+        active.quick_move_at(spot, home, look.right_tableau)
+    })
 }
 
 fn shared_click(
@@ -304,7 +243,7 @@ fn shared_click(
     if !double
         || !active.quick_move_at(
             spot,
-            look.double_foundation.unwrap_or(false),
+            look.double_foundation.unwrap_or_else(|| active.safe_home()),
             look.double_tableau,
         )
     {
@@ -835,22 +774,6 @@ fn mode_button_with_persistence(supported: bool) {
 fn shortcut(pressed: bool, filtered_click: bool, mouse: Vec2, rect: Rect) -> bool {
     pressed || (filtered_click && rect.contains(mouse))
 }
-fn free_hit(table: &FreeTable, point: Vec2) -> Option<FreeSpot> {
-    table
-        .layout()
-        .hit_pile(&table.game, point)
-        .map(|(zone, index)| FreeSpot(zone, index))
-}
-fn quick_freecell(free: &mut FreeTable, mouse: Vec2, look: Appearance) -> bool {
-    free_hit(free, mouse).is_some_and(|spot| {
-        free.quick_at(
-            spot,
-            look.right_foundation.unwrap_or(true),
-            look.right_tableau,
-        )
-    })
-}
-
 /// The outcome of the last action, then where focus is now.
 fn said(message: &str, announcement: String) -> String {
     // "Moved." or "Stock played." add nothing to a sentence that names the move.
@@ -868,36 +791,6 @@ fn replacement_allowed(game: &RuleGame, action: Action, confirm: Option<Action>)
         || !appearance::confirm_abandon()
         || (action == Action::New
             && matches!(game.outcome(), GenericOutcome::Won | GenericOutcome::Stuck))
-}
-
-fn free_command(table: &mut FreeTable, action: Action, confirm: &mut Option<Action>) -> bool {
-    if action == Action::Redo && !table.can_redo() {
-        return false;
-    }
-    table.stop_autoplay();
-    if action == Action::Redo {
-        table.redo();
-        *confirm = None;
-        return false;
-    }
-    if action == Action::Undo {
-        *confirm = None;
-        table.undo();
-    } else if matches!(action, Action::New | Action::Restart) {
-        if replacement_allowed(table.game.rules(), action, *confirm) {
-            let seed = if action == Action::Restart {
-                table.game.seed()
-            } else {
-                table.game.seed().wrapping_add(1)
-            };
-            table.replace_deal(seed);
-            *confirm = None;
-            return true;
-        } else {
-            *confirm = Some(action);
-        }
-    }
-    false
 }
 
 fn shell(look: Appearance, _title: &str) {
@@ -973,13 +866,15 @@ impl Hints {
 /// Opening order follows visible destinations row-by-row. Slots are used
 /// rather than card identity, so multiple copies never alias one another.
 fn generic_deal_piles(game: &RuleGame, board: &GenericBoard) -> (Vec<ZoneId>, Vec<usize>) {
-    (host::BoardView { game, board })
+    let role = |zone: ZoneId| game.spec().zones[zone.index()].role;
+    let mut piles: Vec<_> = (host::BoardView { game, board })
         .piles()
-        .filter(|pile| {
-            !pile.rects.is_empty() && game.spec().zones[pile.zone.index()].role != ZoneRole::Stock
-        })
+        .filter(|pile| !pile.rects.is_empty() && role(pile.zone) != ZoneRole::Stock)
         .map(|pile| (pile.zone, pile.rects.len()))
-        .unzip()
+        .collect();
+    // Cards that start in a free cell are dealt after the columns.
+    piles.sort_by_key(|&(zone, _)| role(zone) == ZoneRole::Cell);
+    piles.into_iter().unzip()
 }
 
 #[test]
@@ -999,6 +894,22 @@ fn shared_two_deck_deal_orders_every_tableau_slot_without_dealing_the_stock() {
     }
     ordinals.sort_unstable();
     assert_eq!(ordinals, (0..40).collect::<Vec<_>>());
+}
+
+#[test]
+fn free_cells_that_start_filled_are_dealt_after_the_columns() {
+    let active = GenericTable::new("eight-off", 33).unwrap();
+    let board = GenericBoard::new(&active.game, generic_layout(&active));
+    let (zones, _) = generic_deal_piles(&active.game, &board);
+    let cells = active.game.spec().zones_of(ZoneRole::Cell);
+    let filled = cells
+        .iter()
+        .filter(|&&zone| !active.game.zone(zone).is_empty())
+        .count();
+    assert_eq!(filled, 4);
+    assert!(zones[zones.len() - filled..]
+        .iter()
+        .all(|zone| cells.contains(zone)));
 }
 
 #[test]
@@ -1085,8 +996,24 @@ fn render_generic(
         false,
         None,
     );
-    let b = GenericBoard::new(&active.game, generic_layout(active));
-    let game = &active.game;
+    let layout = generic_layout(active);
+    // While a run is shown card by card, the board is a step on the way there.
+    let flight = active.supermove_frame();
+    let game = flight.as_ref().map_or(&active.game, |step| step.before);
+    let b = GenericBoard::new(game, layout);
+    let safe_home = active.safe_home();
+    let cells = safe_home.then(|| game.spec().zones_of(ZoneRole::Cell));
+    let homes = game.spec().zones_of(ZoneRole::Foundation);
+    if let Some(cells) = &cells {
+        for (zone, title) in [
+            (cells.first(), "FREE CELLS"),
+            (homes.first(), "FOUNDATIONS"),
+        ] {
+            if let Some(rect) = zone.and_then(|&zone| b.slot(zone)) {
+                words(title, rect.x, rect.bottom() + 23., 17., rgb(0xc3d4c2));
+            }
+        }
+    }
     let amounts = StockAmounts::for_game(game);
     let pyramid = pyramid::is_pyramid(game);
     // A Spider board counts its completed runs and captions its stock itself.
@@ -1122,8 +1049,13 @@ fn render_generic(
             look,
             motion,
             keys,
-            focus: Some((active.focus.zone, active.focus.index)),
-            selected: active.selected.map(|s| (s.zone, s.index)),
+            focus: flight
+                .is_none()
+                .then_some((active.focus.zone, active.focus.index)),
+            selected: active
+                .selected
+                .filter(|_| flight.is_none())
+                .map(|s| (s.zone, s.index)),
             deal_from: deck,
             deal_order: &|zone, index| {
                 let col = deal_zones.iter().position(|&id| id == zone)?;
@@ -1145,10 +1077,13 @@ fn render_generic(
             } else {
                 amounts
             },
-            track: true,
+            track: flight.is_none(),
             // A pyramid's removed pile shows as one counted card back.
             shown: &|zone, len| {
-                if pyramid && Some(zone) == removed {
+                if let Some(step) = &flight {
+                    // The one flying card is drawn once above the other cards.
+                    len.saturating_sub(usize::from(zone == step.from))
+                } else if pyramid && Some(zone) == removed {
                     0
                 } else {
                     held::zone_shown(zone, len)
@@ -1163,6 +1098,8 @@ fn render_generic(
                 }
                 b.shows_empty(game, zone).then(|| {
                     Some(match game.spec().zones[zone.index()].role {
+                        // The "FREE CELLS" heading already names these.
+                        ZoneRole::Cell if safe_home => "",
                         ZoneRole::Cell => "Cell",
                         // Board paint supplies the same stock status as native games.
                         ZoneRole::Stock => "",
@@ -1209,10 +1146,16 @@ fn render_generic(
     if counter {
         run_clear::draw(get_time(), look);
     }
-    if look.drop_hints {
-        drop_targets::shared(active, &b);
+    if let Some(step) = &flight {
+        if let Some(rect) = step.rect(layout) {
+            face_themed(rect, step.card, look.face);
+        }
+    } else {
+        if look.drop_hints {
+            drop_targets::shared(active, &b);
+        }
+        held::draw(look);
     }
-    held::draw(look);
     if active.uses_group_selection() {
         if let Some(slot) = game
             .spec()
@@ -1261,6 +1204,10 @@ fn render_generic(
         if counter {
             let (completed, required) = spider::completed_runs(game);
             Some(("Cards left", 13 * (required - completed)))
+        } else if safe_home {
+            let home: usize = homes.iter().map(|&zone| game.zone(zone).len()).sum();
+            let cards = 52 * usize::from(game.spec().decks);
+            Some(("Cards left", cards - home))
         } else if pyramid || amounts.current.is_some() {
             None // The same finite amount is already shown at the control.
         } else if game.spec().has_unlimited_redeal() {
@@ -1285,7 +1232,11 @@ fn render_generic(
         look.show_timer,
     );
     chrome::note_shown(chrome::Tool::PileHelp);
-    if confirm.is_none() && !motion.active() && active.game.outcome() != GenericOutcome::Won {
+    if confirm.is_none()
+        && !motion.active()
+        && flight.is_none()
+        && active.game.outcome() != GenericOutcome::Won
+    {
         pile_help::show_generic(
             game,
             generic_hit(active, pointer()).map(|spot| spot.zone),
@@ -1701,7 +1652,6 @@ fn accept_checkpoint(dialogs: &mut Dialogs, request: CheckpointCommand) -> bool 
 
 enum PreparedCheckpoint {
     Klondike(Table),
-    FreeCell(FreeTable),
     FortyThieves(GenericTable),
 }
 
@@ -1726,7 +1676,7 @@ impl PreparedCheckpoint {
             return Err("A win could not be recorded this session".into());
         }
         let history = history.as_ref().map_err(ToString::to_string)?;
-        let (checkpoint, restored) = match saved {
+        let restored = match saved {
             solgame_app::resume::Saved::Generic(save)
                 if solgame_app::spec_game::SpecGame::from_id(save.deal.game.as_str()).is_some() =>
             {
@@ -1745,44 +1695,35 @@ impl PreparedCheckpoint {
                 let checkpoint = solgame_app::save_bridge::save_to_checkpoint(&save)
                     .map_err(|e| e.to_string())?;
                 let restored = checkpoint.replay().map_err(|e| e.to_string())?;
-                (checkpoint, restored)
+                if history
+                    .get(checkpoint.attempt)
+                    .map_err(|e| e.to_string())?
+                    .is_some()
+                {
+                    return Err("This saved attempt already won; start a fresh deal".into());
+                }
+                restored
             }
         };
-        if history
-            .get(checkpoint.attempt)
-            .map_err(|e| e.to_string())?
-            .is_some()
-        {
-            return Err("This saved attempt already won; start a fresh deal".into());
+        // Klondike alone still has a table of its own, and resumes above.
+        Err(match restored {
+            Resumed::Klondike(_) => "Klondike saves resume through the shared engine",
+            Resumed::FreeCell(_) => "FreeCell saves resume through the shared engine",
+            Resumed::Spider(_) => "Spider saves resume through the shared engine",
+            Resumed::Pyramid(_) => "Pyramid saves resume through the shared engine",
+            Resumed::Golf(_) => "Golf saves resume through the shared engine",
         }
-        match restored {
-            Resumed::Klondike(_) => {
-                return Err("Klondike saves resume through the shared engine".into());
-            }
-            Resumed::FreeCell(game) => {
-                FreeTable::from_checkpoint(checkpoint, game).map(Self::FreeCell)
-            }
-            Resumed::Spider(_) => {
-                return Err("Spider saves resume through the shared engine".into())
-            }
-            Resumed::Pyramid(_) => {
-                return Err("Pyramid saves resume through the shared engine".into());
-            }
-            Resumed::Golf(_) => return Err("Golf saves resume through the shared engine".into()),
-        }
-        .map_err(|e| e.to_string())
+        .into())
     }
 
-    fn install(self, table: &mut Table, free: &mut Option<FreeTable>) {
+    fn install(self, table: &mut Table) {
         // A replayed deal must not announce its last replayed move as new.
         solgame_app::announcer::forget_moves();
         let scoring = table.next_scoring();
-        *free = None;
         table.forty = None;
         match self {
             Self::FortyThieves(active) => table.forty = Some(Box::new(active)),
             Self::Klondike(active) => *table = active,
-            Self::FreeCell(active) => *free = Some(active),
         }
         table.set_next_scoring(scoring);
     }
@@ -2198,21 +2139,17 @@ fn start_seed() -> u64 {
         .as_secs()
 }
 /// The patience on the board, from whichever table is active.
-fn patience_of(table: &Table, free: Option<&FreeTable>) -> CatalogVariant {
+fn patience_of(table: &Table) -> CatalogVariant {
     if let Some(active) = &table.forty {
         catalog_for_table(active)
-    } else if let Some(active) = free {
-        CatalogVariant::from_freecell(active.game.profile())
     } else {
         CatalogVariant::from_klondike_game(&table.game)
     }
 }
 
 /// Whether Auto is on for the table that is active.
-fn active_autoplay(table: &Table, free: Option<&FreeTable>) -> bool {
+fn active_autoplay(table: &Table) -> bool {
     if let Some(active) = &table.forty {
-        active.autoplay_enabled()
-    } else if let Some(active) = free {
         active.autoplay_enabled()
     } else {
         table.autoplay_enabled()
@@ -2220,52 +2157,36 @@ fn active_autoplay(table: &Table, free: Option<&FreeTable>) -> bool {
 }
 
 /// Give a fresh deal the Auto choice the player's policy asks for (#506).
-fn apply_auto_policy(table: &mut Table, free: &mut Option<FreeTable>, session_auto: &mut bool) {
-    let patience = patience_of(table, free.as_ref());
-    let current = active_autoplay(table, free.as_ref());
+fn apply_auto_policy(table: &mut Table, session_auto: &mut bool) {
+    let patience = patience_of(table);
+    let current = active_autoplay(table);
     if let Some(wanted) = auto_policy::change_for_new_deal(patience.favorite_key(), current) {
         *session_auto = wanted;
-        inherit_active_autoplay(table, free.as_mut(), wanted, true);
+        inherit_active_autoplay(table, wanted, true);
     }
 }
 
 /// Only the currently active table receives the armed session preference.
-fn inherit_active_autoplay(
-    klondike: &mut Table,
-    free: Option<&mut FreeTable>,
-    choice: bool,
-    new_deal: bool,
-) {
+fn inherit_active_autoplay(klondike: &mut Table, choice: bool, new_deal: bool) {
     // When another controller owns the board, the dormant Klondike
     // table must not retain an armed timer or an unfinished plan.
     klondike.stop_finish();
-    klondike.inherit_autoplay(
-        choice,
-        new_deal && free.is_none() && klondike.forty.is_none(),
-    );
-    if let Some(free) = free {
-        free.inherit_autoplay(choice, new_deal);
-    }
+    klondike.inherit_autoplay(choice, new_deal && klondike.forty.is_none());
     if let Some(active) = &mut klondike.forty {
         active.inherit_autoplay(choice, new_deal);
     }
 }
 
-fn replace_catalog_deal(table: &mut Table, free: &mut Option<FreeTable>, variant: CatalogVariant) {
+fn replace_catalog_deal(table: &mut Table, variant: CatalogVariant) {
     let Some(profile) = variant.checkpoint_profile() else {
         return;
     };
-    let seed = free
+    let seed = table
+        .forty
         .as_ref()
-        .map(|active| active.game.seed())
-        .unwrap_or_else(|| {
-            table
-                .forty
-                .as_ref()
-                .map_or_else(|| table.game.seed(), |active| active.game.seed())
-        })
+        .map_or_else(|| table.game.seed(), |active| active.game.seed())
         .wrapping_add(1);
-    launch_deal(table, free, profile, seed);
+    launch_deal(table, profile, seed);
 }
 
 #[cfg(test)]
@@ -2277,7 +2198,6 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
     let checkpoint = Store::new(dir.join("checkpoint"));
     let slot = |id: &str| Store::in_dir(&dir.join("slots"), id);
     let mut table = Table::classic(5, DrawProfile::Three, ScoringMode::Vegas);
-    let mut free = None;
     assert_eq!(
         CatalogVariant::from_klondike_game(&table.game),
         CatalogVariant::DrawThree
@@ -2308,8 +2228,7 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
     checkpoint.save_generic(&vegas)?;
     let change = switch_game_with_autosave(
         &mut table,
-        &mut free,
-        CatalogVariant::FreeCell,
+        spider_spec("freecell"),
         &history,
         false,
         &slot,
@@ -2317,8 +2236,8 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
     )
     .unwrap();
     assert!(change.saved && !change.resumed);
-    let active_free = free.as_ref().unwrap();
-    let free_variant = CatalogVariant::from_freecell(active_free.game.profile());
+    let active_free = table.forty.as_ref().unwrap();
+    let free_variant = catalog_for_table(active_free);
     assert_eq!(
         deal_picker::current_identity(free_variant, active_free.game.seed(), table.scoring_mode()),
         format!("{} #{}", free_variant.title(), active_free.game.seed())
@@ -2328,7 +2247,6 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
     table.set_next_scoring(ScoringMode::Standard);
     let change = switch_game_with_autosave(
         &mut table,
-        &mut free,
         CatalogVariant::DrawThree,
         &history,
         false,
@@ -2348,7 +2266,7 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
 
     PreparedCheckpoint::load(&checkpoint, &history, false)
         .map_err(std::io::Error::other)?
-        .install(&mut table, &mut free);
+        .install(&mut table);
     assert_eq!(table.scoring_mode(), ScoringMode::Vegas);
     assert_eq!(table.next_scoring(), ScoringMode::Standard);
     assert_eq!(table.save()?.attempt, vegas.attempt);
@@ -2360,7 +2278,6 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
     );
     launch_deal(
         &mut table,
-        &mut free,
         CheckpointProfile::Klondike(DrawProfile::Three),
         77,
     );
@@ -2368,8 +2285,7 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
     assert_eq!(table.game.seed(), 77);
     let _ = switch_game_with_autosave(
         &mut table,
-        &mut free,
-        CatalogVariant::FreeCell,
+        spider_spec("freecell"),
         &history,
         false,
         &slot,
@@ -2378,7 +2294,6 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
     .unwrap();
     let change = switch_game_with_autosave(
         &mut table,
-        &mut free,
         CatalogVariant::DrawThree,
         &history,
         false,
@@ -2400,8 +2315,7 @@ fn returning_to_a_mark_restores_that_position_keeps_the_attempt_and_swaps_back(
     let _ = std::fs::remove_dir_all(&dir);
     let history = Ok(History::new(dir.join("history")));
     let mut table = Table::new(5);
-    let mut free = None;
-    let save = |table: &Table| current_save(table, &None).unwrap();
+    let save = |table: &Table| current_save(table).unwrap();
     table.draw();
     let attempt = table.attempt_state().0;
     let marked = save(&table);
@@ -2412,10 +2326,10 @@ fn returning_to_a_mark_restores_that_position_keeps_the_attempt_and_swaps_back(
     let branch = save(&table);
     assert_eq!(branch.actions.len(), 3);
     // Return to the mark: the same attempt, the marked position, Undo and Redo still work.
-    let mut restore = |table: &mut Table, saved: solgame_core::engine::save::SaveGame| {
+    let restore = |table: &mut Table, saved: solgame_core::engine::save::SaveGame| {
         PreparedCheckpoint::prepare(solgame_app::resume::Saved::Generic(saved), &history, false)
             .unwrap()
-            .install(table, &mut free);
+            .install(table);
     };
     let resuming = std::time::Instant::now();
     restore(&mut table, marked.clone());
@@ -2444,22 +2358,18 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
     let history = Ok(History::new(dir.join("history")));
     let slot = |id: &str| Store::in_dir(&dir.join("saves"), id);
     let mut table = Table::new(5);
-    let mut free = None;
     macro_rules! go {
         ($variant:expr) => {
-            switch_game_with_autosave(
-                &mut table, &mut free, $variant, &history, false, &slot, true,
-            )
-            .unwrap()
+            switch_game_with_autosave(&mut table, $variant, &history, false, &slot, true).unwrap()
         };
     }
     // Klondike with one real move (a stock draw), then on to FreeCell. Its
     // clock keeps running until the switch saves it.
     table.draw();
     let running = std::time::Instant::now();
-    let klondike = current_save(&table, &free).unwrap();
+    let klondike = current_save(&table).unwrap();
     assert_eq!(klondike.actions.len(), 1);
-    let first = go!(CatalogVariant::FreeCell);
+    let first = go!(spider_spec("freecell"));
     assert_eq!(
         first,
         SwitchOutcome {
@@ -2467,7 +2377,7 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
             resumed: false
         }
     );
-    assert!(free.is_some());
+    assert!(table.forty.is_some());
     assert!(slot(klondike.deal.game.as_str())?.exists());
     // An untouched deal is not worth keeping.
     let second = go!(CatalogVariant::DrawOne);
@@ -2478,10 +2388,10 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
             resumed: true
         }
     );
-    let back = current_save(&table, &free).unwrap();
+    let back = current_save(&table).unwrap();
     // The same deal, actions and attempt come back.
     autosave::assert_resumed_save(back, &klondike, running);
-    assert!(free.is_none());
+    assert!(table.forty.is_none());
     assert!(
         !slot(klondike.deal.game.as_str())?.exists(),
         "resumed slot is cleared"
@@ -2489,7 +2399,7 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
     // Choosing the game already on the table is a fresh deal, not a resume.
     let same = go!(CatalogVariant::DrawOne);
     assert_eq!(same, SwitchOutcome::default());
-    assert_ne!(current_save(&table, &free).unwrap(), klondike);
+    assert_ne!(current_save(&table).unwrap(), klondike);
     assert!(Store::in_dir(&dir, "../escape").is_err());
     std::fs::remove_dir_all(dir)
 }
@@ -2506,18 +2416,12 @@ fn unsupported_generic_checkpoint_does_not_replace_the_current_deal() -> std::io
     std::fs::create_dir_all(&path)?;
     std::fs::write(path.join("checkpoint"), &bytes)?;
     let mut table = Table::new(33);
-    let mut free = None;
-    launch_deal(
-        &mut table,
-        &mut free,
-        CheckpointProfile::Spec(forty_thieves()),
-        33,
-    );
+    launch_deal(&mut table, CheckpointProfile::Spec(forty_thieves()), 33);
     let before = table.forty.as_ref().unwrap().save()?;
     let result = PreparedCheckpoint::load(&store, &history, false);
     assert!(result.is_err());
     if let Ok(saved) = result {
-        saved.install(&mut table, &mut free);
+        saved.install(&mut table);
     }
     assert_eq!(table.forty.as_ref().unwrap().save()?, before);
     assert_eq!(std::fs::read(path.join("checkpoint"))?, bytes);
@@ -2533,29 +2437,17 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
     let history = Ok(History::new(root.join("history")));
     let store = Store::new(root.join("checkpoint"));
     let mut legacy = Table::new(0);
-    let mut free = None;
-    replace_catalog_deal(
-        &mut legacy,
-        &mut free,
-        CatalogVariant::Spec(forty_thieves()),
-    );
+    replace_catalog_deal(&mut legacy, CatalogVariant::Spec(forty_thieves()));
     assert_eq!(legacy.forty.as_ref().unwrap().game.seed(), 1);
-    launch_deal(
-        &mut legacy,
-        &mut free,
-        CheckpointProfile::Spec(forty_thieves()),
-        33,
-    );
+    launch_deal(&mut legacy, CheckpointProfile::Spec(forty_thieves()), 33);
     let active = legacy.forty.as_mut().unwrap();
     active.draw();
     let save = active.save()?;
     store.save_generic(&save)?;
     let saved = PreparedCheckpoint::load(&store, &history, false).map_err(std::io::Error::other)?;
-    launch_deal(&mut legacy, &mut free, CheckpointProfile::FreeCell, 8);
-    assert!(free.is_some());
-    assert!(legacy.forty.is_none());
-    saved.install(&mut legacy, &mut free);
-    assert!(free.is_none());
+    launch_deal(&mut legacy, CheckpointProfile::FreeCell, 8);
+    assert!(legacy.forty.is_some());
+    saved.install(&mut legacy);
     let active = legacy.forty.as_ref().unwrap();
     assert_eq!(active.game.seed(), 33);
     assert_eq!(active.game.move_count(), 1);
@@ -2579,49 +2471,43 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
     let resuming = std::time::Instant::now();
     PreparedCheckpoint::load(&store, &history, false)
         .map_err(std::io::Error::other)?
-        .install(&mut legacy, &mut free);
+        .install(&mut legacy);
     assert!(legacy.forty.is_none());
     autosave::assert_resumed_save(legacy.save()?, &klondike, resuming);
-    let freecell = FreeTable::new(72).checkpoint()?;
+    // A checkpoint file from before the shared table still resumes FreeCell.
+    let freecell =
+        solgame_app::resume::Timeline::new(solgame_app::resume::HistoryProfile::FreeCell, 72)
+            .checkpoint(false)?;
     store.save(&freecell)?;
     PreparedCheckpoint::load(&store, &history, false)
         .map_err(std::io::Error::other)?
-        .install(&mut legacy, &mut free);
-    assert!(legacy.forty.is_none());
-    assert_eq!(free.as_ref().unwrap().game.seed(), 72);
+        .install(&mut legacy);
+    let resumed = legacy.forty.as_ref().unwrap();
+    assert_eq!(resumed.game.spec().id.as_str(), "freecell");
+    assert_eq!(resumed.game.seed(), 72);
     let encoded = solgame_app::save_bridge::checkpoint_to_save(&freecell)?;
+    launch_deal(&mut legacy, CheckpointProfile::Spec(forty_thieves()), 33);
     store.save_generic(&encoded)?;
     PreparedCheckpoint::load(&store, &history, false)
         .map_err(std::io::Error::other)?
-        .install(&mut legacy, &mut free);
-    assert!(legacy.forty.is_none());
-    assert_eq!(free.as_ref().unwrap().game.seed(), 72);
+        .install(&mut legacy);
+    assert_eq!(legacy.forty.as_ref().unwrap().game.seed(), 72);
 
     Ok(())
 }
 
 /// The active deal in the generic save format, whichever table holds it.
-fn current_save(
-    table: &Table,
-    free: &Option<FreeTable>,
-) -> Result<solgame_core::engine::save::SaveGame, String> {
+fn current_save(table: &Table) -> Result<solgame_core::engine::save::SaveGame, String> {
     if let Some(active) = &table.forty {
-        return active.save().map_err(|e| e.to_string());
-    }
-    let checkpoint = if let Some(active) = free {
-        active.checkpoint()
+        active.save().map_err(|e| e.to_string())
     } else {
-        return table.save().map_err(|e| e.to_string());
+        table.save().map_err(|e| e.to_string())
     }
-    .map_err(|e| e.to_string())?;
-    solgame_app::save_bridge::checkpoint_to_save(&checkpoint).map_err(|e| e.to_string())
 }
 
 /// Moves, time and score of the active deal, finished or not.
-fn live_progress(table: &Table, free: &Option<FreeTable>) -> Win {
+fn live_progress(table: &Table) -> Win {
     if let Some(active) = &table.forty {
-        active.progress()
-    } else if let Some(active) = free {
         active.progress()
     } else {
         table.progress()
@@ -2629,13 +2515,8 @@ fn live_progress(table: &Table, free: &Option<FreeTable>) -> Win {
 }
 
 /// Identity and, for an unfinished deal with moves, the record of the active attempt.
-fn active_attempt_state(
-    table: &Table,
-    free: &Option<FreeTable>,
-) -> (solgame_app::history::AttemptId, Option<Win>) {
+fn active_attempt_state(table: &Table) -> (solgame_app::history::AttemptId, Option<Win>) {
     if let Some(active) = &table.forty {
-        active.attempt_state()
-    } else if let Some(active) = free {
         active.attempt_state()
     } else {
         table.attempt_state()
@@ -2657,7 +2538,6 @@ struct SwitchOutcome {
 #[allow(clippy::too_many_arguments)]
 fn switch_game_with_autosave(
     table: &mut Table,
-    free: &mut Option<FreeTable>,
     variant: CatalogVariant,
     history: &std::io::Result<History>,
     unrecorded_win: bool,
@@ -2666,13 +2546,13 @@ fn switch_game_with_autosave(
 ) -> Result<SwitchOutcome, String> {
     let mut outcome = SwitchOutcome::default();
     let target = autosave::id(variant, table.next_scoring());
-    let active = live_rules(table, free);
+    let active = live_rules(table);
     let same = target == active.spec().id.as_str();
     if !same
         && active.outcome() == GenericOutcome::Playing
-        && active_attempt_state(table, free).1.is_some()
+        && active_attempt_state(table).1.is_some()
     {
-        let save = current_save(table, free)?;
+        let save = current_save(table)?;
         let store = slot(save.deal.game.as_str()).map_err(|e| e.to_string())?;
         autosave::keep(&store, &save)?;
         outcome.saved = true;
@@ -2680,22 +2560,20 @@ fn switch_game_with_autosave(
     let store = slot(target).map_err(|e| e.to_string())?;
     if resume && !same {
         if let Some(saved) = autosave::take(&store, target, history, unrecorded_win)? {
-            saved.install(table, free);
+            saved.install(table);
             outcome.resumed = true;
             return Ok(outcome);
         }
     } else if let Err(e) = autosave::discard(&store, target) {
         eprintln!("Unreadable save preserved: {e}");
     }
-    replace_catalog_deal(table, free, variant);
+    replace_catalog_deal(table, variant);
     Ok(outcome)
 }
 
-fn live_rules<'a>(table: &'a Table, free: &'a Option<FreeTable>) -> &'a RuleGame {
+fn live_rules(table: &Table) -> &RuleGame {
     if let Some(t) = &table.forty {
         &t.game
-    } else if let Some(t) = free {
-        t.game.rules()
     } else {
         table.game.rules()
     }
@@ -2714,14 +2592,8 @@ fn own_rules_on_the_board_have_a_catalog_identity() {
     );
 }
 
-fn launch_deal(
-    table: &mut Table,
-    free: &mut Option<FreeTable>,
-    profile: CheckpointProfile,
-    seed: u64,
-) {
+fn launch_deal(table: &mut Table, profile: CheckpointProfile, seed: u64) {
     let scoring = table.next_scoring();
-    *free = None;
     table.forty = None;
     match profile {
         CheckpointProfile::Spec(game) => {
@@ -2738,10 +2610,14 @@ fn launch_deal(
         CheckpointProfile::SpiderOne
         | CheckpointProfile::SpiderTwo
         | CheckpointProfile::SpiderFour
-        | CheckpointProfile::Spiderette => {
-            let id = solgame_app::save_bridge::game_id(profile).expect("Spider is registered");
+        | CheckpointProfile::Spiderette
+        | CheckpointProfile::FreeCell
+        | CheckpointProfile::Seahaven
+        | CheckpointProfile::EightOff
+        | CheckpointProfile::Bakers => {
+            let id = solgame_app::save_bridge::game_id(profile).expect("the game is registered");
             table.forty = Some(Box::new(
-                GenericTable::new(id, seed).expect("Spider is a registered game"),
+                GenericTable::new(id, seed).expect("the game is registered"),
             ));
         }
         CheckpointProfile::PyramidSinglePass => {
@@ -2749,25 +2625,6 @@ fn launch_deal(
                 GenericTable::new(solgame_core::engine::pyramid::PYRAMID, seed)
                     .expect("Pyramid is a registered game"),
             ));
-        }
-        CheckpointProfile::FreeCell => *free = Some(FreeTable::new(seed)),
-        CheckpointProfile::Seahaven => {
-            *free = Some(FreeTable::with_profile(
-                seed,
-                solgame_core::freecell::Profile::Seahaven,
-            ))
-        }
-        CheckpointProfile::EightOff => {
-            *free = Some(FreeTable::with_profile(
-                seed,
-                solgame_core::freecell::Profile::EightOff,
-            ))
-        }
-        CheckpointProfile::Bakers => {
-            *free = Some(FreeTable::with_profile(
-                seed,
-                solgame_core::freecell::Profile::Bakers,
-            ))
         }
         CheckpointProfile::Klondike(profile) => *table = Table::classic(seed, profile, scoring),
         CheckpointProfile::Thoughtful => *table = Table::thoughtful(seed),
@@ -3507,7 +3364,6 @@ fn two_suit_history_replay_starts_fresh_attempt_and_abandons_only_the_old_one() 
     use solgame_app::history::{Attempt, Deal, Variant};
 
     let mut table = Table::with_draw_profile(42, DrawProfile::Three);
-    let mut free = None;
     table.forty = Some(Box::new(GenericTable::new("spider-2suit", 73).unwrap()));
     let active = table.forty.as_mut().unwrap();
     let untouched = active.attempt_state();
@@ -3528,7 +3384,7 @@ fn two_suit_history_replay_starts_fresh_attempt_and_abandons_only_the_old_one() 
     let mut replay = history_replay::Selection::default();
     assert!(replay.request(&[recorded]).is_none());
     let (profile, seed) = replay.request(&[recorded]).unwrap();
-    launch_deal(&mut table, &mut free, profile, seed);
+    launch_deal(&mut table, profile, seed);
     let active = table.forty.as_ref().unwrap();
     assert_eq!(active.game.spec().id.as_str(), "spider-2suit");
     assert_eq!(active.game.seed(), recorded.deal.seed);
@@ -3556,11 +3412,10 @@ fn history_replay_launches_exact_historical_profile_seed_and_fresh_attempt() {
         seed: 0,
     })
     .won(51);
-    let mut free = None;
     let mut replay = history_replay::Selection::default();
     assert!(replay.request(&[original]).is_none());
     let (profile, seed) = replay.request(&[original]).unwrap();
-    launch_deal(&mut table, &mut free, profile, seed);
+    launch_deal(&mut table, profile, seed);
     let active = table.forty.as_ref().expect("Golf runs on the shared table");
     assert_eq!(active.game.spec().id.as_str(), "golf-non-wrapping");
     assert_eq!(active.game.seed(), original.deal.seed);
@@ -3581,21 +3436,21 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
     let mut table = Table::with_draw_profile(u64::MAX, DrawProfile::Three);
     table.draw();
     let original = table.save().unwrap();
-    let mut free = None;
-    replace_catalog_deal(&mut table, &mut free, spider_spec("spider-1suit"));
+    replace_catalog_deal(&mut table, spider_spec("spider-1suit"));
     assert_eq!(
         table.forty.as_ref().map(|active| active.game.seed()),
         Some(0)
     );
-    assert!(free.is_none());
-    replace_catalog_deal(&mut table, &mut free, CatalogVariant::FreeCell);
-    assert_eq!(free.as_ref().map(|active| active.game.seed()), Some(1));
-    assert!(table.forty.is_none());
-    replace_catalog_deal(&mut table, &mut free, CatalogVariant::DrawOne);
+    replace_catalog_deal(&mut table, spider_spec("freecell"));
+    assert_eq!(
+        table.forty.as_ref().map(|active| active.game.seed()),
+        Some(1)
+    );
+    replace_catalog_deal(&mut table, CatalogVariant::DrawOne);
     assert_eq!(table.game.seed(), 2);
     assert_eq!(table.game.draw_profile(), DrawProfile::One);
-    assert!(free.is_none());
-    replace_catalog_deal(&mut table, &mut free, CatalogVariant::DrawThree);
+    assert!(table.forty.is_none());
+    replace_catalog_deal(&mut table, CatalogVariant::DrawThree);
     assert_eq!(table.game.seed(), 3);
     assert_eq!(table.game.draw_profile(), DrawProfile::Three);
     let new_attempt = table.save().unwrap();
@@ -3604,29 +3459,26 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
     assert!(new_attempt.actions.is_empty());
     replace_catalog_deal(
         &mut table,
-        &mut free,
         CatalogVariant::from_favorite_key("pyramid").expect("the old Pyramid key still resolves"),
     );
     assert_eq!(
         table.forty.as_ref().map(|active| active.game.seed()),
         Some(4)
     );
-    assert!(free.is_none());
-    replace_catalog_deal(&mut table, &mut free, spider_spec("spider-1suit"));
+    replace_catalog_deal(&mut table, spider_spec("spider-1suit"));
     assert_eq!(
         table.forty.as_ref().map(|active| active.game.seed()),
         Some(5)
     );
     replace_catalog_deal(
         &mut table,
-        &mut free,
         CatalogVariant::from_favorite_key("golf").expect("the old Golf key still resolves"),
     );
     assert_eq!(
         table.forty.as_ref().map(|active| active.game.seed()),
         Some(6)
     );
-    replace_catalog_deal(&mut table, &mut free, CatalogVariant::DrawOne);
+    replace_catalog_deal(&mut table, CatalogVariant::DrawOne);
     assert!(table.forty.is_none());
     assert_eq!(table.game.seed(), 7);
 }
@@ -3766,28 +3618,24 @@ async fn main() {
     let mut audio = sound::Player::load();
     let mut original = look;
     let mut table = Table::classic(start_seed(), look.draw, look.scoring);
-    let mut free = None::<FreeTable>;
     let mut generic_down = None::<(GenericSpot, Vec2)>;
     let mut switching = false;
     let mut catalog = None::<Catalog>;
-    let mut free_down = None::<(FreeSpot, Vec2)>;
-    let mut free_auto_click = false;
     let cli_reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
     let mut reduced_motion = cli_reduced_motion;
     let mut cascade = victory::PileCascade::default();
     let mut victory = Victory::default();
-    let mut free_victory = FreeVictory::default();
     let mut deal_motion = DealMotion::default();
     let mut foundation_motion = FoundationMotion::default();
     let mut deal_pointer = DealPointer::default();
 
     let mut quiet_resume = checkpoint.is_some();
     if let Some(saved) = checkpoint {
-        saved.install(&mut table, &mut free);
+        saved.install(&mut table);
     } else {
         if let Some(profile) = selection.and_then(CatalogVariant::checkpoint_profile) {
             let seed = table.game.seed();
-            launch_deal(&mut table, &mut free, profile, seed);
+            launch_deal(&mut table, profile, seed);
         }
         deal_motion.begin(reduced_motion || look.reduced_motion);
     }
@@ -3813,9 +3661,9 @@ async fn main() {
     let mut confirm = None;
     let mut next_auto = 0.;
     let mut session_auto = look.auto_move;
-    inherit_active_autoplay(&mut table, free.as_mut(), session_auto, !quiet_resume);
+    inherit_active_autoplay(&mut table, session_auto, !quiet_resume);
     if !quiet_resume {
-        apply_auto_policy(&mut table, &mut free, &mut session_auto);
+        apply_auto_policy(&mut table, &mut session_auto);
     }
     let mut down: Option<(Spot, Vec2)> = None;
     let mut clicks = table_input::Clicks::default();
@@ -3872,8 +3720,6 @@ async fn main() {
         );
         let stuck = if let Some(active) = &table.forty {
             (active.game.outcome() == GenericOutcome::Stuck).then(|| active.progress())
-        } else if let Some(active) = &free {
-            active.game.is_stuck().then(|| active.progress())
         } else {
             table.game.is_stuck().then(|| table.progress())
         };
@@ -3882,8 +3728,6 @@ async fn main() {
             if pause || stuck.is_some() {
                 active.advance_autoplay(timing.now, true);
             }
-        } else if let Some(active) = &mut free {
-            active.set_clock_paused(pause || stuck.is_some());
         } else {
             table.set_clock_paused(pause || stuck.is_some());
         }
@@ -3895,10 +3739,10 @@ async fn main() {
                 }
             }
         }
-        let active_variant = patience_of(&table, free.as_ref());
+        let active_variant = patience_of(&table);
         // Per-patience Auto memory (#506): note only a change the player made on
         // the same patience, never what a table merely started with.
-        let auto_now = active_autoplay(&table, free.as_ref());
+        let auto_now = active_autoplay(&table);
         chrome::set_auto(auto_now);
         if let Some((patience, before)) = last_auto {
             if patience == active_variant && before != auto_now {
@@ -3908,7 +3752,7 @@ async fn main() {
         last_auto = Some((active_variant, auto_now));
         recent_games::observe_launch(&mut last_played, active_variant);
         // A deal replaced after at least one move, unwon, is recorded as abandoned.
-        let state = Some(active_attempt_state(&table, &free));
+        let state = Some(active_attempt_state(&table));
         if let Some(record) = abandoned_on_replacement(open_attempt, state) {
             if let Ok(history) = &history {
                 if let Err(error) = history.record_abandoned(record) {
@@ -3917,7 +3761,7 @@ async fn main() {
             }
         }
         if let Some((id, _)) = state {
-            let rules = live_rules(&table, &free);
+            let rules = live_rules(&table);
             if view_options::current().autosave {
                 let game = rules.spec().id.as_str();
                 if let Some((previous, was_won)) = last_slot.as_ref() {
@@ -3943,8 +3787,8 @@ async fn main() {
         // A fresh deal under a non-default Auto policy (#506). Deals that were
         // resumed with moves keep what they saved.
         if let (Some((id, _)), Some((old, _))) = (state, open_attempt) {
-            if id != old && live_rules(&table, &free).move_count() == 0 {
-                apply_auto_policy(&mut table, &mut free, &mut session_auto);
+            if id != old && live_rules(&table).move_count() == 0 {
+                apply_auto_policy(&mut table, &mut session_auto);
             }
         }
         open_attempt = state;
@@ -3967,9 +3811,7 @@ async fn main() {
         let (mx, my) = mouse_position();
         let cursor = vec2(mx, my);
         let mouse = viewport.pointer(cursor);
-        free_victory.select(free.as_ref().map(|table| table.attempt_state().0));
-        let free_celebrating = free_victory.busy();
-        let victory_busy = victory.active() || free_celebrating;
+        let victory_busy = victory.active();
         win_dialog::set_celebrating(victory_busy);
         if pause || is_key_pressed(KeyCode::Escape) {
             hints.clear();
@@ -3988,16 +3830,6 @@ async fn main() {
             () => {{
                 if let Some(active) = &table.forty {
                     render_generic(active, keys, confirm, look, DealMotion::default());
-                } else if let Some(active) = &free {
-                    render_free(
-                        active,
-                        keys,
-                        confirm,
-                        false,
-                        look,
-                        DealMotion::default(),
-                        &free_victory.cascade,
-                    );
                 } else {
                     render(&table, keys, confirm, look, &victory, DealMotion::default());
                 }
@@ -4006,7 +3838,7 @@ async fn main() {
         // The scratch board has deliberately different hitboxes. Any pointer
         // gesture begun on it may dismiss the animation but never play a card.
         // Keyboard commands can continue immediately against the settled board.
-        if let Some(active) = &mut free {
+        if let Some(active) = &mut table.forty {
             if active.supermove_frame().is_some() {
                 let hold = is_mouse_button_down(MouseButton::Left);
                 let release = is_mouse_button_released(MouseButton::Left);
@@ -4024,7 +3856,7 @@ async fn main() {
                 active.advance_supermove(get_frame_time(), skip);
                 if pointer || active.supermove_frame().is_some() {
                     let _ = deal_pointer.filter_left(true, raw_press, hold, release);
-                    free_down = None;
+                    generic_down = None;
                     held::take();
                     clicks = table_input::Clicks::default();
                     draw_board!();
@@ -4052,7 +3884,6 @@ async fn main() {
                 chrome::message("Resumed.");
             }
             down = None;
-            free_down = None;
             generic_down = None;
             held::take();
             draw_board!();
@@ -4072,12 +3903,11 @@ async fn main() {
                 overview.locate();
             }
             down = None;
-            free_down = None;
             generic_down = None;
             held::take();
             draw_board!();
             if overview.open() {
-                overview.draw(live_rules(&table, &free));
+                overview.draw(live_rules(&table));
             }
             present().await;
             continue;
@@ -4088,7 +3918,6 @@ async fn main() {
                 context = None;
             }
             down = None;
-            free_down = None;
             generic_down = None;
             held::take();
             draw_board!();
@@ -4104,7 +3933,6 @@ async fn main() {
                 piles_panel = None;
             }
             down = None;
-            free_down = None;
             generic_down = None;
             held::take();
             draw_board!();
@@ -4120,7 +3948,6 @@ async fn main() {
                 notes_panel = None;
             }
             down = None;
-            free_down = None;
             generic_down = None;
             held::take();
             draw_board!();
@@ -4145,7 +3972,6 @@ async fn main() {
                 }
             }
             down = None;
-            free_down = None;
             generic_down = None;
             held::take();
             draw_board!();
@@ -4165,28 +3991,11 @@ async fn main() {
                 if victory.active() {
                     victory.update(true, reduced_motion, skip, dt);
                 }
-                if free_celebrating {
-                    if skip {
-                        free_victory.dismiss();
-                    } else {
-                        card_flight::with(|f| f.begin(get_time(), !reduced_motion));
-                        free_victory.update(
-                            true,
-                            true,
-                            card_flight::with(|f| f.active()),
-                            reduced_motion,
-                            dt,
-                        );
-                    }
-                }
                 cascade.advance(dt, skip || reduced_motion);
             } else {
                 win_dialog::input(raw_press);
             }
             draw_board!();
-            if free_celebrating {
-                draw_flights(look.face);
-            }
             for (card, r) in cascade.cards() {
                 face_themed(r, card, look.face);
             }
@@ -4195,12 +4004,8 @@ async fn main() {
         }
         let raw_hold = is_mouse_button_down(MouseButton::Left);
         let raw_release = is_mouse_button_released(MouseButton::Left);
-        let (left_pressed, left_down, left_released) = deal_pointer.filter_left(
-            deal_motion.active() || free_celebrating,
-            raw_press,
-            raw_hold,
-            raw_release,
-        );
+        let (left_pressed, left_down, left_released) =
+            deal_pointer.filter_left(deal_motion.active(), raw_press, raw_hold, raw_release);
         // The menu bar sits above the game: it consumes its own clicks, and a chosen
         // item acts as a click on the matching toolbar button.
         let menu = chrome::menu_input(
@@ -4225,7 +4030,6 @@ async fn main() {
             draw_board!();
             if may_interrupt && !card_flight::with(|f| f.active()) {
                 down = None;
-                free_down = None;
                 generic_down = None;
                 held::take();
                 clicks = table_input::Clicks::default();
@@ -4246,7 +4050,6 @@ async fn main() {
             && !raw_hold
             && !raw_release
             && down.is_none()
-            && free_down.is_none()
             && generic_down.is_none()
             && held::current().is_none()
             && !card_flight::with(|f| f.active())
@@ -4268,7 +4071,6 @@ async fn main() {
             if overview.request(may_interrupt) {
                 overview.locate();
                 down = None;
-                free_down = None;
                 generic_down = None;
                 held::take();
                 hints.clear();
@@ -4286,7 +4088,6 @@ async fn main() {
         if context_menu::open_requested() && may_interrupt && !menu.pauses_auto {
             context = Some(context_menu::ContextMenu::open(mouse));
             down = None;
-            free_down = None;
             generic_down = None;
             held::take();
             hints.clear();
@@ -4298,10 +4099,9 @@ async fn main() {
             if may_interrupt {
                 piles_panel = Some(piles::Piles::open(
                     active_variant.title(),
-                    live_rules(&table, &free),
+                    live_rules(&table),
                 ));
                 down = None;
-                free_down = None;
                 generic_down = None;
                 held::take();
                 hints.clear();
@@ -4313,7 +4113,7 @@ async fn main() {
             continue;
         }
         {
-            let attempt = active_attempt_state(&table, &free).0;
+            let attempt = active_attempt_state(&table).0;
             let marked = bookmark.as_ref().is_some_and(|(id, _)| *id == attempt);
             if !marked {
                 bookmark = None;
@@ -4322,8 +4122,8 @@ async fn main() {
         }
         if menu.tool == Some(chrome::Tool::Mark) {
             if may_interrupt && active_variant.checkpoint_profile().is_some() {
-                let attempt = active_attempt_state(&table, &free).0;
-                chrome::message(match current_save(&table, &free) {
+                let attempt = active_attempt_state(&table).0;
+                chrome::message(match current_save(&table) {
                     Ok(save) => {
                         bookmark = Some((attempt, save));
                         "Position marked. Return to mark brings you back."
@@ -4341,23 +4141,22 @@ async fn main() {
             let result: Result<(), String> = if may_interrupt {
                 (|| {
                     let (attempt, saved) = bookmark.clone().ok_or("No mark on this deal")?;
-                    if active_attempt_state(&table, &free).0 != attempt {
+                    if active_attempt_state(&table).0 != attempt {
                         return Err("The mark belongs to another deal".to_owned());
                     }
-                    let here = current_save(&table, &free)?;
+                    let here = current_save(&table)?;
                     PreparedCheckpoint::prepare(
                         solgame_app::resume::Saved::Generic(saved),
                         &history,
                         unrecorded_win,
                     )?
-                    .install(&mut table, &mut free);
-                    inherit_active_autoplay(&mut table, free.as_mut(), session_auto, false);
+                    .install(&mut table);
+                    inherit_active_autoplay(&mut table, session_auto, false);
                     victory = Victory::default();
                     deal_motion = DealMotion::default();
                     foundation_motion.clear();
                     history_save_failed = false;
                     down = None;
-                    free_down = None;
                     generic_down = None;
                     held::take();
                     hints.clear();
@@ -4384,11 +4183,10 @@ async fn main() {
                 notes_panel = Some(notes::Notes::open(
                     active_variant.favorite_key(),
                     active_variant.title(),
-                    live_rules(&table, &free).seed(),
+                    live_rules(&table).seed(),
                 ));
                 while get_char_pressed().is_some() {}
                 down = None;
-                free_down = None;
                 generic_down = None;
                 held::take();
                 hints.clear();
@@ -4414,7 +4212,6 @@ async fn main() {
                     ),
                 ));
                 down = None;
-                free_down = None;
                 generic_down = None;
                 held::take();
                 hints.clear();
@@ -4428,7 +4225,6 @@ async fn main() {
         if pause_menu || (!menu.pauses_auto && pause::key_pressed()) {
             if manual_pause.request(may_interrupt) {
                 down = None;
-                free_down = None;
                 generic_down = None;
                 held::take();
                 hints.clear();
@@ -4457,11 +4253,11 @@ async fn main() {
             let view = view_options::current();
             let on = |value: bool| if value { "On" } else { "Off" };
             let text = state_report::report(
-                live_rules(&table, &free),
-                current_save(&table, &free),
+                live_rules(&table),
+                current_save(&table),
                 &state_report::Context {
                     title: active_variant.title(),
-                    progress: live_progress(&table, &free),
+                    progress: live_progress(&table),
                     settings: vec![
                         format!("Auto: {}", on(auto_now)),
                         format!("Safe moves after each move: {}", on(look.auto_move)),
@@ -4486,7 +4282,6 @@ async fn main() {
             // Shown until the next key or click, like Copy deal.
             checkpoint_status = Some("Game state copied to clipboard.");
             down = None;
-            free_down = None;
             generic_down = None;
             held::take();
             clicks = table_input::Clicks::default();
@@ -4554,7 +4349,6 @@ async fn main() {
                 active.advance_autoplay(timing.now, true);
             }
             down = None;
-            free_down = None;
             generic_down = None;
             held::take();
             draw_board!();
@@ -4667,49 +4461,11 @@ async fn main() {
                     || middle_or_wheel
                     || prev_held.is_some()
                     || down.is_some()
-                    || free_down.is_some()
                     || generic_down.is_some()
                     || !keys_pressed.is_empty(),
                 deal_motion.active(),
             );
 
-        // Stop FreeCell even when input is consumed by a global overlay.
-        // Only a deliberate, isolated toggle reaches the FreeCell toolbar below.
-        let free_autoplay_toggle = free.is_some()
-            && panel.is_none()
-            && catalog.is_none()
-            && recent.is_none()
-            && pending_checkpoint.is_none()
-            && confirm.is_none()
-            && !switching
-            && !victory_busy
-            && !other_pointer_input
-            && !left_released
-            && ((keys_pressed.len() == 1
-                && keys_pressed.contains(&chrome::Tool::Auto.code())
-                && !raw_press
-                && !left_down)
-                || (keys_pressed.is_empty()
-                    && left_pressed
-                    && chrome::Tool::Auto.rect().contains(mouse)));
-        // The release (or hold) belonging to the Auto button click is not a
-        // new interruption. Every other pointer action still cancels it.
-        if raw_press {
-            free_auto_click = free_autoplay_toggle && left_pressed;
-        }
-        let other_left_input = (left_down || left_released) && !free_auto_click;
-        if left_released || !is_mouse_button_down(MouseButton::Left) {
-            free_auto_click = false;
-        }
-        if !free_autoplay_toggle && (interrupted || other_left_input) {
-            if let Some(active) = &mut free {
-                if interrupted {
-                    active.stop_autoplay();
-                } else {
-                    active.pause_autoplay_timer();
-                }
-            }
-        }
         // Preserve the pre-interruption motion state and physical input even
         // when an overlay or another shortcut consumes it before the board.
         let generic_auto_motion = deal_motion.active() || victory_busy || face_picker.is_some();
@@ -4886,7 +4642,7 @@ async fn main() {
                     table.set_next_scoring(look.scoring);
                     if original.auto_move != look.auto_move {
                         session_auto = look.auto_move;
-                        inherit_active_autoplay(&mut table, free.as_mut(), session_auto, true);
+                        inherit_active_autoplay(&mut table, session_auto, true);
                     }
                     persist_appearance(look);
                 } else {
@@ -4895,24 +4651,12 @@ async fn main() {
             }
             look.publish();
             down = None;
-            free_down = None;
             generic_down = None;
             panel = next_panel;
             next_auto = get_time() + 0.22;
             let variant = if let Some(active) = &table.forty {
                 render_generic(active, keys, confirm, look, DealMotion::default());
                 catalog_for_table(active)
-            } else if let Some(active) = &free {
-                render_free(
-                    active,
-                    keys,
-                    confirm,
-                    false,
-                    look,
-                    DealMotion::default(),
-                    &Victory::default(),
-                );
-                CatalogVariant::from_freecell(active.game.profile())
             } else {
                 render(&table, keys, confirm, look, &victory, DealMotion::default());
                 CatalogVariant::from_klondike_game(&table.game)
@@ -4957,7 +4701,6 @@ async fn main() {
                 || (checkpoint_key.is_some() && confirm.is_none() && !victory_busy))
         {
             down = None;
-            free_down = None;
             generic_down = None;
             if checkpoint_cancelled {
                 if let Some(request) = dialogs.pending() {
@@ -4972,18 +4715,13 @@ async fn main() {
                         let store = checkpoint_store.as_ref().map_err(ToString::to_string)?;
                         match request {
                             CheckpointCommand::Save => {
-                                let save = current_save(&table, &free)?;
+                                let save = current_save(&table)?;
                                 store.save_generic(&save).map_err(|e| e.to_string())?;
                             }
                             CheckpointCommand::Resume => {
                                 PreparedCheckpoint::load(store, &history, unrecorded_win)?
-                                    .install(&mut table, &mut free);
-                                inherit_active_autoplay(
-                                    &mut table,
-                                    free.as_mut(),
-                                    session_auto,
-                                    false,
-                                );
+                                    .install(&mut table);
+                                inherit_active_autoplay(&mut table, session_auto, false);
                                 victory = Victory::default();
                                 deal_motion = DealMotion::default();
                                 foundation_motion.clear();
@@ -5007,16 +4745,6 @@ async fn main() {
             }
             if let Some(active) = &table.forty {
                 render_generic(active, keys, confirm, look, DealMotion::default());
-            } else if let Some(active) = &free {
-                render_free(
-                    active,
-                    keys,
-                    confirm,
-                    false,
-                    look,
-                    DealMotion::default(),
-                    &Victory::default(),
-                );
             } else {
                 render(&table, keys, confirm, look, &victory, DealMotion::default());
             }
@@ -5052,7 +4780,6 @@ async fn main() {
                     let result = if view_options::current().autosave {
                         switch_game_with_autosave(
                             &mut table,
-                            &mut free,
                             variant,
                             &history,
                             unrecorded_win,
@@ -5060,7 +4787,7 @@ async fn main() {
                             picker.resume,
                         )
                     } else {
-                        replace_catalog_deal(&mut table, &mut free, variant);
+                        replace_catalog_deal(&mut table, variant);
                         Ok(SwitchOutcome::default())
                     };
                     let switched = match result {
@@ -5080,7 +4807,7 @@ async fn main() {
                     // Shared resume preserves the setting without arming Auto.
                     // Keep the existing behavior of the specialized controllers.
                     let arm_auto = table.forty.is_none() || !switched.resumed;
-                    inherit_active_autoplay(&mut table, free.as_mut(), session_auto, arm_auto);
+                    inherit_active_autoplay(&mut table, session_auto, arm_auto);
                     foundation_motion.clear();
                     deal_motion.begin(reduced_motion || switched.resumed);
                     card_flight::with(|f| f.reset());
@@ -5093,16 +4820,6 @@ async fn main() {
             }
             if let Some(active) = &table.forty {
                 render_generic(active, keys, confirm, look, deal_motion);
-            } else if let Some(free) = &free {
-                render_free(
-                    free,
-                    keys,
-                    confirm,
-                    false,
-                    look,
-                    deal_motion,
-                    &Victory::default(),
-                );
             } else {
                 render(&table, keys, confirm, look, &victory, deal_motion);
             }
@@ -5114,7 +4831,6 @@ async fn main() {
         }
         if !deal_input
             && catalog_key
-            && !free_celebrating
             && recent.is_none()
             && pending_checkpoint.is_none()
             && confirm.is_none()
@@ -5123,20 +4839,9 @@ async fn main() {
         {
             let mode = active_variant;
             down = None;
-            free_down = None;
             generic_down = None;
             if let Some(active) = &table.forty {
                 render_generic(active, keys, confirm, look, DealMotion::default());
-            } else if let Some(free) = &free {
-                render_free(
-                    free,
-                    keys,
-                    confirm,
-                    false,
-                    look,
-                    DealMotion::default(),
-                    &Victory::default(),
-                );
             } else {
                 render(&table, keys, confirm, look, &victory, DealMotion::default());
             }
@@ -5185,7 +4890,6 @@ async fn main() {
                 && (!victory_busy || is_key_pressed(chrome::Tool::History.code())))
         {
             down = None;
-            free_down = None;
             generic_down = None;
             let cancelled_replay = escape && (stats.cancel() || history_selection.cancel());
             let mut launch = daily_launch.take();
@@ -5193,12 +4897,10 @@ async fn main() {
                 // A daily deal chosen in the calendar starts below.
             } else if deal_input {
                 table.stop_finish();
-                let seed = free.as_ref().map(|t| t.game.seed()).unwrap_or_else(|| {
-                    table
-                        .forty
-                        .as_ref()
-                        .map_or_else(|| table.game.seed(), |active| active.game.seed())
-                });
+                let seed = table
+                    .forty
+                    .as_ref()
+                    .map_or_else(|| table.game.seed(), |active| active.game.seed());
                 if let Some(dialog) = &mut picker {
                     match dialog.input(left_pressed, appearance::confirm_abandon()) {
                         deal_picker::Outcome::Cancel => picker = None,
@@ -5339,9 +5041,9 @@ async fn main() {
                 if let Some(mode) = replay_mode {
                     table.set_next_scoring(mode);
                 }
-                launch_deal(&mut table, &mut free, profile, seed);
+                launch_deal(&mut table, profile, seed);
                 table.set_next_scoring(next_mode);
-                inherit_active_autoplay(&mut table, free.as_mut(), session_auto, true);
+                inherit_active_autoplay(&mut table, session_auto, true);
                 foundation_motion.clear();
                 deal_motion.begin(reduced_motion);
                 card_flight::with(|f| f.reset());
@@ -5355,16 +5057,6 @@ async fn main() {
             }
             if let Some(active) = &table.forty {
                 render_generic(active, keys, confirm, look, deal_motion);
-            } else if let Some(active) = &free {
-                render_free(
-                    active,
-                    keys,
-                    confirm,
-                    false,
-                    look,
-                    deal_motion,
-                    &Victory::default(),
-                );
             } else {
                 render(&table, keys, confirm, look, &victory, deal_motion);
             }
@@ -5397,6 +5089,12 @@ async fn main() {
         let left_pressed = left_pressed && !request_hint && !clicks.repeats_move(get_time(), mouse);
         if let Some(active) = &mut table.forty {
             use KeyCode::*;
+            let before_move = active.progress();
+            active.set_supermove_speed(if reduced_motion || deal_motion.active() {
+                0.
+            } else {
+                motion_speed::scale()
+            });
             for (index, key) in [F2, F3, F4].into_iter().enumerate() {
                 if is_key_pressed(key) {
                     cycle_appearance(&mut look, index);
@@ -5484,13 +5182,7 @@ async fn main() {
                 );
                 if !effect.apply_focus_visibility(&mut keys) {
                     if right_allowed {
-                        if generic_hit(active, mouse).is_some_and(|spot| {
-                            active.quick_move_at(
-                                spot,
-                                look.right_foundation.unwrap_or(false),
-                                look.right_tableau,
-                            )
-                        }) {
+                        if shared_right_click(active, mouse, look) {
                             keys = false;
                         }
                     } else if left_pressed {
@@ -5532,6 +5224,17 @@ async fn main() {
                     |press| generic_down.and_then(|(spot, _)| generic_held(active, spot, press)),
                 ));
             }
+            if look.auto_move
+                && session_auto
+                && active.safe_home()
+                // Not while moves are being redone: Auto would discard the rest.
+                && !active.can_redo()
+                && active.progress().attempt == before_move.attempt
+                && active.progress().moves > before_move.moves
+                && active.game.outcome() != GenericOutcome::Won
+            {
+                active.resume_autoplay();
+            }
             active.set_forced_reveals(look.forced_reveals);
             active.advance_autoplay(
                 get_time(),
@@ -5559,11 +5262,16 @@ async fn main() {
                 unrecorded_win |= history_save_failed;
             }
             animate_table(active, &mut deal_motion, reduced_motion);
+            let staged = active.supermove_frame().is_some();
             card_flight::with(|f| {
+                if staged {
+                    // Discard the usual slab glide, including any drag release.
+                    f.reset();
+                }
                 f.set_back(look.back);
                 f.begin(
                     get_time(),
-                    !(reduced_motion || cascade.active() || deal_motion.active()),
+                    !(staged || reduced_motion || cascade.active() || deal_motion.active()),
                 );
             });
             render_generic(active, keys, confirm, look, deal_motion);
@@ -5576,31 +5284,31 @@ async fn main() {
             if let Some(status) = checkpoint_status {
                 checkpoint_message(status);
             }
-            hints.render(request_hint, &active.game, generic_layout(active), None);
+            if staged {
+                hints.clear();
+            } else {
+                hints.render(request_hint, &active.game, generic_layout(active), None);
+            }
             present().await;
             continue;
         }
         let mode_key = is_key_pressed(chrome::Tool::Change.code())
             || (left_pressed && MODE_RECT.contains(mouse));
-        if recent.is_none() && !is_key_pressed(KeyCode::Escape) && mode_key && !free_celebrating {
+        if table.forty.is_none() && recent.is_none() && !is_key_pressed(KeyCode::Escape) && mode_key
+        {
             confirm = None;
             down = None;
-            free_down = None;
             generic_down = None;
             if switching || !look.confirm_abandon {
                 foundation_motion.clear();
-                if let Some(previous) = free.take() {
-                    table.forty = Some(Box::new(
-                        GenericTable::new(
-                            solgame_core::engine::spider::SPIDER_1SUIT,
-                            previous.game.seed().wrapping_add(1),
-                        )
-                        .expect("Spider is a registered game"),
-                    ));
-                } else {
-                    free = Some(FreeTable::new(table.game.seed().wrapping_add(1)));
-                }
-                inherit_active_autoplay(&mut table, free.as_mut(), session_auto, true);
+                table.forty = Some(Box::new(
+                    GenericTable::new(
+                        solgame_core::engine::freecell::FREECELL,
+                        table.game.seed().wrapping_add(1),
+                    )
+                    .expect("FreeCell is a registered game"),
+                ));
+                inherit_active_autoplay(&mut table, session_auto, true);
                 victory = Victory::default();
                 history_save_failed = false;
                 switching = false;
@@ -5616,196 +5324,9 @@ async fn main() {
             if is_key_pressed(KeyCode::Escape) {
                 switching = false;
             }
-            if let Some(free) = &free {
-                render_free(
-                    free,
-                    keys,
-                    confirm,
-                    switching,
-                    look,
-                    DealMotion::default(),
-                    &Victory::default(),
-                );
-            } else {
-                render(&table, keys, confirm, look, &victory, DealMotion::default());
-                if switching {
-                    chrome::message("Start a new FreeCell deal? Press F9 again or Esc to cancel.");
-                }
-            }
-            present().await;
-            continue;
-        }
-        if let Some(free) = &mut free {
-            use KeyCode::*;
-            let before_move = free.progress();
-            let was_won = free.game.is_won();
-            free.set_supermove_speed(if reduced_motion || deal_motion.active() {
-                0.
-            } else {
-                motion_speed::scale()
-            });
-            for (index, key) in [F2, F3, F4].into_iter().enumerate() {
-                if is_key_pressed(key) {
-                    cycle_appearance(&mut look, index);
-                }
-            }
-            let pressed = is_key_pressed;
-            let undo = pressed(U)
-                || ((is_key_down(LeftControl) || is_key_down(RightControl))
-                    && pressed(chrome::Tool::Undo.code()));
-            let action = if redo_pressed() {
-                Some(Action::Redo)
-            } else if undo {
-                Some(Action::Undo)
-            } else if pressed(chrome::Tool::Replay.code()) {
-                Some(Action::Restart)
-            } else if pressed(chrome::Tool::New.code()) {
-                Some(Action::New)
-            } else {
-                None
-            };
-            if pressed(Escape) {
-                confirm = None;
-                free.cancel();
-                free_down = None;
-            } else if let Some(action) = action {
-                if free_command(free, action, &mut confirm) {
-                    history_save_failed = false;
-                    deal_motion.begin(reduced_motion);
-                    card_flight::with(|f| f.reset());
-                }
-                free_down = None;
-            } else if free_celebrating {
-                free_down = None;
-            } else if free_autoplay_toggle {
-                keys = pressed(chrome::Tool::Auto.code());
-                free_down = None;
-                free.toggle_autoplay(get_time());
-            } else if right_allowed {
-                if quick_freecell(free, mouse, look) {
-                    keys = false;
-                }
-            } else if left_pressed {
-                keys = false;
-                if let Some((action, _, _, _)) = BTNS.iter().find(|(a, _, x, w)| {
-                    !matches!(a, Action::Auto | Action::Finish)
-                        && button_rect(*x, *w).contains(mouse)
-                }) {
-                    if free_command(free, *action, &mut confirm) {
-                        history_save_failed = false;
-                        deal_motion.begin(reduced_motion);
-                        card_flight::with(|f| f.reset());
-                    }
-                } else if confirm.is_none() {
-                    free_down = free_hit(free, mouse).map(|spot| (spot, mouse));
-                }
-            } else if confirm.is_none() {
-                if pressed(Q) {
-                    keys = true;
-                    free_down = None;
-                    free.quick_move();
-                } else if let Some(nav) =
-                    navigation(pressed, is_key_down(LeftShift) || is_key_down(RightShift))
-                {
-                    keys = true;
-                    free_down = None;
-                    match nav {
-                        Navigation::Pile(d) => free.step(d as isize),
-                        Navigation::Depth(d) => free.depth(d as isize),
-                        Navigation::Activate => free.activate(free.focus),
-                    }
-                }
-            }
-            if left_released && confirm.is_none() && !free_celebrating {
-                match release(free_down.take(), mouse, prev_held.as_ref(), |p| {
-                    free_hit(free, p)
-                }) {
-                    Some(Gesture::Activate(source)) => {
-                        let exact = free_hit(free, mouse) == Some(source);
-                        free_click(free, source, exact, &mut clicks, look);
-                    }
-                    Some(Gesture::Transfer(source, target)) if look.input != InputStyle::Click => {
-                        free.transfer(source, target)
-                    }
-                    _ => {}
-                }
-            }
-            if look.input != InputStyle::Click && left_down && confirm.is_none() {
-                held::set(drag_held(
-                    prev_held,
-                    free_down.map(|(_, press)| press),
-                    mouse,
-                    |press| free_down.and_then(|(spot, _)| free_held(free, spot, press)),
-                ));
-            }
-            if look.auto_move
-                && session_auto
-                && free.progress().attempt == before_move.attempt
-                && free.progress().moves > before_move.moves
-                && !free.game.is_won()
-            {
-                free.inherit_autoplay(true, true);
-            }
-            if !interrupted
-                && !left_down
-                && !left_released
-                && confirm.is_none()
-                && !deal_motion.active()
-            {
-                free.tick_autoplay(get_time());
-            }
-            session_auto = free.autoplay_enabled();
-            if let Some(win) = free.observe_win() {
-                history_save_failed = !save_win(&history, win, reduced_motion);
-                unrecorded_win |= history_save_failed;
-            }
-            free_victory.select(Some(free.attempt_state().0));
-            if !free.game.is_won() {
-                free_victory.update(was_won, false, false, reduced_motion, 0.0);
-            }
-            let staged = free.supermove_frame().is_some();
-            let gliding = !(reduced_motion
-                || deal_motion.active()
-                || free_victory.cascade.active()
-                || staged);
-            card_flight::with(|f| {
-                if staged {
-                    // Discard the usual slab glide, including any drag release.
-                    f.reset();
-                }
-                f.set_back(look.back);
-                f.begin(get_time(), gliding);
-            });
-            render_free(
-                free,
-                keys,
-                confirm,
-                false,
-                look,
-                deal_motion,
-                &free_victory.cascade,
-            );
-            draw_flights(look.face);
-            let flights_active = card_flight::with(|f| f.active());
-            free_victory.update(
-                was_won,
-                free.game.is_won(),
-                flights_active,
-                reduced_motion,
-                get_frame_time(),
-            );
-            if history_save_failed && free.game.is_won() {
-                checkpoint_message(
-                    "You won! Could not save local history. Your deal is unchanged.",
-                );
-            }
-            if let Some(status) = checkpoint_status {
-                checkpoint_message(status);
-            }
-            if staged {
-                hints.clear();
-            } else {
-                hints.render(request_hint, free.game.rules(), free.layout(), None);
+            render(&table, keys, confirm, look, &victory, DealMotion::default());
+            if switching {
+                chrome::message("Start a new FreeCell deal? Press F9 again or Esc to cancel.");
             }
             present().await;
             continue;
@@ -5995,11 +5516,9 @@ async fn main() {
         present().await;
     }
     if view_options::current().autosave {
-        let rules = live_rules(&table, &free);
-        if rules.outcome() == GenericOutcome::Playing
-            && active_attempt_state(&table, &free).1.is_some()
-        {
-            let result = current_save(&table, &free).and_then(|save| {
+        let rules = live_rules(&table);
+        if rules.outcome() == GenericOutcome::Playing && active_attempt_state(&table).1.is_some() {
+            let result = current_save(&table).and_then(|save| {
                 let store = Store::for_game(save.deal.game.as_str()).map_err(|e| e.to_string())?;
                 autosave::keep(&store, &save)?;
                 autosave::remember(&save).map_err(|e| e.to_string())
@@ -6018,118 +5537,7 @@ async fn main() {
 
 #[cfg(test)]
 mod tests {
-
-    #[test]
-    fn free_supermove_paint_uses_real_slot_and_fan_endpoints() {
-        let mut table = FreeTable::new(7);
-        let spot = |t: &FreeTable, column: usize, depth: usize| {
-            FreeSpot(Zone::Column(column), t.game.columns()[column].len() - depth)
-        };
-        table.transfer(spot(&table, 3, 1), spot(&table, 2, 1));
-        table.transfer(spot(&table, 0, 1), spot(&table, 2, 1));
-        table.set_supermove_speed(1.);
-        table.transfer(spot(&table, 2, 3), spot(&table, 4, 1));
-
-        let mut stage = table.supermove_frame().unwrap();
-        let layout = table.layout();
-        let target = GenericBoard::new(stage.after, layout);
-        let source = GenericBoard::new(stage.before, layout);
-        let cells = stage.before.spec().zones_of(ZoneRole::Cell);
-        assert_eq!(stage.to, cells[0]);
-        assert_eq!(
-            free_supermove_rect(&stage, layout),
-            source.card_rects(stage.before, stage.from).last().copied()
-        );
-        stage.phase = 1.;
-        assert_eq!(free_supermove_rect(&stage, layout), target.slot(cells[0]));
-
-        table.advance_supermove(0.2002, false);
-        let mut stage = table.supermove_frame().unwrap();
-        let columns = stage.before.spec().zones_of(ZoneRole::Tableau);
-        assert_eq!(stage.to, columns[4]);
-        stage.phase = 1.;
-        let target = GenericBoard::new(stage.after, layout);
-        let rects = target.card_rects(stage.after, stage.to);
-        assert!(rects.last().unwrap().y > rects[0].y);
-        assert_eq!(free_supermove_rect(&stage, layout), rects.last().copied());
-    }
-
     use super::*;
-
-    #[test]
-    fn freecell_reaches_victory_through_controller_and_waits_for_last_flight() {
-        use solgame_core::freecell::Profile;
-        let mut table = FreeTable::with_profile(3, Profile::Seahaven);
-        let mut animation = FreeVictory::default();
-        animation.select(Some(table.attempt_state().0));
-        let steps: Vec<_> = include_str!("../../solgame-core/tests/fixtures/seahaven-seed-3.moves")
-            .split_whitespace()
-            .collect();
-        let spot = |n: usize, table: &FreeTable| match n {
-            0..=9 => FreeSpot(
-                Zone::Column(n),
-                table.game.columns()[n].len().saturating_sub(1),
-            ),
-            10..=13 => FreeSpot(Zone::Cell(n - 10), 0),
-            14..=17 => FreeSpot(Zone::Foundation(Suit::ALL[n - 14]), 0),
-            _ => panic!("bad fixture pile"),
-        };
-        let mut final_move = None;
-        for (i, step) in steps.iter().enumerate() {
-            let (src, dst) = step.split_once(':').unwrap();
-            let from = spot(src.parse().unwrap(), &table);
-            let to = spot(dst.parse().unwrap(), &table);
-            let was_won = table.game.is_won();
-            table.transfer(from, to);
-            animation.update(was_won, table.game.is_won(), true, false, 1.0 / 60.0);
-            assert!(!animation.cascade.active());
-            if i + 1 == steps.len() {
-                final_move = Some((from, to));
-            } else {
-                assert!(!animation.busy());
-            }
-        }
-        assert!(table.game.is_won() && animation.busy());
-        let won_history = table.observe_win().unwrap();
-        animation.update(true, true, false, false, 1.0 / 60.0);
-        assert!(animation.cascade.active());
-        animation.update(true, true, false, false, 0.16);
-        let card = animation.cascade.cards().next().unwrap();
-        let actual = table
-            .layout()
-            .slot(Zone::Foundation(Suit::ALL[card.foundation]))
-            .unwrap();
-        let rendered = free_victory_rect(table.layout(), &card);
-        assert_eq!((rendered.w, rendered.h), (actual.w, actual.h));
-        assert_eq!(rendered.x, actual.x + card.dx * actual.w);
-        assert_eq!(rendered.y, actual.y + card.dy * actual.h);
-        animation.dismiss();
-        animation.update(true, true, false, false, 0.2);
-        assert!(!animation.busy());
-        assert!(table.observe_win().is_none());
-
-        // Undo is still atomic; moving the last card again can celebrate, but
-        // does not record a duplicate win for this attempt.
-        table.undo();
-        animation.update(true, false, false, false, 0.0);
-        assert!(table.can_redo());
-        free_command(&mut table, Action::Redo, &mut None);
-        assert!(table.game.is_won());
-        assert!(table.observe_win().is_none());
-        table.undo();
-        let (from, to) = final_move.unwrap();
-        table.transfer(from, to);
-        assert!(table.game.is_won());
-        animation.update(false, true, false, true, 0.0);
-        animation.update(true, true, false, false, 0.2);
-        assert!(!animation.busy());
-        assert!(table.observe_win().is_none());
-        assert_eq!(table.attempt_state().0, won_history.attempt);
-
-        let mut restored_animation = FreeVictory::default();
-        restored_animation.update(true, true, false, false, 0.0);
-        assert!(!restored_animation.busy());
-    }
 
     #[test]
     fn spider_stock_row_uses_authoritative_cards_and_shared_endpoints() {
@@ -6497,7 +5905,6 @@ mod shortcut_tests {
         let path = root.join("checkpoint");
         let store = Store::new(path.clone());
         let history = Ok(History::new(root.join("history")));
-        let mut free = None;
 
         // A checkpoint in the old Spider format, as an earlier build left it.
         let start = GenericTable::new("spider-2suit", 42)?;
@@ -6515,7 +5922,7 @@ mod shortcut_tests {
         assert!(accept_checkpoint(&mut pending, CheckpointCommand::Resume));
         PreparedCheckpoint::load(&store, &history, false)
             .unwrap()
-            .install(&mut table, &mut free);
+            .install(&mut table);
         let active = table.forty.as_mut().unwrap();
         assert_eq!(active.game.spec().id.as_str(), "spider-2suit");
         assert_eq!(active.game.seed(), 42);
@@ -6534,8 +5941,6 @@ mod shortcut_tests {
         assert!(store.save_generic(&klondike).is_err());
         Ok(())
     }
-
-    use solgame_app::freecell_game::FreecellGame as FreeGame;
 
     #[test]
     fn new_klondike_keeps_choice_and_undo_pauses_without_replaying() {
@@ -6586,70 +5991,18 @@ mod shortcut_tests {
     }
 
     #[test]
-    fn freecell_replacement_fresh_timer_does_not_inherit_the_cancelled_run() -> std::io::Result<()>
-    {
-        let seed = (0..256)
-            .find(|&seed| FreeGame::new(seed + 1).safe_foundation_move().is_some())
-            .unwrap();
-        let mut free = FreeTable::new(seed);
-        free.toggle_autoplay(0.);
-        let first = free.attempt_state().0;
-        assert!(free.autoplay());
-        let mut confirm = None;
-        assert!(!free_command(&mut free, Action::New, &mut confirm));
-        assert_eq!(free.attempt_state().0, first);
-        assert!(free.autoplay_enabled() && !free.autoplay());
-        // Escape cancels the confirmation but must not revive the abandoned timer.
-        free.cancel();
-        confirm = None;
-        free.tick_autoplay(50.);
-        assert!(free.checkpoint()?.actions.is_empty());
-        assert!(!free_command(&mut free, Action::New, &mut confirm));
-        assert!(free_command(&mut free, Action::New, &mut confirm));
-        assert_ne!(free.attempt_state().0, first);
-        assert_eq!(free.game.seed(), seed + 1);
-        assert!(free.autoplay_enabled() && !free.autoplay());
-
-        // The confirmation's release is not a new action on the fresh board.
-        free.pause_autoplay_timer();
-        free.tick_autoplay(50.);
-        assert!(free.autoplay());
-        free.tick_autoplay(50.21);
-        assert!(free.checkpoint()?.actions.is_empty());
-        let mut expected = FreeGame::new(seed + 1);
-        expected
-            .apply(expected.safe_foundation_move().unwrap())
-            .unwrap();
-        free.tick_autoplay(50.23);
-        assert_eq!(free.game, expected);
-        assert_eq!(free.checkpoint()?.actions.len(), 1);
-        free.undo();
-        free.tick_autoplay(100.);
-        assert!(free.autoplay_enabled() && !free.autoplay());
-        assert!(free.checkpoint()?.actions.is_empty());
-
-        // The first deliberate F7 after a pause means Off; the second arms On.
-        free.toggle_autoplay(101.);
-        assert!(!free.autoplay_enabled() && !free.autoplay());
-        free.toggle_autoplay(102.);
-        assert!(free.autoplay_enabled() && free.autoplay());
-        Ok(())
-    }
-
-    #[test]
     fn shared_catalog_launch_inherits_auto_but_shared_resume_does_not_arm_it() {
         let mut table = Table::new(0);
-        let mut free = None;
         let variant =
             CatalogVariant::Spec(solgame_app::spec_game::SpecGame::from_id("alaska").unwrap());
-        replace_catalog_deal(&mut table, &mut free, variant);
-        inherit_active_autoplay(&mut table, None, true, true);
+        replace_catalog_deal(&mut table, variant);
+        inherit_active_autoplay(&mut table, true, true);
         let active = table.forty.as_ref().unwrap();
         assert!(active.autoplay_enabled() && active.autoplay);
         assert!(
             AutoIndicator::new(active.autoplay_enabled(), active.autoplay) == AutoIndicator::On
         );
-        inherit_active_autoplay(&mut table, None, true, false);
+        inherit_active_autoplay(&mut table, true, false);
         let active = table.forty.as_mut().unwrap();
         active.advance_autoplay(100., false);
         assert!(active.autoplay_enabled() && !active.autoplay);
@@ -6662,46 +6015,40 @@ mod shortcut_tests {
     #[test]
     fn catalog_switch_keeps_auto_across_native_families() {
         let mut table = Table::new(0);
-        let mut free = None;
         let mut confirm = None;
         command(&mut table, Action::Auto, &mut confirm);
         let mut choice = table.autoplay_enabled();
         // These are the catalog replacement and inheritance calls made by the real input path.
         let mut select = |variant, choice| {
-            replace_catalog_deal(&mut table, &mut free, variant);
-            inherit_active_autoplay(&mut table, free.as_mut(), choice, true);
+            replace_catalog_deal(&mut table, variant);
+            inherit_active_autoplay(&mut table, choice, true);
             (
-                free.as_ref().map(FreeTable::autoplay_enabled),
                 table.forty.as_ref().map(|t| t.autoplay_enabled()),
                 table.autoplay,
             )
         };
-        assert_eq!(select(CatalogVariant::FreeCell, choice).0, Some(true));
+        assert_eq!(select(spider_spec("freecell"), choice).0, Some(true));
         assert_eq!(
             select(spider_spec("spiderette"), choice),
-            (None, Some(true), false)
+            (Some(true), false)
         );
-        assert_eq!(
-            select(CatalogVariant::DrawThree, choice),
-            (None, None, true)
-        );
+        assert_eq!(select(CatalogVariant::DrawThree, choice), (None, true));
         assert_eq!(table.game.move_count(), 0);
         command(&mut table, Action::Auto, &mut confirm);
         choice = table.autoplay_enabled();
         assert!(!choice);
-        replace_catalog_deal(&mut table, &mut free, CatalogVariant::Bakers);
-        inherit_active_autoplay(&mut table, free.as_mut(), choice, true);
-        let free = free.as_mut().unwrap();
-        free.tick_autoplay(1000.);
-        assert!(!free.autoplay_enabled() && !free.autoplay());
-        assert!(free.checkpoint().unwrap().actions.is_empty());
+        replace_catalog_deal(&mut table, spider_spec("bakers"));
+        inherit_active_autoplay(&mut table, choice, true);
+        let free = table.forty.as_mut().unwrap();
+        free.advance_autoplay(1000., false);
+        assert!(!free.autoplay_enabled() && !free.autoplay);
+        assert_eq!(free.game.move_count(), 0);
     }
 }
 
 #[cfg(test)]
 mod right_click_tests {
     use super::*;
-    use solgame_core::freecell::{Move as FreeMove, Pile as FreePile};
 
     fn two_klondike_aces() -> (Table, [(usize, usize); 2]) {
         (0..256)
@@ -6809,51 +6156,54 @@ mod right_click_tests {
 
     #[test]
     fn freecell_right_click_foundation_from_cell_does_not_use_selected_column() {
+        use solgame_core::engine::{assist::foundation_action, ZoneRole};
         let (mut free, a, b) = (0..256)
-            .map(FreeTable::new)
-            .find_map(|table| {
+            .find_map(|seed| {
+                let table = GenericTable::new("freecell", seed).unwrap();
+                let columns = table.game.spec().zones_of(ZoneRole::Tableau);
                 let sources: Vec<_> = (0..8)
-                    .filter(|&c| table.game.foundation_move(FreePile::Column(c)).is_some())
+                    .filter(|&c| foundation_action(&table.game, columns[c]).is_some())
                     .collect();
                 (sources.len() >= 2).then(|| (table, sources[0], sources[1]))
             })
             .unwrap();
-        let col_spot =
-            |table: &FreeTable, c| FreeSpot(Zone::Column(c), table.game.columns()[c].len() - 1);
-        let reserved = FreeSpot(Zone::Cell(0), 0);
-        free.transfer(col_spot(&free, b), reserved);
-        assert!(free.game.cells()[0].is_some());
+        let cells = free.game.spec().zones_of(ZoneRole::Cell);
+        let top = |table: &GenericTable, c| column_spot(table, c, pile(table, c).len() - 1);
+        let reserved = GenericSpot {
+            zone: cells[0],
+            index: 0,
+        };
+        free.transfer(top(&free, b), reserved);
+        assert_eq!(free.game.zone(cells[0]).len(), 1);
         let initial = free.game.clone();
         let mut expected = initial.clone();
-        let target = initial.foundation_move(FreePile::Cell(0)).unwrap();
-        assert!(matches!(
-            target,
-            FreeMove {
-                from: FreePile::Cell(0),
-                count: 1,
-                ..
-            }
-        ));
-        expected.apply(target).unwrap();
-        free.selected = Some(col_spot(&free, a));
-        free.focus = col_spot(&free, a);
-        let clicked = free.layout().slot(Zone::Cell(0)).unwrap().center();
-        let empty = free.layout().slot(Zone::Cell(1)).unwrap().center();
-        assert!(!quick_freecell(
+        let home = foundation_action(&initial, cells[0]).unwrap();
+        expected.apply(home).unwrap();
+        free.selected = Some(top(&free, a));
+        free.focus = top(&free, a);
+        let board = GenericBoard::new(&free.game, generic_layout(&free));
+        let clicked = board.slot(cells[0]).unwrap().center();
+        let empty = board.slot(cells[1]).unwrap().center();
+        let off = Appearance {
+            right_foundation: Some(false),
+            ..Appearance::default()
+        };
+        assert!(!shared_right_click(&mut free, clicked, off));
+        assert!(!shared_right_click(&mut free, empty, Appearance::default()));
+        assert_eq!(free.game, initial);
+        assert!(shared_right_click(
             &mut free,
             clicked,
-            Appearance {
-                right_foundation: Some(false),
-                ..Appearance::default()
-            }
+            Appearance::default()
         ));
-        assert!(!quick_freecell(&mut free, empty, Appearance::default()));
-        assert_eq!(free.game, initial);
-        assert!(quick_freecell(&mut free, clicked, Appearance::default()));
         assert_eq!(free.game, expected);
         assert_eq!(free.selected, None);
         free.undo();
-        assert_eq!(free.game, initial);
+        assert_eq!(pile(&free, a), {
+            let columns = initial.spec().zones_of(ZoneRole::Tableau);
+            initial.zone(columns[a])
+        });
+        assert_eq!(free.game.move_count(), initial.move_count());
     }
 }
 
@@ -7088,12 +6438,15 @@ fn single_click_moves_once_preserves_ambiguity_and_undo() {
         let z = ZoneId(i as u16);
         assert_eq!(original.zone(z), t.game.rules().zone(z));
     }
-    let mut f = FreeTable::new(5);
-    clicks.update(1., p, true, false);
-    let spot = FreeSpot(Zone::Column(3), 6);
-    free_click(&mut f, spot, true, &mut clicks, look);
+    let mut f = GenericTable::new("freecell", 5).unwrap();
+    let spot = column_spot(&f, 3, 6);
+    let point = GenericBoard::new(&f.game, generic_layout(&f)).card_rects(&f.game, spot.zone)
+        [spot.index]
+        .center();
+    clicks.update(1., point, true, false);
+    shared_click(&mut f, spot, point, &mut clicks, look);
     assert_eq!(f.selected, Some(spot));
-    assert_eq!(f.game.rules().move_count(), 0);
+    assert_eq!(f.game.move_count(), 0);
 }
 
 #[test]

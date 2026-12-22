@@ -50,8 +50,7 @@ fn four_suit_catalog_save_continue_and_history_replay_share_one_profile() -> io:
     let chosen = picker.start().unwrap();
 
     let mut table = Table::with_draw_profile(41, solgame_core::DrawProfile::Three);
-    let mut free = None;
-    replace_catalog_deal(&mut table, &mut free, chosen);
+    replace_catalog_deal(&mut table, chosen);
     let current = table.forty.as_mut().unwrap();
     assert_eq!(current.game.spec().id.as_str(), "spider-4suit");
     assert_eq!(current.game.seed(), 42);
@@ -63,16 +62,15 @@ fn four_suit_catalog_save_continue_and_history_replay_share_one_profile() -> io:
     let history = Ok(History::new(root.join("history")));
     let result = (|| {
         store.save_generic(&save)?;
-        launch_deal(&mut table, &mut free, Profile::FreeCell, 901);
+        launch_deal(&mut table, Profile::FreeCell, 901);
         let mut pending = solgame_app::host::Dialogs::new(solgame_app::host::WindowId(1));
         assert!(!accept_checkpoint(&mut pending, CheckpointCommand::Resume));
-        assert!(free.is_some());
+        assert!(table.forty.is_some());
         assert!(accept_checkpoint(&mut pending, CheckpointCommand::Resume));
         PreparedCheckpoint::load(&store, &history, false)
             .unwrap()
-            .install(&mut table, &mut free);
+            .install(&mut table);
         let restored = table.forty.as_mut().unwrap();
-        assert!(free.is_none());
         assert_eq!(restored.game.spec().id.as_str(), "spider-4suit");
         assert_eq!(columns(restored), landed);
         assert_eq!(restored.save()?.attempt, save.attempt);
@@ -107,7 +105,7 @@ fn four_suit_catalog_save_continue_and_history_replay_share_one_profile() -> io:
         let mut replay = crate::history_replay::Selection::default();
         assert!(replay.request(&wins).is_none());
         let (profile, seed) = replay.request(&wins).unwrap();
-        launch_deal(&mut table, &mut free, profile, seed);
+        launch_deal(&mut table, profile, seed);
         let replayed = table.forty.as_ref().unwrap();
         assert_eq!(replayed.game.spec().id.as_str(), "spider-4suit");
         assert_eq!(replayed.game.seed(), 42);
@@ -137,8 +135,7 @@ fn spiderette_catalog_round_trips_partial_stock_and_history_identity() -> io::Re
     assert_eq!(chosen, spiderette);
 
     let mut table = Table::new(4);
-    let mut free = None;
-    replace_catalog_deal(&mut table, &mut free, chosen);
+    replace_catalog_deal(&mut table, chosen);
     let active = table.forty.as_mut().unwrap();
     assert_eq!(active.game.spec().id.as_str(), "spiderette");
     assert_eq!(active.game.seed(), 5);
@@ -197,11 +194,11 @@ fn spiderette_catalog_round_trips_partial_stock_and_history_identity() -> io::Re
     let history = Ok(History::new(dir.join("history")));
     let result = (|| {
         store.save_generic(&save)?;
-        launch_deal(&mut table, &mut free, Profile::SpiderFour, 5);
+        launch_deal(&mut table, Profile::SpiderFour, 5);
         assert_eq!(columns(table.forty.as_ref().unwrap()).len(), 10);
         PreparedCheckpoint::load(&store, &history, false)
             .unwrap()
-            .install(&mut table, &mut free);
+            .install(&mut table);
         let active = table.forty.as_mut().unwrap();
         assert_eq!(columns(active), before_short_row);
         assert_eq!(active.save()?.attempt, save.attempt);
@@ -231,7 +228,7 @@ fn spiderette_catalog_round_trips_partial_stock_and_history_identity() -> io::Re
         let mut replay = crate::history_replay::Selection::default();
         assert!(replay.request(&wins).is_none());
         let (profile, seed) = replay.request(&wins).unwrap();
-        launch_deal(&mut table, &mut free, profile, seed);
+        launch_deal(&mut table, profile, seed);
         let active = table.forty.as_ref().unwrap();
         assert_eq!(active.game.spec().id.as_str(), "spiderette");
         assert_eq!(columns(active), initial);

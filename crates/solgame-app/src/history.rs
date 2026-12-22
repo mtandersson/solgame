@@ -83,15 +83,11 @@ impl AttemptId {
 pub enum Variant {
     KlondikeDrawOne,
     KlondikeDrawThree,
-    FreeCell,
     Thoughtful,
     Whitehead,
     Easthaven,
     Yukon,
     Russian,
-    Bakers,
-    EightOff,
-    Seahaven,
     /// A game played only through the shared engine, keyed by its registry id.
     Spec(SpecGame),
 }
@@ -106,12 +102,9 @@ static ALL: std::sync::LazyLock<Vec<Variant>> = std::sync::LazyLock::new(|| {
 impl Variant {
     /// History identity of a shared-engine game, by its registry id.
     pub fn from_game_id(id: &str) -> Option<Self> {
-        use solgame_core::engine::{
-            freecell::{BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
-            klondike::{
-                EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, VEGAS_DRAW1,
-                VEGAS_DRAW3, WHITEHEAD, YUKON,
-            },
+        use solgame_core::engine::klondike::{
+            EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, VEGAS_DRAW1,
+            VEGAS_DRAW3, WHITEHEAD, YUKON,
         };
         Some(match id {
             KLONDIKE_DRAW1 | VEGAS_DRAW1 => Self::KlondikeDrawOne,
@@ -121,10 +114,6 @@ impl Variant {
             EASTHAVEN => Self::Easthaven,
             YUKON => Self::Yukon,
             RUSSIAN => Self::Russian,
-            FREECELL => Self::FreeCell,
-            BAKERS => Self::Bakers,
-            EIGHT_OFF => Self::EightOff,
-            SEAHAVEN => Self::Seahaven,
             _ => return SpecGame::from_id(id).map(Self::Spec),
         })
     }
@@ -134,33 +123,25 @@ impl Variant {
         &ALL
     }
 
-    pub const NATIVE: [Self; 11] = [
+    pub const NATIVE: [Self; 7] = [
         Self::KlondikeDrawOne,
         Self::KlondikeDrawThree,
-        Self::FreeCell,
         Self::Thoughtful,
         Self::Whitehead,
         Self::Easthaven,
         Self::Yukon,
         Self::Russian,
-        Self::Bakers,
-        Self::EightOff,
-        Self::Seahaven,
     ];
 
     pub fn title(self) -> &'static str {
         match self {
             Self::KlondikeDrawOne => "Klondike · Draw one",
             Self::KlondikeDrawThree => "Klondike · Draw three",
-            Self::FreeCell => "FreeCell",
             Self::Thoughtful => "Thoughtful",
             Self::Whitehead => "Whitehead",
             Self::Easthaven => "Easthaven",
             Self::Yukon => "Yukon",
             Self::Russian => "Russian Solitaire",
-            Self::Bakers => "Baker’s Game",
-            Self::EightOff => "Eight Off",
-            Self::Seahaven => "Seahaven Towers",
             Self::Spec(game) => game.title(),
         }
     }
@@ -725,15 +706,11 @@ fn encode(win: Win, magic: &str) -> String {
     let variant = match win.deal.variant {
         Variant::KlondikeDrawOne => "klondike-1",
         Variant::KlondikeDrawThree => "klondike-3",
-        Variant::FreeCell => "freecell",
         Variant::Thoughtful => "thoughtful",
         Variant::Whitehead => "whitehead",
         Variant::Easthaven => "easthaven",
         Variant::Yukon => "yukon",
         Variant::Russian => "russian",
-        Variant::Bakers => "bakers",
-        Variant::EightOff => "eight-off",
-        Variant::Seahaven => "seahaven-towers",
         Variant::Spec(game) => game.id(),
     };
     encode_with_key(win, magic, variant)
@@ -788,15 +765,11 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
     let variant = match key {
         Some("klondike-1") => Variant::KlondikeDrawOne,
         Some("klondike-3") => Variant::KlondikeDrawThree,
-        Some("freecell") => Variant::FreeCell,
         Some("thoughtful") => Variant::Thoughtful,
         Some("whitehead") => Variant::Whitehead,
         Some("easthaven") => Variant::Easthaven,
         Some("yukon") => Variant::Yukon,
         Some("russian") => Variant::Russian,
-        Some("bakers") => Variant::Bakers,
-        Some("eight-off") => Variant::EightOff,
-        Some("seahaven-towers") => Variant::Seahaven,
         other => other
             .and_then(SpecGame::from_key)
             .map(Variant::Spec)
@@ -895,7 +868,7 @@ mod tests {
     fn help_pause_excludes_wall_time_and_does_not_change_a_resumed_attempt() {
         let start = Instant::now();
         let deal = Deal {
-            variant: Variant::FreeCell,
+            variant: Variant::from_game_id("freecell").unwrap(),
             seed: 33,
             shuffle_version: 1,
         };
@@ -935,7 +908,7 @@ mod tests {
         assert!(history.winning_variants()?.is_empty());
         assert!(history.record_abandoned(
             Attempt::start(Deal {
-                variant: Variant::FreeCell,
+                variant: Variant::from_game_id("freecell").unwrap(),
                 ..win.deal
             })
             .progress(4)
@@ -1082,7 +1055,10 @@ mod tests {
                 ..WinStats::default()
             }
         );
-        assert_eq!(summary.for_variant(Variant::FreeCell), WinStats::default());
+        assert_eq!(
+            summary.for_variant(Variant::from_game_id("freecell").unwrap()),
+            WinStats::default()
+        );
         std::fs::write(dir.join(first.attempt.key()), b"bad native record")?;
         assert_eq!(
             history.summary().unwrap_err().kind(),
@@ -1283,7 +1259,7 @@ mod tests {
             )?,
             Some(lost)
         );
-        let freecell = scored_win(Variant::FreeCell, 10);
+        let freecell = scored_win(Variant::from_game_id("freecell").unwrap(), 10);
         assert!(history.record(freecell).is_err());
         let summary = history.summary()?;
         assert_eq!(

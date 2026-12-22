@@ -391,6 +391,8 @@ impl GenericBoard {
             BoardProfile::Columns(Strip::FourDiscard) => BoardLayout::ACES_UP,
             BoardProfile::Columns(Strip::TenDiscard) => BoardLayout::THIRTEENS,
             BoardProfile::Columns(Strip::Cells) => BoardLayout::FREECELL,
+            BoardProfile::Columns(Strip::EightCells) => BoardLayout::EIGHT_OFF,
+            BoardProfile::Columns(Strip::TenCells) => BoardLayout::SEAHAVEN,
             BoardProfile::Columns(Strip::TwoCellsSeven) => BoardLayout::TWO_CELLS_SEVEN,
             BoardProfile::Columns(Strip::ThirteenHomes) => BoardLayout::BAKERS_DOZEN,
             BoardProfile::Columns(Strip::PairingColumns { columns, refill }) => {

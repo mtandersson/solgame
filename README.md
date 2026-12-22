@@ -136,8 +136,8 @@ start. Move one card at a time, build down in the same suit, and use only
 Kings to refill empty columns. Select it from **F10**; the keyboard and mouse
 reach all eight cells.
 
-F9 cycles Klondike → FreeCell → one-suit Spider. Repeat F9 to confirm,
-or press Escape to keep the current deal. In Spider, click the stock or
+In Klondike, F9 deals FreeCell (repeat F9 to confirm, or press Escape to
+keep the current deal); in other games it opens the game library. In Spider, click the stock or
 focus it and press Enter to deal a row. Spider has no statistics or autoplay yet.
 
 ### Saving and continuing a deal

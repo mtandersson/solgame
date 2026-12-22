@@ -75,6 +75,25 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
         })
 }
 
+/// [`safe_foundation_action`], except that where columns are only ever built
+/// down in suit every legal foundation move is safe: the one card that could be
+/// built on it is the next lower of its own suit, and that one is already home.
+pub fn safe_home_action(game: &RuleGame) -> Option<Action> {
+    let spec = game.spec();
+    let suited = spec
+        .rules
+        .iter()
+        .filter(|rule| rule.to == ZoneRole::Tableau)
+        .all(|rule| rule.onto.suit == SuitRule::Same);
+    if !suited {
+        return safe_foundation_action(game);
+    }
+    [ZoneRole::Waste, ZoneRole::Cell, ZoneRole::Tableau]
+        .into_iter()
+        .flat_map(|role| spec.zones_of(role))
+        .find_map(|from| foundation_action(game, from))
+}
+
 /// Trefoil's all-open, one-deck, irrevocable suited homes with finite shuffled fans.
 pub fn supports_final_fan_home(spec: &GameSpec) -> bool {
     use ZoneRole::{Foundation, Stock, Tableau};

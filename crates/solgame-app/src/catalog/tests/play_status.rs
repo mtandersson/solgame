@@ -29,8 +29,8 @@ fn games(picker: &mut Catalog, status: PlayStatus) -> Vec<Variant> {
 fn status_filters_follow_history_saves_and_the_deal_on_the_table() -> io::Result<()> {
     let dir = std::env::temp_dir().join(format!("solgame-play-status-{}", std::process::id()));
     let history = History::new(dir.clone());
-    history.record(record(Variant::FreeCell, 1))?;
-    history.record_abandoned(record(Variant::FreeCell, 2))?;
+    history.record(record(crate::spider_spec("freecell"), 1))?;
+    history.record_abandoned(record(crate::spider_spec("freecell"), 2))?;
     history.record_lost(record(Variant::Yukon, 3))?;
     history.record_abandoned(record(Variant::from_favorite_key("pyramid").unwrap(), 4))?;
     let summary = history.summary();
@@ -45,16 +45,22 @@ fn status_filters_follow_history_saves_and_the_deal_on_the_table() -> io::Result
     picker.saved[saved] = true;
     picker.unfinished[saved] = true;
     // A save that cannot be continued now still means the game was started.
-    let parked = VARIANTS.iter().position(|&v| v == Variant::Bakers).unwrap();
+    let parked = VARIANTS
+        .iter()
+        .position(|&v| v == crate::spider_spec("bakers"))
+        .unwrap();
     picker.unfinished[parked] = true;
     picker.mark_live(crate::spider_spec("spider-1suit"));
 
     let started = games(&mut picker, PlayStatus::Started);
     assert_eq!(started.len(), 6);
-    assert_eq!(games(&mut picker, PlayStatus::Won), [Variant::FreeCell]);
+    assert_eq!(
+        games(&mut picker, PlayStatus::Won),
+        [crate::spider_spec("freecell")]
+    );
     let not_won = games(&mut picker, PlayStatus::NotWon);
     assert_eq!(not_won.len(), VARIANTS.len() - 1);
-    assert!(!not_won.contains(&Variant::FreeCell));
+    assert!(!not_won.contains(&crate::spider_spec("freecell")));
     let going = games(&mut picker, PlayStatus::InProgress);
     assert_eq!(going.len(), 2);
     assert!(

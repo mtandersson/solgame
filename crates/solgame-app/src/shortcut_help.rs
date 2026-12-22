@@ -7,6 +7,7 @@ const DRAW_THREE: (&str, &str) = (
     "Turn three cards from the stock; recycle the waste if allowed",
 );
 const DRAW: (&str, &str) = ("D", "Draw from the stock; recycle the waste if allowed");
+const SAFE_AUTO: (&str, &str) = ("F7", "Toggle safe autoplay");
 const DRAW_ONCE: (&str, &str) = ("D", "Draw from the stock; no redeal");
 /// Pointer destinations are configured independently of Q in Options.
 const SPEC_FOUNDATION: (&str, &str) = (
@@ -56,6 +57,9 @@ impl Variant {
             // Spec games: the keys follow from the piles the game has.
             Some(Profile::Spec(game)) => {
                 use solgame_core::engine::ZoneRole;
+                if game.entry().metadata().desktop.safe_home {
+                    return &[FOUNDATION_SHORTCUT, SAFE_AUTO, HINT_SHORTCUT];
+                }
                 let spec = game.entry().spec();
                 let stock = spec.first_of(ZoneRole::Stock).is_some();
                 let foundation = spec.first_of(ZoneRole::Foundation).is_some();
@@ -107,14 +111,17 @@ impl Variant {
                 FOUNDATION_SHORTCUT,
                 ("F7 / F8", "Toggle safe autoplay / start or stop Finish"),
             ],
-            Some(Profile::FreeCell | Profile::Bakers | Profile::EightOff | Profile::Seahaven) => &[
-                FOUNDATION_SHORTCUT,
-                ("F7", "Toggle safe autoplay; other input stops it"),
-            ],
             // These resolve to spec games; the profiles remain for old saves.
             Some(Profile::PyramidSinglePass | Profile::GolfNonWrapping) => &[DRAW_ONCE],
             Some(
-                Profile::SpiderOne | Profile::SpiderTwo | Profile::SpiderFour | Profile::Spiderette,
+                Profile::SpiderOne
+                | Profile::SpiderTwo
+                | Profile::SpiderFour
+                | Profile::Spiderette
+                | Profile::FreeCell
+                | Profile::Bakers
+                | Profile::EightOff
+                | Profile::Seahaven,
             )
             | None => &[("Enter on stock", "Deal a row when allowed")],
         }
@@ -284,12 +291,12 @@ mod tests {
             ["D", FOUNDATION_SHORTCUT.0, "F6", "F7 / F8"]
         );
         assert_eq!(
-            Variant::FreeCell
+            crate::spider_spec("freecell")
                 .specific()
                 .iter()
                 .map(|row| row.0)
                 .collect::<Vec<_>>(),
-            [FOUNDATION_SHORTCUT.0, "F7"],
+            [FOUNDATION_SHORTCUT.0, "F7", "H"],
         );
         assert_eq!(crate::spider_spec("spider-1suit").specific()[0].0, "D");
         assert!(!COMMON
@@ -312,11 +319,10 @@ mod tests {
                     | Variant::Whitehead
                     | Variant::Easthaven
                     | Variant::Yukon
-                    | Variant::Russian
-                    | Variant::FreeCell
-                    | Variant::Bakers
-                    | Variant::EightOff
-                    | Variant::Seahaven)
+                    | Variant::Russian)
+                    || ["freecell", "bakers", "eight-off", "seahaven-towers"]
+                        .iter()
+                        .any(|id| variant == crate::spider_spec(id))
             );
         }
         assert!(Variant::from_favorite_key("pyramid")

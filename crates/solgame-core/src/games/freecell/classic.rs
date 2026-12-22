@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use super::builders::build;
 use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText, ALTERNATE, FOUNDATIONS,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Navigation, RuleText, Strip, ALTERNATE, FOUNDATIONS,
 };
 use crate::engine::GameSpec;
 use crate::freecell::Profile;
@@ -16,7 +16,7 @@ pub fn freecell() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, freecell, CatalogDetails {
-    desktop: DesktopProfile::DEFAULT,
+    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::Cells), safe_home: true, staged_runs: true, ..DesktopProfile::DEFAULT },
     family: Family::FreeCell,
     rules: RuleText {
         summary: "All cards are visible. Use four temporary cells to open up moves.",

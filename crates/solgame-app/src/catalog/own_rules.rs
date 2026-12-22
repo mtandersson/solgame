@@ -511,7 +511,7 @@ mod tests {
             Verdict::Ready(game, _) => panic!("{} was accepted", game.id()),
         };
         assert!(Editor::open(crate::spider_spec("spider-1suit")).is_none());
-        let cells = Editor::open(Variant::FreeCell).unwrap();
+        let cells = Editor::open(Variant::from_favorite_key("freecell").unwrap()).unwrap();
         assert_eq!(cells.rows, [Row::Name, Row::Empty]);
 
         let mut editor = Editor::open(Variant::DrawOne).unwrap();

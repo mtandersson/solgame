@@ -2,13 +2,12 @@
 use crate::{
     column_layout, frame,
     held::{self, Source},
-    slot, FreeTable, Spot, Table, Zone,
+    slot, Spot, Table,
 };
 use macroquad::prelude::*;
 use solgame_app::{generic_board::GenericBoard, generic_table::GenericTable};
 use solgame_core::engine::{Action, Game as _, ZoneId};
-use solgame_core::freecell::{Move as FreeMove, Pile};
-use solgame_core::{Destination, Move, Suit};
+use solgame_core::{Destination, Move};
 
 pub fn mark(r: Rect) {
     frame(r, BLACK);
@@ -64,38 +63,6 @@ pub fn klondike(table: &Table) {
     }
 }
 
-pub fn free_targets(table: &FreeTable, source: Source) -> Vec<Zone> {
-    let game = &table.game;
-    let (from, count) = match source {
-        Source::Column(i, index) => (
-            Pile::Column(i),
-            game.columns()
-                .get(i)
-                .map_or(0, |p| p.len().saturating_sub(index)),
-        ),
-        Source::Cell(i) => (Pile::Cell(i), 1),
-        _ => return vec![],
-    };
-    (0..game.columns().len())
-        .map(|i| (Pile::Column(i), Zone::Column(i)))
-        .chain((0..game.cells().len()).map(|i| (Pile::Cell(i), Zone::Cell(i))))
-        .chain(Suit::ALL.map(|s| (Pile::Foundation(s), Zone::Foundation(s))))
-        .filter_map(|(to, z)| game.can_apply(FreeMove { from, to, count }).then_some(z))
-        .collect()
-}
-pub fn free(table: &FreeTable) {
-    let Some(src) = held::current() else { return };
-    let layout = table.layout();
-    for zone in free_targets(table, src.source()) {
-        let top = match zone {
-            Zone::Column(i) => layout.column(&table.game, i).last().copied(),
-            _ => None,
-        };
-        if let Some(rect) = top.or_else(|| layout.slot(zone)) {
-            landing(rect);
-        }
-    }
-}
 /// The piles the shared table accepts the cards from `index` of `from` on.
 pub fn shared_targets(active: &GenericTable, from: ZoneId, index: usize) -> Vec<ZoneId> {
     let game = &active.game;
@@ -133,17 +100,22 @@ pub fn shared(active: &GenericTable, board: &GenericBoard) {
 mod tests {
     use super::*;
     #[test]
-    fn targets_follow_the_dragged_suffix_and_occupied_cells() {
-        let mut t = FreeTable::new(5);
-        let src = Source::Column(3, 6);
-        assert!(free_targets(&t, src).contains(&Zone::Column(0)));
-        assert!(!free_targets(&t, Source::Column(3, 5)).contains(&Zone::Cell(0)));
-        t.transfer(
-            crate::FreeSpot(Zone::Column(3), 6),
-            crate::FreeSpot(Zone::Cell(0), 0),
-        );
-        assert!(!free_targets(&t, Source::Column(3, 5)).contains(&Zone::Cell(0)));
-        assert!(free_targets(&t, Source::Cell(0)).contains(&Zone::Column(0)));
+    fn shared_targets_follow_the_dragged_suffix_and_occupied_cells() {
+        use solgame_core::engine::ZoneRole::{Cell, Tableau};
+        let mut active = GenericTable::new("freecell", 5).unwrap();
+        let columns = active.game.spec().zones_of(Tableau);
+        let cells = active.game.spec().zones_of(Cell);
+        assert!(shared_targets(&active, columns[3], 6).contains(&columns[0]));
+        assert!(!shared_targets(&active, columns[3], 5).contains(&cells[0]));
+        active
+            .execute(Action::Move {
+                from: columns[3],
+                count: 1,
+                to: cells[0],
+            })
+            .unwrap();
+        assert!(!shared_targets(&active, columns[3], 5).contains(&cells[0]));
+        assert!(shared_targets(&active, cells[0], 0).contains(&columns[0]));
     }
     #[test]
     fn shared_targets_are_the_columns_a_held_run_can_join() {

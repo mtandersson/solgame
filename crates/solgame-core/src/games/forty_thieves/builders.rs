@@ -359,3 +359,87 @@ pub(super) fn open_stock_runs(
     spec.validate().expect("valid open stock run game");
     game
 }
+
+pub(super) fn packed_stock_rows(
+    id: &str,
+    title: &str,
+    height: u8,
+    open: u8,
+    cell: bool,
+) -> Arc<GameSpec> {
+    use ZoneRole::{Cell, Foundation, Stock, Tableau};
+    let descending = Link {
+        rank: RankStep::Descending,
+        colour: ColourRule::Alternating,
+        suit: SuitRule::Any,
+    };
+    let ascending = Link {
+        rank: RankStep::Ascending,
+        colour: ColourRule::Any,
+        suit: SuitRule::Same,
+    };
+    let mut game = classic_stock_game(id, title, (8, height), descending, MaxRun::Unlimited, false);
+    let spec = Arc::make_mut(&mut game);
+    spec.stock = None;
+    spec.deal_row = Some(DealRowRule {
+        to: Tableau,
+        require_no_empty: false,
+        width: DealRowWidth::Full,
+    });
+    spec.flip_exposed = true;
+    spec.zones.retain(|zone| zone.role != ZoneRole::Waste);
+    spec.rules.retain(|rule| rule.from != ZoneRole::Waste);
+    for (i, zone) in spec
+        .zones
+        .iter_mut()
+        .filter(|zone| zone.role == Foundation)
+        .enumerate()
+    {
+        zone.fixed_suit = Some(Suit::ALL[i / 2]);
+    }
+    spec.deal = vec![
+        DealStep::Heights {
+            role: Tableau,
+            heights: vec![height; 8],
+            face_up_tail: open,
+        },
+        DealStep::Rest {
+            role: Stock,
+            face_up: false,
+        },
+    ];
+    let single = |from, to, onto, empty| MoveRule {
+        from,
+        to,
+        max_run: MaxRun::One,
+        run: descending,
+        onto,
+        empty,
+    };
+    spec.rules.extend([
+        single(Foundation, Tableau, descending, EmptyAccepts::Any),
+        single(
+            Foundation,
+            Foundation,
+            ascending,
+            EmptyAccepts::Rank(Rank::Ace),
+        ),
+    ]);
+    if cell {
+        let any = Link {
+            rank: RankStep::Any,
+            colour: ColourRule::Any,
+            suit: SuitRule::Any,
+        };
+        spec.zones
+            .push(ZoneSpec::new("cell", Cell, Layout::Pile, (1, 0)).capacity(1));
+        spec.rules.extend([
+            single(Foundation, Cell, any, EmptyAccepts::Any),
+            single(Tableau, Cell, any, EmptyAccepts::Any),
+            single(Cell, Tableau, descending, EmptyAccepts::Any),
+            single(Cell, Foundation, ascending, EmptyAccepts::Rank(Rank::Ace)),
+        ]);
+    }
+    spec.validate().expect("valid packed stock row game");
+    game
+}

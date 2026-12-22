@@ -42,6 +42,7 @@ mod run_clear;
 mod shortcut_help;
 mod sound;
 mod spider_table;
+mod state_report;
 mod statistics;
 mod table_input;
 mod table_theme;
@@ -3024,6 +3025,26 @@ fn current_save(
     solgame_app::save_bridge::checkpoint_to_save(&checkpoint).map_err(|e| e.to_string())
 }
 
+/// Moves, time and score of the active deal, finished or not.
+fn live_progress(
+    table: &Table,
+    free: &Option<FreeTable>,
+    spider: &Option<SpiderTable>,
+    pyramid: &Option<PyramidTable>,
+) -> Win {
+    if let Some(active) = &table.forty {
+        active.progress()
+    } else if let Some(active) = pyramid {
+        active.progress()
+    } else if let Some(active) = spider {
+        active.progress()
+    } else if let Some(active) = free {
+        active.progress()
+    } else {
+        table.progress()
+    }
+}
+
 /// Identity and, for an unfinished deal with moves, the record of the active attempt.
 fn active_attempt_state(
     table: &Table,
@@ -5085,6 +5106,58 @@ async fn main() {
                 present().await;
                 continue;
             }
+        }
+        // The game and deal at the bottom left is a button for the whole position.
+        let identity_click = raw_press
+            && !pause
+            && !victory_busy
+            && !deal_motion.active()
+            && !menu.consumed
+            && !menu.pauses_auto
+            && menu.tool.is_none()
+            && chrome::identity_hit(mouse);
+        if identity_click || menu.tool == Some(chrome::Tool::CopyState) {
+            let view = view_options::current();
+            let on = |value: bool| if value { "On" } else { "Off" };
+            let text = state_report::report(
+                live_rules(&table, &free, &spider, &pyramid),
+                current_save(&table, &free, &spider, &pyramid),
+                &state_report::Context {
+                    title: active_variant.title(),
+                    progress: live_progress(&table, &free, &spider, &pyramid),
+                    settings: vec![
+                        format!("Auto: {}", on(auto_now)),
+                        format!("Safe moves after each move: {}", on(look.auto_move)),
+                        format!("Auto may turn hidden cards: {}", on(look.forced_reveals)),
+                        format!("Input: {:?}", look.input),
+                        format!("Reduced motion: {}", on(reduced_motion)),
+                        motion_speed::current().label().into(),
+                        solgame_app::card_spacing::current().label().into(),
+                        format!(
+                            "Window: {}x{}, zoom {}%, toolbar {}, status bar {}, high contrast {}",
+                            client.x,
+                            client.y,
+                            view.zoom,
+                            on(view.toolbar),
+                            on(view.status),
+                            on(view.contrast)
+                        ),
+                    ],
+                },
+            );
+            macroquad::miniquad::window::clipboard_set(&text);
+            // Shown until the next key or click, like Copy deal.
+            checkpoint_status = Some("Game state copied to clipboard.");
+            down = None;
+            free_down = None;
+            spider_down = None;
+            generic_down = None;
+            held::take();
+            clicks = table_input::Clicks::default();
+            draw_board!();
+            chrome::message("Game state copied to clipboard.");
+            present().await;
+            continue;
         }
         match menu.tool {
             Some(chrome::Tool::Exit) => break,

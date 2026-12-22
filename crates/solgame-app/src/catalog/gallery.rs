@@ -245,9 +245,18 @@ fn button_surface(r: Rect, active: bool, focused: bool) {
     }
 }
 
+/// Letter size of the library's buttons and search field.
+pub(super) fn text_size(layout: PickerLayout) -> f32 {
+    if layout.compact {
+        18.
+    } else {
+        15.
+    }
+}
+
 fn button(layout: PickerLayout, r: Rect, t: &str, active: bool, focused: bool) {
     button_surface(r, active, focused);
-    let size = if layout.compact { 18. } else { 15. };
+    let size = text_size(layout);
     label(
         t,
         r.x + 10.,
@@ -514,16 +523,7 @@ fn compact_draw(c: &Catalog, notice: Option<&str>) {
         29.,
         rgb(palette().ink),
     );
-    button(
-        control(FILTER),
-        if c.query.is_empty() {
-            "Search (F3)"
-        } else {
-            &c.query
-        },
-        false,
-        c.focus == Focus::Search,
-    );
+    c.draw_search(control(FILTER), "Search (F3)");
     button(control(SORT), c.sort.label(), false, false);
     button(control(SURPRISE), "Surprise (F6)", false, false);
     for i in 0..c.filter_count() {
@@ -707,16 +707,7 @@ pub(super) fn draw(c: &Catalog, notice: Option<&str>) {
         rgb(palette().border),
     );
     strong("Browse", 50. + top.x, 160. + top.y, 17., rgb(palette().ink));
-    button(
-        FILTER,
-        if c.query.is_empty() {
-            "Search games (F3)"
-        } else {
-            &c.query
-        },
-        false,
-        c.focus == Focus::Search,
-    );
+    c.draw_search(FILTER, "Search games (F3)");
     button(
         SORT,
         &format!("Sort: {} (F7)", c.sort.label()),

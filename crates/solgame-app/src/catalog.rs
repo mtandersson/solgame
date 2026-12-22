@@ -13,6 +13,7 @@ mod gallery;
 mod layout;
 mod own_rules;
 mod play_status;
+mod search_box;
 use favorites_store::{read_favorites, save_favorites};
 use gallery::*;
 pub use layout::Frame;
@@ -103,6 +104,7 @@ pub struct Catalog {
     first_visible: usize,
     layout: GalleryLayout,
     query: String,
+    caret: search_box::Caret,
     favorites: Vec<bool>,
     favorites_only: bool,
     recent: Vec<Variant>,
@@ -201,6 +203,7 @@ impl Catalog {
             first_visible: 0,
             layout: GalleryLayout::default(),
             query: String::new(),
+            caret: search_box::Caret::default(),
             favorites: Vec::new(),
             favorites_only: false,
             recent: crate::recent_games::load(),
@@ -575,21 +578,6 @@ impl Catalog {
         });
     }
 
-    fn edit_search(&mut self, backspace: bool, typed: &[u8]) -> bool {
-        if self.focus != Focus::Search {
-            return false;
-        }
-        let removed = backspace && self.query.pop().is_some();
-        let limit = (MAX_QUERY - self.query.len()).min(typed.len());
-        self.query
-            .extend(typed[..limit].iter().copied().map(char::from));
-        if removed || limit > 0 {
-            self.rebuild();
-            return true;
-        }
-        false
-    }
-
     fn resize(&mut self, frame: Frame) {
         if self.layout != frame.layout {
             self.layout = frame.layout;
@@ -716,10 +704,10 @@ impl Catalog {
             return CatalogAction::KeepOpen;
         }
         if click {
-            if self.layout.control(FILTER).contains(mouse) {
-                self.focus = Focus::Search;
-                self.armed = false;
-                self.surprise = None;
+            let field = self.layout.control(FILTER);
+            if field.contains(mouse) {
+                self.focus_search(get_time());
+                self.place_caret(field, mouse.x);
                 return CatalogAction::KeepOpen;
             }
             if let Some(pos) =
@@ -755,12 +743,10 @@ impl Catalog {
             return CatalogAction::KeepOpen;
         }
         if is_key_pressed(F3) {
-            self.focus = Focus::Search;
-            self.armed = false;
-            self.surprise = None;
+            self.focus_search(get_time());
             return CatalogAction::KeepOpen;
         }
-        if self.edit_search(is_key_pressed(Backspace), &typed[..typed_len]) {
+        if self.search_input(&typed[..typed_len]) {
             return CatalogAction::KeepOpen;
         }
         if is_key_pressed(Tab) {

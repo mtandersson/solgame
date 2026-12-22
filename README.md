@@ -114,6 +114,7 @@ without drawing from the stock or revealing hidden cards. **Q** moves the
 selected card to its foundation, and **D** plays the stock.
 
 The win panel shows time, moves and the score recorded for that deal when available.
+Spider starts at 500 points, minus one per move and plus 100 per finished run. Golf counts the cards left and Pyramid five points per cleared card. Klondike Vegas also shows the running total over all your finished Vegas deals; resetting the statistics for Klondike starts it over.
 Pass `--reduced-motion` to skip win animations, or press Escape during a celebration.
 
 Press **F5** for your past deals stored locally: wins, losses and abandoned deals, newest start first, with a result column; **F** (or the Show button) filters by result and **G** limits the list to the game on the board. Replaying a deal

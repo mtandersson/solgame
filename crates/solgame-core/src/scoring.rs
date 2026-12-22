@@ -184,6 +184,21 @@ impl Natural {
         matches!(self, Self::Golf)
     }
 
+    /// Whether an unfinished deal's score says how well it went. In Spider the
+    /// starting points would make barely touched deals look good.
+    pub const fn ranks_unfinished(self) -> bool {
+        matches!(self, Self::Golf | Self::Pyramid)
+    }
+
+    /// Whether a recorded score is possible in this game at all.
+    pub const fn allows(self, points: i64) -> bool {
+        match self {
+            Self::Spider => points <= 1300,
+            Self::Golf => 0 <= points && points <= 35,
+            Self::Pyramid => 0 <= points && points <= 140 && points % 5 == 0,
+        }
+    }
+
     /// The score for the table in `view` after `moves` applied actions.
     pub fn points(self, view: &View<'_>, moves: usize) -> i64 {
         let cards = |role: ZoneRole| -> i64 {

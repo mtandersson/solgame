@@ -148,8 +148,8 @@ fn a_scored_win_is_recorded_once_with_frozen_points() {
             .summary()
             .unwrap()
             .for_variant(Variant::KlondikeDrawOne)
-            .best_standard_score,
-        Some(win.score.unwrap().points())
+            .best_score,
+        win.score
     );
     std::fs::remove_dir_all(dir).unwrap();
 }

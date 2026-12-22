@@ -875,8 +875,8 @@ mod tests {
             history
                 .summary()?
                 .for_variant(Variant::KlondikeDrawOne)
-                .best_standard_score,
-            Some(490)
+                .best_score,
+            Some(RecordedScore::Standard(490))
         );
         std::fs::remove_dir_all(dir)
     }

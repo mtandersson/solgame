@@ -1,6 +1,6 @@
 //! Translate keyboard and pointer gestures once for every pile-based board.
 //! Controllers decide which moves are legal and how to animate them.
-use crate::{held::Held, FreeSpot, Spot};
+use crate::{held::Held, Spot};
 use macroquad::prelude::*;
 
 pub const DRAG_DISTANCE: f32 = 7.;
@@ -14,11 +14,6 @@ pub trait PileSpot: Copy {
 impl PileSpot for Spot {
     fn same(self, other: Self) -> bool {
         self.same_pile(other)
-    }
-}
-impl PileSpot for FreeSpot {
-    fn same(self, other: Self) -> bool {
-        self.0 == other.0
     }
 }
 impl PileSpot for solgame_app::generic_table::Spot {
@@ -53,7 +48,6 @@ pub fn release<S: PileSpot>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Zone;
     #[test]
     fn one_navigation_command_per_frame() {
         use KeyCode::*;
@@ -88,18 +82,12 @@ mod tests {
             assert_eq!(drop(10., to), Some(Gesture::Transfer(start, to)));
         }
         check(Spot::Column(0, 1), Spot::Column(0, 2), Spot::Column(1, 0));
-        check(
-            FreeSpot(Zone::Column(0), 1),
-            FreeSpot(Zone::Column(0), 2),
-            FreeSpot(Zone::Cell(0), 0),
-        );
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BoardCard {
     Klondike(Spot),
-    FreeCell(FreeSpot),
     Shared(crate::GenericSpot),
 }
 

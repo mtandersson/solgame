@@ -6,6 +6,7 @@
 use crate::announcer::{self, Announcer};
 use crate::auto_pacing::AutoPacing;
 use crate::desktop;
+use crate::freecell_motion::{Frame, Supermove};
 use crate::history::{Attempt, AttemptId, Deal, History, Variant, Win};
 use crate::table_motion::{self, StockShape, TableMotion};
 use macroquad::prelude::Rect;
@@ -47,6 +48,9 @@ pub struct GenericTable {
     /// Bumped on every move, undo and redo so a cached sentence never outlives its board.
     serial: u64,
     motions: Vec<TableMotion>,
+    /// A run being shown card by card, and how fast; zero shows none.
+    supermove: Option<Supermove>,
+    supermove_speed: f32,
     finish: VecDeque<Action>,
     pub focus: Spot,
     pub selected: Option<Spot>,
@@ -100,6 +104,8 @@ impl GenericTable {
             last_move: Default::default(),
             serial: 0,
             motions: Vec::new(),
+            supermove: None,
+            supermove_speed: 0.,
             finish: VecDeque::new(),
             focus: Spot {
                 zone: piles[0],
@@ -120,7 +126,8 @@ impl GenericTable {
             activation: desktop::activation(profile.activation, spec),
             game,
         };
-        if !table.is_available(table.focus) {
+        // A game played out of its columns starts there, not on an empty cell.
+        if profile.safe_home || !table.is_available(table.focus) {
             let first = table.game.spec().first_of(ZoneRole::Tableau);
             if let Some(n) = first.and_then(|z| table.piles.iter().position(|&p| p == z)) {
                 table.focus = table.at(n);
@@ -538,7 +545,13 @@ impl GenericTable {
     /// used by the desktop controller. Invalid actions leave it untouched.
     pub fn execute(&mut self, action: Action) -> Result<(), solgame_core::engine::IllegalMove> {
         let before = StockShape::of(&self.game);
+        let staged = desktop::profile(self.game.spec())
+            .staged_runs
+            .then(|| Supermove::plan(&self.game, action, self.supermove_speed))
+            .flatten();
+        self.supermove = None;
         let events = self.game.apply(action)?;
+        self.supermove = staged.filter(|plan| plan.matches(&self.game));
         self.queue_motions(&before, &events);
         self.group.clear();
         crate::feedback::applied(&self.game, &events);
@@ -573,6 +586,28 @@ impl GenericTable {
     /// What the last board changes ask the desktop to animate, once.
     pub fn take_motions(&mut self) -> Vec<TableMotion> {
         std::mem::take(&mut self.motions)
+    }
+
+    /// Whether Auto, double and right click send safe cards home here.
+    pub fn safe_home(&self) -> bool {
+        desktop::profile(self.game.spec()).safe_home
+    }
+
+    /// The desktop arms staged motion only when it can animate a settled board.
+    pub fn set_supermove_speed(&mut self, scale: f32) {
+        self.supermove_speed = scale;
+    }
+
+    pub fn supermove_frame(&self) -> Option<Frame<'_>> {
+        self.supermove.as_ref()?.frame(&self.game)
+    }
+
+    pub fn advance_supermove(&mut self, dt: f32, skip: bool) {
+        if let Some(motion) = &mut self.supermove {
+            if skip || !motion.advance(dt) {
+                self.supermove = None;
+            }
+        }
     }
 
     /// The unfinished attempt as a generic save.
@@ -774,6 +809,12 @@ impl GenericTable {
         };
     }
 
+    /// Play safe cards again after an undo or redo paused Auto, once the
+    /// usual delay has passed.
+    pub fn resume_autoplay(&mut self) {
+        self.auto.resume(&mut self.autoplay);
+    }
+
     /// Permit forced reveals without enabling, resuming, or repacing Auto.
     pub fn set_forced_reveals(&mut self, enabled: bool) {
         if self.allow_forced_reveals != enabled {
@@ -822,7 +863,10 @@ impl GenericTable {
         if self.auto.ready(
             &mut self.autoplay,
             now,
-            blocked || self.selected.is_some() || !self.group.is_empty(),
+            blocked
+                || self.selected.is_some()
+                || !self.group.is_empty()
+                || self.supermove.is_some(),
             self.game.is_won(),
         ) {
             self.tick_autoplay();
@@ -840,6 +884,21 @@ impl GenericTable {
         }
 
         if self.try_forced_reveal() {
+            return;
+        }
+
+        if desktop::profile(self.game.spec()).safe_home {
+            let safe = assist::safe_home_action(&self.game);
+            if safe.is_some_and(|action| self.apply(action)) {
+                self.refocus(self.focus);
+                self.message = "Safe card moved to foundation.";
+                if self.game.is_won() {
+                    self.pause_autoplay();
+                }
+            } else {
+                self.auto.stall(self.game.move_count());
+                self.message = "No safe foundation moves.";
+            }
             return;
         }
 
@@ -978,10 +1037,14 @@ impl GenericTable {
                 self.refocus(self.focus);
                 self.message = "Card moved to foundation.";
             }
+        } else if self.safe_home() {
+            crate::feedback::rejected();
+            self.message = "That card cannot move to its foundation.";
         }
     }
 
     pub fn cancel(&mut self) {
+        self.supermove = None;
         self.group.clear();
         self.stop_autoplay();
         self.stop_finish();
@@ -1053,6 +1116,7 @@ impl GenericTable {
     }
 
     pub fn undo(&mut self) {
+        self.supermove = None;
         self.group.clear();
         self.serial += 1;
         self.auto.clear_stall();
@@ -1068,6 +1132,7 @@ impl GenericTable {
         self.refocus(self.focus);
     }
     pub fn redo(&mut self) {
+        self.supermove = None;
         self.group.clear();
         self.serial += 1;
         self.auto.clear_stall();
@@ -2015,8 +2080,8 @@ mod tests {
         use solgame_core::engine::{freecell::FREECELL, klondike::EASTHAVEN};
         let mut free = GenericTable::new(FREECELL, 3).unwrap();
         assert!(!free.has_stock());
-        // No stock: focus starts on the first pile that exists (a cell).
-        assert_eq!(free.role(free.focus.zone), ZoneRole::Cell);
+        // Safe-home games start on the first column, not on an empty cell.
+        assert_eq!(free.role(free.focus.zone), ZoneRole::Tableau);
         free.change_pile(1);
         let mut east = GenericTable::new(EASTHAVEN, 3).unwrap();
         east.draw();

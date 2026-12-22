@@ -699,19 +699,12 @@ mod tests {
     #[test]
     fn every_card_that_changes_piles_glides_in_every_game() {
         use crate::card_flight::{Flights, Show};
-        use solgame_app::board::BoardLayout;
         use solgame_core::engine::{registry, CardInstanceId, Game as _, RuleGame, ZoneId};
         use std::collections::HashMap;
 
         type Seen = HashMap<CardInstanceId, (ZoneId, Rect, bool, bool, Show)>;
         fn frame(game: &RuleGame, flights: &mut Flights, now: f64) -> (Seen, usize) {
-            // Native tables choose their own layout.
-            let layout = match game.spec().id.as_str() {
-                "eight-off" => BoardLayout::EIGHT_OFF,
-                "seahaven-towers" => BoardLayout::SEAHAVEN,
-                _ => GenericBoard::layout_for_game(game),
-            };
-            let board = GenericBoard::new(game, layout);
+            let board = GenericBoard::for_game(game);
             flights.begin(now, true);
             let piles = super::lay_out(game, &board, &|_, len| len, &|_, _| None, Some(flights));
             let mut seen = Seen::new();

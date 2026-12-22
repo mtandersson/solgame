@@ -65,51 +65,6 @@ impl Victory {
     }
 }
 
-/// FreeCell must observe a real win edge, then let its final card glide finish.
-#[derive(Default)]
-pub struct FreeVictory {
-    pub cascade: Victory,
-    attempt: Option<solgame_app::history::AttemptId>,
-    pending: bool,
-}
-
-impl FreeVictory {
-    pub fn select(&mut self, attempt: Option<solgame_app::history::AttemptId>) {
-        if self.attempt != attempt {
-            *self = Self {
-                attempt,
-                ..Self::default()
-            };
-        }
-    }
-
-    pub fn busy(&self) -> bool {
-        self.pending || self.cascade.active()
-    }
-
-    pub fn dismiss(&mut self) {
-        self.pending = false;
-        self.cascade.update(true, false, true, 0.0);
-    }
-
-    pub fn update(&mut self, was_won: bool, won: bool, flights: bool, reduced: bool, dt: f32) {
-        if !won {
-            self.pending = false;
-            self.cascade = Victory::default();
-        } else if reduced {
-            self.dismiss();
-        } else if self.cascade.active() {
-            self.cascade.update(true, false, false, dt);
-        } else {
-            self.pending |= !was_won;
-            if self.pending && !flights {
-                self.pending = false;
-                self.cascade.update(true, false, false, 0.0);
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

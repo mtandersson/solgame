@@ -154,14 +154,14 @@ mod tests {
                 Variant::DrawOne,
                 pyramid(),
                 Variant::DrawOne,
-                Variant::FreeCell,
-                Variant::FreeCell,
+                crate::spider_spec("freecell"),
+                crate::spider_spec("freecell"),
             ] {
                 record(path, variant)?;
             }
             assert_eq!(
                 recent(path)?,
-                [Variant::FreeCell, Variant::DrawOne, pyramid()]
+                [crate::spider_spec("freecell"), Variant::DrawOne, pyramid()]
             );
             let unknown = b"solgame-recent-v2\nfuture-variant\n";
             std::fs::write(path, unknown)?;
@@ -184,7 +184,7 @@ mod tests {
             std::fs::write(path, stored)?;
             let before = recent(path)?;
             assert_eq!(before.len(), 23);
-            assert_eq!(before[0], Variant::FreeCell);
+            assert_eq!(before[0], crate::spider_spec("freecell"));
             record(path, Variant::Yukon)?;
             let after = recent(path)?;
             assert_eq!(after[0], Variant::Yukon);
@@ -201,8 +201,8 @@ mod tests {
                 path,
                 "solgame-recent-v1\nfuture-game\nfreecell\npyramid\nfreecell\n",
             )?;
-            assert_eq!(recent(path)?, [Variant::FreeCell, pyramid()]);
-            record(path, Variant::FreeCell)?;
+            assert_eq!(recent(path)?, [crate::spider_spec("freecell"), pyramid()]);
+            record(path, crate::spider_spec("freecell"))?;
             assert_eq!(
                 std::fs::read_to_string(path)?,
                 "solgame-recent-v1\nfreecell\nfuture-game\npyramid\n"
@@ -227,7 +227,7 @@ mod tests {
                 ),
             ] {
                 std::fs::write(path, stored)?;
-                record(path, Variant::FreeCell)?;
+                record(path, crate::spider_spec("freecell"))?;
                 assert_eq!(std::fs::read_to_string(path)?, expected);
             }
             Ok(())
@@ -251,7 +251,10 @@ mod tests {
     fn opening_choice_is_the_last_played_patience_or_the_fallback() {
         assert_eq!(opening_choice(&[], Variant::DrawOne), Variant::DrawOne);
         assert_eq!(
-            opening_choice(&[pyramid(), Variant::FreeCell], Variant::DrawOne),
+            opening_choice(
+                &[pyramid(), crate::spider_spec("freecell")],
+                Variant::DrawOne
+            ),
             pyramid()
         );
     }

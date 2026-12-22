@@ -12,7 +12,6 @@ use std::cell::RefCell;
 pub enum Source {
     Column(usize, usize),
     Waste,
-    Cell(usize),
     /// A shared-engine zone, from this card index up.
     Zone(ZoneId, usize),
 }

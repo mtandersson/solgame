@@ -1,8 +1,8 @@
+use crate::board::BoardLayout;
+use crate::generic_board::GenericBoard;
+use macroquad::prelude::Rect;
 use solgame_core::engine::{Action, Game as _, RuleGame, ZoneId, ZoneRole};
-use solgame_core::freecell::{Move, Pile, Profile};
 use solgame_core::Card;
-
-use crate::freecell_game::FreecellGame;
 
 /// Visual scratch positions only: the real game commits the whole run at once.
 pub struct Supermove {
@@ -30,19 +30,19 @@ pub struct Frame<'a> {
 impl Supermove {
     const MAX_STEPS: usize = 15;
 
-    pub(crate) fn plan(game: &FreecellGame, mv: Move, scale: f32) -> Option<Self> {
-        let (Pile::Column(from), Pile::Column(to)) = (mv.from, mv.to) else {
+    pub(crate) fn plan(rules: &RuleGame, action: Action, scale: f32) -> Option<Self> {
+        let Action::Move { from, count, to } = action else {
             return None;
         };
-        if game.profile() != Profile::Classic || mv.count <= 1 || scale <= 0. {
+        if count <= 1 || scale <= 0. {
             return None;
         }
-        let rules = game.rules();
-        rules.check(game.action_for(mv)?).ok()?;
+        rules.check(action).ok()?;
         let spec = rules.spec();
         let columns = spec.zones_of(ZoneRole::Tableau);
-        let from = *columns.get(from)?;
-        let to = *columns.get(to)?;
+        if !columns.contains(&from) || !columns.contains(&to) {
+            return None;
+        }
         let cells: Vec<_> = spec
             .zones_of(ZoneRole::Cell)
             .into_iter()
@@ -56,7 +56,7 @@ impl Supermove {
             board: rules.clone(),
             steps: Vec::new(),
         };
-        planner.transfer(from, to, mv.count, &cells, &spare)?;
+        planner.transfer(from, to, usize::from(count), &cells, &spare)?;
         let duration = (0.100 * planner.steps.len() as f32).min(0.65) * scale;
         let duration = duration.min(0.90);
         Some(Self {
@@ -157,5 +157,22 @@ impl Planner {
             self.transfer(temp, to, top, cells, rest)?;
         }
         Some(())
+    }
+}
+
+impl Frame<'_> {
+    /// Where the travelling card is, between the top of one pile and the other.
+    pub fn rect(&self, layout: BoardLayout) -> Option<Rect> {
+        let source = GenericBoard::new(self.before, layout);
+        let target = GenericBoard::new(self.after, layout);
+        let from = *source.card_rects(self.before, self.from).last()?;
+        let to = *target.card_rects(self.after, self.to).last()?;
+        let t = self.phase * self.phase * (3. - 2. * self.phase);
+        Some(Rect::new(
+            from.x + (to.x - from.x) * t,
+            from.y + (to.y - from.y) * t,
+            from.w + (to.w - from.w) * t,
+            from.h + (to.h - from.h) * t,
+        ))
     }
 }

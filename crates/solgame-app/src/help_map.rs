@@ -84,9 +84,6 @@ impl Map {
             return Some(Self { piles });
         }
         let layout = match variant {
-            Variant::EightOff => BoardLayout::EIGHT_OFF,
-            Variant::Seahaven => BoardLayout::SEAHAVEN,
-            Variant::FreeCell | Variant::Bakers => BoardLayout::FREECELL,
             Variant::Spec(_) => GenericBoard::layout_for_game(&game),
             _ => BoardLayout::KLONDIKE,
         };
@@ -370,7 +367,10 @@ mod tests {
         use ZoneRole::*;
         for (v, roles) in [
             (Variant::Whitehead, vec![Stock, Waste, Foundation, Tableau]),
-            (Variant::FreeCell, vec![Cell, Foundation, Tableau]),
+            (
+                crate::spider_spec("freecell"),
+                vec![Cell, Foundation, Tableau],
+            ),
             (
                 Variant::from_favorite_key("pyramid").unwrap(),
                 vec![Stock, Waste, Discard, Pyramid],

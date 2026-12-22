@@ -6,7 +6,6 @@
 //! `Definition` in `solgame_core::engine::registry` and nothing here.
 
 use solgame_core::engine::{
-    freecell::{BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
     house_rules,
     klondike::{EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON},
     registry::{self, Entry},
@@ -15,18 +14,14 @@ use solgame_core::engine::{
 use std::sync::LazyLock;
 
 /// Registry games that the app still plays through a per-game native table.
-pub const NATIVE_IDS: [&str; 11] = [
+pub const NATIVE_IDS: [&str; 7] = [
     KLONDIKE_DRAW1,
     KLONDIKE_DRAW3,
-    FREECELL,
     THOUGHTFUL,
     WHITEHEAD,
     EASTHAVEN,
     YUKON,
     RUSSIAN,
-    BAKERS,
-    EIGHT_OFF,
-    SEAHAVEN,
 ];
 
 /// Storage keys written by earlier builds, and the registry id each one means.

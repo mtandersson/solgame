@@ -11,7 +11,6 @@ pub mod freecell_game;
 #[doc(hidden)]
 pub mod freecell_motion;
 pub mod freecell_session;
-pub mod freecell_table;
 pub mod generic_board;
 pub mod generic_table;
 pub mod golf_game;

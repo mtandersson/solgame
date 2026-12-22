@@ -1,11 +1,13 @@
-//! Standard FreeCell with the desktop controller and a fully visible board.
+//! Standard FreeCell on the shared table, in the names a FreeCell player uses.
 use crate::{
-    board::Zone,
-    freecell_table::{FreeTable, Spot},
+    generic_table::{GenericTable, Spot},
     session::CommandError,
 };
 pub use solgame_core::freecell::{Move, Pile};
-use solgame_core::{Card, Suit};
+use solgame_core::{
+    engine::{freecell::FREECELL, Action, Game as _, ZoneId, ZoneRole},
+    Card, Suit,
+};
 
 #[derive(Debug, Clone, Copy)]
 pub enum Command {
@@ -16,11 +18,15 @@ pub enum Command {
     Restart,
 }
 
-pub struct Session(FreeTable);
+pub struct Session(GenericTable);
+
+fn deal(seed: u64) -> GenericTable {
+    GenericTable::new(FREECELL, seed).expect("FreeCell is a registered game")
+}
 
 impl Session {
     pub fn new(seed: u64) -> Self {
-        Self(FreeTable::new(seed))
+        Self(deal(seed))
     }
     pub fn seed(&self) -> u64 {
         self.0.game.seed()
@@ -31,41 +37,82 @@ impl Session {
     pub fn won(&self) -> bool {
         self.0.game.is_won()
     }
-    pub fn columns(&self) -> &[Vec<Card>] {
-        self.0.game.columns()
+
+    fn zones(&self, role: ZoneRole) -> Vec<ZoneId> {
+        self.0.game.spec().zones_of(role)
     }
-    pub fn cells(&self) -> &[Option<Card>] {
-        self.0.game.cells()
+    fn cards(&self, zone: ZoneId) -> Vec<Card> {
+        self.0.game.zone(zone).iter().map(|c| c.card).collect()
+    }
+    pub fn columns(&self) -> Vec<Vec<Card>> {
+        let columns = self.zones(ZoneRole::Tableau);
+        columns.into_iter().map(|zone| self.cards(zone)).collect()
+    }
+    pub fn cells(&self) -> Vec<Option<Card>> {
+        let cells = self.zones(ZoneRole::Cell);
+        cells
+            .into_iter()
+            .map(|zone| self.cards(zone).first().copied())
+            .collect()
     }
     pub fn foundation(&self, suit: Suit) -> Option<Card> {
-        self.0.game.foundation(suit).last().copied()
+        let zone = self.zone(Pile::Foundation(suit))?;
+        self.cards(zone).last().copied()
+    }
+
+    /// The foundations stand in the order of [`Suit::ALL`].
+    fn zone(&self, pile: Pile) -> Option<ZoneId> {
+        match pile {
+            Pile::Column(i) => self.zones(ZoneRole::Tableau).get(i).copied(),
+            Pile::Cell(i) => self.zones(ZoneRole::Cell).get(i).copied(),
+            Pile::Foundation(suit) => self.zones(ZoneRole::Foundation).get(suit as usize).copied(),
+        }
+    }
+    fn pile(&self, zone: ZoneId) -> Option<Pile> {
+        let at = |role| self.zones(role).iter().position(|&z| z == zone);
+        at(ZoneRole::Tableau)
+            .map(Pile::Column)
+            .or_else(|| at(ZoneRole::Cell).map(Pile::Cell))
+            .or_else(|| {
+                let suit = *Suit::ALL.get(at(ZoneRole::Foundation)?)?;
+                Some(Pile::Foundation(suit))
+            })
     }
 
     pub fn legal_actions(&self) -> Vec<Move> {
-        self.0.game.legal_actions().collect()
+        self.0
+            .game
+            .legal_actions()
+            .into_iter()
+            .filter_map(|action| match action {
+                Action::Move { from, count, to } => Some(Move {
+                    from: self.pile(from)?,
+                    to: self.pile(to)?,
+                    count: count.into(),
+                }),
+                _ => None,
+            })
+            .collect()
     }
 
     pub fn execute(&mut self, command: Command) -> Result<(), CommandError> {
         use CommandError::*;
         match command {
             Command::Transfer(m) => {
-                if !self.0.try_move(m) {
-                    return Err(IllegalMove);
-                }
+                let action = Action::Move {
+                    from: self.zone(m.from).ok_or(IllegalMove)?,
+                    to: self.zone(m.to).ok_or(IllegalMove)?,
+                    count: u8::try_from(m.count).map_err(|_| IllegalMove)?,
+                };
+                self.0.execute(action).map_err(|_| IllegalMove)?;
             }
             Command::Quick(pile) => {
-                let spot = match pile {
-                    Pile::Column(i) => Spot(
-                        Zone::Column(i),
-                        self.columns()
-                            .get(i)
-                            .and_then(|col| col.len().checked_sub(1))
-                            .ok_or(IllegalMove)?,
-                    ),
-                    Pile::Cell(i) => Spot(Zone::Cell(i), 0),
+                let zone = match pile {
                     Pile::Foundation(_) => return Err(IllegalMove),
+                    _ => self.zone(pile).ok_or(IllegalMove)?,
                 };
-                if !self.0.quick_move_at(spot) {
+                let index = self.cards(zone).len().checked_sub(1).ok_or(IllegalMove)?;
+                if !self.0.quick_move_at(Spot { zone, index }, true, false) {
                     return Err(IllegalMove);
                 }
             }
@@ -81,7 +128,7 @@ impl Session {
                 }
                 self.0.redo();
             }
-            Command::Restart => self.0.replace_deal(self.seed()),
+            Command::Restart => self.0 = deal(self.seed()),
         }
         self.0.observe_win();
         Ok(())

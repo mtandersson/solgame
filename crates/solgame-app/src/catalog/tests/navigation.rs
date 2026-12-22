@@ -64,8 +64,8 @@ fn opening_and_in_game_launch_buttons_are_visible_and_hittable_at_common_scales(
             vec2((clip.x + 1.) * size.x / 2., (1. - clip.y) * size.y / 2.)
         };
         for mut picker in [
-            Catalog::opening(Variant::FreeCell),
-            Catalog::new(Variant::FreeCell),
+            Catalog::opening(crate::spider_spec("freecell")),
+            Catalog::new(crate::spider_spec("freecell")),
         ] {
             picker.resize(frame);
             let launch = picker.layout.control(START);
@@ -95,7 +95,7 @@ fn opening_and_in_game_launch_buttons_are_visible_and_hittable_at_common_scales(
             if picker.opening {
                 assert!(matches!(
                     picker.begin(),
-                    Some(CatalogAction::Replace(Variant::FreeCell))
+                    Some(CatalogAction::Replace(v)) if v == crate::spider_spec("freecell")
                 ));
             }
         }
@@ -208,7 +208,10 @@ fn catalog_scroll_hit_window_follows_selection_and_clamps_after_filtering() {
         catalog.row_under_pointer(hit),
         Some((catalog.layout.capacity() - 1, last))
     );
-    let baker = VARIANTS.iter().position(|v| *v == Variant::Bakers).unwrap();
+    let baker = VARIANTS
+        .iter()
+        .position(|v| *v == crate::spider_spec("bakers"))
+        .unwrap();
     catalog.query = "Baker's Game".into();
     catalog.rebuild();
     let king_only = VARIANTS

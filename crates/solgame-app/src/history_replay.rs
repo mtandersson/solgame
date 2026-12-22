@@ -180,34 +180,33 @@ fn every_catalog_game_resumes_exactly_and_replays_with_a_fresh_attempt() -> std:
     let history = Ok(History::new(dir.join("history")));
     let store = Store::new(dir.join("manual"));
     let mut table = Table::new(0);
-    let mut free = None;
     for &game in crate::variant::VARIANTS.iter() {
         let profile = game.checkpoint_profile().unwrap();
-        launch_deal(&mut table, &mut free, profile, 5);
-        let opening = live_rules(&table, &free).clone();
+        launch_deal(&mut table, profile, 5);
+        let opening = live_rules(&table).clone();
         assert_eq!(opening.spec().id, game.spec().id);
-        let mut snapshot = current_save(&table, &free).unwrap();
+        let mut snapshot = current_save(&table).unwrap();
         snapshot.actions.push(opening.legal_actions()[0]);
         snapshot.elapsed_ms = 42_000;
         store.save_generic(&snapshot)?;
         let saved = PreparedCheckpoint::load(&store, &history, false).unwrap();
-        saved.install(&mut table, &mut free);
-        let restored = live_rules(&table, &free);
+        saved.install(&mut table);
+        let restored = live_rules(&table);
         assert_eq!(restored, &snapshot.replay().unwrap(), "{game:?}");
-        let resumed = current_save(&table, &free).unwrap();
+        let resumed = current_save(&table).unwrap();
         assert_eq!(resumed.attempt, snapshot.attempt);
         assert_eq!(resumed.actions, snapshot.actions);
         assert!(resumed.elapsed_ms >= snapshot.elapsed_ms);
-        let (old_id, progress) = active_attempt_state(&table, &free);
+        let (old_id, progress) = active_attempt_state(&table);
         let deal = progress.unwrap().deal;
         assert_eq!(deal.variant, game.history_variant());
         let win = Attempt::start(deal).won(70);
         let records = history.as_ref().unwrap();
         assert!(records.record(win)?);
         let replay = replay_profile(win.deal).unwrap();
-        launch_deal(&mut table, &mut free, replay, win.deal.seed);
-        assert_eq!(live_rules(&table, &free), &opening);
-        let (fresh, _) = active_attempt_state(&table, &free);
+        launch_deal(&mut table, replay, win.deal.seed);
+        assert_eq!(live_rules(&table), &opening);
+        let (fresh, _) = active_attempt_state(&table);
         assert_ne!(fresh, old_id);
         assert_ne!(fresh, win.attempt);
         assert_eq!(records.get(win.attempt)?, Some(win));
@@ -225,12 +224,11 @@ fn every_native_opening_has_pointer_targets_at_two_widths() {
             continue;
         }
         let mut table = crate::Table::new(0);
-        let mut free = None;
-        crate::launch_deal(&mut table, &mut free, profile, 5);
-        let opening = crate::live_rules(&table, &free);
+        crate::launch_deal(&mut table, profile, 5);
+        let opening = crate::live_rules(&table);
         for width in [1000., 1400.] {
             set_visible_span((1000. - width) / 2., width);
-            let layout = free.as_ref().map(|t| t.layout()).unwrap_or(crate::LAYOUT);
+            let layout = crate::LAYOUT;
             let board = GenericBoard::new(opening, layout);
             let check = |zone, count: usize| {
                 let cards = board.card_rects(opening, zone);

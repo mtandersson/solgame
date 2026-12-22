@@ -4,7 +4,6 @@ pub use registry::Navigation;
 use solgame_app::{resume::Profile, spec_game::SpecGame};
 use solgame_core::{
     engine::{
-        freecell::{BAKERS, EIGHT_OFF, FREECELL, SEAHAVEN},
         klondike::{
             EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
         },
@@ -18,15 +17,11 @@ use std::sync::LazyLock;
 pub enum Variant {
     DrawOne,
     DrawThree,
-    FreeCell,
     Thoughtful,
     Whitehead,
     Easthaven,
     Yukon,
     Russian,
-    Bakers,
-    EightOff,
-    Seahaven,
     /// A game played only through the shared engine; see [`SpecGame`].
     Spec(SpecGame),
 }
@@ -47,18 +42,14 @@ pub static VARIANTS: LazyLock<Vec<Variant>> = LazyLock::new(|| {
         .collect()
 });
 
-const NATIVE: [Variant; 11] = [
+const NATIVE: [Variant; 7] = [
     Variant::DrawOne,
     Variant::DrawThree,
-    Variant::FreeCell,
     Variant::Thoughtful,
     Variant::Whitehead,
     Variant::Easthaven,
     Variant::Yukon,
     Variant::Russian,
-    Variant::Bakers,
-    Variant::EightOff,
-    Variant::Seahaven,
 ];
 
 impl Variant {
@@ -66,15 +57,11 @@ impl Variant {
         match self {
             Self::DrawOne => KLONDIKE_DRAW1,
             Self::DrawThree => KLONDIKE_DRAW3,
-            Self::FreeCell => FREECELL,
             Self::Thoughtful => THOUGHTFUL,
             Self::Whitehead => WHITEHEAD,
             Self::Easthaven => EASTHAVEN,
             Self::Yukon => YUKON,
             Self::Russian => RUSSIAN,
-            Self::Bakers => BAKERS,
-            Self::EightOff => EIGHT_OFF,
-            Self::Seahaven => SEAHAVEN,
             Self::Spec(game) => game.id(),
         }
     }
@@ -114,15 +101,11 @@ impl Variant {
         match self {
             Self::DrawOne => "klondike-one",
             Self::DrawThree => "klondike-three",
-            Self::FreeCell => "freecell",
             Self::Thoughtful => "thoughtful",
             Self::Whitehead => "whitehead",
             Self::Easthaven => "easthaven",
             Self::Yukon => "yukon",
             Self::Russian => "russian",
-            Self::Bakers => "bakers",
-            Self::EightOff => "eight-off",
-            Self::Seahaven => "seahaven-towers",
             Self::Spec(game) => game.id(),
         }
     }
@@ -139,15 +122,11 @@ impl Variant {
         match self {
             Self::DrawOne => Some(Profile::Klondike(DrawProfile::One)),
             Self::DrawThree => Some(Profile::Klondike(DrawProfile::Three)),
-            Self::FreeCell => Some(Profile::FreeCell),
             Self::Thoughtful => Some(Profile::Thoughtful),
             Self::Whitehead => Some(Profile::Whitehead),
             Self::Easthaven => Some(Profile::Easthaven),
             Self::Yukon => Some(Profile::Yukon),
             Self::Russian => Some(Profile::Russian),
-            Self::Bakers => Some(Profile::Bakers),
-            Self::EightOff => Some(Profile::EightOff),
-            Self::Seahaven => Some(Profile::Seahaven),
             Self::Spec(game) => Some(Profile::Spec(game)),
         }
     }
@@ -157,15 +136,11 @@ impl Variant {
         match self {
             Self::DrawOne => Native::KlondikeDrawOne,
             Self::DrawThree => Native::KlondikeDrawThree,
-            Self::FreeCell => Native::FreeCell,
             Self::Thoughtful => Native::Thoughtful,
             Self::Whitehead => Native::Whitehead,
             Self::Easthaven => Native::Easthaven,
             Self::Yukon => Native::Yukon,
             Self::Russian => Native::Russian,
-            Self::Bakers => Native::Bakers,
-            Self::EightOff => Native::EightOff,
-            Self::Seahaven => Native::Seahaven,
             Self::Spec(game) => Native::Spec(game),
         }
     }
@@ -186,15 +161,6 @@ impl Variant {
         match profile {
             DrawProfile::One => Self::DrawOne,
             DrawProfile::Three => Self::DrawThree,
-        }
-    }
-
-    pub const fn from_freecell(profile: solgame_core::freecell::Profile) -> Self {
-        match profile {
-            solgame_core::freecell::Profile::Classic => Self::FreeCell,
-            solgame_core::freecell::Profile::Bakers => Self::Bakers,
-            solgame_core::freecell::Profile::EightOff => Self::EightOff,
-            solgame_core::freecell::Profile::Seahaven => Self::Seahaven,
         }
     }
 
@@ -267,15 +233,11 @@ mod tests {
         let expected = [
             ("klondike-draw1", "Klondike · Draw 1", Navigation::Piles),
             ("klondike-draw3", "Klondike · Draw 3", Navigation::Piles),
-            ("freecell", "FreeCell", Navigation::Piles),
             ("thoughtful", "Thoughtful", Navigation::Piles),
             ("whitehead", "Whitehead", Navigation::Piles),
             ("easthaven", "Easthaven", Navigation::Piles),
             ("yukon", "Yukon", Navigation::Piles),
             ("russian", "Russian Solitaire", Navigation::Piles),
-            ("bakers", "Baker’s Game", Navigation::Piles),
-            ("eight-off", "Eight Off", Navigation::Piles),
-            ("seahaven-towers", "Seahaven Towers", Navigation::Piles),
         ];
         let natives: Vec<_> = VARIANTS
             .iter()
@@ -387,7 +349,7 @@ mod tests {
             [
                 Some(Profile::Klondike(DrawProfile::One)),
                 Some(Profile::Klondike(DrawProfile::Three)),
-                Some(Profile::FreeCell),
+                spec("freecell"),
                 spec("spider-1suit"),
                 spec("pyramid-single-pass"),
                 spec("golf-non-wrapping"),
@@ -399,9 +361,9 @@ mod tests {
                 Some(Profile::Easthaven),
                 Some(Profile::Yukon),
                 Some(Profile::Russian),
-                Some(Profile::Bakers),
-                Some(Profile::EightOff),
-                Some(Profile::Seahaven),
+                spec("bakers"),
+                spec("eight-off"),
+                spec("seahaven-towers"),
                 spec("spiderette"),
             ]
         );

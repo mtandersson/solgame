@@ -628,3 +628,50 @@ fn seahaven_canonical_deal_winning_replay_and_full_undo_match() {
     }
     assert_eq!((native, generic), initial);
 }
+
+#[test]
+fn safe_home_matches_legacy_in_every_profile() {
+    use solgame_core::engine::assist::safe_home_action;
+    use solgame_core::engine::freecell::{bakers, eight_off, seahaven};
+    for (profile, spec) in [
+        (Profile::Classic, freecell()),
+        (Profile::Bakers, bakers()),
+        (Profile::EightOff, eight_off()),
+        (Profile::Seahaven, seahaven()),
+    ] {
+        let mut seen = 0;
+        for seed in 1u64..=20 {
+            let mut legacy = Game::with_profile(seed, profile);
+            let mut g = RuleGame::new(spec.clone(), seed).unwrap();
+            let mut rng = Lcg(seed);
+            for _ in 0..150 {
+                let safe = legacy.safe_foundation_move().map(|m| to_action(&g, m));
+                assert_eq!(safe_home_action(&g), safe, "{profile:?} {seed}");
+                seen += usize::from(safe.is_some());
+                let legal: Vec<_> = candidates(&legacy)
+                    .into_iter()
+                    .filter(|m| legacy.can_apply(*m))
+                    .filter(|m| !matches!((m.from, m.to), (Pile::Cell(_), Pile::Cell(_))))
+                    .collect();
+                if legal.is_empty() {
+                    break;
+                }
+                let home: Vec<_> = legal
+                    .iter()
+                    .copied()
+                    .filter(|m| matches!(m.to, Pile::Foundation(_)))
+                    .collect();
+                let pool = if !home.is_empty() && rng.below(3) > 0 {
+                    &home
+                } else {
+                    &legal
+                };
+                let mv = pool[rng.below(pool.len())];
+                legacy.apply(mv).unwrap();
+                let action = to_action(&g, mv);
+                g.apply(action).unwrap();
+            }
+        }
+        assert!(seen > 0, "{profile:?}");
+    }
+}

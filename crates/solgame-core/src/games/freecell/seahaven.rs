@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use super::builders::build;
 use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText, FOUNDATIONS,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Navigation, RuleText, Strip, FOUNDATIONS,
 };
 use crate::engine::GameSpec;
 use crate::freecell::Profile;
@@ -16,7 +16,7 @@ pub fn seahaven() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, seahaven, CatalogDetails {
-    desktop: DesktopProfile::DEFAULT,
+    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::TenCells), safe_home: true, ..DesktopProfile::DEFAULT },
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build within each suit across ten columns, with four reserve cells.",

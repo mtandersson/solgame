@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use super::builders::build;
 use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText, FOUNDATIONS,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Navigation, RuleText, Strip, FOUNDATIONS,
 };
 use crate::engine::GameSpec;
 use crate::freecell::Profile;
@@ -16,7 +16,7 @@ pub fn eight_off() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eight_off, CatalogDetails {
-    desktop: DesktopProfile::DEFAULT,
+    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::EightCells), safe_home: true, ..DesktopProfile::DEFAULT },
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Use eight cells and play one card at a time.",

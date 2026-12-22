@@ -29,6 +29,14 @@ impl AutoPacing {
         *running = false;
     }
 
+    /// Start an enabled but paused Auto again, after the usual delay.
+    pub fn resume(&mut self, running: &mut bool) {
+        if self.enabled {
+            self.interrupted = true;
+            *running = false;
+        }
+    }
+
     /// Undo, redo, Finish and terminal boards can pause explicitly.
     pub fn pause(&mut self, running: &mut bool) {
         *running = false;

@@ -9,6 +9,7 @@
 pub mod engine;
 mod finish;
 pub mod freecell;
+mod games;
 pub mod golf;
 pub mod pyramid;
 pub mod scoring;

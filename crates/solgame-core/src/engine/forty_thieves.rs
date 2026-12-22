@@ -3,9 +3,14 @@
 use std::sync::Arc;
 
 use super::spec::*;
+use crate::games::forty_thieves::builders::{
+    alternating_ten_columns, base, build_table, emperor_family, Supply, TableRules,
+};
 use crate::{Rank, Suit};
 
-pub const FORTY_THIEVES: &str = "forty-thieves";
+// Keep the existing public paths while declarations move to the games catalog.
+pub use crate::games::forty_thieves::classic::{forty_thieves, FORTY_THIEVES};
+pub use crate::games::forty_thieves::emperor::{emperor, EMPEROR};
 
 pub const FORTY_AND_EIGHT: &str = "forty-and-eight";
 pub const DEUCES: &str = "deuces";
@@ -370,14 +375,8 @@ pub fn copper_gate() -> Arc<GameSpec> {
     )
 }
 
-pub const EMPEROR: &str = "emperor";
-
 pub const RANK_AND_FILE: &str = "rank-and-file";
 pub const WESTCLIFF: &str = "westcliff";
-
-pub fn emperor() -> Arc<GameSpec> {
-    emperor_family(EMPEROR, "Emperor", MaxRun::OneWithEmptyBuffers)
-}
 
 pub fn rank_and_file() -> Arc<GameSpec> {
     emperor_family(RANK_AND_FILE, "Rank and File", MaxRun::Unlimited)
@@ -399,136 +398,6 @@ pub fn westcliff() -> Arc<GameSpec> {
     }
     spec.validate().expect("built-in Westcliff rules are valid");
     game
-}
-
-fn emperor_family(id: &str, title: &str, runs: MaxRun) -> Arc<GameSpec> {
-    alternating_ten_columns(id, title, runs, 4)
-}
-
-fn alternating_ten_columns(id: &str, title: &str, runs: MaxRun, height: u8) -> Arc<GameSpec> {
-    build_table(
-        id,
-        title,
-        TableRules {
-            cells: 0,
-            build: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Alternating,
-                suit: SuitRule::Any,
-            },
-            runs,
-            empty: EmptyAccepts::Any,
-            heights: [height; 10],
-            visible: 1,
-            supply: Supply::Waste {
-                draw: 1,
-                redeals: 0,
-            },
-            reverse: false,
-        },
-    )
-}
-
-enum Supply {
-    Waste { draw: u8, redeals: u8 },
-    Rows { fill_gaps_first: bool },
-}
-
-struct TableRules {
-    cells: u8,
-    build: Link,
-    runs: MaxRun,
-    empty: EmptyAccepts,
-    heights: [u8; 10],
-    visible: u8,
-    supply: Supply,
-    reverse: bool,
-}
-
-fn build_table(id: &str, title: &str, table: TableRules) -> Arc<GameSpec> {
-    let mut spec = base();
-    spec.id = GameId::new(id);
-    spec.title = title.into();
-    spec.flip_exposed = table.heights.iter().any(|&h| h > table.visible);
-    spec.deal[0] = DealStep::Heights {
-        role: ZoneRole::Tableau,
-        heights: table.heights.to_vec(),
-        face_up_tail: table.visible,
-    };
-    for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Tableau {
-            rule.onto = table.build;
-            rule.empty = table.empty;
-            if rule.from == ZoneRole::Tableau {
-                rule.run = table.build;
-                rule.max_run = table.runs;
-            }
-        } else if table.reverse {
-            rule.onto.rank = RankStep::Descending;
-            rule.empty = EmptyAccepts::Rank(Rank::King);
-        }
-    }
-    if table.cells > 0 {
-        spec.decks = 1;
-        // A single deck needs four foundations. Use the other slots for cells.
-        spec.zones
-            .retain(|z| z.role != ZoneRole::Foundation || z.grid.0 < 6);
-        for i in 0..table.cells {
-            spec.zones.push(
-                ZoneSpec::new(
-                    format!("cell{}", i + 1),
-                    ZoneRole::Cell,
-                    Layout::Pile,
-                    (6 + i, 0),
-                )
-                .capacity(1),
-            );
-        }
-        let exits: Vec<_> = spec
-            .rules
-            .iter()
-            .filter(|rule| rule.from == ZoneRole::Waste)
-            .map(|rule| MoveRule {
-                from: ZoneRole::Cell,
-                ..*rule
-            })
-            .collect();
-        spec.rules.extend(exits);
-        for from in [ZoneRole::Tableau, ZoneRole::Waste] {
-            spec.rules.push(MoveRule {
-                from,
-                to: ZoneRole::Cell,
-                max_run: MaxRun::One,
-                run: table.build,
-                onto: table.build,
-                empty: EmptyAccepts::Any,
-            });
-        }
-    }
-    match table.supply {
-        Supply::Waste { draw, redeals } => {
-            spec.stock = Some(StockPolicy {
-                draw,
-                redeals: Redeals::Limited(redeals),
-            })
-        }
-        Supply::Rows { fill_gaps_first } => {
-            spec.stock = None;
-            spec.zones.retain(|z| z.role != ZoneRole::Waste);
-            spec.rules.retain(|rule| rule.from != ZoneRole::Waste);
-            spec.deal_row = Some(DealRowRule {
-                to: ZoneRole::Tableau,
-                require_no_empty: fill_gaps_first,
-                width: DealRowWidth::AllowFinalPartial,
-            });
-        }
-    }
-    spec.validate().expect("valid ten-column rules");
-    Arc::new(spec)
-}
-
-pub fn forty_thieves() -> Arc<GameSpec> {
-    Arc::new(base())
 }
 
 pub const INTERCHANGE: &str = "interchange";
@@ -602,101 +471,6 @@ fn interchange_family(id: &str, title: &str, link: Link, empty: EmptyAccepts) ->
     spec.validate()
         .expect("built-in alternating-facing profile is valid");
     Arc::new(spec)
-}
-
-fn base() -> GameSpec {
-    let mut zones = vec![
-        ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
-        ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (1, 0)),
-    ];
-    for index in 0..8 {
-        // Each foundation adopts the suit of its first ace. Duplicate suits
-        // live in different zones, never by merging or overriding a pile.
-        zones.push(
-            ZoneSpec::new(
-                format!("foundation{}", index + 1),
-                ZoneRole::Foundation,
-                Layout::Pile,
-                (index + 2, 0),
-            )
-            .capacity(13),
-        );
-    }
-    for index in 0..10 {
-        zones.push(ZoneSpec::new(
-            format!("tableau{}", index + 1),
-            ZoneRole::Tableau,
-            Layout::FanDown,
-            (index, 1),
-        ));
-    }
-    let suited = |rank| Link {
-        rank,
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
-    let mut rules = Vec::new();
-    for from in [ZoneRole::Tableau, ZoneRole::Waste] {
-        rules.push(MoveRule {
-            from,
-            to: ZoneRole::Tableau,
-            // The base tableau rule is used by Forty Thieves, Deuces and
-            // Forty and Eight. Derived rule profiles explicitly replace it.
-            max_run: if from == ZoneRole::Tableau {
-                MaxRun::OneWithEmptyBuffers
-            } else {
-                MaxRun::One
-            },
-            run: suited(RankStep::Any),
-            onto: suited(RankStep::Descending),
-            empty: EmptyAccepts::Any,
-        });
-        rules.push(MoveRule {
-            from,
-            to: ZoneRole::Foundation,
-            max_run: MaxRun::One,
-            run: suited(RankStep::Any),
-            onto: suited(RankStep::Ascending),
-            empty: EmptyAccepts::Rank(Rank::Ace),
-        });
-    }
-    let spec = GameSpec {
-        id: GameId::new(FORTY_THIEVES),
-        title: "Forty Thieves".into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 2,
-        run_suits: None,
-        zones,
-        deal: vec![
-            DealStep::Heights {
-                role: ZoneRole::Tableau,
-                heights: vec![4; 10],
-                face_up_tail: 4,
-            },
-            DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            },
-        ],
-        rules,
-        stock: Some(StockPolicy {
-            draw: 1,
-            redeals: Redeals::Limited(0),
-        }),
-        deal_row: None,
-        collect: None,
-        pair: None,
-        flip_exposed: false,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
-    };
-    spec.validate()
-        .expect("built-in Forty Thieves spec is valid");
-    spec
 }
 
 pub const SILK_ROAD: &str = "silk-road";

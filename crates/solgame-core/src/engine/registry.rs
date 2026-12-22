@@ -35,16 +35,16 @@ use super::{
     },
     forty_thieves::{
         amber_lock, archipelago, autumn_loop, copper_gate, crosscurrent, crown_relay, dawn_chorus,
-        deuces, echo_chamber, emperor, evening_star, forty_and_eight, forty_thieves, garden_maze,
-        glass_arcade, harbor_lights, hidden_brook, high_meadow, kingfisher, kings_ferry,
-        lantern_walk, mirror_hall, moon_ladder, north_wind, painted_steps, pocket_parade, rainfall,
+        deuces, echo_chamber, evening_star, forty_and_eight, garden_maze, glass_arcade,
+        harbor_lights, hidden_brook, high_meadow, kingfisher, kings_ferry, lantern_walk,
+        mirror_hall, moon_ladder, north_wind, painted_steps, pocket_parade, rainfall,
         rank_and_file, redwood_trail, river_junction, royal_fountain, silk_road, silver_spire,
         slate_quarry, snow_bridge, spiral_court, spring_well, stone_orchard, sun_vault,
         sunrise_ridge, switchback, three_keys, tidal_ring, turning_mill, twin_falls, westcliff,
         AMBER_LOCK, ARCHIPELAGO, AUTUMN_LOOP, COPPER_GATE, CROSSCURRENT, CROWN_RELAY, DAWN_CHORUS,
-        DEUCES, ECHO_CHAMBER, EMPEROR, EVENING_STAR, FORTY_AND_EIGHT, FORTY_THIEVES, GARDEN_MAZE,
-        GLASS_ARCADE, HARBOR_LIGHTS, HIDDEN_BROOK, HIGH_MEADOW, KINGFISHER, KINGS_FERRY,
-        LANTERN_WALK, MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS, POCKET_PARADE, RAINFALL,
+        DEUCES, ECHO_CHAMBER, EVENING_STAR, FORTY_AND_EIGHT, GARDEN_MAZE, GLASS_ARCADE,
+        HARBOR_LIGHTS, HIDDEN_BROOK, HIGH_MEADOW, KINGFISHER, KINGS_FERRY, LANTERN_WALK,
+        MIRROR_HALL, MOON_LADDER, NORTH_WIND, PAINTED_STEPS, POCKET_PARADE, RAINFALL,
         RANK_AND_FILE, REDWOOD_TRAIL, RIVER_JUNCTION, ROYAL_FOUNTAIN, SILK_ROAD, SILVER_SPIRE,
         SLATE_QUARRY, SNOW_BRIDGE, SPIRAL_COURT, SPRING_WELL, STONE_ORCHARD, SUNRISE_RIDGE,
         SUN_VAULT, SWITCHBACK, THREE_KEYS, TIDAL_RING, TURNING_MILL, TWIN_FALLS, WESTCLIFF,
@@ -288,10 +288,24 @@ impl Entry {
 }
 
 #[derive(Clone, Copy)]
-struct Definition {
+pub(crate) struct Definition {
     id: &'static str,
     factory: fn() -> Arc<GameSpec>,
     metadata: Metadata,
+}
+
+impl Definition {
+    pub(crate) const fn new(
+        id: &'static str,
+        factory: fn() -> Arc<GameSpec>,
+        metadata: Metadata,
+    ) -> Self {
+        Self {
+            id,
+            factory,
+            metadata,
+        }
+    }
 }
 
 const FOUNDATIONS: &str = "Build all four suit foundations from ace through king.";
@@ -750,31 +764,7 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
-    Definition {
-        id: FORTY_THIEVES,
-        factory: forty_thieves,
-        metadata: Metadata {
-            desktop: DesktopProfile::DEFAULT,
-            name: "Forty Thieves",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Make room in ten columns and build eight foundations with two decks.",
-                layout: "Deal four face-up cards to each of ten columns and leave the other 64 in the stock.",
-                stock: "Turn one card onto the waste at a time; only its top card is playable and there are no redeals.",
-                tip: "Keep a column open so you can rearrange blocked cards one at a time.",
-                objective: "Move all 104 cards to the foundations.",
-                moves: &[
-                    "Each column begins with four exposed cards.",
-                    "Move one card at a time, building downward in suit. Any card fits a gap.",
-                    "Draw one card to the waste. You cannot recycle the stock.",
-                    "Start each foundation with an Ace and build upward in that suit.",
-                ],
-            },
-            difficulty: Difficulty::Hard,
-            tags: &["two decks", "same suit", "single card", "one pass"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::forty_thieves::classic::DEFINITION,
     Definition {
         id: COPPER_GATE,
         factory: copper_gate,
@@ -2024,30 +2014,7 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
-    Definition {
-        id: EMPEROR,
-        factory: emperor,
-        metadata: Metadata {
-            desktop: DesktopProfile::DEFAULT,
-            name: "Emperor",
-            family: Family::Klondike,
-            rules: RuleText {
-                summary: "Build down in alternating colours, moving one card at a time.",
-                layout: "Each of ten columns starts with three hidden cards below one exposed card. The 64 undealt cards become the stock.",
-                stock: "Draw one card to the waste. There is no redeal.",
-                tip: "Clear a column to make space for a single card of any rank.",
-                objective: "Complete all eight foundations, from Ace to King in suit.",
-                moves: &[
-                    "Play the top card of a tableau column or the waste. An exposed alternating run can be transferred as a shortcut if each extra card has a spare empty column.",
-                    "Build tableau columns down by one rank, alternating red and black; turn up newly uncovered cards.",
-                    "Start a foundation with an Ace and build it in suit. Either copy can start a separate foundation.",
-                ],
-            },
-            difficulty: Difficulty::Hard,
-            tags: &["two decks", "alternating colors", "single cards", "no redeal"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::forty_thieves::emperor::DEFINITION,
     Definition {
         id: LINKS,
         factory: links,
@@ -5691,7 +5658,7 @@ mod tests {
             eight_off(),
             seahaven(),
             spider_with_profile(SpiderProfile::Spiderette),
-            forty_thieves(),
+            crate::engine::forty_thieves::forty_thieves(),
             copper_gate(),
             evening_star(),
             turning_mill(),
@@ -5741,7 +5708,7 @@ mod tests {
             alaska(),
             double_klondike(),
             thirteens(),
-            emperor(),
+            crate::engine::forty_thieves::emperor(),
             links(),
             rank_and_file(),
             corner_suite(),

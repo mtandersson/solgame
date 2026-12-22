@@ -16,3 +16,17 @@ Display-independent draw-one Klondike. The game accepts typed actions; clients n
 Shuffle version 1 and a 64-bit seed identify a deal. Seed 5 has a full 127-action winning replay in `tests/fixtures/seed-5.replay`. Treat changing the shuffle or initial dealing order as a replay-format change. The headless integration test checks the whole replay and rewinds it to its initial deal.
 
 Run `cargo test -p solgame-core` from the workspace.
+
+## Moving an existing game declaration
+
+Choose a module under `src/games/` by the rule builders the game shares, not
+its catalog filter. For example, Emperor and Forty Thieves share a stock and
+tableau recipe but keep different display families. The game file owns the
+stable ID, factory, catalog text and desktop profile. It selects typed rules
+from the family builders; it does not implement a second engine or controller.
+
+Move one small batch at a time. Replace each old registry entry **in place** with
+the game's definition, keep prior public factory/ID paths as re-exports, and
+preserve the existing rule/shuffle revisions. Check catalog order, complete
+metadata, deterministic deals and save/replay against the previous revision
+before migrating the next batch.

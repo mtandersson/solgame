@@ -6,6 +6,7 @@
 //! one aggregate count: this never says where an unseen card is, or what it is.
 use crate::{
     art::{centered, pip, plate, rgb, words},
+    dialog_style,
     palette::palette,
 };
 use macroquad::prelude::*;
@@ -222,7 +223,7 @@ impl Overview {
 
     fn paint(&self, game: &RuleGame, panel: Rect) {
         let census = census(game);
-        plate(panel, 8., Color::new(0.97, 0.98, 0.99, 0.96));
+        dialog_style::panel(panel);
         words(
             "Card overview",
             panel.x + 8.,
@@ -240,7 +241,7 @@ impl Overview {
         for (index, &suit) in SUITS.iter().enumerate() {
             let y = panel.y + 38. + index as f32 * CELL_H;
             let ink = if matches!(suit, Suit::Hearts | Suit::Diamonds) {
-                rgb(0xb3261e)
+                rgb(dialog_style::red(palette()))
             } else {
                 rgb(palette().ink)
             };

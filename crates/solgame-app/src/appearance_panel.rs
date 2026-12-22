@@ -2,6 +2,7 @@ use crate::palette::palette;
 use crate::{
     appearance::Appearance,
     art::{card_back_themed, centered, face_themed, plate, rgb, words, BackTheme, FaceTheme},
+    dialog_style,
 };
 use macroquad::prelude::*;
 use solgame_core::{scoring::Mode as ScoringMode, Card, Rank, Suit};
@@ -22,10 +23,6 @@ const PICKER: Rect = Rect::new(152., 75., 696., 570.);
 
 fn frame() -> crate::viewport::ModalFrame {
     crate::viewport::ModalFrame::for_window(OPTIONS.size(), OPTIONS.h, OPTIONS.point())
-}
-
-fn inset(r: Rect) -> Rect {
-    Rect::new(r.x + 1., r.y + 1., r.w - 2., r.h - 2.)
 }
 
 fn picker_frame() -> crate::viewport::ModalFrame {
@@ -218,14 +215,13 @@ pub fn draw(look: Appearance, focus: usize) {
     let frame = frame();
     let mouse = frame.cursor();
     frame.paint(|| {
-        frame.scrim(Color::new(0.03, 0.06, 0.04, 0.83));
+        frame.scrim(dialog_style::SCRIM);
         paint(look, focus, mouse);
     });
 }
 
 fn paint(look: Appearance, focus: usize, mouse: Vec2) {
-    plate(OPTIONS, 6., rgb(palette().border));
-    plate(inset(OPTIONS), 5., rgb(palette().surface));
+    dialog_style::panel(OPTIONS);
     plate(
         Rect::new(OPTIONS.x + 1., OPTIONS.y + 1., OPTIONS.w - 2., 34.),
         5.,
@@ -326,7 +322,7 @@ fn paint(look: Appearance, focus: usize, mouse: Vec2) {
         ("Card transfers", 514., 544., 318.),
     ] {
         words(title, x, y, 17., rgb(palette().accent));
-        draw_line(x, y + 6., x + w, y + 6., 1., rgb(palette().border));
+        dialog_style::rule(x, y + 6., w);
     }
     let rows = [
         ("Reduced motion", look.reduced_motion, "M"),
@@ -471,7 +467,7 @@ fn paint(look: Appearance, focus: usize, mouse: Vec2) {
         for (i, label) in labels.iter().enumerate() {
             let r = segment(group, i);
             if focus == group && i == selected {
-                frame_focus(r);
+                dialog_style::focus_ring(r);
             }
             plate(
                 r,
@@ -510,40 +506,8 @@ fn paint(look: Appearance, focus: usize, mouse: Vec2) {
     .into_iter()
     .enumerate()
     {
-        if focus == 11 + i {
-            frame_focus(r);
-        }
-        plate(
-            r,
-            4.,
-            rgb(if r.contains(mouse) || r == CLOSE {
-                palette().button
-            } else {
-                palette().bar
-            }),
-        );
-        centered(
-            label,
-            r.center().x,
-            r.y + 22.,
-            17.,
-            if r.contains(mouse) || r == CLOSE {
-                WHITE
-            } else {
-                rgb(palette().ink)
-            },
-        );
+        dialog_style::button(r, label, 17., r == CLOSE, focus == 11 + i, mouse);
     }
-}
-fn frame_focus(r: Rect) {
-    draw_rectangle_lines(
-        r.x - 3.,
-        r.y - 3.,
-        r.w + 6.,
-        r.h + 6.,
-        2.,
-        rgb(palette().accent),
-    );
 }
 
 #[cfg(test)]
@@ -768,7 +732,7 @@ impl FacePicker {
         let frame = picker_frame();
         let mouse = frame.cursor();
         frame.paint(|| {
-            frame.scrim(Color::new(0.03, 0.06, 0.04, 0.83));
+            frame.scrim(dialog_style::SCRIM);
             self.paint(look, mouse);
         });
     }
@@ -813,7 +777,7 @@ impl FacePicker {
         }
         for (rect, label) in [(DECK_BACK, "Back"), (DECK_APPLY, "Use deck")] {
             if rect.contains(mouse) {
-                frame_focus(rect);
+                dialog_style::focus_ring(rect);
             }
             plate(rect, 5., rgb(palette().button));
             centered(label, rect.center().x, rect.center().y + 8., 23., WHITE);

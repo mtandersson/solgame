@@ -1,8 +1,9 @@
-//! Stock-to-waste draws, recycling and the visible waste fan.
+//! Stock-to-waste draws, recycling, the visible waste fan, and stock-row deals.
 
 use std::cmp::Ordering;
 
-use super::{CardState, Event, Events, IllegalMove, Redeals, RuleGame, Snapshot, ZoneRole};
+use super::super::spec::DealRowWidth;
+use super::{CardState, Event, Events, IllegalMove, Redeals, RuleGame, Snapshot, ZoneId, ZoneRole};
 
 impl RuleGame {
     /// How many waste cards are shown fanned: the cards of the newest stock draw
@@ -121,6 +122,61 @@ impl RuleGame {
                 from: stock,
                 to: waste,
                 count: n as u8,
+            });
+        }
+    }
+
+    pub(super) fn deal_row_plan(&self) -> Result<(ZoneId, Vec<ZoneId>), IllegalMove> {
+        let rule = self.spec.deal_row.ok_or(IllegalMove::NoStock)?;
+        let stock = self
+            .spec
+            .first_of(ZoneRole::Stock)
+            .ok_or(IllegalMove::NoStock)?;
+        let remaining = self.zone(stock).len();
+        if remaining == 0 {
+            return Err(IllegalMove::Empty);
+        }
+        let mut targets = self.spec.zones_of(rule.to);
+        if rule.width == DealRowWidth::OccupiedOnly {
+            let first = targets.first().copied();
+            targets.retain(|&zone| !self.zone(zone).is_empty());
+            if targets.is_empty() {
+                targets.extend(first);
+            }
+        }
+        if let DealRowWidth::DivertFinalPartial { to } = rule.width {
+            if remaining < targets.len() {
+                let alternate = self.spec.zones_of(to);
+                if remaining != alternate.len() {
+                    return Err(IllegalMove::CountOutOfRange);
+                }
+                if alternate.iter().any(|&zone| !self.zone(zone).is_empty()) {
+                    return Err(IllegalMove::DoesNotFit);
+                }
+                return Ok((stock, alternate));
+            }
+        }
+        let count = rule
+            .width
+            .count(remaining, targets.len())
+            .ok_or(IllegalMove::Empty)?;
+        if rule.require_no_empty && targets.iter().any(|&t| self.zone(t).is_empty()) {
+            return Err(IllegalMove::BlockedByEmptyZone);
+        }
+        targets.truncate(count);
+        Ok((stock, targets))
+    }
+
+    pub(super) fn apply_checked_deal_row(&mut self, events: &mut Events) {
+        let (stock, targets) = self.deal_row_plan().expect("checked");
+        for to in targets {
+            let mut c = self.state.zones[stock.index()].pop().expect("checked");
+            c.face_up = true;
+            self.state.zones[to.index()].push(c);
+            events.push(Event::CardsMoved {
+                from: stock,
+                to,
+                count: 1,
             });
         }
     }

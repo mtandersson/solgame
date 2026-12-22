@@ -10,11 +10,11 @@ body { display: flex; flex-direction: column; background: #214d40; font: 14px sy
 #notice { display: flex; gap: 12px; align-items: center; justify-content: center; padding: 5px 12px; background: #fff3cd; color: #3d2f00; }
 #stage { position: relative; flex: 1; min-height: 0; }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
-#status { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; color: #fffff0; font-size: 18px; background: #214d40; }
+#status { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 16px; padding: 24px; text-align: center; color: #fffff0; font-size: 18px; background: #214d40; }
 [hidden] { display: none !important; }
 button { font: inherit; padding: 2px 10px; cursor: pointer; }
 </style>
-<div id="notice">Preview: games, settings and statistics are not saved yet. Closing or reloading this page starts over. <button type="button">Hide</button></div>
+<div id="notice" hidden>This browser is not saving Solgame. Games, settings and statistics are lost when this page is closed or reloaded. <button type="button">Hide</button></div>
 <div id="stage">
 <canvas id="glcanvas" tabindex="0" aria-label="Solgame card table"></canvas>
 <p id="status" role="status">Loading Solgame…</p>
@@ -24,12 +24,11 @@ button { font: inherit; padding: 2px 10px; cursor: pointer; }
 "use strict";
 const status = document.getElementById("status");
 const notice = document.getElementById("notice");
-let started = false, broken = false, inProgress = false, copied = 0, audio = null;
+let started = false, broken = false, closing = 0, copied = 0, audio = null, database = null;
 
 function fail(text) {
     if (broken) return;
     broken = true;
-    inProgress = false;
     status.textContent = text;
     status.hidden = false;
 }
@@ -38,7 +37,10 @@ function stopped() {
         : "Could not start Solgame. It needs a current browser with WebGL.");
 }
 window.addEventListener("error", stopped);
-window.addEventListener("beforeunload", event => { if (inProgress) event.preventDefault(); });
+// 1: a deal that is safe if this browser saves. 2: something that is not saved.
+window.addEventListener("beforeunload", event => {
+    if (!broken && (closing === 2 || closing === 1 && !database)) event.preventDefault();
+});
 notice.querySelector("button").addEventListener("click", () => {
     notice.hidden = true;
     window.dispatchEvent(new Event("resize"));
@@ -73,11 +75,12 @@ for (const type of ["keydown", "keyup"]) {
 // Keys Solgame uses that would otherwise also act on the browser. gl.js covers
 // F1 to F10 and the arrows. Ctrl+T, Ctrl+W and Ctrl+N cannot be taken over.
 const ctrlKeys = new Set(["KeyA", "KeyB", "KeyC", "KeyD", "KeyE", "KeyF", "KeyG", "KeyH", "KeyI",
-    "KeyJ", "KeyK", "KeyL", "KeyM", "KeyO", "KeyP", "KeyR", "KeyS", "KeyU", "KeyX", "KeyY", "KeyZ",
+    "KeyJ", "KeyK", "KeyL", "KeyM", "KeyO", "KeyP", "KeyR", "KeyS", "KeyU", "KeyV", "KeyX", "KeyY", "KeyZ",
     "Equal", "Minus", "Digit0", "Enter"]);
 const altKeys = new Set(["KeyG", "KeyE", "KeyV", "KeyO", "KeyH"]);
 function ownKey(event) {
     if (event.metaKey) return false;
+    if (event.code === "F11" || event.code === "F12") return !event.ctrlKey && !event.shiftKey && !event.altKey;
     if (event.code === "AltLeft" || event.code === "AltRight") return true;
     if (event.altKey) return !event.ctrlKey && altKeys.has(event.code);
     if (event.ctrlKey) return ctrlKeys.has(event.code) && (!event.shiftKey || event.code === "KeyZ" || event.code === "Equal");
@@ -103,6 +106,99 @@ window.addEventListener("blur", () => {
     for (const key of [340, 341, 342, 344, 345, 346]) wasm_exports.key_up(key, 0);
 });
 
+// Solgame keeps its files in memory. This copies every change to IndexedDB and
+// hands the files back on the next visit.
+const STORE = "files";
+let saved = [], changes = new Map();
+
+function openDatabase() {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open("solgame", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+        request.onblocked = () => reject(new Error("Browser storage is blocked"));
+    });
+}
+function readFiles(db) {
+    return new Promise((resolve, reject) => {
+        const files = [];
+        const transaction = db.transaction(STORE);
+        transaction.objectStore(STORE).openCursor().onsuccess = event => {
+            const cursor = event.target.result;
+            if (!cursor) return;
+            files.push({ path: new TextEncoder().encode(cursor.key), ...cursor.value });
+            cursor.continue();
+        };
+        transaction.oncomplete = () => resolve(files);
+        transaction.onabort = () => reject(transaction.error);
+    });
+}
+function notSaving(error) {
+    if (broken) return;
+    console.error("Not saving:", error);
+    database = null;
+    notice.hidden = false;
+    window.dispatchEvent(new Event("resize"));
+}
+function change(path, file) {
+    if (changes.size === 0) queueMicrotask(writeChanges);
+    changes.set(path, file);
+}
+// Runs after the frame that made the changes, so they are stored together and
+// scratch files that came and went are never written.
+function writeChanges() {
+    const batch = changes;
+    changes = new Map();
+    if (!database) return;
+    try {
+        const transaction = database.transaction(STORE, "readwrite");
+        const store = transaction.objectStore(STORE);
+        for (const [path, file] of batch) {
+            if (file) store.put(file, path); else store.delete(path);
+        }
+        transaction.onabort = () => notSaving(transaction.error);
+    } catch (error) {
+        notSaving(error);
+    }
+}
+
+// Two open copies would overwrite each other's files, so only one may play.
+function claim(options) {
+    return new Promise(resolve => {
+        let ours = false;
+        navigator.locks.request("solgame", options, lock => {
+            ours = lock !== null;
+            resolve(ours);
+            return lock && new Promise(() => {});
+        }).catch(error => {
+            // Refused, as when the browser blocks storage: play without a lock.
+            if (!ours) { console.warn("No lock:", error); resolve(true); return; }
+            database?.close();
+            database = null;
+            canvas.hidden = true;
+            fail("Solgame continues in another tab. Reload this page to play here instead.");
+        });
+    });
+}
+async function onlyCopy() {
+    // Missing when the page is not served over HTTPS or from localhost.
+    if (!navigator.locks) return;
+    // A page being reloaded may take a moment to let go.
+    for (let attempt = 0; attempt < 5; attempt++) {
+        if (await claim({ ifAvailable: true })) return;
+        await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    status.textContent = "Solgame is already open in another tab.";
+    const button = document.createElement("button");
+    button.textContent = "Play here instead";
+    status.append(button);
+    button.focus();
+    await new Promise(resolve => button.addEventListener("click", resolve, { once: true }));
+    status.textContent = "Loading Solgame…";
+    await claim({ steal: true });
+}
+
 const memory = (pointer, length) => new Uint8Array(wasm_memory.buffer, pointer, length);
 miniquad_add_plugin({
     register_plugin(imports) {
@@ -111,8 +207,23 @@ miniquad_add_plugin({
             solgame_wall_ms: () => Date.now(),
             solgame_random: () => crypto.getRandomValues(new Uint32Array(1))[0],
             solgame_fullscreen: () => document.fullscreenElement ? 1 : 0,
-            solgame_in_progress: active => { inProgress = active !== 0; },
+            solgame_closing: loses => { closing = loses; },
             solgame_copied: () => copied,
+            solgame_saved_count: () => saved.length,
+            solgame_saved_path_len: index => saved[index].path.length,
+            solgame_saved_len: index => saved[index].bytes.length,
+            solgame_saved_read(index, path, content) {
+                const file = saved[index];
+                memory(path, file.path.length).set(file.path);
+                memory(content, file.bytes.length).set(file.bytes);
+                return file.modified;
+            },
+            solgame_keep(path, pathLength, content, length, modified) {
+                change(new TextDecoder().decode(memory(path, pathLength)), { bytes: memory(content, length).slice(), modified });
+            },
+            solgame_forget(path, pathLength) {
+                change(new TextDecoder().decode(memory(path, pathLength)), null);
+            },
             solgame_copy(pointer, length) {
                 const text = new TextDecoder().decode(memory(pointer, length));
                 copied = 0;
@@ -144,6 +255,17 @@ miniquad_add_plugin({
 // Same steps as load() in gl.js, which only logs a failed download or start.
 (async () => {
     let bytes;
+    await onlyCopy();
+    try {
+        const db = await openDatabase();
+        saved = await readFiles(db);
+        // Another tab took over meanwhile.
+        if (broken) { db.close(); return; }
+        database = db;
+        db.onclose = () => notSaving(new Error("The browser closed its storage"));
+    } catch (error) {
+        notSaving(error);
+    }
     try {
         const response = await fetch("./solgame.wasm");
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -161,6 +283,7 @@ miniquad_add_plugin({
         wasm_memory = exports.memory;
         wasm_exports = exports;
         if (version !== exports.crate_version()) throw new Error("gl.js does not match solgame.wasm");
+        if (broken) return;
         exports.main();
         if (broken) return;
         started = true;

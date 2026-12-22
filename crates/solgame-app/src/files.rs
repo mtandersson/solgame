@@ -1,5 +1,6 @@
 //! The files Solgame keeps. Desktop builds use the real file system. A browser
-//! has none, so there the same calls work on files held in memory.
+//! has none, so there the same calls work on files held in memory, which the page keeps in
+//! browser storage.
 use std::path::PathBuf;
 
 #[cfg(not(target_arch = "wasm32"))]

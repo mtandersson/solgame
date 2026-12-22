@@ -44,12 +44,15 @@ shell, build it and serve it on your own computer:
 ```
 
 Then open <http://localhost:8000/>. Without `--serve` the page is only built, into
-`target/web`. Nothing is kept between visits yet: games, settings and statistics
-start over when the page is closed or reloaded, so Save, Continue, Automatic
-saving and Exit are left out. Browsers keep Ctrl+T and Ctrl+W for their tabs, so
-there **Ctrl+A** toggles the toolbar and **Ctrl+S** changes Auto on new deals.
+`target/web`. Games, settings, statistics and notes are kept in that browser on
+that computer, and the deal on the table is saved after every move. Clearing the
+browser's site data removes them. Only one tab can play at a time. The browser
+closes its own tabs, so Exit is left out, and it keeps Ctrl+T and Ctrl+W to
+itself: there **Ctrl+A** toggles the toolbar and **Ctrl+V** changes Auto on new
+deals.
 What differs from the desktop lives in `web/index.html` and, in
-`crates/solgame-app/src`, `platform.rs` and `files.rs` (files held in memory).
+`crates/solgame-app/src`, `platform.rs` and `files.rs` (files held in memory
+and copied to browser storage).
 Use `files` instead of `std::fs` for anything the player keeps. Phones and tablets are not supported.
 
 ### Window name in development builds

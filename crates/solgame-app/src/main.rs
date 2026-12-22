@@ -2527,6 +2527,14 @@ fn active_attempt_state(table: &Table) -> (solgame_app::history::AttemptId, Opti
     }
 }
 
+/// The deal a browser must keep while it is played: unfinished, with moves.
+#[cfg(target_arch = "wasm32")]
+fn open_deal(table: &Table) -> Option<Result<solgame_core::engine::save::SaveGame, String>> {
+    let open = live_rules(table).outcome() == GenericOutcome::Playing
+        && active_attempt_state(table).1.is_some();
+    open.then(|| current_save(table))
+}
+
 /// Result of switching games with automatic per-game saves.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct SwitchOutcome {
@@ -3596,6 +3604,8 @@ async fn choose_opening_game(
 
 #[macroquad::main(settings)]
 async fn main() {
+    #[cfg(target_arch = "wasm32")]
+    solgame_app::files::load();
     art::load_fonts();
     view_options::load();
     let monitor = window_size::Monitor::watch(APP_ID);
@@ -3610,7 +3620,12 @@ async fn main() {
     let (checkpoint, selection) = if explicit_seed {
         (None, None)
     } else {
-        match autosave::restore_last(view_options::current().autosave, &history) {
+        #[cfg(not(target_arch = "wasm32"))]
+        let last = autosave::restore_last(view_options::current().autosave, &history);
+        #[cfg(target_arch = "wasm32")]
+        let last =
+            autosave::TableFile::for_user().restore(view_options::current().autosave, &history);
+        match last {
             Ok(Some(saved)) => (Some(saved), None),
             result => {
                 let failed = result.is_err();
@@ -3702,6 +3717,8 @@ async fn main() {
     let mut last_played = None;
     let mut hints = Hints::default();
     let mut last_slot: Option<(String, bool)> = None;
+    #[cfg(target_arch = "wasm32")]
+    let mut table_file = autosave::TableFile::for_user();
     loop {
         if exit_requested() {
             break;
@@ -3710,7 +3727,13 @@ async fn main() {
         #[cfg(target_arch = "wasm32")]
         {
             view_options::sync_fullscreen();
-            platform::in_progress(active_attempt_state(&table).1.is_some());
+            let deal = table_file.update(
+                open_deal(&table),
+                window.focused,
+                view_options::current().autosave,
+            );
+            let note = notes_panel.as_ref().is_some_and(notes::Notes::unsaved);
+            platform::closing(if note { platform::Closing::Loses } else { deal });
         }
         macroquad::input::utils::repeat_all_miniquad_input(&mut window, subscriber);
         // Consume once each frame, including frames dispatched to another
@@ -4717,8 +4740,8 @@ async fn main() {
         }
         let (checkpoint_key, checkpoint_cancelled) = checkpoint_input(
             pending_checkpoint,
-            chrome::Tool::Save.available() && is_key_pressed(chrome::Tool::Save.code()),
-            chrome::Tool::Resume.available() && is_key_pressed(chrome::Tool::Resume.code()),
+            is_key_pressed(chrome::Tool::Save.code()),
+            is_key_pressed(chrome::Tool::Resume.code()),
             is_key_pressed(KeyCode::Escape),
             left_pressed,
             mouse,

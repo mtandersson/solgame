@@ -26,6 +26,38 @@ fn tree() -> MutexGuard<'static, Tree> {
     TREE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Take over the files of earlier visits. Call once, before any file is used.
+#[cfg(target_arch = "wasm32")]
+pub fn load() {
+    let mut tree = tree();
+    for (path, bytes, modified) in platform::saved_files() {
+        restore(&mut tree, path.into(), bytes, modified);
+    }
+}
+
+/// Only files are kept between visits, so their directories follow from them.
+fn restore(tree: &mut Tree, path: PathBuf, bytes: Vec<u8>, modified: SystemTime) {
+    for dir in path.ancestors().skip(1) {
+        if dir.parent().is_some() {
+            tree.insert(dir.into(), Node::Dir);
+        }
+    }
+    tree.insert(path, Node::File { bytes, modified });
+}
+
+/// Pass a changed or removed file on to browser storage.
+#[cfg(target_arch = "wasm32")]
+fn changed(tree: &Tree, path: &Path) {
+    let Some(name) = path.to_str() else { return };
+    if let Some(Node::File { bytes, modified }) = tree.get(path) {
+        platform::keep_file(name, bytes, *modified);
+    } else {
+        platform::forget_file(name);
+    }
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn changed(_: &Tree, _: &Path) {}
+
 fn error<T>(kind: ErrorKind) -> io::Result<T> {
     Err(kind.into())
 }
@@ -121,14 +153,14 @@ impl Write for File {
         if !self.writable {
             return error(ErrorKind::PermissionDenied);
         }
-        match tree().get_mut(&self.path) {
-            Some(Node::File { bytes, modified }) => {
-                bytes.extend_from_slice(data);
-                *modified = platform::wall_clock();
-                Ok(data.len())
-            }
-            _ => error(ErrorKind::NotFound),
-        }
+        let mut tree = tree();
+        let Some(Node::File { bytes, modified }) = tree.get_mut(&self.path) else {
+            return error(ErrorKind::NotFound);
+        };
+        bytes.extend_from_slice(data);
+        *modified = platform::wall_clock();
+        changed(&tree, &self.path);
+        Ok(data.len())
     }
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
@@ -162,6 +194,7 @@ impl OpenOptions {
         let mut tree = tree();
         check_new(&tree, path)?;
         tree.insert(path.into(), new_file(Vec::new()));
+        changed(&tree, path);
         Ok(File {
             path: path.into(),
             unread: io::Cursor::default(),
@@ -199,6 +232,7 @@ pub fn write(path: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> io::Result<(
     }
     check_parent(&tree, path)?;
     tree.insert(path.into(), new_file(contents.as_ref().to_vec()));
+    changed(&tree, path);
     Ok(())
 }
 
@@ -208,6 +242,7 @@ pub fn remove_file(path: impl AsRef<Path>) -> io::Result<()> {
     match tree.get(path) {
         Some(Node::File { .. }) => {
             tree.remove(path);
+            changed(&tree, path);
             Ok(())
         }
         Some(Node::Dir) => error(ErrorKind::IsADirectory),
@@ -226,6 +261,8 @@ pub fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()> {
     check_parent(&tree, to)?;
     tree.remove(from);
     tree.insert(to.into(), node);
+    changed(&tree, from);
+    changed(&tree, to);
     Ok(())
 }
 
@@ -237,6 +274,7 @@ pub fn hard_link(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()>
     let node = file_node(&tree, from.as_ref())?;
     check_new(&tree, to)?;
     tree.insert(to.into(), node);
+    changed(&tree, to);
     Ok(())
 }
 
@@ -366,6 +404,21 @@ mod tests {
         assert!(file.write_all(b"x").is_err());
         file.read_to_string(&mut text).unwrap();
         assert_eq!(text, "three");
+    }
+
+    #[test]
+    fn files_of_an_earlier_visit_bring_their_directories() {
+        let path = PathBuf::from("/visit/solgame/history/lost/x");
+        restore(
+            &mut tree(),
+            path.clone(),
+            b"old".into(),
+            SystemTime::UNIX_EPOCH,
+        );
+        assert_eq!(read(&path).unwrap(), b"old");
+        assert_eq!(names(Path::new("/visit/solgame")), ["history"]);
+        let modified = symlink_metadata(&path).unwrap().modified().unwrap();
+        assert_eq!(modified, SystemTime::UNIX_EPOCH);
     }
 
     #[test]

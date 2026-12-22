@@ -2,9 +2,15 @@
 //! and sound output. The browser functions are supplied by `web/index.html`.
 use std::time::SystemTime;
 
-/// Whether this build can keep files between launches. The browser version
-/// cannot yet, so it must not offer to save or resume.
-pub const PERSISTENT: bool = !cfg!(target_arch = "wasm32");
+/// What closing the page now means for the player. `web/index.html` reads the
+/// numbers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Closing {
+    LosesNothing = 0,
+    /// Nothing is lost as long as the browser stores files.
+    Kept = 1,
+    Loses = 2,
+}
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
@@ -48,11 +54,19 @@ mod web {
         fn solgame_copied() -> u32;
         fn solgame_play(pcm: *const u8, len: usize, rate: u32);
         fn solgame_fullscreen() -> u32;
-        fn solgame_in_progress(active: u32);
+        fn solgame_closing(loses: u32);
+        // Files the page read from browser storage before it started the program.
+        fn solgame_saved_count() -> usize;
+        fn solgame_saved_path_len(index: usize) -> usize;
+        fn solgame_saved_len(index: usize) -> usize;
+        /// Fill both buffers and return the time of the last change.
+        fn solgame_saved_read(index: usize, path: *mut u8, bytes: *mut u8) -> f64;
+        fn solgame_keep(path: *const u8, path_len: usize, bytes: *const u8, len: usize, ms: f64);
+        fn solgame_forget(path: *const u8, path_len: usize);
     }
 
     // SAFETY (every call below): the page defines these functions before it
-    // starts the program, and reads passed memory only during the call.
+    // starts the program, and uses passed memory only during the call.
 
     /// `std::time::Instant` panics here because the target has no clock.
     #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -118,9 +132,44 @@ mod web {
         unsafe { solgame_fullscreen() != 0 }
     }
 
-    /// Let the page ask before closing while a deal would be lost.
-    pub fn in_progress(active: bool) {
-        unsafe { solgame_in_progress(active.into()) };
+    /// Every file kept by an earlier visit: path, content and time of change.
+    pub fn saved_files() -> Vec<(String, Vec<u8>, SystemTime)> {
+        (0..unsafe { solgame_saved_count() })
+            .filter_map(|index| {
+                let mut path = vec![0; unsafe { solgame_saved_path_len(index) }];
+                let mut bytes = vec![0; unsafe { solgame_saved_len(index) }];
+                // SAFETY: the page fills exactly the lengths it just reported.
+                let ms =
+                    unsafe { solgame_saved_read(index, path.as_mut_ptr(), bytes.as_mut_ptr()) };
+                Some((
+                    String::from_utf8(path).ok()?,
+                    bytes,
+                    UNIX_EPOCH + millis(ms),
+                ))
+            })
+            .collect()
+    }
+
+    /// Keep a file for later visits. The page stores everything that changed in
+    /// one frame together.
+    pub fn keep_file(path: &str, bytes: &[u8], modified: SystemTime) {
+        let ms = modified
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs_f64()
+            * 1000.;
+        unsafe {
+            solgame_keep(path.as_ptr(), path.len(), bytes.as_ptr(), bytes.len(), ms);
+        }
+    }
+
+    pub fn forget_file(path: &str) {
+        unsafe { solgame_forget(path.as_ptr(), path.len()) };
+    }
+
+    /// Let the page ask before closing when something would be lost.
+    pub fn closing(closing: super::Closing) {
+        unsafe { solgame_closing(closing as u32) };
     }
 }
 

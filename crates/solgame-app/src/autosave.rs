@@ -5,6 +5,8 @@ use crate::{
     variant::{Variant, VARIANTS},
     PreparedCheckpoint,
 };
+#[cfg(any(test, target_arch = "wasm32"))]
+use solgame_app::platform::Closing;
 use solgame_app::{
     files as fs,
     history::History,
@@ -70,6 +72,7 @@ fn read_record(path: &Path) -> io::Result<Option<String>> {
     Ok(Some(record))
 }
 
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub fn restore_last(
     enabled: bool,
     history: &io::Result<History>,
@@ -80,6 +83,7 @@ pub fn restore_last(
     load_last(enabled, &path, history, Store::for_game)
 }
 
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 fn load_last(
     enabled: bool,
     path: &std::path::Path,
@@ -105,6 +109,16 @@ fn load_last(
     if save.deal.game.as_str() != game_id || record != token(&save) {
         return Err("Last-game record and checkpoint do not match".into());
     }
+    // Keep the valid save on disk; quit or switch will update it, and winning
+    // or an explicit replacement already clears it through the active loop.
+    unfinished(save, history)
+}
+
+/// The deal in `save`, unless it has ended.
+fn unfinished(
+    save: SaveGame,
+    history: &io::Result<History>,
+) -> Result<Option<PreparedCheckpoint>, String> {
     if let Some(attempt) = solgame_app::history::AttemptId::from_bytes(&save.attempt) {
         if history
             .as_ref()
@@ -121,9 +135,138 @@ fn load_last(
         Ok(_) | Err(solgame_core::engine::save::SaveError::AlreadyFinished) => return Ok(None),
         Err(error) => return Err(error.to_string()),
     }
-    // Keep the valid save on disk; quit or switch will update it, and winning
-    // or an explicit replacement already clears it through the active loop.
     PreparedCheckpoint::prepare(Saved::Generic(save), history, false).map(Some)
+}
+
+/// A browser closes a page without telling the program, so there the deal on the
+/// table is kept after every change instead of on exit. It has a file of its own:
+/// the slots hold only deals the player has left, and there is no last-game record.
+#[cfg(any(test, target_arch = "wasm32"))]
+pub struct TableFile {
+    store: io::Result<Store>,
+    /// What `update` last saw: the deal without its exact time, how many
+    /// `TIME_STEP_MS` it has lasted, focus, and the setting.
+    seen: Option<(Option<SaveGame>, u64, bool, bool)>,
+    /// Whether the file holds a deal written here.
+    written: bool,
+    closing: Closing,
+}
+
+/// The most played time that closing a tab can lose.
+#[cfg(any(test, target_arch = "wasm32"))]
+const TIME_STEP_MS: u64 = 5_000;
+
+#[cfg(any(test, target_arch = "wasm32"))]
+impl TableFile {
+    #[cfg(target_arch = "wasm32")]
+    pub fn for_user() -> Self {
+        Self::new(
+            solgame_app::files::data_dir()
+                .map(|dir| Store::new(dir.join("table.bin")))
+                .ok_or_else(|| io::Error::other("no data directory")),
+        )
+    }
+
+    fn new(store: io::Result<Store>) -> Self {
+        Self {
+            store,
+            seen: None,
+            written: false,
+            closing: Closing::LosesNothing,
+        }
+    }
+
+    pub fn restore(
+        &self,
+        enabled: bool,
+        history: &io::Result<History>,
+    ) -> Result<Option<PreparedCheckpoint>, String> {
+        if !enabled {
+            return Ok(None);
+        }
+        let store = self.store.as_ref().map_err(ToString::to_string)?;
+        match store.load_any().map_err(|e| e.to_string())? {
+            Some(Saved::Generic(save)) => unfinished(save, history),
+            None => Ok(None),
+        }
+    }
+
+    /// Called every frame with the unfinished deal on the table, if any.
+    pub fn update(
+        &mut self,
+        deal: Option<Result<SaveGame, String>>,
+        focused: bool,
+        enabled: bool,
+    ) -> Closing {
+        let (deal, error) = match deal {
+            Some(Ok(save)) => (Some(save), None),
+            Some(Err(error)) => (None, Some(error)),
+            None => (None, None),
+        };
+        // Hiding or closing a tab stops the frames at once, so the time played
+        // is kept now and then too, and when the page loses focus.
+        let steps = deal
+            .as_ref()
+            .map_or(0, |save| save.elapsed_ms / TIME_STEP_MS);
+        let timeless = deal.clone().map(|save| SaveGame {
+            elapsed_ms: 0,
+            ..save
+        });
+        if let Some(error) = error {
+            // Too long to save: an earlier position is better than none.
+            if self.closing != Closing::Loses {
+                eprintln!("Could not keep the deal: {error}");
+            }
+            self.seen = None;
+            self.closing = Closing::Loses;
+            return self.closing;
+        }
+        let now = Some((timeless, steps, focused, enabled));
+        if self.seen == now {
+            return self.closing;
+        }
+        self.seen = now;
+        self.closing = match deal {
+            Some(save) if enabled => match self.write(&save) {
+                Ok(()) => Closing::Kept,
+                Err(error) => {
+                    eprintln!("Could not keep the deal: {error}");
+                    Closing::Loses
+                }
+            },
+            other => {
+                self.clear();
+                if other.is_some() {
+                    Closing::Loses
+                } else {
+                    Closing::LosesNothing
+                }
+            }
+        };
+        self.closing
+    }
+
+    fn write(&mut self, save: &SaveGame) -> Result<(), String> {
+        let store = self.store.as_ref().map_err(ToString::to_string)?;
+        // The store never replaces a file it cannot read, but in a browser the
+        // player has no way to remove it, and no deal would be kept again.
+        if !self.written && store.load_any().is_err() {
+            store.clear().map_err(|e| e.to_string())?;
+        }
+        store.save_generic(save).map_err(|e| e.to_string())?;
+        self.written = true;
+        Ok(())
+    }
+
+    /// Only ever removes a deal written here, not a file that could not be read.
+    fn clear(&mut self) {
+        if let (true, Ok(store)) = (self.written, &self.store) {
+            match store.clear() {
+                Ok(()) => self.written = false,
+                Err(error) => eprintln!("Could not forget the last deal: {error}"),
+            }
+        }
+    }
 }
 
 fn marker_id(record: &str) -> Result<&str, String> {
@@ -406,5 +549,75 @@ mod tests {
         );
         assert!(slot(vegas.deal.game.as_str())?.exists());
         Ok(())
+    }
+
+    #[test]
+    fn the_deal_on_the_table_is_kept_as_it_changes() -> io::Result<()> {
+        let root = std::env::temp_dir().join(format!("solgame-table-file-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let path = root.join("table.bin");
+        let history = Ok(History::new(root.join("history")));
+        let mut file = TableFile::new(Ok(Store::new(path.clone())));
+        let restored = || {
+            let file = TableFile::new(Ok(Store::new(path.clone())));
+            match file.restore(true, &history).unwrap() {
+                Some(PreparedCheckpoint::FortyThieves(table)) => Some(table.save().unwrap()),
+                Some(_) => panic!("expected FreeCell"),
+                None => None,
+            }
+        };
+
+        // An unreadable file from an earlier visit stays until there is a new deal.
+        fs::create_dir_all(&root)?;
+        fs::write(&path, b"broken")?;
+        assert!(file.restore(true, &history).is_err());
+        assert_eq!(file.update(None, true, true), Closing::LosesNothing);
+        assert_eq!(fs::read(&path)?, b"broken");
+
+        let line = |cell: usize| {
+            let mut free = GenericTable::new("freecell", 5).unwrap();
+            let zone = free.game.spec().zones_of(ZoneRole::Cell)[0];
+            free.transfer(column_spot(&free, 3, 6), Spot { zone, index: 0 });
+            if cell == 1 {
+                free.undo();
+                free.transfer(column_spot(&free, 4, 6), Spot { zone, index: 0 });
+            }
+            free.save().unwrap()
+        };
+        let first = line(0);
+        let mut other = line(1);
+        other.attempt = first.attempt.clone();
+        assert_ne!(first.actions, other.actions);
+        for save in [&first, &other] {
+            let closing = file.update(Some(Ok(save.clone())), true, true);
+            assert_eq!(closing, Closing::Kept);
+            assert_eq!(restored().unwrap().actions, save.actions, "same length");
+        }
+
+        // Time is written in steps and when the page loses focus, not every frame.
+        let mut later = other.clone();
+        later.elapsed_ms = 3 * TIME_STEP_MS;
+        file.update(Some(Ok(later.clone())), true, true);
+        assert!(restored().unwrap().elapsed_ms >= later.elapsed_ms);
+        let written = fs::read(&path)?;
+        later.elapsed_ms += TIME_STEP_MS - 1;
+        file.update(Some(Ok(later.clone())), true, true);
+        assert_eq!(fs::read(&path)?, written);
+        file.update(Some(Ok(later.clone())), false, true);
+        assert!(restored().unwrap().elapsed_ms >= later.elapsed_ms);
+
+        // A deal that cannot be saved leaves the last good position.
+        let failed = file.update(Some(Err("too long".into())), true, true);
+        assert_eq!(failed, Closing::Loses);
+        assert_eq!(restored().unwrap().actions, later.actions);
+
+        // Switched off, nothing is kept and closing loses the deal.
+        let off = file.update(Some(Ok(later.clone())), true, false);
+        assert_eq!(off, Closing::Loses);
+        assert!(restored().is_none());
+        assert_eq!(file.update(Some(Ok(later)), true, true), Closing::Kept);
+        assert_eq!(file.update(None, true, true), Closing::LosesNothing);
+        assert!(restored().is_none());
+        fs::remove_dir_all(&root)
     }
 }

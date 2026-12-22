@@ -1,10 +1,20 @@
 //! Auto on the shared table with real finished Spider positions.
 use solgame_app::{generic_table::GenericTable, table_motion::TableMotion};
 use solgame_core::engine::{assist, Action as EngineAction, Event, Game as _, ZoneRole};
-use solgame_core::spider::Action;
 
 const ONE_SUIT: &str = include_str!("fixtures/spider-auto-1suit.replay");
 const SPIDERETTE: &str = include_str!("fixtures/spider-auto-spiderette.replay");
+
+/// A step of a replay file.
+#[derive(Clone, Copy)]
+enum Action {
+    DealRow,
+    Move {
+        from: usize,
+        index: usize,
+        to: usize,
+    },
+}
 
 fn fixture(script: &str, profile: &str) -> (u64, usize, Vec<Action>) {
     let mut tokens = script.split_whitespace();

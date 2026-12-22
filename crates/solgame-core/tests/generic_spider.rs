@@ -35,7 +35,7 @@ fn long_playouts_collect_runs_without_losing_a_card_and_rewind() {
                     .collect();
                 rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1);
                 let pick = (rng >> 33) as usize;
-                let pool = if !suited.is_empty() && pick % 5 > 0 {
+                let pool = if !suited.is_empty() && !pick.is_multiple_of(5) {
                     &suited
                 } else {
                     &legal

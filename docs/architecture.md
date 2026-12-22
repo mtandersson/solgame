@@ -2,7 +2,7 @@
 
 Status: proposed. Supersedes the "do not design a universal rule language" line in `docs/design.md`; everything else in that document (layer boundaries, stable deals, milestones) still stands.
 
-## Where the code is today
+## Where the code started
 
 Five playable variants (Klondike draw-1/3, FreeCell, one-suit Spider, Pyramid). Each one is hand-written end to end:
 
@@ -80,7 +80,7 @@ solgame-tools     CLI: validate specs, run solver/random-playout smoke tests, pr
 
 - **Per game, required:** spec validates; a seeded deal fixture pins the first deal; a recorded winning or representative replay passes through `apply` and rewinds through `undo`. Specs without a fixture fail CI-style checks in `solgame-tools`.
 - **Engine-level:** property tests that every action from `legal_actions` applies, every illegal one is rejected, undo after any action restores the exact board, and card count is conserved.
-- **Equivalence tests:** generic engine vs the five legacy engines on random playouts until the legacy code is deleted.
+- **Stable deals:** recorded fingerprints of openings and play (`crates/solgame-core/tests/stable_deals.rs`) catch a change to a seeded deal or to the set of legal actions.
 - **Solvability smoke tests** where games promise winnable deals (FreeCell) via a bounded solver in `solgame-tools`.
 - **UI:** the renderer is exercised against `View` snapshots; native interaction checks follow `docs/linux-playtest.md`.
 
@@ -111,14 +111,14 @@ solgame-tools     CLI: validate specs, run solver/random-playout smoke tests, pr
 
 ## Progress
 
-- Shared types (`Game` trait, `Action`, `Event`, `View`, `GameId`/`DealId`), the declarative spec vocabulary and the generic `RuleGame` interpreter live in `solgame_core::engine`. Klondike (draw 1 and 3) is ported as `engine::klondike::klondike(draw)` and verified against the legacy engine by deal, per-position legality, state and undo equivalence tests plus the seed-5 replay (`crates/solgame-core/tests/generic_klondike.rs`).
-- FreeCell is ported too (`engine::freecell::freecell()`, adds cell capacity, `MaxRun::FreeCells`, `DealStep::RoundRobin`), verified by random-playout equivalence tests.
-- Spider (1 and 2 suits) is ported (`engine::spider::spider(two_suit)`; adds `Action::DealRow`, `CollectRule`, `DealStep::Heights`, custom `run_suits`), verified the same way.
-- Pyramid is ported (`engine::pyramid::pyramid()`; adds `Action::Remove`/`Pair`, `PairRule`, zone `blocked_by` exposure, `WinRule::ZonesEmpty`). All four legacy engines now have generic equivalents; a finished game accepts no further actions (`IllegalMove::GameOver`).
-- `engine::assist` provides `foundation_action`, `safe_foundation_action` and `finish_plan` over any spec, matching the legacy advice (Klondike seed-5 replay, FreeCell playouts).
+- Shared types (`Game` trait, `Action`, `Event`, `View`, `GameId`/`DealId`), the declarative spec vocabulary and the generic `RuleGame` interpreter live in `solgame_core::engine`. Klondike (draw 1 and 3) is ported as `engine::klondike::klondike(draw)`, with the seed-5 replay in `crates/solgame-core/tests/generic_klondike.rs`.
+- FreeCell is ported too (`engine::freecell::freecell()`, adds cell capacity, `MaxRun::FreeCells`, `DealStep::RoundRobin`).
+- Spider (1 and 2 suits) is ported (`engine::spider::spider(two_suit)`; adds `Action::DealRow`, `CollectRule`, `DealStep::Heights`, custom `run_suits`).
+- Pyramid is ported (`engine::pyramid::pyramid()`; adds `Action::Remove`/`Pair`, `PairRule`, zone `blocked_by` exposure, `WinRule::ZonesEmpty`). A finished game accepts no further actions (`IllegalMove::GameOver`).
+- `engine::assist` provides `foundation_action`, `safe_foundation_action` and `finish_plan` over any spec.
 - `solgame_app::generic_table::GenericTable` is the shared-engine controller (focus, selection, undo, autoplay, finish, generic save) for stock/waste/foundation/cell/tableau games; `generic_board::GenericBoard` gives its geometry.
 - The generic save format lives in `engine::save` (`SaveGame`: `DealId` plus ordered `Action`s, length-prefixed, CRC-checked, schema version separate from rule revisions; replay refuses unknown games and changed revisions). `resume.rs` reads and writes only this format.
-- Every game in the app is a registry game on `generic_table::GenericTable`, and saves are written and read in the generic format only. What is left of the old vocabulary is the legacy `Game` types in core, which serve tests; retiring them is #366.
+- Every game in the app is a registry game on `generic_table::GenericTable`, and saves are written and read in the generic format only. The hand-written per-game engines that came first are gone (#366); each was matched move for move before it was removed.
 
 ## Order of work
 
@@ -129,7 +129,7 @@ After that: spec batches run in parallel, one family per thread.
 ## Risks
 
 - The vocabulary grows without bound. Mitigation: a predicate needs two games that use it, otherwise write a native rule set.
-- Behaviour drift during the port. Mitigation: equivalence tests and pinned replays before deleting legacy engines.
+- Behaviour drift in the shared rules. Mitigation: recorded fingerprints and pinned replays.
 - Hidden-information and scoring games (Pyramid scoring, Vegas scoring, timed play) are outside the first model. Add scoring as a separate event-driven layer later.
 - Licensing: original names where needed, original rules text and art, no copied assets.
 

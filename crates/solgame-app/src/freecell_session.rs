@@ -3,11 +3,25 @@ use crate::{
     generic_table::{GenericTable, Spot},
     session::CommandError,
 };
-pub use solgame_core::freecell::{Move, Pile};
 use solgame_core::{
     engine::{freecell::FREECELL, Action, Game as _, ZoneId, ZoneRole},
     Card, Suit,
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pile {
+    Column(usize),
+    Cell(usize),
+    Foundation(Suit),
+}
+
+/// `count` cards from the top of `from`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Move {
+    pub from: Pile,
+    pub to: Pile,
+    pub count: usize,
+}
 
 #[derive(Debug, Clone, Copy)]
 pub enum Command {

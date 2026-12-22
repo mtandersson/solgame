@@ -1,7 +1,7 @@
 use crate::palette::palette;
 use crate::{
     art::{plate, rgb, text_width, words},
-    shortcut_button,
+    dialog_style,
     variant::Variant,
 };
 use macroquad::prelude::*;
@@ -139,16 +139,16 @@ impl Picker {
         let frame = frame();
         let mouse = frame.cursor();
         frame.paint(|| {
-            frame.scrim(Color::new(0.03, 0.06, 0.04, 0.76));
+            frame.scrim(dialog_style::SCRIM);
             self.paint(title, mouse);
         });
     }
 
     fn paint(&self, title: &str, mouse: Vec2) {
-        plate(PANEL, 12., rgb(palette().surface));
+        dialog_style::panel(PANEL);
         let heading = format!("Select deal · {title}");
         let size = (26. * (520. / text_width(&heading, 26.).max(1.)).min(1.)).floor();
-        words(&heading, 240., 239., size, rgb(palette().accent));
+        words(&heading, 240., 239., size, rgb(palette().ink));
         plate(
             Rect::new(240., 259., 520., 47.),
             6.,
@@ -175,8 +175,13 @@ impl Picker {
         } else {
             "Type a deal number, then press Enter."
         };
-        words(prompt, 240., 344., 18., rgb(palette().ink));
-        shortcut_button(
+        let ink = if self.invalid {
+            dialog_style::red(palette())
+        } else {
+            palette().ink
+        };
+        words(prompt, 240., 344., 18., rgb(ink));
+        dialog_style::button(
             START,
             if self.pending.is_some() {
                 "Confirm"
@@ -184,10 +189,12 @@ impl Picker {
                 "Start deal"
             },
             18.,
+            true,
+            false,
             mouse,
         );
-        shortcut_button(RANDOM, "Random (F2)", 18., mouse);
-        shortcut_button(CANCEL, "Cancel (Esc)", 18., mouse);
+        dialog_style::button(RANDOM, "Random (F2)", 18., false, false, mouse);
+        dialog_style::button(CANCEL, "Cancel (Esc)", 18., false, false, mouse);
     }
 }
 #[cfg(test)]

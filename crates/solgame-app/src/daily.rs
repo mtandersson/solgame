@@ -9,8 +9,8 @@
 use crate::{
     appearance::{atomic_save, user_config},
     art::{centered, plate, rgb, words},
+    dialog_style,
     palette::palette,
-    shortcut_button,
     variant::Variant,
 };
 use macroquad::prelude::*;
@@ -336,9 +336,9 @@ impl Daily {
 
     fn paint(&self, mouse: Vec2, frame: crate::viewport::ModalFrame) {
         let p = palette();
-        frame.scrim(Color::new(0., 0., 0., 0.45));
-        plate(PANEL, 10., rgb(p.surface));
-        words("Daily patience", 270., 122., 24., rgb(p.accent));
+        frame.scrim(dialog_style::SCRIM);
+        dialog_style::panel(PANEL);
+        words("Daily patience", 270., 122., 24., rgb(p.ink));
         words(
             "The same deal for everyone, by UTC date",
             270.,
@@ -437,8 +437,8 @@ impl Daily {
             13.,
             rgb(p.muted),
         );
-        shortcut_button(PLAY, "Play this day", 18., mouse);
-        shortcut_button(CLOSE, "Close", 18., mouse);
+        dialog_style::button(PLAY, "Play this day", 18., true, false, mouse);
+        dialog_style::button(CLOSE, "Close", 18., false, false, mouse);
         words(
             "Arrows: pick a day · PgUp/PgDn: month · Home: today · Enter: play",
             270.,

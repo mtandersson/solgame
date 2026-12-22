@@ -2,9 +2,9 @@
 //! count (#494). It reads counts only: it never names a face-down or stock
 //! card, never invents a rule and never changes the board.
 use crate::{
-    art::{plate, rgb, text_width, words},
+    art::{rgb, text_width, words},
+    dialog_style,
     palette::palette,
-    shortcut_button,
 };
 use macroquad::prelude::*;
 use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
@@ -94,15 +94,15 @@ impl Piles {
         let frame = frame();
         let mouse = frame.cursor();
         frame.paint(|| {
-            frame.scrim(Color::new(0., 0., 0., 0.45));
+            frame.scrim(dialog_style::SCRIM);
             let p = palette();
-            plate(PANEL, 10., rgb(p.surface));
+            dialog_style::panel(PANEL);
             words(
                 &format!("Piles · {}", self.title),
                 120.,
                 142.,
                 24.,
-                rgb(p.accent),
+                rgb(p.ink),
             );
             words(
                 "Counts only; hidden cards stay hidden.",
@@ -129,7 +129,7 @@ impl Piles {
                     rgb(p.muted),
                 );
             }
-            shortcut_button(CLOSE, "Close (Esc)", 16., mouse);
+            dialog_style::button(CLOSE, "Close (Esc)", 16., true, false, mouse);
         });
     }
 }

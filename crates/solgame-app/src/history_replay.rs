@@ -1,7 +1,7 @@
 use macroquad::prelude::{Rect, Vec2};
 use solgame_app::{
     history::{AttemptId, Deal, RecordedScore, Variant, Win},
-    resume::Profile,
+    spec_game::SpecGame,
 };
 use solgame_core::scoring::Mode as ScoringMode;
 
@@ -15,9 +15,10 @@ pub fn row_at(wins: &[Win], mouse: Vec2) -> Option<usize> {
     (0..wins.len().min(PAGE)).find(|&index| row(index).contains(mouse))
 }
 
-pub fn replay_profile(deal: Deal) -> Option<Profile> {
-    let profile = crate::variant::Variant::from_history(deal.variant)?.checkpoint_profile()?;
-    (profile.shuffle_version() == deal.shuffle_version).then_some(profile)
+/// The game to deal again, unless its shuffle has changed since `deal`.
+pub fn replay_game(deal: Deal) -> Option<SpecGame> {
+    let game = crate::variant::Variant::from_history(deal.variant)?.spec_game();
+    (game.shuffle_version() == deal.shuffle_version).then_some(game)
 }
 
 #[derive(Default)]
@@ -50,9 +51,9 @@ impl Selection {
         self.armed.take().is_some()
     }
 
-    pub fn request(&mut self, wins: &[Win]) -> Option<(Profile, u64)> {
+    pub fn request(&mut self, wins: &[Win]) -> Option<(SpecGame, u64)> {
         let win = wins.get(self.index)?;
-        let profile = replay_profile(win.deal)?;
+        let profile = replay_game(win.deal)?;
         if self.armed.take() == Some(win.attempt) || !crate::appearance::confirm_abandon() {
             Some((profile, win.deal.seed))
         } else {
@@ -102,7 +103,7 @@ mod tests {
         assert!(selected.cancel());
         assert_eq!(selected.request(&wins), None);
         let spider = solgame_app::spec_game::SpecGame::from_id("spider-1suit").unwrap();
-        assert_eq!(selected.request(&wins), Some((Profile::Spec(spider), 28)));
+        assert_eq!(selected.request(&wins), Some((spider, 28)));
         selected.step(wins.len(), true);
         assert_eq!(selected.index(), 0);
         assert_eq!(selected.request(&wins), None);
@@ -124,7 +125,7 @@ mod tests {
         // Same seed/profile but not the same attempt, so it may not confirm.
         assert_eq!(selected.request(&[old]), None);
         let spec = solgame_app::spec_game::SpecGame::from_id("klondike-draw3").unwrap();
-        let replay = Some((Profile::Spec(spec), 5));
+        let replay = Some((spec, 5));
         assert_eq!(selected.request(&[old]), replay);
         assert_eq!(selected.replay_scoring(&[old]), Some(ScoringMode::None));
         assert_eq!(selected.request(&[vegas]), None);
@@ -182,7 +183,7 @@ fn every_catalog_game_resumes_exactly_and_replays_with_a_fresh_attempt() -> std:
     let store = Store::new(dir.join("manual"));
     let mut table = solgame_app::generic_table::GenericTable::new("klondike-draw1", 0).unwrap();
     for &game in crate::variant::VARIANTS.iter() {
-        let profile = game.checkpoint_profile().unwrap();
+        let profile = game.spec_game();
         launch_deal(&mut table, profile, 5);
         let opening = table.game.clone();
         assert_eq!(opening.spec().id, game.spec().id);
@@ -203,7 +204,7 @@ fn every_catalog_game_resumes_exactly_and_replays_with_a_fresh_attempt() -> std:
         let win = Attempt::start(deal).won(70);
         let records = history.as_ref().unwrap();
         assert!(records.record(win)?);
-        let replay = replay_profile(win.deal).unwrap();
+        let replay = replay_game(win.deal).unwrap();
         launch_deal(&mut table, replay, win.deal.seed);
         assert_eq!(table.game, opening);
         let (fresh, _) = table.attempt_state();

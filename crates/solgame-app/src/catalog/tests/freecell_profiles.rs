@@ -4,11 +4,12 @@ use crate::{
     GenericSpot, PreparedCheckpoint,
 };
 use macroquad::prelude::Vec2;
+use solgame_app::spec_game::SpecGame;
 use solgame_app::{
     generic_board::GenericBoard,
     generic_table::GenericTable,
     history::{History, Variant as NativeVariant},
-    resume::{Profile, Store},
+    resume::Store,
 };
 use solgame_core::engine::{Game as _, RuleGame, ZoneId, ZoneRole};
 
@@ -55,7 +56,7 @@ fn round_trip(table: &mut GenericTable) -> io::Result<()> {
     let store = Store::new(dir.join("checkpoint"));
     let history = Ok(History::new(dir.join("history")));
     store.save_generic(&save)?;
-    launch_deal(table, Profile::Klondike(solgame_core::DrawProfile::One), 1);
+    launch_deal(table, SpecGame::from_id("klondike-draw1").unwrap(), 1);
     PreparedCheckpoint::load(&store, &history, false)
         .unwrap()
         .install(table);

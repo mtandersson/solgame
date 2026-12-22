@@ -71,7 +71,7 @@ fn golf_search_keeps_rush_and_classic_identities_separate() {
     assert_eq!(golf().favorite_key(), "golf-non-wrapping");
     assert_eq!(Variant::from_favorite_key("golf"), Some(golf()));
     assert_eq!(golf().spec().id.as_str(), "golf-non-wrapping");
-    assert_ne!(rush.checkpoint_profile(), golf().checkpoint_profile());
+    assert_ne!(rush.spec_game(), golf().spec_game());
     assert_ne!(rush.history_variant(), golf().history_variant());
 }
 

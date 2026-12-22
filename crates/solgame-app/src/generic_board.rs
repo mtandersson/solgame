@@ -857,10 +857,9 @@ impl GenericBoard {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::klondike_game::KlondikeGame as Game;
     use macroquad::prelude::vec2;
     use solgame_core::engine::{registry, Action, Game as _};
-    use solgame_core::{DrawProfile, Move, Suit};
+    use solgame_core::Suit;
 
     fn generic(id: &str, seed: u64) -> RuleGame {
         registry::lookup_str(id).unwrap().start(seed).unwrap()
@@ -931,10 +930,9 @@ mod tests {
             board.slot(waste).unwrap(),
             native.slot(Zone::Waste).unwrap(),
         );
-        let old = crate::golf_game::GolfGame::new(11, solgame_core::golf::Profile::NonWrapping);
         for (column, zone) in spec.zones_of(ZoneRole::Tableau).into_iter().enumerate() {
             let rects = board.card_rects(&game, zone);
-            let expected = native.column(&old, column);
+            let expected = native.column(&game, column);
             assert_eq!(rects.len(), expected.len(), "column {column}");
             for (got, want) in rects.into_iter().zip(expected) {
                 assert_rect(got, want);
@@ -1291,13 +1289,11 @@ mod tests {
     }
 
     #[test]
-    fn klondike_zones_land_on_the_legacy_rectangles() {
+    fn klondike_zones_land_on_the_layout_rectangles() {
         let layout = BoardLayout::KLONDIKE;
-        let mut legacy = Game::with_draw_profile(5, DrawProfile::One);
         let mut game = generic("klondike-draw1", 5);
-        // Reach a position with hidden cards, a waste and moved cards on both engines.
+        // Reach a position with hidden cards and a waste.
         for _ in 0..3 {
-            legacy.apply(Move::Draw).unwrap();
             game.apply(Action::Draw).unwrap();
         }
         let board = GenericBoard::new(&game, layout);
@@ -1320,7 +1316,7 @@ mod tests {
             );
         }
         for (c, id) in spec.zones_of(ZoneRole::Tableau).into_iter().enumerate() {
-            let want = layout.column(&legacy, c);
+            let want = layout.column(&game, c);
             let got = board.card_rects(&game, id);
             assert_eq!(got.len(), want.len());
             for (a, b) in got.iter().zip(&want) {
@@ -1330,9 +1326,8 @@ mod tests {
     }
 
     #[test]
-    fn freecell_zones_land_on_the_legacy_rectangles() {
+    fn freecell_zones_land_on_the_layout_rectangles() {
         let layout = BoardLayout::FREECELL;
-        let legacy = crate::freecell_game::FreecellGame::new(7);
         let game = generic("freecell", 7);
         let board = GenericBoard::new(&game, layout);
         let spec = game.spec();
@@ -1340,7 +1335,7 @@ mod tests {
             assert_rect(board.slot(id).unwrap(), layout.slot(Zone::Cell(i)).unwrap());
         }
         for (c, id) in spec.zones_of(ZoneRole::Tableau).into_iter().enumerate() {
-            let want = layout.column(&legacy, c);
+            let want = layout.column(&game, c);
             let got = board.card_rects(&game, id);
             assert_eq!(got.len(), want.len());
             for (a, b) in got.iter().zip(&want) {

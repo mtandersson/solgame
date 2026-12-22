@@ -8,11 +8,11 @@
 //!
 //!   SOLGAME_E2E_SAVE=$XDG_DATA_HOME/solgame/checkpoint.bin \
 //!   SOLGAME_E2E_TOKENS=tokens.txt cargo test -p solgame-app --test gui_e2e_klondike -- --ignored
-use solgame_app::klondike_game::KlondikeGame;
-use solgame_app::resume::{Saved, Store};
+use solgame_app::resume::Store;
 use solgame_app::session::{
     Command, Destination, DrawProfile, Session, Snapshot, Source, Suit, VisibleCard,
 };
+use solgame_core::engine::{Game as _, ZoneRole};
 
 fn suit(s: &str) -> Option<Suit> {
     Suit::ALL
@@ -63,7 +63,7 @@ fn window_and_headless_klondike_boards_match() {
         eprintln!("skipped: set SOLGAME_E2E_SAVE and SOLGAME_E2E_TOKENS (see module docs)");
         return;
     };
-    let Some(Saved::Generic(saved)) = Store::new(save.into()).load_any().unwrap() else {
+    let Some(saved) = Store::new(save.into()).load().unwrap() else {
         panic!("no generic save from the window");
     };
     let seed = saved.deal.seed;
@@ -75,11 +75,13 @@ fn window_and_headless_klondike_boards_match() {
             .unwrap_or_else(|e| panic!("headless rejected {token}: {e:?}"));
     }
     let headless = session.snapshot();
-    let window = KlondikeGame::from_rules(saved.replay().unwrap()).unwrap();
+    let window = saved.replay().unwrap();
+    let spec = window.spec();
+    let pile = |role| window.zone(spec.first_of(role).unwrap());
     assert_eq!(window.move_count(), headless.moves);
-    assert_eq!(window.stock_len(), headless.stock_count);
+    assert_eq!(pile(ZoneRole::Stock).len(), headless.stock_count);
     // Draw 1 shows only the newest waste card; it and the pile's emptiness must agree.
-    let waste = window.waste();
+    let waste: Vec<_> = pile(ZoneRole::Waste).iter().map(|c| c.card).collect();
     assert_eq!(
         &waste[waste.len().saturating_sub(headless.waste_visible.len())..],
         headless.waste_visible.as_slice(),
@@ -87,16 +89,14 @@ fn window_and_headless_klondike_boards_match() {
         describe(&headless)
     );
     assert_eq!(waste.is_empty(), headless.waste_visible.is_empty());
-    for (i, suit) in Suit::ALL.into_iter().enumerate() {
-        assert_eq!(window.foundation(suit).len(), headless.foundations[i].count);
-        assert_eq!(
-            window.foundation(suit).last().copied(),
-            headless.foundations[i].top
-        );
+    for (i, zone) in spec.zones_of(ZoneRole::Foundation).into_iter().enumerate() {
+        let cards = window.zone(zone);
+        assert_eq!(cards.len(), headless.foundations[i].count);
+        assert_eq!(cards.last().map(|c| c.card), headless.foundations[i].top);
     }
-    for (c, column) in headless.columns.iter().enumerate() {
-        let cards: Vec<VisibleCard> = window
-            .column(c)
+    for (c, zone) in spec.zones_of(ZoneRole::Tableau).into_iter().enumerate() {
+        let cards: Vec<_> = window
+            .zone(zone)
             .iter()
             .map(|t| {
                 if t.face_up {
@@ -107,8 +107,8 @@ fn window_and_headless_klondike_boards_match() {
             })
             .collect();
         assert_eq!(
-            &cards,
-            column,
+            cards,
+            headless.columns[c],
             "column {} differs\nheadless: {}",
             c + 1,
             describe(&headless)

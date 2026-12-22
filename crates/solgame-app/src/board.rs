@@ -1,5 +1,4 @@
 //! Shared board geometry. Rule commands and card selection stay in controllers.
-use crate::klondike_game::KlondikeGame as Game;
 use macroquad::prelude::{Rect, Vec2};
 use solgame_core::Suit;
 
@@ -138,44 +137,18 @@ pub trait TableauView {
     fn face_up(&self, column: usize) -> impl ExactSizeIterator<Item = bool> + '_;
 }
 
-impl TableauView for Game {
+#[cfg(test)]
+impl TableauView for solgame_core::engine::RuleGame {
     fn column_count(&self) -> usize {
-        Self::COLUMN_COUNT
+        self.spec()
+            .zones_of(solgame_core::engine::ZoneRole::Tableau)
+            .len()
     }
     fn face_up(&self, column: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
-        self.column(column).iter().map(|card| card.face_up)
-    }
-}
-
-impl TableauView for crate::freecell_game::FreecellGame {
-    fn column_count(&self) -> usize {
-        self.columns().len()
-    }
-    fn face_up(&self, column: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
-        std::iter::repeat_n(true, self.columns().get(column).map_or(0, Vec::len))
-    }
-}
-
-impl TableauView for crate::spider_game::SpiderGame {
-    fn column_count(&self) -> usize {
-        self.columns().len()
-    }
-    fn face_up(&self, column: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
-        self.columns()
-            .get(column)
-            .map(Vec::as_slice)
-            .unwrap_or_default()
-            .iter()
-            .map(|card| card.face_up)
-    }
-}
-
-impl TableauView for crate::golf_game::GolfGame {
-    fn column_count(&self) -> usize {
-        self.view().columns.len()
-    }
-    fn face_up(&self, column: usize) -> impl ExactSizeIterator<Item = bool> + '_ {
-        std::iter::repeat_n(true, self.view().columns.get(column).map_or(0, Vec::len))
+        let zone = self
+            .spec()
+            .zones_of(solgame_core::engine::ZoneRole::Tableau)[column];
+        self.zone(zone).iter().map(|card| card.face_up)
     }
 }
 
@@ -786,10 +759,16 @@ mod tests {
     #[test]
     fn both_tableaux_use_same_topmost_hit_testing() {
         let k = BoardLayout::KLONDIKE;
-        let klondike = Game::new(42);
+        let deal = |id| {
+            solgame_core::engine::registry::lookup_str(id)
+                .unwrap()
+                .start(42)
+                .unwrap()
+        };
+        let klondike = deal("klondike-draw1");
         assert_eq!(k.column(&klondike, 6)[1].y, k.row + 13.);
         let f = BoardLayout::FREECELL;
-        let freecell = crate::freecell_game::FreecellGame::new(42);
+        let freecell = deal("freecell");
         let rects = f.column(&freecell, 7);
         assert_eq!(rects.len(), 6);
         assert_eq!(rects[1].y, f.row + 25.);

@@ -80,7 +80,8 @@ use macroquad::prelude::*;
 #[cfg(test)]
 use solgame_app::history::Variant;
 use solgame_app::history::{AttemptId, History, Outcome, RecordedScore, Summary, Win};
-use solgame_app::resume::{Profile as CheckpointProfile, Store};
+use solgame_app::resume::Store;
+use solgame_app::spec_game::SpecGame;
 #[cfg(test)]
 use solgame_core::scoring::Mode as ScoringMode;
 use solgame_core::DrawProfile;
@@ -1339,7 +1340,7 @@ fn history_body(
     let page_hint;
     let status = if let (None, Ok(wins)) = (summary, recent) {
         if let Some(win) = wins.get(replay.index()) {
-            if history_replay::replay_profile(win.deal).is_some() {
+            if history_replay::replay_game(win.deal).is_some() {
                 dialog_style::button(
                     history_replay::BUTTON,
                     if replay.armed() {
@@ -1388,13 +1389,13 @@ impl PreparedCheckpoint {
         unrecorded_win: bool,
     ) -> Result<Self, String> {
         let saved = store
-            .load_any()
+            .load()
             .map_err(|e| e.to_string())?
             .ok_or("No local checkpoint found")?;
         Self::prepare(saved, history, unrecorded_win)
     }
     fn prepare(
-        saved: solgame_app::resume::Saved,
+        save: solgame_core::engine::save::SaveGame,
         history: &std::io::Result<History>,
         unrecorded_win: bool,
     ) -> Result<Self, String> {
@@ -1402,7 +1403,6 @@ impl PreparedCheckpoint {
             return Err("A win could not be recorded this session".into());
         }
         let history = history.as_ref().map_err(ToString::to_string)?;
-        let solgame_app::resume::Saved::Generic(save) = saved;
         GenericTable::from_save(save, history)
             .map(Self)
             .map_err(|e| e.to_string())
@@ -1700,11 +1700,8 @@ fn apply_auto_policy(table: &mut GenericTable, session_auto: &mut bool) {
 }
 
 fn replace_catalog_deal(table: &mut GenericTable, variant: CatalogVariant) {
-    let Some(profile) = variant.checkpoint_profile() else {
-        return;
-    };
     let seed = table.game.seed().wrapping_add(1);
-    launch_deal(table, profile, seed);
+    launch_deal(table, variant.spec_game(), seed);
 }
 
 #[cfg(test)]
@@ -1790,11 +1787,7 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
         deal_picker::next_title(variant, table.next_scoring()),
         "Klondike Vegas · Draw 3"
     );
-    launch_deal(
-        &mut table,
-        CheckpointProfile::Klondike(DrawProfile::Three),
-        77,
-    );
+    launch_deal(&mut table, SpecGame::from_id("klondike-draw3").unwrap(), 77);
     assert_eq!(table.save()?.deal.game.as_str(), VEGAS_DRAW3);
     assert_eq!(table.game.seed(), 77);
     let _ = switch_game_with_autosave(
@@ -1841,7 +1834,7 @@ fn returning_to_a_mark_restores_that_position_keeps_the_attempt_and_swaps_back(
     assert_eq!(branch.actions.len(), 3);
     // Return to the mark: the same attempt, the marked position, Undo and Redo still work.
     let restore = |table: &mut GenericTable, saved: solgame_core::engine::save::SaveGame| {
-        PreparedCheckpoint::prepare(solgame_app::resume::Saved::Generic(saved), &history, false)
+        PreparedCheckpoint::prepare(saved, &history, false)
             .unwrap()
             .install(table);
     };
@@ -1944,8 +1937,8 @@ fn continuing_the_game_on_the_table_never_loses_a_deal() -> std::io::Result<()> 
         let theirs = current_save(&other).unwrap();
         let game = mine.deal.game.as_str();
         let slot = slot(game)?;
-        let stored = || match slot.load_any().unwrap() {
-            Some(solgame_app::resume::Saved::Generic(save)) => save.attempt,
+        let stored = || match slot.load().unwrap() {
+            Some(save) => save.attempt,
             _ => panic!("the slot is empty"),
         };
 
@@ -1989,7 +1982,7 @@ fn unsupported_generic_checkpoint_does_not_replace_the_current_deal() -> std::io
     std::fs::create_dir_all(&path)?;
     std::fs::write(path.join("checkpoint"), &bytes)?;
     let mut table = GenericTable::new("klondike-draw1", 33).unwrap();
-    launch_deal(&mut table, CheckpointProfile::Spec(forty_thieves()), 33);
+    launch_deal(&mut table, forty_thieves(), 33);
     let before = table.save()?;
     let result = PreparedCheckpoint::load(&store, &history, false);
     assert!(result.is_err());
@@ -2012,13 +2005,13 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
     let mut legacy = GenericTable::new("klondike-draw1", 0).unwrap();
     replace_catalog_deal(&mut legacy, CatalogVariant::Spec(forty_thieves()));
     assert_eq!(legacy.game.seed(), 1);
-    launch_deal(&mut legacy, CheckpointProfile::Spec(forty_thieves()), 33);
+    launch_deal(&mut legacy, forty_thieves(), 33);
     let active = &mut legacy;
     active.draw();
     let save = active.save()?;
     store.save_generic(&save)?;
     let saved = PreparedCheckpoint::load(&store, &history, false).map_err(std::io::Error::other)?;
-    launch_deal(&mut legacy, CheckpointProfile::FreeCell, 8);
+    launch_deal(&mut legacy, SpecGame::from_id("freecell").unwrap(), 8);
     assert_eq!(legacy.game.spec().id.as_str(), "freecell");
     saved.install(&mut legacy);
     let active = &legacy;
@@ -2030,10 +2023,7 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
         seed: 33,
         shuffle_version: 1,
     };
-    assert_eq!(
-        history_replay::replay_profile(deal),
-        Some(CheckpointProfile::Spec(forty_thieves()))
-    );
+    assert_eq!(history_replay::replay_game(deal), Some(forty_thieves()));
     let win = Attempt::start(deal).won(104);
     let history = history?;
     history.record(win)?;
@@ -2047,19 +2037,11 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
         .install(&mut legacy);
     assert_eq!(legacy.game.spec().id.as_str(), "klondike-draw1");
     autosave::assert_resumed_save(legacy.save()?, &klondike, resuming);
-    // A checkpoint file from before the shared table still resumes FreeCell.
-    let freecell =
-        solgame_app::resume::Timeline::new(solgame_app::resume::HistoryProfile::FreeCell, 72)
-            .checkpoint(false)?;
-    store.save(&freecell)?;
-    PreparedCheckpoint::load(&store, &history, false)
-        .map_err(std::io::Error::other)?
-        .install(&mut legacy);
-    let resumed = &legacy;
-    assert_eq!(resumed.game.spec().id.as_str(), "freecell");
-    assert_eq!(resumed.game.seed(), 72);
-    let encoded = solgame_app::save_bridge::checkpoint_to_save(&freecell)?;
-    launch_deal(&mut legacy, CheckpointProfile::Spec(forty_thieves()), 33);
+    let mut played = GenericTable::new("freecell", 72)?;
+    let first = played.game.legal_actions()[0];
+    played.execute(first).unwrap();
+    let encoded = played.save()?;
+    launch_deal(&mut legacy, forty_thieves(), 33);
     store.save_generic(&encoded)?;
     PreparedCheckpoint::load(&store, &history, false)
         .map_err(std::io::Error::other)?
@@ -2159,15 +2141,10 @@ fn own_rules_on_the_board_have_a_catalog_identity() {
     );
 }
 
-fn launch_deal(table: &mut GenericTable, profile: CheckpointProfile, seed: u64) {
+fn launch_deal(table: &mut GenericTable, game: SpecGame, seed: u64) {
     use solgame_core::engine::klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3};
     let scoring = table.next_scoring();
-    let id = match profile {
-        CheckpointProfile::Spec(game) => game.id(),
-        legacy => solgame_app::save_bridge::game_id(legacy)
-            .or_else(|| solgame_app::resume::klondike_game_id(legacy))
-            .expect("the game is registered"),
-    };
+    let id = game.id();
     let classic = |draw| GenericTable::classic(draw, seed, scoring);
     *table = match id {
         KLONDIKE_DRAW1 => classic(DrawProfile::One),
@@ -2914,7 +2891,7 @@ fn two_suit_history_replay_starts_fresh_attempt_and_abandons_only_the_old_one() 
 
     let recorded = Attempt::start(Deal {
         variant,
-        shuffle_version: CheckpointProfile::SpiderTwo.shuffle_version(),
+        shuffle_version: SpecGame::from_id("spider-2suit").unwrap().shuffle_version(),
         seed: 777,
     })
     .won(66);
@@ -2945,7 +2922,9 @@ fn history_replay_launches_exact_historical_profile_seed_and_fresh_attempt() {
         .expect("Golf is a registered game");
     let original = Attempt::start(Deal {
         variant: golf,
-        shuffle_version: CheckpointProfile::GolfNonWrapping.shuffle_version(),
+        shuffle_version: SpecGame::from_id("golf-non-wrapping")
+            .unwrap()
+            .shuffle_version(),
         seed: 0,
     })
     .won(51);
@@ -3166,7 +3145,7 @@ async fn main() {
     if let Some(saved) = checkpoint {
         saved.install(&mut table);
     } else {
-        if let Some(profile) = selection.and_then(CatalogVariant::checkpoint_profile) {
+        if let Some(profile) = selection.map(CatalogVariant::spec_game) {
             let seed = table.game.seed();
             launch_deal(&mut table, profile, seed);
         }
@@ -3510,7 +3489,7 @@ async fn main() {
                 daily::Outcome::Close => daily_panel = None,
                 daily::Outcome::Play(day) => {
                     let (variant, seed) = daily::challenge(day);
-                    daily_launch = variant.checkpoint_profile().map(|p| (p, seed, None));
+                    daily_launch = Some((variant.spec_game(), seed, None));
                     if daily_launch.is_some() {
                         daily::note_attempt(day);
                     }
@@ -3649,10 +3628,10 @@ async fn main() {
             if !marked {
                 bookmark = None;
             }
-            chrome::set_bookmark(active_variant.checkpoint_profile().is_some(), marked);
+            chrome::set_bookmark(true, marked);
         }
         if menu.tool == Some(chrome::Tool::Mark) {
-            if may_interrupt && active_variant.checkpoint_profile().is_some() {
+            if may_interrupt {
                 let attempt = table.attempt_state().0;
                 chrome::message(match current_save(&table) {
                     Ok(save) => {
@@ -3676,12 +3655,8 @@ async fn main() {
                         return Err("The mark belongs to another deal".to_owned());
                     }
                     let here = current_save(&table)?;
-                    PreparedCheckpoint::prepare(
-                        solgame_app::resume::Saved::Generic(saved),
-                        &history,
-                        unrecorded_win,
-                    )?
-                    .install(&mut table);
+                    PreparedCheckpoint::prepare(saved, &history, unrecorded_win)?
+                        .install(&mut table);
                     {
                         table.stop_finish();
                         table.inherit_autoplay(session_auto, false);
@@ -4191,7 +4166,6 @@ async fn main() {
             checkpoint_frame().cursor(),
         );
         if !deal_input
-            && active_variant.checkpoint_profile().is_some()
             && catalog.is_none()
             && !switching
             && recent.is_none()
@@ -4363,8 +4337,7 @@ async fn main() {
         if deal_input
             || daily_launch.is_some()
             || recent.is_some()
-            || (active_variant.checkpoint_profile().is_some()
-                && history_key
+            || (history_key
                 && !escape
                 && confirm.is_none()
                 && (!victory_busy || is_key_pressed(chrome::Tool::History.code())))
@@ -4382,7 +4355,7 @@ async fn main() {
                         deal_picker::Outcome::Cancel => picker = None,
                         deal_picker::Outcome::Waiting => {}
                         deal_picker::Outcome::Start(seed) => {
-                            launch = active_variant.checkpoint_profile().map(|p| (p, seed, None));
+                            launch = Some((active_variant.spec_game(), seed, None));
                             picker = None;
                         }
                     }
@@ -5208,7 +5181,6 @@ mod shortcut_tests {
     #[test]
     fn two_suit_spider_checkpoint_replaces_only_after_confirmation() -> std::io::Result<()> {
         use solgame_core::engine::Game as _;
-        use solgame_core::spider::Action as SpiderAction;
         let mut table = GenericTable::new("klondike-draw3", 42)?;
         table.draw();
         let klondike = table.save()?;
@@ -5218,14 +5190,12 @@ mod shortcut_tests {
         let store = Store::new(path.clone());
         let history = Ok(History::new(root.join("history")));
 
-        // A checkpoint in the old Spider format, as an earlier build left it.
         let start = GenericTable::new("spider-2suit", 42)?;
-        let mut checkpoint = solgame_app::resume::Checkpoint::new(CheckpointProfile::SpiderTwo, 42);
-        checkpoint
-            .actions
-            .push(solgame_app::resume::Action::Spider(SpiderAction::DealRow));
+        let mut played = GenericTable::new("spider-2suit", 42)?;
+        played.execute(EngineAction::DealRow).unwrap();
+        let checkpoint = played.save()?;
         store.save_generic(&klondike)?;
-        store.save(&checkpoint)?;
+        store.save_generic(&checkpoint)?;
 
         let mut pending = Dialogs::new(host::WindowId(1));
         assert!(!accept_checkpoint(&mut pending, CheckpointCommand::Resume));
@@ -5240,7 +5210,7 @@ mod shortcut_tests {
         let mut dealt = start.game.clone();
         dealt.apply(EngineAction::DealRow).unwrap();
         assert_eq!(active.game.view(), dealt.view());
-        assert_eq!(active.save()?.attempt, checkpoint.attempt.to_bytes());
+        assert_eq!(active.save()?.attempt, checkpoint.attempt);
         active.undo();
         assert_eq!(active.game.view(), start.game.view());
 

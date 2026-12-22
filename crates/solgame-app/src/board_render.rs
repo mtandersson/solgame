@@ -645,8 +645,11 @@ mod tests {
         use solgame_core::engine::{forty_thieves::EMPEROR, registry};
 
         let emperor = registry::lookup_str(EMPEROR).unwrap().start(25).unwrap();
-        let vegas =
-            solgame_app::klondike_game::KlondikeGame::vegas(5, solgame_core::DrawProfile::Three);
+        let vegas = solgame_core::engine::RuleGame::new(
+            solgame_core::engine::klondike::vegas(solgame_core::DrawProfile::Three),
+            5,
+        )
+        .unwrap();
         for size in [
             vec2(640., 480.),
             vec2(1000., 685.),
@@ -664,7 +667,7 @@ mod tests {
             );
             for (game, lines, layout) in [
                 (&emperor, 1, GenericBoard::layout_for_game(&emperor)),
-                (vegas.rules(), 2, solgame_app::board::BoardLayout::KLONDIKE),
+                (&vegas, 2, solgame_app::board::BoardLayout::KLONDIKE),
             ] {
                 let board = GenericBoard::new(game, layout);
                 let stock = game.spec().first_of(ZoneRole::Stock).unwrap();

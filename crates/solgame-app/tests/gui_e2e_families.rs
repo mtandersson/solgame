@@ -2,12 +2,7 @@
 #![cfg(target_os = "linux")]
 
 use macroquad::prelude::Vec2;
-use solgame_app::{
-    board::BoardLayout,
-    generic_board::GenericBoard,
-    pyramid_board,
-    resume::{Saved, Store},
-};
+use solgame_app::{board::BoardLayout, generic_board::GenericBoard, pyramid_board, resume::Store};
 use solgame_core::engine::{
     assist, registry, save::SaveGame, Action, Game as _, RuleGame, ZoneRole,
 };
@@ -157,7 +152,7 @@ fn with_input(id: &str, seed: u64, options: &str, play: impl FnOnce(&Window, &mu
     w.input("key F11");
     w.input("key F11");
     wait(400);
-    let Some(Saved::Generic(save)) = store.load_any().unwrap() else {
+    let Some(save) = store.load().unwrap() else {
         panic!("no window save")
     };
     assert_eq!(save.deal, initial.deal);

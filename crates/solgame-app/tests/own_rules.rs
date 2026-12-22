@@ -3,7 +3,7 @@ use solgame_app::{
     generic_board::GenericBoard,
     generic_table::GenericTable,
     history::{Attempt, Deal, History, Variant},
-    resume::{Saved, Store},
+    resume::Store,
 };
 use solgame_core::engine::{
     house_rules::{EmptyColumns, HouseRules},
@@ -31,7 +31,7 @@ fn an_unfinished_deal_reloads_from_its_own_slot_with_its_own_rules() -> std::io:
     let slot = Store::in_dir(&dir, OWN)?;
     slot.save_generic(&table.save()?)?;
     assert!(!Store::in_dir(&dir, "klondike-draw1")?.exists());
-    let Some(Saved::Generic(save)) = slot.load_any()? else {
+    let Some(save) = slot.load()? else {
         panic!("the slot holds the deal");
     };
     let restored = GenericTable::from_save(save, &History::new(dir.join("history")))?;

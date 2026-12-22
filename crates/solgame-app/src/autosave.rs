@@ -10,7 +10,7 @@ use solgame_app::platform::Closing;
 use solgame_app::{
     files as fs,
     history::{AttemptId, History},
-    resume::{Saved, Store},
+    resume::Store,
     spec_game::SpecGame,
 };
 use solgame_core::engine::Game as _;
@@ -103,7 +103,7 @@ fn load_last(
         return Ok(None);
     }
     let store = slot(game_id).map_err(|e| e.to_string())?;
-    let Some(Saved::Generic(save)) = store.load_any().map_err(|e| e.to_string())? else {
+    let Some(save) = store.load().map_err(|e| e.to_string())? else {
         return Ok(None);
     };
     if save.deal.game.as_str() != game_id || record != token(&save) {
@@ -135,7 +135,7 @@ fn unfinished(
         Ok(_) | Err(solgame_core::engine::save::SaveError::AlreadyFinished) => return Ok(None),
         Err(error) => return Err(error.to_string()),
     }
-    PreparedCheckpoint::prepare(Saved::Generic(save), history, false).map(Some)
+    PreparedCheckpoint::prepare(save, history, false).map(Some)
 }
 
 /// A browser closes a page without telling the program, so there the deal on the
@@ -185,8 +185,8 @@ impl TableFile {
             return Ok(None);
         }
         let store = self.store.as_ref().map_err(ToString::to_string)?;
-        match store.load_any().map_err(|e| e.to_string())? {
-            Some(Saved::Generic(save)) => unfinished(save, history),
+        match store.load().map_err(|e| e.to_string())? {
+            Some(save) => unfinished(save, history),
             None => Ok(None),
         }
     }
@@ -250,7 +250,7 @@ impl TableFile {
         let store = self.store.as_ref().map_err(ToString::to_string)?;
         // The store never replaces a file it cannot read, but in a browser the
         // player has no way to remove it, and no deal would be kept again.
-        if !self.written && store.load_any().is_err() {
+        if !self.written && store.load().is_err() {
             store.clear().map_err(|e| e.to_string())?;
         }
         store.save_generic(save).map_err(|e| e.to_string())?;
@@ -321,7 +321,7 @@ fn retire_at(path: &Path, slot: impl FnOnce(&str) -> io::Result<Store>) -> io::R
     let Ok(game_id) = marker_id(&record) else {
         return Ok(());
     };
-    if let Some(Saved::Generic(save)) = slot(game_id)?.load_any()? {
+    if let Some(save) = slot(game_id)?.load()? {
         if save.deal.game.as_str() != game_id || (record != game_id && record != token(&save)) {
             return Ok(());
         }
@@ -333,9 +333,9 @@ fn retire_at(path: &Path, slot: impl FnOnce(&str) -> io::Result<Store>) -> io::R
     forget_record(path)
 }
 
-pub fn read(store: &Store, game: &str) -> Result<Option<Saved>, String> {
-    let saved = store.load_any().map_err(|e| e.to_string())?;
-    if let Some(Saved::Generic(save)) = &saved {
+pub fn read(store: &Store, game: &str) -> Result<Option<SaveGame>, String> {
+    let saved = store.load().map_err(|e| e.to_string())?;
+    if let Some(save) = &saved {
         if save.deal.game.as_str() != game {
             return Err("Saved game does not match the slot".into());
         }
@@ -374,8 +374,8 @@ pub fn discard(store: &Store, game: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub fn holds(saved: &Saved, attempt: AttemptId) -> bool {
-    matches!(saved, Saved::Generic(save) if save.attempt == attempt.to_bytes())
+pub fn holds(saved: &SaveGame, attempt: AttemptId) -> bool {
+    saved.attempt == attempt.to_bytes()
 }
 
 /// A deal that ended takes its own save with it, not that of another deal.

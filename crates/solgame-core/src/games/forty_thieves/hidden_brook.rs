@@ -2,19 +2,20 @@ use std::sync::Arc;
 
 use super::builders::{refill_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{
     ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule, ZoneRole,
 };
 
-pub const HIDDEN_BROOK: &str = "hidden-brook";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("hidden-brook", "Hidden Brook", None);
+pub const HIDDEN_BROOK: &str = IDENTITY.key;
 
 pub fn hidden_brook() -> Arc<GameSpec> {
     refill_table(
         ZoneRole::Stock,
-        HIDDEN_BROOK,
-        "Hidden Brook",
+        IDENTITY,
         TableRules {
             build: Link {
                 rank: RankStep::Descending,
@@ -35,9 +36,8 @@ pub fn hidden_brook() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(HIDDEN_BROOK, hidden_brook, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, hidden_brook, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Hidden Brook",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down in suit. Move ordered runs.",

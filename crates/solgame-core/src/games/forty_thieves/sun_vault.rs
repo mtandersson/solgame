@@ -2,20 +2,21 @@ use std::sync::Arc;
 
 use super::builders::{refill_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{
     ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule, ZoneRole,
 };
 use crate::Rank;
 
-pub const SUN_VAULT: &str = "sun-vault";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("sun-vault", "Sun Vault", None);
+pub const SUN_VAULT: &str = IDENTITY.key;
 
 pub fn sun_vault() -> Arc<GameSpec> {
     refill_table(
         ZoneRole::Stock,
-        SUN_VAULT,
-        "Sun Vault",
+        IDENTITY,
         TableRules {
             build: Link {
                 rank: RankStep::Ascending,
@@ -36,9 +37,8 @@ pub fn sun_vault() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(SUN_VAULT, sun_vault, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sun_vault, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Sun Vault",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build up by alternating colour. Move ordered runs.",

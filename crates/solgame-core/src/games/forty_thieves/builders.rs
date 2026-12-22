@@ -453,11 +453,10 @@ pub(super) fn packed_stock_rows(
 
 pub(super) fn refill_table(
     source: ZoneRole,
-    id: &str,
-    title: &str,
+    identity: BuiltinIdentity,
     table: TableRules,
 ) -> Arc<GameSpec> {
-    let mut spec = build_table(id, title, table);
+    let mut spec = build_table(identity.key, identity.title, table);
     Arc::make_mut(&mut spec).refill = Some(RefillRule {
         from: source,
         to: ZoneRole::Tableau,

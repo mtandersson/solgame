@@ -1,11 +1,18 @@
 //! Resolve declarative catalog capabilities without storing them in saves.
 use solgame_core::engine::{
+    klondike,
     registry::{self, Activation, DesktopProfile, FocusPolicy},
     GameSpec, ZoneRole,
 };
 
 pub(crate) fn profile(spec: &GameSpec) -> DesktopProfile {
-    registry::lookup(&spec.id)
+    // Vegas is Klondike with a redeal limit, and the catalog does not list it.
+    let id = match spec.id.as_str() {
+        klondike::VEGAS_DRAW1 => klondike::KLONDIKE_DRAW1,
+        klondike::VEGAS_DRAW3 => klondike::KLONDIKE_DRAW3,
+        id => id,
+    };
+    registry::lookup_str(id)
         .map(|entry| entry.metadata().desktop)
         .unwrap_or_default()
 }

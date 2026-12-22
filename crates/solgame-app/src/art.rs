@@ -41,17 +41,62 @@ fn with_font<R>(bold: bool, f: impl FnOnce(Option<&Font>) -> R) -> R {
     })
 }
 
+/// The glyphs that each face has been asked for.
+#[derive(Default)]
+struct Glyphs {
+    seen: std::collections::HashSet<(char, u16)>,
+    /// Some were added since the last text was drawn with this face.
+    added: bool,
+}
+
+impl Glyphs {
+    fn note(&mut self, text: &str, size: u16) {
+        for character in text.chars() {
+            self.added |= self.seen.insert((character, size));
+        }
+    }
+}
+
+thread_local! {
+    static GLYPHS: std::cell::RefCell<[Glyphs; 2]> = std::cell::RefCell::default();
+}
+
+fn font_size(size: f32) -> u16 {
+    size.round().max(1.) as u16
+}
+
+fn width(text: &str, size: f32, bold: bool) -> f32 {
+    let size = font_size(size);
+    // Macroquad draws a larger glyph where the display is scaled.
+    let scaled = (f32::from(size) * macroquad::miniquad::window::dpi_scale()).ceil() as u16;
+    GLYPHS.with(|glyphs| glyphs.borrow_mut()[usize::from(bold)].note(text, scaled));
+    with_font(bold, |font| measure_text(text, font, size, 1.0).width)
+}
+
+/// Draw what is queued before a new glyph makes Macroquad replace the texture
+/// that holds the face, and leave another texture bound.
+///
+/// Miniquad remembers a deleted texture as bound. When the driver gives the
+/// larger texture the same name, Miniquad skips binding it, the glyphs are never
+/// uploaded, and all text is black blocks from then on (#861).
+fn before_text(text: &str, size: f32, bold: bool) {
+    width(text, size, bold);
+    let added =
+        GLYPHS.with(|glyphs| std::mem::take(&mut glyphs.borrow_mut()[usize::from(bold)].added));
+    if added {
+        // An invisible shape, which uses Macroquad's plain white texture.
+        draw_rectangle(0., 0., 1., 1., Color::new(0., 0., 0., 0.));
+        unsafe { get_internal_gl() }.flush();
+    }
+}
+
 /// Text width in logical units, using the same face as `words`.
 pub fn text_width(text: &str, size: f32) -> f32 {
-    with_font(false, |font| {
-        measure_text(text, font, size.round().max(1.) as u16, 1.0).width
-    })
+    width(text, size, false)
 }
 
 pub fn text_width_bold(text: &str, size: f32) -> f32 {
-    with_font(true, |font| {
-        measure_text(text, font, size.round().max(1.) as u16, 1.0).width
-    })
+    width(text, size, true)
 }
 
 /// The text, cut with an ellipsis where it would be wider than `max`.
@@ -70,18 +115,20 @@ pub fn shortened(text: &str, size: f32, max: f32) -> std::borrow::Cow<'_, str> {
 
 /// Draw regular text; `y` is the baseline.
 pub fn words(text: &str, x: f32, y: f32, size: f32, color: Color) {
+    before_text(text, size, false);
     with_font(false, |font| draw_face(text, x, y, size, color, font));
 }
 
 /// Draw bold text for card indices, headings and buttons.
 pub fn strong(text: &str, x: f32, y: f32, size: f32, color: Color) {
+    before_text(text, size, true);
     with_font(true, |font| draw_face(text, x, y, size, color, font));
 }
 
 fn draw_face(text: &str, x: f32, y: f32, size: f32, color: Color, font: Option<&Font>) {
     let params = TextParams {
         font,
-        font_size: size.round().max(1.) as u16,
+        font_size: font_size(size),
         color,
         ..Default::default()
     };
@@ -524,10 +571,11 @@ pub fn face_band(r: Rect, card: Card, theme: FaceTheme) {
 
 /// Draw text rotated half a turn about its baseline origin `(x, y)`.
 fn strong_upside_down(text: &str, x: f32, y: f32, size: f32, color: Color) {
+    before_text(text, size, true);
     with_font(true, |font| {
         let params = TextParams {
             font,
-            font_size: size.round().max(1.) as u16,
+            font_size: font_size(size),
             color,
             rotation: std::f32::consts::PI,
             ..Default::default()
@@ -845,4 +893,15 @@ fn four_suit_indices_are_distinct_on_every_deck() {
             assert!(!colours[..i].contains(c));
         }
     }
+}
+
+#[test]
+fn only_a_glyph_that_was_not_asked_for_before_counts_as_added() {
+    let mut glyphs = Glyphs::default();
+    glyphs.note("deal", 14);
+    assert!(std::mem::take(&mut glyphs.added));
+    glyphs.note("lead", 14);
+    assert!(!glyphs.added);
+    glyphs.note("lead", 15);
+    assert!(glyphs.added);
 }

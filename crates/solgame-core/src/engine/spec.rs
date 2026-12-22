@@ -446,7 +446,7 @@ pub enum PairMatch {
     Sum(u8),
     EqualRank,
     SameSuitNonAce,
-    /// Multi-selection only: the legacy Pair action is not accepted.
+    /// Multi-selection only: the Pair action is not accepted.
     Group(GroupRule),
 }
 

@@ -1,4 +1,4 @@
-//! Klondike expressed as data. Equivalent to the legacy [`crate::Game`] engine.
+//! Klondike expressed as data.
 
 use std::sync::Arc;
 

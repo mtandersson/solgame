@@ -1,5 +1,4 @@
-//! FreeCell as data. Equivalent to the legacy [`crate::freecell`] engine, except
-//! that the pointless cell-to-cell move is not offered.
+//! FreeCell as data. The pointless cell-to-cell move is not offered.
 
 // Compatibility paths for the public game declarations.
 pub use crate::games::freecell::bakers::{bakers, BAKERS};

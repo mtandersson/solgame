@@ -1,4 +1,4 @@
-//! Spider suit profiles as data. One and two suits match the legacy [`crate::spider`] engine.
+//! Spider suit profiles as data.
 //! Spiderette shares its movement and automatic run collection.
 
 pub use crate::games::spider::black_widow::{black_widow, BLACK_WIDOW};

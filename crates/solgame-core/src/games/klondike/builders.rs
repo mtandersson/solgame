@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::engine::klondike::EASTHAVEN_ROW_WIDTH;
 use crate::engine::*;
-use crate::{Game, KlondikeLayout, Rank, Suit};
+use crate::{KlondikeLayout, Rank, Suit};
 
 pub(crate) const ANY_COLOUR_SUIT: Link = Link {
     rank: RankStep::Any,
@@ -99,9 +99,7 @@ pub(crate) fn build(
                 KlondikeLayout::Easthaven | KlondikeLayout::Yukon | KlondikeLayout::Russian => {
                     DealStep::Heights {
                         role: ZoneRole::Tableau,
-                        heights: (0..Game::COLUMN_COUNT as u8)
-                            .map(|column| layout.opening_height(column))
-                            .collect(),
+                        heights: (0..7).map(|column| layout.opening_height(column)).collect(),
                         face_up_tail: layout.opening_face_up_tail(),
                     }
                 }

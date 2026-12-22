@@ -17,11 +17,8 @@ The one-suit constructor and its seeded deals are unchanged. All three profiles 
   move or stock row together with any reveals and cleared runs.
 
 
-Save / Continue uses the same local slot for all profiles. The version-2
-checkpoint uses profile tag 3 for One Suit, 6 for Two Suit, and 7 for Four Suit, with
-shuffle version 1 for all three. The existing four-byte Spider actions are
-unchanged: deal a row or move a suffix by source, index, and destination.
-Loading replays legal actions with the tagged deck, rebuilding undo and
-the exact cards. Local outcome history distinguishes the three profiles
+Save / Continue uses the same local slot for all profiles, and keeps the deal
+and its ordered moves like every other game (see `architecture.md`).
+Local outcome history distinguishes the three profiles
 with IDs `spider-1`, `spider-2`, and `spider-4`. Replaying an outcome starts a new
 attempt with the original profile and seed.

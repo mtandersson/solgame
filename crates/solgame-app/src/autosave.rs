@@ -334,6 +334,11 @@ fn retire_at(path: &Path, slot: impl FnOnce(&str) -> io::Result<Store>) -> io::R
 }
 
 pub fn read(store: &Store, game: &str) -> Result<Option<SaveGame>, String> {
+    // A slot in the old format holds nothing to resume. It must not stop a
+    // switch or an exit: the next deal kept here moves the file aside.
+    if store.is_outdated().map_err(|e| e.to_string())? {
+        return Ok(None);
+    }
     let saved = store.load().map_err(|e| e.to_string())?;
     if let Some(save) = &saved {
         if save.deal.game.as_str() != game {
@@ -407,6 +412,28 @@ pub(crate) fn assert_resumed_save(
     assert_resumed_clock(actual.elapsed_ms, saved.elapsed_ms, resuming);
     actual.elapsed_ms = saved.elapsed_ms;
     assert_eq!(&actual, saved);
+}
+
+#[test]
+fn a_slot_in_the_old_format_counts_as_empty_and_is_moved_aside() -> io::Result<()> {
+    let dir = std::env::temp_dir().join(format!("solgame-old-slot-{}", std::process::id()));
+    std::fs::create_dir_all(&dir)?;
+    let path = dir.join("slot.bin");
+    let old = b"SOLGAME-RESUME-2\nanything";
+    std::fs::write(&path, old)?;
+    let store = Store::new(path.clone());
+    let history = Ok(History::new(dir.join("history")));
+    assert!(read(&store, "freecell").unwrap().is_none());
+    assert!(take(&store, "freecell", &history, false).unwrap().is_none());
+    discard(&store, "freecell").unwrap();
+    assert_eq!(std::fs::read(&path)?, old);
+    let mut t = solgame_app::generic_table::GenericTable::new("freecell", 5)?;
+    let first = t.game.legal_actions()[0];
+    t.execute(first).unwrap();
+    keep(&store, &t.save()?).unwrap();
+    assert!(read(&store, "freecell").unwrap().is_some());
+    assert_eq!(std::fs::read(dir.join("slot.old"))?, old);
+    std::fs::remove_dir_all(dir)
 }
 
 #[test]

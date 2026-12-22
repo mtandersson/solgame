@@ -4206,6 +4206,9 @@ async fn main() {
                         Err(error) => {
                             eprintln!("Checkpoint: {error}");
                             match request {
+                                CheckpointCommand::Resume if error == solgame_app::resume::TOO_OLD => {
+                                    "That save is from an older Solgame and can't be opened."
+                                }
                                 CheckpointCommand::Save => "Could not confirm the save. This deal is unchanged.",
                                 CheckpointCommand::Resume => "Could not resume a saved unfinished deal. This deal is unchanged.",
                             }

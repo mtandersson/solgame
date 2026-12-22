@@ -57,7 +57,7 @@ Typography (#63) and the flipped playfield (#61, fixed by #62) are also shared-l
 
 - `GameId`: a stable string such as `klondike-draw3`, owned by the spec file, never an enum discriminant.
 - `DealId = (GameId, rules_revision, shuffle_revision, seed)`. Any rule or shuffle change that alters behaviour bumps a revision and keeps the old spec loadable, so history and resume stay valid.
-- Resume and replay store `DealId` plus the ordered `Action` list in one length-prefixed, versioned format (schema version separate from rule revisions). This replaces the per-game 4-byte opcodes in `resume.rs`. Keep atomic replacement, size caps, and "explain and preserve the original on corrupt or unsupported" behaviour. `SOLGAME-RESUME-2` files are no longer read: the player is told the save is too old, and the next save moves the file aside to a `.old` name instead of overwriting it.
+- Resume and replay store `DealId` plus the ordered `Action` list in one length-prefixed, versioned format (schema version separate from rule revisions). This replaces the per-game 4-byte opcodes in `resume.rs`. Keep atomic replacement, size caps, and "explain and preserve the original on corrupt or unsupported" behaviour. `SOLGAME-RESUME-2` files are no longer read: Continue says the save is too old, a per-game slot in that format is treated as empty, and the next save there moves the file aside to a `.old` name instead of overwriting it.
 - `history.rs` keys records by `GameId` string instead of a closed enum, so unknown future games and removed games still display. Importing external score tables (#15) is a separate read-only adapter that produces the same records.
 - Storage stays in the app crate, using XDG data directories on Linux.
 
@@ -117,7 +117,7 @@ solgame-tools     CLI: validate specs, run solver/random-playout smoke tests, pr
 - Pyramid is ported (`engine::pyramid::pyramid()`; adds `Action::Remove`/`Pair`, `PairRule`, zone `blocked_by` exposure, `WinRule::ZonesEmpty`). All four legacy engines now have generic equivalents; a finished game accepts no further actions (`IllegalMove::GameOver`).
 - `engine::assist` provides `foundation_action`, `safe_foundation_action` and `finish_plan` over any spec, matching the legacy advice (Klondike seed-5 replay, FreeCell playouts).
 - `solgame_app::generic_table::GenericTable` is the shared-engine controller (focus, selection, undo, autoplay, finish, generic save) for stock/waste/foundation/cell/tableau games; `generic_board::GenericBoard` gives its geometry.
-- The generic save format lives in `engine::save` (`SaveGame`: `DealId` plus ordered `Action`s, length-prefixed, CRC-checked, schema version separate from rule revisions; replay refuses unknown games and changed revisions). `resume.rs` reads both formats and converts legacy Klondike-family files on load.
+- The generic save format lives in `engine::save` (`SaveGame`: `DealId` plus ordered `Action`s, length-prefixed, CRC-checked, schema version separate from rule revisions; replay refuses unknown games and changed revisions). `resume.rs` reads and writes only this format.
 - Every game in the app is a registry game on `generic_table::GenericTable`, and saves are written and read in the generic format only. What is left of the old vocabulary is the legacy `Game` types in core, which serve tests; retiring them is #366.
 
 ## Order of work

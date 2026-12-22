@@ -10,6 +10,9 @@ mod store_fs;
 /// read, and are moved aside rather than overwritten.
 const OLD_FORMAT: &[u8] = b"SOLGAME-RESUME-";
 
+/// The error [`Store::load`] gives for such a file.
+pub const TOO_OLD: &str = "Saved by a version of Solgame that is too old";
+
 fn invalid(message: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
 }
@@ -23,11 +26,18 @@ impl Store {
             return Ok(None);
         };
         if bytes.starts_with(OLD_FORMAT) {
-            return Err(invalid("Saved by a version of Solgame that is too old"));
+            return Err(invalid(TOO_OLD));
         }
         SaveGame::decode(&bytes)
             .map(Some)
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+    }
+
+    /// Whether the file is in the old format, which only moving aside can help.
+    pub fn is_outdated(&self) -> io::Result<bool> {
+        Ok(self
+            .read()?
+            .is_some_and(|bytes| bytes.starts_with(OLD_FORMAT)))
     }
 
     /// Cooperating writers serialize with an exclusive sibling lock. A stale

@@ -1,5 +1,9 @@
-//! Copying with an honest message: a browser may refuse, and answers later.
+//! Copying with an honest message. A browser may refuse, and answers later. A
+//! desktop is asked for the text back, and it is saved to a file if that fails.
 use solgame_app::platform;
+
+#[cfg(not(target_arch = "wasm32"))]
+mod native;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Copied {
@@ -11,9 +15,16 @@ impl Copied {
     const ALL: [Self; 2] = [Self::Deal, Self::GameState];
 
     /// Start copying and return the message to show.
-    pub fn copy(self, text: &str) -> &'static str {
+    #[cfg(target_arch = "wasm32")]
+    pub fn copy(self, text: &str) -> String {
         platform::copy(text);
-        self.message(platform::copied())
+        self.message(platform::copied()).to_owned()
+    }
+
+    /// Copy and return the message to show.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn copy(self, text: &str) -> String {
+        native::copy(self, text)
     }
 
     fn message(self, copied: Option<bool>) -> &'static str {
@@ -29,16 +40,16 @@ impl Copied {
 }
 
 /// Replace a "Copying…" message once the outcome is known.
-pub fn settle(status: &mut Option<&'static str>) {
+pub fn settle(status: &mut Option<String>) {
     settle_with(status, platform::copied());
 }
 
-fn settle_with(status: &mut Option<&'static str>, copied: Option<bool>) {
+fn settle_with(status: &mut Option<String>, copied: Option<bool>) {
     if let Some(what) = Copied::ALL
         .into_iter()
-        .find(|what| *status == Some(what.message(None)))
+        .find(|what| status.as_deref() == Some(what.message(None)))
     {
-        *status = Some(what.message(copied));
+        *status = Some(what.message(copied).to_owned());
     }
 }
 
@@ -46,14 +57,14 @@ fn settle_with(status: &mut Option<&'static str>, copied: Option<bool>) {
 fn a_copy_is_only_confirmed_once_it_worked() {
     for what in Copied::ALL {
         for worked in [true, false] {
-            let mut status = Some(what.message(None));
+            let mut status = Some(what.message(None).to_owned());
             settle_with(&mut status, None);
-            assert_eq!(status, Some(what.message(None)));
+            assert_eq!(status.as_deref(), Some(what.message(None)));
             settle_with(&mut status, Some(worked));
-            assert_eq!(status, Some(what.message(Some(worked))));
+            assert_eq!(status.as_deref(), Some(what.message(Some(worked))));
         }
     }
-    let mut other = Some("Deal saved locally.");
+    let mut other = Some("Deal saved locally.".to_owned());
     settle_with(&mut other, Some(false));
-    assert_eq!(other, Some("Deal saved locally."));
+    assert_eq!(other.as_deref(), Some("Deal saved locally."));
 }

@@ -14,14 +14,7 @@ use super::{
     clock::{clock, CLOCK},
     corner_suite::{corner_suite, CORNER_SUITE},
     double_klondike::{double_klondike, steps, DOUBLE_KLONDIKE, STEPS},
-    fan::{
-        bear_river, cruel, fan, la_belle_lucie, scotch_patience, shamrocks, super_flower_garden,
-        three_shuffles_and_a_draw, trefoil, BEAR_RIVER, CRUEL, FAN, LA_BELLE_LUCIE,
-        SCOTCH_PATIENCE, SHAMROCKS, SUPER_FLOWER_GARDEN, THREE_SHUFFLES_AND_A_DRAW, TREFOIL,
-    },
-    fan::{box_fan, ceiling_fan, free_fan, BOX_FAN, CEILING_FAN, FREE_FAN},
     five_piles::{five_piles, FIVE_PILES},
-    flower_garden::{flower_garden, wildflower, FLOWER_GARDEN, WILDFLOWER},
     foundation_routes::{
         aces_and_kings, betsy_ross, calculation, interregnum, odd_and_even, ACES_AND_KINGS,
         BETSY_ROSS, CALCULATION, INTERREGNUM, ODD_AND_EVEN,
@@ -1173,33 +1166,7 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
-    Definition {
-        id: FLOWER_GARDEN,
-        factory: flower_garden,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::ReserveRows),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Flower Garden",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Build four foundations with help from a bouquet of sixteen open cards.",
-                layout: "Six open columns hold six cards each. The rest are available individually in the bouquet.",
-                stock: "There is no stock or waste; every card starts visible.",
-                tip: "The bouquet never refills. Keep a useful card there until you know where you want it.",
-                objective: "Build an Ace-to-King foundation for each suit.",
-                moves: &[
-                    "Play only the top card of a tableau column, or select any remaining bouquet card.",
-                    "Build a column downward by one rank in any suit. Any single card can start a vacant column.",
-                    "Build the foundations up in suit. No card may be returned to the bouquet.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["bouquet", "open tableau", "single cards", "no stock"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::flower_garden::classic::DEFINITION,
     Definition {
         id: ACES_UP,
         factory: aces_up,
@@ -1227,88 +1194,9 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
-    Definition {
-        id: FAN,
-        factory: fan,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::Fans(9)),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Fan",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Build four foundations from eighteen open fans, without redeals.",
-                layout: "Seventeen fans start with three cards and the last starts with one.",
-                stock: "There is no stock and the fans are never redealt.",
-                tip: "A freed fan can hold a King and expose the card beneath it in its old fan.",
-                objective: "Move all 52 cards onto four suited Ace-to-King foundations.",
-                moves: &[
-                    "Only the top card of a fan can move.",
-                    "Inside a fan, build down by one rank in the same suit. Only a King can fill a vacancy.",
-                    "Build each foundation up in suit from Ace. Its cards stay there.",
-                ],
-            },
-            difficulty: Difficulty::Hard,
-            tags: &["fans", "open tableau", "same suit", "no redeal"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: SHAMROCKS,
-        factory: shamrocks,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::Fans(9)),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Shamrocks",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Build four foundations while working within a three-card limit on each fan.",
-                layout: "Seventeen fans start with three open cards, and one with a single card. Kings start at the bottom of their fan.",
-                stock: "There is no stock and no redeal.",
-                tip: "Keep enough nonempty fans to rearrange cards, since an emptied fan is gone for good.",
-                objective: "Move all 52 cards onto four suited Ace-to-King foundations.",
-                moves: &[
-                    "Only the top card of a fan can move.",
-                    "Add a card one rank higher or lower to a nonempty fan of fewer than three cards. Suit does not matter, and Ace and King do not connect.",
-                    "Build each foundation up in suit from Ace.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["fans", "three card cap", "open tableau", "no redeal"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: WILDFLOWER,
-        factory: wildflower,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::ReserveRows),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Wildflower",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Build four foundations with a bouquet, and move suited runs between columns.",
-                layout: "Six columns each start with six open cards. Sixteen more sit one by one in the bouquet.",
-                stock: "There is no stock or waste.",
-                tip: "For a descending mixed run, leave one spare empty column per extra suited group. The destination does not count as spare.",
-                objective: "Move all 52 cards to their suited Ace-to-King foundations.",
-                moves: &[
-                    "Build columns down one rank in any suit. An empty column accepts any single card or legal run.",
-                    "Move a descending same-suit sequence as one unit between columns.",
-                    "The mixed-run shortcut moves a descending run if ordinary moves can take it apart and reassemble it using spare empty columns.",
-                    "Any card in the bouquet can move on its own. Foundations take single cards, and no card moves back to the bouquet.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["bouquet", "open tableau", "suited runs", "no stock"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::fan::classic::DEFINITION,
+    crate::games::fan::shamrocks::DEFINITION,
+    crate::games::flower_garden::wildflower::DEFINITION,
     Definition {
         id: FIVE_PILES,
         factory: five_piles,
@@ -1668,33 +1556,7 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
-    Definition {
-        id: TREFOIL,
-        factory: trefoil,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::Fans(8)),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Trefoil",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Build down in suit across sixteen open fans, starting with the Aces at home.",
-                layout: "Each suit starts with its Ace in the foundation. The other cards are dealt into sixteen open fans of three.",
-                stock: "No cards are drawn. When no move remains, use Redeal (D) to shuffle and lay out the remaining fan cards, up to twice.",
-                tip: "Look for a move that uncovers the next card in a foundation. The foundations are never shuffled.",
-                objective: "Move all 52 cards to the four suited Ace-to-King foundations.",
-                moves: &[
-                    "Move a single top card onto a card exactly one rank higher of the same suit.",
-                    "A vacant fan cannot be filled by a move.",
-                    "A redeal rebuilds the fans in batches of three, with a shorter final fan when needed.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["fans", "open tableau", "aces home", "two redeals"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::fan::trefoil::DEFINITION,
     Definition {
         id: SIR_TOMMY,
         factory: sir_tommy,
@@ -1723,33 +1585,7 @@ static DEFINITIONS: &[Definition] = &[
         },
     },
     crate::games::forty_thieves::deuces::DEFINITION,
-    Definition {
-        id: CRUEL,
-        factory: cruel,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::Fans(6)),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Cruel",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Build down in suit, and redeal the twelve fans without changing the order of the cards.",
-                layout: "The Aces start at home, and the other cards form twelve open fans of four.",
-                stock: "Redeal (D) whenever it would change the fans. There is no shuffle, draw pile or limit on redeals.",
-                tip: "Removing a top card changes how the next redeal breaks the remaining cards into groups of four.",
-                objective: "Move all 52 cards to the four suited Ace-to-King foundations.",
-                moves: &[
-                    "Move one top card onto a card exactly one rank higher of the same suit.",
-                    "Empty fans cannot be filled by a move.",
-                    "A redeal reads each fan from the top, working left to right, then repartitions that sequence into fans of four.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["fans", "open tableau", "aces home", "ordered redeal"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::fan::cruel::DEFINITION,
     crate::games::forty_thieves::limited::DEFINITION,
     crate::games::forty_thieves::lucas::DEFINITION,
     crate::games::forty_thieves::maria::DEFINITION,
@@ -2030,140 +1866,11 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::streets_and_alleys::chessboard::DEFINITION,
     crate::games::streets_and_alleys::castles_in_spain::DEFINITION,
     crate::games::streets_and_alleys::stronghold::DEFINITION,
-    Definition {
-        id: LA_BELLE_LUCIE,
-        factory: la_belle_lucie,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::Fans(9)),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "La Belle Lucie",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Uncover Aces from eighteen open fans and shuffle the remaining fans when stuck.",
-                layout: "Seventeen fans have three face-up cards and the last fan has one; all four foundations start empty.",
-                stock: "When no card move remains, use Redeal (D) to shuffle the fan cards. You can redeal twice.",
-                tip: "Try clearing the easiest path to an Ace before using a redeal.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "A fan accepts a single exposed card exactly one rank lower in the same suit.",
-                    "Empty fans cannot take cards. The suited homes are permanent, from Ace to King.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["fans", "two redeals", "suited building"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: SCOTCH_PATIENCE,
-        factory: scotch_patience,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::Fans(9)),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Scotch Patience",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Build down by rank in the fans and switch colours as you build up at home.",
-                layout: "Seventeen fans have three face-up cards and the last fan has one; all four foundations start empty.",
-                stock: "There is no stock or redeal.",
-                tip: "Look one card deeper in a fan before taking a card home so you keep useful ranks in play.",
-                objective: "Fill the four alternating-colour foundations from Ace through King.",
-                moves: &[
-                    "Move a single top card onto a card exactly one rank higher, of any suit.",
-                    "Only an Ace can start an empty foundation. Each subsequent card needs the next higher rank in the opposite colour.",
-                    "Empty fans stay empty. Cards cannot leave foundations.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["fans", "alternating homes", "single card"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: SUPER_FLOWER_GARDEN,
-        factory: super_flower_garden,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::Fans(9)),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Super Flower Garden",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Build down in any suit across open fans; shuffle them when you run out of moves.",
-                layout: "Seventeen fans have three face-up cards and the last fan has one. The four suited foundations start empty.",
-                stock: "When no card move remains, use Redeal (D). You can reshuffle the remaining fan cards twice.",
-                tip: "Use the flexibility of mixed suits to free a card whose own foundation is ready.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "Move only the top card of a fan. Build down by one rank, regardless of suit.",
-                    "Empty fans cannot receive cards. Cards put into suited Ace-to-King foundations stay there.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["fans", "mixed suits", "two redeals"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: BEAR_RIVER,
-        factory: bear_river,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::Fans(9)),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Bear River",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Build in both directions in shallow suited fans; the dealt home card sets your starting rank.",
-                layout: "Fifteen fans have three face-up cards and the last three have two. The last dealt card goes in its suit's foundation.",
-                stock: "There is no stock or redeal.",
-                tip: "The three short starting fans are your only reusable gaps. Save one for a blocked suit.",
-                objective: "Move all 52 cards home by building up in each suit for one full rank cycle.",
-                moves: &[
-                    "A fan holds at most three cards. An ordinary move takes one top card up or down by one in its suit; King and Ace are neighbours.",
-                    "Any single card can fill an empty fan that began with two cards. The other empty fans stay closed.",
-                    "Drag a linked stack if each top card can park in its own empty short fan and the destination has room.",
-                    "Each empty home starts at the same rank as the dealt home card. The suited sequence wraps from King to Ace.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["fans", "three-card capacity", "dealt base"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: THREE_SHUFFLES_AND_A_DRAW,
-        factory: three_shuffles_and_a_draw,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::Fans(9)),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Three Shuffles and a Draw",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Play the open fans and use one draw to free a buried card.",
-                layout: "Seventeen fans have three face-up cards and the last fan starts with one. All four foundations start empty.",
-                stock: "When no ordinary move remains, use Redeal (D) to shuffle the fan cards. You can redeal twice.",
-                tip: "Save your one draw for a buried card that opens several plays. A redeal does not restore it.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "Move one top card at a time. Build down by one rank in the same suit. Empty fans cannot take cards.",
-                    "Once per game, select any buried face-up card, then select a legal destination in another fan or a foundation. The covering cards stay put.",
-                    "Build each foundation up from Ace to King in its own suit. Foundation cards cannot return to fans.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["fans", "two redeals", "buried-card draw"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::fan::la_belle_lucie::DEFINITION,
+    crate::games::fan::scotch_patience::DEFINITION,
+    crate::games::fan::super_flower_garden::DEFINITION,
+    crate::games::fan::bear_river::DEFINITION,
+    crate::games::fan::three_shuffles_and_a_draw::DEFINITION,
     Definition {
         id: ODESSA,
         factory: odessa,
@@ -3114,78 +2821,9 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
-    Definition {
-        id: BOX_FAN,
-        factory: box_fan,
-        metadata: Metadata {
-            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 128 }), ..DesktopProfile::DEFAULT },
-            name: "Box Fan",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Build four suited foundations from the exposed fans.",
-                layout: "Sixteen open fans of three cards form a square. All four Aces start at home.",
-                stock: "All cards start on the board; there is no stock or redeal.",
-                tip: "Save a vacant fan for a King.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "Move a single card onto the next higher rank of the opposite colour.",
-                    "Only a King or a legal King-led run may fill a vacant fan.",
-                    "Build up in suit from Ace. A foundation top can return to a legal fan.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["fans", "foundation building"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: CEILING_FAN,
-        factory: ceiling_fan,
-        metadata: Metadata {
-            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Fans(9)), ..DesktopProfile::DEFAULT },
-            name: "Ceiling Fan",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Build four suited foundations from the exposed fans.",
-                layout: "Seventeen open fans of three cards plus a final one-card fan. Foundations start empty.",
-                stock: "All cards start on the board; there is no stock or redeal.",
-                tip: "Save a vacant fan for a King.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "Move a single card onto the next higher rank of the opposite colour.",
-                    "Only a King or a legal King-led run may fill a vacant fan.",
-                    "Build up in suit from Ace. A foundation top can return to a legal fan.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["fans", "foundation building"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: FREE_FAN,
-        factory: free_fan,
-        metadata: Metadata {
-            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 155 }), ..DesktopProfile::DEFAULT },
-            name: "Free Fan",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Build four suited foundations from the exposed fans.",
-                layout: "Seventeen open fans of three cards, one final single card, and two empty cells.",
-                stock: "All cards start on the board; there is no stock or redeal.",
-                tip: "Save a vacant fan for a King.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "Build down in suit. Move one card plus one per empty cell as a suited run; vacant fans do not add capacity.",
-                    "Only a King or a legal King-led run may fill a vacant fan.",
-                    "Build up in suit from Ace. A foundation top can return to a legal fan.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["fans", "foundation building"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::fan::box_fan::DEFINITION,
+    crate::games::fan::ceiling_fan::DEFINITION,
+    crate::games::fan::free_fan::DEFINITION,
     Definition {
         id: SIMPLE_CARLO,
         factory: simple_carlo,
@@ -3386,6 +3024,13 @@ mod tests {
             bakers, eight_off, forecell, freecell, king_cell, seahaven, seven_by_five,
             seven_by_four,
         },
+    };
+    use crate::engine::{
+        fan::{
+            bear_river, box_fan, ceiling_fan, cruel, fan, free_fan, la_belle_lucie,
+            scotch_patience, shamrocks, super_flower_garden, three_shuffles_and_a_draw, trefoil,
+        },
+        flower_garden::{flower_garden, wildflower},
     };
     use crate::engine::{Game as _, ZoneRole};
 

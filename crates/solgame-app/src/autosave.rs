@@ -229,6 +229,29 @@ pub fn discard(store: &Store, game: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// A resumed attempt's clock is already running, so its time lies between the
+/// saved value and that value plus the real time since just before `resuming`.
+#[cfg(test)]
+fn assert_resumed_clock(actual_ms: u64, saved_ms: u64, resuming: std::time::Instant) {
+    let latest = saved_ms + resuming.elapsed().as_millis() as u64;
+    assert!(
+        (saved_ms..=latest).contains(&actual_ms),
+        "resumed clock {actual_ms} ms is outside {saved_ms}..={latest} ms"
+    );
+}
+
+/// The same save apart from its running clock; see `assert_resumed_clock`.
+#[cfg(test)]
+pub(crate) fn assert_resumed_save(
+    mut actual: SaveGame,
+    saved: &SaveGame,
+    resuming: std::time::Instant,
+) {
+    assert_resumed_clock(actual.elapsed_ms, saved.elapsed_ms, resuming);
+    actual.elapsed_ms = saved.elapsed_ms;
+    assert_eq!(&actual, saved);
+}
+
 #[test]
 fn empty_wrong_game_and_corrupt_slots_are_never_consumed() -> io::Result<()> {
     let dir = std::env::temp_dir().join(format!("solgame-preserve-{}", std::process::id()));
@@ -263,6 +286,7 @@ mod tests {
     use crate::{FreeSpot, FreeTable, Table, Zone};
     use solgame_app::history::{AttemptId, Deal, Variant, Win};
     use solgame_core::{scoring::Mode, DrawProfile};
+    use std::time::Instant;
 
     struct Scratch(std::path::PathBuf);
     impl Drop for Scratch {
@@ -299,11 +323,12 @@ mod tests {
         );
         assert!(slot(vegas.deal.game.as_str())?.exists());
         fs::write(&marker, token(&vegas))?;
+        let resuming = Instant::now();
         let Some(PreparedCheckpoint::Klondike(restored)) = load(true)? else {
             panic!("expected Vegas")
         };
         assert_eq!(restored.scoring_mode(), Mode::Vegas);
-        assert_eq!(restored.save()?, vegas);
+        assert_resumed_save(restored.save()?, &vegas, resuming);
 
         let mut free = FreeTable::new(5);
         free.transfer(FreeSpot(Zone::Column(3), 6), FreeSpot(Zone::Cell(0), 0));
@@ -314,13 +339,14 @@ mod tests {
         slot(save.deal.game.as_str())?.save_generic(&save)?;
         fs::write(&marker, token(&save))?;
         assert!(load(false)?.is_none());
+        let resuming = Instant::now();
         let Some(PreparedCheckpoint::FreeCell(mut resumed)) = load(true)? else {
             panic!("expected FreeCell")
         };
         assert_eq!(resumed.game.columns(), free.game.columns());
         let restored = resumed.checkpoint()?;
         assert_eq!(restored.seed, cp.seed);
-        assert_eq!(restored.elapsed_ms, save.elapsed_ms);
+        assert_resumed_clock(restored.elapsed_ms, save.elapsed_ms, resuming);
         assert_eq!(restored.actions, cp.actions);
         resumed.undo();
         assert!(resumed.checkpoint()?.actions.is_empty());

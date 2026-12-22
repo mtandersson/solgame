@@ -798,6 +798,7 @@ mod tests {
         );
         let decoded = SaveGame::decode(&save.encode().map_err(std::io::Error::other)?)
             .map_err(std::io::Error::other)?;
+        let resuming = std::time::Instant::now();
         let mut loaded = Table::from_save(decoded, &history)?;
         assert_eq!(loaded.progress().score.map(RecordedScore::points), Some(11));
         assert_eq!(loaded.next_scoring(), ScoringMode::None);
@@ -805,7 +806,10 @@ mod tests {
         assert_eq!(loaded.progress().score.map(RecordedScore::points), Some(0));
         loaded.redo();
         assert_eq!(loaded.progress().score.map(RecordedScore::points), Some(11));
-        assert_eq!(loaded.save()?.elapsed_ms, 25_000);
+        // The resumed clock is running: allow exactly the real time since then.
+        let elapsed = loaded.save()?.elapsed_ms;
+        let latest = 25_000 + resuming.elapsed().as_millis() as u64;
+        assert!((25_000..=latest).contains(&elapsed), "{elapsed} ms");
         save.standard_score = false;
         let mut original = Table::from_save(save, &history)?;
         original.set_next_scoring(ScoringMode::Standard);

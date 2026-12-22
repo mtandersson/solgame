@@ -457,6 +457,11 @@ impl GenericBoard {
         self.layout.slot((*self.zones.get(zone.index())?)?)
     }
 
+    /// Whether card sizes follow the room on the table instead of being fixed.
+    pub fn cards_fill_table(&self, game: &RuleGame) -> bool {
+        self.whole_faces() || crate::pyramid_board::layout(game.spec()).is_some()
+    }
+
     /// How far the zone's cards are turned, in radians clockwise, each around
     /// the centre of its rectangle. Zero on every table but Clock's ring.
     pub fn angle(&self, zone: ZoneId) -> f32 {

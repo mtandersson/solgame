@@ -26,6 +26,21 @@ thread_local! {
     static SPAN: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((0., BOARD_WIDTH)) };
 }
 
+thread_local! {
+    static CARDS_FILL_TABLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the table being shown sizes its cards by the room it has (Pyramid,
+/// Clock). Zoom has to magnify such a table as a whole: with less room in board
+/// units, its cards would only shrink again.
+pub fn set_cards_fill_table(fill: bool) {
+    CARDS_FILL_TABLE.set(fill);
+}
+
+pub fn cards_fill_table() -> bool {
+    CARDS_FILL_TABLE.get()
+}
+
 /// Tell the layouts which horizontal span of board space is on screen. Wider
 /// than the nominal board, the piles spread apart (up to a limit) and stay centred.
 pub fn set_visible_span(x: f32, width: f32) {

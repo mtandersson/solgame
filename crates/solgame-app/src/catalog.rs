@@ -11,11 +11,14 @@ use std::io;
 mod favorites_store;
 mod gallery;
 mod layout;
+mod own_rules;
 mod play_status;
 use favorites_store::{read_favorites, save_favorites};
 use gallery::*;
 pub use layout::Frame;
 use layout::Layout as GalleryLayout;
+pub use own_rules::load as load_own_rules;
+use own_rules::{Editor, Outcome as EditorOutcome};
 use play_status::{PlayStatus, STATUS_CHIPS};
 use solgame_app::history::Summary;
 use solgame_core::{engine::registry::Family, scoring::Mode};
@@ -73,6 +76,8 @@ const CONTINUE_SAVED: Rect = Rect::new(267., 354., 252., 45.);
 const FRESH: Rect = Rect::new(535., 354., 194., 45.);
 
 pub struct Catalog {
+    /// The library in catalog order, each game followed by the player's own rules for it.
+    games: Vec<Variant>,
     /// Games whose unfinished deal can be continued with the current settings.
     saved: Vec<bool>,
     /// Games with any save slot, even one the current settings do not offer.
@@ -89,6 +94,7 @@ pub struct Catalog {
     /// The tile last clicked and when, to recognise a double-click that starts it.
     last_tile: Option<(usize, f64)>,
     preview: Option<Variant>,
+    editor: Option<Editor>,
     rules_mode: Mode,
     preview_scroll: crate::rules_help::RulesScroll,
     matches: Vec<usize>,
@@ -112,38 +118,90 @@ pub struct Catalog {
     surprise: Option<Surprise>,
 }
 
+/// The game itself, or the original of own rules that were deleted since.
+fn still_listed(variant: Variant) -> Variant {
+    match variant {
+        Variant::Spec(game)
+            if game.has_own_rules()
+                && solgame_app::own_rules::find(game).is_none()
+                && !solgame_app::resume::Store::own_rules_slots().contains(&game) =>
+        {
+            solgame_core::engine::house_rules::parts(game.id())
+                .and_then(|(base, _)| Variant::from_registry_id(base.id().as_str()))
+                .unwrap_or(variant)
+        }
+        _ => variant,
+    }
+}
+
+/// The built-in games with the player's own rules after the game they change.
+/// `current` and rules with an unfinished deal are included even if they are not
+/// (or no longer) saved, so that no deal gets out of reach.
+fn catalog_games(
+    current: Variant,
+    saved: Vec<solgame_app::own_rules::Named>,
+    unfinished: Vec<solgame_app::spec_game::SpecGame>,
+) -> Vec<Variant> {
+    let mut own: Vec<Variant> = saved
+        .into_iter()
+        .map(|named| Variant::Spec(named.game))
+        .collect();
+    for variant in unfinished.into_iter().map(Variant::Spec).chain([current]) {
+        if !VARIANTS.contains(&variant) && !own.contains(&variant) {
+            own.push(variant);
+        }
+    }
+    let base = |variant: Variant| {
+        solgame_core::engine::house_rules::parts(variant.spec().id.as_str())
+            .map(|(entry, _)| entry.id())
+    };
+    let own: Vec<_> = own
+        .into_iter()
+        .map(|variant| (base(variant), variant))
+        .collect();
+    let mut games = Vec::with_capacity(VARIANTS.len() + own.len());
+    for &variant in VARIANTS.iter() {
+        games.push(variant);
+        let id = &variant.spec().id;
+        games.extend(
+            own.iter()
+                .filter(|(base, _)| *base == Some(id))
+                .map(|(_, v)| *v),
+        );
+    }
+    games
+}
+
 impl Catalog {
     pub fn opening(default: Variant) -> Self {
-        let mut picker = Self::new(default);
+        let mut picker = Self::new(still_listed(default));
         picker.opening = true;
         picker
     }
 
     pub fn new(current: Variant) -> Self {
-        let result = user_config("favorites.conf")
-            .map_or(Ok(vec![false; VARIANTS.len()]), |path| {
-                read_favorites(&path)
-            });
         let mut catalog = Self {
-            saved: vec![false; VARIANTS.len()],
-            unfinished: vec![false; VARIANTS.len()],
+            games: Vec::new(),
+            saved: Vec::new(),
+            unfinished: Vec::new(),
             live: None,
             choosing: false,
             resume: false,
             slot_error: false,
             current,
             opening: false,
-            selected: VARIANTS.iter().position(|v| *v == current).unwrap_or(0),
+            selected: 0,
             armed: false,
             preview: None,
+            editor: None,
             rules_mode: Mode::Standard,
             preview_scroll: crate::rules_help::RulesScroll::default(),
-            matches: (0..VARIANTS.len()).collect(),
-            scope: (0..VARIANTS.len()).collect(),
+            matches: Vec::new(),
+            scope: Vec::new(),
             first_visible: 0,
             layout: GalleryLayout::default(),
             query: String::new(),
-            favorites: result.unwrap_or(vec![false; VARIANTS.len()]),
+            favorites: Vec::new(),
             favorites_only: false,
             recent: crate::recent_games::load(),
             recent_only: false,
@@ -158,8 +216,66 @@ impl Catalog {
             surprise: None,
             last_tile: None,
         };
+        catalog.list_games(current);
         catalog.follow_selection();
         catalog
+    }
+
+    /// Read the list of games, with the player's own rules, and select one.
+    fn list_games(&mut self, selected: Variant) {
+        self.games = catalog_games(
+            self.current,
+            solgame_app::own_rules::saved(),
+            solgame_app::resume::Store::own_rules_slots(),
+        );
+        self.selected = self.games.iter().position(|v| *v == selected).unwrap_or(0);
+        self.saved = vec![false; self.games.len()];
+        self.unfinished = vec![false; self.games.len()];
+        self.favorites = user_config("favorites.conf")
+            .and_then(|path| read_favorites(&path, &self.games).ok())
+            .unwrap_or_else(|| vec![false; self.games.len()]);
+        self.matches = (0..self.games.len()).collect();
+        self.scope = self.matches.clone();
+    }
+
+    fn open_editor(&mut self) {
+        if self.matches.contains(&self.selected) {
+            self.armed = false;
+            self.last_tile = None;
+            self.surprise = None;
+            self.editor = Editor::open(self.games[self.selected]);
+        }
+    }
+
+    /// Give the open dialog this frame's input, if there is one.
+    fn editor_input(&mut self, click: bool, typed: &str) -> bool {
+        let Some(editor) = &mut self.editor else {
+            return false;
+        };
+        match editor.input(click, typed) {
+            EditorOutcome::Open => (),
+            EditorOutcome::Close => self.editor = None,
+            EditorOutcome::Show(game) => {
+                self.editor = None;
+                self.show(game);
+            }
+        }
+        true
+    }
+
+    /// List the games again and make `game` visible whatever was filtered.
+    fn show(&mut self, game: Variant) {
+        self.list_games(game);
+        self.load_slots(self.rules_mode);
+        let selected = self.selected;
+        self.rebuild();
+        if !self.matches.contains(&selected) {
+            self.query.clear();
+            self.status = None;
+            self.choose_filter(0);
+        }
+        self.focus = Focus::Gallery;
+        self.select(selected);
     }
 
     fn visible(&self) -> impl Iterator<Item = (usize, &usize)> {
@@ -236,7 +352,7 @@ impl Catalog {
     fn rebuild(&mut self) {
         let query = self.query.to_ascii_lowercase().replace(['’', '\''], "");
         self.scope = match_indices(
-            VARIANTS.iter().enumerate().map(|(i, v)| {
+            self.games.iter().enumerate().map(|(i, v)| {
                 (
                     i,
                     v.title(),
@@ -261,14 +377,14 @@ impl Catalog {
             Sort::Recent | Sort::Catalog => self.matches.sort_by_key(|i| {
                 self.recent
                     .iter()
-                    .position(|v| *v == VARIANTS[*i])
+                    .position(|v| *v == self.games[*i])
                     .unwrap_or(usize::MAX)
             }),
-            Sort::Name => self.matches.sort_by_key(|i| VARIANTS[*i].title()),
+            Sort::Name => self.matches.sort_by_key(|i| self.games[*i].title()),
             Sort::Family => self.matches.sort_by_key(|i| {
                 (
-                    family_name(VARIANTS[*i].metadata().family),
-                    VARIANTS[*i].title(),
+                    family_name(self.games[*i].metadata().family),
+                    self.games[*i].title(),
                 )
             }),
             Sort::Played => self.matches.sort_by_key(|i| {
@@ -277,7 +393,7 @@ impl Catalog {
                         .as_ref()
                         .and_then(|s| s.as_ref().ok())
                         .map_or(0, |s| {
-                            s.for_variant(VARIANTS[*i].history_variant()).played()
+                            s.for_variant(self.games[*i].history_variant()).played()
                         }),
                 )
             }),
@@ -365,19 +481,21 @@ impl Catalog {
             solgame_app::resume::Store::for_game(crate::autosave::id(v, mode))
                 .is_ok_and(|s| s.exists())
         };
-        self.unfinished = VARIANTS
+        self.unfinished = self
+            .games
             .iter()
             .map(|&v| exists(v, Mode::Standard) || exists(v, Mode::Vegas))
             .collect();
         if crate::view_options::current().autosave {
-            self.saved = VARIANTS.iter().map(|&v| exists(v, mode)).collect();
+            self.saved = self.games.iter().map(|&v| exists(v, mode)).collect();
         }
     }
 
     fn switch_hint(&self) -> &'static str {
         if self.slot_error {
             "Save failed. Deal kept. Esc returns to play."
-        } else if crate::view_options::current().autosave && VARIANTS[self.selected] != self.current
+        } else if crate::view_options::current().autosave
+            && self.games[self.selected] != self.current
         {
             "Save current progress and switch games?"
         } else {
@@ -390,7 +508,7 @@ impl Catalog {
             return None;
         }
         if self.opening || self.armed || !crate::appearance::confirm_abandon() {
-            Some(VARIANTS[self.selected])
+            Some(self.games[self.selected])
         } else {
             self.armed = true;
             None
@@ -412,7 +530,7 @@ impl Catalog {
             self.last_tile = None;
             self.surprise = None;
             if self.matches.contains(&self.selected) {
-                let variant = VARIANTS[self.selected];
+                let variant = self.games[self.selected];
                 self.preview = Some(variant);
                 self.preview_scroll = crate::rules_help::RulesScroll::for_help(variant);
             }
@@ -425,7 +543,7 @@ impl Catalog {
         self.favorites[index] = !self.favorites[index];
         self.rebuild();
         self.save_failed = user_config("favorites.conf")
-            .is_none_or(|path| save_favorites(&path, &self.favorites).is_err());
+            .is_none_or(|path| save_favorites(&path, &self.games, &self.favorites).is_err());
     }
 
     fn arm_surprise(
@@ -437,9 +555,10 @@ impl Catalog {
         self.surprise = Some(match wins {
             Err(_) => Surprise::Unreadable,
             Ok(won) => {
-                let pool = unwon_games(self.matches.iter().map(|&index| VARIANTS[index]), &won);
+                let pool = unwon_games(self.matches.iter().map(|&index| self.games[index]), &won);
                 if let Some(selected) = uniform_index(pool.len(), next) {
-                    if let Some(index) = VARIANTS
+                    if let Some(index) = self
+                        .games
                         .iter()
                         .position(|&variant| variant == pool[selected])
                     {
@@ -497,6 +616,13 @@ impl Catalog {
                     .and_then(|h| h.summary().map_err(|_| ())),
             );
         }
+        if self.editor.is_some() {
+            let typed: String = std::iter::from_fn(get_char_pressed)
+                .filter(|c| !c.is_control() && !('\u{e000}'..='\u{f8ff}').contains(c))
+                .collect();
+            self.editor_input(click, &typed);
+            return CatalogAction::KeepOpen;
+        }
         // Macroquad keeps unconsumed characters across frames; drain even on control actions.
         let mut typed = [0_u8; MAX_QUERY];
         let mut typed_len = 0;
@@ -517,7 +643,7 @@ impl Catalog {
             {
                 self.resume = !(is_key_pressed(N) || click && FRESH.contains(mouse));
                 self.choosing = false;
-                return CatalogAction::Replace(VARIANTS[self.selected]);
+                return CatalogAction::Replace(self.games[self.selected]);
             }
             return CatalogAction::KeepOpen;
         }
@@ -570,6 +696,10 @@ impl Catalog {
             && self.matches.contains(&self.selected)
         {
             self.toggle_favorite(self.selected);
+            return CatalogAction::KeepOpen;
+        }
+        if is_key_pressed(F8) || (click && self.layout.control(OWN_RULES).contains(mouse)) {
+            self.open_editor();
             return CatalogAction::KeepOpen;
         }
         if is_key_pressed(F7) || (click && self.layout.control(SORT).contains(mouse)) {
@@ -737,7 +867,7 @@ impl Catalog {
             );
             crate::dialog_style::panel(Rect::new(230., 244., 540., 200.));
             centered(
-                VARIANTS[self.selected].title(),
+                self.games[self.selected].title(),
                 500.,
                 292.,
                 26.,
@@ -768,7 +898,19 @@ impl Catalog {
                 rgb(palette().ink),
             );
         }
+        if self.editor.is_some() {
+            draw_rectangle(
+                bounds.x,
+                bounds.y,
+                bounds.w,
+                bounds.h,
+                crate::dialog_style::SCRIM,
+            );
+        }
         pop_camera_state();
+        if let Some(editor) = &self.editor {
+            editor.draw();
+        }
         if let Some(variant) = self.preview {
             crate::render_rules_dialog(
                 variant,

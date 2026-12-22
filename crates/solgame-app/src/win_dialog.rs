@@ -193,8 +193,10 @@ fn paint(mouse: Vec2) {
             34.,
             ink,
         );
+        let deal = format!(" · Deal #{}", state.win.deal.seed);
+        let room = PANEL.w - 40. - crate::art::text_width(&deal, 15.);
         centered(
-            &format!("{title} · Deal #{}", state.win.deal.seed),
+            &format!("{}{deal}", crate::art::shortened(title, 15., room)),
             cx,
             PANEL.y + 78.,
             15.,

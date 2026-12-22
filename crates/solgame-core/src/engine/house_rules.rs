@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::sync::{Arc, LazyLock, Mutex};
 
-use super::registry::{self, BoardProfile, Entry, Grid, RuleText, Strip};
+use super::registry::{self, BoardProfile, Entry, Grid, RuleText, Strip, KINGS};
 use super::{EmptyAccepts, GameId, GameSpec, MaxRun, MoveRule, RankStep, Redeals, ZoneRole};
 use crate::Rank;
 
@@ -307,7 +307,7 @@ fn build(id: &str) -> Option<Entry> {
     let mut metadata = *base.metadata();
     metadata.name = leak(spec.title.clone());
     metadata.desktop.board = shared_board(metadata.desktop.board, &spec);
-    metadata.rules = rules_text(metadata.rules, &spec, changes, name, &described);
+    metadata.rules = rules_text(metadata.rules, &spec, changes, &described);
     Some(Entry::derived(Arc::new(spec), metadata))
 }
 
@@ -330,16 +330,14 @@ fn shared_board(declared: BoardProfile, spec: &GameSpec) -> BoardProfile {
     }
 }
 
-fn rules_text(
-    base: RuleText,
-    spec: &GameSpec,
-    changes: HouseRules,
-    name: &str,
-    described: &str,
-) -> RuleText {
+fn rules_text(base: RuleText, spec: &GameSpec, changes: HouseRules, described: &str) -> RuleText {
     let own = format!("Your own rules, which replace any other rule here: {described}.");
     let mut moves = vec![leak(own)];
-    moves.extend_from_slice(base.moves);
+    moves.extend(
+        base.moves
+            .iter()
+            .filter(|&&rule| changes.empty.is_none() || rule != KINGS),
+    );
     let stock = match spec.stock {
         Some(policy) if changes.draw.is_some() || changes.redeals.is_some() => {
             let mut text = match policy.draw {
@@ -365,7 +363,7 @@ fn rules_text(
         _ => base.stock,
     };
     RuleText {
-        summary: leak(format!("{name} with your own rules: {described}.")),
+        summary: leak(format!("Your own rules: {described}.")),
         stock,
         moves: Vec::leak(moves),
         ..base
@@ -374,6 +372,18 @@ fn rules_text(
 
 fn leak(text: String) -> &'static str {
     Box::leak(text.into_boxed_str())
+}
+
+/// What an empty column may be set to take in this game.
+pub fn empty_choices(spec: &GameSpec) -> Vec<EmptyColumns> {
+    [
+        EmptyColumns::Any,
+        EmptyColumns::Kings,
+        EmptyColumns::Nothing,
+    ]
+    .into_iter()
+    .filter(|&choice| choice != EmptyColumns::Kings || builds_down(spec))
+    .collect()
 }
 
 /// The most cards a draw may turn: they must all fit on the waste.
@@ -458,6 +468,7 @@ mod tests {
             entry.metadata().name,
             "Klondike: draw 2, 1 redeal, any card in empty columns"
         );
+        assert!(!entry.metadata().rules.moves.contains(&KINGS));
         let same = registry::lookup_str("klondike-draw1--d2-r1-ea").unwrap();
         assert!(std::ptr::eq(same, entry));
 

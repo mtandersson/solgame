@@ -91,8 +91,19 @@ impl Variant {
             .metadata()
     }
 
+    /// Own rules go by the name the player gave them.
     pub fn title(self) -> &'static str {
-        self.metadata().name
+        match self {
+            Self::Spec(game) => game.title(),
+            _ => self.metadata().name,
+        }
+    }
+
+    pub fn from_registry_id(id: &str) -> Option<Self> {
+        NATIVE
+            .into_iter()
+            .find(|variant| variant.registry_key() == id)
+            .or_else(|| SpecGame::from_id(id).map(Self::Spec))
     }
 
     pub fn details(self) -> &'static str {

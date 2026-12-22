@@ -1,7 +1,7 @@
 //! On-disk format for favorite games in the catalog.
 
 use crate::appearance::atomic_save;
-use crate::variant::{Variant, VARIANTS};
+use crate::variant::Variant;
 use std::io::{self, Read};
 
 const HEADER: &str = "solgame-favorites-v1";
@@ -13,13 +13,13 @@ fn invalid() -> io::Error {
 }
 
 /// The favorites this build knows. Other entries are skipped, not an error.
-pub(super) fn read_favorites(path: &std::path::Path) -> io::Result<Vec<bool>> {
-    let mut output = vec![false; VARIANTS.len()];
+pub(super) fn read_favorites(path: &std::path::Path, games: &[Variant]) -> io::Result<Vec<bool>> {
+    let mut output = vec![false; games.len()];
     for variant in read_keys(path)?
         .iter()
         .filter_map(|key| Variant::from_favorite_key(key))
     {
-        if let Some(index) = VARIANTS.iter().position(|&v| v == variant) {
+        if let Some(index) = games.iter().position(|&v| v == variant) {
             output[index] = true;
         }
     }
@@ -62,18 +62,22 @@ fn read_keys(path: &std::path::Path) -> io::Result<Vec<String>> {
     Ok(keys)
 }
 
-pub(super) fn save_favorites(path: &std::path::Path, value: &[bool]) -> io::Result<()> {
+pub(super) fn save_favorites(
+    path: &std::path::Path,
+    games: &[Variant],
+    value: &[bool],
+) -> io::Result<()> {
     // Refuse a destination in another format or an unreadable one. The rename
     // publishes atomically, but does not serialize independently racing writers.
     let mut unknown = read_keys(path)?;
     unknown.retain(|key| {
-        Variant::from_favorite_key(key).is_none_or(|variant| !VARIANTS.contains(&variant))
+        Variant::from_favorite_key(key).is_none_or(|variant| !games.contains(&variant))
     });
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
     let mut text = format!("{HEADER}\n");
-    let chosen = VARIANTS
+    let chosen = games
         .iter()
         .zip(value)
         .filter(|(_, on)| **on)
@@ -92,6 +96,7 @@ pub(super) fn save_favorites(path: &std::path::Path, value: &[bool]) -> io::Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::variant::VARIANTS;
 
     #[test]
     fn unknown_repeated_and_cut_off_entries_keep_the_valid_favorites() -> io::Result<()> {
@@ -108,9 +113,9 @@ mod tests {
                 &path,
                 "solgame-favorites-v1\nfuture-game\nfreecell--ek\nklondike-one\nspider-one\nklondike-one\n",
             )?;
-            assert_eq!(read_favorites(&path)?, both);
+            assert_eq!(read_favorites(&path, &VARIANTS)?, both);
             // Removing one favorite keeps entries that are not in this catalog.
-            save_favorites(&path, &on(&[crate::spider_spec("spider-1suit")]))?;
+            save_favorites(&path, &VARIANTS, &on(&[crate::spider_spec("spider-1suit")]))?;
             assert_eq!(
                 std::fs::read_to_string(&path)?,
                 "solgame-favorites-v1\nspider-1suit\nfuture-game\nfreecell--ek\n"
@@ -124,14 +129,14 @@ mod tests {
                 ),
             ] {
                 std::fs::write(&path, stored)?;
-                assert_eq!(read_favorites(&path)?, expected);
-                save_favorites(&path, &expected)?;
-                assert_eq!(read_favorites(&path)?, expected);
+                assert_eq!(read_favorites(&path, &VARIANTS)?, expected);
+                save_favorites(&path, &VARIANTS, &expected)?;
+                assert_eq!(read_favorites(&path, &VARIANTS)?, expected);
                 assert!(!std::fs::read_to_string(&path)?.contains("spider-o\n"));
             }
             let future = "solgame-favorites-v2\nklondike-one\n";
             std::fs::write(&path, future)?;
-            assert!(save_favorites(&path, &on(&[])).is_err());
+            assert!(save_favorites(&path, &VARIANTS, &on(&[])).is_err());
             assert_eq!(std::fs::read_to_string(&path)?, future);
             Ok(())
         })();

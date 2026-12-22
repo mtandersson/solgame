@@ -1,8 +1,9 @@
 //! The game library draws its own layout diagrams from the rules registry.
 //! They show the piles where the table deals them, not particular cards.
 use super::layout::Layout as PickerLayout;
+use super::own_rules::Editor;
 use super::{Catalog, PlayStatus, Variant, FIRST_FAMILY, STATUS_CHIPS, VARIANTS};
-use crate::art::{plate, rgb, strong, text_width, turned, words};
+use crate::art::{plate, rgb, shortened, strong, text_width, turned, words};
 use crate::dialog_style;
 use crate::help_map::Map;
 use crate::palette::palette;
@@ -31,6 +32,8 @@ impl PickerLayout {
                 Rect::new(485., 619., 136., 50.)
             } else if rect == RULES_BUTTON {
                 Rect::new(630., 619., 128., 50.)
+            } else if rect == OWN_RULES {
+                Rect::new(322., 619., 154., 50.)
             } else if rect == START {
                 Rect::new(767., 619., 206., 50.)
             } else if rect == BACK {
@@ -50,12 +53,12 @@ impl PickerLayout {
         } else if rect == START
             || rect == PREV
             || rect == NEXT
-            || (compact && (rect == STAR || rect == RULES_BUTTON))
+            || (compact && (rect == STAR || rect == RULES_BUTTON || rect == OWN_RULES))
         {
             size.offset(self.lower_right())
         } else if rect == BACK {
             size.offset(self.lower_left())
-        } else if rect == STAR || rect == RULES_BUTTON {
+        } else if rect == STAR || rect == RULES_BUTTON || rect == OWN_RULES {
             size.offset(self.upper_right())
         } else {
             size.offset(self.upper_left())
@@ -136,8 +139,9 @@ pub(super) const SORT: Rect = Rect::new(542., 102., 186., 33.);
 pub(super) const SURPRISE: Rect = Rect::new(748., 102., 200., 33.);
 pub(super) const GALLERY: Rect = Rect::new(209., 181., 520., 338.);
 pub(super) const BACK: Rect = Rect::new(50., 584., 132., 36.);
-pub(super) const RULES_BUTTON: Rect = Rect::new(748., 477., 200., 35.);
-pub(super) const STAR: Rect = Rect::new(748., 431., 200., 35.);
+pub(super) const RULES_BUTTON: Rect = Rect::new(748., 467., 200., 33.);
+pub(super) const OWN_RULES: Rect = Rect::new(748., 506., 200., 33.);
+pub(super) const STAR: Rect = Rect::new(748., 428., 200., 33.);
 pub(super) const START: Rect = Rect::new(726., 576., 222., 46.);
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Focus {
@@ -224,17 +228,7 @@ pub(super) fn match_indices<'a>(
         .collect()
 }
 fn label(t: &str, x: f32, y: f32, size: f32, max: f32, ink: u32) {
-    if text_width(t, size) <= max {
-        words(t, x, y, size, rgb(ink));
-        return;
-    }
-    let end = t
-        .char_indices()
-        .map(|(i, _)| i)
-        .take_while(|i| text_width(&t[..*i], size) + text_width("…", size) <= max)
-        .last()
-        .unwrap_or(0);
-    words(&format!("{}…", &t[..end]), x, y, size, rgb(ink));
+    words(&shortened(t, size, max), x, y, size, rgb(ink));
 }
 fn button_surface(r: Rect, active: bool, focused: bool) {
     plate(
@@ -325,14 +319,17 @@ fn counted_button(
 
 fn category(c: &Catalog, i: usize) -> (&'static str, usize) {
     match i {
-        0 => ("All games", VARIANTS.len()),
+        0 => ("All games", c.games.len()),
         1 => ("Favorites", c.favorites.iter().filter(|v| **v).count()),
-        2 => ("Recent", c.recent.len()),
+        2 => (
+            "Recent",
+            c.games.iter().filter(|v| c.recent.contains(v)).count(),
+        ),
         _ => {
             let family = c.families[i - FIRST_FAMILY];
             (
                 family_name(family),
-                VARIANTS
+                c.games
                     .iter()
                     .filter(|v| v.metadata().family == family)
                     .count(),
@@ -406,7 +403,7 @@ fn detail(c: &Catalog) {
         words("No selection", x, 203., 17., rgb(palette().muted));
         return;
     }
-    let v = VARIANTS[c.selected];
+    let v = c.games[c.selected];
     let m = v.metadata();
     label(v.title(), x, 197., 19., w, palette().ink);
     diagram(v, Rect::new(x, 210. + origin.y, w, 84.));
@@ -479,6 +476,17 @@ fn detail(c: &Catalog) {
         false,
     );
     button(RULES_BUTTON, "Read rules (F2)", false, false);
+    if Editor::offered(v) {
+        button(OWN_RULES, own_rules_label(v), false, false);
+    }
+}
+fn own_rules_label(v: Variant) -> &'static str {
+    match v {
+        Variant::Spec(game) if solgame_app::own_rules::find(game).is_some() => {
+            "Change your rules (F8)"
+        }
+        _ => "Your own rules (F8)",
+    }
 }
 fn no_games(c: &Catalog) -> &'static str {
     if c.status_unreadable() {
@@ -526,7 +534,7 @@ fn compact_draw(c: &Catalog, notice: Option<&str>) {
     }
     for (i, &id) in c.visible() {
         let r = l.row(i);
-        let v = VARIANTS[id];
+        let v = c.games[id];
         let sel = id == c.selected;
         plate(
             r,
@@ -586,7 +594,7 @@ fn compact_draw(c: &Catalog, notice: Option<&str>) {
     button(control(PREV), "Prev", false, false);
     button(control(NEXT), "Next", false, false);
     if n > 0 {
-        let v = VARIANTS[c.selected];
+        let v = c.games[c.selected];
         let m = v.metadata();
         label(
             v.title(),
@@ -629,6 +637,9 @@ fn compact_draw(c: &Catalog, notice: Option<&str>) {
             false,
         );
         button(control(RULES_BUTTON), "Rules", false, false);
+        if Editor::offered(v) {
+            button(control(OWN_RULES), "Own rules (F8)", false, false);
+        }
     }
     let hint = c.surprise.map(|s| s.message()).unwrap_or(if c.armed {
         c.switch_hint()
@@ -720,7 +731,7 @@ pub(super) fn draw(c: &Catalog, notice: Option<&str>) {
         status_button(c, i);
     }
     for (i, &id) in c.visible() {
-        let v = VARIANTS[id];
+        let v = c.games[id];
         let r = l.row(i);
         let sel = id == c.selected;
         plate(

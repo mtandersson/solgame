@@ -54,6 +54,20 @@ pub fn text_width_bold(text: &str, size: f32) -> f32 {
     })
 }
 
+/// The text, cut with an ellipsis where it would be wider than `max`.
+pub fn shortened(text: &str, size: f32, max: f32) -> std::borrow::Cow<'_, str> {
+    if text_width(text, size) <= max {
+        return text.into();
+    }
+    let end = text
+        .char_indices()
+        .map(|(i, _)| i)
+        .take_while(|&i| text_width(&text[..i], size) + text_width("…", size) <= max)
+        .last()
+        .unwrap_or(0);
+    format!("{}…", &text[..end]).into()
+}
+
 /// Draw regular text; `y` is the baseline.
 pub fn words(text: &str, x: f32, y: f32, size: f32, color: Color) {
     with_font(false, |font| draw_face(text, x, y, size, color, font));

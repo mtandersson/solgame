@@ -194,3 +194,29 @@ fn a_double_click_needs_the_same_tile_soon_after_and_starts_through_the_start_fl
     assert!(matches!(picker.begin(), Some(CatalogAction::KeepOpen)));
     assert!(picker.choosing);
 }
+
+#[test]
+fn own_rules_follow_their_original_in_the_library() {
+    use solgame_app::{own_rules::Named, spec_game::SpecGame};
+    let own = |id| SpecGame::from_id(id).unwrap();
+    let two = own("klondike-draw1--d2");
+    let kings = own("freecell--ek");
+    let games = catalog_games(
+        Variant::Spec(kings),
+        vec![Named::new(two, "Two at a time").unwrap()],
+        vec![two, own("alaska--ea")],
+    );
+    assert_eq!(games.len(), VARIANTS.len() + 3);
+    assert_eq!(games[..2], [Variant::DrawOne, Variant::Spec(two)]);
+    // Rules on the table stay listed even when they are not saved.
+    let cell = games.iter().position(|v| *v == Variant::FreeCell).unwrap();
+    assert_eq!(games[cell + 1], Variant::Spec(kings));
+
+    // Deleted rules without a deal are not brought back at the next launch.
+    assert_eq!(still_listed(Variant::Spec(kings)), Variant::FreeCell);
+    assert_eq!(still_listed(Variant::Yukon), Variant::Yukon);
+
+    let picker = Catalog::new(Variant::Spec(kings));
+    assert_eq!(picker.games[picker.selected], Variant::Spec(kings));
+    assert_eq!(picker.saved.len(), picker.games.len());
+}

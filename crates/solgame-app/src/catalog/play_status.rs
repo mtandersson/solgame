@@ -1,5 +1,5 @@
 //! Library filters by how far the player has come with each game.
-use super::{Catalog, Variant, VARIANTS};
+use super::{Catalog, Variant};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum PlayStatus {
@@ -41,7 +41,7 @@ impl Catalog {
 
     /// `None` when the answer depends on history that could not be read.
     pub(super) fn has_status(&self, index: usize, status: PlayStatus) -> Option<bool> {
-        let live = self.live == Some(VARIANTS[index]);
+        let live = self.live == Some(self.games[index]);
         if status == PlayStatus::InProgress {
             return Some(live || self.saved[index]);
         }
@@ -50,7 +50,7 @@ impl Catalog {
             .as_ref()?
             .as_ref()
             .ok()?
-            .for_variant(VARIANTS[index].history_variant());
+            .for_variant(self.games[index].history_variant());
         let won = record.wins > 0;
         let started = live || self.unfinished[index] || record.played() > 0;
         Some(match status {

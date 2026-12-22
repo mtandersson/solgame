@@ -7,9 +7,8 @@
 use crate::{
     appearance::{atomic_save, user_config},
     art::{plate, rgb, words},
-    daily,
+    daily, dialog_style,
     palette::palette,
-    shortcut_button,
 };
 use macroquad::prelude::*;
 use std::path::PathBuf;
@@ -241,20 +240,20 @@ impl Notes {
         let frame = frame();
         let mouse = frame.cursor();
         frame.paint(|| {
-            frame.scrim(Color::new(0., 0., 0., 0.45));
+            frame.scrim(dialog_style::SCRIM);
             self.paint(mouse);
         });
     }
 
     fn paint(&self, mouse: Vec2) {
         let p = palette();
-        plate(PANEL, 10., rgb(p.surface));
+        dialog_style::panel(PANEL);
         words(
             &format!("Notes · {}", self.title),
             220.,
             152.,
             22.,
-            rgb(p.accent),
+            rgb(p.ink),
         );
         for (rect, label, scope) in [
             (TAB_PATIENCE, "Every deal (Tab)", Scope::Patience),
@@ -326,11 +325,15 @@ impl Notes {
             220.,
             446.,
             12.,
-            rgb(if self.failed { 0xa22d3d } else { p.muted }),
+            rgb(if self.failed {
+                dialog_style::red(p)
+            } else {
+                p.muted
+            }),
         );
-        shortcut_button(INSERT, "Insert deal and date", 16., mouse);
-        shortcut_button(DELETE, "Delete note", 16., mouse);
-        shortcut_button(DONE, "Done (Esc)", 16., mouse);
+        dialog_style::button(INSERT, "Insert deal and date", 16., false, false, mouse);
+        dialog_style::button(DELETE, "Delete note", 16., false, false, mouse);
+        dialog_style::button(DONE, "Done (Esc)", 16., true, false, mouse);
     }
 }
 

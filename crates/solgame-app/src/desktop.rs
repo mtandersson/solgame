@@ -74,7 +74,11 @@ mod tests {
                         ZoneRole::Discard => false,
                         _ => true,
                     };
-                    assert_eq!(visited.contains(&zone), interactive, "{id} {pile:?}");
+                    // Keyboard focus skips what cannot be pressed (covered pyramid cards).
+                    let top = table.game.zone(zone).len().saturating_sub(1);
+                    let focusable = interactive
+                        && table.is_available(crate::generic_table::Spot { zone, index: top });
+                    assert_eq!(visited.contains(&zone), focusable, "{id} {pile:?}");
                     let area = board
                         .card_rects(&table.game, zone)
                         .last()

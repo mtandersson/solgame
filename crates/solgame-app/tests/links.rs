@@ -81,13 +81,9 @@ fn links_matches_open_tops_from_tableau_and_waste_and_resumes() -> std::io::Resu
     table.activate(ten);
     table.activate(first_waste);
     assert!(table.game.zone(waste).is_empty());
-    assert_eq!(
-        table.focus,
-        Spot {
-            zone: waste,
-            index: 0
-        }
-    );
+    // Focus does not stay on a pile that can no longer be pressed.
+    assert_ne!(table.focus.zone, waste);
+    assert!(!table.game.zone(table.focus.zone).is_empty());
     assert_eq!(table.game.zone(discard).len(), 4);
     let before = table.game.clone();
     let saved = SaveGame::decode(&table.save()?.encode().unwrap()).unwrap();

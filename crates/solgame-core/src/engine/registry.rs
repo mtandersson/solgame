@@ -89,7 +89,10 @@ pub enum Strip {
     ThirteenHomes,
     TwelveStock,
     WideStock(u8),
-    PairingColumns { columns: u8, refill: bool },
+    PairingColumns {
+        columns: u8,
+        refill: bool,
+    },
     TwelveDiscard,
     SevenDiscard,
     SingleTarget,
@@ -107,6 +110,9 @@ pub enum Strip {
     SevenSuited,
     SixSuited,
     SevenRuns,
+    /// The stock and a count of the completed runs above this many columns;
+    /// swept runs leave the board.
+    CountedRuns(u8),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

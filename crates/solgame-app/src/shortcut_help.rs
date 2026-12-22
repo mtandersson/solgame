@@ -111,12 +111,12 @@ impl Variant {
                 FOUNDATION_SHORTCUT,
                 ("F7", "Toggle safe autoplay; other input stops it"),
             ],
+            // These resolve to spec games; the profiles remain for old saves.
+            Some(Profile::PyramidSinglePass | Profile::GolfNonWrapping) => &[DRAW_ONCE],
             Some(
                 Profile::SpiderOne | Profile::SpiderTwo | Profile::SpiderFour | Profile::Spiderette,
-            ) => &[("Enter on stock", "Deal a row when allowed")],
-            // Both now resolve to spec games; the profiles remain for old saves.
-            Some(Profile::PyramidSinglePass | Profile::GolfNonWrapping) => &[DRAW_ONCE],
-            None => &[("Enter on stock", "Deal a row when allowed")],
+            )
+            | None => &[("Enter on stock", "Deal a row when allowed")],
         }
     }
 }
@@ -291,7 +291,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             [FOUNDATION_SHORTCUT.0, "F7"],
         );
-        assert_eq!(Variant::SpiderOneSuit.specific()[0].0, "Enter on stock");
+        assert_eq!(crate::spider_spec("spider-1suit").specific()[0].0, "D");
         assert!(!COMMON
             .iter()
             .any(|(key, _)| ["D", "Q", "F6", "F7 / F8"].contains(key)));

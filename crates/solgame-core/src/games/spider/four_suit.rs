@@ -1,7 +1,7 @@
 use super::spider_with_profile;
 use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    FocusPolicy, Navigation, RuleText, Strip,
 };
 use crate::engine::spider::SpiderProfile;
 
@@ -13,7 +13,11 @@ pub(super) const IDENTITY: BuiltinIdentity = BuiltinIdentity::new(
 pub const SPIDER_4SUIT: &str = IDENTITY.key;
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, || spider_with_profile(SpiderProfile::FourSuit), CatalogDetails {
-    desktop: DesktopProfile::DEFAULT,
+    desktop: DesktopProfile {
+        board: BoardProfile::Columns(Strip::CountedRuns(10)),
+        focus: FocusPolicy::ColumnsAndStock,
+        ..DesktopProfile::DEFAULT
+    },
     family: Family::Spider,
     rules: RuleText {
         summary: "Build with all four suits and clear eight complete runs.",

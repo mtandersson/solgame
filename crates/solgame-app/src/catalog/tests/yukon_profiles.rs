@@ -37,8 +37,7 @@ fn yukon_catalog_moves_saves_and_replays_without_stock_or_waste() -> io::Result<
 
     let mut table = Table::new(7);
     let mut free = None;
-    let mut spider = None;
-    replace_catalog_deal(&mut table, &mut free, &mut spider, chosen);
+    replace_catalog_deal(&mut table, &mut free, chosen);
     assert_eq!(table.game.seed(), 8);
     assert_eq!(table.focus, Spot::Column(0, 0));
     assert!(!table.game.has_stock() && !table.game.has_waste());
@@ -79,11 +78,11 @@ fn yukon_catalog_moves_saves_and_replays_without_stock_or_waste() -> io::Result<
     let history = Ok(History::new(dir.join("history")));
     let result = (|| {
         store.save_generic(&checkpoint)?;
-        launch_deal(&mut table, &mut free, &mut spider, Profile::FreeCell, 901);
+        launch_deal(&mut table, &mut free, Profile::FreeCell, 901);
         assert!(free.is_some());
         PreparedCheckpoint::load(&store, &history, false)
             .unwrap()
-            .install(&mut table, &mut free, &mut spider);
+            .install(&mut table, &mut free);
         assert!(free.is_none());
         assert_eq!(table.game, board);
         assert_eq!(table.save()?.attempt, checkpoint.attempt);
@@ -124,7 +123,7 @@ fn yukon_catalog_moves_saves_and_replays_without_stock_or_waste() -> io::Result<
         let mut replay = crate::history_replay::Selection::default();
         assert!(replay.request(&wins).is_none());
         let (profile, seed) = replay.request(&wins).unwrap();
-        launch_deal(&mut table, &mut free, &mut spider, profile, seed);
+        launch_deal(&mut table, &mut free, profile, seed);
         assert_eq!(
             table.game,
             solgame_app::klondike_game::KlondikeGame::yukon(8)
@@ -172,8 +171,7 @@ fn russian_catalog_save_and_history_do_not_alias_yukon() -> io::Result<()> {
 
     let mut table = Table::yukon(7);
     let mut free = None;
-    let mut spider = None;
-    replace_catalog_deal(&mut table, &mut free, &mut spider, chosen);
+    replace_catalog_deal(&mut table, &mut free, chosen);
     assert_eq!(
         table.game,
         solgame_app::klondike_game::KlondikeGame::russian(8)
@@ -201,14 +199,14 @@ fn russian_catalog_save_and_history_do_not_alias_yukon() -> io::Result<()> {
     let history = Ok(History::new(dir.join("history")));
     let result = (|| {
         store.save_generic(&checkpoint)?;
-        launch_deal(&mut table, &mut free, &mut spider, Profile::Yukon, 8);
+        launch_deal(&mut table, &mut free, Profile::Yukon, 8);
         assert_eq!(
             table.game,
             solgame_app::klondike_game::KlondikeGame::yukon(8)
         );
         PreparedCheckpoint::load(&store, &history, false)
             .unwrap()
-            .install(&mut table, &mut free, &mut spider);
+            .install(&mut table, &mut free);
         assert_eq!(table.game, board);
         assert_eq!(table.save()?.attempt, checkpoint.attempt);
         assert_eq!(table.history_deal().variant, NativeVariant::Russian);
@@ -248,7 +246,7 @@ fn russian_catalog_save_and_history_do_not_alias_yukon() -> io::Result<()> {
         let mut replay = crate::history_replay::Selection::default();
         assert!(replay.request(&wins).is_none());
         let (profile, seed) = replay.request(&wins).unwrap();
-        launch_deal(&mut table, &mut free, &mut spider, profile, seed);
+        launch_deal(&mut table, &mut free, profile, seed);
         assert_eq!(
             table.game,
             solgame_app::klondike_game::KlondikeGame::russian(8)

@@ -123,6 +123,10 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
     assert_eq!(
         groups[&ProofRoute::Collection],
         [
+            "spider-1suit",
+            "spider-2suit",
+            "spider-4suit",
+            "spiderette",
             "simple-simon",
             "scorpion",
             "black-widow",

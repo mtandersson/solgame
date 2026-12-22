@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn narrow_gallery_keeps_selection_reachable_and_hit_targets_disjoint() {
-    let mut picker = Catalog::new(Variant::Spiderette);
+    let mut picker = Catalog::new(crate::spider_spec("spiderette"));
     for width in [640., 1000.] {
         picker.resize(Frame::new(vec2(
             width,

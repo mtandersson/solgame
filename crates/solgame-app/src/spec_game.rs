@@ -10,18 +10,15 @@ use solgame_core::engine::{
     house_rules,
     klondike::{EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON},
     registry::{self, Entry},
-    spider::{SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
+    spider::{SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
 };
 use std::sync::LazyLock;
 
 /// Registry games that the app still plays through a per-game native table.
-pub const NATIVE_IDS: [&str; 15] = [
+pub const NATIVE_IDS: [&str; 11] = [
     KLONDIKE_DRAW1,
     KLONDIKE_DRAW3,
     FREECELL,
-    SPIDER_1SUIT,
-    SPIDER_2SUIT,
-    SPIDER_4SUIT,
     THOUGHTFUL,
     WHITEHEAD,
     EASTHAVEN,
@@ -30,11 +27,10 @@ pub const NATIVE_IDS: [&str; 15] = [
     BAKERS,
     EIGHT_OFF,
     SEAHAVEN,
-    SPIDERETTE,
 ];
 
 /// Storage keys written by earlier builds, and the registry id each one means.
-const LEGACY_KEYS: [(&str, &str); 5] = [
+const LEGACY_KEYS: [(&str, &str); 11] = [
     (
         "tripeaks",
         solgame_core::engine::tripeaks::TRIPEAKS_NON_WRAPPING,
@@ -45,6 +41,13 @@ const LEGACY_KEYS: [(&str, &str); 5] = [
     // So did Pyramid.
     ("pyramid", solgame_core::engine::pyramid::PYRAMID),
     ("pyramid-1", solgame_core::engine::pyramid::PYRAMID),
+    // And Spider: favourites used words, history used digits.
+    ("spider-one", SPIDER_1SUIT),
+    ("spider-two", SPIDER_2SUIT),
+    ("spider-four", SPIDER_4SUIT),
+    ("spider-1", SPIDER_1SUIT),
+    ("spider-2", SPIDER_2SUIT),
+    ("spider-4", SPIDER_4SUIT),
 ];
 
 /// A registered game played only through the shared engine.

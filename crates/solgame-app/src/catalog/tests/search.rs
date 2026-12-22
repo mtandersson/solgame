@@ -43,12 +43,15 @@ fn library_scopes_search_and_keeps_real_selection_on_sort() {
             .iter()
             .map(|&i| VARIANTS[i])
             .collect::<Vec<_>>(),
-        [Variant::SpiderFourSuit]
+        [crate::spider_spec("spider-4suit")]
     );
     picker.query.clear();
     picker.sort = Sort::Name;
     picker.rebuild();
-    assert_eq!(VARIANTS[picker.selected], Variant::SpiderFourSuit);
+    assert_eq!(
+        VARIANTS[picker.selected],
+        crate::spider_spec("spider-4suit")
+    );
     assert!(picker
         .matches
         .windows(2)
@@ -60,7 +63,7 @@ fn library_scopes_search_and_keeps_real_selection_on_sort() {
 
 #[test]
 fn keyboard_filter_commands_combine_and_page_moves_entire_view() {
-    let mut c = Catalog::new(Variant::Spiderette);
+    let mut c = Catalog::new(crate::spider_spec("spiderette"));
     c.choose_filter(0);
     c.selected = c.matches[0];
     c.follow_selection();
@@ -141,7 +144,9 @@ fn favorites_round_trip_without_overwriting_bad_data() -> std::io::Result<()> {
         assert_eq!(read_favorites(&path)?, vec![false; VARIANTS.len()]);
         let favorites: Vec<bool> = VARIANTS
             .iter()
-            .map(|variant| matches!(variant, Variant::DrawOne | Variant::SpiderOneSuit))
+            .map(|variant| {
+                *variant == Variant::DrawOne || *variant == crate::spider_spec("spider-1suit")
+            })
             .collect();
         std::fs::write(&path, "solgame-favorites-v1\nklondike-one\nspider-one\n")?;
         assert_eq!(read_favorites(&path)?, favorites);

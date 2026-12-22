@@ -165,7 +165,7 @@ mod tests {
             );
             let unknown = b"solgame-recent-v2\nfuture-variant\n";
             std::fs::write(path, unknown)?;
-            assert!(record(path, Variant::SpiderOneSuit).is_err());
+            assert!(record(path, crate::spider_spec("spider-1suit")).is_err());
             assert_eq!(std::fs::read(path)?, unknown);
             Ok(())
         })

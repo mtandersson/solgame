@@ -41,10 +41,6 @@ impl Map {
             return Some(Self { piles });
         }
         let layout = match variant {
-            Variant::SpiderOneSuit | Variant::SpiderTwoSuit | Variant::SpiderFourSuit => {
-                BoardLayout::SPIDER
-            }
-            Variant::Spiderette => BoardLayout::SPIDERETTE,
             Variant::EightOff => BoardLayout::EIGHT_OFF,
             Variant::Seahaven => BoardLayout::SEAHAVEN,
             Variant::FreeCell | Variant::Bakers => BoardLayout::FREECELL,
@@ -55,7 +51,10 @@ impl Map {
         let mut piles = Vec::new();
         for zone in board.draw_order(&game) {
             let role = game.spec().zones[zone.index()].role;
-            let slot = board.slot(zone)?;
+            // Completed runs leave a Spider board, so their piles have no place.
+            let Some(slot) = board.slot(zone) else {
+                continue;
+            };
             let mut cards = board.card_rects(&game, zone);
             cards.dedup();
             if cards.is_empty() {

@@ -106,8 +106,6 @@ pub(crate) fn render(
                 ..amounts
             },
             track: true,
-            // A card bared by dragging the waste top was not just drawn.
-            waste_from_stock: !held::hides(held::Source::Waste),
             // Dragged cards follow the pointer; won foundations empty one by one.
             shown: &|zone, len| {
                 if let Some(column) = column_of(zone) {

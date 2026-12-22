@@ -725,50 +725,36 @@ pub fn flip_shape(phase: f32) -> (f32, bool) {
     )
 }
 
-/// A card mid-turn: back for the first half, face for the second, squeezed
-/// through an edge-on moment in the middle.
-fn flipped(r: Rect, phase: f32, back: BackTheme, face: impl FnOnce()) {
-    let (scale, face_up) = flip_shape(phase);
+/// A card part way (0..1) through turning to `face_up`: its other side for the
+/// first half, squeezed through an edge-on moment in the middle.
+pub fn card_turning(
+    r: Rect,
+    phase: f32,
+    card: Card,
+    face_up: bool,
+    theme: FaceTheme,
+    back: BackTheme,
+) {
+    let (scale, over) = flip_shape(phase);
     squeezed(r, scale, || {
-        if face_up {
-            face();
+        if over == face_up {
+            face_themed(r, card, theme);
         } else {
             card_back_themed(r, back);
         }
     });
 }
 
-/// Board-pass card drawing: reports the card to the shared glide queue and
-/// skips it here when it is gliding (it is drawn on top by `draw_flights`).
-pub fn board_face(r: Rect, c: Card, theme: FaceTheme) {
-    if crate::card_flight::with(|f| f.observe(c, r, false)) {
-        return;
-    }
-    face_turning(r, |r| face_themed(r, c, theme));
-}
-
-pub fn board_band(r: Rect, c: Card, theme: FaceTheme) {
-    if crate::card_flight::with(|f| f.observe(c, r, true)) {
-        return;
-    }
-    face_turning(r, |r| face_band(r, c, theme));
-}
-
-/// Draw a face-up card, as a turn when its slot just held a back.
-pub fn face_turning(r: Rect, face: impl FnOnce(Rect)) {
-    match crate::card_flight::with(|f| f.flip_phase(r).map(|p| (p, f.back()))) {
-        Some((phase, back)) => flipped(r, phase, back, || face(r)),
-        None => face(r),
-    }
-}
-
+/// Draw the cards on their way between piles, above the board.
 pub fn draw_flights(theme: FaceTheme) {
     let back = crate::card_flight::with(|f| f.back());
-    for (card, rect, flip) in crate::card_flight::with(|f| f.finish()) {
-        match flip {
-            Some(phase) => flipped(rect, phase, back, || face_themed(rect, card, theme)),
-            None => face_themed(rect, card, theme),
-        }
+    for flown in crate::card_flight::with(|f| f.finish()) {
+        let r = flown.rect;
+        turned(r, flown.angle, || match flown.turn {
+            Some(phase) => card_turning(r, phase, flown.card, flown.face_up, theme, back),
+            None if flown.face_up => face_themed(r, flown.card, theme),
+            None => card_back_themed(r, back),
+        });
     }
 }
 

@@ -67,8 +67,8 @@ mod window_size;
 use appearance::{Appearance, InputStyle};
 use appearance_panel::{FacePicker, FacePickerAction, Panel};
 use art::{
-    board_band, board_face, card_back_themed, centered, draw_flights, face_band, face_themed,
-    focus_frame, frame, plate, rgb, words,
+    card_back_themed, card_turning, centered, draw_flights, face_band, face_themed, focus_frame,
+    frame, plate, rgb, words,
 };
 use catalog::{Catalog, CatalogAction};
 use deal_motion::{DealMotion, DealPointer, Dealt};
@@ -487,16 +487,6 @@ fn generic_held(table: &GenericTable, spot: GenericSpot, press: Vec2) -> Option<
         .map(|(state, &rect)| (state.card, rect))
         .collect();
     held::Held::lift(held::Source::Zone(zone, from), press, &lifted)
-}
-
-fn launch_held(held: &held::Held, pointer: Vec2) {
-    let mut held = held.clone();
-    held.follow(pointer);
-    card_flight::with(|f| {
-        for (card, rect) in held.rects() {
-            f.launch(card, rect);
-        }
-    });
 }
 
 /// Keep dragging the lifted cards under the pointer, lifting them first once
@@ -1423,16 +1413,13 @@ fn render_generic(
                 (index < deal_lens[col]).then(|| DealMotion::rank(&deal_lens, col, index))
             },
             deal_total: deal_lens.iter().sum(),
-            // Glides follow a card by its face, so two-deck games cannot use them yet.
             // A pyramid captions its own stock count below the pile.
             stock_amounts: if pyramid {
                 StockAmounts::default()
             } else {
                 amounts
             },
-            // They also glide upright, so the turned cards of Clock wait for #805.
-            track: game.spec().decks == 1 && !b.whole_faces(),
-            waste_from_stock: false,
+            track: true,
             // A pyramid's removed pile shows as one counted card back.
             shown: &|zone, len| {
                 if pyramid && Some(zone) == removed {
@@ -6075,9 +6062,6 @@ async fn main() {
                 }
                 // Not chained to the press: a quick click can land both in one frame.
                 if left_released {
-                    if let (Some(_), Some(lifted)) = (generic_down, &prev_held) {
-                        launch_held(lifted, mouse);
-                    }
                     let click = generic_release_is_click(
                         active,
                         generic_down.map(|(_, origin)| origin),
@@ -6309,9 +6293,6 @@ async fn main() {
                 }
             }
             if left_released && confirm.is_none() && !free_celebrating {
-                if let (Some(_), Some(lifted)) = (free_down, &prev_held) {
-                    launch_held(lifted, mouse);
-                }
                 match release(free_down.take(), mouse, prev_held.as_ref(), |p| {
                     free_hit(free, p)
                 }) {
@@ -6552,7 +6533,7 @@ async fn main() {
                 f.begin(get_time(), gliding);
             });
             render_spider(spider, keys, confirm, false, look, deal_motion);
-            card_flight::with(|f| f.finish());
+            draw_flights(look.face);
             if history_save_failed && spider.game.is_won() {
                 checkpoint_message(
                     "You won! Could not save local history. Your deal is unchanged.",
@@ -6660,9 +6641,6 @@ async fn main() {
             }
         }
         if !keyboard_handled && board_enabled(confirm, celebration_active) && left_released {
-            if let (Some(_), Some(lifted)) = (down, &prev_held) {
-                launch_held(lifted, mouse);
-            }
             match release(down.take(), mouse, prev_held.as_ref(), |p| hit(&table, p)) {
                 Some(Gesture::Activate(source)) => {
                     let exact = hit(&table, mouse) == Some(source);

@@ -114,10 +114,8 @@ pub(crate) fn render_spider(
             } else {
                 lens.iter().sum()
             },
-            // Spider deals many decks, and a glide follows a card by its face.
             stock_amounts: StockAmounts::default(),
-            track: false,
-            waste_from_stock: false,
+            track: true,
             shown: &held::zone_shown,
             spread: &|_, _| None,
             empty: &|zone| match game.spec().zones[zone.index()].role {

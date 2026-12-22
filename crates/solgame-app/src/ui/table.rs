@@ -1,6 +1,7 @@
 //! Table rendering and hint overlays.
 
 pub(crate) mod pyramid;
+pub(crate) mod spider;
 
 use crate::{drop_targets, hint_cue};
 use macroquad::prelude::Rect;

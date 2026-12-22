@@ -2,10 +2,7 @@
 //! its existing hit targets; this module neither handles input nor makes moves.
 use crate::art::{rgb, text_width, words};
 use macroquad::prelude::{draw_rectangle, Rect, Vec2};
-use solgame_app::board::Zone;
-use solgame_app::klondike_game::KlondikeGame as Game;
 use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
-use solgame_core::{DrawProfile, KlondikeLayout};
 
 #[derive(Debug, Default)]
 pub struct PileHelp {
@@ -19,31 +16,6 @@ impl PileHelp {
 
     pub fn toggle(&mut self) {
         self.enabled = !self.enabled;
-    }
-
-    pub fn guidance(&self, board: Board<'_>, context: Context) -> Option<Guidance> {
-        if !self.enabled {
-            return None;
-        }
-        let zone = context.hover.or(context.keyboard_focus)?;
-        match board {
-            Board::Klondike(game) => klondike(game, zone),
-        }
-    }
-}
-
-pub enum Board<'a> {
-    Klondike(&'a Game),
-}
-
-impl Board<'_> {
-    pub fn supported(&self) -> bool {
-        match self {
-            Self::Klondike(game) => matches!(
-                game.layout(),
-                KlondikeLayout::Classic | KlondikeLayout::Thoughtful
-            ),
-        }
     }
 }
 
@@ -91,13 +63,6 @@ pub fn observe_input(pointer: Vec2, keyboard_navigation: bool) {
     MODALITY.with(|mode| mode.borrow_mut().observe(pointer, keyboard_navigation));
 }
 
-pub fn show(board: Board<'_>, mut context: Context) {
-    if context.keyboard_focus.is_some() && MODALITY.with(|mode| mode.borrow().keyboard) {
-        context.hover = None;
-    }
-    draw(|help| help.guidance(board, context));
-}
-
 /// Pile help for a spec-driven patience (#494): the pile under the pointer, or
 /// under keyboard focus while the keyboard is in use. Counts only; it never
 /// reads a face-down card.
@@ -139,14 +104,6 @@ fn draw(guidance: impl FnOnce(&PileHelp) -> Option<Guidance>) {
     });
 }
 
-#[derive(Default)]
-pub struct Context {
-    pub hover: Option<Zone>,
-    /// Supply only while the board visibly has keyboard focus.
-    pub keyboard_focus: Option<Zone>,
-}
-
-#[derive(Debug, PartialEq, Eq)]
 pub struct Guidance {
     name: String,
     count: usize,
@@ -244,8 +201,20 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
     let cards = game.zone(zone);
     let count = cards.len();
     let face_up = cards.iter().filter(|card| card.face_up).count();
-    if game.spec().id.as_str() == solgame_core::engine::freecell::FREECELL {
+    let id = game.spec().id.as_str();
+    if id == solgame_core::engine::freecell::FREECELL {
         return freecell(spec.role, count);
+    }
+    if [
+        solgame_core::engine::klondike::KLONDIKE_DRAW1,
+        solgame_core::engine::klondike::KLONDIKE_DRAW3,
+        solgame_core::engine::klondike::VEGAS_DRAW1,
+        solgame_core::engine::klondike::VEGAS_DRAW3,
+        "thoughtful",
+    ]
+    .contains(&id)
+    {
+        return klondike(game, spec.role, zone);
     }
     // Only what holds for every patience: no build rule, redeal or pass count.
     let (name, units, count, mut rule) = match spec.role {
@@ -332,22 +301,16 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
     Some(Guidance::new(name, count, units, &rule))
 }
 
-fn klondike(game: &Game, zone: Zone) -> Option<Guidance> {
-    // The other Klondike layouts differ in tableau, stock or vacancy rules.
-    if !matches!(
-        game.layout(),
-        KlondikeLayout::Classic | KlondikeLayout::Thoughtful
-    ) {
-        return None;
-    }
-    let draw = match game.draw_profile() {
-        DrawProfile::One => 1,
-        DrawProfile::Three => 3,
-    };
-    Some(match zone {
-        Zone::Stock => Guidance::new(
+/// Klondike and Thoughtful add their build rule and draw count. The other
+/// layouts of the family differ in tableau, stock or vacancy rules.
+fn klondike(game: &RuleGame, role: ZoneRole, zone: ZoneId) -> Option<Guidance> {
+    let cards = game.zone(zone);
+    let count = cards.len();
+    let draw = game.spec().stock.map_or(1, |stock| stock.draw);
+    Some(match role {
+        ZoneRole::Stock => Guidance::new(
             "Stock",
-            game.stock_len(),
+            count,
             "remaining",
             if draw == 1 {
                 "Draw 1; recycle waste when empty."
@@ -355,32 +318,28 @@ fn klondike(game: &Game, zone: Zone) -> Option<Guidance> {
                 "Draw ≤3; recycle waste when empty."
             },
         ),
-        Zone::Waste => Guidance::new(
+        ZoneRole::Waste => Guidance::new(
             "Waste",
-            game.waste().len().min(draw),
+            count.min(usize::from(draw)),
             "shown",
             "Only the top card can move.",
         ),
-        Zone::Foundation(suit) => Guidance::new(
+        ZoneRole::Foundation => Guidance::new(
             "Foundation",
-            game.foundation(suit).len(),
+            count,
             "cards",
             "Build one suit from ace through king.",
         ),
-        Zone::Column(col) if col < Game::COLUMN_COUNT => {
-            let cards = game.column(col);
-            let visible = cards.iter().filter(|card| card.face_up).count();
-            Guidance::new(
-                "Tableau",
-                visible,
-                "face up",
-                if cards.is_empty() {
-                    "Empty: play a king or king-led run."
-                } else {
-                    "Build down by alternating colors."
-                },
-            )
-        }
+        ZoneRole::Tableau => Guidance::new(
+            "Tableau",
+            cards.iter().filter(|card| card.face_up).count(),
+            "face up",
+            if count == 0 {
+                "Empty: play a king or king-led run."
+            } else {
+                "Build down by alternating colors."
+            },
+        ),
         _ => return None,
     })
 }
@@ -388,14 +347,6 @@ fn klondike(game: &Game, zone: Zone) -> Option<Guidance> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solgame_core::Suit;
-
-    fn focus(zone: Zone) -> Context {
-        Context {
-            hover: None,
-            keyboard_focus: Some(zone),
-        }
-    }
 
     #[test]
     fn keyboard_focus_provides_context_until_pointer_moves() {
@@ -408,54 +359,18 @@ mod tests {
     }
 
     #[test]
-    fn disabled_by_default_and_hover_takes_precedence_over_keyboard_focus() {
-        let game = Game::new(42);
-        let mut help = PileHelp::default();
-        assert!(!help.enabled());
-        assert!(help
-            .guidance(Board::Klondike(&game), focus(Zone::Stock))
-            .is_none());
-        help.toggle();
-        assert_eq!(
-            help.guidance(Board::Klondike(&game), focus(Zone::Stock))
-                .unwrap()
-                .count,
-            game.stock_len()
-        );
-        let info = help
-            .guidance(
-                Board::Klondike(&game),
-                Context {
-                    hover: Some(Zone::Foundation(Suit::Hearts)),
-                    keyboard_focus: Some(Zone::Stock),
-                },
-            )
-            .unwrap();
-        assert_eq!(info.name, "Foundation");
-        help.toggle();
-        assert!(help
-            .guidance(Board::Klondike(&game), focus(Zone::Stock))
-            .is_none());
-    }
-
-    #[test]
     fn hidden_cards_and_unrepresented_rules_do_not_leak() {
-        let game = Game::new(42);
+        let game = solgame_core::engine::registry::lookup_str("klondike-draw1")
+            .and_then(|entry| entry.start(42).ok())
+            .expect("Klondike deals");
         let before = game.clone();
-        let help = PileHelp { enabled: true };
-        let info = help
-            .guidance(Board::Klondike(&game), focus(Zone::Column(6)))
-            .unwrap();
+        assert!(!PileHelp::default().enabled());
+        let columns = game.spec().zones_of(ZoneRole::Tableau);
+        let info = generic(&game, columns[6]).unwrap();
         assert_eq!(info.count, 1);
         assert!(info.line().contains("1 face up"));
-        assert!(!help
-            .guidance(Board::Klondike(&game), focus(Zone::Stock))
-            .unwrap()
-            .line()
-            .contains("pass"));
-        assert!(help
-            .guidance(Board::Klondike(&game), focus(Zone::Cell(0)))
-            .is_none());
+        let stock = game.spec().first_of(ZoneRole::Stock).unwrap();
+        assert!(!generic(&game, stock).unwrap().line().contains("pass"));
         assert_eq!(game, before);
     }
 

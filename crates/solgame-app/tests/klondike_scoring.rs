@@ -147,7 +147,7 @@ fn a_scored_win_is_recorded_once_with_frozen_points() {
         history
             .summary()
             .unwrap()
-            .for_variant(Variant::KlondikeDrawOne)
+            .for_variant(Variant::KLONDIKE_DRAW_ONE)
             .best_score,
         win.score
     );

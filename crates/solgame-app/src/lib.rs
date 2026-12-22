@@ -29,5 +29,4 @@ pub mod spec_game;
 pub mod spider_game;
 pub mod stock_display;
 #[doc(hidden)]
-pub mod table;
 pub mod table_motion;

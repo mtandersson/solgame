@@ -71,7 +71,7 @@ pub struct Practice {
 }
 impl Practice {
     pub fn new() -> Self {
-        let game = registry::lookup(&Variant::DrawOne.spec().id)
+        let game = registry::lookup(&Variant::DRAW_ONE.spec().id)
             .unwrap()
             .start(5)
             .unwrap();

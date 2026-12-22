@@ -1,6 +1,6 @@
-//! Typed, renderer-free access to the native Klondike controller.
+//! Typed, renderer-free access to Klondike.
 //! A snapshot contains only information a player may see on the board.
-use crate::table::{Game, Spot, Table};
+use crate::klondike_game::KlondikeGame as Game;
 
 use solgame_core::Move;
 pub use solgame_core::{Card, Destination, DrawProfile, Source, Suit};
@@ -48,35 +48,34 @@ pub struct Snapshot {
 }
 
 pub struct Session {
-    table: Table,
+    game: Game,
 }
 
 impl Session {
     pub fn new(seed: u64, draw_profile: DrawProfile) -> Self {
         Self {
-            table: Table::with_draw_profile(seed, draw_profile),
+            game: Game::with_draw_profile(seed, draw_profile),
         }
     }
 
     pub fn snapshot(&self) -> Snapshot {
-        snapshot_of(&self.table.game)
+        snapshot_of(&self.game)
     }
 
-    /// The same legality check used by the native rules controller. No
-    /// speculation, hidden cards or unreachable moves are reported.
+    /// The same legality check the rules engine uses. No speculation, hidden
+    /// cards or unreachable moves are reported.
     pub fn legal_actions(&self) -> Vec<Command> {
-        if !self.table.accepts_moves() {
+        if self.game.is_won() {
             return Vec::new();
         }
         let mut actions = Vec::new();
-        if self.table.game.can_apply(Move::Draw) {
+        if self.game.can_apply(Move::Draw) {
             actions.push(Command::Draw);
         }
         let sources = std::iter::once(Source::Waste)
             .chain(Suit::ALL.map(Source::Foundation))
             .chain((0..Game::COLUMN_COUNT).flat_map(|column| {
-                self.table
-                    .game
+                self.game
                     .column(column)
                     .iter()
                     .enumerate()
@@ -89,7 +88,7 @@ impl Session {
                 .into_iter()
                 .chain((0..Game::COLUMN_COUNT).map(Destination::Tableau))
             {
-                if self.table.game.can_apply(Move::Transfer { from, to }) {
+                if self.game.can_apply(Move::Transfer { from, to }) {
                     actions.push(Command::Move { from, to });
                 }
             }
@@ -97,48 +96,34 @@ impl Session {
         actions
     }
 
-    /// Rejected commands leave the board, history and controller untouched.
+    /// Rejected commands leave the board and history untouched.
     pub fn execute(&mut self, command: Command) -> Result<Snapshot, CommandError> {
-        dispatch(&mut self.table, command)?;
-        // Keep the native attempt lifecycle, without file I/O in this client.
-        self.table.observe_win();
+        dispatch(&mut self.game, command)?;
         Ok(self.snapshot())
     }
 }
 
-/// Execute a renderer-independent command using the native table controller.
-pub fn dispatch(table: &mut Table, command: Command) -> Result<(), CommandError> {
-    match command {
-        Command::Draw => {
-            if !table.try_draw() {
-                return Err(CommandError::IllegalMove);
-            }
-        }
+fn dispatch(game: &mut Game, command: Command) -> Result<(), CommandError> {
+    let mv = match command {
+        Command::Draw => game.has_stock().then_some(Move::Draw),
         Command::Move { from, to } => {
-            if !valid_source(from) || !valid_destination(to) || !table.try_transfer(from, to) {
-                return Err(CommandError::IllegalMove);
-            }
+            (valid_source(from) && valid_destination(to)).then_some(Move::Transfer { from, to })
         }
-        Command::QuickMove(from) => {
-            if !valid_source(from) || !table.quick_move_at(source_spot(from)) {
-                return Err(CommandError::IllegalMove);
-            }
+        Command::QuickMove(from) => valid_source(from)
+            .then(|| game.foundation_move(from))
+            .flatten(),
+        Command::Undo => return game.undo().then_some(()).ok_or(CommandError::NothingToUndo),
+        Command::Redo => return game.redo().then_some(()).ok_or(CommandError::NothingToRedo),
+        Command::Restart => {
+            *game = Game::with_draw_profile(game.seed(), game.draw_profile());
+            return Ok(());
         }
-        Command::Undo => {
-            if table.game.move_count() == 0 {
-                return Err(CommandError::NothingToUndo);
-            }
-            table.undo();
-        }
-        Command::Redo => {
-            if !table.can_redo() {
-                return Err(CommandError::NothingToRedo);
-            }
-            table.redo();
-        }
-        Command::Restart => table.replace_deal(table.game.seed(), table.game.draw_profile()),
+    };
+    // A won deal takes no card back.
+    match mv {
+        Some(mv) if !game.is_won() && game.apply(mv).is_ok() => Ok(()),
+        _ => Err(CommandError::IllegalMove),
     }
-    Ok(())
 }
 
 fn snapshot_of(game: &Game) -> Snapshot {
@@ -185,78 +170,96 @@ fn valid_destination(to: Destination) -> bool {
     !matches!(to, Destination::Tableau(column) if column >= Game::COLUMN_COUNT)
 }
 
-fn source_spot(from: Source) -> Spot {
-    match from {
-        Source::Waste => Spot::Waste,
-        Source::Foundation(suit) => Spot::Base(suit),
-        Source::Tableau { column, index } => Spot::Column(column, index),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::generic_table::{GenericTable, Spot};
+    use solgame_core::engine::{Game as _, ZoneRole};
     const REPLAY: &str = include_str!("../../solgame-core/tests/fixtures/seed-5.replay");
 
-    fn parse_pile(raw: &str) -> Spot {
-        let (raw, index) = raw
-            .split_once('.')
-            .map_or((raw, None), |(c, i)| (c, Some(i)));
-        match raw {
-            "W" => Spot::Waste,
-            "C" => Spot::Base(Suit::Clubs),
-            "D" => Spot::Base(Suit::Diamonds),
-            "H" => Spot::Base(Suit::Hearts),
-            "S" => Spot::Base(Suit::Spades),
-            _ => Spot::Column(
-                raw.parse::<usize>().unwrap() - 1,
-                index.map_or(0, |i| i.parse::<usize>().unwrap() - 1),
-            ),
+    /// The same token as a command here and as two clicks on the shared table.
+    fn play(token: &str, window: &mut GenericTable) -> Command {
+        if token == "D" {
+            window.draw();
+            return Command::Draw;
+        }
+        let spec = window.game.spec();
+        let columns = spec.zones_of(ZoneRole::Tableau);
+        let homes = spec.zones_of(ZoneRole::Foundation);
+        let waste = spec.first_of(ZoneRole::Waste).unwrap();
+        let home = |suit: Suit| {
+            *homes
+                .iter()
+                .find(|zone| spec.zones[zone.index()].fixed_suit == Some(suit))
+                .unwrap()
+        };
+        let parse = |name: &str| {
+            let (pile, index) = name
+                .split_once('.')
+                .map_or((name, None), |(c, i)| (c, Some(i)));
+            let index = index.map(|i| i.parse::<usize>().unwrap() - 1);
+            let suit = match pile {
+                "C" => Some(Suit::Clubs),
+                "D" => Some(Suit::Diamonds),
+                "H" => Some(Suit::Hearts),
+                "S" => Some(Suit::Spades),
+                _ => None,
+            };
+            match (pile, suit) {
+                ("W", _) => (waste, 0, Source::Waste, None),
+                (_, Some(suit)) => (
+                    home(suit),
+                    0,
+                    Source::Foundation(suit),
+                    Some(Destination::Foundation(suit)),
+                ),
+                _ => {
+                    let column = pile.parse::<usize>().unwrap() - 1;
+                    let zone = columns[column];
+                    let top = window.game.zone(zone).len().saturating_sub(1);
+                    let index = index.unwrap_or(top);
+                    (
+                        zone,
+                        index,
+                        Source::Tableau { column, index },
+                        Some(Destination::Tableau(column)),
+                    )
+                }
+            }
+        };
+        let (from, to) = token.split_once('>').unwrap();
+        let (from_zone, from_index, source, _) = parse(from);
+        let (to_zone, to_index, _, destination) = parse(to);
+        window.activate(Spot {
+            zone: from_zone,
+            index: from_index,
+        });
+        window.activate(Spot {
+            zone: to_zone,
+            index: to_index,
+        });
+        Command::Move {
+            from: source,
+            to: destination.unwrap(),
         }
     }
 
+    fn shown(window: &GenericTable) -> Snapshot {
+        snapshot_of(&Game::from_rules(window.game.clone()).unwrap())
+    }
+
     #[test]
-    fn seeded_complete_replay_matches_native_controller_after_every_action_and_undo() {
+    fn seeded_complete_replay_matches_the_window_after_every_action_and_undo() {
         let mut session = Session::new(5, DrawProfile::One);
-        let mut native = Table::new(5);
+        let mut window = GenericTable::new("klondike-draw1", 5).unwrap();
         let start = session.snapshot();
         for token in REPLAY.split_whitespace() {
-            let cmd = if token == "D" {
-                native.draw();
-                Command::Draw
-            } else {
-                let (from, to) = token.split_once('>').unwrap();
-                let from = match parse_pile(from) {
-                    Spot::Column(column, _) if !from.contains('.') => {
-                        Spot::Column(column, native.game.column(column).len() - 1)
-                    }
-                    from => from,
-                };
-                let to = parse_pile(to);
-                let src = match from {
-                    Spot::Waste => Source::Waste,
-                    Spot::Base(suit) => Source::Foundation(suit),
-                    Spot::Column(column, index) => Source::Tableau { column, index },
-                    Spot::Stock => unreachable!(),
-                };
-                let dst = match to {
-                    Spot::Base(suit) => Destination::Foundation(suit),
-                    Spot::Column(col, _) => Destination::Tableau(col),
-                    _ => unreachable!(),
-                };
-                native.activate(from);
-                native.activate(to);
-                Command::Move { from: src, to: dst }
-            };
+            let cmd = play(token, &mut window);
             assert!(session.legal_actions().contains(&cmd), "{token}");
-            assert_eq!(
-                session.execute(cmd).unwrap(),
-                snapshot_of(&native.game),
-                "{token}"
-            );
+            assert_eq!(session.execute(cmd).unwrap(), shown(&window), "{token}");
         }
         assert!(session.snapshot().won);
-        assert!(native.game.is_won());
+        assert!(window.game.is_won());
         let won = session.snapshot();
         assert!(session.legal_actions().is_empty());
         for command in [
@@ -270,12 +273,9 @@ mod tests {
             assert_eq!(session.execute(command), Err(CommandError::IllegalMove));
             assert_eq!(session.snapshot(), won);
         }
-        while native.game.move_count() > 0 {
-            native.undo();
-            assert_eq!(
-                session.execute(Command::Undo).unwrap(),
-                snapshot_of(&native.game)
-            );
+        while window.game.move_count() > 0 {
+            window.undo();
+            assert_eq!(session.execute(Command::Undo).unwrap(), shown(&window));
         }
         let rewound = session.snapshot();
         assert_eq!(
@@ -285,12 +285,9 @@ mod tests {
                 ..start.clone()
             }
         );
-        while native.can_redo() {
-            native.redo();
-            assert_eq!(
-                session.execute(Command::Redo).unwrap(),
-                snapshot_of(&native.game)
-            );
+        while window.can_redo() {
+            window.redo();
+            assert_eq!(session.execute(Command::Redo).unwrap(), shown(&window));
         }
         assert!(session.snapshot().won);
         assert!(session.legal_actions().is_empty());

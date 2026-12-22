@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use super::builders::build;
 use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText, ALTERNATE, FOUNDATIONS, KINGS,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Navigation, RuleText, Strip, ALTERNATE, FOUNDATIONS, KINGS,
 };
 use crate::engine::{GameId, GameSpec, Redeals};
 use crate::KlondikeLayout;
@@ -23,7 +23,7 @@ pub fn easthaven() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, easthaven, CatalogDetails {
-    desktop: DesktopProfile::DEFAULT,
+    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), safe_home: true, ..DesktopProfile::DEFAULT },
     family: Family::Klondike,
     rules: RuleText {
         summary: "Build alternating runs as the stock covers the board in rows.",

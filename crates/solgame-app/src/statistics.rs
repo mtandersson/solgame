@@ -317,7 +317,9 @@ mod tests {
         history.record_lost(
             Attempt::start(deal(Variant::from_game_id("spider-1suit").unwrap())).progress(2),
         )?;
-        history.record_abandoned(Attempt::start(deal(Variant::Easthaven)).progress(1))?;
+        history.record_abandoned(
+            Attempt::start(deal(Variant::from_game_id("easthaven").unwrap())).progress(1),
+        )?;
         let mut stats = Statistics::default();
         stats.open(Variant::from_game_id("spider-1suit").unwrap());
         assert_eq!(stats.load(&history).unwrap().len(), 3);
@@ -355,14 +357,14 @@ mod tests {
             .won(5),
         )?;
         let mut stats = Statistics::default();
-        stats.open(Variant::KlondikeDrawOne);
+        stats.open(Variant::KLONDIKE_DRAW_ONE);
         assert!(!stats.games.contains(&own));
         stats.load(&history).unwrap();
         stats.load(&history).unwrap();
         assert_eq!(stats.games.iter().filter(|v| **v == own).count(), 1);
         let summary = history.summary()?;
         assert_eq!(summary.for_variant(own).wins, 1);
-        assert_eq!(summary.for_variant(Variant::KlondikeDrawOne).played(), 0);
+        assert_eq!(summary.for_variant(Variant::KLONDIKE_DRAW_ONE).played(), 0);
         std::fs::remove_dir_all(dir)
     }
 }

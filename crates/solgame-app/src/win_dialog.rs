@@ -258,7 +258,7 @@ mod tests {
 
     fn win(ms: u64, moves: u64) -> Win {
         let mut attempt = Attempt::start(Deal {
-            variant: Variant::KlondikeDrawOne,
+            variant: Variant::KLONDIKE_DRAW_ONE,
             shuffle_version: 1,
             seed: 7,
         });

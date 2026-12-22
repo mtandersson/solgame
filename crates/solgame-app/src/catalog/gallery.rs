@@ -873,7 +873,7 @@ mod tests {
     }
     #[test]
     fn all_games_count_has_its_own_untruncated_rail_space() {
-        let c = Catalog::new(Variant::DrawOne);
+        let c = Catalog::new(Variant::DRAW_ONE);
         let (label, count) = category(&c, 0);
         assert_eq!(label, "All games");
         assert_eq!(count, VARIANTS.len());

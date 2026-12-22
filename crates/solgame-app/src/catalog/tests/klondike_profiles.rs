@@ -1,347 +1,173 @@
 use super::*;
+use crate::{
+    launch_deal, replace_catalog_deal, replace_deal, Action, GenericSpot, PreparedCheckpoint,
+};
+use solgame_app::{
+    generic_table::GenericTable,
+    history::{Attempt, AttemptId, Deal},
+    resume::{Profile, Store},
+};
+use solgame_core::engine::{Game as _, RuleGame, ZoneRole};
 
-#[test]
-fn thoughtful_catalog_restore_rules_and_history_keep_the_same_profile() -> io::Result<()> {
-    use crate::{command, launch_deal, replace_catalog_deal, Action, PreparedCheckpoint, Table};
-    use solgame_app::{
-        history::{Attempt, Deal},
-        resume::{Profile, Store},
-    };
-    use solgame_core::DrawProfile;
-
-    let mut picker = Catalog::new(Variant::DrawOne);
+/// Search the library for `id`, preview it and start it.
+pub(super) fn pick(from: Variant, id: &str) -> Variant {
+    let wanted = Variant::from_favorite_key(id).unwrap();
+    let mut picker = Catalog::new(from);
     picker.recent_only = false;
     picker.favorites_only = false;
-    picker.query = "thoughtful".into();
+    picker.query = id.into();
     picker.rebuild();
-    assert_eq!(picker.matches.len(), 1);
+    let at = picker
+        .matches
+        .iter()
+        .copied()
+        .find(|&i| VARIANTS[i] == wanted)
+        .expect("the game matches its own name");
+    picker.select(at);
     assert!(picker.preview_input(true, false));
-    assert_eq!(picker.preview, Some(Variant::Thoughtful));
+    assert_eq!(picker.preview, Some(wanted));
     picker.preview_input(false, true);
     assert!(picker.start().is_none());
-    let chosen = picker.start().unwrap();
-
-    let mut table = Table::with_draw_profile(4, DrawProfile::One);
-    replace_catalog_deal(&mut table, chosen);
-    assert!(table.game.is_thoughtful());
-    assert_eq!(table.game.draw_profile(), DrawProfile::Three);
-    assert_eq!(table.game.seed(), 5);
-    assert!((0..7).all(|column| table.game.column(column).iter().all(|card| card.face_up)));
-
-    let mut confirm = None;
-    assert!(!command(&mut table, Action::Rules, &mut confirm));
-    assert!(confirm.is_none());
-    assert!(!command(&mut table, Action::Restart, &mut confirm));
-    assert!(command(&mut table, Action::Restart, &mut confirm));
-    assert!(table.game.is_thoughtful());
-    assert_eq!(table.game.seed(), 5);
-
-    table.draw();
-    assert_eq!(table.game.waste().len(), 3);
-    let checkpoint = table.save()?;
-    assert_eq!(checkpoint.deal.game.as_str(), "thoughtful");
-    let dir =
-        std::env::temp_dir().join(format!("solgame-thoughtful-route-{:?}", checkpoint.attempt));
-    let store = Store::new(dir.join("checkpoint"));
-    let history = Ok(History::new(dir.join("history")));
-    let result = (|| {
-        store.save_generic(&checkpoint)?;
-        launch_deal(&mut table, Profile::FreeCell, 901);
-        assert!(table.forty.is_some());
-        PreparedCheckpoint::load(&store, &history, false)
-            .unwrap()
-            .install(&mut table);
-        assert!(table.forty.is_none());
-        assert!(table.game.is_thoughtful());
-        assert_eq!(table.save()?.attempt, checkpoint.attempt);
-        assert_eq!(table.game.waste().len(), 3);
-        let (_, progress) = table.attempt_state();
-        assert_eq!(progress.unwrap().deal.variant, NativeVariant::Thoughtful);
-        table.undo();
-        assert!(table.game.waste().is_empty());
-
-        let history_ref = history.as_ref().unwrap();
-        let win = Attempt::resume_unwon(
-            solgame_app::history::AttemptId::from_bytes(&checkpoint.attempt).unwrap(),
-            Deal {
-                variant: NativeVariant::Thoughtful,
-                shuffle_version: checkpoint.deal.shuffle_revision,
-                seed: 5,
-            },
-            5000,
-        )
-        .won(82);
-        assert!(history_ref.record(win)?);
-        assert_eq!(
-            history_ref
-                .summary()?
-                .for_variant(NativeVariant::Thoughtful)
-                .wins,
-            1
-        );
-        assert_eq!(
-            history_ref
-                .summary()?
-                .for_variant(NativeVariant::KlondikeDrawThree)
-                .wins,
-            0
-        );
-        let wins = history_ref.recent()?;
-        let mut replay = crate::history_replay::Selection::default();
-        assert!(replay.request(&wins).is_none());
-        let (profile, seed) = replay.request(&wins).unwrap();
-        launch_deal(&mut table, profile, seed);
-        assert!(table.game.is_thoughtful());
-        assert_eq!(table.game.seed(), 5);
-        assert_ne!(table.save()?.attempt, checkpoint.attempt);
-        assert!(!command(&mut table, Action::New, &mut confirm));
-        assert!(command(&mut table, Action::New, &mut confirm));
-        assert!(table.game.is_thoughtful());
-        assert_eq!(table.game.seed(), 6);
-        Ok(())
-    })();
-    result.and(std::fs::remove_dir_all(dir))
+    picker.start().unwrap()
 }
 
-#[test]
-fn whitehead_catalog_restore_rules_and_history_keep_the_same_profile() -> io::Result<()> {
-    use crate::{command, launch_deal, replace_catalog_deal, Action, PreparedCheckpoint, Table};
-    use solgame_app::{
-        history::{Attempt, Deal},
-        resume::{Profile, Store},
-    };
-    use solgame_core::DrawProfile;
-
-    let mut picker = Catalog::new(Variant::DrawOne);
-    picker.recent_only = false;
-    picker.favorites_only = false;
-    picker.query = "whitehead".into();
-    picker.rebuild();
-    assert_eq!(picker.matches.len(), 1);
-    assert!(picker.preview_input(true, false));
-    assert_eq!(picker.preview, Some(Variant::Whitehead));
-    picker.preview_input(false, true);
-    assert!(picker.start().is_none());
-    let chosen = picker.start().unwrap();
-
-    let mut table = Table::with_draw_profile(4, DrawProfile::One);
+/// A fresh deal of `id` as the library starts it over a Klondike table.
+pub(super) fn start(id: &str, after: u64) -> GenericTable {
+    let chosen = pick(Variant::DRAW_ONE, id);
+    let mut table = GenericTable::classic(
+        solgame_core::DrawProfile::One,
+        after,
+        solgame_core::scoring::Mode::None,
+    )
+    .unwrap();
     replace_catalog_deal(&mut table, chosen);
-    assert!(table.game.is_whitehead());
-    assert_eq!(table.game.draw_profile(), DrawProfile::One);
-    assert_eq!(table.game.seed(), 5);
-    assert!((0..7).all(|column| table.game.column(column).iter().all(|card| card.face_up)));
-
-    let mut confirm = None;
-    assert!(!command(&mut table, Action::Rules, &mut confirm));
-    assert!(confirm.is_none());
-    assert!(!command(&mut table, Action::Restart, &mut confirm));
-    assert!(command(&mut table, Action::Restart, &mut confirm));
-    assert!(table.game.is_whitehead());
-    assert_eq!(table.game.seed(), 5);
-
-    // Seed five has J♣ facing Q♦ and A♥ facing 2♥ in adjacent piles.
-    let spot = crate::Spot::Column;
-    table.activate(spot(0, 0));
-    table.activate(spot(4, 4));
-    assert_eq!(table.game.move_count(), 0);
-    table.cancel();
-    table.activate(spot(2, 2));
-    table.activate(spot(3, 3));
-    assert_eq!(table.game.move_count(), 1);
-    assert!(crate::klondike_held(&table, spot(3, 3), Vec2::ZERO).is_some());
-    table.draw();
-    assert_eq!(table.game.waste().len(), 1);
-    let checkpoint = table.save()?;
-    assert_eq!(checkpoint.deal.game.as_str(), "whitehead");
-    let dir =
-        std::env::temp_dir().join(format!("solgame-whitehead-route-{:?}", checkpoint.attempt));
-    let store = Store::new(dir.join("checkpoint"));
-    let history = Ok(History::new(dir.join("history")));
-    let result = (|| {
-        store.save_generic(&checkpoint)?;
-        launch_deal(&mut table, Profile::FreeCell, 901);
-        assert!(table.forty.is_some());
-        PreparedCheckpoint::load(&store, &history, false)
-            .unwrap()
-            .install(&mut table);
-        assert!(table.forty.is_none());
-        assert!(table.game.is_whitehead());
-        assert_eq!(table.save()?.attempt, checkpoint.attempt);
-        assert_eq!(table.game.waste().len(), 1);
-        let (_, progress) = table.attempt_state();
-        assert_eq!(progress.unwrap().deal.variant, NativeVariant::Whitehead);
-        table.undo();
-        assert!(table.game.waste().is_empty());
-        assert_eq!(table.game.column(3).len(), 5);
-        table.undo();
-        assert_eq!(table.game.column(3).len(), 4);
-        for _ in 0..24 {
-            table.draw();
-        }
-        assert_eq!(table.game.stock_len(), 0);
-        let before = table.game.clone();
-        table.draw();
-        assert_eq!(table.game, before);
-
-        let history_ref = history.as_ref().unwrap();
-        let win = Attempt::resume_unwon(
-            solgame_app::history::AttemptId::from_bytes(&checkpoint.attempt).unwrap(),
-            Deal {
-                variant: NativeVariant::Whitehead,
-                shuffle_version: checkpoint.deal.shuffle_revision,
-                seed: 5,
-            },
-            5000,
-        )
-        .won(82);
-        assert!(history_ref.record(win)?);
-        assert_eq!(
-            history_ref
-                .summary()?
-                .for_variant(NativeVariant::Whitehead)
-                .wins,
-            1
-        );
-        assert_eq!(
-            history_ref
-                .summary()?
-                .for_variant(NativeVariant::KlondikeDrawOne)
-                .wins,
-            0
-        );
-        let wins = history_ref.recent()?;
-        let mut replay = crate::history_replay::Selection::default();
-        assert!(replay.request(&wins).is_none());
-        let (profile, seed) = replay.request(&wins).unwrap();
-        launch_deal(&mut table, profile, seed);
-        assert!(table.game.is_whitehead());
-        assert_eq!(table.game.seed(), 5);
-        assert_ne!(table.save()?.attempt, checkpoint.attempt);
-        assert!(!command(&mut table, Action::New, &mut confirm));
-        assert!(command(&mut table, Action::New, &mut confirm));
-        assert!(table.game.is_whitehead());
-        assert_eq!(table.game.seed(), 6);
-        Ok(())
-    })();
-    result.and(std::fs::remove_dir_all(dir))
+    assert_eq!(table.game.spec().id.as_str(), id);
+    assert_eq!(table.game.seed(), after + 1);
+    table
 }
 
-#[test]
-fn easthaven_routes_stock_to_tableau_and_preserves_catalog_save_and_replay() -> io::Result<()> {
-    use crate::{
-        command, hit, klondike_top_spots, launch_deal, play_keys, replace_catalog_deal, slot,
-        Action, DealMotion, PreparedCheckpoint, Spot, Table,
-    };
-    use solgame_app::{
-        history::{Attempt, Deal},
-        resume::{Profile, Store},
-    };
-
-    let mut picker = Catalog::new(Variant::DrawOne);
-    picker.recent_only = false;
-    picker.favorites_only = false;
-    picker.query = "easthaven".into();
-    picker.rebuild();
-    assert_eq!(picker.matches.len(), 1);
-    assert!(picker.preview_input(true, false));
-    assert_eq!(picker.preview, Some(Variant::Easthaven));
-    picker.preview_input(false, true);
-    assert!(picker.start().is_none());
-    let chosen = picker.start().unwrap();
-
-    let mut table = Table::new(3);
-    replace_catalog_deal(&mut table, chosen);
-    assert!(table.game.is_easthaven());
-    assert_eq!(table.game.seed(), 4);
-    let opening: Vec<_> = (0..7).map(|c| table.game.column(c).len()).collect();
-    assert_eq!(opening, [3; 7]);
-    let mut motion = DealMotion::default();
-    motion.begin(false);
-    assert!(motion.active());
-    // The layout draws the 21 opening cards in the same row-major order as the deal.
-    assert_eq!(DealMotion::rank(&opening, 0, 0), 0);
-    assert_eq!(DealMotion::rank(&opening, 6, 2), 20);
-    assert!(!klondike_top_spots(&table.game).any(|spot| spot == Spot::Waste));
-    let waste = slot(Spot::Waste);
-    assert_eq!(hit(&table, vec2(waste.x + 5., waste.y + 5.)), None);
-    table.change_pile(1);
-    assert!(matches!(table.focus, Spot::Base(_)));
-    table.change_pile(-1);
-    assert_eq!(table.focus, Spot::Stock);
-
-    let mut confirm = None;
-    assert!(!command(&mut table, Action::Rules, &mut confirm));
-    assert!(confirm.is_none());
-    for width in [7, 7, 7, 7, 3] {
-        let from = table.game.stock_len();
-        assert!(play_keys(&mut table, |key| key == KeyCode::D, false).handled());
-        assert_eq!(table.game.stock_len(), from - width);
-        assert!(table.game.waste().is_empty());
+pub(super) fn column(table: &GenericTable, n: usize, index: usize) -> GenericSpot {
+    GenericSpot {
+        zone: table.game.spec().zones_of(ZoneRole::Tableau)[n],
+        index,
     }
+}
+
+pub(super) fn len(game: &RuleGame, role: ZoneRole) -> usize {
+    game.spec()
+        .zones_of(role)
+        .into_iter()
+        .map(|zone| game.zone(zone).len())
+        .sum()
+}
+
+/// Leave the deal, resume its save, record a win and replay it from
+/// statistics: every step keeps the same game.
+pub(super) fn round_trip(table: &mut GenericTable, id: &str) -> io::Result<()> {
     let board = table.game.clone();
     let checkpoint = table.save()?;
-    assert_eq!(checkpoint.deal.game.as_str(), "easthaven");
-    assert_eq!(checkpoint.actions.len(), 5);
-    let dir =
-        std::env::temp_dir().join(format!("solgame-easthaven-route-{:?}", checkpoint.attempt));
+    assert_eq!(checkpoint.deal.game.as_str(), id);
+    let variant = NativeVariant::from_game_id(id).unwrap();
+    let dir = std::env::temp_dir().join(format!("solgame-{id}-route-{:?}", checkpoint.attempt));
     let store = Store::new(dir.join("checkpoint"));
     let history = Ok(History::new(dir.join("history")));
-    let result = (|| {
-        store.save_generic(&checkpoint)?;
-        launch_deal(&mut table, Profile::FreeCell, 901);
-        assert!(table.forty.is_some());
-        PreparedCheckpoint::load(&store, &history, false)
-            .unwrap()
-            .install(&mut table);
-        assert!(table.forty.is_none());
-        assert_eq!(table.game, board);
-        assert_eq!(table.save()?.attempt, checkpoint.attempt);
-        assert_eq!(table.history_deal().variant, NativeVariant::Easthaven);
-        table.undo();
-        assert_eq!(table.game.stock_len(), 3);
-        table.activate(Spot::Stock);
-        assert_eq!(table.game, board);
+    store.save_generic(&checkpoint)?;
+    launch_deal(table, Profile::FreeCell, 901);
+    PreparedCheckpoint::load(&store, &history, false)
+        .unwrap()
+        .install(table);
+    assert_eq!(table.game, board);
+    assert_eq!(table.save()?.attempt, checkpoint.attempt);
+    assert_eq!(table.attempt_state().1.unwrap().deal.variant, variant);
 
-        let history_ref = history.as_ref().unwrap();
-        let seeded_record = Attempt::resume_unwon(
-            solgame_app::history::AttemptId::from_bytes(&checkpoint.attempt).unwrap(),
-            Deal {
-                variant: NativeVariant::Easthaven,
-                shuffle_version: checkpoint.deal.shuffle_revision,
-                seed: checkpoint.deal.seed,
-            },
-            5000,
-        )
-        .won(82);
-        assert!(history_ref.record(seeded_record)?);
-        assert_eq!(
-            history_ref
-                .summary()?
-                .for_variant(NativeVariant::Easthaven)
-                .wins,
-            1
-        );
-        assert_eq!(
-            history_ref
-                .summary()?
-                .for_variant(NativeVariant::KlondikeDrawOne)
-                .wins,
-            0
-        );
-        let wins = history_ref.recent()?;
-        let mut replay = crate::history_replay::Selection::default();
-        assert!(replay.request(&wins).is_none());
-        let (profile, seed) = replay.request(&wins).unwrap();
-        launch_deal(&mut table, profile, seed);
-        assert!(table.game.is_easthaven());
-        assert_eq!(table.game.seed(), 4);
-        assert_eq!(table.game.stock_len(), 31);
-        assert_ne!(table.save()?.attempt, checkpoint.attempt);
-        assert!(!command(&mut table, Action::New, &mut confirm));
-        assert!(command(&mut table, Action::New, &mut confirm));
-        assert!(table.game.is_easthaven());
-        assert_eq!(table.game.seed(), 5);
-        Ok(())
-    })();
-    result.and(std::fs::remove_dir_all(dir))
+    let history_ref = history.as_ref().unwrap();
+    let win = Attempt::resume_unwon(
+        AttemptId::from_bytes(&checkpoint.attempt).unwrap(),
+        Deal {
+            variant,
+            shuffle_version: checkpoint.deal.shuffle_revision,
+            seed: checkpoint.deal.seed,
+        },
+        5000,
+    )
+    .won(82);
+    assert!(history_ref.record(win)?);
+    let summary = history_ref.summary()?;
+    assert_eq!(summary.for_variant(variant).wins, 1);
+    for other in [
+        NativeVariant::KLONDIKE_DRAW_ONE,
+        NativeVariant::KLONDIKE_DRAW_THREE,
+    ] {
+        assert_eq!(summary.for_variant(other).wins, 0);
+    }
+    let wins = history_ref.recent()?;
+    let mut replay = crate::history_replay::Selection::default();
+    assert!(replay.request(&wins).is_none());
+    let (profile, seed) = replay.request(&wins).unwrap();
+    launch_deal(table, profile, seed);
+    let opening = GenericTable::new(id, checkpoint.deal.seed)?;
+    assert_eq!(table.game, opening.game);
+    assert_ne!(table.save()?.attempt, checkpoint.attempt);
+    // Restart keeps the deal; New takes the next one of the same game.
+    replace_deal(table, Action::Restart);
+    assert_eq!(table.game, opening.game);
+    replace_deal(table, Action::New);
+    assert_eq!(table.game.spec().id.as_str(), id);
+    assert_eq!(table.game.seed(), checkpoint.deal.seed + 1);
+    std::fs::remove_dir_all(dir)
+}
+
+#[test]
+fn thoughtful_is_an_open_draw_three_game() -> io::Result<()> {
+    let mut table = start("thoughtful", 4);
+    assert_eq!(table.klondike_draw(), None);
+    for &zone in &table.game.spec().zones_of(ZoneRole::Tableau) {
+        assert!(table.game.zone(zone).iter().all(|card| card.face_up));
+    }
+    table.draw();
+    assert_eq!(len(&table.game, ZoneRole::Waste), 3);
+    round_trip(&mut table, "thoughtful")
+}
+
+#[test]
+fn whitehead_moves_same_colour_runs_and_deals_its_stock_once() -> io::Result<()> {
+    let mut table = start("whitehead", 4);
+    // Seed five has J♣ facing Q♦ and A♥ facing 2♥ in adjacent piles.
+    let (from, to) = (column(&table, 0, 0), column(&table, 4, 4));
+    table.activate(from);
+    table.activate(to);
+    assert_eq!(table.game.move_count(), 0);
+    table.cancel();
+    let (from, to) = (column(&table, 2, 2), column(&table, 3, 3));
+    table.activate(from);
+    table.activate(to);
+    assert_eq!(table.game.move_count(), 1);
+    table.draw();
+    assert_eq!(len(&table.game, ZoneRole::Waste), 1);
+    round_trip(&mut table, "whitehead")?;
+
+    let mut table = start("whitehead", 4);
+    for _ in 0..24 {
+        table.draw();
+    }
+    assert_eq!(len(&table.game, ZoneRole::Stock), 0);
+    let before = table.game.clone();
+    table.draw();
+    assert_eq!(table.game, before);
+    Ok(())
+}
+
+#[test]
+fn easthaven_deals_its_stock_to_the_columns() -> io::Result<()> {
+    let mut table = start("easthaven", 3);
+    for &zone in &table.game.spec().zones_of(ZoneRole::Tableau) {
+        assert_eq!(table.game.zone(zone).len(), 3);
+    }
+    for width in [7, 7, 7, 7, 3] {
+        let from = len(&table.game, ZoneRole::Stock);
+        table.draw();
+        assert_eq!(len(&table.game, ZoneRole::Stock), from - width);
+        assert_eq!(len(&table.game, ZoneRole::Waste), 0);
+    }
+    round_trip(&mut table, "easthaven")
 }

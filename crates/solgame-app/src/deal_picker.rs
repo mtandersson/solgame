@@ -21,10 +21,10 @@ const CANCEL: Rect = Rect::new(594., 379., 166., 38.);
 
 fn title(variant: Variant, mode: Mode) -> &'static str {
     match (variant, mode) {
-        (Variant::DrawOne, Mode::Vegas) => "Klondike Vegas · Draw 1",
-        (Variant::DrawThree, Mode::Vegas) => "Klondike Vegas · Draw 3",
-        (Variant::DrawOne, Mode::Standard) => "Klondike Standard · Draw 1",
-        (Variant::DrawThree, Mode::Standard) => "Klondike Standard · Draw 3",
+        (Variant::DRAW_ONE, Mode::Vegas) => "Klondike Vegas · Draw 1",
+        (Variant::DRAW_THREE, Mode::Vegas) => "Klondike Vegas · Draw 3",
+        (Variant::DRAW_ONE, Mode::Standard) => "Klondike Standard · Draw 1",
+        (Variant::DRAW_THREE, Mode::Standard) => "Klondike Standard · Draw 3",
         _ => variant.title(),
     }
 }

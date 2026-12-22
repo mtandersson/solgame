@@ -108,7 +108,7 @@ mod tests {
             let on = |games: &[Variant]| -> Vec<bool> {
                 VARIANTS.iter().map(|v| games.contains(v)).collect()
             };
-            let both = on(&[Variant::DrawOne, crate::spider_spec("spider-1suit")]);
+            let both = on(&[Variant::DRAW_ONE, crate::spider_spec("spider-1suit")]);
             std::fs::write(
                 &path,
                 "solgame-favorites-v1\nfuture-game\nfreecell--ek\nklondike-one\nspider-one\nklondike-one\n",
@@ -125,7 +125,7 @@ mod tests {
                 ("solgame-favorites-v1\nklondike-one\nspider-one", both),
                 (
                     "solgame-favorites-v1\nklondike-one\nspider-o",
-                    on(&[Variant::DrawOne]),
+                    on(&[Variant::DRAW_ONE]),
                 ),
             ] {
                 std::fs::write(&path, stored)?;

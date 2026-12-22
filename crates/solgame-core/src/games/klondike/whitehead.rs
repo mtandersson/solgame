@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use super::builders::build;
 use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText, FOUNDATIONS,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Navigation, RuleText, Strip, FOUNDATIONS,
 };
 use crate::engine::{GameId, GameSpec, Redeals};
 use crate::KlondikeLayout;
@@ -22,7 +22,7 @@ pub fn whitehead() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, whitehead, CatalogDetails {
-    desktop: DesktopProfile::DEFAULT,
+    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), safe_home: true, ..DesktopProfile::DEFAULT },
     family: Family::Klondike,
     rules: RuleText {
         summary: "Build with matching colours and make the most of one stock pass.",

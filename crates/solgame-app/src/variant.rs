@@ -4,9 +4,7 @@ pub use registry::Navigation;
 use solgame_app::{resume::Profile, spec_game::SpecGame};
 use solgame_core::{
     engine::{
-        klondike::{
-            EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
-        },
+        klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3},
         registry::{self, Metadata},
     },
     DrawProfile,
@@ -15,55 +13,21 @@ use std::sync::LazyLock;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Variant {
-    DrawOne,
-    DrawThree,
-    Thoughtful,
-    Whitehead,
-    Easthaven,
-    Yukon,
-    Russian,
-    /// A game played only through the shared engine; see [`SpecGame`].
+    /// A game played through the shared engine; see [`SpecGame`].
     Spec(SpecGame),
 }
 
-/// Every catalog entry, in registry order: a game keeps its place when it moves
-/// from a table of its own to the shared one.
-pub static VARIANTS: LazyLock<Vec<Variant>> = LazyLock::new(|| {
-    solgame_core::engine::registry::entries()
-        .iter()
-        .map(|entry| {
-            let id = entry.id().as_str();
-            NATIVE
-                .into_iter()
-                .find(|variant| variant.registry_key() == id)
-                .or_else(|| SpecGame::from_id(id).map(Variant::Spec))
-                .expect("every registry entry is selectable")
-        })
-        .collect()
-});
-
-const NATIVE: [Variant; 7] = [
-    Variant::DrawOne,
-    Variant::DrawThree,
-    Variant::Thoughtful,
-    Variant::Whitehead,
-    Variant::Easthaven,
-    Variant::Yukon,
-    Variant::Russian,
-];
+/// Every catalog entry, in registry order.
+pub static VARIANTS: LazyLock<Vec<Variant>> =
+    LazyLock::new(|| SpecGame::all().iter().copied().map(Variant::Spec).collect());
 
 impl Variant {
+    pub const DRAW_ONE: Self = Self::Spec(SpecGame::built_in(KLONDIKE_DRAW1));
+    pub const DRAW_THREE: Self = Self::Spec(SpecGame::built_in(KLONDIKE_DRAW3));
+
     const fn registry_key(self) -> &'static str {
-        match self {
-            Self::DrawOne => KLONDIKE_DRAW1,
-            Self::DrawThree => KLONDIKE_DRAW3,
-            Self::Thoughtful => THOUGHTFUL,
-            Self::Whitehead => WHITEHEAD,
-            Self::Easthaven => EASTHAVEN,
-            Self::Yukon => YUKON,
-            Self::Russian => RUSSIAN,
-            Self::Spec(game) => game.id(),
-        }
+        let Self::Spec(game) = self;
+        game.id()
     }
 
     pub fn spec(self) -> &'static solgame_core::engine::GameSpec {
@@ -80,17 +44,12 @@ impl Variant {
 
     /// Own rules go by the name the player gave them.
     pub fn title(self) -> &'static str {
-        match self {
-            Self::Spec(game) => game.title(),
-            _ => self.metadata().name,
-        }
+        let Self::Spec(game) = self;
+        game.title()
     }
 
     pub fn from_registry_id(id: &str) -> Option<Self> {
-        NATIVE
-            .into_iter()
-            .find(|variant| variant.registry_key() == id)
-            .or_else(|| SpecGame::from_id(id).map(Self::Spec))
+        SpecGame::from_id(id).map(Self::Spec)
     }
 
     pub fn details(self) -> &'static str {
@@ -98,80 +57,35 @@ impl Variant {
     }
 
     pub const fn favorite_key(self) -> &'static str {
-        match self {
-            Self::DrawOne => "klondike-one",
-            Self::DrawThree => "klondike-three",
-            Self::Thoughtful => "thoughtful",
-            Self::Whitehead => "whitehead",
-            Self::Easthaven => "easthaven",
-            Self::Yukon => "yukon",
-            Self::Russian => "russian",
-            Self::Spec(game) => game.id(),
-        }
+        self.registry_key()
     }
 
     /// The catalog entry stored under `key` in favourites and recents.
     pub fn from_favorite_key(key: &str) -> Option<Self> {
-        NATIVE
-            .into_iter()
-            .find(|variant| variant.favorite_key() == key)
-            .or_else(|| SpecGame::from_key(key).map(Self::Spec))
+        SpecGame::from_key(key).map(Self::Spec)
     }
 
     pub const fn checkpoint_profile(self) -> Option<Profile> {
-        match self {
-            Self::DrawOne => Some(Profile::Klondike(DrawProfile::One)),
-            Self::DrawThree => Some(Profile::Klondike(DrawProfile::Three)),
-            Self::Thoughtful => Some(Profile::Thoughtful),
-            Self::Whitehead => Some(Profile::Whitehead),
-            Self::Easthaven => Some(Profile::Easthaven),
-            Self::Yukon => Some(Profile::Yukon),
-            Self::Russian => Some(Profile::Russian),
-            Self::Spec(game) => Some(Profile::Spec(game)),
-        }
+        let Self::Spec(game) = self;
+        Some(Profile::Spec(game))
     }
 
     pub const fn history_variant(self) -> solgame_app::history::Variant {
-        use solgame_app::history::Variant as Native;
-        match self {
-            Self::DrawOne => Native::KlondikeDrawOne,
-            Self::DrawThree => Native::KlondikeDrawThree,
-            Self::Thoughtful => Native::Thoughtful,
-            Self::Whitehead => Native::Whitehead,
-            Self::Easthaven => Native::Easthaven,
-            Self::Yukon => Native::Yukon,
-            Self::Russian => Native::Russian,
-            Self::Spec(game) => Native::Spec(game),
-        }
-    }
-
-    pub const fn from_klondike_game(game: &solgame_app::klondike_game::KlondikeGame) -> Self {
-        use solgame_core::KlondikeLayout;
-        match game.layout() {
-            KlondikeLayout::Yukon => Self::Yukon,
-            KlondikeLayout::Russian => Self::Russian,
-            KlondikeLayout::Easthaven => Self::Easthaven,
-            KlondikeLayout::Whitehead => Self::Whitehead,
-            KlondikeLayout::Thoughtful => Self::Thoughtful,
-            KlondikeLayout::Classic => Self::from_klondike(game.draw_profile()),
-        }
+        let Self::Spec(game) = self;
+        solgame_app::history::Variant::Spec(game)
     }
 
     pub const fn from_klondike(profile: DrawProfile) -> Self {
         match profile {
-            DrawProfile::One => Self::DrawOne,
-            DrawProfile::Three => Self::DrawThree,
+            DrawProfile::One => Self::DRAW_ONE,
+            DrawProfile::Three => Self::DRAW_THREE,
         }
     }
 
     /// The catalog identity of a game in history.
     pub fn from_history(variant: solgame_app::history::Variant) -> Option<Self> {
-        match variant {
-            solgame_app::history::Variant::Spec(game) => Some(Self::Spec(game)),
-            native => NATIVE
-                .into_iter()
-                .find(|candidate| candidate.history_variant() == native),
-        }
+        let solgame_app::history::Variant::Spec(game) = variant;
+        Some(Self::Spec(game))
     }
 
     pub fn navigation(self) -> Navigation {
@@ -229,30 +143,14 @@ mod tests {
     }
 
     #[test]
-    fn native_catalog_retains_its_order_and_explicit_registry_mapping() {
-        let expected = [
-            ("klondike-draw1", "Klondike · Draw 1", Navigation::Piles),
-            ("klondike-draw3", "Klondike · Draw 3", Navigation::Piles),
-            ("thoughtful", "Thoughtful", Navigation::Piles),
-            ("whitehead", "Whitehead", Navigation::Piles),
-            ("easthaven", "Easthaven", Navigation::Piles),
-            ("yukon", "Yukon", Navigation::Piles),
-            ("russian", "Russian Solitaire", Navigation::Piles),
-        ];
-        let natives: Vec<_> = VARIANTS
-            .iter()
-            .filter(|v| !matches!(v, Variant::Spec(_)))
-            .map(|v| (v.registry_key(), v.title(), v.navigation()))
-            .collect();
-        assert_eq!(natives, expected);
+    fn the_catalog_is_the_registry() {
         // The catalog is the registry, entry for entry; spec games take their
         // keys and titles from it.
         assert_eq!(VARIANTS.len(), registry::entries().len());
         for (variant, entry) in VARIANTS.iter().zip(registry::entries()) {
             assert_eq!(variant.registry_key(), entry.id().as_str());
-            if let Variant::Spec(game) = variant {
-                assert_eq!(variant.title(), game.title());
-            }
+            let Variant::Spec(game) = variant;
+            assert_eq!(variant.title(), game.title());
         }
     }
 
@@ -302,11 +200,10 @@ mod tests {
             let profile = game.checkpoint_profile().unwrap();
             assert!(!profiles.contains(&profile));
             profiles.push(profile);
-            if let Variant::Spec(spec) = game {
-                for alias in spec.aliases() {
-                    assert!(favorites.insert(alias));
-                    assert_eq!(Variant::from_favorite_key(alias), Some(game));
-                }
+            let Variant::Spec(spec) = game;
+            for alias in spec.aliases() {
+                assert!(favorites.insert(alias));
+                assert_eq!(Variant::from_favorite_key(alias), Some(game));
             }
         }
         assert_eq!(ids.len(), registry::entries().len());
@@ -321,8 +218,8 @@ mod tests {
                 .map(|v| v.favorite_key())
                 .collect::<Vec<_>>(),
             [
-                "klondike-one",
-                "klondike-three",
+                "klondike-draw1",
+                "klondike-draw3",
                 "freecell",
                 "spider-1suit",
                 "pyramid-single-pass",
@@ -347,8 +244,8 @@ mod tests {
                 .map(|v| v.checkpoint_profile())
                 .collect::<Vec<_>>(),
             [
-                Some(Profile::Klondike(DrawProfile::One)),
-                Some(Profile::Klondike(DrawProfile::Three)),
+                spec("klondike-draw1"),
+                spec("klondike-draw3"),
                 spec("freecell"),
                 spec("spider-1suit"),
                 spec("pyramid-single-pass"),
@@ -356,11 +253,11 @@ mod tests {
                 spec("tripeaks-non-wrapping"),
                 spec("spider-2suit"),
                 spec("spider-4suit"),
-                Some(Profile::Thoughtful),
-                Some(Profile::Whitehead),
-                Some(Profile::Easthaven),
-                Some(Profile::Yukon),
-                Some(Profile::Russian),
+                spec("thoughtful"),
+                spec("whitehead"),
+                spec("easthaven"),
+                spec("yukon"),
+                spec("russian"),
                 spec("bakers"),
                 spec("eight-off"),
                 spec("seahaven-towers"),
@@ -390,24 +287,19 @@ mod tests {
         );
         // A spec game's registry id is its persisted key everywhere.
         for &variant in VARIANTS.iter() {
-            if !matches!(variant, Variant::Spec(_)) {
-                continue;
-            }
             assert_eq!(
                 Variant::from_favorite_key(variant.favorite_key()),
                 Some(variant)
             );
-            let Variant::Spec(game) = variant else {
-                unreachable!()
-            };
+            let Variant::Spec(game) = variant;
             assert_eq!(variant.favorite_key(), game.id());
             assert_eq!(variant.checkpoint_profile(), Some(Profile::Spec(game)));
         }
-        for draw in [DrawProfile::One, DrawProfile::Three] {
-            assert_eq!(
-                Variant::from_klondike(draw).checkpoint_profile(),
-                Some(Profile::Klondike(draw))
-            );
+        for (draw, id) in [
+            (DrawProfile::One, "klondike-draw1"),
+            (DrawProfile::Three, "klondike-draw3"),
+        ] {
+            assert_eq!(Variant::from_klondike(draw).favorite_key(), id);
         }
     }
 }

@@ -1,7 +1,7 @@
 use super::klondike;
 use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText, ALTERNATE, FOUNDATIONS, KINGS,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Navigation, RuleText, Strip, ALTERNATE, FOUNDATIONS, KINGS,
 };
 
 pub(super) const IDENTITY: BuiltinIdentity = BuiltinIdentity::new(
@@ -12,7 +12,7 @@ pub(super) const IDENTITY: BuiltinIdentity = BuiltinIdentity::new(
 pub const KLONDIKE_DRAW3: &str = IDENTITY.key;
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, || klondike(3), CatalogDetails {
-    desktop: DesktopProfile::DEFAULT,
+    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), safe_home: true, ..DesktopProfile::DEFAULT },
     family: Family::Klondike,
     rules: RuleText {
         summary: "Turn over three stock cards at a time and play the top one.",

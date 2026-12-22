@@ -100,6 +100,27 @@ impl GenericTable {
         Ok(table)
     }
 
+    /// The draw of a classic Klondike deal, scored or not; `None` elsewhere.
+    pub fn klondike_draw(&self) -> Option<DrawProfile> {
+        match self.game.spec().id.as_str() {
+            klondike::KLONDIKE_DRAW1 | klondike::VEGAS_DRAW1 => Some(DrawProfile::One),
+            klondike::KLONDIKE_DRAW3 | klondike::VEGAS_DRAW3 => Some(DrawProfile::Three),
+            _ => None,
+        }
+    }
+
+    /// Another deal of this game, not yet started. A classic Klondike deal
+    /// takes `draw` and the scoring `mode`; the choice for later deals stays.
+    pub fn deal_again(&self, seed: u64, draw: DrawProfile, mode: ScoringMode) -> io::Result<Self> {
+        let mut table = if self.klondike_draw().is_some() {
+            Self::classic(draw, seed, mode)?
+        } else {
+            Self::new(self.game.spec().id.as_str(), seed)?
+        };
+        table.next_scoring = self.next_scoring;
+        Ok(table)
+    }
+
     pub const fn next_scoring(&self) -> ScoringMode {
         self.next_scoring
     }
@@ -202,7 +223,8 @@ impl GenericTable {
             game,
         };
         // A game played out of its columns starts there, not on an empty cell.
-        if profile.safe_home || !table.is_available(table.focus) {
+        let no_stock = table.game.spec().first_of(ZoneRole::Stock).is_none();
+        if (profile.safe_home && no_stock) || !table.is_available(table.focus) {
             let first = table.game.spec().first_of(ZoneRole::Tableau);
             if let Some(n) = first.and_then(|z| table.piles.iter().position(|&p| p == z)) {
                 table.focus = table.at(n);
@@ -1778,6 +1800,7 @@ mod tests {
         t.undo();
         t.tick_autoplay();
         assert_eq!(t.game.move_count(), 0);
+        assert!(!t.autoplay, "Undo pauses Auto");
         t.activate(column(&t, 2, 2)); // seed 5: exposed heart ace
         t.change_pile(1);
         t.quick_move();
@@ -2129,7 +2152,7 @@ mod tests {
         assert!(table.game.is_won());
         let win = table.observe_win().unwrap();
         assert_eq!(win.deal.seed, 5);
-        assert_eq!(win.deal.variant, Variant::KlondikeDrawOne);
+        assert_eq!(win.deal.variant, Variant::KLONDIKE_DRAW_ONE);
         assert_eq!(win.moves, table.game.move_count() as u64);
         assert_eq!(table.observe_win(), None);
         assert!(table.save().is_err());

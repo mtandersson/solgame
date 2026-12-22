@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use super::builders::build;
 use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText, ALTERNATE, FOUNDATIONS, KINGS,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Navigation, RuleText, Strip, ALTERNATE, FOUNDATIONS, KINGS,
 };
 use crate::engine::{GameId, GameSpec, Redeals};
 use crate::{DrawProfile, KlondikeLayout};
@@ -32,7 +32,7 @@ pub fn thoughtful(draw: DrawProfile, redeals: Redeals) -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, || thoughtful(DrawProfile::Three, Redeals::Unlimited), CatalogDetails {
-    desktop: DesktopProfile::DEFAULT,
+    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), safe_home: true, ..DesktopProfile::DEFAULT },
     family: Family::Klondike,
     rules: RuleText {
         summary: "Plan ahead with every tableau card in view.",

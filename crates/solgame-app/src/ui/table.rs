@@ -1,6 +1,5 @@
 //! Table rendering and hint overlays.
 
-pub(crate) mod klondike;
 pub(crate) mod pyramid;
 pub(crate) mod spider;
 

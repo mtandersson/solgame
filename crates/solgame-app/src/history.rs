@@ -85,69 +85,40 @@ impl AttemptId {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Variant {
-    KlondikeDrawOne,
-    KlondikeDrawThree,
-    Thoughtful,
-    Whitehead,
-    Easthaven,
-    Yukon,
-    Russian,
-    /// A game played only through the shared engine, keyed by its registry id.
+    /// A game played through the shared engine, keyed by its registry id.
     Spec(SpecGame),
 }
 
-static ALL: std::sync::LazyLock<Vec<Variant>> = std::sync::LazyLock::new(|| {
-    Variant::NATIVE
-        .into_iter()
-        .chain(SpecGame::all().iter().copied().map(Variant::Spec))
-        .collect()
-});
+static ALL: std::sync::LazyLock<Vec<Variant>> =
+    std::sync::LazyLock::new(|| SpecGame::all().iter().copied().map(Variant::Spec).collect());
 
 impl Variant {
-    /// History identity of a shared-engine game, by its registry id.
+    pub const KLONDIKE_DRAW_ONE: Self = Self::Spec(SpecGame::built_in(
+        solgame_core::engine::klondike::KLONDIKE_DRAW1,
+    ));
+    pub const KLONDIKE_DRAW_THREE: Self = Self::Spec(SpecGame::built_in(
+        solgame_core::engine::klondike::KLONDIKE_DRAW3,
+    ));
+
+    /// History identity of a shared-engine game, by its registry id. Vegas
+    /// deals count as the Klondike of the same draw.
     pub fn from_game_id(id: &str) -> Option<Self> {
-        use solgame_core::engine::klondike::{
-            EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, VEGAS_DRAW1,
-            VEGAS_DRAW3, WHITEHEAD, YUKON,
-        };
+        use solgame_core::engine::klondike::{VEGAS_DRAW1, VEGAS_DRAW3};
         Some(match id {
-            KLONDIKE_DRAW1 | VEGAS_DRAW1 => Self::KlondikeDrawOne,
-            KLONDIKE_DRAW3 | VEGAS_DRAW3 => Self::KlondikeDrawThree,
-            THOUGHTFUL => Self::Thoughtful,
-            WHITEHEAD => Self::Whitehead,
-            EASTHAVEN => Self::Easthaven,
-            YUKON => Self::Yukon,
-            RUSSIAN => Self::Russian,
+            VEGAS_DRAW1 => Self::KLONDIKE_DRAW_ONE,
+            VEGAS_DRAW3 => Self::KLONDIKE_DRAW_THREE,
             _ => return SpecGame::from_id(id).map(Self::Spec),
         })
     }
 
-    /// Every history identity: native games, then spec games in registry order.
+    /// Every history identity, in registry order.
     pub fn all() -> &'static [Self] {
         &ALL
     }
 
-    pub const NATIVE: [Self; 7] = [
-        Self::KlondikeDrawOne,
-        Self::KlondikeDrawThree,
-        Self::Thoughtful,
-        Self::Whitehead,
-        Self::Easthaven,
-        Self::Yukon,
-        Self::Russian,
-    ];
-
     pub fn title(self) -> &'static str {
-        match self {
-            Self::KlondikeDrawOne => "Klondike · Draw one",
-            Self::KlondikeDrawThree => "Klondike · Draw three",
-            Self::Thoughtful => "Thoughtful",
-            Self::Whitehead => "Whitehead",
-            Self::Easthaven => "Easthaven",
-            Self::Yukon => "Yukon",
-            Self::Russian => "Russian Solitaire",
-            Self::Spec(game) => game.title(),
-        }
+        let Self::Spec(game) = self;
+        game.title()
     }
 }
 
@@ -764,16 +735,8 @@ fn write_record(dir: &std::path::Path, win: Win, magic: &str) -> io::Result<bool
 }
 
 fn encode(win: Win, magic: &str) -> String {
-    let variant = match win.deal.variant {
-        Variant::KlondikeDrawOne => "klondike-1",
-        Variant::KlondikeDrawThree => "klondike-3",
-        Variant::Thoughtful => "thoughtful",
-        Variant::Whitehead => "whitehead",
-        Variant::Easthaven => "easthaven",
-        Variant::Yukon => "yukon",
-        Variant::Russian => "russian",
-        Variant::Spec(game) => game.id(),
-    };
+    let Variant::Spec(game) = win.deal.variant;
+    let variant = game.id();
     encode_with_key(win, magic, variant)
 }
 
@@ -805,16 +768,14 @@ fn bad_record() -> io::Error {
 }
 
 fn natural_kind(variant: Variant) -> Option<Natural> {
-    match variant {
-        Variant::Spec(game) => Natural::from_spec(game.entry().spec()),
-        _ => None,
-    }
+    let Variant::Spec(game) = variant;
+    Natural::from_spec(game.entry().spec())
 }
 
 fn validate_score(variant: Variant, score: RecordedScore) -> io::Result<()> {
     let classic = matches!(
         variant,
-        Variant::KlondikeDrawOne | Variant::KlondikeDrawThree
+        Variant::KLONDIKE_DRAW_ONE | Variant::KLONDIKE_DRAW_THREE
     );
     let valid = match score {
         RecordedScore::Standard(points) => classic && points >= 0,
@@ -836,19 +797,10 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         return Err(bad_record());
     }
     let key = lines.next();
-    let variant = match key {
-        Some("klondike-1") => Variant::KlondikeDrawOne,
-        Some("klondike-3") => Variant::KlondikeDrawThree,
-        Some("thoughtful") => Variant::Thoughtful,
-        Some("whitehead") => Variant::Whitehead,
-        Some("easthaven") => Variant::Easthaven,
-        Some("yukon") => Variant::Yukon,
-        Some("russian") => Variant::Russian,
-        other => other
-            .and_then(SpecGame::from_key)
-            .map(Variant::Spec)
-            .ok_or_else(bad_record)?,
-    };
+    let variant = key
+        .and_then(SpecGame::from_key)
+        .map(Variant::Spec)
+        .ok_or_else(bad_record)?;
     fn number<T: std::str::FromStr>(lines: &mut std::str::Lines<'_>) -> io::Result<T> {
         lines
             .next()
@@ -915,14 +867,13 @@ mod tests {
                 decode(win.attempt, canonical.as_bytes(), WIN_MAGIC).unwrap(),
                 win
             );
-            if let Variant::Spec(game) = variant {
-                for alias in game.aliases() {
-                    assert!(keys.insert(alias.to_string()));
-                    let old = encode_with_key(win, WIN_MAGIC, alias);
-                    let read = decode(win.attempt, old.as_bytes(), WIN_MAGIC).unwrap();
-                    assert_eq!(encode(read, WIN_MAGIC), canonical);
-                    assert!(decode(win.attempt, old.trim_end().as_bytes(), WIN_MAGIC).is_err());
-                }
+            let Variant::Spec(game) = variant;
+            for alias in game.aliases() {
+                assert!(keys.insert(alias.to_string()));
+                let old = encode_with_key(win, WIN_MAGIC, alias);
+                let read = decode(win.attempt, old.as_bytes(), WIN_MAGIC).unwrap();
+                assert_eq!(encode(read, WIN_MAGIC), canonical);
+                assert!(decode(win.attempt, old.trim_end().as_bytes(), WIN_MAGIC).is_err());
             }
         }
     }
@@ -971,7 +922,7 @@ mod tests {
     use super::*;
     fn deal() -> Deal {
         Deal {
-            variant: Variant::KlondikeDrawThree,
+            variant: Variant::KLONDIKE_DRAW_THREE,
             shuffle_version: 1,
             seed: 5,
         }
@@ -1041,7 +992,7 @@ mod tests {
         let history = History::new(dir.clone());
         let first = Attempt::start(deal()).won(11);
         let other = Attempt::start(Deal {
-            variant: Variant::Easthaven,
+            variant: Variant::from_game_id("easthaven").unwrap(),
             ..deal()
         })
         .won(7);
@@ -1106,7 +1057,7 @@ mod tests {
         assert_eq!(history.all_wins()?.len(), RECENT_LIMIT + 3);
         let summary = history.summary()?;
         assert_eq!(
-            summary.for_variant(Variant::KlondikeDrawThree),
+            summary.for_variant(Variant::KLONDIKE_DRAW_THREE),
             WinStats {
                 wins: RECENT_LIMIT + 2,
                 quickest_ms: Some(999),
@@ -1182,7 +1133,7 @@ mod tests {
         history.record_abandoned(saved_then_abandoned)?;
         let mut again = resumed_and_won;
         history.record(again.won(20))?;
-        let row = history.summary()?.for_variant(Variant::KlondikeDrawThree);
+        let row = history.summary()?.for_variant(Variant::KLONDIKE_DRAW_THREE);
         assert_eq!((row.wins, row.abandoned, row.played()), (4, 1, 5));
         assert_eq!((row.current_streak, row.best_streak), (2, 2));
         assert_eq!(history.recent()?.len(), 4);
@@ -1284,7 +1235,11 @@ mod tests {
         let old = format!("SOLGAME-WIN-1\n{}\nklondike-1\n1\n5\n1234\n42\n", id.key());
         let prior = decode(id, old.as_bytes(), WIN_MAGIC)?;
         assert_eq!(prior.score, None);
-        assert_eq!(encode(prior, WIN_MAGIC), old);
+        // Rewritten under the registry key; the old spelling stays readable.
+        assert_eq!(
+            encode(prior, WIN_MAGIC),
+            old.replace("klondike-1\n", "klondike-draw1\n")
+        );
         for suffix in [
             "vegas 99\n",
             "standard -1\n",
@@ -1300,7 +1255,7 @@ mod tests {
         assert_eq!(
             history
                 .summary()?
-                .for_variant(Variant::KlondikeDrawOne)
+                .for_variant(Variant::KLONDIKE_DRAW_ONE)
                 .best_score,
             None
         );
@@ -1311,8 +1266,8 @@ mod tests {
             })
             .won_with_score(30, |_| Some(RecordedScore::Standard(points)))
         };
-        let draw_one = scored_win(Variant::KlondikeDrawOne, 0);
-        let draw_three = scored_win(Variant::KlondikeDrawThree, 450);
+        let draw_one = scored_win(Variant::KLONDIKE_DRAW_ONE, 0);
+        let draw_three = scored_win(Variant::KLONDIKE_DRAW_THREE, 450);
         assert!(history.record(draw_one)?);
         assert!(history.record(draw_three)?);
         assert_eq!(history.get(draw_one.attempt)?, Some(draw_one));
@@ -1340,11 +1295,11 @@ mod tests {
         assert!(history.record(freecell).is_err());
         let summary = history.summary()?;
         assert_eq!(
-            summary.for_variant(Variant::KlondikeDrawOne).best_score,
+            summary.for_variant(Variant::KLONDIKE_DRAW_ONE).best_score,
             Some(RecordedScore::Standard(0))
         );
         assert_eq!(
-            summary.for_variant(Variant::KlondikeDrawThree).best_score,
+            summary.for_variant(Variant::KLONDIKE_DRAW_THREE).best_score,
             Some(RecordedScore::Standard(450))
         );
         assert_eq!(summary.total.best_score, None);
@@ -1480,7 +1435,7 @@ mod tests {
         let id = AttemptId::new();
         let data = format!("SOLGAME-WIN-1\n{}\nklondike-1\n1\n5\n1234\n42\n", id.key());
         let win = decode(id, data.as_bytes(), WIN_MAGIC)?;
-        assert_eq!(win.deal.variant, Variant::KlondikeDrawOne);
+        assert_eq!(win.deal.variant, Variant::KLONDIKE_DRAW_ONE);
         assert_eq!(win.deal.seed, 5);
         assert_eq!(win.elapsed_ms, 1234);
         assert_eq!(win.moves, 42);

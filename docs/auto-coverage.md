@@ -1,10 +1,10 @@
 # Desktop Auto coverage
 
-The current 165 desktop games all expose **Auto** (toolbar, Edit menu, and
+All desktop games expose **Auto** (toolbar, Edit menu, and
 `F7`) while normal board input is enabled. **On** is a preference, not a
 promise that the current board has a move the controller can prove safe.
-Safe Auto never draws blind cards, guesses a sequence, or applies just the
-first move of a losing finish plan. The table below describes the default
+Safe Auto never draws, guesses a sequence, or applies just the first move of
+a losing finish plan. The table below describes the default
 Safe Auto policies.
 
 | Desktop route | Games | What Auto can do |
@@ -28,6 +28,37 @@ capabilities, not estimates of Auto frequency or a successful playtest for
 every late-deal position. The native route counts come from the catalog,
 with shortcut/dispatch inspection and focused controller fixtures. No
 display-server run is required for the audit test.
+
+## Safe cards during play
+
+Games on the shared table with ordinary homes also send single cards home
+long before the finish. `assist::safe_foundation_action` reads the rules and
+only moves a card that has no other use left:
+
+- Every card that could ever be put on it is home already. In games where
+  cards may come back from the homes, such as Gypsy, Auto waits after you
+  take one back until your next move.
+- Every lower card of its suit is home, in all decks, so another copy of the
+  card can go home just as freely.
+- Moving it does not change what the stock, a refill or a redeal brings out
+  later. For example, a waste card stays while cards are turned several at a
+  time and the waste can still be turned over.
+- No gap is waiting to be filled before the next row can be dealt, as in
+  Sunrise Ridge.
+
+A deal in which only Auto has moved cards does not count as started, so
+leaving it is not recorded as abandoned.
+
+The move can turn up the card below, as it does by hand. This finds cards in
+more than 120 of the 200 games in short random play (see
+`tests/safe_foundation.rs` in `solgame-core`). Auto still waits for a complete
+finish in these games:
+
+- Games that build up as well as down, such as Alaska and Fortress. The next
+  card up may still need the card, even an Ace.
+- Games whose homes ignore suit, start at a rank chosen during play that is
+  not known yet, or differ from pile to pile, such as Sir Tommy and Bristol.
+- Games with a reshuffle left, such as Cruel, and games without homes.
 
 ## Optional forced reveals
 

@@ -156,7 +156,7 @@ pub enum RankAdvance {
 }
 
 impl RankAdvance {
-    const fn value(self) -> u8 {
+    pub(crate) const fn value(self) -> u8 {
         match self {
             Self::One => 1,
             Self::Two => 2,

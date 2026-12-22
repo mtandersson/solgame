@@ -3752,7 +3752,13 @@ async fn main() {
         last_auto = Some((active_variant, auto_now));
         recent_games::observe_launch(&mut last_played, active_variant);
         // A deal replaced after at least one move, unwon, is recorded as abandoned.
-        let state = Some(active_attempt_state(&table));
+        // Moves made only by Auto do not count; autosave still keeps them.
+        let played = table
+            .forty
+            .as_ref()
+            .is_none_or(|active| active.counts_as_played());
+        let (id, record) = active_attempt_state(&table);
+        let state = Some((id, record.filter(|_| played)));
         if let Some(record) = abandoned_on_replacement(open_attempt, state) {
             if let Ok(history) = &history {
                 if let Err(error) = history.record_abandoned(record) {

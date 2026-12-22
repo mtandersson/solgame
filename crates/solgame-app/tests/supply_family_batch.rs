@@ -365,6 +365,10 @@ fn finish_waits_with_no_complete_line_or_a_hidden_reserve() -> std::io::Result<(
                 .any(|&z| table.game.zone(z).iter().any(|c| !c.face_up)),
             id == EAGLE_WING
         );
+        // Put away the single cards that are safe now; no finish is left to find.
+        while let Some(action) = assist::safe_foundation_action(&table.game) {
+            table.execute(action).unwrap();
+        }
         let before = table.game.clone();
         assert!(assist::finish_plan(&table.game).is_none());
         table.inherit_autoplay(true, true);

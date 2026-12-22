@@ -631,7 +631,7 @@ fn seahaven_canonical_deal_winning_replay_and_full_undo_match() {
 
 #[test]
 fn safe_home_matches_legacy_in_every_profile() {
-    use solgame_core::engine::assist::safe_home_action;
+    use solgame_core::engine::assist::safe_foundation_action;
     use solgame_core::engine::freecell::{bakers, eight_off, seahaven};
     for (profile, spec) in [
         (Profile::Classic, freecell()),
@@ -646,7 +646,7 @@ fn safe_home_matches_legacy_in_every_profile() {
             let mut rng = Lcg(seed);
             for _ in 0..150 {
                 let safe = legacy.safe_foundation_move().map(|m| to_action(&g, m));
-                assert_eq!(safe_home_action(&g), safe, "{profile:?} {seed}");
+                assert_eq!(safe_foundation_action(&g), safe, "{profile:?} {seed}");
                 seen += usize::from(safe.is_some());
                 let legal: Vec<_> = candidates(&legacy)
                     .into_iter()

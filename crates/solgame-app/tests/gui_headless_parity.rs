@@ -12,12 +12,7 @@ use solgame_core::engine::registry::Activation;
 use solgame_core::engine::{registry, Action, Game as _, Outcome, RuleGame, ZoneId, ZoneRole};
 
 /// Games the window plays on dedicated native tables rather than `GenericTable`.
-const OWN_TABLE: [&str; 4] = [
-    "spider-1suit",
-    "spider-2suit",
-    "spider-4suit",
-    "pyramid-single-pass",
-];
+const OWN_TABLE: [&str; 3] = ["spider-1suit", "spider-2suit", "spider-4suit"];
 
 type Board = (Vec<Vec<(String, bool)>>, usize, Outcome);
 

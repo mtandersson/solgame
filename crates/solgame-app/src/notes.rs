@@ -41,12 +41,10 @@ fn load_for(key: &str, scope: Scope, seed: u64) -> String {
     let own = path(key, scope, seed);
     let found = own.as_ref().is_some_and(|p| p.exists());
     if !found {
-        if let Some(game) = solgame_app::spec_game::SpecGame::from_key(key) {
-            for alias in game.aliases().filter(|alias| *alias != key) {
-                let old = path(alias, scope, seed);
-                if old.as_ref().is_some_and(|p| p.exists()) {
-                    return load(&old);
-                }
+        for alias in earlier_keys(key) {
+            let old = path(alias, scope, seed);
+            if old.as_ref().is_some_and(|p| p.exists()) {
+                return load(&old);
             }
         }
     }
@@ -68,6 +66,26 @@ fn load(path: &Option<PathBuf>) -> String {
         .chars()
         .take(MAX_CHARS)
         .collect()
+}
+
+fn save_for(key: &str, scope: Scope, seed: u64, text: &str) -> std::io::Result<()> {
+    store(&path(key, scope, seed), text)?;
+    // Clearing must also remove what was written under an earlier key, or
+    // that note would come back the next time.
+    if text.trim().is_empty() {
+        for alias in earlier_keys(key) {
+            store(&path(alias, scope, seed), "")?;
+        }
+    }
+    Ok(())
+}
+
+/// Keys earlier builds stored this game under (Golf was "golf").
+fn earlier_keys(key: &str) -> impl Iterator<Item = &'static str> + '_ {
+    solgame_app::spec_game::SpecGame::from_key(key)
+        .into_iter()
+        .flat_map(|game| game.aliases())
+        .filter(move |alias| *alias != key)
 }
 
 /// An empty note removes its file, so deleting is just clearing.
@@ -141,7 +159,7 @@ impl Notes {
         if !self.dirty {
             return true;
         }
-        match store(&self.path(), &self.text) {
+        match save_for(&self.key, self.scope, self.seed, &self.text) {
             Ok(()) => {
                 self.failed = false;
                 self.dirty = false;
@@ -389,6 +407,15 @@ mod tests {
         assert!(solgame_app::spec_game::SpecGame::from_key("golf")
             .is_some_and(|game| game.id() == "golf-non-wrapping"));
         std::fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn a_pyramid_note_is_also_looked_for_under_its_old_key() {
+        assert_eq!(
+            earlier_keys("pyramid-single-pass").collect::<Vec<_>>(),
+            ["pyramid", "pyramid-1"]
+        );
+        assert_eq!(earlier_keys("double-klondike").count(), 0);
     }
 
     #[test]

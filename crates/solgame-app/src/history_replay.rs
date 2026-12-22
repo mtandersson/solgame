@@ -180,41 +180,34 @@ fn every_catalog_game_resumes_exactly_and_replays_with_a_fresh_attempt() -> std:
     let history = Ok(History::new(dir.join("history")));
     let store = Store::new(dir.join("manual"));
     let mut table = Table::new(0);
-    let (mut free, mut spider, mut pyramid) = (None, None, None);
+    let (mut free, mut spider) = (None, None);
     for &game in crate::variant::VARIANTS.iter() {
         let profile = game.checkpoint_profile().unwrap();
-        launch_deal(&mut table, &mut free, &mut spider, &mut pyramid, profile, 5);
-        let opening = live_rules(&table, &free, &spider, &pyramid).clone();
+        launch_deal(&mut table, &mut free, &mut spider, profile, 5);
+        let opening = live_rules(&table, &free, &spider).clone();
         assert_eq!(opening.spec().id, game.spec().id);
-        let mut snapshot = current_save(&table, &free, &spider, &pyramid).unwrap();
+        let mut snapshot = current_save(&table, &free, &spider).unwrap();
         snapshot.actions.push(opening.legal_actions()[0]);
         snapshot.elapsed_ms = 42_000;
         store.save_generic(&snapshot)?;
         let saved = PreparedCheckpoint::load(&store, &history, false).unwrap();
-        saved.install(&mut table, &mut free, &mut spider, &mut pyramid);
-        let restored = live_rules(&table, &free, &spider, &pyramid);
+        saved.install(&mut table, &mut free, &mut spider);
+        let restored = live_rules(&table, &free, &spider);
         assert_eq!(restored, &snapshot.replay().unwrap(), "{game:?}");
-        let resumed = current_save(&table, &free, &spider, &pyramid).unwrap();
+        let resumed = current_save(&table, &free, &spider).unwrap();
         assert_eq!(resumed.attempt, snapshot.attempt);
         assert_eq!(resumed.actions, snapshot.actions);
         assert!(resumed.elapsed_ms >= snapshot.elapsed_ms);
-        let (old_id, progress) = active_attempt_state(&table, &free, &spider, &pyramid);
+        let (old_id, progress) = active_attempt_state(&table, &free, &spider);
         let deal = progress.unwrap().deal;
         assert_eq!(deal.variant, game.history_variant());
         let win = Attempt::start(deal).won(70);
         let records = history.as_ref().unwrap();
         assert!(records.record(win)?);
         let replay = replay_profile(win.deal).unwrap();
-        launch_deal(
-            &mut table,
-            &mut free,
-            &mut spider,
-            &mut pyramid,
-            replay,
-            win.deal.seed,
-        );
-        assert_eq!(live_rules(&table, &free, &spider, &pyramid), &opening);
-        let (fresh, _) = active_attempt_state(&table, &free, &spider, &pyramid);
+        launch_deal(&mut table, &mut free, &mut spider, replay, win.deal.seed);
+        assert_eq!(live_rules(&table, &free, &spider), &opening);
+        let (fresh, _) = active_attempt_state(&table, &free, &spider);
         assert_ne!(fresh, old_id);
         assert_ne!(fresh, win.attempt);
         assert_eq!(records.get(win.attempt)?, Some(win));
@@ -224,7 +217,7 @@ fn every_catalog_game_resumes_exactly_and_replays_with_a_fresh_attempt() -> std:
 
 #[test]
 fn every_native_opening_has_pointer_targets_at_two_widths() {
-    use solgame_app::{board::set_visible_span, generic_board::GenericBoard, pyramid_board};
+    use solgame_app::{board::set_visible_span, generic_board::GenericBoard};
     use solgame_core::engine::{Action, Game as _, ZoneRole};
     for &game in crate::variant::VARIANTS.iter() {
         let profile = game.checkpoint_profile().unwrap();
@@ -232,21 +225,11 @@ fn every_native_opening_has_pointer_targets_at_two_widths() {
             continue;
         }
         let mut table = crate::Table::new(0);
-        let (mut free, mut spider, mut pyramid) = (None, None, None);
-        crate::launch_deal(&mut table, &mut free, &mut spider, &mut pyramid, profile, 5);
-        let opening = crate::live_rules(&table, &free, &spider, &pyramid);
+        let (mut free, mut spider) = (None, None);
+        crate::launch_deal(&mut table, &mut free, &mut spider, profile, 5);
+        let opening = crate::live_rules(&table, &free, &spider);
         for width in [1000., 1400.] {
             set_visible_span((1000. - width) / 2., width);
-            if let Some(pyramid) = &pyramid {
-                let view = pyramid.game().view();
-                for tile in pyramid_board::tiles(&view).filter(|tile| tile.interactive) {
-                    assert_eq!(
-                        pyramid_board::hit(&view, tile.rect.center()),
-                        Some(tile.spot)
-                    );
-                }
-                continue;
-            }
             let layout = free
                 .as_ref()
                 .map(|t| t.layout())

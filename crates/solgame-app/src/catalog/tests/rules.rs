@@ -92,7 +92,10 @@ fn previews_cover_each_variant_and_its_distinctive_rule() {
         (Variant::DrawThree, "turn up to three"),
         (Variant::FreeCell, "reserve cells start empty"),
         (Variant::SpiderOneSuit, "both decks use one suit"),
-        (Variant::Pyramid, "remove an exposed king"),
+        (
+            Variant::from_favorite_key("pyramid").unwrap(),
+            "remove an exposed king",
+        ),
         (Variant::SpiderTwoSuit, "hearts and spades each appear"),
         (Variant::SpiderFourSuit, "two decks are split"),
         (Variant::Thoughtful, "stock remains hidden"),
@@ -105,9 +108,14 @@ fn previews_cover_each_variant_and_its_distinctive_rule() {
         (Variant::Seahaven, "first two of four reserve"),
         (Variant::Spiderette, "final three cards"),
     ];
+    // The cases are listed in catalog order.
     assert_eq!(
-        cases.map(|(variant, _)| variant)[..],
-        VARIANTS[..cases.len()]
+        VARIANTS
+            .iter()
+            .filter(|variant| cases.iter().any(|(case, _)| case == *variant))
+            .copied()
+            .collect::<Vec<_>>(),
+        cases.map(|(variant, _)| variant)
     );
     let golf_case = (golf(), "ace and king cannot follow each other");
     for (variant, distinctive) in cases.into_iter().chain([golf_case]) {
@@ -126,7 +134,7 @@ fn previews_cover_each_variant_and_its_distinctive_rule() {
             variant.title(),
         );
     }
-    let mut catalog = Catalog::new(Variant::Pyramid);
+    let mut catalog = Catalog::new(Variant::from_favorite_key("pyramid").unwrap());
     catalog.query = "unmatched".to_owned();
     catalog.rebuild();
     assert!(catalog.preview_input(true, false));

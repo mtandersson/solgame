@@ -7,12 +7,12 @@ pub(crate) mod spider;
 
 use crate::{drop_targets, hint_cue};
 use macroquad::prelude::Rect;
-use solgame_app::{generic_board::GenericBoard, pyramid_board};
+use solgame_app::generic_board::GenericBoard;
 use solgame_core::engine::{Action as EngineAction, RuleGame, ZoneId, ZoneRole};
 
 pub(crate) fn draw_hint(
     game: &RuleGame,
-    layout: Option<solgame_app::board::BoardLayout>,
+    layout: solgame_app::board::BoardLayout,
     waste: Option<Rect>,
     hint: EngineAction,
 ) {
@@ -20,8 +20,8 @@ pub(crate) fn draw_hint(
     for &rect in &rects {
         drop_targets::mark(rect);
     }
-    let indices = match (hint, layout) {
-        (EngineAction::Move { .. }, Some(layout)) => hint_cue::visible_indices(game, layout, waste),
+    let indices = match hint {
+        EngineAction::Move { .. } => hint_cue::visible_indices(game, layout, waste),
         _ => Vec::new(),
     };
     hint_cue::draw(
@@ -38,32 +38,20 @@ pub(crate) fn draw_hint(
 /// Rectangles that show a hint: the cards to move and the pile they go to.
 pub(crate) fn hint_rects(
     game: &RuleGame,
-    layout: Option<solgame_app::board::BoardLayout>,
+    layout: solgame_app::board::BoardLayout,
     waste: Option<Rect>,
     hint: EngineAction,
 ) -> Vec<Rect> {
-    let board = layout.map(|l| GenericBoard::new(game, l));
+    let board = GenericBoard::new(game, layout);
     let top = |zone: ZoneId| {
-        if let Some(board) = &board {
-            if Some(zone) == game.spec().first_of(ZoneRole::Waste) && waste.is_some() {
-                return waste;
-            }
-            return board
-                .card_rects(game, zone)
-                .last()
-                .copied()
-                .or_else(|| board.slot(zone));
+        if Some(zone) == game.spec().first_of(ZoneRole::Waste) && waste.is_some() {
+            return waste;
         }
-        match game.spec().zones[zone.index()].role {
-            ZoneRole::Stock => Some(pyramid_board::stock_rect()),
-            ZoneRole::Waste => Some(pyramid_board::waste_rect()),
-            _ => game
-                .spec()
-                .zones_of(ZoneRole::Pyramid)
-                .iter()
-                .position(|z| *z == zone)
-                .and_then(|i| pyramid_board::pyramid_rects().nth(i).map(|(_, r)| r)),
-        }
+        board
+            .card_rects(game, zone)
+            .last()
+            .copied()
+            .or_else(|| board.slot(zone))
     };
     let stock = || game.spec().first_of(ZoneRole::Stock).and_then(top);
     match hint {
@@ -71,9 +59,6 @@ pub(crate) fn hint_rects(
             if count == 1 {
                 return top(from).into_iter().chain(top(to)).collect();
             }
-            let Some(board) = board.as_ref() else {
-                return top(from).into_iter().chain(top(to)).collect();
-            };
             let spots = board.card_rects(game, from);
             let at = spots.len().saturating_sub(usize::from(count));
             let source = if spots.is_empty() {
@@ -85,8 +70,9 @@ pub(crate) fn hint_rects(
         }
         EngineAction::ExtractBuried { from, index, to } => {
             let source = board
-                .as_ref()
-                .and_then(|b| b.card_rects(game, from).get(usize::from(index)).copied());
+                .card_rects(game, from)
+                .get(usize::from(index))
+                .copied();
             source.into_iter().chain(top(to)).collect()
         }
         EngineAction::Draw | EngineAction::DealRow | EngineAction::Fill | EngineAction::Redeal => {

@@ -28,11 +28,7 @@ mod art {
         text.len() as f32 * size * 0.5
     }
 }
-use solgame_app::{
-    freecell_table::FreeTable,
-    pyramid_board::{self, PyramidTable},
-    table::Table,
-};
+use solgame_app::{freecell_table::FreeTable, table::Table};
 use solgame_core::engine::{registry, Game as _, Outcome, RuleGame, ZoneId};
 use solgame_core::{freecell::Profile as FreeProfile, DrawProfile, Suit};
 use spider_table::SpiderTable;
@@ -126,27 +122,6 @@ impl Gui for SpiderTable {
                     all.push(vec![Spot(Zone::Column(c), i), Spot(Zone::Column(d), 0)]);
                 }
             }
-        }
-        all
-    }
-    fn tap(&mut self, spot: Self::S) {
-        self.activate(spot);
-    }
-}
-
-impl Gui for PyramidTable {
-    type S = pyramid_board::Spot;
-    fn rules(&self) -> &RuleGame {
-        PyramidTable::rules(self)
-    }
-    fn gestures(&self) -> Vec<Vec<Self::S>> {
-        let spots: Vec<_> = pyramid_board::tiles(&self.view())
-            .filter(|t| t.interactive)
-            .map(|t| t.spot)
-            .collect();
-        let mut all: Vec<Vec<Self::S>> = spots.iter().map(|&s| vec![s]).collect();
-        for &a in &spots {
-            all.extend(spots.iter().map(|&b| vec![a, b]));
         }
         all
     }
@@ -348,12 +323,6 @@ fn native_tables_offer_exactly_the_engine_moves() {
                 &mut problems,
             );
         }
-        check(
-            &format!("pyramid seed {seed}"),
-            &|| PyramidTable::new(seed),
-            14,
-            &mut problems,
-        );
     }
     assert!(
         problems.is_empty(),

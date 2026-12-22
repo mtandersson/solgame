@@ -12,7 +12,8 @@ use solgame_core::engine::registry::Activation;
 use solgame_core::engine::{
     assist, registry,
     save::{SaveGame, MAX_ACTIONS},
-    Action, Game as _, GroupSlots, Layout, MaxRun, RuleGame, ZoneId, ZoneRole, MAX_GROUP_SLOTS,
+    Action, Game as _, GroupSlots, Layout, MaxRun, PairMatch, RuleGame, ZoneId, ZoneRole,
+    MAX_GROUP_SLOTS,
 };
 use std::collections::VecDeque;
 use std::io;
@@ -103,7 +104,12 @@ impl GenericTable {
             },
             selected: None,
             group: Vec::new(),
-            message: "Ready to play.",
+            // A pyramid deal opens by saying what makes a pair.
+            message: if crate::pyramid_board::layout(spec).is_some() {
+                "Match two cards that sum to 13. Remove kings alone."
+            } else {
+                "Ready to play."
+            },
             variant,
             piles,
             activation: desktop::activation(profile.activation, spec),
@@ -313,7 +319,17 @@ impl GenericTable {
             }
         } else {
             self.selected = Some(spot);
-            self.message = "Choose a matching card.";
+            let thirteen = self
+                .game
+                .spec()
+                .pair
+                .as_ref()
+                .is_some_and(|rule| matches!(rule.matching, PairMatch::Sum(13)));
+            self.message = if thirteen {
+                "Choose a card that makes 13."
+            } else {
+                "Choose a matching card."
+            };
         }
     }
 

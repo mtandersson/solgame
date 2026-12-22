@@ -8,7 +8,6 @@ use solgame_core::{
         klondike::{
             EASTHAVEN, KLONDIKE_DRAW1, KLONDIKE_DRAW3, RUSSIAN, THOUGHTFUL, WHITEHEAD, YUKON,
         },
-        pyramid::PYRAMID,
         registry::{self, Metadata},
         spider::{SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
     },
@@ -22,7 +21,6 @@ pub enum Variant {
     DrawThree,
     FreeCell,
     SpiderOneSuit,
-    Pyramid,
     SpiderTwoSuit,
     SpiderFourSuit,
     Thoughtful,
@@ -38,20 +36,27 @@ pub enum Variant {
     Spec(SpecGame),
 }
 
-/// Every catalog entry: native games, then spec games in registry order.
+/// Every catalog entry, in registry order: a game keeps its place when it moves
+/// from a table of its own to the shared one.
 pub static VARIANTS: LazyLock<Vec<Variant>> = LazyLock::new(|| {
-    NATIVE
-        .into_iter()
-        .chain(SpecGame::all().iter().copied().map(Variant::Spec))
+    solgame_core::engine::registry::entries()
+        .iter()
+        .map(|entry| {
+            let id = entry.id().as_str();
+            NATIVE
+                .into_iter()
+                .find(|variant| variant.registry_key() == id)
+                .or_else(|| SpecGame::from_id(id).map(Variant::Spec))
+                .expect("every registry entry is selectable")
+        })
         .collect()
 });
 
-const NATIVE: [Variant; 16] = [
+const NATIVE: [Variant; 15] = [
     Variant::DrawOne,
     Variant::DrawThree,
     Variant::FreeCell,
     Variant::SpiderOneSuit,
-    Variant::Pyramid,
     Variant::SpiderTwoSuit,
     Variant::SpiderFourSuit,
     Variant::Thoughtful,
@@ -72,7 +77,6 @@ impl Variant {
             Self::DrawThree => KLONDIKE_DRAW3,
             Self::FreeCell => FREECELL,
             Self::SpiderOneSuit => SPIDER_1SUIT,
-            Self::Pyramid => PYRAMID,
             Self::SpiderTwoSuit => SPIDER_2SUIT,
             Self::SpiderFourSuit => SPIDER_4SUIT,
             Self::Thoughtful => THOUGHTFUL,
@@ -125,7 +129,6 @@ impl Variant {
             Self::EightOff => "eight-off",
             Self::Seahaven => "seahaven-towers",
             Self::Spiderette => "spiderette",
-            Self::Pyramid => "pyramid",
             Self::Spec(game) => game.id(),
         }
     }
@@ -155,7 +158,6 @@ impl Variant {
             Self::EightOff => Some(Profile::EightOff),
             Self::Seahaven => Some(Profile::Seahaven),
             Self::Spiderette => Some(Profile::Spiderette),
-            Self::Pyramid => Some(Profile::PyramidSinglePass),
             Self::Spec(game) => Some(Profile::Spec(game)),
         }
     }
@@ -167,7 +169,6 @@ impl Variant {
             Self::DrawThree => Native::KlondikeDrawThree,
             Self::FreeCell => Native::FreeCell,
             Self::SpiderOneSuit => Native::SpiderOne,
-            Self::Pyramid => Native::PyramidSinglePass,
             Self::SpiderTwoSuit => Native::SpiderTwo,
             Self::SpiderFourSuit => Native::SpiderFour,
             Self::Thoughtful => Native::Thoughtful,
@@ -281,7 +282,6 @@ mod tests {
             ("klondike-draw3", "Klondike · Draw 3", Navigation::Piles),
             ("freecell", "FreeCell", Navigation::Piles),
             ("spider-1suit", "Spider · One Suit", Navigation::Piles),
-            ("pyramid-single-pass", "Pyramid", Navigation::ExposedCards),
             ("spider-2suit", "Spider · Two Suits", Navigation::Piles),
             ("spider-4suit", "Spider · Four Suits", Navigation::Piles),
             ("thoughtful", "Thoughtful", Navigation::Piles),
@@ -294,21 +294,20 @@ mod tests {
             ("seahaven-towers", "Seahaven Towers", Navigation::Piles),
             ("spiderette", "Spiderette", Navigation::Piles),
         ];
-        let natives: Vec<_> = VARIANTS[..expected.len()]
+        let natives: Vec<_> = VARIANTS
             .iter()
+            .filter(|v| !matches!(v, Variant::Spec(_)))
             .map(|v| (v.registry_key(), v.title(), v.navigation()))
             .collect();
         assert_eq!(natives, expected);
-        // Spec games follow in registry order, keyed and titled by the registry.
-        let specs: Vec<_> = VARIANTS[expected.len()..].to_vec();
-        let registry: Vec<_> = SpecGame::all().iter().copied().map(Variant::Spec).collect();
-        assert_eq!(specs, registry);
-        for variant in specs {
-            let Variant::Spec(game) = variant else {
-                unreachable!()
-            };
-            assert_eq!(variant.registry_key(), game.id());
-            assert_eq!(variant.title(), game.title());
+        // The catalog is the registry, entry for entry; spec games take their
+        // keys and titles from it.
+        assert_eq!(VARIANTS.len(), registry::entries().len());
+        for (variant, entry) in VARIANTS.iter().zip(registry::entries()) {
+            assert_eq!(variant.registry_key(), entry.id().as_str());
+            if let Variant::Spec(game) = variant {
+                assert_eq!(variant.title(), game.title());
+            }
         }
     }
 
@@ -370,8 +369,9 @@ mod tests {
 
     #[test]
     fn catalog_order_and_persistence_keys_stay_stable() {
+        let spec = |id| SpecGame::from_id(id).map(Profile::Spec);
         assert_eq!(
-            VARIANTS[..16]
+            VARIANTS[..18]
                 .iter()
                 .map(|v| v.favorite_key())
                 .collect::<Vec<_>>(),
@@ -380,7 +380,9 @@ mod tests {
                 "klondike-three",
                 "freecell",
                 "spider-one",
-                "pyramid",
+                "pyramid-single-pass",
+                "golf-non-wrapping",
+                "tripeaks-non-wrapping",
                 "spider-two",
                 "spider-four",
                 "thoughtful",
@@ -395,7 +397,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            VARIANTS[..16]
+            VARIANTS[..18]
                 .iter()
                 .map(|v| v.checkpoint_profile())
                 .collect::<Vec<_>>(),
@@ -404,7 +406,9 @@ mod tests {
                 Some(Profile::Klondike(DrawProfile::Three)),
                 Some(Profile::FreeCell),
                 Some(Profile::SpiderOne),
-                Some(Profile::PyramidSinglePass),
+                spec("pyramid-single-pass"),
+                spec("golf-non-wrapping"),
+                spec("tripeaks-non-wrapping"),
                 Some(Profile::SpiderTwo),
                 Some(Profile::SpiderFour),
                 Some(Profile::Thoughtful),
@@ -423,8 +427,16 @@ mod tests {
             Variant::from_favorite_key("tripeaks"),
             SpecGame::from_id("tripeaks-non-wrapping").map(Variant::Spec)
         );
+        // Keys Pyramid was stored under while it had its own table still load.
+        assert_eq!(
+            Variant::from_favorite_key("pyramid"),
+            SpecGame::from_id("pyramid-single-pass").map(Variant::Spec)
+        );
         // A spec game's registry id is its persisted key everywhere.
-        for &variant in &VARIANTS[17..] {
+        for &variant in VARIANTS.iter() {
+            if !matches!(variant, Variant::Spec(_)) {
+                continue;
+            }
             assert_eq!(
                 Variant::from_favorite_key(variant.favorite_key()),
                 Some(variant)

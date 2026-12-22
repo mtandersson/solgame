@@ -7,6 +7,7 @@ const DRAW_THREE: (&str, &str) = (
     "Turn three cards from the stock; recycle the waste if allowed",
 );
 const DRAW: (&str, &str) = ("D", "Draw from the stock; recycle the waste if allowed");
+const DRAW_ONCE: (&str, &str) = ("D", "Draw from the stock; no redeal");
 /// Pointer destinations are configured independently of Q in Options.
 const SPEC_FOUNDATION: (&str, &str) = (
     "Q",
@@ -29,23 +30,25 @@ impl Variant {
         {
             return GOLF_COMMON;
         }
-        // Pair games on a pyramid or grid move between rows with Up and Down.
-        if let Self::Spec(game) = self {
-            use solgame_core::engine::{Layout, ZoneRole};
-            let spec = game.entry().spec();
-            let rows = spec.pair.is_some()
-                && spec.zones.iter().any(|zone| {
-                    matches!(zone.role, ZoneRole::Pyramid | ZoneRole::Tableau)
-                        && !matches!(zone.layout, Layout::FanDown | Layout::FanRight)
-                });
-            if rows {
-                return PAIR_ROWS_COMMON;
-            }
-        }
         match self.navigation() {
-            Navigation::Piles => COMMON,
             Navigation::ExposedCards => PYRAMID_COMMON,
+            // Pair games on a grid or beside columns also move between rows.
+            Navigation::Piles if self.pairs_in_rows() => PAIR_ROWS_COMMON,
+            Navigation::Piles => COMMON,
         }
+    }
+
+    fn pairs_in_rows(self) -> bool {
+        use solgame_core::engine::{Layout, ZoneRole};
+        let Self::Spec(game) = self else {
+            return false;
+        };
+        let spec = game.entry().spec();
+        spec.pair.is_some()
+            && spec.zones.iter().any(|zone| {
+                matches!(zone.role, ZoneRole::Pyramid | ZoneRole::Tableau)
+                    && !matches!(zone.layout, Layout::FanDown | Layout::FanRight)
+            })
     }
 
     pub fn specific(self) -> &'static [(&'static str, &'static str)] {
@@ -56,6 +59,9 @@ impl Variant {
                 let spec = game.entry().spec();
                 let stock = spec.first_of(ZoneRole::Stock).is_some();
                 let foundation = spec.first_of(ZoneRole::Foundation).is_some();
+                let once = spec.stock.is_some_and(|stock| {
+                    stock.redeals == solgame_core::engine::Redeals::Limited(0)
+                });
                 let draw = if spec.deal_row.is_some() {
                     DEAL_ROW
                 } else if spec.stock.is_some_and(|stock| stock.draw == 3) {
@@ -66,9 +72,11 @@ impl Variant {
                 match (stock, foundation, draw) {
                     (true, true, DEAL_ROW) => &[DEAL_ROW, SPEC_FOUNDATION, HINT_SHORTCUT],
                     (true, true, DRAW_THREE) => &[DRAW_THREE, SPEC_FOUNDATION, HINT_SHORTCUT],
+                    (true, true, _) if once => &[DRAW_ONCE, SPEC_FOUNDATION, HINT_SHORTCUT],
                     (true, true, _) => &[DRAW, SPEC_FOUNDATION, HINT_SHORTCUT],
                     (true, false, DEAL_ROW) => &[DEAL_ROW, HINT_SHORTCUT],
                     (true, false, DRAW_THREE) => &[DRAW_THREE, HINT_SHORTCUT],
+                    (true, false, _) if once => &[DRAW_ONCE, HINT_SHORTCUT],
                     (true, false, _) => &[DRAW, HINT_SHORTCUT],
                     (false, true, _) => &[SPEC_FOUNDATION, HINT_SHORTCUT],
                     (false, false, _) => &[HINT_SHORTCUT],
@@ -103,11 +111,11 @@ impl Variant {
                 FOUNDATION_SHORTCUT,
                 ("F7", "Toggle safe autoplay; other input stops it"),
             ],
-            Some(Profile::PyramidSinglePass) => &[("D", "Draw one card from the stock; no redeal")],
             Some(
                 Profile::SpiderOne | Profile::SpiderTwo | Profile::SpiderFour | Profile::Spiderette,
             ) => &[("Enter on stock", "Deal a row when allowed")],
-            Some(Profile::GolfNonWrapping) => &[("D", "Draw one card from the stock; no redeal")],
+            // Both now resolve to spec games; the profiles remain for old saves.
+            Some(Profile::PyramidSinglePass | Profile::GolfNonWrapping) => &[DRAW_ONCE],
             None => &[("Enter on stock", "Deal a row when allowed")],
         }
     }
@@ -260,6 +268,12 @@ mod tests {
         assert_eq!(help("fourteen-out"), COMMON);
     }
     #[test]
+    fn single_pass_games_do_not_offer_to_recycle() {
+        let specific = |id| Variant::from_favorite_key(id).unwrap().specific();
+        assert!(specific("pyramid").contains(&DRAW_ONCE));
+        assert!(!specific("pyramid").contains(&DRAW));
+    }
+    #[test]
     fn variant_specific_actions_are_not_advertised_on_other_games() {
         assert_eq!(
             Variant::DrawOne
@@ -305,7 +319,8 @@ mod tests {
                     | Variant::Seahaven)
             );
         }
-        assert!(Variant::Pyramid
+        assert!(Variant::from_favorite_key("pyramid")
+            .unwrap()
             .common_shortcuts()
             .iter()
             .any(|(key, _)| *key == "↑ / ↓"));

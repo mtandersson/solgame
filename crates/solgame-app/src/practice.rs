@@ -334,7 +334,7 @@ impl Practice {
             },
         );
         if let Some(action) = self.hint() {
-            draw_hint(game, Some(layout), None, action);
+            draw_hint(game, layout, None, action);
         }
     }
 }

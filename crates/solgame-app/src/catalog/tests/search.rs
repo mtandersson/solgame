@@ -96,7 +96,11 @@ fn golf_search_keeps_rush_and_classic_identities_separate() {
 #[test]
 fn recent_view_keeps_order_and_combines_search_and_favorites() {
     let mut catalog = Catalog::new(Variant::DrawOne);
-    catalog.recent = vec![Variant::Pyramid, Variant::DrawThree, Variant::DrawOne];
+    catalog.recent = vec![
+        Variant::from_favorite_key("pyramid").unwrap(),
+        Variant::DrawThree,
+        Variant::DrawOne,
+    ];
     catalog.recent_only = true;
     catalog.favorites[0] = true;
     catalog.favorites[4] = true;
@@ -112,7 +116,11 @@ fn recent_view_keeps_order_and_combines_search_and_favorites() {
     assert!(catalog.start().is_none());
     assert_eq!(
         catalog.recent,
-        [Variant::Pyramid, Variant::DrawThree, Variant::DrawOne]
+        [
+            Variant::from_favorite_key("pyramid").unwrap(),
+            Variant::DrawThree,
+            Variant::DrawOne
+        ]
     );
     for rect in [FILTER, GalleryLayout::default().rail(1)] {
         assert!(!rect.overlaps(&GalleryLayout::default().rail(2)));

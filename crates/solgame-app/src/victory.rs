@@ -171,7 +171,7 @@ impl PileCascade {
                     if role == ZoneRole::Foundation {
                         crate::spider_table::completed_runs_dest()
                     } else {
-                        crate::pyramid_board::removed_rect()
+                        solgame_app::pyramid_board::removed_rect()
                     }
                 });
                 cards.extend(game.zone(id).iter().rev().map(|c| (c.card, origin)));
@@ -244,7 +244,7 @@ fn pile_cascade_uses_real_cards_and_respects_skip_and_reduced_motion() {
     let mut cascade = PileCascade::new(&game, None, false);
     assert_eq!(
         cascade.cards().next().unwrap().1,
-        crate::pyramid_board::removed_rect()
+        solgame_app::pyramid_board::removed_rect()
     );
     cascade.advance(3.2, false);
     assert!(!cascade.active());

@@ -406,20 +406,30 @@ mod tests {
             );
             let message = crate::chrome::message_top();
             assert!(crate::chrome::stuck_tool(vec2(540., message + 5.)).is_some());
-            let pyramid = crate::pyramid_board::PyramidTable::new(42);
-            let view = pyramid.game().view();
-            let stock = crate::pyramid_board::stock_rect();
-            let waste = crate::pyramid_board::waste_rect();
-            let removed = crate::pyramid_board::removed_rect();
+            let pyramid = solgame_app::generic_table::GenericTable::new(
+                solgame_core::engine::pyramid::PYRAMID,
+                42,
+            )
+            .unwrap();
+            let zones = solgame_app::generic_board::GenericBoard::for_game(&pyramid.game);
+            let stock = solgame_app::pyramid_board::stock_rect();
+            let waste = solgame_app::pyramid_board::waste_rect();
+            let removed = solgame_app::pyramid_board::removed_rect();
             assert!(!stock.overlaps(&waste));
+            let hit = |point: Vec2| {
+                zones
+                    .hit(
+                        &pyramid.game,
+                        v.pointer(projected(v.camera(), screen, point)),
+                    )
+                    .map(|hit| hit.zone)
+            };
+            let spec = pyramid.game.spec();
             assert_eq!(
-                crate::pyramid_board::hit(
-                    &view,
-                    v.pointer(projected(v.camera(), screen, stock.center()))
-                ),
-                Some(crate::pyramid_board::Spot::Stock)
+                hit(stock.center()),
+                spec.first_of(solgame_core::engine::ZoneRole::Stock)
             );
-            for (_, rect) in crate::pyramid_board::pyramid_rects() {
+            for (_, rect) in solgame_app::pyramid_board::pyramid_rects() {
                 assert!(rect.left() >= world.left() && rect.right() <= world.right());
                 assert!(rect.top() > crate::chrome::HEADER && rect.bottom() < message);
                 assert!(
@@ -427,12 +437,9 @@ mod tests {
                 );
                 assert!((rect.w / rect.h - 53. / 70.).abs() < 0.0001);
             }
-            for tile in crate::pyramid_board::tiles(&view).filter(|tile| tile.interactive) {
-                let p = projected(v.camera(), screen, tile.rect.center());
-                assert_eq!(
-                    crate::pyramid_board::hit(&view, v.pointer(p)),
-                    Some(tile.spot)
-                );
+            // The bottom row is uncovered, so each of its cards takes its own click.
+            for zone in &spec.zones_of(solgame_core::engine::ZoneRole::Pyramid)[21..] {
+                assert_eq!(hit(zones.slot(*zone).unwrap().center()), Some(*zone));
             }
             let dense_end = [BoardLayout::KLONDIKE, BoardLayout::SPIDER].map(|layout| {
                 let last = layout.column(&Dense, 0)[12];

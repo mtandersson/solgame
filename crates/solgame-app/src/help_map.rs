@@ -27,7 +27,11 @@ fn label(role: ZoneRole) -> &'static str {
 impl Map {
     pub fn opening(variant: Variant) -> Option<Self> {
         use ZoneRole::*;
-        if variant == Variant::Pyramid {
+        let game = registry::lookup_str(variant.spec().id.as_str())?
+            .start(0)
+            .ok()?;
+        // A pyramid also maps its removed pile, which starts with no outline.
+        if pyramid_board::layout(game.spec()).is_some() {
             let mut piles = vec![
                 (Stock, vec![pyramid_board::stock_rect()]),
                 (Waste, vec![pyramid_board::waste_rect()]),
@@ -36,9 +40,6 @@ impl Map {
             piles.extend(pyramid_board::pyramid_rects().map(|(_, r)| (Pyramid, vec![r])));
             return Some(Self { piles });
         }
-        let game = registry::lookup_str(variant.spec().id.as_str())?
-            .start(0)
-            .ok()?;
         let layout = match variant {
             Variant::SpiderOneSuit | Variant::SpiderTwoSuit | Variant::SpiderFourSuit => {
                 BoardLayout::SPIDER
@@ -246,7 +247,10 @@ mod tests {
         for (v, roles) in [
             (Variant::Whitehead, vec![Stock, Waste, Foundation, Tableau]),
             (Variant::FreeCell, vec![Cell, Foundation, Tableau]),
-            (Variant::Pyramid, vec![Stock, Waste, Discard, Pyramid]),
+            (
+                Variant::from_favorite_key("pyramid").unwrap(),
+                vec![Stock, Waste, Discard, Pyramid],
+            ),
         ] {
             let map = Map::opening(v).unwrap();
             let key = map.key();

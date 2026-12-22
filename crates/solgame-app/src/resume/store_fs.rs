@@ -1,6 +1,6 @@
 //! Checkpoint slot paths, bounded filesystem reads, and atomic replacement.
 
-use super::{invalid, Store, MAX_FILE};
+use super::{invalid, Store, OLD_FORMAT};
 use crate::files::{self as fs, File, OpenOptions};
 use crate::spec_game::SpecGame;
 use solgame_core::engine::save;
@@ -87,12 +87,12 @@ impl Store {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error),
         };
-        if !meta.is_file() || meta.len() > MAX_FILE.max(save::MAX_FILE) as u64 {
+        if !meta.is_file() || meta.len() > save::MAX_FILE as u64 {
             return Err(invalid("Not a bounded regular resume file"));
         }
         let mut bytes = Vec::new();
         File::open(&self.0)?
-            .take(MAX_FILE.max(save::MAX_FILE) as u64 + 1)
+            .take(save::MAX_FILE as u64 + 1)
             .read_to_end(&mut bytes)?;
         Ok(Some(bytes))
     }
@@ -117,7 +117,15 @@ impl Store {
                 .open(&lock)?,
         );
         let _lock = Cleanup(&lock);
-        self.load_any()?; // Preserve any unreadable or unsupported prior checkpoint.
+        if self.read()?.is_some_and(|old| old.starts_with(OLD_FORMAT)) {
+            // Keep the first old file that is found; a later one is replaced.
+            let aside = self.0.with_extension("old");
+            if fs::symlink_metadata(&aside).is_err() {
+                fs::rename(&self.0, aside)?;
+            }
+        } else {
+            self.load()?; // Preserve any unreadable prior file.
+        }
         let scratch = add_suffix(&self.0, &format!(".{label}.tmp"));
         let mut file = OpenOptions::new()
             .write(true)

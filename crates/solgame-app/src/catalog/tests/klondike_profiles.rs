@@ -2,10 +2,11 @@ use super::*;
 use crate::{
     launch_deal, replace_catalog_deal, replace_deal, Action, GenericSpot, PreparedCheckpoint,
 };
+use solgame_app::spec_game::SpecGame;
 use solgame_app::{
     generic_table::GenericTable,
     history::{Attempt, AttemptId, Deal},
-    resume::{Profile, Store},
+    resume::Store,
 };
 use solgame_core::engine::{Game as _, RuleGame, ZoneRole};
 
@@ -72,7 +73,7 @@ pub(super) fn round_trip(table: &mut GenericTable, id: &str) -> io::Result<()> {
     let store = Store::new(dir.join("checkpoint"));
     let history = Ok(History::new(dir.join("history")));
     store.save_generic(&checkpoint)?;
-    launch_deal(table, Profile::FreeCell, 901);
+    launch_deal(table, SpecGame::from_id("freecell").unwrap(), 901);
     PreparedCheckpoint::load(&store, &history, false)
         .unwrap()
         .install(table);

@@ -1,7 +1,7 @@
 //! Presentation identity and capability metadata. Persistence codecs own their
 //! wire IDs; this mapping does not use Rust enum discriminants.
 pub use registry::Navigation;
-use solgame_app::{resume::Profile, spec_game::SpecGame};
+use solgame_app::spec_game::SpecGame;
 use solgame_core::{
     engine::{
         klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3},
@@ -65,9 +65,9 @@ impl Variant {
         SpecGame::from_key(key).map(Self::Spec)
     }
 
-    pub const fn checkpoint_profile(self) -> Option<Profile> {
+    pub const fn spec_game(self) -> SpecGame {
         let Self::Spec(game) = self;
-        Some(Profile::Spec(game))
+        game
     }
 
     pub const fn history_variant(self) -> solgame_app::history::Variant {
@@ -192,14 +192,10 @@ mod tests {
     fn catalog_storage_domains_are_unambiguous() {
         let mut ids = std::collections::HashSet::new();
         let mut favorites = std::collections::HashSet::new();
-        let mut profiles = Vec::new();
         for &game in VARIANTS.iter() {
             assert!(ids.insert(game.registry_key()));
             assert!(favorites.insert(game.favorite_key()));
             assert_eq!(Variant::from_favorite_key(game.favorite_key()), Some(game));
-            let profile = game.checkpoint_profile().unwrap();
-            assert!(!profiles.contains(&profile));
-            profiles.push(profile);
             let Variant::Spec(spec) = game;
             for alias in spec.aliases() {
                 assert!(favorites.insert(alias));
@@ -211,7 +207,6 @@ mod tests {
 
     #[test]
     fn catalog_order_and_persistence_keys_stay_stable() {
-        let spec = |id| SpecGame::from_id(id).map(Profile::Spec);
         assert_eq!(
             VARIANTS[..18]
                 .iter()
@@ -236,32 +231,6 @@ mod tests {
                 "eight-off",
                 "seahaven-towers",
                 "spiderette",
-            ]
-        );
-        assert_eq!(
-            VARIANTS[..18]
-                .iter()
-                .map(|v| v.checkpoint_profile())
-                .collect::<Vec<_>>(),
-            [
-                spec("klondike-draw1"),
-                spec("klondike-draw3"),
-                spec("freecell"),
-                spec("spider-1suit"),
-                spec("pyramid-single-pass"),
-                spec("golf-non-wrapping"),
-                spec("tripeaks-non-wrapping"),
-                spec("spider-2suit"),
-                spec("spider-4suit"),
-                spec("thoughtful"),
-                spec("whitehead"),
-                spec("easthaven"),
-                spec("yukon"),
-                spec("russian"),
-                spec("bakers"),
-                spec("eight-off"),
-                spec("seahaven-towers"),
-                spec("spiderette"),
             ]
         );
         // Favourites and recents written under TriPeaks' earlier key still load.
@@ -293,7 +262,6 @@ mod tests {
             );
             let Variant::Spec(game) = variant;
             assert_eq!(variant.favorite_key(), game.id());
-            assert_eq!(variant.checkpoint_profile(), Some(Profile::Spec(game)));
         }
         for (draw, id) in [
             (DrawProfile::One, "klondike-draw1"),

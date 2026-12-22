@@ -5,11 +5,12 @@ use crate::{
     PreparedCheckpoint,
 };
 use macroquad::prelude::Vec2;
+use solgame_app::spec_game::SpecGame;
 use solgame_app::{
     generic_board::GenericBoard,
     generic_table::GenericTable,
     history::{Attempt, Deal, History, Variant as NativeVariant},
-    resume::{Profile, Store},
+    resume::Store,
 };
 use solgame_core::engine::{CardState, ZoneId, ZoneRole};
 
@@ -62,7 +63,7 @@ fn four_suit_catalog_save_continue_and_history_replay_share_one_profile() -> io:
     let history = Ok(History::new(root.join("history")));
     let result = (|| {
         store.save_generic(&save)?;
-        launch_deal(&mut table, Profile::FreeCell, 901);
+        launch_deal(&mut table, SpecGame::from_id("freecell").unwrap(), 901);
         let mut pending = solgame_app::host::Dialogs::new(solgame_app::host::WindowId(1));
         assert!(!accept_checkpoint(&mut pending, CheckpointCommand::Resume));
         assert!(accept_checkpoint(&mut pending, CheckpointCommand::Resume));
@@ -193,7 +194,7 @@ fn spiderette_catalog_round_trips_partial_stock_and_history_identity() -> io::Re
     let history = Ok(History::new(dir.join("history")));
     let result = (|| {
         store.save_generic(&save)?;
-        launch_deal(&mut table, Profile::SpiderFour, 5);
+        launch_deal(&mut table, SpecGame::from_id("spider-4suit").unwrap(), 5);
         assert_eq!(columns(&table).len(), 10);
         PreparedCheckpoint::load(&store, &history, false)
             .unwrap()

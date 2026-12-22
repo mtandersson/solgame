@@ -226,9 +226,11 @@ mod tests {
     fn started(id: &str) -> RuleGame {
         if id == VEGAS_DRAW1 {
             // Vegas is a native scoring mode, not a catalog registry entry.
-            return crate::klondike_game::KlondikeGame::vegas(5, solgame_core::DrawProfile::One)
-                .rules()
-                .clone();
+            return solgame_core::engine::RuleGame::new(
+                solgame_core::engine::klondike::vegas(solgame_core::DrawProfile::One),
+                5,
+            )
+            .unwrap();
         }
         registry::lookup_str(id).unwrap().start(5).unwrap()
     }
@@ -251,8 +253,12 @@ mod tests {
 
     #[test]
     fn stock_amounts_separate_current_vegas_draws_and_future_recycles() {
-        let start = crate::klondike_game::KlondikeGame::vegas(5, solgame_core::DrawProfile::Three);
-        let mut game = start.rules().clone();
+        let start = solgame_core::engine::RuleGame::new(
+            solgame_core::engine::klondike::vegas(solgame_core::DrawProfile::Three),
+            5,
+        )
+        .unwrap();
+        let mut game = start.clone();
         let counts = |game: &RuleGame, draws, recycles| {
             assert_eq!(
                 StockAmounts::for_game(game),

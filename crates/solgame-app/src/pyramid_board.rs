@@ -147,7 +147,7 @@ mod tests {
         );
     }
     use crate::history::{History, Variant};
-    use crate::resume::{Saved, Store};
+    use crate::resume::Store;
     use solgame_core::engine::{Action, Game as _, Outcome};
     use std::io;
 
@@ -195,7 +195,7 @@ mod tests {
         assert_eq!(table.observe_win(), None);
         let save = table.save()?;
         store.save_generic(&save)?;
-        let Some(Saved::Generic(loaded)) = store.load_any()? else {
+        let Some(loaded) = store.load()? else {
             panic!("missing save")
         };
         let mut resumed = GenericTable::from_save(loaded, &history)?;
@@ -212,25 +212,6 @@ mod tests {
         play(&mut resumed, "0+28");
         assert!(!history.record(win)?);
         assert!(GenericTable::from_save(save, &history).is_err());
-        std::fs::remove_dir_all(root)
-    }
-
-    #[test]
-    fn a_save_from_the_pyramid_table_still_loads() -> io::Result<()> {
-        use crate::resume::{Action as SavedAction, HistoryProfile, Timeline};
-        let root = temp("pyramid-legacy");
-        std::fs::create_dir_all(&root)?;
-        let store = Store::new(root.join("save"));
-        let mut timeline = Timeline::new(HistoryProfile::PyramidSinglePass, 42);
-        timeline.applied(SavedAction::Pyramid(solgame_core::pyramid::Action::Draw));
-        store.save(&timeline.checkpoint(false)?)?;
-        let Some(Saved::Generic(save)) = store.load_any()? else {
-            panic!("missing save")
-        };
-        let table = GenericTable::from_save(save, &History::new(root.join("history")))?;
-        assert_eq!(table.game.spec().id.as_str(), PYRAMID);
-        assert_eq!(table.game.seed(), 42);
-        assert_eq!(table.game.move_count(), 1);
         std::fs::remove_dir_all(root)
     }
 

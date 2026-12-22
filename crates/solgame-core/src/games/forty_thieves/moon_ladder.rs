@@ -2,17 +2,19 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 use crate::Rank;
 
-pub const MOON_LADDER: &str = "moon-ladder";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("moon-ladder", "Moon Ladder", None);
+pub const MOON_LADDER: &str = IDENTITY.key;
 
 pub fn moon_ladder() -> Arc<GameSpec> {
     build_table(
-        MOON_LADDER,
-        "Moon Ladder",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             cells: 0,
             build: Link {
@@ -33,9 +35,8 @@ pub fn moon_ladder() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(MOON_LADDER, moon_ladder, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, moon_ladder, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Moon Ladder",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build up by matching colour. Move ordered runs.",

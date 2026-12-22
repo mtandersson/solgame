@@ -2,17 +2,19 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 use crate::Rank;
 
-pub const TIDAL_RING: &str = "tidal-ring";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("tidal-ring", "Tidal Ring", None);
+pub const TIDAL_RING: &str = IDENTITY.key;
 
 pub fn tidal_ring() -> Arc<GameSpec> {
     build_table(
-        TIDAL_RING,
-        "Tidal Ring",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             cells: 0,
             build: Link {
@@ -33,12 +35,11 @@ pub fn tidal_ring() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(
-    TIDAL_RING,
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
     tidal_ring,
-    Metadata {
+    CatalogDetails {
         desktop: DesktopProfile::DEFAULT,
-        name: "Tidal Ring",
         family: Family::FreeCell,
         rules: RuleText {
             summary: "Build down (King on Ace allowed) regardless of suit. Move ordered runs.",

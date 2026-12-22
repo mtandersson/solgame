@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const SNOW_BRIDGE: &str = "snow-bridge";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("snow-bridge", "Snow Bridge", None);
+pub const SNOW_BRIDGE: &str = IDENTITY.key;
 
 pub fn snow_bridge() -> Arc<GameSpec> {
     build_table(
-        SNOW_BRIDGE,
-        "Snow Bridge",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             cells: 0,
             build: Link {
@@ -32,9 +34,8 @@ pub fn snow_bridge() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(SNOW_BRIDGE, snow_bridge, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, snow_bridge, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Snow Bridge",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down by alternating colour. Move ordered runs.",

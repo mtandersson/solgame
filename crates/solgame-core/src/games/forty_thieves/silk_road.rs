@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const SILK_ROAD: &str = "silk-road";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("silk-road", "Silk Road", None);
+pub const SILK_ROAD: &str = IDENTITY.key;
 
 pub fn silk_road() -> Arc<GameSpec> {
     build_table(
-        SILK_ROAD,
-        "Silk Road",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             cells: 0,
             build: Link {
@@ -32,12 +34,11 @@ pub fn silk_road() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(
-    SILK_ROAD,
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
     silk_road,
-    Metadata {
+    CatalogDetails {
         desktop: DesktopProfile::DEFAULT,
-        name: "Silk Road",
         family: Family::FreeCell,
         rules: RuleText {
             summary: "Build down in suit. Move ordered runs.",

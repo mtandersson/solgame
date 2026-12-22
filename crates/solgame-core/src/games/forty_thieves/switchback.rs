@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const SWITCHBACK: &str = "switchback";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("switchback", "Switchback", None);
+pub const SWITCHBACK: &str = IDENTITY.key;
 
 pub fn switchback() -> Arc<GameSpec> {
     build_table(
-        SWITCHBACK,
-        "Switchback",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             cells: 0,
             build: Link {
@@ -32,12 +34,11 @@ pub fn switchback() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(
-    SWITCHBACK,
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
     switchback,
-    Metadata {
+    CatalogDetails {
         desktop: DesktopProfile::DEFAULT,
-        name: "Switchback",
         family: Family::FreeCell,
         rules: RuleText {
             summary: "Build up or down by alternating colour. Move single cards.",

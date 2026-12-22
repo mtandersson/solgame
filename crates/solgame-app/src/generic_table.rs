@@ -7,16 +7,18 @@ use crate::announcer::{self, Announcer};
 use crate::auto_pacing::AutoPacing;
 use crate::desktop;
 use crate::freecell_motion::{Frame, Supermove};
-use crate::history::{Attempt, AttemptId, Deal, History, Variant, Win};
+use crate::history::{Attempt, AttemptId, Deal, History, RecordedScore, Variant, Win};
 use crate::table_motion::{self, StockShape, TableMotion};
 use macroquad::prelude::Rect;
 use solgame_core::engine::registry::{Activation, BoardProfile, Strip};
 use solgame_core::engine::{
-    assist, registry,
+    assist, klondike, registry,
     save::{SaveGame, MAX_ACTIONS},
     Action, Event, Game as _, GroupSlots, Layout, MaxRun, PairMatch, RuleGame, ZoneId, ZoneRole,
     MAX_GROUP_SLOTS,
 };
+use solgame_core::scoring::{Mode as ScoringMode, Score};
+use solgame_core::DrawProfile;
 use std::collections::VecDeque;
 use std::io;
 
@@ -38,6 +40,10 @@ pub struct GenericTable {
     pub game: RuleGame,
     attempt: Attempt,
     timeline: Vec<Action>,
+    /// One score per move count, while this deal is scored.
+    scoring: Option<Vec<Score>>,
+    /// The player's choice for the next classic deal; this one keeps its own.
+    next_scoring: ScoringMode,
     observed_win: bool,
     pub autoplay: bool,
     allow_forced_reveals: bool,
@@ -73,6 +79,63 @@ impl GenericTable {
         Self::from_game(game)
     }
 
+    /// A classic Klondike deal scored as the player chose. Vegas has rules of
+    /// its own, which the catalog does not list.
+    pub fn classic(draw: DrawProfile, seed: u64, mode: ScoringMode) -> io::Result<Self> {
+        let mut table = if mode == ScoringMode::Vegas {
+            let game =
+                RuleGame::new(klondike::vegas(draw), seed).map_err(|e| other(&e.to_string()))?;
+            Self::from_game(game)?
+        } else {
+            let id = match draw {
+                DrawProfile::One => klondike::KLONDIKE_DRAW1,
+                DrawProfile::Three => klondike::KLONDIKE_DRAW3,
+            };
+            Self::new(id, seed)?
+        };
+        table.next_scoring = mode;
+        table.scoring = Score::start(table.game.spec(), mode).map(|score| vec![score]);
+        Ok(table)
+    }
+
+    pub const fn next_scoring(&self) -> ScoringMode {
+        self.next_scoring
+    }
+
+    /// The current attempt keeps its original scoring mode.
+    pub fn set_next_scoring(&mut self, mode: ScoringMode) {
+        self.next_scoring = mode;
+    }
+
+    pub fn scoring_mode(&self) -> ScoringMode {
+        self.score().map_or(ScoringMode::None, Score::mode)
+    }
+
+    fn score(&self) -> Option<Score> {
+        self.scoring.as_ref()?.get(self.game.move_count()).copied()
+    }
+
+    fn recorded_score(score: Option<Score>, elapsed_ms: u64) -> Option<RecordedScore> {
+        let score = score?;
+        let points = score.points(std::time::Duration::from_millis(elapsed_ms));
+        match score.mode() {
+            ScoringMode::Standard => Some(RecordedScore::Standard(points)),
+            ScoringMode::Vegas => Some(RecordedScore::Vegas(points)),
+            ScoringMode::None => None,
+        }
+    }
+
+    /// Whether Vegas has run out of passes through the stock.
+    pub fn vegas_stock_exhausted(&self) -> bool {
+        self.scoring_mode() == ScoringMode::Vegas
+            && self
+                .game
+                .spec()
+                .first_of(ZoneRole::Stock)
+                .is_some_and(|stock| self.game.zone(stock).is_empty())
+            && self.stock_action().is_none()
+    }
+
     fn from_game(game: RuleGame) -> io::Result<Self> {
         let variant = Variant::from_game_id(game.spec().id.as_str())
             .ok_or_else(|| other("Game has no history identity"))?;
@@ -96,6 +159,8 @@ impl GenericTable {
         let mut table = Self {
             attempt: Attempt::start(deal),
             timeline: Vec::new(),
+            scoring: None,
+            next_scoring: ScoringMode::None,
             observed_win: false,
             autoplay: false,
             allow_forced_reveals: false,
@@ -553,6 +618,15 @@ impl GenericTable {
         let events = self.game.apply(action)?;
         self.supermove = staged.filter(|plan| plan.matches(&self.game));
         self.queue_motions(&before, &events);
+        if let Some(scores) = &mut self.scoring {
+            scores.truncate(self.game.move_count());
+            let next = scores
+                .last()
+                .copied()
+                .and_then(|score| score.after(self.game.spec(), &events))
+                .expect("a scored deal has one score per accepted action");
+            scores.push(next);
+        }
         self.group.clear();
         crate::feedback::applied(&self.game, &events);
         self.serial += 1;
@@ -622,7 +696,7 @@ impl GenericTable {
             deal: self.game.deal_id(),
             attempt: self.attempt.id().to_bytes(),
             elapsed_ms: self.attempt.elapsed_ms(),
-            standard_score: false,
+            standard_score: self.scoring_mode() == ScoringMode::Standard,
             actions: self.timeline[..self.game.move_count()].to_vec(),
         })
     }
@@ -633,8 +707,29 @@ impl GenericTable {
         if history.get(attempt)?.is_some() {
             return Err(other("This saved attempt already won; start a fresh deal"));
         }
-        let game = save.replay().map_err(|e| other(&e.to_string()))?;
+        let mode = match save.deal.game.as_str() {
+            klondike::VEGAS_DRAW1 | klondike::VEGAS_DRAW3 => ScoringMode::Vegas,
+            _ if save.standard_score => ScoringMode::Standard,
+            _ => ScoringMode::None,
+        };
+        let mut scores = Vec::new();
+        let game = save
+            .replay_observed(|game, events| {
+                if mode == ScoringMode::None {
+                    return;
+                }
+                if scores.is_empty() {
+                    scores.extend(Score::start(game.spec(), mode));
+                }
+                let next = scores.last().and_then(|s| s.after(game.spec(), events));
+                scores.extend(next);
+            })
+            .map_err(|e| other(&e.to_string()))?;
+        if mode != ScoringMode::None && scores.is_empty() {
+            scores.extend(Score::start(game.spec(), mode));
+        }
         let mut table = Self::from_game(game)?;
+        table.scoring = (mode != ScoringMode::None).then_some(scores);
         table.attempt = Attempt::resume_unwon(attempt, table.attempt.deal(), save.elapsed_ms);
         table.timeline = save.actions;
         table.message = "Saved deal resumed.";
@@ -646,7 +741,13 @@ impl GenericTable {
     pub fn observe_win(&mut self) -> Option<Win> {
         let won = self.game.is_won();
         let was_won = std::mem::replace(&mut self.observed_win, won);
-        (won && !was_won).then(|| self.attempt.won(self.game.move_count() as u64))
+        (won && !was_won).then(|| {
+            let score = self.score();
+            self.attempt
+                .won_with_score(self.game.move_count() as u64, |elapsed_ms| {
+                    Self::recorded_score(score, elapsed_ms)
+                })
+        })
     }
 
     pub fn set_clock_paused(&mut self, pause: bool) {
@@ -655,16 +756,15 @@ impl GenericTable {
     }
 
     pub fn progress(&self) -> Win {
-        self.attempt.progress(self.game.move_count() as u64)
+        let mut record = self.attempt.progress(self.game.move_count() as u64);
+        record.score = Self::recorded_score(self.score(), record.elapsed_ms);
+        record
     }
 
     pub fn attempt_state(&self) -> (AttemptId, Option<Win>) {
         let moves = self.game.move_count();
         let open = !self.game.is_won() && !self.attempt.has_won() && moves > 0;
-        (
-            self.attempt.id(),
-            open.then(|| self.attempt.progress(moves as u64)),
-        )
+        (self.attempt.id(), open.then(|| self.progress()))
     }
 
     pub fn is_finishing(&self) -> bool {
@@ -1107,6 +1207,7 @@ impl GenericTable {
                     "Redeal would leave the fans unchanged."
                 }
                 Action::Redeal => "Play the available moves before redealing.",
+                _ if self.vegas_stock_exhausted() => "All Vegas stock passes used.",
                 _ if self.deal_row_waits_for_a_gap() => {
                     "Fill every column before dealing a stock row."
                 }

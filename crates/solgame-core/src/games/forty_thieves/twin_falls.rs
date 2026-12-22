@@ -2,19 +2,20 @@ use std::sync::Arc;
 
 use super::builders::{refill_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{
     ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule, ZoneRole,
 };
 
-pub const TWIN_FALLS: &str = "twin-falls";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("twin-falls", "Twin Falls", None);
+pub const TWIN_FALLS: &str = IDENTITY.key;
 
 pub fn twin_falls() -> Arc<GameSpec> {
     refill_table(
         ZoneRole::Stock,
-        TWIN_FALLS,
-        "Twin Falls",
+        IDENTITY,
         TableRules {
             build: Link {
                 rank: RankStep::Adjacent,
@@ -35,9 +36,8 @@ pub fn twin_falls() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(TWIN_FALLS, twin_falls, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, twin_falls, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Twin Falls",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build up or down by matching colour. Move ordered runs.",

@@ -2,19 +2,20 @@ use std::sync::Arc;
 
 use super::builders::{refill_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{
     ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule, ZoneRole,
 };
 
-pub const ARCHIPELAGO: &str = "archipelago";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("archipelago", "Archipelago", None);
+pub const ARCHIPELAGO: &str = IDENTITY.key;
 
 pub fn archipelago() -> Arc<GameSpec> {
     refill_table(
         ZoneRole::Waste,
-        ARCHIPELAGO,
-        "Archipelago",
+        IDENTITY,
         TableRules {
             build: Link {
                 rank: RankStep::Adjacent,
@@ -35,9 +36,8 @@ pub fn archipelago() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(ARCHIPELAGO, archipelago, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, archipelago, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Archipelago",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build up or down in suit. Move single cards.",

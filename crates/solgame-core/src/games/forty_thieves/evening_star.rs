@@ -2,19 +2,20 @@ use std::sync::Arc;
 
 use super::builders::{refill_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{
     ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule, ZoneRole,
 };
 
-pub const EVENING_STAR: &str = "evening-star";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("evening-star", "Evening Star", None);
+pub const EVENING_STAR: &str = IDENTITY.key;
 
 pub fn evening_star() -> Arc<GameSpec> {
     refill_table(
         ZoneRole::Stock,
-        EVENING_STAR,
-        "Evening Star",
+        IDENTITY,
         TableRules {
             build: Link {
                 rank: RankStep::Ascending,
@@ -35,9 +36,8 @@ pub fn evening_star() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(EVENING_STAR, evening_star, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, evening_star, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Evening Star",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build up in suit. Move single cards.",

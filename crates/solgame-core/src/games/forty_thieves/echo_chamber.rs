@@ -2,20 +2,21 @@ use std::sync::Arc;
 
 use super::builders::{refill_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{
     ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule, ZoneRole,
 };
 use crate::Rank;
 
-pub const ECHO_CHAMBER: &str = "echo-chamber";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("echo-chamber", "Echo Chamber", None);
+pub const ECHO_CHAMBER: &str = IDENTITY.key;
 
 pub fn echo_chamber() -> Arc<GameSpec> {
     refill_table(
         ZoneRole::Waste,
-        ECHO_CHAMBER,
-        "Echo Chamber",
+        IDENTITY,
         TableRules {
             build: Link {
                 rank: RankStep::DescendingWrap,
@@ -36,9 +37,8 @@ pub fn echo_chamber() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(ECHO_CHAMBER, echo_chamber, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, echo_chamber, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Echo Chamber",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down (King on Ace allowed) by matching colour. Move single cards.",

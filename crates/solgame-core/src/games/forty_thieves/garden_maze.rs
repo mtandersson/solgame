@@ -2,19 +2,20 @@ use std::sync::Arc;
 
 use super::builders::{refill_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{
     ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule, ZoneRole,
 };
 
-pub const GARDEN_MAZE: &str = "garden-maze";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("garden-maze", "Garden Maze", None);
+pub const GARDEN_MAZE: &str = IDENTITY.key;
 
 pub fn garden_maze() -> Arc<GameSpec> {
     refill_table(
         ZoneRole::Waste,
-        GARDEN_MAZE,
-        "Garden Maze",
+        IDENTITY,
         TableRules {
             build: Link {
                 rank: RankStep::Adjacent,
@@ -35,9 +36,8 @@ pub fn garden_maze() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(GARDEN_MAZE, garden_maze, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, garden_maze, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Garden Maze",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build up or down regardless of suit. Move ordered runs.",

@@ -2,20 +2,21 @@ use std::sync::Arc;
 
 use super::builders::{refill_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{
     ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule, ZoneRole,
 };
 use crate::Rank;
 
-pub const ROYAL_FOUNTAIN: &str = "royal-fountain";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("royal-fountain", "Royal Fountain", None);
+pub const ROYAL_FOUNTAIN: &str = IDENTITY.key;
 
 pub fn royal_fountain() -> Arc<GameSpec> {
     refill_table(
         ZoneRole::Waste,
-        ROYAL_FOUNTAIN,
-        "Royal Fountain",
+        IDENTITY,
         TableRules {
             build: Link {
                 rank: RankStep::Ascending,
@@ -36,9 +37,8 @@ pub fn royal_fountain() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(ROYAL_FOUNTAIN, royal_fountain, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, royal_fountain, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Royal Fountain",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build up by matching colour. Move ordered runs.",

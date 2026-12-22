@@ -2,19 +2,20 @@ use std::sync::Arc;
 
 use super::builders::{refill_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{
     ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule, ZoneRole,
 };
 
-pub const SPRING_WELL: &str = "spring-well";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("spring-well", "Spring Well", None);
+pub const SPRING_WELL: &str = IDENTITY.key;
 
 pub fn spring_well() -> Arc<GameSpec> {
     refill_table(
         ZoneRole::Waste,
-        SPRING_WELL,
-        "Spring Well",
+        IDENTITY,
         TableRules {
             build: Link {
                 rank: RankStep::Descending,
@@ -35,9 +36,8 @@ pub fn spring_well() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(SPRING_WELL, spring_well, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, spring_well, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Spring Well",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down by alternating colour. Move ordered runs.",

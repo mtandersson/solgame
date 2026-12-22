@@ -354,8 +354,8 @@ mod tests {
             for (hitbox, picker) in [
                 (frame.close(false), false),
                 (frame.close(true), true),
-                (crate::HELP_RULES, false),
-                (crate::HELP_SHORTCUTS, false),
+                (crate::ui::help_dialog::HELP_RULES, false),
+                (crate::ui::help_dialog::HELP_SHORTCUTS, false),
             ] {
                 let click = projected(area.camera(), client, hitbox.center() - vec2(70., 36.));
                 assert_close(frame.pointer(click), hitbox.center());

@@ -17,7 +17,7 @@ pub struct View {
 impl Default for View {
     fn default() -> Self {
         Self {
-            autosave: solgame_app::platform::PERSISTENT,
+            autosave: true,
             zoom: 100,
             contrast: false,
             toolbar: true,

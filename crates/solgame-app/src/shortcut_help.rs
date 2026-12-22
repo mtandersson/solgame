@@ -163,7 +163,6 @@ pub const PYRAMID_COMMON: &[(&str, &str)] = &[
     ),
     SHORTCUTS_HELP,
     ("F9 / F10", "Open the game catalog"),
-    #[cfg(not(target_arch = "wasm32"))]
     ("F11 / F12", "Save the current deal / resume the saved deal"),
     ("Esc", "Cancel a selection, confirmation, or overlay"),
 ];
@@ -195,7 +194,6 @@ const GOLF_COMMON: &[(&str, &str)] = &[
     ),
     SHORTCUTS_HELP,
     ("F9 / F10", "Open the game catalog"),
-    #[cfg(not(target_arch = "wasm32"))]
     ("F11 / F12", "Save the current deal / resume the saved deal"),
     ("Esc", "Cancel a confirmation or overlay"),
 ];
@@ -225,7 +223,6 @@ pub const COMMON: &[(&str, &str)] = &[
     ),
     SHORTCUTS_HELP,
     ("F9 / F10", "Change game / browse the game catalog"),
-    #[cfg(not(target_arch = "wasm32"))]
     ("F11 / F12", "Save the current deal / resume the saved deal"),
     ("Esc", "Cancel a selection, confirmation, or overlay"),
 ];
@@ -262,7 +259,6 @@ pub const PAIR_ROWS_COMMON: &[(&str, &str)] = &[
     ),
     SHORTCUTS_HELP,
     ("F9 / F10", "Change game / browse the game catalog"),
-    #[cfg(not(target_arch = "wasm32"))]
     ("F11 / F12", "Save the current deal / resume the saved deal"),
     ("Esc", "Cancel a selection, confirmation, or overlay"),
 ];

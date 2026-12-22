@@ -74,31 +74,14 @@ impl Command {
         self as usize
     }
 
-    /// Whether this build can carry the command out. A browser tab is closed by
-    /// the browser, and nothing is kept there between visits yet.
+    /// Whether this build can carry the command out. Only the browser itself can
+    /// close its tabs.
     pub const fn available(self) -> bool {
-        !cfg!(target_arch = "wasm32")
-            || !matches!(
-                self,
-                Self::Save | Self::Resume | Self::Autosave | Self::Exit
-            )
-    }
-
-    /// Toolbar position, closing the gap left by unavailable buttons.
-    const fn slot(self) -> usize {
-        if Self::Save.available() || self.index() < Self::Save.index() {
-            self.index()
-        } else {
-            self.index() - 2
-        }
+        !(cfg!(target_arch = "wasm32") && matches!(self, Self::Exit))
     }
 
     pub const fn rect(self) -> Rect {
-        if !self.available() {
-            // Out of reach of any pointer.
-            return Rect::new(-10_000., -10_000., 0., 0.);
-        }
-        Rect::new(X0 + PITCH * self.slot() as f32, Y, WIDTH, HEIGHT)
+        Rect::new(X0 + PITCH * self.index() as f32, Y, WIDTH, HEIGHT)
     }
 
     pub const fn command(self) -> (&'static str, KeyCode, bool) {
@@ -125,7 +108,7 @@ impl Command {
             #[cfg(target_arch = "wasm32")]
             Self::Toolbar => ("Toolbar", KeyCode::A, true),
             #[cfg(target_arch = "wasm32")]
-            Self::AutoStart => ("Auto on new deals", KeyCode::S, true),
+            Self::AutoStart => ("Auto on new deals", KeyCode::V, true),
             #[cfg(not(target_arch = "wasm32"))]
             Self::Toolbar => ("Toolbar", KeyCode::T, true),
             Self::Status => ("Status bar", KeyCode::B, true),
@@ -186,9 +169,7 @@ pub const MENUS: [(&str, &[Command]); 5] = [
             Command::CopyState,
             Command::Games,
             Command::Change,
-            #[cfg(not(target_arch = "wasm32"))]
             Command::Save,
-            #[cfg(not(target_arch = "wasm32"))]
             Command::Resume,
             #[cfg(not(target_arch = "wasm32"))]
             Command::Exit,
@@ -230,7 +211,6 @@ pub const MENUS: [(&str, &[Command]); 5] = [
             Command::Speed,
             Command::Spacing,
             Command::AutoStart,
-            #[cfg(not(target_arch = "wasm32"))]
             Command::Autosave,
         ],
     ),

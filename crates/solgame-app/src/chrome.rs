@@ -497,7 +497,7 @@ pub fn draw_menu(mouse: Vec2) {
 /// One toolbar button. `label` replaces the default caption (for toggles and
 /// confirmations); `hot` marks a pressed or pending state.
 pub fn button(tool: Tool, label: Option<&str>, hot: bool, mouse: Vec2) {
-    if !crate::view_options::current().toolbar || !tool.available() {
+    if !crate::view_options::current().toolbar {
         return;
     }
     let r = tool.rect();
@@ -527,7 +527,7 @@ pub fn button(tool: Tool, label: Option<&str>, hot: bool, mouse: Vec2) {
 }
 
 pub fn disabled(tool: Tool) {
-    if !crate::view_options::current().toolbar || !tool.available() {
+    if !crate::view_options::current().toolbar {
         return;
     }
     let r = tool.rect();

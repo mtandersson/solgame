@@ -155,6 +155,12 @@ impl Notes {
         path(&self.key, self.scope, self.seed)
     }
 
+    /// Whether closing the page now would lose typed text.
+    #[cfg(target_arch = "wasm32")]
+    pub fn unsaved(&self) -> bool {
+        self.dirty
+    }
+
     fn save(&mut self) -> bool {
         if !self.dirty {
             return true;

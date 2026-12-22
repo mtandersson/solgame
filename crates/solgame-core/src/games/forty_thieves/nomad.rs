@@ -2,20 +2,20 @@ use std::sync::Arc;
 
 use super::builders::packed_stock_rows;
 use crate::engine::registry::{
-    BoardProfile, Definition, DesktopProfile, Difficulty, Family, Grid, Metadata, Navigation,
-    RuleText,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::GameSpec;
 
-pub const NOMAD: &str = "nomad";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("nomad", "Nomad", None);
+pub const NOMAD: &str = IDENTITY.key;
 
 pub fn nomad() -> Arc<GameSpec> {
-    packed_stock_rows(NOMAD, "Nomad", 4, 4, true)
+    packed_stock_rows(IDENTITY, 4, 4, true)
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(NOMAD, nomad, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, nomad, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
-    name: "Nomad",
     family: Family::Klondike,
     rules: RuleText {
         summary: "Build alternating-colour runs and deal rows from the stock.",

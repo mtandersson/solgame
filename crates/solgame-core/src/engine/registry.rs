@@ -261,6 +261,46 @@ impl Entry {
     }
 }
 
+/// Stable storage key and player-facing title of a built-in game. A catalog
+/// label may differ (e.g. to distinguish draw modes); the key is never generated.
+#[derive(Clone, Copy)]
+pub(crate) struct BuiltinIdentity {
+    pub(crate) key: &'static str,
+    pub(crate) title: &'static str,
+    catalog_override: Option<&'static str>,
+}
+
+impl BuiltinIdentity {
+    pub(crate) const fn new(
+        key: &'static str,
+        title: &'static str,
+        catalog_override: Option<&'static str>,
+    ) -> Self {
+        Self {
+            key,
+            title,
+            catalog_override,
+        }
+    }
+
+    const fn catalog_name(self) -> &'static str {
+        match self.catalog_override {
+            Some(name) => name,
+            None => self.title,
+        }
+    }
+}
+
+/// Data that accompanies a game identity, without repeating its key or name.
+pub(crate) struct CatalogDetails {
+    pub(crate) desktop: DesktopProfile,
+    pub(crate) family: Family,
+    pub(crate) rules: RuleText,
+    pub(crate) difficulty: Difficulty,
+    pub(crate) tags: &'static [&'static str],
+    pub(crate) navigation: Navigation,
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct Definition {
     id: &'static str,
@@ -269,6 +309,26 @@ pub(crate) struct Definition {
 }
 
 impl Definition {
+    pub(crate) const fn from_identity(
+        identity: BuiltinIdentity,
+        factory: fn() -> Arc<GameSpec>,
+        details: CatalogDetails,
+    ) -> Self {
+        Self::new(
+            identity.key,
+            factory,
+            Metadata {
+                desktop: details.desktop,
+                name: identity.catalog_name(),
+                family: details.family,
+                rules: details.rules,
+                difficulty: details.difficulty,
+                tags: details.tags,
+                navigation: details.navigation,
+            },
+        )
+    }
+
     pub(crate) const fn new(
         id: &'static str,
         factory: fn() -> Arc<GameSpec>,
@@ -3941,6 +4001,33 @@ pub fn lookup_str(id: &str) -> Option<&'static Entry> {
 mod tests {
     use super::*;
     use crate::engine::{Game as _, ZoneRole};
+
+    #[test]
+    fn production_catalog_identities_match_the_ordered_fixture() {
+        let expected = include_str!("../../tests/fixtures/builtin-identities.tsv");
+        assert_eq!(DEFINITIONS.len(), expected.lines().count());
+        // The contract-fixture feature appends a test-only entry, not a built-in.
+        assert_eq!(
+            entries().len(),
+            DEFINITIONS.len() + usize::from(cfg!(feature = "contract-fixture"))
+        );
+        for (entry, line) in entries().iter().zip(expected.lines()) {
+            let (id, names) = line.split_once('\t').unwrap();
+            let (title, label) = names.split_once('\t').unwrap();
+            assert_eq!(entry.id().as_str(), id);
+            assert_eq!(entry.spec().title, title, "spec title for {id}");
+            assert_eq!(entry.metadata().name, label, "catalog label for {id}");
+        }
+    }
+
+    #[test]
+    fn explicit_catalog_name_overrides_only_the_display_label() {
+        const IDENTITY: BuiltinIdentity =
+            BuiltinIdentity::new("stable-id", "Table title", Some("Catalog label"));
+        assert_eq!(IDENTITY.key, "stable-id");
+        assert_eq!(IDENTITY.title, "Table title");
+        assert_eq!(IDENTITY.catalog_name(), "Catalog label");
+    }
 
     #[test]
     fn every_registered_game_has_complete_rules_help() {

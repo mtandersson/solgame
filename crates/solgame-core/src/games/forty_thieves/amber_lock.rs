@@ -2,17 +2,19 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 use crate::Rank;
 
-pub const AMBER_LOCK: &str = "amber-lock";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("amber-lock", "Amber Lock", None);
+pub const AMBER_LOCK: &str = IDENTITY.key;
 
 pub fn amber_lock() -> Arc<GameSpec> {
     build_table(
-        AMBER_LOCK,
-        "Amber Lock",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::DescendingWrap,
@@ -33,9 +35,8 @@ pub fn amber_lock() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(AMBER_LOCK, amber_lock, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, amber_lock, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Amber Lock",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down (King on Ace allowed) by matching colour. Move ordered runs.",

@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const SILVER_SPIRE: &str = "silver-spire";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("silver-spire", "Silver Spire", None);
+pub const SILVER_SPIRE: &str = IDENTITY.key;
 
 pub fn silver_spire() -> Arc<GameSpec> {
     build_table(
-        SILVER_SPIRE,
-        "Silver Spire",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::DescendingWrap,
@@ -32,9 +34,8 @@ pub fn silver_spire() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(SILVER_SPIRE, silver_spire, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, silver_spire, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Silver Spire",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down (King on Ace allowed) in suit. Move single cards.",

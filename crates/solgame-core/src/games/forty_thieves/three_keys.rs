@@ -2,17 +2,19 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 use crate::Rank;
 
-pub const THREE_KEYS: &str = "three-keys";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("three-keys", "Three Keys", None);
+pub const THREE_KEYS: &str = IDENTITY.key;
 
 pub fn three_keys() -> Arc<GameSpec> {
     build_table(
-        THREE_KEYS,
-        "Three Keys",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::Descending,
@@ -33,9 +35,8 @@ pub fn three_keys() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(THREE_KEYS, three_keys, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, three_keys, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Three Keys",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down regardless of suit. Move single cards.",

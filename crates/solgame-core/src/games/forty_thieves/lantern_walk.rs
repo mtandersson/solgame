@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const LANTERN_WALK: &str = "lantern-walk";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lantern-walk", "Lantern Walk", None);
+pub const LANTERN_WALK: &str = IDENTITY.key;
 
 pub fn lantern_walk() -> Arc<GameSpec> {
     build_table(
-        LANTERN_WALK,
-        "Lantern Walk",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::DescendingWrap,
@@ -32,9 +34,8 @@ pub fn lantern_walk() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(LANTERN_WALK, lantern_walk, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lantern_walk, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Lantern Walk",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down (King on Ace allowed) by alternating colour. Move ordered runs.",

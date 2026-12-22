@@ -1,0 +1,197 @@
+//! The Past deals and Statistics views of the local history.
+
+use crate::art::{plate, rgb, words};
+use crate::palette::palette;
+use crate::{art, dialog_style, history_replay, shortcut_button, statistics, viewport};
+use macroquad::prelude::*;
+use solgame_app::history::{Outcome, RecordedScore, Summary, Win};
+
+pub(crate) const HISTORY_CLOSE: Rect = Rect::new(707., 528., 102., 35.);
+pub(crate) const HISTORY_PANEL: Rect = Rect::new(38., 94., 924., 492.);
+
+pub(crate) const HISTORY_VIEW: Rect = Rect::new(632., 124., 177., 36.);
+pub(crate) const HISTORY_FILTER: Rect = Rect::new(432., 124., 190., 36.);
+pub(crate) const HISTORY_GAME: Rect = Rect::new(819., 124., 130., 36.);
+
+/// Capped frames (#577): each screen is centred in the window at its design
+/// size and shrinks to fit a small one, with its own pointer mapping.
+pub(crate) fn history_frame() -> viewport::ModalFrame {
+    viewport::ModalFrame::for_window(HISTORY_PANEL.size(), HISTORY_PANEL.h, HISTORY_PANEL.point())
+}
+
+pub(crate) fn render_history(
+    statistics: &statistics::Statistics,
+    recent: &Result<Vec<Win>, String>,
+    summary: Option<&Result<Summary, String>>,
+    replay: &history_replay::Selection,
+) {
+    let frame = history_frame();
+    let mouse = frame.cursor();
+    frame.paint(|| {
+        frame.scrim(dialog_style::SCRIM);
+        history_body(statistics, recent, summary, replay, mouse);
+    });
+}
+
+pub(crate) fn history_body(
+    statistics: &statistics::Statistics,
+    recent: &Result<Vec<Win>, String>,
+    summary: Option<&Result<Summary, String>>,
+    replay: &history_replay::Selection,
+    mouse: Vec2,
+) {
+    dialog_style::panel(HISTORY_PANEL);
+    let title = if summary.is_some() {
+        "Statistics"
+    } else {
+        "Past deals"
+    };
+    words(title, 183., 148., 36., rgb(palette().ink));
+    words("Local history only", 184., 178., 18., rgb(palette().muted));
+    shortcut_button(
+        HISTORY_VIEW,
+        if summary.is_some() {
+            "Past deals (Tab)"
+        } else {
+            "Summary (Tab)"
+        },
+        18.,
+        mouse,
+    );
+    if let Some(summary) = summary {
+        statistics.draw(summary, mouse);
+        shortcut_button(HISTORY_CLOSE, "Close", 20., mouse);
+        return;
+    } else {
+        shortcut_button(HISTORY_FILTER, &statistics.filter_label(), 18., mouse);
+        shortcut_button(HISTORY_GAME, statistics.game_label(), 16., mouse);
+        match recent {
+            Ok(wins) if wins.is_empty() => {
+                words(
+                    "No recorded deals here yet.",
+                    184.,
+                    240.,
+                    24.,
+                    rgb(palette().ink),
+                );
+            }
+            Ok(wins) => {
+                words("Game", 184., 220., 20., rgb(palette().accent));
+                words("Deal", 370., 220., 20., rgb(palette().accent));
+                words("Time", 663., 220., 18., rgb(palette().accent));
+                words("Moves", 748., 220., 17., rgb(palette().accent));
+                words("Started (UTC)", 539., 220., 16., rgb(palette().accent));
+                words("Result / score", 812., 220., 16., rgb(palette().accent));
+                let start = replay.start();
+                for (index, win) in wins
+                    .iter()
+                    .enumerate()
+                    .skip(start)
+                    .take(history_replay::PAGE)
+                {
+                    let rect = history_replay::row(index - start);
+                    if replay.index() == index || rect.contains(mouse) {
+                        plate(
+                            rect,
+                            4.,
+                            rgb(if replay.index() == index {
+                                palette().selected
+                            } else {
+                                palette().bar
+                            }),
+                        );
+                    }
+                    let y = rect.y + 23.;
+                    let name = win.deal.variant.title();
+                    let seconds = win.elapsed_ms / 1000;
+                    let name = art::shortened(name, 18., 178.);
+                    words(&name, 184., y, 18., rgb(palette().ink));
+                    let seed = win.deal.seed.to_string();
+                    words(
+                        &seed,
+                        370.,
+                        y,
+                        (16. * (155. / art::text_width(&seed, 16.).max(1.)).min(1.)).floor(),
+                        rgb(palette().ink),
+                    );
+                    if let Some(date) = statistics.dates.get(index) {
+                        words(date, 539., y, 16., rgb(palette().ink));
+                    }
+                    words(
+                        &format!("{}:{:02}", seconds / 60, seconds % 60),
+                        663.,
+                        y,
+                        18.,
+                        rgb(palette().ink),
+                    );
+                    words(&win.moves.to_string(), 748., y, 18., rgb(palette().ink));
+                    let outcome = statistics.outcomes.get(index).copied();
+                    let score = match outcome {
+                        Some(Outcome::Lost | Outcome::Abandoned) => {
+                            let ended = outcome.map(Outcome::label).unwrap_or_default();
+                            win.score
+                                .map_or(ended.into(), |s| format!("{ended} · {}", s.points()))
+                        }
+                        _ => win.score.map_or("Won".into(), RecordedScore::label),
+                    };
+                    let size =
+                        (16. * (128. / art::text_width(&score, 16.).max(1.)).min(1.)).floor();
+                    words(&score, 812., y, size, rgb(palette().ink));
+                }
+            }
+            Err(_) => {
+                words(
+                    "Could not read local history. Your deal is unchanged.",
+                    184.,
+                    240.,
+                    21.,
+                    rgb(palette().ink),
+                );
+                words(
+                    "Check accessibility of the Solgame data directory.",
+                    184.,
+                    270.,
+                    18.,
+                    rgb(palette().muted),
+                );
+            }
+        }
+    }
+    shortcut_button(HISTORY_CLOSE, "Close", 20., mouse);
+    let page_hint;
+    let status = if let (None, Ok(wins)) = (summary, recent) {
+        if let Some(win) = wins.get(replay.index()) {
+            if history_replay::replay_game(win.deal).is_some() {
+                dialog_style::button(
+                    history_replay::BUTTON,
+                    if replay.armed() {
+                        "Confirm replay"
+                    } else {
+                        "Replay deal (Enter)"
+                    },
+                    18.,
+                    true,
+                    false,
+                    mouse,
+                );
+                if replay.armed() {
+                    "Replace the current deal? Esc cancels."
+                } else {
+                    page_hint = format!(
+                        "↑ ↓ or scroll · Deal {} of {}",
+                        replay.index() + 1,
+                        wins.len()
+                    );
+                    &page_hint
+                }
+            } else {
+                "This older shuffle version cannot be replayed."
+            }
+        } else {
+            "F5 or Esc: return to the deal"
+        }
+    } else {
+        "F5 or Esc: return to the deal"
+    };
+    words(status, 184., 552., 16., rgb(palette().muted));
+}

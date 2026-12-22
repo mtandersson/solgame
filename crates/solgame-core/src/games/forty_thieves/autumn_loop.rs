@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const AUTUMN_LOOP: &str = "autumn-loop";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("autumn-loop", "Autumn Loop", None);
+pub const AUTUMN_LOOP: &str = IDENTITY.key;
 
 pub fn autumn_loop() -> Arc<GameSpec> {
     build_table(
-        AUTUMN_LOOP,
-        "Autumn Loop",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::DescendingWrap,
@@ -31,9 +33,8 @@ pub fn autumn_loop() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(AUTUMN_LOOP, autumn_loop, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, autumn_loop, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Autumn Loop",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down (King on Ace allowed) by alternating colour. Move single cards.",

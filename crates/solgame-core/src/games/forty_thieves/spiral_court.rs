@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const SPIRAL_COURT: &str = "spiral-court";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("spiral-court", "Spiral Court", None);
+pub const SPIRAL_COURT: &str = IDENTITY.key;
 
 pub fn spiral_court() -> Arc<GameSpec> {
     build_table(
-        SPIRAL_COURT,
-        "Spiral Court",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::DescendingWrap,
@@ -31,9 +33,8 @@ pub fn spiral_court() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(SPIRAL_COURT, spiral_court, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, spiral_court, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Spiral Court",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down (King on Ace allowed) in suit. Move ordered runs.",

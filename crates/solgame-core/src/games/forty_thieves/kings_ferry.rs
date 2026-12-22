@@ -2,17 +2,19 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 use crate::Rank;
 
-pub const KINGS_FERRY: &str = "kings-ferry";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("kings-ferry", "Kings Ferry", None);
+pub const KINGS_FERRY: &str = IDENTITY.key;
 
 pub fn kings_ferry() -> Arc<GameSpec> {
     build_table(
-        KINGS_FERRY,
-        "Kings Ferry",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::Ascending,
@@ -32,9 +34,8 @@ pub fn kings_ferry() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(KINGS_FERRY, kings_ferry, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, kings_ferry, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Kings Ferry",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build up regardless of suit. Move ordered runs.",

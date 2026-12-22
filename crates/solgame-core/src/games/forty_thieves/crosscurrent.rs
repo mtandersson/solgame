@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const CROSSCURRENT: &str = "crosscurrent";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("crosscurrent", "Crosscurrent", None);
+pub const CROSSCURRENT: &str = IDENTITY.key;
 
 pub fn crosscurrent() -> Arc<GameSpec> {
     build_table(
-        CROSSCURRENT,
-        "Crosscurrent",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::Adjacent,
@@ -31,9 +33,8 @@ pub fn crosscurrent() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(CROSSCURRENT, crosscurrent, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, crosscurrent, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Crosscurrent",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build up or down by alternating colour. Move ordered runs.",

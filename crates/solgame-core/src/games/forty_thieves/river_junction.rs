@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const RIVER_JUNCTION: &str = "river-junction";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("river-junction", "River Junction", None);
+pub const RIVER_JUNCTION: &str = IDENTITY.key;
 
 pub fn river_junction() -> Arc<GameSpec> {
     build_table(
-        RIVER_JUNCTION,
-        "River Junction",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::Adjacent,
@@ -31,9 +33,8 @@ pub fn river_junction() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(RIVER_JUNCTION, river_junction, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, river_junction, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "River Junction",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build up or down regardless of suit. Move single cards.",

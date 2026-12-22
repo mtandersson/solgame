@@ -2,17 +2,19 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 use crate::Rank;
 
-pub const STONE_ORCHARD: &str = "stone-orchard";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("stone-orchard", "Stone Orchard", None);
+pub const STONE_ORCHARD: &str = IDENTITY.key;
 
 pub fn stone_orchard() -> Arc<GameSpec> {
     build_table(
-        STONE_ORCHARD,
-        "Stone Orchard",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::Descending,
@@ -32,9 +34,8 @@ pub fn stone_orchard() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(STONE_ORCHARD, stone_orchard, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, stone_orchard, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Stone Orchard",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down by matching colour. Move ordered runs.",

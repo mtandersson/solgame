@@ -2,22 +2,16 @@ use std::sync::Arc;
 
 use super::builders::open_stock_runs;
 use crate::engine::registry::{
-    BoardProfile, Definition, DesktopProfile, Difficulty, Family, Grid, Metadata, Navigation,
-    RuleText,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::{ColourRule, DealStep, GameSpec, MaxRun, MoveRule, Redeals, ZoneRole};
 
-pub const SINGLE_RAIL: &str = "single-rail";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("single-rail", "Single Rail", None);
+pub const SINGLE_RAIL: &str = IDENTITY.key;
 
 pub fn single_rail() -> Arc<GameSpec> {
-    let mut game = open_stock_runs(
-        SINGLE_RAIL,
-        "Single Rail",
-        (4, 1),
-        1,
-        ColourRule::Any,
-        Redeals::Limited(0),
-    );
+    let mut game = open_stock_runs(IDENTITY, (4, 1), 1, ColourRule::Any, Redeals::Limited(0));
     let spec = Arc::make_mut(&mut game);
     use ZoneRole::{Foundation, Tableau, Waste};
     spec.deal.insert(
@@ -41,9 +35,8 @@ pub fn single_rail() -> Arc<GameSpec> {
     game
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(SINGLE_RAIL, single_rail, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, single_rail, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
-    name: "Single Rail",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down by rank on four columns.",

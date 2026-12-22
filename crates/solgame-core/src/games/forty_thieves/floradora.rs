@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use super::builders::classic_stock_game;
 use crate::engine::registry::{
-    BoardProfile, Definition, DesktopProfile, Difficulty, Family, Grid, Metadata, Navigation,
-    RuleText,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::{
     ColourRule, EmptyAccepts, GameSpec, Layout, Link, MaxRun, RankStep, SuitRule, ZoneRole,
@@ -11,12 +11,12 @@ use crate::engine::{
 };
 use crate::{Rank, Suit};
 
-pub const FLORADORA: &str = "floradora";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("floradora", "Floradora", None);
+pub const FLORADORA: &str = IDENTITY.key;
 
 pub fn floradora() -> Arc<GameSpec> {
     let mut game = classic_stock_game(
-        FLORADORA,
-        "Floradora",
+        IDENTITY,
         (6, 6),
         Link {
             rank: RankStep::Descending,
@@ -57,15 +57,14 @@ pub fn floradora() -> Arc<GameSpec> {
     game
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(
-    FLORADORA,
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
     floradora,
-    Metadata {
+    CatalogDetails {
         desktop: DesktopProfile {
             board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }),
             ..DesktopProfile::DEFAULT
         },
-        name: "Floradora",
         family: Family::FreeCell,
         rules: RuleText {
             summary: "Build down with single cards and send the Kings to their own home.",

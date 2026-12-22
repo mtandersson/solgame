@@ -2,20 +2,20 @@ use std::sync::Arc;
 
 use super::builders::classic_stock_game;
 use crate::engine::registry::{
-    BoardProfile, Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
-    Strip,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{
     ColourRule, DealStep, GameSpec, Link, MaxRun, RankStep, Redeals, StockPolicy, SuitRule,
     ZoneRole,
 };
 
-pub const EIGHT_SAGES: &str = "eight-sages";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("eight-sages", "Eight Sages", None);
+pub const EIGHT_SAGES: &str = IDENTITY.key;
 
 pub fn eight_sages() -> Arc<GameSpec> {
     let mut game = classic_stock_game(
-        EIGHT_SAGES,
-        "Eight Sages",
+        IDENTITY,
         (8, 1),
         Link {
             rank: RankStep::Descending,
@@ -43,9 +43,8 @@ pub fn eight_sages() -> Arc<GameSpec> {
     game
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(EIGHT_SAGES, eight_sages, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eight_sages, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Columns(Strip::EightCompact), ..DesktopProfile::DEFAULT },
-    name: "Eight Sages",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down from the waste only; tableau tops may go to foundations.",

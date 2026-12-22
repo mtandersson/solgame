@@ -2,17 +2,17 @@ use std::sync::Arc;
 
 use super::builders::classic_stock_game;
 use crate::engine::registry::{
-    BoardProfile, Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
-    Strip,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{ColourRule, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const MARIA: &str = "maria";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("maria", "Maria", None);
+pub const MARIA: &str = IDENTITY.key;
 
 pub fn maria() -> Arc<GameSpec> {
     classic_stock_game(
-        MARIA,
-        "Maria",
+        IDENTITY,
         (9, 4),
         Link {
             rank: RankStep::Descending,
@@ -24,9 +24,8 @@ pub fn maria() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(MARIA, maria, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, maria, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Columns(Strip::NineCompact), ..DesktopProfile::DEFAULT },
-    name: "Maria",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down on the tableau of the opposite colour and build suited foundations.",

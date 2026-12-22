@@ -2,15 +2,16 @@ use std::sync::Arc;
 
 use super::builders::classic_stock_game;
 use crate::engine::registry::{
-    BoardProfile, Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
-    Strip,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{
     ColourRule, DealStep, GameSpec, Link, MaxRun, MoveRule, RankStep, SuitRule, ZoneRole,
 };
 use crate::Suit;
 
-pub const INDIAN: &str = "indian";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("indian", "Indian", None);
+pub const INDIAN: &str = IDENTITY.key;
 
 pub fn indian() -> Arc<GameSpec> {
     use ZoneRole::{Foundation, Tableau, Waste};
@@ -19,7 +20,7 @@ pub fn indian() -> Arc<GameSpec> {
         colour: ColourRule::Any,
         suit: SuitRule::Different,
     };
-    let mut game = classic_stock_game(INDIAN, "Indian", (10, 3), layout, MaxRun::One, false);
+    let mut game = classic_stock_game(IDENTITY, (10, 3), layout, MaxRun::One, false);
     let spec = Arc::make_mut(&mut game);
     spec.flip_exposed = true;
     spec.deal = vec![
@@ -61,9 +62,8 @@ pub fn indian() -> Arc<GameSpec> {
     game
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(INDIAN, indian, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, indian, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(10)), ..DesktopProfile::DEFAULT },
-    name: "Indian",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down across different suits and clear the hidden cards.",

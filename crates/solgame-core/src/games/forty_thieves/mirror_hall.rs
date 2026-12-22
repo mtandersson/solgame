@@ -2,17 +2,19 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 use crate::Rank;
 
-pub const MIRROR_HALL: &str = "mirror-hall";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("mirror-hall", "Mirror Hall", None);
+pub const MIRROR_HALL: &str = IDENTITY.key;
 
 pub fn mirror_hall() -> Arc<GameSpec> {
     build_table(
-        MIRROR_HALL,
-        "Mirror Hall",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             cells: 0,
             build: Link {
@@ -33,9 +35,8 @@ pub fn mirror_hall() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(MIRROR_HALL, mirror_hall, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mirror_hall, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Mirror Hall",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build up by alternating colour. Move ordered runs.",

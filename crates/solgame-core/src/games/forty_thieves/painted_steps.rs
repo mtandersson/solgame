@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const PAINTED_STEPS: &str = "painted-steps";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("painted-steps", "Painted Steps", None);
+pub const PAINTED_STEPS: &str = IDENTITY.key;
 
 pub fn painted_steps() -> Arc<GameSpec> {
     build_table(
-        PAINTED_STEPS,
-        "Painted Steps",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             cells: 0,
             build: Link {
@@ -32,9 +34,8 @@ pub fn painted_steps() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(PAINTED_STEPS, painted_steps, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, painted_steps, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Painted Steps",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down by matching colour. Move ordered runs.",

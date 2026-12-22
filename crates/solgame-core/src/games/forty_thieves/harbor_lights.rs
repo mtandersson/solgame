@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const HARBOR_LIGHTS: &str = "harbor-lights";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("harbor-lights", "Harbor Lights", None);
+pub const HARBOR_LIGHTS: &str = IDENTITY.key;
 
 pub fn harbor_lights() -> Arc<GameSpec> {
     build_table(
-        HARBOR_LIGHTS,
-        "Harbor Lights",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             cells: 0,
             build: Link {
@@ -32,9 +34,8 @@ pub fn harbor_lights() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(HARBOR_LIGHTS, harbor_lights, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, harbor_lights, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Harbor Lights",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build up or down in suit. Move ordered runs.",

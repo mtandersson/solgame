@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const HIGH_MEADOW: &str = "high-meadow";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("high-meadow", "High Meadow", None);
+pub const HIGH_MEADOW: &str = IDENTITY.key;
 
 pub fn high_meadow() -> Arc<GameSpec> {
     build_table(
-        HIGH_MEADOW,
-        "High Meadow",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             cells: 0,
             build: Link {
@@ -32,9 +34,8 @@ pub fn high_meadow() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(HIGH_MEADOW, high_meadow, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, high_meadow, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "High Meadow",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build up regardless of suit. Move single cards.",

@@ -2,17 +2,19 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 use crate::Rank;
 
-pub const COPPER_GATE: &str = "copper-gate";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("copper-gate", "Copper Gate", None);
+pub const COPPER_GATE: &str = IDENTITY.key;
 
 pub fn copper_gate() -> Arc<GameSpec> {
     build_table(
-        COPPER_GATE,
-        "Copper Gate",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             cells: 0,
             build: Link {
@@ -33,9 +35,8 @@ pub fn copper_gate() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(COPPER_GATE, copper_gate, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, copper_gate, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Copper Gate",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Move alternating runs and open gates for Kings.",

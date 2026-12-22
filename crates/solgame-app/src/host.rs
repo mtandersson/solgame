@@ -65,6 +65,8 @@ pub enum Command {
     Mark,
     /// Go back to the marked position and keep where the player was as the new mark.
     ReturnToMark,
+    /// Menu and status bar only: the whole position as text (#798).
+    CopyState,
 }
 
 impl Command {
@@ -118,6 +120,7 @@ impl Command {
             Self::Notes => ("Notes…", KeyCode::X, true),
             Self::Mark => ("Mark position", KeyCode::D, true),
             Self::ReturnToMark => ("Return to mark", KeyCode::U, true),
+            Self::CopyState => ("Copy game state", KeyCode::O, true),
             Self::Exit => ("Exit", KeyCode::Q, true),
         }
     }
@@ -150,6 +153,7 @@ pub const MENUS: [(&str, &[Command]); 5] = [
             Command::Pause,
             Command::SelectDeal,
             Command::CopyDeal,
+            Command::CopyState,
             Command::Games,
             Command::Change,
             Command::Save,

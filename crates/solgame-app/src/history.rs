@@ -23,7 +23,8 @@ pub struct AttemptId {
 }
 
 impl AttemptId {
-    pub(crate) fn new() -> Self {
+    #[allow(clippy::new_without_default)] // Every id differs, so none is a default.
+    pub fn new() -> Self {
         Self {
             nanos: SystemTime::now()
                 .duration_since(UNIX_EPOCH)

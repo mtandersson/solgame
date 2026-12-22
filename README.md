@@ -216,6 +216,14 @@ Use **Ctrl+G** or **Game → Select deal** to enter a decimal number from
 Esc cancels, and F2 uses the same next deal as New. **Ctrl+C** or
 **Game → Copy deal** copies the game title and number to the clipboard.
 
+### Copy the game state
+
+Click the game and deal at the bottom left, or use **Ctrl+O** or
+**Game → Copy game state**, to copy the whole position as text for a bug report
+or a chat. It lists the version, deal, moves, time, main options and every
+pile. Cards in square brackets are face down, so the text reveals them. The last
+line replays the moves: it is a save file in base64. A won deal has no replay line.
+
 ### Play standard FreeCell in the terminal
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --game freecell --seed 5`.

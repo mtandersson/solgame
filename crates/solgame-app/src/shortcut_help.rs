@@ -134,7 +134,10 @@ pub const PYRAMID_COMMON: &[(&str, &str)] = &[
         "R / N / P / O",
         "Replay deal / new deal / pause or resume / card overview",
     ),
-    ("Ctrl+G / Ctrl+C", "Select a numbered deal / copy this deal"),
+    (
+        "Ctrl+G / Ctrl+C / Ctrl+O",
+        "Select a deal / copy its number / copy the game state",
+    ),
     (
         "A / F2 / F3 / F4",
         "Appearance panel / change table, faces, or backs (M: reduced motion)",
@@ -162,7 +165,10 @@ const GOLF_COMMON: &[(&str, &str)] = &[
         "R / N / P / O",
         "Replay deal / new deal / pause or resume / card overview",
     ),
-    ("Ctrl+G / Ctrl+C", "Select a numbered deal / copy this deal"),
+    (
+        "Ctrl+G / Ctrl+C / Ctrl+O",
+        "Select a deal / copy its number / copy the game state",
+    ),
     (
         "A / F2 / F3 / F4",
         "Appearance panel / change table, faces, or backs",
@@ -188,7 +194,10 @@ pub const COMMON: &[(&str, &str)] = &[
         "R / N / P / O",
         "Replay deal / new deal / pause or resume / card overview",
     ),
-    ("Ctrl+G / Ctrl+C", "Select a numbered deal / copy this deal"),
+    (
+        "Ctrl+G / Ctrl+C / Ctrl+O",
+        "Select a deal / copy its number / copy the game state",
+    ),
     (
         "A / F2 / F3 / F4",
         "Appearance panel / change table, faces, or backs (M: reduced motion)",
@@ -221,7 +230,10 @@ pub const PAIR_ROWS_COMMON: &[(&str, &str)] = &[
         "R / N / P / O",
         "Replay deal / new deal / pause or resume / card overview",
     ),
-    ("Ctrl+G / Ctrl+C", "Select a numbered deal / copy this deal"),
+    (
+        "Ctrl+G / Ctrl+C / Ctrl+O",
+        "Select a deal / copy its number / copy the game state",
+    ),
     (
         "A / F2 / F3 / F4",
         "Appearance panel / change table, faces, or backs (M: reduced motion)",

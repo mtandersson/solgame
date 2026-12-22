@@ -59,6 +59,7 @@ pub fn header() {
     let y = menu_y(crate::view_options::current());
     note_shown(Tool::SelectDeal);
     note_shown(Tool::CopyDeal);
+    note_shown(Tool::CopyState);
     note_shown(Tool::Pause);
     note_shown(Tool::Overview);
     note_shown(Tool::Practice);
@@ -610,6 +611,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         Tool::PileHelp
         | Tool::SelectDeal
         | Tool::CopyDeal
+        | Tool::CopyState
         | Tool::Toolbar
         | Tool::Status
         | Tool::Fullscreen
@@ -707,7 +709,7 @@ pub fn message_with_supply(text: &str, supply: Option<&str>) {
     }
 }
 
-fn clock(ms: u64) -> String {
+pub fn clock(ms: u64) -> String {
     let seconds = ms / 1000;
     let minutes = seconds / 60;
     if minutes < 60 {
@@ -717,6 +719,17 @@ fn clock(ms: u64) -> String {
     }
 }
 
+thread_local! {
+    /// Where `status` last drew the game and deal; empty while the bar is hidden.
+    static IDENTITY: std::cell::Cell<Option<Rect>> = const { std::cell::Cell::new(None) };
+}
+
+/// Whether `mouse` is on the game and deal at the bottom left, which copies the
+/// game state when clicked (#798).
+pub fn identity_hit(mouse: Vec2) -> bool {
+    IDENTITY.get().is_some_and(|rect| rect.contains(mouse))
+}
+
 /// Fixed proportions in virtual coordinates, with each label fitted to its cell.
 pub fn status(
     title: &str,
@@ -724,6 +737,7 @@ pub fn status(
     remaining: Option<(&str, usize)>,
     show_timer: bool,
 ) {
+    IDENTITY.set(None);
     if !crate::view_options::current().status {
         return;
     }
@@ -756,6 +770,17 @@ pub fn status(
         ),
         (0.10, String::from("F1 Help")),
     ];
+    let identity = Rect::new(v.x, top, 14. + (v.w - 28.) * cells[0].0, v.bottom() - top);
+    IDENTITY.set(Some(identity));
+    if identity.contains(crate::pointer()) {
+        draw_rectangle(
+            identity.x,
+            identity.y,
+            identity.w,
+            identity.h,
+            rgb(palette().selected),
+        );
+    }
     let mut x = v.x + 14.;
     for (fraction, label) in cells {
         let width = (v.w - 28.) * fraction;

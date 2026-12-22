@@ -237,7 +237,7 @@ pub(crate) struct CatalogDetails {
 
 #[derive(Clone, Copy)]
 pub(crate) struct Definition {
-    id: &'static str,
+    identity: BuiltinIdentity,
     factory: fn() -> Arc<GameSpec>,
     metadata: Metadata,
 }
@@ -248,10 +248,10 @@ impl Definition {
         factory: fn() -> Arc<GameSpec>,
         details: CatalogDetails,
     ) -> Self {
-        Self::new(
-            identity.key,
+        Self {
+            identity,
             factory,
-            Metadata {
+            metadata: Metadata {
                 desktop: details.desktop,
                 name: identity.catalog_name(),
                 family: details.family,
@@ -260,18 +260,6 @@ impl Definition {
                 tags: details.tags,
                 navigation: details.navigation,
             },
-        )
-    }
-
-    pub(crate) const fn new(
-        id: &'static str,
-        factory: fn() -> Arc<GameSpec>,
-        metadata: Metadata,
-    ) -> Self {
-        Self {
-            id,
-            factory,
-            metadata,
         }
     }
 }
@@ -492,20 +480,21 @@ static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
 
 #[cfg(any(test, feature = "contract-fixture"))]
 fn staircase_fixture() -> Definition {
-    use crate::games::golf::golf_rush::{golf_rush, GOLF_RUSH};
-    let template = DEFINITIONS.iter().find(|def| def.id == GOLF_RUSH).unwrap();
+    use crate::games::golf::golf_rush::{self, golf_rush};
+    const IDENTITY: BuiltinIdentity =
+        BuiltinIdentity::new("test-staircase", "Test staircase", None);
     Definition {
-        id: "test-staircase",
+        identity: IDENTITY,
         factory: || {
             let mut spec = golf_rush();
             let game = Arc::make_mut(&mut spec);
-            game.id = GameId::new("test-staircase");
-            game.title = "Test staircase".into();
+            game.id = GameId::new(IDENTITY.key);
+            game.title = IDENTITY.title.into();
             spec
         },
         metadata: Metadata {
-            name: "Test staircase",
-            ..template.metadata
+            name: IDENTITY.catalog_name(),
+            ..golf_rush::DEFINITION.metadata
         },
     }
 }
@@ -513,16 +502,20 @@ fn staircase_fixture() -> Definition {
 fn validate(definitions: impl IntoIterator<Item = Definition>) -> Result<Vec<Entry>, SpecError> {
     let mut entries: Vec<Entry> = Vec::new();
     for Definition {
-        id,
+        identity,
         factory,
         metadata,
     } in definitions
     {
+        let id = identity.key;
         let invalid = |reason| SpecError(format!("registry {id}: {reason}"));
         let spec = factory();
         spec.validate()?;
         if id.trim().is_empty() || spec.id.as_str() != id {
             return Err(invalid("factory ID disagrees with registry ID"));
+        }
+        if spec.title != identity.title {
+            return Err(invalid("factory title disagrees with registry title"));
         }
         if entries.iter().any(|entry| entry.id() == &spec.id) {
             return Err(invalid("duplicate game ID"));
@@ -1083,6 +1076,16 @@ mod tests {
         let mut mismatched = make();
         mismatched.factory = golf;
         assert!(validate([mismatched]).unwrap_err().0.contains("factory ID"));
+        let mut retitled = make();
+        retitled.identity.title = "Another title";
+        assert!(validate([retitled])
+            .unwrap_err()
+            .0
+            .contains("factory title"));
+        // A catalog label may differ from the table title.
+        let mut labelled = make();
+        labelled.metadata.name = "Another label";
+        assert!(validate([labelled]).is_ok());
         let mut empty = make();
         empty.metadata.tags = &[" "];
         assert!(validate([empty]).unwrap_err().0.contains("metadata"));

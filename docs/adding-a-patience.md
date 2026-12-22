@@ -1,11 +1,16 @@
 # Adding a patience with existing mechanics
 
-Append one `Definition` to `DEFINITIONS` in
-`crates/solgame-core/src/engine/registry.rs`. The catalog derives its size
-and the desktop discovers non-native games automatically.
+Every game has its own file under `crates/solgame-core/src/games`, in the
+folder of the games it shares rules with. The file holds the game's name, rule
+factory and `DEFINITION`; recipes shared by several games are next to it, often
+in `builders.rs`. Append the new `DEFINITION` to `DEFINITIONS` in
+`crates/solgame-core/src/engine/registry.rs`. The catalog derives its size and
+the desktop discovers non-native games automatically.
 
 1. Choose a stable lowercase ID using letters, numbers and hyphens. Keep it
    unique across engine IDs, favorite keys, history keys and historical aliases.
+   Write the ID and title once, in the file's `BuiltinIdentity`, and use that
+   everywhere else. The registry refuses a factory that disagrees with it.
 2. In the factory, reuse an existing spec and change the new copy with
    `Arc::make_mut`. Set the new ID and title, choose the rule parameters and
    preserve the original game. Keep released rule and shuffle revisions stable.

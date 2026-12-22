@@ -1,0 +1,134 @@
+use super::*;
+
+#[test]
+fn rules_preview_consumes_input_and_preserves_filters_but_disarms_start() {
+    let mut catalog = Catalog::new(Variant::DrawThree);
+    catalog.recent = vec![Variant::DrawThree, Variant::DrawOne];
+    catalog.recent_only = true;
+    catalog.favorites[0] = true;
+    catalog.favorites[1] = true;
+    catalog.favorites_only = true;
+    catalog.query = "klondike".to_owned();
+    catalog.rebuild();
+    assert_eq!(catalog.selected, 1);
+    assert!(catalog.start().is_none());
+    assert!(catalog.armed);
+    assert!(catalog.preview_input(true, false));
+    assert_eq!(catalog.preview, Some(Variant::DrawThree));
+    assert!(!catalog.armed);
+    assert!(catalog.preview_input(false, false));
+    assert!(catalog.start().is_none());
+    assert!(catalog.preview_input(false, true));
+    assert_eq!(catalog.preview, None);
+    assert_eq!(catalog.matches, [1, 0]);
+    assert_eq!(catalog.selected, 1);
+    assert_eq!(catalog.query, "klondike");
+    assert!(catalog.recent_only && catalog.favorites_only);
+    assert!(catalog.start().is_none());
+    assert_eq!(catalog.start(), Some(Variant::DrawThree));
+    assert!(!RULES_BUTTON.overlaps(&BACK) && !RULES_BUTTON.overlaps(&START));
+}
+
+#[test]
+fn rules_dialog_captures_selected_aces_up_in_both_pickers() {
+    for opening in [false, true] {
+        let mut catalog = if opening {
+            Catalog::opening(Variant::DrawThree)
+        } else {
+            Catalog::new(Variant::DrawThree)
+        };
+        catalog.query = "aces up".into();
+        catalog.rebuild();
+        let index = catalog.matches[0];
+        catalog.select(index);
+        let selected = VARIANTS[index];
+        assert_eq!(selected.title(), "Aces Up");
+        let first_visible = catalog.first_visible;
+        let focus = catalog.focus;
+        catalog.last_tile = Some((index, 1.));
+        // F2 describes both directions; the initial press only opens.
+        assert!(catalog.preview_input(true, true));
+        assert_eq!(catalog.preview, Some(selected));
+        assert_eq!(catalog.current, Variant::DrawThree);
+        assert!(catalog.last_tile.is_none());
+        assert!(catalog.preview_scroll.has_board_guide());
+        assert!(catalog.start().is_none());
+        let rules = crate::active_rules(selected, Mode::Standard);
+        assert!(rules.objective.contains("48 cards"));
+        assert!(rules.moves[0].contains("Ace ranks above King"));
+        assert!(catalog.preview_input(false, true));
+        assert!(catalog.preview.is_none() && catalog.last_tile.is_none());
+        assert_eq!(catalog.first_visible, first_visible);
+        assert_eq!(catalog.selected, index);
+        assert_eq!(catalog.query, "aces up");
+        assert!(catalog.focus == focus);
+    }
+}
+
+#[test]
+fn shared_rules_accept_every_picker_variant_with_or_without_a_board_guide() {
+    let mut catalog = Catalog::new(Variant::DrawOne);
+    for (index, &variant) in VARIANTS.iter().enumerate() {
+        catalog.selected = index;
+        assert!(catalog.preview_input(true, false));
+        assert_eq!(catalog.preview, Some(variant));
+        let rules = crate::active_rules(variant, Mode::Standard);
+        assert!(!rules.objective.is_empty() && !rules.layout.is_empty());
+        assert!(!rules.moves.is_empty() && !rules.stock.is_empty() && !rules.tip.is_empty());
+        assert_eq!(
+            catalog.preview_scroll.has_board_guide(),
+            crate::help_map::Map::opening(variant).is_some(),
+            "{}",
+            variant.title()
+        );
+        assert!(catalog.preview_input(false, true));
+    }
+}
+
+#[test]
+fn previews_cover_each_variant_and_its_distinctive_rule() {
+    let cases = [
+        (Variant::DrawOne, "turn one card"),
+        (Variant::DrawThree, "turn up to three"),
+        (Variant::FreeCell, "reserve cells start empty"),
+        (Variant::SpiderOneSuit, "both decks use one suit"),
+        (Variant::Pyramid, "remove an exposed king"),
+        (Variant::SpiderTwoSuit, "hearts and spades each appear"),
+        (Variant::SpiderFourSuit, "two decks are split"),
+        (Variant::Thoughtful, "stock remains hidden"),
+        (Variant::Whitehead, "same-suit descending groups"),
+        (Variant::Easthaven, "final row of three"),
+        (Variant::Yukon, "opposite colour"),
+        (Variant::Russian, "lower in the same suit"),
+        (Variant::Bakers, "build down in one suit"),
+        (Variant::EightOff, "four of eight reserve"),
+        (Variant::Seahaven, "first two of four reserve"),
+        (Variant::Spiderette, "final three cards"),
+    ];
+    assert_eq!(
+        cases.map(|(variant, _)| variant)[..],
+        VARIANTS[..cases.len()]
+    );
+    let golf_case = (golf(), "ace and king cannot follow each other");
+    for (variant, distinctive) in cases.into_iter().chain([golf_case]) {
+        let mut catalog = Catalog::new(variant);
+        assert!(catalog.preview_input(true, false));
+        assert_eq!(catalog.preview, Some(variant));
+        let rules = variant.metadata().rules;
+        let chapters = [rules.layout, rules.objective, rules.stock, rules.tip];
+        assert!(chapters.iter().all(|chapter| !chapter.is_empty()));
+        assert!(
+            chapters
+                .into_iter()
+                .chain(rules.moves.iter().copied())
+                .any(|rule| rule.to_lowercase().contains(distinctive)),
+            "{}: no rule mentions {distinctive}",
+            variant.title(),
+        );
+    }
+    let mut catalog = Catalog::new(Variant::Pyramid);
+    catalog.query = "unmatched".to_owned();
+    catalog.rebuild();
+    assert!(catalog.preview_input(true, false));
+    assert_eq!(catalog.preview, None);
+}

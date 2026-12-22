@@ -1,0 +1,183 @@
+use super::*;
+
+#[test]
+fn surprise_filters_native_wins_and_arms_the_normal_replace_path() {
+    let mut picker = Catalog::new(Variant::FreeCell);
+    picker.query = "spider".into();
+    picker.rebuild();
+    let relaxed = Variant::from_favorite_key("relaxed-spider").unwrap();
+    assert!(picker.matches.iter().any(|&i| VARIANTS[i] == relaxed));
+
+    // Use the ordinary Favorites filter to give the scripted draw a stable
+    // four-game pool, without narrowing what the real gallery search matches.
+    let native_spider = [
+        Variant::SpiderOneSuit,
+        Variant::SpiderTwoSuit,
+        Variant::SpiderFourSuit,
+        Variant::Spiderette,
+    ];
+    picker.favorites = VARIANTS.iter().map(|v| native_spider.contains(v)).collect();
+    picker.choose_filter(1);
+    assert!(picker
+        .matches
+        .iter()
+        .map(|&i| VARIANTS[i])
+        .eq(native_spider));
+
+    // These pools have two or three eligible variants. Six is an accepted
+    // draw for both by rejection sampling and picks their first entry.
+    let first = || {
+        let mut draw = Some(6);
+        move || {
+            draw.take()
+                .expect("single scripted draw should be accepted")
+        }
+    };
+    picker.arm_surprise(
+        Ok([NativeVariant::SpiderOne].into_iter().collect()),
+        first(),
+    );
+    assert_eq!(picker.surprise, Some(Surprise::Picked));
+    assert_eq!(VARIANTS[picker.selected], Variant::SpiderTwoSuit);
+    // Only a subsequent normal Start accepts the already highlighted pick.
+    assert_eq!(picker.start(), Some(Variant::SpiderTwoSuit));
+
+    picker.arm_surprise(
+        Ok([NativeVariant::SpiderOne].into_iter().collect()),
+        first(),
+    );
+    assert!(picker.preview_input(true, false));
+    assert!(picker.preview_input(false, true));
+    assert!(!picker.armed && picker.surprise.is_none());
+
+    let won_old_profiles = [NativeVariant::SpiderOne, NativeVariant::SpiderTwo];
+    picker.arm_surprise(Ok(won_old_profiles.into_iter().collect()), first());
+    assert_eq!(picker.start(), Some(Variant::SpiderFourSuit));
+
+    picker.arm_surprise(
+        Ok(won_old_profiles
+            .into_iter()
+            .chain([NativeVariant::SpiderFour, NativeVariant::Spiderette])
+            .collect()),
+        || panic!("empty pool must not draw"),
+    );
+    assert_eq!(picker.surprise, Some(Surprise::Empty));
+    assert!(!picker.armed);
+
+    picker.arm_surprise(Err(io::Error::other("bad history")), || {
+        panic!("invalid history must not draw")
+    });
+    assert_eq!(picker.surprise, Some(Surprise::Unreadable));
+    assert!(!picker.armed);
+    assert_ne!(Surprise::Empty.message(), Surprise::Unreadable.message());
+
+    for rect in [
+        FILTER,
+        GalleryLayout::default().rail(1),
+        GalleryLayout::default().rail(2),
+        START,
+        BACK,
+        RULES_BUTTON,
+    ] {
+        assert!(!rect.overlaps(&SURPRISE));
+    }
+}
+
+#[test]
+fn random_index_has_injected_words_and_rejects_a_biased_prefix() {
+    let mut words = [0, 5].into_iter();
+    assert_eq!(uniform_index(3, || words.next().unwrap()), Some(2));
+    assert_eq!(words.next(), None);
+    assert_eq!(uniform_index(0, || panic!("zero choices")), None);
+}
+
+#[test]
+fn filter_disarms_confirmation_and_cannot_start_empty_results() {
+    let mut picker = Catalog::new(Variant::DrawOne);
+    assert!(picker.start().is_none());
+    picker.query = "sPiDer suit".into();
+    picker.rebuild();
+    assert_eq!(picker.matches, vec![3, 5, 6]);
+    assert!(picker.start().is_none());
+    assert_eq!(picker.start(), Some(Variant::SpiderOneSuit));
+    picker.query = "missing".into();
+    picker.rebuild();
+    assert!(picker.matches.is_empty());
+    assert!(picker.start().is_none());
+    assert_eq!(picker.current, Variant::DrawOne);
+}
+
+#[test]
+fn current_attempt_selected_and_replacement_requires_confirmation() {
+    let mut catalog = Catalog::new(Variant::DrawThree);
+    assert!(catalog.start().is_none());
+    assert_eq!(catalog.start(), Some(Variant::DrawThree));
+    // Every other entry, wrapping around, needs one press to select and one to start.
+    for &next in VARIANTS[2..].iter().chain(&VARIANTS[..1]) {
+        catalog.step(true);
+        assert!(catalog.start().is_none());
+        assert_eq!(catalog.start(), Some(next));
+    }
+    assert_eq!(catalog.current, Variant::DrawThree);
+}
+
+#[test]
+fn classic_stock_variants_search_preview_and_launch_from_opening_picker() {
+    use solgame_core::engine::forty_thieves::{
+        DIPLOMAT, LIMITED, LUCAS, MARIA, NAPOLEONS_SHOULDER,
+    };
+
+    let mut picker = Catalog::opening(Variant::DrawOne);
+    let mut table = crate::Table::new(0);
+    let (mut free, mut spider, mut pyramid) = (None, None, None);
+    for (name, id) in [
+        ("limited", LIMITED),
+        ("lucas", LUCAS),
+        ("maria", MARIA),
+        ("napoleons shoulder", NAPOLEONS_SHOULDER),
+        ("diplomat", DIPLOMAT),
+    ] {
+        picker.query = name.into();
+        picker.rebuild();
+        assert_eq!(picker.matches.len(), 1, "{name}");
+        assert!(picker.preview_input(true, false));
+        let preview = picker.preview.unwrap();
+        assert!(crate::active_rules(preview, Mode::Standard)
+            .objective
+            .contains("104"));
+        assert!(picker.preview_input(false, true));
+        let chosen = picker.start().unwrap();
+        assert_eq!(chosen, preview);
+        crate::replace_catalog_deal(&mut table, &mut free, &mut spider, &mut pyramid, chosen);
+        assert_eq!(
+            table.forty.as_ref().unwrap().game.deal_id().game.as_str(),
+            id
+        );
+    }
+}
+
+#[test]
+fn opening_catalog_selects_without_an_abandon_confirmation() {
+    let mut picker = Catalog::opening(Variant::FreeCell);
+    assert_eq!(picker.start(), Some(Variant::FreeCell));
+}
+
+#[test]
+fn a_double_click_needs_the_same_tile_soon_after_and_starts_through_the_start_flow() {
+    assert!(is_double_click(Some((7, 10.0)), 7, 10.3));
+    assert!(!is_double_click(Some((7, 10.0)), 8, 10.3), "another tile");
+    assert!(!is_double_click(Some((7, 10.0)), 7, 10.5), "too slow");
+    assert!(!is_double_click(None, 7, 10.0), "first click");
+    // The shared Start flow: the opening picker starts at once ...
+    let mut picker = Catalog::opening(Variant::FreeCell);
+    assert!(matches!(
+        picker.begin(),
+        Some(CatalogAction::Replace(Variant::FreeCell))
+    ));
+    // ... and an unfinished save asks Continue or New deal instead of replacing it.
+    let mut picker = Catalog::opening(Variant::FreeCell);
+    let at = picker.selected;
+    picker.saved[at] = true;
+    assert!(matches!(picker.begin(), Some(CatalogAction::KeepOpen)));
+    assert!(picker.choosing);
+}

@@ -433,11 +433,23 @@ pub fn draw_menu(mouse: Vec2) {
             crate::art::plate(r, 10., rgb(palette().surface));
             for (i, text) in [
                 concat!("Solgame ", env!("CARGO_PKG_VERSION")),
-                "Application source: no licence declared",
-                "Card art credits and licences: assets/cards/README.md",
+                "Free software: GNU General Public License, version 3 only",
                 "Illustrated cards: Adrian Kennard (CC0), CardMeister (Unlicense)",
-                "DejaVu Sans: assets/fonts/LICENSE-DejaVu.txt",
-                "Paths are relative to crates/solgame-app in the source tree.",
+                if cfg!(target_arch = "wasm32") {
+                    "Full texts: add licenses/ to the address of this page"
+                } else {
+                    "Full text: LICENSE in the source tree"
+                },
+                if cfg!(target_arch = "wasm32") {
+                    "They cover Solgame, card art, fonts and libraries."
+                } else {
+                    "Card art: crates/solgame-app/assets/cards/README.md"
+                },
+                if cfg!(target_arch = "wasm32") {
+                    ""
+                } else {
+                    "Fonts: crates/solgame-app/assets/fonts/LICENSE-DejaVu.txt"
+                },
                 "Enter, Esc or click to close",
             ]
             .iter()

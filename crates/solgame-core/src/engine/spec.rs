@@ -257,6 +257,20 @@ pub enum EmptyAccepts {
     None,
 }
 
+/// The cards an empty pile takes: any that match every part given here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Vacancy {
+    pub rank: Option<Rank>,
+    pub suit: Option<Suit>,
+}
+
+impl Vacancy {
+    pub fn accepts(self, card: Card) -> bool {
+        self.rank.is_none_or(|rank| rank == card.rank)
+            && self.suit.is_none_or(|suit| suit == card.suit)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MaxRun {
     One,

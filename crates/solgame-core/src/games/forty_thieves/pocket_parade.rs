@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const POCKET_PARADE: &str = "pocket-parade";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("pocket-parade", "Pocket Parade", None);
+pub const POCKET_PARADE: &str = IDENTITY.key;
 
 pub fn pocket_parade() -> Arc<GameSpec> {
     build_table(
-        POCKET_PARADE,
-        "Pocket Parade",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::Descending,
@@ -32,9 +34,8 @@ pub fn pocket_parade() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(POCKET_PARADE, pocket_parade, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pocket_parade, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Pocket Parade",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down in suit. Move single cards.",

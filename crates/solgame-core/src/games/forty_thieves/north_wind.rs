@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const NORTH_WIND: &str = "north-wind";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("north-wind", "North Wind", None);
+pub const NORTH_WIND: &str = IDENTITY.key;
 
 pub fn north_wind() -> Arc<GameSpec> {
     build_table(
-        NORTH_WIND,
-        "North Wind",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::Ascending,
@@ -32,9 +34,8 @@ pub fn north_wind() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(NORTH_WIND, north_wind, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, north_wind, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "North Wind",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build up by alternating colour. Move single cards.",

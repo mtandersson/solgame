@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const REDWOOD_TRAIL: &str = "redwood-trail";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("redwood-trail", "Redwood Trail", None);
+pub const REDWOOD_TRAIL: &str = IDENTITY.key;
 
 pub fn redwood_trail() -> Arc<GameSpec> {
     build_table(
-        REDWOOD_TRAIL,
-        "Redwood Trail",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::Descending,
@@ -32,9 +34,8 @@ pub fn redwood_trail() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(REDWOOD_TRAIL, redwood_trail, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, redwood_trail, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Redwood Trail",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build down by matching colour. Move single cards.",

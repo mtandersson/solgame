@@ -2,17 +2,19 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 use crate::Rank;
 
-pub const CROWN_RELAY: &str = "crown-relay";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("crown-relay", "Crown Relay", None);
+pub const CROWN_RELAY: &str = IDENTITY.key;
 
 pub fn crown_relay() -> Arc<GameSpec> {
     build_table(
-        CROWN_RELAY,
-        "Crown Relay",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::Adjacent,
@@ -33,9 +35,8 @@ pub fn crown_relay() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(CROWN_RELAY, crown_relay, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, crown_relay, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Crown Relay",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build up or down regardless of suit. Move ordered runs.",

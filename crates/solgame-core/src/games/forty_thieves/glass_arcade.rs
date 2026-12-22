@@ -2,16 +2,18 @@ use std::sync::Arc;
 
 use super::builders::{build_table, Supply, TableRules};
 use crate::engine::registry::{
-    Definition, DesktopProfile, Difficulty, Family, Metadata, Navigation, RuleText,
+    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
+    RuleText,
 };
 use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
 
-pub const GLASS_ARCADE: &str = "glass-arcade";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("glass-arcade", "Glass Arcade", None);
+pub const GLASS_ARCADE: &str = IDENTITY.key;
 
 pub fn glass_arcade() -> Arc<GameSpec> {
     build_table(
-        GLASS_ARCADE,
-        "Glass Arcade",
+        IDENTITY.key,
+        IDENTITY.title,
         TableRules {
             build: Link {
                 rank: RankStep::Adjacent,
@@ -32,9 +34,8 @@ pub fn glass_arcade() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(GLASS_ARCADE, glass_arcade, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, glass_arcade, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    name: "Glass Arcade",
     family: Family::FreeCell,
     rules: RuleText {
         summary: "Build up or down by matching colour. Move single cards.",

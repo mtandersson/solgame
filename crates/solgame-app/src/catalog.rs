@@ -1,5 +1,5 @@
 use crate::appearance::user_config;
-use crate::art::{centered, plate, rgb};
+use crate::art::{centered, rgb};
 use crate::palette::palette;
 use crate::variant::{Variant, VARIANTS};
 use macroquad::prelude::*;
@@ -710,7 +710,7 @@ impl Catalog {
             bounds.y,
             bounds.w,
             bounds.h,
-            Color::new(0.03, 0.06, 0.05, 0.76),
+            crate::dialog_style::SCRIM,
         );
         gallery::draw(self, notice);
         if self.choosing {
@@ -721,11 +721,7 @@ impl Catalog {
                 bounds.h,
                 Color::new(0., 0., 0., 0.7),
             );
-            plate(
-                Rect::new(230., 244., 540., 200.),
-                12.,
-                rgb(palette().surface),
-            );
+            crate::dialog_style::panel(Rect::new(230., 244., 540., 200.));
             centered(
                 VARIANTS[self.selected].title(),
                 500.,
@@ -740,16 +736,16 @@ impl Catalog {
                 17.,
                 rgb(palette().muted),
             );
-            for (r, label) in [
-                (CONTINUE_SAVED, "Continue saved deal (Enter)"),
-                (FRESH, "New deal (N)"),
+            let mouse = frame.pointer(cursor);
+            for (r, label, primary) in [
+                (CONTINUE_SAVED, "Continue saved deal (Enter)", true),
+                (FRESH, "New deal (N)", false),
             ] {
-                plate(r, 5., rgb(palette().button));
-                centered(label, r.center().x, r.y + 28., 17., WHITE);
+                crate::dialog_style::button(r, label, 17., primary, false, mouse);
             }
         }
         if self.slot_error {
-            plate(Rect::new(180., 303., 640., 66.), 8., rgb(palette().surface));
+            crate::dialog_style::panel(Rect::new(180., 303., 640., 66.));
             centered(
                 "Save or restore failed. Your deal and saved file were kept. Esc to return.",
                 500.,

@@ -5,19 +5,11 @@ use std::sync::{Arc, LazyLock};
 
 use super::{
     accordion::{accordion, ACCORDION},
-    aces_up::{aces_up, ACES_UP},
-    black_hole::{black_hole, BLACK_HOLE},
     bristol::{bristol, BRISTOL},
     canfield::{acme, canfield, chameleon, ACME, CANFIELD, CHAMELEON},
     clock::{clock, CLOCK},
     corner_suite::{corner_suite, CORNER_SUITE},
-    five_piles::{five_piles, FIVE_PILES},
     gaps::{gaps, GAPS},
-    golf::{golf, golf_rush, GOLF_NON_WRAPPING, GOLF_RUSH},
-    links::{links, LINKS},
-    pyramid::{giza, pyramid, GIZA, PYRAMID},
-    robert::{robert, ROBERT},
-    tripeaks::{tripeaks, TRIPEAKS_NON_WRAPPING},
     trusty_twelve::{trusty_twelve, TRUSTY_TWELVE},
     GameId, GameSpec, RuleGame, SpecError,
 };
@@ -302,86 +294,9 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::klondike::draw_three::DEFINITION,
     crate::games::freecell::classic::DEFINITION,
     crate::games::spider::one_suit::DEFINITION,
-    Definition {
-        id: PYRAMID,
-        factory: pyramid,
-        metadata: Metadata {
-            desktop: DesktopProfile::DEFAULT,
-            name: "Pyramid",
-            family: Family::Pyramid,
-            rules: RuleText {
-                summary: "Pair exposed cards to make 13. Remove kings alone.",
-                layout: "Twenty-eight cards are arranged in seven overlapping rows. A card is exposed when no remaining card covers it. The rest form the stock.",
-                stock: "Turn one card onto the waste at a time. Only its top card can help a pairing. There is no redeal.",
-                tip: "Prefer pairs that uncover another card, especially when both cards are in the pyramid.",
-                objective: "Win by clearing all cards in the pyramid.",
-                moves: &[
-                    "Pair exposed cards whose ranks add to 13: Ace is 1, Jack is 11, and Queen is 12.",
-                    "Remove an exposed King by itself.",
-                    "A top waste card can pair with an exposed pyramid card; buried cards cannot play.",
-                ],
-            },
-            difficulty: Difficulty::Easy,
-            tags: &["pairing", "single pass", "sum 13"],
-            navigation: Navigation::ExposedCards,
-        },
-    },
-    Definition {
-        id: GOLF_NON_WRAPPING,
-        factory: golf,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::SevenSuited),
-                activation: Activation::PlayOnClick,
-                focus: FocusPolicy::ColumnsAndStock,
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Golf",
-            family: Family::Golf,
-            rules: RuleText {
-                summary: "Clear the columns by moving a card one rank from the waste.",
-                layout: "Seven columns of five face-up cards sit above the stock and a waste pile that starts with one card.",
-                stock: "Draw one card to the waste whenever you choose. Neither the stock nor the waste cycles.",
-                tip: "Before playing a card, look for a chain of adjacent ranks that clears several columns.",
-                objective: "Clear all seven columns.",
-                moves: &[
-                    "Move a column’s top card onto the waste if it is exactly one rank higher or lower.",
-                    "Suits do not matter. Ace and King cannot follow each other.",
-                    "Cards moved onto the waste cannot be moved back to the columns.",
-                ],
-            },
-            difficulty: Difficulty::Easy,
-            tags: &["adjacent ranks", "single pass", "no wrapping"],
-            navigation: Navigation::ExposedCards,
-        },
-    },
-    Definition {
-        id: TRIPEAKS_NON_WRAPPING,
-        factory: tripeaks,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::Peaks),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "TriPeaks",
-            family: Family::Golf,
-            rules: RuleText {
-                summary: "Clear three overlapping peaks by playing cards one rank from the waste.",
-                layout: "Twenty-eight cards form three overlapping peaks. Only the ten cards of the bottom row start face up. The other 23 cards form the stock, and one of them starts the waste.",
-                stock: "Draw one card to the waste whenever you choose. Neither the stock nor the waste cycles.",
-                tip: "Look for a long chain of adjacent ranks that clears a card shared by two peaks.",
-                objective: "Clear all three peaks.",
-                moves: &[
-                    "Move a face-up peak card onto the waste if it is exactly one rank higher or lower.",
-                    "Suits do not matter. Ace and King cannot follow each other.",
-                    "A card turns up once both cards covering it are gone.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["adjacent ranks", "single pass", "no wrapping", "peaks"],
-            navigation: Navigation::ExposedCards,
-        },
-    },
+    crate::games::removal::pyramid::DEFINITION,
+    crate::games::golf::classic::DEFINITION,
+    crate::games::golf::tripeaks::DEFINITION,
     crate::games::spider::two_suit::DEFINITION,
     crate::games::spider::four_suit::DEFINITION,
     crate::games::klondike::thoughtful::DEFINITION,
@@ -525,33 +440,7 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::klondike::double_klondike::DEFINITION,
     crate::games::pairing::thirteens::DEFINITION,
     crate::games::forty_thieves::emperor::DEFINITION,
-    Definition {
-        id: LINKS,
-        factory: links,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::SevenDiscard),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Links",
-            family: Family::Pyramid,
-            rules: RuleText {
-                summary: "Pair the top cards of piles to make 13. Kings go alone.",
-                layout: "Seven open columns hold 33 cards, with one fewer card in each outside column. The other 19 cards become the stock.",
-                stock: "Draw one to the waste. When the stock is empty, it cannot be recycled.",
-                tip: "Pair the top of the waste with a column when you can; uncovering the previous waste card can give you another match.",
-                objective: "Clear all 52 cards into the discard pile.",
-                moves: &[
-                    "Match top cards from two different columns or match a top column card with the top of the waste.",
-                    "Suits do not matter. Count Ace as 1, Jack as 11, and Queen as 12.",
-                    "Select a top King to discard it on its own. Empty columns are not refilled.",
-                ],
-            },
-            difficulty: Difficulty::Hard,
-            tags: &["pairs", "sum 13", "draw one", "no redeal"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::removal::links::DEFINITION,
     crate::games::forty_thieves::rank_and_file::DEFINITION,
     Definition {
         id: CORNER_SUITE,
@@ -581,149 +470,18 @@ static DEFINITIONS: &[Definition] = &[
         },
     },
     crate::games::spider::scorpion::DEFINITION,
-    Definition {
-        id: GOLF_RUSH,
-        factory: golf_rush,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::SevenWaste),
-                activation: Activation::SelectThenPlace,
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Golf Rush",
-            family: Family::Golf,
-            rules: RuleText {
-                summary: "Clear an open staircase by following consecutive ranks in either direction.",
-                layout: "Seven open columns grow from one card on the left to seven on the right. One card starts the target pile, and 23 remain in the stock.",
-                stock: "Draw one to the target whenever you want. There is no second pass.",
-                tip: "Look for a chain of neighbouring ranks before using up a stock card.",
-                objective: "Clear the seven columns. Any stock cards left over do not count against a win.",
-                moves: &[
-                    "Play one column's top card to the target if it is one rank higher or lower. Suits do not matter.",
-                    "Queen can follow King and King can follow Queen. Ace and King do not connect.",
-                    "No cards can be moved into a tableau column, even when it is empty.",
-                ],
-            },
-            difficulty: Difficulty::Easy,
-            tags: &["adjacent ranks", "open staircase", "no wrapping", "no redeal"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::golf::golf_rush::DEFINITION,
     crate::games::pairing::fourteen_out::DEFINITION,
     crate::games::klondike::batsford::DEFINITION,
-    Definition {
-        id: BLACK_HOLE,
-        factory: black_hole,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::CentralTarget),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Black Hole",
-            family: Family::Golf,
-            rules: RuleText {
-                summary: "Send each fan's exposed card into a single target pile.",
-                layout: "The Ace of Spades begins in the middle. Seventeen fans of three open cards surround it.",
-                stock: "The entire deck is dealt at the start; there are no draws.",
-                tip: "When two exposed cards have the same rank, consider what each one reveals before choosing.",
-                objective: "Clear all seventeen fans into the center.",
-                moves: &[
-                    "Play only the top card of a fan, and only to the central target.",
-                    "The played card must be one rank higher or lower than the target's top card, regardless of suit.",
-                    "Ace and King are neighbours in either direction. Aces also connect to Twos.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["adjacent ranks", "wrapping", "all visible", "no stock"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::golf::black_hole::DEFINITION,
     crate::games::forty_thieves::forty_and_eight::DEFINITION,
-    Definition {
-        id: ROBERT,
-        factory: robert,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::SingleTarget),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Robert",
-            family: Family::Golf,
-            rules: RuleText {
-                summary: "Build a single pile up or down from the top of the waste.",
-                layout: "One random card begins the target. There are no tableau columns; the other 51 cards start face down.",
-                stock: "Draw one to the waste each time. You can turn the waste back into the stock twice.",
-                tip: "The next rank can reverse direction at any time. Watch the cards waiting below the waste's top.",
-                objective: "Move the entire deck to the target.",
-                moves: &[
-                    "Only the top waste card can move to the target, one rank higher or lower in any suit.",
-                    "Ace and King are neighbours in both directions.",
-                    "The target is one-way; cards cannot move out of it.",
-                ],
-            },
-            difficulty: Difficulty::Hard,
-            tags: &["adjacent ranks", "wrapping", "two redeals", "no tableau"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::golf::robert::DEFINITION,
     crate::games::flower_garden::classic::DEFINITION,
-    Definition {
-        id: ACES_UP,
-        factory: aces_up,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::FourDiscard),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Aces Up",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Thin the columns by discarding lower cards of suits already showing.",
-                layout: "Four open cards start the columns. The stock holds twelve four-card rows.",
-                stock: "Deal one card to each column whenever you choose, even if a column is empty. The stock is not recycled.",
-                tip: "A lower card can be worth moving to an empty column instead of discarding it immediately.",
-                objective: "Discard 48 cards so only the four Aces remain.",
-                moves: &[
-                    "A top card may go to the discard pile if another exposed top of its suit ranks higher. Ace ranks above King.",
-                    "Select a card and then the discard pile, or drag it there. No card is discarded automatically.",
-                    "Move a single top card to an empty column if you want to free the card below it. You cannot build onto an occupied column.",
-                ],
-            },
-            difficulty: Difficulty::Hard,
-            tags: &["same suit", "discard", "ace high", "stock rows"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::removal::aces_up::DEFINITION,
     crate::games::fan::classic::DEFINITION,
     crate::games::fan::shamrocks::DEFINITION,
     crate::games::flower_garden::wildflower::DEFINITION,
-    Definition {
-        id: FIVE_PILES,
-        factory: five_piles,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::FiveAcross),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Five Piles",
-            family: Family::Pyramid,
-            rules: RuleText {
-                summary: "Discard matching pairs from five columns, with two grace cards at the end.",
-                layout: "Each column starts with one open card. Two spaces are set aside for the last cards.",
-                stock: "Deal a five-card row whenever you like, including onto vacant columns. The final two cards go to the separate grace spaces; there is no redeal.",
-                tip: "When two pairings are possible, prefer the one that uncovers a card in a deeper column.",
-                objective: "Discard all 52 cards.",
-                moves: &[
-                    "Match two exposed cards totaling 13, with Ace counting as 1, Jack as 11 and Queen as 12.",
-                    "Discard an exposed King by itself.",
-                    "A grace card is playable once revealed, like the top of a column. Cards never move back to a column or grace space.",
-                ],
-            },
-            difficulty: Difficulty::Hard,
-            tags: &["baroness", "sum 13", "grace cards", "stock rows"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::removal::five_piles::DEFINITION,
     crate::games::bakers_dozen::classic::DEFINITION,
     crate::games::freecell::forecell::DEFINITION,
     crate::games::pairing::monte_carlo::DEFINITION,
@@ -788,35 +546,7 @@ static DEFINITIONS: &[Definition] = &[
     },
     crate::games::pairing::nestor::DEFINITION,
     crate::games::forty_thieves::westcliff::DEFINITION,
-    Definition {
-        id: GIZA,
-        factory: giza,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::PyramidWithSides),
-                activation: Activation::Pair,
-                focus: FocusPolicy::PairParticipants,
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Giza",
-            family: Family::Pyramid,
-            rules: RuleText {
-                summary: "Find pairs totaling 13 in a pyramid and eight open side piles.",
-                layout: "Twenty-eight cards form the overlapped pyramid, and eight piles of three sit at its side. All cards start face up.",
-                stock: "The entire deck is on the table; there is no stock or refill.",
-                tip: "Removing a covering card from the pyramid or a top card from a side pile can expose several new matches.",
-                objective: "Discard all 52 cards, not just the pyramid.",
-                moves: &[
-                    "Use an uncovered pyramid card or the top card of a side pile.",
-                    "Match ranks totaling 13 across either area. An exposed King is discarded by itself.",
-                    "Empty spaces stay empty.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["sum 13", "open tableau", "pyramid", "no stock"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::removal::giza::DEFINITION,
     Definition {
         id: GAPS,
         factory: gaps,
@@ -1004,6 +734,7 @@ static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
 
 #[cfg(any(test, feature = "contract-fixture"))]
 fn staircase_fixture() -> Definition {
+    use crate::games::golf::golf_rush::{golf_rush, GOLF_RUSH};
     let template = DEFINITIONS.iter().find(|def| def.id == GOLF_RUSH).unwrap();
     Definition {
         id: "test-staircase",
@@ -1083,6 +814,12 @@ pub fn lookup_str(id: &str) -> Option<&'static Entry> {
 mod tests {
     use super::*;
     use crate::engine::{
+        aces_up::aces_up,
+        five_piles::five_piles,
+        links::links,
+        pyramid::{giza, pyramid, PYRAMID},
+    };
+    use crate::engine::{
         australian_patience::australian_patience,
         yukon::{
             brisbane, brunswick, double_yukon, griffon, hawaiian, lexington_harp, mississippi,
@@ -1103,6 +840,12 @@ mod tests {
             brigade, double_trigon, haystack, king_albert, needle, pitchfork, raglan, stonewall,
             trigon,
         },
+    };
+    use crate::engine::{
+        black_hole::black_hole,
+        golf::{golf, golf_rush, GOLF_NON_WRAPPING, GOLF_RUSH},
+        robert::robert,
+        tripeaks::tripeaks,
     };
     use crate::engine::{
         cell_games::{

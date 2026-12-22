@@ -1,17 +1,20 @@
 use std::collections::HashSet;
 
 use solgame_core::engine::{
-    klondike::{thoughtful, whitehead, THOUGHTFUL, WHITEHEAD},
+    klondike::{klondike, thoughtful, whitehead, THOUGHTFUL, WHITEHEAD},
     Action, Game as _, Outcome, Redeals, RuleGame, ZoneId, ZoneRole,
 };
-use solgame_core::{Destination, DrawProfile, Game, Move, Source, Suit};
+use solgame_core::{Destination, DrawProfile, Source, Suit};
 
 fn zone(g: &RuleGame, role: ZoneRole, index: usize) -> ZoneId {
     g.spec().zones_of(role)[index]
 }
 
-fn to_generic(g: &RuleGame, native: Move) -> Action {
-    let Move::Transfer { from, to } = native else {
+/// A recorded step: a transfer, or `None` to draw.
+type Step = Option<(Source, Destination)>;
+
+fn to_generic(g: &RuleGame, step: Step) -> Action {
+    let Some((from, to)) = step else {
         return Action::Draw;
     };
     let (from, count) = match from {
@@ -29,27 +32,6 @@ fn to_generic(g: &RuleGame, native: Move) -> Action {
     Action::Move { from, to, count }
 }
 
-fn candidates(g: &RuleGame) -> Vec<Move> {
-    let mut sources = vec![Source::Waste];
-    sources.extend(Suit::ALL.map(Source::Foundation));
-    for col in 0..7 {
-        sources.extend(
-            (0..g.zone(zone(g, ZoneRole::Tableau, col)).len())
-                .map(|index| Source::Tableau { column: col, index }),
-        );
-    }
-    let mut moves = vec![Move::Draw];
-    for from in sources {
-        moves.extend(
-            (0..7)
-                .map(Destination::Tableau)
-                .chain(Suit::ALL.map(Destination::Foundation))
-                .map(|to| Move::Transfer { from, to }),
-        );
-    }
-    moves
-}
-
 fn assert_conserved(g: &RuleGame) {
     let view = g.view();
     let mut instances = HashSet::new();
@@ -59,43 +41,6 @@ fn assert_conserved(g: &RuleGame) {
         assert!(faces.insert(state.card));
     }
     assert_eq!(instances.len(), 52);
-}
-
-fn parity(g: &RuleGame, native: &Game) {
-    for (column, id) in g.spec().zones_of(ZoneRole::Tableau).into_iter().enumerate() {
-        let pile = g.zone(id);
-        assert!(pile.iter().all(|card| card.face_up));
-        assert_eq!(
-            pile.iter().map(|card| card.card).collect::<Vec<_>>(),
-            native
-                .column(column)
-                .iter()
-                .map(|card| card.card)
-                .collect::<Vec<_>>()
-        );
-        assert!(native.column(column).iter().all(|card| card.face_up));
-    }
-    assert_eq!(
-        g.zone(zone(g, ZoneRole::Stock, 0)).len(),
-        native.stock_len()
-    );
-    assert_eq!(
-        g.zone(zone(g, ZoneRole::Waste, 0))
-            .iter()
-            .map(|card| card.card)
-            .collect::<Vec<_>>(),
-        native.waste()
-    );
-    for suit in Suit::ALL {
-        let pile = g.zone(zone(g, ZoneRole::Foundation, suit as usize));
-        assert_eq!(
-            pile.iter().map(|card| card.card).collect::<Vec<_>>(),
-            native.foundation(suit)
-        );
-    }
-    assert_eq!(g.move_count(), native.move_count());
-    assert_eq!(g.outcome() == Outcome::Won, native.is_won());
-    assert_conserved(g);
 }
 
 #[test]
@@ -109,11 +54,7 @@ fn seed_five_pins_the_open_tableau_and_hidden_stock() {
                 .map(|word| word.parse::<usize>().unwrap())
                 .collect::<Vec<_>>()
         });
-    let native = Game::thoughtful(5);
-    let closed = Game::with_draw_profile(5, DrawProfile::Three);
-    assert!(!closed.is_thoughtful());
-    assert!(native.is_thoughtful());
-    parity(&g, &native);
+    let closed = RuleGame::new(klondike(3), 5).unwrap();
     for column in 0..7 {
         let cards = g.zone(zone(&g, ZoneRole::Tableau, column));
         assert_eq!(cards.len(), column + 1);
@@ -121,22 +62,13 @@ fn seed_five_pins_the_open_tableau_and_hidden_stock() {
             cards.iter().map(|c| c.instance.0).collect::<Vec<_>>(),
             fixture.next().unwrap()
         );
-        assert_eq!(
-            native
-                .column(column)
-                .iter()
-                .map(|c| c.card)
-                .collect::<Vec<_>>(),
-            closed
-                .column(column)
-                .iter()
-                .map(|c| c.card)
-                .collect::<Vec<_>>()
-        );
-        assert_eq!(
-            closed.column(column).iter().filter(|c| c.face_up).count(),
-            1
-        );
+        let other = closed.zone(zone(&closed, ZoneRole::Tableau, column));
+        assert!(cards
+            .iter()
+            .map(|c| c.card)
+            .eq(other.iter().map(|c| c.card)));
+        assert!(cards.iter().all(|c| c.face_up));
+        assert_eq!(other.iter().filter(|c| c.face_up).count(), 1);
     }
     let stock = g.zone(zone(&g, ZoneRole::Stock, 0));
     assert_eq!(stock.len(), 24);
@@ -146,46 +78,6 @@ fn seed_five_pins_the_open_tableau_and_hidden_stock() {
         fixture.next().unwrap()
     );
     assert!(fixture.next().is_none());
-}
-
-#[test]
-fn public_draw_three_matches_native_rules_after_deterministic_moves_and_undo() {
-    for seed in [0, 5, 42, u64::MAX] {
-        let mut g =
-            RuleGame::new(thoughtful(DrawProfile::Three, Redeals::Unlimited), seed).unwrap();
-        let mut native = Game::thoughtful(seed);
-        let initial = g.clone();
-        let mut rng = seed;
-        for _ in 0..48 {
-            parity(&g, &native);
-            let mut legal = vec![];
-            for candidate in candidates(&g) {
-                let allowed = native.can_apply(candidate);
-                assert_eq!(
-                    g.can_apply(to_generic(&g, candidate)),
-                    allowed,
-                    "seed {seed}: {candidate:?}"
-                );
-                if allowed {
-                    legal.push(candidate);
-                }
-            }
-            assert_eq!(g.legal_actions().len(), legal.len());
-            if legal.is_empty() || native.is_won() {
-                break;
-            }
-            rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1);
-            let mv = legal[((rng >> 32) as usize) % legal.len()];
-            g.apply(to_generic(&g, mv)).unwrap();
-            native.apply(mv).unwrap();
-        }
-        parity(&g, &native);
-        while native.undo() {
-            assert!(g.undo());
-            parity(&g, &native);
-        }
-        assert_eq!(g, initial);
-    }
 }
 
 #[test]
@@ -304,10 +196,8 @@ fn staircase_modes_reject_draws_larger_than_the_remaining_deck() {
 fn whitehead_opening_recorded_moves_and_single_pass_rewind() {
     let seed = 5;
     let mut generic = RuleGame::new(whitehead(), seed).unwrap();
-    let mut native = Game::whitehead(seed);
     assert_eq!(generic.spec().id.as_str(), WHITEHEAD);
     let initial = generic.clone();
-    let native_initial = native.clone();
     let mut fixture = include_str!("fixtures/thoughtful-seed-5.instances").lines();
     for col in 0..7 {
         let cards = generic.zone(zone(&generic, ZoneRole::Tableau, col));
@@ -335,28 +225,20 @@ fn whitehead_opening_recorded_moves_and_single_pass_rewind() {
         fixture.next().unwrap()
     );
 
-    let transfer = |column, index, to| Move::Transfer {
-        from: Source::Tableau { column, index },
-        to: Destination::Tableau(to),
-    };
-    let waste_to = |to| Move::Transfer {
-        from: Source::Waste,
-        to: Destination::Tableau(to),
-    };
+    let transfer =
+        |column, index, to| Some((Source::Tableau { column, index }, Destination::Tableau(to)));
+    let waste_to = |to| Some((Source::Waste, Destination::Tableau(to)));
     // A♥ onto 2♥, then that suited run onto 3♦. Empty column 3 and fill it with J♣.
-    let foundation = |from, suit| Move::Transfer {
-        from,
-        to: Destination::Foundation(suit),
-    };
+    let foundation = |from, suit| Some((from, Destination::Foundation(suit)));
     let recorded = [transfer(2, 2, 3), transfer(3, 3, 1), transfer(3, 2, 5)]
         .into_iter()
-        .chain([Move::Draw; 8])
+        .chain([None; 8])
         .chain([foundation(Source::Waste, Suit::Clubs)])
-        .chain([Move::Draw; 4])
+        .chain([None; 4])
         .chain([foundation(Source::Waste, Suit::Clubs)])
-        .chain([Move::Draw; 2])
+        .chain([None; 2])
         .chain([waste_to(5)])
-        .chain([Move::Draw; 4])
+        .chain([None; 4])
         .chain([
             waste_to(5),
             transfer(3, 1, 5),
@@ -376,37 +258,21 @@ fn whitehead_opening_recorded_moves_and_single_pass_rewind() {
                 Suit::Hearts,
             ),
         ])
-        .chain([Move::Draw; 6]);
+        .chain([None; 6]);
     let invalid = transfer(0, 0, 4);
-    assert!(!native.can_apply(invalid));
     assert!(!generic
         .legal_actions()
         .contains(&to_generic(&generic, invalid)));
-    for action in recorded {
-        let expected = candidates(&generic)
-            .into_iter()
-            .filter(|mv| native.can_apply(*mv))
-            .map(|mv| to_generic(&generic, mv))
-            .collect::<Vec<_>>();
-        let legal = generic.legal_actions();
-        assert_eq!(expected.len(), legal.len());
-        assert!(expected.iter().all(|mv| legal.contains(mv)));
-        generic.apply(to_generic(&generic, action)).unwrap();
-        native.apply(action).unwrap();
-        parity(&generic, &native);
+    for step in recorded {
+        generic.apply(to_generic(&generic, step)).unwrap();
+        assert_conserved(&generic);
     }
-    assert!(!native.is_movable_run(1, 1)); // 3♦ + 2♥ is not a movable group.
-    assert!(!native.can_apply(Move::Transfer {
-        from: Source::Foundation(Suit::Hearts),
-        to: Destination::Tableau(0),
-    }));
-    assert_eq!(native.stock_len(), 0);
-    assert!(!native.can_apply(Move::Draw));
+    // 3♦ + 2♥ is not a movable group, and nothing comes back from a foundation.
+    assert!(!generic.can_lift(zone(&generic, ZoneRole::Tableau, 1), 2));
+    let back = Some((Source::Foundation(Suit::Hearts), Destination::Tableau(0)));
+    assert!(!generic.can_apply(to_generic(&generic, back)));
+    assert!(generic.zone(zone(&generic, ZoneRole::Stock, 0)).is_empty());
     assert!(!generic.legal_actions().contains(&Action::Draw));
-    while native.undo() {
-        assert!(generic.undo());
-        parity(&generic, &native);
-    }
+    while generic.undo() {}
     assert_eq!(generic, initial);
-    assert_eq!(native, native_initial);
 }

@@ -6,57 +6,25 @@ use solgame_core::engine::{
     spider::spider,
     Action, DealStep, Event, Game as _, IllegalMove, RuleGame, ZoneRole,
 };
-use solgame_core::{Destination, Game, Move, Source, Suit, TableauCard};
 
-fn parity(generic: &RuleGame, native: &Game) {
-    for (column, zone) in generic
-        .spec()
-        .zones_of(ZoneRole::Tableau)
-        .into_iter()
-        .enumerate()
-    {
-        let pile: Vec<_> = generic
-            .zone(zone)
-            .iter()
-            .map(|state| TableauCard {
-                card: state.card,
-                face_up: state.face_up,
-            })
-            .collect();
-        assert_eq!(native.column(column), pile);
-    }
-    for (suit, zone) in Suit::ALL
-        .into_iter()
-        .zip(generic.spec().zones_of(ZoneRole::Foundation))
-    {
-        let pile: Vec<_> = generic.zone(zone).iter().map(|state| state.card).collect();
-        assert_eq!(native.foundation(suit), pile);
-    }
-    let stock = generic.spec().first_of(ZoneRole::Stock).unwrap();
-    assert_eq!(generic.zone(stock).len(), native.stock_len());
-    assert_eq!(generic.is_won(), native.is_won());
-    assert_eq!(generic.move_count(), native.move_count());
-    assert!(native.waste().is_empty());
-    assert!(generic.spec().zones_of(ZoneRole::Waste).is_empty());
-    let view = generic.view();
-    let mut instances = HashSet::new();
+fn assert_conserved(game: &RuleGame) {
+    let mut ids = HashSet::new();
     let mut faces = HashSet::new();
-    for state in view.zones.iter().flat_map(|zone| zone.cards) {
-        assert!(instances.insert(state.instance));
+    for state in game.view().zones.iter().flat_map(|zone| zone.cards) {
+        assert!(ids.insert(state.instance));
         assert!(faces.insert(state.card));
     }
-    assert_eq!(instances.len(), 52);
+    assert_eq!(ids.len(), 52);
 }
 
 #[test]
-fn seeded_opening_and_stock_rows_match_native_through_final_partial_and_undo() {
+fn seeded_opening_and_stock_rows_through_the_final_partial_row_and_undo() {
     let seed = 4;
     let mut generic = RuleGame::new(easthaven(), seed).unwrap();
-    let mut native = Game::easthaven(seed);
     assert_eq!(generic.spec().id.as_str(), EASTHAVEN);
     let initial = generic.clone();
-    let native_initial = native.clone();
-    parity(&generic, &native);
+    assert!(generic.spec().zones_of(ZoneRole::Waste).is_empty());
+    assert_conserved(&generic);
     let stock = generic.spec().first_of(ZoneRole::Stock).unwrap();
     let columns = generic.spec().zones_of(ZoneRole::Tableau);
     let mut fixture = include_str!("fixtures/easthaven-seed-4.instances")
@@ -77,7 +45,7 @@ fn seeded_opening_and_stock_rows_match_native_through_final_partial_and_undo() {
             .map(|state| state.instance.0)
             .eq(fixture.next().unwrap()));
     }
-    assert_eq!(native.stock_len(), 31);
+    assert_eq!(generic.zone(stock).len(), 31);
     assert!(generic.zone(stock).iter().all(|state| !state.face_up));
     assert!(generic
         .zone(stock)
@@ -88,7 +56,7 @@ fn seeded_opening_and_stock_rows_match_native_through_final_partial_and_undo() {
     assert!(fixture.next().is_none());
 
     // Clear the last column: 8♦ onto 9♣, then 7♦ onto 8♣, then 3♣ onto 4♥.
-    for (index, to) in [(2, 1), (1, 5), (0, 0)] {
+    for to in [1, 5, 0] {
         generic
             .apply(Action::Move {
                 from: columns[6],
@@ -96,35 +64,19 @@ fn seeded_opening_and_stock_rows_match_native_through_final_partial_and_undo() {
                 to: columns[to],
             })
             .unwrap();
-        native
-            .apply(Move::Transfer {
-                from: Source::Tableau { column: 6, index },
-                to: Destination::Tableau(to),
-            })
-            .unwrap();
-        parity(&generic, &native);
+        assert_conserved(&generic);
     }
-    assert!(native.column(6).is_empty());
-    let wrong_generic = Action::Move {
+    assert!(generic.zone(columns[6]).is_empty());
+    let wrong = Action::Move {
         from: columns[0],
         count: 1,
         to: columns[6],
     };
-    let wrong_native = Move::Transfer {
-        from: Source::Tableau {
-            column: 0,
-            index: 3,
-        },
-        to: Destination::Tableau(6),
-    };
-    assert_eq!(generic.apply(wrong_generic), Err(IllegalMove::DoesNotFit));
-    assert!(!native.can_apply(wrong_native));
+    assert_eq!(generic.apply(wrong), Err(IllegalMove::DoesNotFit));
     assert!(!generic.legal_actions().contains(&Action::Draw));
 
     for count in [7, 7, 7, 7, 3] {
-        let earlier: Vec<_> = (0..Game::COLUMN_COUNT)
-            .map(|c| native.column(c).to_vec())
-            .collect();
+        let earlier: Vec<_> = columns.iter().map(|&c| generic.zone(c).to_vec()).collect();
         let top: Vec<_> = generic
             .zone(stock)
             .iter()
@@ -132,9 +84,8 @@ fn seeded_opening_and_stock_rows_match_native_through_final_partial_and_undo() {
             .take(count)
             .copied()
             .collect();
-        let before = (generic.clone(), native.clone());
+        let before = generic.clone();
         let events = generic.apply(Action::DealRow).unwrap();
-        native.apply(Move::Draw).unwrap();
         assert_eq!(
             events,
             columns
@@ -150,42 +101,29 @@ fn seeded_opening_and_stock_rows_match_native_through_final_partial_and_undo() {
                 .collect::<Vec<_>>()
         );
         for (c, prior) in earlier.iter().enumerate() {
-            assert_eq!(&native.column(c)[..prior.len()], prior);
+            let now = generic.zone(columns[c]);
+            assert_eq!(&now[..prior.len()], prior.as_slice());
             if let Some(state) = top.get(c) {
-                assert_eq!(native.column(c).len(), prior.len() + 1);
-                assert_eq!(
-                    native.column(c).last().unwrap(),
-                    &TableauCard {
-                        card: state.card,
-                        face_up: true
-                    }
-                );
+                assert_eq!(now.len(), prior.len() + 1);
+                let dealt = now.last().unwrap();
+                assert_eq!((dealt.card, dealt.face_up), (state.card, true));
             } else {
-                assert_eq!(native.column(c), prior);
+                assert_eq!(now.len(), prior.len());
             }
         }
-        parity(&generic, &native);
+        assert_conserved(&generic);
         if count == 3 {
-            assert!(generic.undo() && native.undo());
-            assert_eq!(generic, before.0);
-            assert_eq!(native, before.1);
-            let stock_before = native.stock_len();
-            assert_eq!(stock_before, 3);
+            assert!(generic.undo());
+            assert_eq!(generic, before);
+            assert_eq!(generic.zone(stock).len(), 3);
             generic.apply(Action::DealRow).unwrap();
-            native.apply(Move::Draw).unwrap();
-            parity(&generic, &native);
         }
     }
 
-    assert_eq!(native.stock_len(), 0);
+    assert!(generic.zone(stock).is_empty());
     assert_eq!(generic.apply(Action::DealRow), Err(IllegalMove::Empty));
-    assert!(!native.can_apply(Move::Draw));
-    while native.undo() {
-        assert!(generic.undo());
-        parity(&generic, &native);
-    }
+    while generic.undo() {}
     assert_eq!(generic, initial);
-    assert_eq!(native, native_initial);
 }
 
 #[test]

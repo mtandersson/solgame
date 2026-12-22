@@ -33,11 +33,14 @@ fn narrow_gallery_keeps_selection_reachable_and_hit_targets_disjoint() {
         }
     }
     let mut focus = Focus::Search;
-    for _ in 0..3 {
+    for _ in 0..4 {
         focus = focus.next(false);
     }
     assert!(matches!(focus, Focus::Search));
     assert!(matches!(focus.next(true), Focus::Gallery));
+    for focus in [Focus::Search, Focus::Rail, Focus::Status, Focus::Gallery] {
+        assert!(focus.next(false).next(true) == focus);
+    }
 }
 
 #[test]

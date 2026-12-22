@@ -16,13 +16,12 @@ use favorites_store::{read_favorites, save_favorites};
 use gallery::*;
 pub use layout::Frame;
 use layout::Layout as GalleryLayout;
-use play_status::PlayStatus;
+use play_status::{PlayStatus, STATUS_CHIPS};
 use solgame_app::history::Summary;
 use solgame_core::{engine::registry::Family, scoring::Mode};
 const MAX_QUERY: usize = 32;
-/// Sidebar positions after All games, Favorites and Recent.
-const FIRST_STATUS: usize = 3;
-const FIRST_FAMILY: usize = FIRST_STATUS + PlayStatus::ALL.len();
+/// Sidebar position after All games, Favorites and Recent.
+const FIRST_FAMILY: usize = 3;
 
 fn search_byte(character: char) -> Option<u8> {
     (character.is_ascii_alphanumeric() || matches!(character, ' ' | '-' | '?'))
@@ -93,6 +92,8 @@ pub struct Catalog {
     rules_mode: Mode,
     preview_scroll: crate::rules_help::RulesScroll,
     matches: Vec<usize>,
+    /// Games in the chosen category that fit the search, whatever their status.
+    scope: Vec<usize>,
     first_visible: usize,
     layout: GalleryLayout,
     query: String,
@@ -138,6 +139,7 @@ impl Catalog {
             rules_mode: Mode::Standard,
             preview_scroll: crate::rules_help::RulesScroll::default(),
             matches: (0..VARIANTS.len()).collect(),
+            scope: (0..VARIANTS.len()).collect(),
             first_visible: 0,
             layout: GalleryLayout::default(),
             query: String::new(),
@@ -233,21 +235,27 @@ impl Catalog {
 
     fn rebuild(&mut self) {
         let query = self.query.to_ascii_lowercase().replace(['’', '\''], "");
-        self.matches = match_indices(
+        self.scope = match_indices(
             VARIANTS.iter().enumerate().map(|(i, v)| {
                 (
                     i,
                     v.title(),
                     self.family.is_none_or(|f| f == v.metadata().family)
                         && (!self.favorites_only || self.favorites[i])
-                        && (!self.recent_only || self.recent.contains(v))
-                        && self
-                            .status
-                            .is_none_or(|s| self.has_status(i, s) == Some(true)),
+                        && (!self.recent_only || self.recent.contains(v)),
                 )
             }),
             &query,
         );
+        self.matches = self
+            .scope
+            .iter()
+            .copied()
+            .filter(|&i| {
+                self.status
+                    .is_none_or(|s| self.has_status(i, s) == Some(true))
+            })
+            .collect();
         match self.sort {
             Sort::Catalog if !self.recent_only => (),
             Sort::Recent | Sort::Catalog => self.matches.sort_by_key(|i| {
@@ -296,7 +304,6 @@ impl Catalog {
     fn choose_filter(&mut self, pos: usize) {
         self.rail_index = pos;
         self.family = self.families.get(pos.wrapping_sub(FIRST_FAMILY)).copied();
-        self.status = PlayStatus::ALL.get(pos.wrapping_sub(FIRST_STATUS)).copied();
         self.favorites_only = pos == 1;
         self.recent_only = pos == 2;
         self.rebuild();
@@ -308,15 +315,9 @@ impl Catalog {
 
     fn active(&self, i: usize) -> bool {
         match i {
-            0 => {
-                !self.favorites_only
-                    && !self.recent_only
-                    && self.status.is_none()
-                    && self.family.is_none()
-            }
+            0 => !self.favorites_only && !self.recent_only && self.family.is_none(),
             1 => self.favorites_only,
             2 => self.recent_only,
-            _ if i < FIRST_FAMILY => self.status == Some(PlayStatus::ALL[i - FIRST_STATUS]),
             _ => self
                 .families
                 .get(i - FIRST_FAMILY)
@@ -598,6 +599,13 @@ impl Catalog {
                 self.choose_filter(pos);
                 return CatalogAction::KeepOpen;
             }
+            if let Some(pos) = (0..STATUS_CHIPS).find(|&i| self.layout.chip(i).contains(mouse)) {
+                self.focus = Focus::Status;
+                // A second click on the chosen status clears it.
+                let again = pos == self.status_position();
+                self.choose_status(if again { 0 } else { pos });
+                return CatalogAction::KeepOpen;
+            }
             if let Some((_, index)) = self.row_under_pointer(mouse) {
                 self.focus = Focus::Gallery;
                 self.select(index);
@@ -646,6 +654,12 @@ impl Catalog {
                         .saturating_add_signed(delta.signum())
                         .min(self.filter_count() - 1);
                     self.choose_filter(pos);
+                } else if self.focus == Focus::Status {
+                    let pos = self
+                        .status_position()
+                        .saturating_add_signed(delta.signum())
+                        .min(STATUS_CHIPS - 1);
+                    self.choose_status(pos);
                 } else {
                     self.focus = Focus::Gallery;
                     if delta.abs() == 1 {
@@ -667,7 +681,7 @@ impl Catalog {
                 return CatalogAction::KeepOpen;
             }
         }
-        if is_key_pressed(Enter) && self.focus == Focus::Rail {
+        if is_key_pressed(Enter) && matches!(self.focus, Focus::Rail | Focus::Status) {
             self.focus = Focus::Gallery;
             return CatalogAction::KeepOpen;
         }

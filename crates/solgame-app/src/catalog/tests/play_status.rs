@@ -19,8 +19,8 @@ fn record(variant: Variant, serial: u64) -> Win {
 
 fn games(picker: &mut Catalog, status: PlayStatus) -> Vec<Variant> {
     let at = PlayStatus::ALL.iter().position(|&s| s == status).unwrap();
-    picker.choose_filter(FIRST_STATUS + at);
-    assert!(picker.active(FIRST_STATUS + at));
+    picker.choose_status(at + 1);
+    assert_eq!(picker.status_position(), at + 1);
     assert_eq!(picker.status_count(status), Some(picker.matches.len()));
     picker.matches.iter().map(|&i| VARIANTS[i]).collect()
 }
@@ -53,7 +53,7 @@ fn status_filters_follow_history_saves_and_the_deal_on_the_table() -> io::Result
     assert_eq!(started.len(), 6);
     assert_eq!(games(&mut picker, PlayStatus::Won), [Variant::FreeCell]);
     let not_won = games(&mut picker, PlayStatus::NotWon);
-    assert_eq!(not_won.len(), 5);
+    assert_eq!(not_won.len(), VARIANTS.len() - 1);
     assert!(!not_won.contains(&Variant::FreeCell));
     let going = games(&mut picker, PlayStatus::InProgress);
     assert_eq!(going.len(), 2);
@@ -65,20 +65,38 @@ fn status_filters_follow_history_saves_and_the_deal_on_the_table() -> io::Result
 }
 
 #[test]
-fn status_filters_combine_with_search_and_favorites() {
+fn status_combines_with_category_search_and_favorites_and_clears() {
     let mut picker = Catalog::new(Variant::DrawOne);
     picker.stats = Some(Ok(Summary::default()));
-    picker.favorites = VARIANTS.iter().map(|&v| v == Variant::Yukon).collect();
-    picker.choose_filter(FIRST_STATUS);
-    picker.toggle_scope(false);
-    assert_eq!(picker.matches.len(), 1);
-    assert!(!picker.active(0));
-    picker.query = "spider".into();
-    picker.rebuild();
-    assert!(picker.matches.is_empty());
-    picker.query.clear();
-    picker.choose_filter(0);
+    let spider = picker
+        .families
+        .iter()
+        .position(|&f| f == Family::Spider)
+        .unwrap();
+    let not_won = PlayStatus::ALL.len();
+    picker.choose_status(not_won);
     assert_eq!(picker.matches.len(), VARIANTS.len());
+    // The status stays when the category changes, and its count follows.
+    picker.choose_filter(FIRST_FAMILY + spider);
+    assert_eq!(picker.status, Some(PlayStatus::NotWon));
+    let spiders = picker.matches.len();
+    assert!(spiders > 0 && spiders < VARIANTS.len());
+    assert_eq!(picker.status_count(PlayStatus::Unplayed), Some(spiders));
+    picker.query = "four".into();
+    picker.rebuild();
+    assert!(picker.matches.len() < spiders);
+    // Counts for the other statuses do not depend on the chosen one.
+    picker.choose_status(PlayStatus::ALL.len() - 1);
+    assert!(picker.matches.is_empty());
+    assert!(picker.status_count(PlayStatus::NotWon) > Some(0));
+    picker.query.clear();
+    picker.choose_status(0);
+    assert_eq!((picker.status, picker.matches.len()), (None, spiders));
+
+    picker.favorites = VARIANTS.iter().map(|&v| v == Variant::Yukon).collect();
+    picker.choose_filter(1);
+    picker.choose_status(not_won);
+    assert_eq!(picker.matches.len(), 1);
 }
 
 #[test]
@@ -86,7 +104,7 @@ fn unreadable_history_is_not_reported_as_not_started() {
     let mut picker = Catalog::new(Variant::DrawOne);
     picker.stats = Some(Err(()));
     picker.mark_live(Variant::DrawOne);
-    picker.choose_filter(FIRST_STATUS);
+    picker.choose_status(1);
     assert!(picker.matches.is_empty() && picker.status_unreadable());
     assert_eq!(picker.status_count(PlayStatus::Unplayed), None);
     // Saves do not depend on history.
@@ -107,19 +125,22 @@ fn every_filter_has_its_own_space_in_both_layouts() {
     ] {
         let picker = Catalog::new(Variant::DrawOne);
         let layout = Frame::new(size).layout;
-        let count = picker.filter_count();
-        for i in 0..count {
-            let rect = layout.rail(i);
-            for other in i + 1..count {
-                assert!(!rect.overlaps(&layout.rail(other)), "{size:?}: {i} {other}");
+        let filters: Vec<_> = (0..picker.filter_count())
+            .map(|i| layout.rail(i))
+            .chain((0..STATUS_CHIPS).map(|i| layout.chip(i)))
+            .collect();
+        for (i, rect) in filters.iter().enumerate() {
+            for other in &filters[i + 1..] {
+                assert!(!rect.overlaps(other), "{size:?}: {rect:?} {other:?}");
             }
             for control in [GALLERY, FILTER, SORT, SURPRISE, BACK] {
-                assert!(!rect.overlaps(&layout.control(control)), "{size:?}: {i}");
+                assert!(
+                    !rect.overlaps(&layout.control(control)),
+                    "{size:?}: {rect:?}"
+                );
             }
-            assert!(
-                rect.bottom() < 554. + layout.lower_left().y,
-                "{size:?}: {i}"
-            );
+            assert!(rect.right() <= 974. + layout.lower_right().x);
+            assert!(rect.bottom() < 554. + layout.lower_left().y);
         }
     }
 }

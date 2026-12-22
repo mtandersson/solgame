@@ -13,10 +13,6 @@ use super::{
     black_hole::{black_hole, BLACK_HOLE},
     bristol::{bristol, BRISTOL},
     canfield::{acme, canfield, chameleon, ACME, CANFIELD, CHAMELEON},
-    cell_games::{
-        clink, double_freecell_traditional, footling, four_colours, headquarters, king_only_bakers,
-        CLINK, DOUBLE_FREECELL_TRADITIONAL, FOOTLING, FOUR_COLOURS, HEADQUARTERS, KING_ONLY_BAKERS,
-    },
     clock::{clock, CLOCK},
     corner_suite::{corner_suite, CORNER_SUITE},
     double_klondike::{double_klondike, steps, DOUBLE_KLONDIKE, STEPS},
@@ -33,11 +29,6 @@ use super::{
         BETSY_ROSS, CALCULATION, INTERREGNUM, ODD_AND_EVEN,
     },
     fourteen_out::{fourteen_out, FOURTEEN_OUT},
-    freecell::{
-        bakers, eight_off, forecell, freecell, seahaven, seven_by_five, seven_by_four, BAKERS,
-        EIGHT_OFF, FORECELL, FREECELL, SEAHAVEN, SEVEN_BY_FIVE, SEVEN_BY_FOUR,
-    },
-    freecell::{king_cell, KING_CELL},
     gaps::{gaps, GAPS},
     golf::{golf, golf_rush, GOLF_NON_WRAPPING, GOLF_RUSH},
     klondike::{
@@ -342,8 +333,8 @@ impl Definition {
     }
 }
 
-const FOUNDATIONS: &str = "Build all four suit foundations from ace through king.";
-const ALTERNATE: &str = "Build columns downward in alternating colors.";
+pub(crate) const FOUNDATIONS: &str = "Build all four suit foundations from ace through king.";
+pub(crate) const ALTERNATE: &str = "Build columns downward in alternating colors.";
 const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
 static DEFINITIONS: &[Definition] = &[
@@ -397,31 +388,7 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
-    Definition {
-        id: FREECELL,
-        factory: freecell,
-        metadata: Metadata {
-            desktop: DesktopProfile::DEFAULT,
-            name: "FreeCell",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "All cards are visible. Use four temporary cells to open up moves.",
-                layout: "Four columns receive seven cards and four receive six; every card is visible. Four reserve cells start empty.",
-                stock: "There is no stock or waste; all 52 cards are in the opening deal.",
-                tip: "Keep a cell or a column vacant rather than filling it just because you can.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    ALTERNATE,
-                    "Each free cell holds one card, and an empty column accepts any rank.",
-                    "Available cells and empty columns determine how many cards can move together.",
-                    "Once moved to a foundation, a card stays there.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["foundations", "open information", "temporary cells"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::freecell::classic::DEFINITION,
     Definition {
         id: SPIDER_1SUIT,
         factory: || spider(false),
@@ -701,78 +668,9 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
-    Definition {
-        id: BAKERS,
-        factory: bakers,
-        metadata: Metadata {
-            desktop: DesktopProfile::DEFAULT,
-            name: "Baker’s Game",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Build same-suit runs and use four cells to make room.",
-                layout: "All cards are exposed across eight columns, with four empty reserve cells available at the start.",
-                stock: "There is no stock or waste.",
-                tip: "A spare cell is often more useful than one more card temporarily stored there.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "Build down in one suit; any rank can fill a vacancy.",
-                    "Each reserve cell holds a single card. Available cells and columns limit group moves.",
-                    "Once moved to a foundation, a card stays there.",
-                ],
-            },
-            difficulty: Difficulty::Hard,
-            tags: &["free cells", "foundations", "same suit"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: EIGHT_OFF,
-        factory: eight_off,
-        metadata: Metadata {
-            desktop: DesktopProfile::DEFAULT,
-            name: "Eight Off",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Use eight cells and play one card at a time.",
-                layout: "Each of eight columns begins with six open cards. Four of eight reserve cells are already filled.",
-                stock: "There is no stock or waste.",
-                tip: "Keep some cells free and leave an empty column available when you need to move a King.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "Move one card at a time; build down in the same suit.",
-                    "Only a King may fill a vacant column; each reserve cell can hold one card.",
-                    "Cards cannot come back from foundations.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["free cells", "foundations", "same suit", "single card"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: SEAHAVEN,
-        factory: seahaven,
-        metadata: Metadata {
-            desktop: DesktopProfile::DEFAULT,
-            name: "Seahaven Towers",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Build within each suit across ten columns, with four reserve cells.",
-                layout: "Ten columns each receive five exposed cards. The first two of four reserve cells hold the remaining cards.",
-                stock: "There is no stock or waste.",
-                tip: "Free an occupied cell early if you can; a King is the only way to reuse an empty column.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "Play one card at a time and build down within a suit.",
-                    "Any card may occupy a free cell, but only a King may fill an empty column.",
-                    "Cards cannot come back from foundations.",
-                ],
-            },
-            difficulty: Difficulty::Hard,
-            tags: &["free cells", "foundations", "same suit", "single card"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::freecell::bakers::DEFINITION,
+    crate::games::freecell::eight_off::DEFINITION,
+    crate::games::freecell::seahaven::DEFINITION,
     Definition {
         id: SPIDERETTE,
         factory: || spider_with_profile(SpiderProfile::Spiderette),
@@ -1496,34 +1394,7 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
-    Definition {
-        id: FORECELL,
-        factory: forecell,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::Cells),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "ForeCell",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Build four foundations with all four holding cells occupied at the start.",
-                layout: "Eight columns hold six open cards each, and every cell starts with one card.",
-                stock: "The entire deck starts face up on the board, with no stock or redeal.",
-                tip: "Free a cell early to make moving ordered runs possible.",
-                objective: "Move all 52 cards to the four suited Ace-to-King foundations.",
-                moves: &[
-                    "Build columns downward by one rank, alternating red and black.",
-                    "Only a King or a legal King-led run can fill an empty column.",
-                    "An ordered run may contain one more card than the number of empty cells. Empty columns never increase that limit.",
-                    "Cells hold one card at a time, and foundations take single cards in suit.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["filled cells", "king vacancies", "alternating colors", "no stock"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::freecell::forecell::DEFINITION,
     Definition {
         id: MONTE_CARLO,
         factory: monte_carlo,
@@ -2903,223 +2774,14 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
-    Definition {
-        id: KING_ONLY_BAKERS,
-        factory: king_only_bakers,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::Cells),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "King Only Baker’s Game",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Build suited runs and save empty columns for Kings.",
-                layout: "Eight open columns receive seven or six cards each; all four cells and foundations start empty.",
-                stock: "There is no stock or redeal.",
-                tip: "The number of empty cells, plus one, is your longest carry. Empty columns don't increase it.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "A valid tail descends in a single suit. It can land on the next higher card of that suit.",
-                    "Only a King or a tail starting with a King can fill an empty column.",
-                    "Each cell holds a single card. Cards can leave cells for the tableau or a foundation.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["suited building", "King-only gaps", "four cells"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: FOUR_COLOURS,
-        factory: four_colours,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Four Colours",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Start with the suits separated, then build across colours.",
-                layout: "Each suit begins in its own open column of thirteen cards. Three other columns and four suit-marked cells start empty.",
-                stock: "There is no stock or redeal.",
-                tip: "An empty column can take a full legal tail; use cells to hold individual cards in their own suit.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "Build columns down in alternating colours, even on a column that started with only one suit.",
-                    "Move any correctly ordered tail; empty cells do not limit how many cards you can move.",
-                    "A cell holds one card and accepts only its marked suit.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["suit opening", "suit cells", "no transport limit"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: HEADQUARTERS,
-        factory: headquarters,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::LayeredCells),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Headquarters",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Park whole alternating runs in six holding fans.",
-                layout: "Two decks start open in eight columns of thirteen. Six holding fans and eight foundations are empty.",
-                stock: "There is no stock or redeal.",
-                tip: "Keep a spare holding fan: an empty tableau column cannot be refilled by a move.",
-                objective: "Build all 104 cards home in eight suited Ace-to-King piles.",
-                moves: &[
-                    "Move descending, alternating-colour tails between occupied tableau columns.",
-                    "An empty holding fan accepts an entire valid tail. An occupied one cannot receive cards.",
-                    "Pick a card depth in a holding fan to move that card and all cards above it. Only the top card can go home.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["two decks", "multi-card cells", "closed gaps"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: CLINK,
-        factory: clink,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Clink",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Build red-black alternation at home as well as on the tableau.",
-                layout: "Eight open columns receive six cards each. Two single-card cells are filled and the homes start with one red Ace and one black Ace.",
-                stock: "There is no stock or redeal.",
-                tip: "A home continues from King to Ace only if the colours alternate.",
-                objective: "Build two 26-card homes, each covering two ascending rank cycles with alternating colours.",
-                moves: &[
-                    "Move any descending, alternating-colour tail. Any valid tail may fill a vacant column.",
-                    "A cell holds only one card; each home takes a single top card.",
-                    "Home ranks ascend and wrap while the next card must have the opposite colour.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["alternating homes", "two rank cycles", "two cells"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: FOOTLING,
-        factory: footling,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Footling",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Send all four cards of a rank home before advancing to the next rank.",
-                layout: "Eight open columns receive seven or six cards each. Four cells and one home begin empty.",
-                stock: "There is no stock or redeal.",
-                tip: "Free the missing card of the current rank before you send home a higher one.",
-                objective: "Move all 52 cards into one home, four of each rank from Ace through King.",
-                moves: &[
-                    "Build down in alternating colours; any correctly ordered tail may fill a gap.",
-                    "A cell holds one card, and only a top card can go home.",
-                    "Suit does not matter at home. The current rank remains required until all four copies arrive.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["four of each rank", "one foundation", "four cells"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: SEVEN_BY_FOUR,
-        factory: seven_by_four,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 210 }),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Seven by Four",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Play with seven columns and four temporary cells.",
-                layout: "Deal eight cards to each of the first three columns and seven to each of the remaining four. All are face up; four cells start empty.",
-                stock: "All 52 cards are dealt at the start; there is no stock or waste.",
-                tip: "Keep spaces available so you can carry longer sequences.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    ALTERNATE,
-                    "Each free cell holds a single card. Any card may fill an empty column.",
-                    "Move a sequence only if you have enough empty cells and spare columns.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["foundations", "open information", "temporary cells"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: SEVEN_BY_FIVE,
-        factory: seven_by_five,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 210 }),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Seven by Five",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Play with seven columns and five temporary cells.",
-                layout: "Deal eight cards to each of the first three columns and seven to each of the remaining four. All are face up; five cells start empty.",
-                stock: "All 52 cards are dealt at the start; there is no stock or waste.",
-                tip: "Keep spaces available so you can carry longer sequences.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    ALTERNATE,
-                    "Each free cell holds a single card. Any card may fill an empty column.",
-                    "Move a sequence only if you have enough empty cells and spare columns.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["foundations", "open information", "temporary cells"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: DOUBLE_FREECELL_TRADITIONAL,
-        factory: double_freecell_traditional,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Grid(Grid::StockLattice { fan_height: 225 }),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Double FreeCell (Traditional)",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Play FreeCell with two decks, eight cells and two homes per suit.",
-                layout: "Deal eleven cards to each of the first four columns and ten to each of the other six. Every card is face up. The eight cells and eight foundations start empty.",
-                stock: "All 104 cards are dealt; there is no stock or waste.",
-                tip: "Leave cells open to carry longer alternating runs.",
-                objective: "Build each of the eight foundations from Ace to King in suit.",
-                moves: &[
-                    ALTERNATE,
-                    "Each free cell holds a single card. Any card may fill an empty column.",
-                    "Use free cells and spare columns to move longer sequences.",
-                    "Once one foundation is full, use the other foundation of that suit.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["two decks", "open information", "eight cells"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::freecell::king_only_bakers::DEFINITION,
+    crate::games::freecell::four_colours::DEFINITION,
+    crate::games::freecell::headquarters::DEFINITION,
+    crate::games::freecell::clink::DEFINITION,
+    crate::games::freecell::footling::DEFINITION,
+    crate::games::freecell::seven_by_four::DEFINITION,
+    crate::games::freecell::seven_by_five::DEFINITION,
+    crate::games::freecell::double_freecell_traditional::DEFINITION,
     Definition {
         id: STEPS,
         factory: steps,
@@ -3891,30 +3553,7 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::forty_thieves::indian::DEFINITION,
     crate::games::forty_thieves::eight_x_eight::DEFINITION,
     crate::games::forty_thieves::single_rail::DEFINITION,
-    Definition {
-        id: KING_CELL,
-        factory: king_cell,
-        metadata: Metadata {
-            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
-            name: "KingCell",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Build down regardless of suit and colour, keeping cells free for longer runs.",
-                layout: "Eight exposed columns hold 7, 7, 7, 7, 6, 6, 6 and 6 cards. Four cells and four homes start empty.",
-                stock: "All cards are dealt; there is no stock.",
-                tip: "Keep cells empty when you need to move several cards together.",
-                objective: "Move all 52 cards to the four suited Ace-to-King foundations.",
-                moves: &[
-                    "Build down one rank at a time in any suits or colours. A run can move up to one card plus one per empty cell.",
-                    "Only a King or a legal King-led run can fill a vacancy. Empty columns do not add to run capacity.",
-                    "Each cell holds one card and each home builds up in suit from Ace. A foundation top can return to a legal column or cell.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["packed runs", "foundation building"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::freecell::king_cell::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -4000,6 +3639,16 @@ pub fn lookup_str(id: &str) -> Option<&'static Entry> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::{
+        cell_games::{
+            clink, double_freecell_traditional, footling, four_colours, headquarters,
+            king_only_bakers,
+        },
+        freecell::{
+            bakers, eight_off, forecell, freecell, king_cell, seahaven, seven_by_five,
+            seven_by_four,
+        },
+    };
     use crate::engine::{Game as _, ZoneRole};
 
     #[test]

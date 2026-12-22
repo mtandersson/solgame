@@ -54,6 +54,7 @@ use ui::help_dialog::{
     active_rules, help_clock_transition, help_panel_route, render_rules_dialog, HelpFrame,
     HelpOverlay,
 };
+use ui::play_overlay::{self, PlayOverlay};
 use ui::table::draw_hint;
 #[cfg(test)]
 #[cfg(test)]
@@ -3186,17 +3187,14 @@ async fn main() {
     let mut peek: Option<card_peek::Peek> = None;
     let mut practice: Option<practice::Practice> = None;
     let mut overview = card_overview::Overview::default();
-    let mut daily_panel: Option<daily::Daily> = None;
+    let mut play_panel: Option<PlayOverlay> = None;
     let mut daily_launch = None;
-    let mut notes_panel: Option<notes::Notes> = None;
     // A marked position of the deal on the board (#492): the attempt it
     // belongs to and its save. Returning swaps it with where the player was.
     let mut bookmark: Option<(
         solgame_app::history::AttemptId,
         solgame_core::engine::save::SaveGame,
     )> = None;
-    let mut piles_panel: Option<piles::Piles> = None;
-    let mut context: Option<context_menu::ContextMenu> = None;
     let mut last_auto = None;
     let mut last_loss = None;
     let mut last_played = None;
@@ -3217,7 +3215,7 @@ async fn main() {
                 window.focused,
                 view_options::current().autosave,
             );
-            let note = notes_panel.as_ref().is_some_and(notes::Notes::unsaved);
+            let note = play_panel.as_ref().is_some_and(PlayOverlay::unsaved);
             platform::closing(if note { platform::Closing::Loses } else { deal });
         }
         macroquad::input::utils::repeat_all_miniquad_input(&mut window, subscriber);
@@ -3229,10 +3227,7 @@ async fn main() {
         let pause = manual_pause.frozen(
             practice.is_some()
                 || overview.open()
-                || daily_panel.is_some()
-                || notes_panel.is_some()
-                || piles_panel.is_some()
-                || context.is_some()
+                || play_panel.is_some()
                 || peek.is_some()
                 || picker.is_some()
                 || !dialogs.board_enabled(window.focused)
@@ -3440,67 +3435,26 @@ async fn main() {
             present().await;
             continue;
         }
-        // The play-area menu (#491): modal, so its clicks and keys never reach a card.
-        if let Some(menu) = &mut context {
-            if let context_menu::Outcome::Close = menu.input(mouse, raw_press) {
-                context = None;
-            }
-            generic_down = None;
-            held::take();
-            draw_board!();
-            if let Some(menu) = &context {
-                menu.draw();
-            }
-            present().await;
-            continue;
-        }
-        // The pile overview (#494) is a read-only modal.
-        if let Some(panel) = &mut piles_panel {
-            if let piles::Outcome::Close = panel.input(raw_press) {
-                piles_panel = None;
-            }
-            generic_down = None;
-            held::take();
-            draw_board!();
-            if let Some(panel) = &piles_panel {
-                panel.draw();
-            }
-            present().await;
-            continue;
-        }
-        // Private notes (#503): modal, so typing never reaches the game.
-        if let Some(panel) = &mut notes_panel {
-            if let notes::Outcome::Close = panel.input(raw_press) {
-                notes_panel = None;
-            }
-            generic_down = None;
-            held::take();
-            draw_board!();
-            if let Some(panel) = &notes_panel {
-                panel.draw();
-            }
-            present().await;
-            continue;
-        }
-        // The daily patience calendar (#504) is modal like the overview.
-        if let Some(dialog) = &mut daily_panel {
-            match dialog.input(raw_press) {
-                daily::Outcome::Waiting => {}
-                daily::Outcome::Close => daily_panel = None,
-                daily::Outcome::Play(day) => {
+        // The context menu, the pile list, the notes and the daily patience are
+        // modal: their clicks, keys and typing never reach a card.
+        if let Some(open) = &mut play_panel {
+            match open.input(mouse, raw_press) {
+                play_overlay::Outcome::Open => {}
+                play_overlay::Outcome::Close => play_panel = None,
+                play_overlay::Outcome::Play(day) => {
                     let (variant, seed) = daily::challenge(day);
                     daily_launch = Some((variant.spec_game(), seed, None));
                     if daily_launch.is_some() {
                         daily::note_attempt(day);
                     }
-                    daily_panel = None;
+                    play_panel = None;
                 }
             }
             generic_down = None;
             held::take();
             draw_board!();
-            if let Some(dialog) = &daily_panel {
-                dialog.draw();
+            if let Some(open) = &play_panel {
+                open.draw();
             }
             present().await;
             continue;
@@ -3601,7 +3555,7 @@ async fn main() {
             }
         }
         if context_menu::open_requested() && may_interrupt && !menu.pauses_auto {
-            context = Some(context_menu::ContextMenu::open(mouse));
+            play_panel = Some(PlayOverlay::Menu(context_menu::ContextMenu::open(mouse)));
             generic_down = None;
             held::take();
             hints.clear();
@@ -3611,7 +3565,10 @@ async fn main() {
         }
         if menu.tool == Some(chrome::Tool::Piles) {
             if may_interrupt {
-                piles_panel = Some(piles::Piles::open(active_variant.title(), &table.game));
+                play_panel = Some(PlayOverlay::Piles(piles::Piles::open(
+                    active_variant.title(),
+                    &table.game,
+                )));
                 generic_down = None;
                 held::take();
                 hints.clear();
@@ -3688,11 +3645,11 @@ async fn main() {
         }
         if menu.tool == Some(chrome::Tool::Notes) {
             if may_interrupt {
-                notes_panel = Some(notes::Notes::open(
+                play_panel = Some(PlayOverlay::Notes(notes::Notes::open(
                     active_variant.favorite_key(),
                     active_variant.title(),
                     table.game.seed(),
-                ));
+                )));
                 while get_char_pressed().is_some() {}
                 generic_down = None;
                 held::take();
@@ -3711,13 +3668,13 @@ async fn main() {
                     .ok()
                     .and_then(|store| store.all_wins().ok())
                     .unwrap_or_default();
-                daily_panel = Some(daily::Daily::new(
+                play_panel = Some(PlayOverlay::Daily(daily::Daily::new(
                     daily::today(),
                     daily::Record::new(
                         daily::load_attempts(),
                         wins.iter().map(|w| (w.deal.variant, w.deal.seed)).collect(),
                     ),
-                ));
+                )));
                 generic_down = None;
                 held::take();
                 hints.clear();

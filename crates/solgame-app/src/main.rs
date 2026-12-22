@@ -823,11 +823,14 @@ fn klondike_captions(game: &RuleGame, b: &GenericBoard, amounts: StockAmounts) {
         .first_of(ZoneRole::Waste)
         .and_then(|zone| Some((zone, b.slot(zone)?)))
     {
-        let top = b.card_rects(game, waste).pop().unwrap_or(slot);
+        // Under the middle of the fan that the last draw left.
+        let rects = b.card_rects(game, waste);
+        let fan = &rects[rects.len().saturating_sub(game.waste_fan())..];
+        let area = fan.iter().fold(slot, |area, card| area.combine_with(*card));
         centered(
             "WASTE",
-            top.x + CW / 2.,
-            (top.y + CH + 21.).min(294.),
+            area.center().x,
+            area.bottom() + 21.,
             15.,
             rgb(0xc3d4c2),
         );

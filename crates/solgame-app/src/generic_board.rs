@@ -336,9 +336,78 @@ pub struct GenericBoard {
     /// Board zone of every engine zone, where the layout has a place for it.
     zones: Vec<Option<Zone>>,
     tableau: Vec<ZoneId>,
-    /// The waste of a draw-three game beside seven columns, which shows the
-    /// cards of the last draw fanned downwards.
-    fanned_waste: Option<ZoneId>,
+    /// How the waste shows the cards of the last draw, in games that turn
+    /// several stock cards at a time.
+    waste_fan: Option<WasteFan>,
+}
+
+/// The cards of one draw, laid side by side where the table has room to the
+/// right of the waste and otherwise one below the other.
+#[derive(Clone, Copy)]
+struct WasteFan {
+    zone: ZoneId,
+    /// Where the first card of the draw lies.
+    first: Vec2,
+    step: Vec2,
+}
+
+impl WasteFan {
+    /// Share of a card's width that shows the rank and suit in its corner.
+    const ACROSS: f32 = 0.25;
+    const DOWN: f32 = 25.;
+    /// How far a fan that runs down starts above the waste slot.
+    const LIFT: f32 = 19.;
+    /// Space kept free towards the neighbouring piles.
+    const CLEARANCE: f32 = 3.;
+
+    /// `others` are the slots of all other piles, `right` the edge of the table.
+    fn fit(zone: ZoneId, draw: u8, slot: Rect, others: &[Rect], right: f32) -> Self {
+        let covered = f32::from(draw.max(2) - 1);
+        let across = slot.w * Self::ACROSS;
+        let beside = others
+            .iter()
+            .filter(|o| o.x > slot.x && o.y < slot.bottom() && o.bottom() > slot.y)
+            .map(|o| o.x)
+            .fold(right, f32::min);
+        if slot.right() + across * covered + Self::CLEARANCE <= beside {
+            return Self {
+                zone,
+                first: slot.point(),
+                step: Vec2::new(across, 0.),
+            };
+        }
+        let in_line = || {
+            others
+                .iter()
+                .filter(|o| o.x < slot.right() && o.right() > slot.x)
+        };
+        let above = in_line()
+            .filter(|o| o.y < slot.y)
+            .map(|o| o.bottom() + Self::CLEARANCE)
+            .fold(TABLE_TOP, f32::max);
+        let below = in_line()
+            .filter(|o| o.y > slot.y)
+            .map(|o| o.y - Self::CLEARANCE)
+            .fold(
+                crate::board::TABLEAU_BOTTOM + crate::board::extra_height(),
+                f32::min,
+            );
+        let top = (slot.y - Self::LIFT).max(above).min(slot.y);
+        let step = ((below - slot.h - top) / covered).clamp(0., Self::DOWN);
+        Self {
+            zone,
+            first: Vec2::new(slot.x, top),
+            step: Vec2::new(0., step),
+        }
+    }
+
+    /// Lay the newest draw's cards out from the stacked rectangles.
+    fn lay_out(&self, game: &RuleGame, rects: &mut [Rect]) {
+        let first = rects.len().saturating_sub(game.waste_fan());
+        for (i, rect) in rects[first..].iter_mut().enumerate() {
+            rect.move_to(self.first + self.step * i as f32);
+        }
+    }
 }
 
 struct Columns<'a> {
@@ -556,13 +625,9 @@ impl GenericBoard {
             })
             .collect();
         let profile = desktop::profile(spec);
-        let fanned_waste = spec.first_of(ZoneRole::Waste).filter(|_| {
-            profile.board == BoardProfile::Columns(Strip::SevenSuited)
-                && spec.stock.is_some_and(|stock| stock.draw > 1)
-        });
-        Self {
+        let mut board = Self {
             profile,
-            fanned_waste,
+            waste_fan: None,
             free: crate::pyramid_board::layout(spec)
                 .map(|(slots, order)| Free {
                     slots,
@@ -577,7 +642,27 @@ impl GenericBoard {
             layout,
             zones,
             tableau,
-        }
+        };
+        board.waste_fan = board.fit_waste_fan(game);
+        board
+    }
+
+    fn fit_waste_fan(&self, game: &RuleGame) -> Option<WasteFan> {
+        let spec = game.spec();
+        let draw = spec.stock.map(|stock| stock.draw).filter(|&n| n > 1)?;
+        let waste = spec.first_of(ZoneRole::Waste)?;
+        let slot = self.slot(waste)?;
+        let others: Vec<Rect> = (0..spec.zones.len())
+            .map(|i| ZoneId(i as u16))
+            .filter(|&zone| zone != waste)
+            .filter_map(|zone| self.slot(zone))
+            .collect();
+        let (x, width) = crate::board::visible_span();
+        Some(WasteFan::fit(waste, draw, slot, &others, x + width))
+    }
+
+    fn waste_fan_of(&self, zone: ZoneId) -> Option<&WasteFan> {
+        self.waste_fan.as_ref().filter(|fan| fan.zone == zone)
     }
 
     pub const fn layout(&self) -> BoardLayout {
@@ -613,8 +698,16 @@ impl GenericBoard {
     }
 
     /// One rectangle per card of the zone, bottom to top. Non-tableau piles stack
-    /// every card on the slot.
+    /// every card on the slot, apart from a waste's fan.
     pub fn card_rects(&self, game: &RuleGame, zone: ZoneId) -> Vec<Rect> {
+        let mut rects = self.pile_rects(game, zone);
+        if let Some(fan) = self.waste_fan_of(zone) {
+            fan.lay_out(game, &mut rects);
+        }
+        rects
+    }
+
+    fn pile_rects(&self, game: &RuleGame, zone: ZoneId) -> Vec<Rect> {
         if let Some(free) = &self.free {
             let base = free.slots[zone.index()];
             let cards = game.zone(zone);
@@ -677,24 +770,15 @@ impl GenericBoard {
             ),
             Some(other) => {
                 let slot = self.layout.slot(other).expect("mapped zones have slots");
-                let mut rects = vec![slot; game.zone(zone).len()];
-                if self.fanned_waste == Some(zone) {
-                    let first = rects.len().saturating_sub(game.waste_fan());
-                    for (i, rect) in rects[first..].iter_mut().enumerate() {
-                        rect.y = slot.y - 19. + i as f32 * 25.;
-                    }
-                }
-                rects
+                vec![slot; game.zone(zone).len()]
             }
             None => Vec::new(),
         }
     }
 
-    /// Where a card of the draw-three waste fan lies, apart from the stack.
+    /// Where a card of the waste's fan lies, apart from the stack.
     pub fn fanned_rect(&self, game: &RuleGame, zone: ZoneId, index: usize) -> Option<Rect> {
-        if self.fanned_waste != Some(zone) {
-            return None;
-        }
+        self.waste_fan_of(zone)?;
         let first = game.zone(zone).len().saturating_sub(game.waste_fan());
         (index >= first)
             .then(|| self.card_rects(game, zone).get(index).copied())
@@ -717,7 +801,13 @@ impl GenericBoard {
                 let rects = self.card_rects(game, zone);
                 let angle = self.angle(zone);
                 let covers = |r: &Rect| r.contains(dial::turn(point, r.center(), -angle));
-                if let Some(index) = rects.iter().rposition(covers) {
+                // Only the top card of a fanned waste can be picked up.
+                let index = if self.waste_fan_of(zone).is_some() {
+                    rects.last().filter(|r| covers(r)).map(|_| rects.len() - 1)
+                } else {
+                    rects.iter().rposition(covers)
+                };
+                if let Some(index) = index {
                     return Some(Hit { zone, index });
                 }
             }
@@ -749,9 +839,9 @@ impl GenericBoard {
         }
         let zone = (0..self.zones.len()).map(|i| ZoneId(i as u16)).find(|&z| {
             // A fanned waste is picked up by its top card, wherever that lies.
-            let fanned = (self.fanned_waste == Some(z))
-                .then(|| self.card_rects(game, z).pop())
-                .flatten();
+            let fanned = self
+                .waste_fan_of(z)
+                .and_then(|_| self.card_rects(game, z).pop());
             allows_input(z)
                 && fanned
                     .or_else(|| self.slot(z))
@@ -778,6 +868,51 @@ mod tests {
 
     fn assert_rect(a: Rect, b: Rect) {
         assert_eq!((a.x, a.y, a.w, a.h), (b.x, b.y, b.w, b.h));
+    }
+
+    #[test]
+    fn every_game_that_turns_several_cards_shows_them_clear_of_other_piles() {
+        let mut games = 0;
+        for entry in registry::entries() {
+            let spec = entry.spec();
+            let Some(draw) = spec.stock.map(|s| usize::from(s.draw)).filter(|&n| n > 1) else {
+                continue;
+            };
+            let Some(waste) = spec.first_of(ZoneRole::Waste) else {
+                continue;
+            };
+            games += 1;
+            let id = spec.id.as_str();
+            let mut game = entry.start(1).unwrap();
+            game.apply(Action::Draw).unwrap();
+            let board = GenericBoard::for_game(&game);
+            let rects = board.card_rects(&game, waste);
+            let fan = &rects[rects.len() - draw..];
+            for pair in fan.windows(2) {
+                let step = pair[1].point() - pair[0].point();
+                assert!(step.x >= 20. || step.y >= 20., "{id}: {step}");
+            }
+            for card in fan {
+                for other in (0..spec.zones.len()).map(|i| ZoneId(i as u16)) {
+                    let clear = other == waste
+                        || board
+                            .slot(other)
+                            .is_none_or(|slot| slot.intersect(*card).is_none());
+                    assert!(clear, "{id}: the waste covers {other:?}");
+                }
+            }
+            let corner = Vec2::new(4., 4.);
+            assert_eq!(board.hit(&game, fan[0].point() + corner), None, "{id}");
+            assert_eq!(
+                board.hit(&game, fan[draw - 1].point() + corner),
+                Some(Hit {
+                    zone: waste,
+                    index: rects.len() - 1
+                }),
+                "{id}"
+            );
+        }
+        assert!(games > 10);
     }
 
     #[test]

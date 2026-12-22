@@ -90,6 +90,9 @@ pub(crate) fn visible_indices(
             let height = rects.get(i + 1).map_or(r.h, |next| {
                 if board.whole_faces() {
                     next.center().distance(r.center())
+                } else if next.x > r.x {
+                    // A waste fan that runs across shows each card's left edge.
+                    r.h
                 } else {
                     next.y - r.y
                 }

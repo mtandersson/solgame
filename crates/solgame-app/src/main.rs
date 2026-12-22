@@ -910,22 +910,7 @@ const CHECKPOINT_CANCEL: Rect = Rect::new(265., 374., 142., 40.);
 const CHECKPOINT_CONFIRM: Rect = Rect::new(547., 374., 188., 40.);
 
 fn shortcut_button(rect: Rect, label: &str, size: f32, mouse: Vec2) {
-    plate(
-        rect,
-        3.,
-        rgb(if rect.contains(mouse) {
-            palette().selected
-        } else {
-            palette().bar
-        }),
-    );
-    centered(
-        label,
-        rect.x + rect.w / 2.,
-        rect.y + rect.h / 2. + size * 0.28,
-        size,
-        rgb(palette().accent),
-    );
+    dialog_style::button(rect, label, size, false, false, mouse);
 }
 
 fn mode_button() {
@@ -1762,18 +1747,13 @@ fn render_rules_dialog(
     };
     push_camera_state();
     set_camera(&camera);
-    draw_rectangle(
-        bounds.x,
-        bounds.y,
-        bounds.w,
-        bounds.h,
-        Color::new(0.03, 0.06, 0.04, 0.83),
-    );
-    plate(
-        Rect::new(70., 36., projection.0.size.x, projection.0.size.y),
-        12.,
-        rgb(palette().surface),
-    );
+    draw_rectangle(bounds.x, bounds.y, bounds.w, bounds.h, dialog_style::SCRIM);
+    dialog_style::panel(Rect::new(
+        70.,
+        36.,
+        projection.0.size.x,
+        projection.0.size.y,
+    ));
     let (heading, title_x) = if help_tab.is_some() {
         ("Help", 184.)
     } else {
@@ -1784,7 +1764,7 @@ fn render_rules_dialog(
     let size = (28. * (636. - title_x) / art::text_width(title, 28.))
         .min(28.)
         .floor();
-    words(title, title_x, 86., size, rgb(palette().accent));
+    words(title, title_x, 86., size, rgb(palette().ink));
     if let Some(tab) = help_tab {
         for (candidate, label, rect) in [
             (Tab::Rules, "Rules", HELP_RULES),
@@ -1854,7 +1834,7 @@ fn render_history(
     let frame = history_frame();
     let mouse = frame.cursor();
     frame.paint(|| {
-        frame.scrim(Color::new(0.03, 0.06, 0.04, 0.83));
+        frame.scrim(dialog_style::SCRIM);
         history_body(statistics, recent, summary, replay, mouse);
     });
 }
@@ -1866,13 +1846,13 @@ fn history_body(
     replay: &history_replay::Selection,
     mouse: Vec2,
 ) {
-    plate(HISTORY_PANEL, 12., rgb(palette().surface));
+    dialog_style::panel(HISTORY_PANEL);
     let title = if summary.is_some() {
         "Statistics"
     } else {
         "Past deals"
     };
-    words(title, 183., 148., 36., rgb(palette().accent));
+    words(title, 183., 148., 36., rgb(palette().ink));
     words("Local history only", 184., 178., 18., rgb(palette().muted));
     shortcut_button(
         HISTORY_VIEW,
@@ -1985,7 +1965,7 @@ fn history_body(
     let status = if let (None, Ok(wins)) = (summary, recent) {
         if let Some(win) = wins.get(replay.index()) {
             if history_replay::replay_profile(win.deal).is_some() {
-                shortcut_button(
+                dialog_style::button(
                     history_replay::BUTTON,
                     if replay.armed() {
                         "Confirm replay"
@@ -1993,6 +1973,8 @@ fn history_body(
                         "Replay deal (Enter)"
                     },
                     18.,
+                    true,
+                    false,
                     mouse,
                 );
                 if replay.armed() {
@@ -2176,13 +2158,13 @@ fn checkpoint_dialog(request: CheckpointCommand) {
     let frame = checkpoint_frame();
     let mouse = frame.cursor();
     frame.paint(|| {
-        frame.scrim(Color::new(0.03, 0.06, 0.04, 0.83));
+        frame.scrim(dialog_style::SCRIM);
         checkpoint_body(request, mouse);
     });
 }
 
 fn checkpoint_body(request: CheckpointCommand, mouse: Vec2) {
-    plate(CHECKPOINT_PANEL, 12., rgb(palette().surface));
+    dialog_style::panel(CHECKPOINT_PANEL);
     let (heading, keys, confirm) = match request {
         CheckpointCommand::Save => (
             "Save current deal",
@@ -2195,11 +2177,11 @@ fn checkpoint_body(request: CheckpointCommand, mouse: Vec2) {
             "Continue deal",
         ),
     };
-    words(heading, 266., 289., 31., rgb(palette().accent));
+    words(heading, 266., 289., 31., rgb(palette().ink));
     words(request.prompt(), 266., 325., 20., rgb(palette().ink));
     words(keys, 266., 351., 17., rgb(palette().muted));
     shortcut_button(CHECKPOINT_CANCEL, "Cancel", 20., mouse);
-    shortcut_button(CHECKPOINT_CONFIRM, confirm, 20., mouse);
+    dialog_style::button(CHECKPOINT_CONFIRM, confirm, 20., true, false, mouse);
 }
 
 fn abandoned_on_replacement(

@@ -3,6 +3,7 @@
 use super::layout::Layout as PickerLayout;
 use super::{Catalog, PlayStatus, Variant, FIRST_FAMILY, FIRST_STATUS, VARIANTS};
 use crate::art::{plate, rgb, strong, text_width, words};
+use crate::dialog_style;
 use crate::palette::palette;
 use macroquad::prelude::*;
 use solgame_core::engine::{registry::Family, GameSpec, Layout, ZoneRole};
@@ -448,11 +449,12 @@ fn compact_draw(c: &Catalog, notice: Option<&str>) {
     let foot = l.lower_left();
     let control = |r| l.control(r);
     let button = |r, t: &str, active, focused| button(l, r, t, active, focused);
-    plate(
-        Rect::new(10. + top.x, 4. + top.y, 980. + l.extra.x, 676. + l.extra.y),
-        10.,
-        rgb(palette().surface),
-    );
+    dialog_style::panel(Rect::new(
+        10. + top.x,
+        4. + top.y,
+        980. + l.extra.x,
+        676. + l.extra.y,
+    ));
     strong(
         "Game library",
         25. + top.x,
@@ -617,11 +619,12 @@ pub(super) fn draw(c: &Catalog, notice: Option<&str>) {
         compact_draw(c, notice);
         return;
     }
-    plate(
-        Rect::new(29. + top.x, 50. + top.y, 942. + l.extra.x, 587. + l.extra.y),
-        12.,
-        rgb(palette().surface),
-    );
+    dialog_style::panel(Rect::new(
+        29. + top.x,
+        50. + top.y,
+        942. + l.extra.x,
+        587. + l.extra.y,
+    ));
     strong(
         "Game library",
         50. + top.x,

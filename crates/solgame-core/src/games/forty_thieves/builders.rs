@@ -443,3 +443,19 @@ pub(super) fn packed_stock_rows(
     spec.validate().expect("valid packed stock row game");
     game
 }
+
+pub(super) fn refill_table(
+    source: ZoneRole,
+    id: &str,
+    title: &str,
+    table: TableRules,
+) -> Arc<GameSpec> {
+    let mut spec = build_table(id, title, table);
+    Arc::make_mut(&mut spec).refill = Some(RefillRule {
+        from: source,
+        to: ZoneRole::Tableau,
+        fallback: None,
+    });
+    spec.validate().expect("valid automatic refill");
+    spec
+}

@@ -48,7 +48,7 @@ pub fn text_width(text: &str, size: f32) -> f32 {
     })
 }
 
-fn text_width_bold(text: &str, size: f32) -> f32 {
+pub fn text_width_bold(text: &str, size: f32) -> f32 {
     with_font(true, |font| {
         measure_text(text, font, size.round().max(1.) as u16, 1.0).width
     })

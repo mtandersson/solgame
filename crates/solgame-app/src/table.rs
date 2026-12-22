@@ -1119,7 +1119,10 @@ mod tests {
         table.focus = Spot::Column(1, 1);
         assert_eq!(table.announcement(), "Three of diamonds, column 2, face up");
         table.focus = Spot::Base(Suit::Hearts);
-        assert_eq!(table.announcement(), "Hearts foundation, empty");
+        assert_eq!(
+            table.announcement(),
+            "Hearts foundation, empty, takes the ace of hearts"
+        );
         table.focus = Spot::Waste;
         assert_eq!(table.announcement(), "Eight of clubs, waste, face up");
         // Undoing the draw does not announce the undone move again.

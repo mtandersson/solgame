@@ -2,15 +2,15 @@
 
 use crate::{
     appearance::Appearance,
-    art::{face_themed, pip, rgb, words},
+    art::{face_themed, rgb, words},
     board_render, card_overview, chrome,
     deal_motion::DealMotion,
     drop_targets, free_hit, held, mode_button, pile_help, pointer, said, shell, toolbar,
     variant::Variant as CatalogVariant,
     victory::{self, Victory},
-    view_options, viewport, Action, AutoIndicator, CH, CW, TOP,
+    viewport, Action, AutoIndicator, CH, CW, TOP,
 };
-use macroquad::prelude::{Rect, WHITE};
+use macroquad::prelude::Rect;
 use solgame_app::{
     board::Zone,
     freecell_table::{FreeTable, Spot as FreeSpot},
@@ -113,7 +113,6 @@ pub(crate) fn render_free(
         Zone::Foundation(suit) => Some((*foundations.get(suit as usize)?, 0)),
         _ => None,
     };
-    let king_vacancy = table.game.profile().king_vacancy().then_some("K");
     board_render::draw_cards(
         game,
         &board,
@@ -164,27 +163,11 @@ pub(crate) fn render_free(
             },
             spread: &|_, _| None,
             empty: &|zone| match spec.zones[zone.index()].role {
-                ZoneRole::Tableau => Some(king_vacancy),
-                ZoneRole::Cell | ZoneRole::Foundation => Some(None),
+                ZoneRole::Tableau | ZoneRole::Cell | ZoneRole::Foundation => Some(None),
                 _ => None,
             },
         },
     );
-    // An empty foundation shows the suit it takes.
-    for (at, &suit) in Suit::ALL.iter().enumerate() {
-        if !motion.active() && table.game.foundation(suit).len() <= victory.departed(at) {
-            let r = layout
-                .slot(Zone::Foundation(suit))
-                .expect("FreeCell foundation");
-            let colour = if view_options::current().contrast {
-                WHITE
-            } else {
-                rgb(0x6a9080)
-            };
-            pip(suit, r.x + r.w / 2., r.y + r.h / 2., 15., colour);
-        }
-    }
-
     for card in victory.cards() {
         let suit = Suit::ALL[card.foundation];
         let r = free_victory_rect(layout, &card);

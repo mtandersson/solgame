@@ -2,15 +2,14 @@
 
 use crate::{
     appearance::Appearance,
-    art::{centered, face_themed, pip, rgb, words},
+    art::{centered, face_themed, rgb, words},
     board_render, card_overview, chrome,
     deal_motion::DealMotion,
     drop_targets, held, hit, mode_button, pile_help, pointer, said, shell, slot, toolbar,
     variant::Variant as CatalogVariant,
     victory::Victory,
-    view_options, waste_count, waste_rect, waste_top, Action, AutoIndicator, CH, CW, LAYOUT, TOP,
+    waste_count, waste_rect, waste_top, Action, AutoIndicator, CH, CW, LAYOUT, TOP,
 };
-use macroquad::prelude::WHITE;
 use solgame_app::{
     board::Zone,
     generic_board::GenericBoard,
@@ -82,7 +81,6 @@ pub(crate) fn render(
     };
     let column_of = |zone: ZoneId| columns.iter().position(|&z| z == zone);
     let lens: Vec<usize> = (0..7).map(|c| table.game.column(c).len()).collect();
-    let whitehead = table.game.is_whitehead();
     let rules_board = GenericBoard::new(game, LAYOUT);
     board_render::draw_cards(
         game,
@@ -128,8 +126,9 @@ pub(crate) fn render(
                     .then(|| waste_rect(&table.game, index + count - len))
             },
             empty: &|zone| match spec.zones[zone.index()].role {
-                ZoneRole::Tableau => Some((!whitehead).then_some("K")),
-                ZoneRole::Stock | ZoneRole::Waste | ZoneRole::Foundation => Some(None),
+                ZoneRole::Tableau | ZoneRole::Stock | ZoneRole::Waste | ZoneRole::Foundation => {
+                    Some(None)
+                }
                 _ => None,
             },
         },
@@ -154,18 +153,6 @@ pub(crate) fn render(
             15.,
             rgb(0xc3d4c2),
         );
-    }
-    // An empty foundation shows the suit it takes.
-    for (at, &suit) in Suit::ALL.iter().enumerate() {
-        if !motion.active() && table.game.foundation(suit).len() <= victory.departed(at) {
-            let r = slot(Spot::Base(suit));
-            let colour = if view_options::current().contrast {
-                WHITE
-            } else {
-                rgb(0x6a9080)
-            };
-            pip(suit, r.x + CW / 2., r.y + CH / 2., 15., colour);
-        }
     }
     words(
         "FOUNDATIONS",

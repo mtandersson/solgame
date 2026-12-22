@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use super::classic::FORTY_THIEVES;
+use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::{Rank, Suit};
 
@@ -361,8 +362,7 @@ pub(super) fn open_stock_runs(
 }
 
 pub(super) fn packed_stock_rows(
-    id: &str,
-    title: &str,
+    identity: BuiltinIdentity,
     height: u8,
     open: u8,
     cell: bool,
@@ -378,7 +378,14 @@ pub(super) fn packed_stock_rows(
         colour: ColourRule::Any,
         suit: SuitRule::Same,
     };
-    let mut game = classic_stock_game(id, title, (8, height), descending, MaxRun::Unlimited, false);
+    let mut game = classic_stock_game(
+        identity.key,
+        identity.title,
+        (8, height),
+        descending,
+        MaxRun::Unlimited,
+        false,
+    );
     let spec = Arc::make_mut(&mut game);
     spec.stock = None;
     spec.deal_row = Some(DealRowRule {

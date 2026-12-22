@@ -2,20 +2,20 @@ use std::sync::Arc;
 
 use super::builders::packed_stock_rows;
 use crate::engine::registry::{
-    BoardProfile, Definition, DesktopProfile, Difficulty, Family, Grid, Metadata, Navigation,
-    RuleText,
+    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::GameSpec;
 
-pub const YEAST_DOUGH: &str = "yeast-dough";
+const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("yeast-dough", "Yeast Dough", None);
+pub const YEAST_DOUGH: &str = IDENTITY.key;
 
 pub fn yeast_dough() -> Arc<GameSpec> {
-    packed_stock_rows(YEAST_DOUGH, "Yeast Dough", 3, 3, false)
+    packed_stock_rows(IDENTITY, 3, 3, false)
 }
 
-pub(crate) const DEFINITION: Definition = Definition::new(YEAST_DOUGH, yeast_dough, Metadata {
+pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, yeast_dough, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
-    name: "Yeast Dough",
     family: Family::Klondike,
     rules: RuleText {
         summary: "Build alternating-colour runs and deal rows from the stock.",

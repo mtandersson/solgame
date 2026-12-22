@@ -3,114 +3,31 @@
 use std::sync::Arc;
 
 use super::spec::*;
-use crate::games::forty_thieves::builders::{
-    alternating_ten_columns, base, build_table, classic_stock_game, emperor_family, Supply,
-    TableRules,
-};
+use crate::games::forty_thieves::builders::{build_table, classic_stock_game, Supply, TableRules};
 use crate::{Rank, Suit};
 
 // Keep the existing public paths while declarations move to the games catalog.
+pub use crate::games::forty_thieves::alternations::{alternations, ALTERNATIONS};
+pub use crate::games::forty_thieves::breakwater::{breakwater, BREAKWATER};
 pub use crate::games::forty_thieves::busy_aces::{busy_aces, BUSY_ACES};
 pub use crate::games::forty_thieves::classic::{forty_thieves, FORTY_THIEVES};
 pub use crate::games::forty_thieves::deuces::{deuces, DEUCES};
+pub use crate::games::forty_thieves::diplomat::{diplomat, DIPLOMAT};
+pub use crate::games::forty_thieves::eight_sages::{eight_sages, EIGHT_SAGES};
 pub use crate::games::forty_thieves::emperor::{emperor, EMPEROR};
 pub use crate::games::forty_thieves::famous_fifty::{famous_fifty, FAMOUS_FIFTY};
+pub use crate::games::forty_thieves::floradora::{floradora, FLORADORA};
 pub use crate::games::forty_thieves::forty_and_eight::{forty_and_eight, FORTY_AND_EIGHT};
+pub use crate::games::forty_thieves::indian::{indian, INDIAN};
+pub use crate::games::forty_thieves::interchange::{interchange, INTERCHANGE};
 pub use crate::games::forty_thieves::limited::{limited, LIMITED};
 pub use crate::games::forty_thieves::lucas::{lucas, LUCAS};
 pub use crate::games::forty_thieves::maria::{maria, MARIA};
 pub use crate::games::forty_thieves::napoleons_shoulder::{napoleons_shoulder, NAPOLEONS_SHOULDER};
+pub use crate::games::forty_thieves::napoleons_square::{napoleons_square, NAPOLEONS_SQUARE};
+pub use crate::games::forty_thieves::rank_and_file::{rank_and_file, RANK_AND_FILE};
 pub use crate::games::forty_thieves::streets::{streets, STREETS};
-
-pub const FLORADORA: &str = "floradora";
-pub const NAPOLEONS_SQUARE: &str = "napoleons-square";
-
-pub fn floradora() -> Arc<GameSpec> {
-    let mut game = classic_stock_game(
-        FLORADORA,
-        "Floradora",
-        (6, 6),
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Any,
-            suit: SuitRule::Any,
-        },
-        MaxRun::One,
-        false,
-    );
-    let spec = Arc::make_mut(&mut game);
-    for (i, zone) in spec
-        .zones
-        .iter_mut()
-        .filter(|z| z.role == ZoneRole::Foundation)
-        .enumerate()
-    {
-        zone.fixed_suit = Some(Suit::ALL[i % 4]);
-        zone.capacity = Some(12);
-    }
-    for column in spec
-        .zones
-        .iter_mut()
-        .filter(|z| z.role == ZoneRole::Tableau)
-    {
-        column.grid.0 += 3;
-    }
-    spec.zones.push(
-        ZoneSpec::new("kings", ZoneRole::Foundation, Layout::Pile, (0, 1))
-            .capacity(8)
-            .empty_override(EmptyAccepts::Rank(Rank::King))
-            .onto_override(Link {
-                rank: RankStep::Equal,
-                colour: ColourRule::Any,
-                suit: SuitRule::Any,
-            }),
-    );
-    spec.validate().expect("valid Floradora rules");
-    game
-}
-
-pub fn napoleons_square() -> Arc<GameSpec> {
-    let mut game = classic_stock_game(
-        NAPOLEONS_SQUARE,
-        "Napoleon's Square",
-        (12, 4),
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Any,
-            suit: SuitRule::Same,
-        },
-        MaxRun::Unlimited,
-        false,
-    );
-    let spec = Arc::make_mut(&mut game);
-    for (i, zone) in spec
-        .zones
-        .iter_mut()
-        .filter(|z| z.role == ZoneRole::Foundation)
-        .enumerate()
-    {
-        zone.fixed_suit = Some(Suit::ALL[i / 2]);
-    }
-    spec.validate().expect("valid Napoleon's Square rules");
-    game
-}
-
-pub const DIPLOMAT: &str = "diplomat";
-
-pub fn diplomat() -> Arc<GameSpec> {
-    classic_stock_game(
-        DIPLOMAT,
-        "Diplomat",
-        (8, 4),
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Any,
-            suit: SuitRule::Any,
-        },
-        MaxRun::OneWithEmptyBuffers,
-        false,
-    )
-}
+pub use crate::games::forty_thieves::westcliff::{westcliff, WESTCLIFF};
 
 pub const COPPER_GATE: &str = "copper-gate";
 
@@ -136,104 +53,6 @@ pub fn copper_gate() -> Arc<GameSpec> {
             reverse: false,
         },
     )
-}
-
-pub const RANK_AND_FILE: &str = "rank-and-file";
-pub const WESTCLIFF: &str = "westcliff";
-
-pub fn rank_and_file() -> Arc<GameSpec> {
-    emperor_family(RANK_AND_FILE, "Rank and File", MaxRun::Unlimited)
-}
-
-pub fn westcliff() -> Arc<GameSpec> {
-    let mut game = alternating_ten_columns(WESTCLIFF, "Westcliff", MaxRun::Unlimited, 3);
-    let spec = Arc::make_mut(&mut game);
-    spec.decks = 1;
-    spec.zones
-        .retain(|zone| zone.role != ZoneRole::Foundation || zone.grid.0 < 6);
-    for (zone, suit) in spec
-        .zones
-        .iter_mut()
-        .filter(|z| z.role == ZoneRole::Foundation)
-        .zip(Suit::ALL)
-    {
-        zone.fixed_suit = Some(suit);
-    }
-    spec.validate().expect("built-in Westcliff rules are valid");
-    game
-}
-
-pub const INTERCHANGE: &str = "interchange";
-pub const BREAKWATER: &str = "breakwater";
-pub const ALTERNATIONS: &str = "alternations";
-
-pub fn interchange() -> Arc<GameSpec> {
-    interchange_family(
-        INTERCHANGE,
-        "Interchange",
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Any,
-            suit: SuitRule::Same,
-        },
-        EmptyAccepts::Rank(Rank::King),
-    )
-}
-
-pub fn breakwater() -> Arc<GameSpec> {
-    interchange_family(
-        BREAKWATER,
-        "Breakwater",
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Any,
-            suit: SuitRule::Any,
-        },
-        EmptyAccepts::Any,
-    )
-}
-
-pub fn alternations() -> Arc<GameSpec> {
-    interchange_family(
-        ALTERNATIONS,
-        "Alternations",
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Alternating,
-            suit: SuitRule::Any,
-        },
-        EmptyAccepts::Any,
-    )
-}
-
-fn interchange_family(id: &str, title: &str, link: Link, empty: EmptyAccepts) -> Arc<GameSpec> {
-    use ZoneRole::{Stock, Tableau};
-    let mut spec = base();
-    spec.id = GameId::new(id);
-    spec.title = title.into();
-    spec.zones.retain(|z| z.role != Tableau || z.grid.0 < 7);
-    spec.deal = (0..7)
-        .map(|row| DealStep::OneEach {
-            role: Tableau,
-            face_up: row % 2 == 0,
-        })
-        .chain([DealStep::Rest {
-            role: Stock,
-            face_up: false,
-        }])
-        .collect();
-    spec.flip_exposed = true;
-    for rule in spec.rules.iter_mut().filter(|rule| rule.to == Tableau) {
-        rule.onto = link;
-        rule.empty = empty;
-        if rule.from == Tableau {
-            rule.run = link;
-            rule.max_run = MaxRun::Unlimited;
-        }
-    }
-    spec.validate()
-        .expect("built-in alternating-facing profile is valid");
-    Arc::new(spec)
 }
 
 pub const SILK_ROAD: &str = "silk-road";
@@ -1222,39 +1041,6 @@ pub fn evening_star() -> Arc<GameSpec> {
     )
 }
 
-pub const EIGHT_SAGES: &str = "eight-sages";
-
-pub fn eight_sages() -> Arc<GameSpec> {
-    let mut game = classic_stock_game(
-        EIGHT_SAGES,
-        "Eight Sages",
-        (8, 1),
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Alternating,
-            suit: SuitRule::Any,
-        },
-        MaxRun::One,
-        false,
-    );
-    let spec = Arc::make_mut(&mut game);
-    spec.rules
-        .retain(|rule| rule.from != ZoneRole::Tableau || rule.to != ZoneRole::Tableau);
-    spec.deal.insert(
-        1,
-        DealStep::OneEach {
-            role: ZoneRole::Waste,
-            face_up: true,
-        },
-    );
-    spec.stock = Some(StockPolicy {
-        draw: 1,
-        redeals: Redeals::Limited(1),
-    });
-    spec.validate().expect("valid Eight Sages rules");
-    game
-}
-
 pub const GYPSY: &str = "gypsy";
 pub const YEAST_DOUGH: &str = "yeast-dough";
 pub const NOMAD: &str = "nomad";
@@ -1346,57 +1132,6 @@ fn packed_stock_rows(id: &str, title: &str, height: u8, open: u8, cell: bool) ->
         ]);
     }
     spec.validate().expect("valid packed stock row game");
-    game
-}
-
-pub const INDIAN: &str = "indian";
-
-pub fn indian() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Tableau, Waste};
-    let layout = Link {
-        rank: RankStep::Descending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Different,
-    };
-    let mut game = classic_stock_game(INDIAN, "Indian", (10, 3), layout, MaxRun::One, false);
-    let spec = Arc::make_mut(&mut game);
-    spec.flip_exposed = true;
-    spec.deal = vec![
-        DealStep::Heights {
-            role: Tableau,
-            heights: vec![3; 10],
-            face_up_tail: 2,
-        },
-        DealStep::OneEach {
-            role: Waste,
-            face_up: true,
-        },
-        DealStep::Rest {
-            role: ZoneRole::Stock,
-            face_up: false,
-        },
-    ];
-    for (i, home) in spec
-        .zones
-        .iter_mut()
-        .filter(|z| z.role == Foundation)
-        .enumerate()
-    {
-        home.fixed_suit = Some(Suit::ALL[i / 2]);
-    }
-    let takebacks = [Tableau, Foundation].map(|to| {
-        let template = spec
-            .rules
-            .iter()
-            .find(|r| r.from == Tableau && r.to == to)
-            .expect("stock family route");
-        MoveRule {
-            from: Foundation,
-            ..*template
-        }
-    });
-    spec.rules.extend(takebacks);
-    spec.validate().expect("valid Indian");
     game
 }
 

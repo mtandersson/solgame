@@ -6,11 +6,11 @@ use super::classic::FORTY_THIEVES;
 use crate::engine::*;
 use crate::{Rank, Suit};
 
-pub(crate) fn emperor_family(id: &str, title: &str, runs: MaxRun) -> Arc<GameSpec> {
+pub(super) fn emperor_family(id: &str, title: &str, runs: MaxRun) -> Arc<GameSpec> {
     alternating_ten_columns(id, title, runs, 4)
 }
 
-pub(crate) fn alternating_ten_columns(
+pub(super) fn alternating_ten_columns(
     id: &str,
     title: &str,
     runs: MaxRun,
@@ -137,7 +137,7 @@ pub(crate) fn build_table(id: &str, title: &str, table: TableRules) -> Arc<GameS
     Arc::new(spec)
 }
 
-pub(crate) fn base() -> GameSpec {
+pub(super) fn base() -> GameSpec {
     let mut zones = vec![
         ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
         ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (1, 0)),
@@ -290,5 +290,40 @@ pub(crate) fn classic_stock_game(
         });
     }
     spec.validate().expect("valid classic two-deck stock game");
+    Arc::new(spec)
+}
+
+pub(super) fn interchange_family(
+    id: &str,
+    title: &str,
+    link: Link,
+    empty: EmptyAccepts,
+) -> Arc<GameSpec> {
+    use ZoneRole::{Stock, Tableau};
+    let mut spec = base();
+    spec.id = GameId::new(id);
+    spec.title = title.into();
+    spec.zones.retain(|z| z.role != Tableau || z.grid.0 < 7);
+    spec.deal = (0..7)
+        .map(|row| DealStep::OneEach {
+            role: Tableau,
+            face_up: row % 2 == 0,
+        })
+        .chain([DealStep::Rest {
+            role: Stock,
+            face_up: false,
+        }])
+        .collect();
+    spec.flip_exposed = true;
+    for rule in spec.rules.iter_mut().filter(|rule| rule.to == Tableau) {
+        rule.onto = link;
+        rule.empty = empty;
+        if rule.from == Tableau {
+            rule.run = link;
+            rule.max_run = MaxRun::Unlimited;
+        }
+    }
+    spec.validate()
+        .expect("built-in alternating-facing profile is valid");
     Arc::new(spec)
 }

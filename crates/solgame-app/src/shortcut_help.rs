@@ -29,6 +29,19 @@ impl Variant {
         {
             return GOLF_COMMON;
         }
+        // Pair games on a pyramid or grid move between rows with Up and Down.
+        if let Self::Spec(game) = self {
+            use solgame_core::engine::{Layout, ZoneRole};
+            let spec = game.entry().spec();
+            let rows = spec.pair.is_some()
+                && spec.zones.iter().any(|zone| {
+                    matches!(zone.role, ZoneRole::Pyramid | ZoneRole::Tableau)
+                        && !matches!(zone.layout, Layout::FanDown | Layout::FanRight)
+                });
+            if rows {
+                return PAIR_ROWS_COMMON;
+            }
+        }
         match self.navigation() {
             Navigation::Piles => COMMON,
             Navigation::ExposedCards => PYRAMID_COMMON,
@@ -190,9 +203,50 @@ pub const COMMON: &[(&str, &str)] = &[
     ("Esc", "Cancel a selection, confirmation, or overlay"),
 ];
 
+pub const PAIR_ROWS_COMMON: &[(&str, &str)] = &[
+    (
+        "Tab / Shift+Tab / ← →",
+        "Move focus between cards that can be played",
+    ),
+    (
+        "↑ / ↓",
+        "Move to the row above or below; in a column, within it",
+    ),
+    ("Enter / Space", "Select or remove cards, or use the stock"),
+    ("H", "Show the next legal move hint"),
+    PEEK,
+    ("U / Ctrl+Z", "Undo the last move"),
+    ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
+    (
+        "R / N / P / O",
+        "Replay deal / new deal / pause or resume / card overview",
+    ),
+    ("Ctrl+G / Ctrl+C", "Select a numbered deal / copy this deal"),
+    (
+        "A / F2 / F3 / F4",
+        "Appearance panel / change table, faces, or backs (M: reduced motion)",
+    ),
+    (
+        "F5",
+        "Open statistics and past deals (F result, G this game)",
+    ),
+    SHORTCUTS_HELP,
+    ("F9 / F10", "Change game / browse the game catalog"),
+    ("F11 / F12", "Save the current deal / resume the saved deal"),
+    ("Esc", "Cancel a selection, confirmation, or overlay"),
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pair_games_describe_row_movement_only_where_there_are_rows() {
+        let help = |id| Variant::from_favorite_key(id).unwrap().common_shortcuts();
+        for id in ["giza", "monte-carlo"] {
+            assert_eq!(help(id), PAIR_ROWS_COMMON, "{id}");
+        }
+        assert_eq!(help("fourteen-out"), COMMON);
+    }
     #[test]
     fn variant_specific_actions_are_not_advertised_on_other_games() {
         assert_eq!(

@@ -266,6 +266,10 @@ pub fn shared_keys(
     } else if let Some(nav) = navigation(&pressed, shift) {
         match nav {
             Navigation::Pile(d) => active.change_pile(d),
+            Navigation::Depth(d) if active.moves_by_rows() => {
+                let board = GenericBoard::for_game(&active.game);
+                active.change_row(d > 0, |zone| board.slot(zone));
+            }
             Navigation::Depth(d) => active.change_depth(d),
             Navigation::Activate => active.activate(active.focus),
         }

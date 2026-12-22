@@ -7,6 +7,7 @@ use crate::announcer::{self, Announcer};
 use crate::auto_pacing::AutoPacing;
 use crate::desktop;
 use crate::history::{Attempt, AttemptId, Deal, History, Variant, Win};
+use macroquad::prelude::Rect;
 use solgame_core::engine::registry::Activation;
 use solgame_core::engine::{
     assist, registry,
@@ -166,10 +167,50 @@ impl GenericTable {
         a.zone == b.zone
     }
 
-    /// Whether the pile exists on this board; empty piles stay selectable so
-    /// that focus order never depends on the position.
-    fn is_available(&self, _spot: Spot) -> bool {
-        true
+    /// Whether keyboard focus may stop here. Empty piles stay selectable so that
+    /// focus order never depends on the position, except in games played by
+    /// pairing cards: there only a card that can take part (or the stock, while
+    /// it holds cards) is a stop, as covered Pyramid cards cannot be pressed.
+    pub(crate) fn is_available(&self, spot: Spot) -> bool {
+        if !self.uses_pair_gestures() {
+            return true;
+        }
+        match self.role(spot.zone) {
+            // An empty stock can still close gaps (Monte Carlo).
+            ZoneRole::Stock => {
+                !self.game.zone(spot.zone).is_empty() || self.stock_action().is_some()
+            }
+            ZoneRole::Discard => true,
+            _ => {
+                let top = self.game.zone(spot.zone).len().saturating_sub(1);
+                self.pair_card(Spot {
+                    zone: spot.zone,
+                    index: top,
+                })
+            }
+        }
+    }
+
+    /// Focus `spot`'s pile after the board changed, moving on if that pile is
+    /// no longer a stop.
+    fn refocus(&mut self, spot: Spot) {
+        self.focus = self.at(self.ordinal(spot));
+        self.settle_focus();
+    }
+
+    fn settle_focus(&mut self) {
+        if !self.is_available(self.focus) {
+            self.change_pile(1);
+        }
+    }
+
+    /// A column whose buried cards can be read one by one.
+    fn is_fanned(&self, zone: ZoneId) -> bool {
+        self.game
+            .spec()
+            .zones
+            .get(zone.index())
+            .is_some_and(|spec| matches!(spec.layout, Layout::FanDown | Layout::FanRight))
     }
 
     fn stock_action(&self) -> Option<Action> {
@@ -248,7 +289,7 @@ impl GenericTable {
             return false;
         }
         self.selected = None;
-        self.focus = self.at(self.ordinal(to));
+        self.refocus(to);
         self.message = "Pair removed.";
         true
     }
@@ -261,7 +302,7 @@ impl GenericTable {
         self.focus = spot;
         if self.apply(Action::Remove(spot.zone)) {
             self.selected = None;
-            self.focus = self.at(self.ordinal(spot));
+            self.refocus(spot);
             self.message = "Single card removed.";
         } else if let Some(first) = self.selected {
             if Self::same_pile(first, spot) {
@@ -574,7 +615,7 @@ impl GenericTable {
     pub fn tick_finish(&mut self) {
         if let Some(action) = self.finish.pop_front() {
             if self.apply(action) {
-                self.focus = self.at(self.ordinal(self.focus));
+                self.refocus(self.focus);
             } else {
                 self.finish.clear();
                 self.message = "Finish stopped: the board has changed.";
@@ -587,12 +628,61 @@ impl GenericTable {
         let mut n = (self.ordinal(self.focus) as i32 + step).rem_euclid(count);
         let mut spot = self.at(n as usize);
         if step != 0 {
-            while !self.is_available(spot) {
+            // Stop after one lap when nothing is available.
+            for _ in 0..count {
+                if self.is_available(spot) {
+                    break;
+                }
                 n = (n + step.signum()).rem_euclid(count);
                 spot = self.at(n as usize);
             }
         }
         self.focus = spot;
+    }
+
+    /// Whether the up and down keys should move from the focused pile to
+    /// another row, as in Pyramid, rather than deeper into a column.
+    pub fn moves_by_rows(&self) -> bool {
+        self.uses_pair_gestures() && !self.is_fanned(self.focus.zone)
+    }
+
+    /// Move focus to the nearest available pile in the row above or below, then
+    /// the nearest column: `rect_of` gives where each pile is drawn. Columns and
+    /// the stock are not part of any row, and focus on the pyramid or grid stays
+    /// there.
+    pub fn change_row(&mut self, down: bool, rect_of: impl Fn(ZoneId) -> Option<Rect>) {
+        let Some(here) = rect_of(self.focus.zone) else {
+            return;
+        };
+        let from = self.role(self.focus.zone);
+        let on_playfield = matches!(from, ZoneRole::Pyramid | ZoneRole::Tableau);
+        let target = (0..self.piles.len())
+            .map(|n| self.at(n))
+            .filter(|&spot| {
+                let role = self.role(spot.zone);
+                spot.zone != self.focus.zone
+                    && role != ZoneRole::Stock
+                    && (!on_playfield || role == from)
+                    && !self.is_fanned(spot.zone)
+                    && self.is_available(spot)
+            })
+            .filter_map(|spot| Some((spot, rect_of(spot.zone)?)))
+            .filter(|(_, rect)| {
+                if down {
+                    rect.y > here.y
+                } else {
+                    rect.y < here.y
+                }
+            })
+            .min_by(|(_, a), (_, b)| {
+                let distance = |r: &Rect| ((r.y - here.y).abs(), (r.x - here.x).abs());
+                let (ay, ax) = distance(a);
+                let (by, bx) = distance(b);
+                ay.total_cmp(&by).then_with(|| ax.total_cmp(&bx))
+            });
+        if let Some((spot, _)) = target {
+            self.focus = spot;
+        }
     }
 
     pub fn change_depth(&mut self, step: i32) {
@@ -663,7 +753,7 @@ impl GenericTable {
         if !self.apply(action) {
             return false;
         }
-        self.focus = self.at(self.ordinal(self.focus));
+        self.refocus(self.focus);
         self.message = message;
         // Never ask Clock to resolve the rank of the next hidden card just
         // to decide whether to stop. Refill games only enumerate visible moves.
@@ -730,7 +820,7 @@ impl GenericTable {
             .or_else(|| assist::final_fan_home_action(&self.game));
         if let Some(action) = action {
             if self.apply(action) {
-                self.focus = self.at(self.ordinal(self.focus));
+                self.refocus(self.focus);
                 self.message = match action {
                     Action::Pair(..) => "Safe pair removed.",
                     Action::RemoveGroup(_) => "Safe group removed.",
@@ -816,7 +906,7 @@ impl GenericTable {
         self.stop_autoplay();
         self.stop_finish();
         self.selected = None;
-        self.focus = self.at(self.ordinal(self.focus));
+        self.refocus(self.focus);
         self.message = if home.is_some() {
             "Card moved to foundation."
         } else {
@@ -837,7 +927,7 @@ impl GenericTable {
         if let Some(action) = assist::foundation_action(&self.game, spot.zone) {
             if self.apply(action) {
                 self.selected = None;
-                self.focus = self.at(self.ordinal(self.focus));
+                self.refocus(self.focus);
                 self.message = "Card moved to foundation.";
             }
         }
@@ -872,8 +962,9 @@ impl GenericTable {
                 || action == Action::Redeal
                 || (self.game.spec().pair.is_some() && action == Action::DealRow)
             {
-                self.focus = self.at(self.ordinal(self.focus));
+                self.refocus(self.focus);
             }
+            self.settle_focus();
             match action {
                 Action::DealRow => "Stock row dealt.",
                 Action::Fill => "Grid filled.",
@@ -910,7 +1001,7 @@ impl GenericTable {
         } else {
             "Nothing to undo."
         };
-        self.focus = self.at(self.ordinal(self.focus));
+        self.refocus(self.focus);
     }
     pub fn redo(&mut self) {
         self.group.clear();
@@ -924,7 +1015,7 @@ impl GenericTable {
         } else {
             "Nothing to redo."
         };
-        self.focus = self.at(self.ordinal(self.focus));
+        self.refocus(self.focus);
     }
     pub fn can_redo(&self) -> bool {
         self.game.can_redo()
@@ -1002,7 +1093,7 @@ impl GenericTable {
         }
         if self.uses_pair_gestures() {
             if self.role(spot.zone) == ZoneRole::Stock {
-                self.focus = self.at(self.ordinal(spot));
+                self.refocus(spot);
                 self.draw();
             } else {
                 self.activate_pair(spot);
@@ -1075,7 +1166,7 @@ impl GenericTable {
                 to: spot.zone,
             }) {
                 self.selected = None;
-                self.focus = self.at(self.ordinal(spot));
+                self.refocus(spot);
                 self.message = "Buried draw used.";
             } else {
                 crate::feedback::rejected();
@@ -1098,7 +1189,7 @@ impl GenericTable {
                     }));
             if moved {
                 self.selected = None;
-                self.focus = self.at(self.ordinal(spot));
+                self.refocus(spot);
                 self.message = "Card moved.";
                 return;
             }
@@ -1126,6 +1217,136 @@ mod tests {
         t.game
             .zone(t.game.spec().zones_of(ZoneRole::Foundation)[n])
             .len()
+    }
+
+    fn spots(t: &GenericTable) -> Vec<Spot> {
+        (0..t.piles.len()).map(|n| t.at(n)).collect()
+    }
+
+    /// Remove one pair or single card through the table's own gestures.
+    fn remove_something(t: &mut GenericTable) -> bool {
+        let moves = t.game.move_count();
+        for a in spots(t) {
+            if !t.pair_card(a) {
+                continue;
+            }
+            t.cancel();
+            t.activate(a);
+            if t.game.move_count() > moves {
+                return true;
+            }
+            for b in spots(t) {
+                if a != b && t.play_pair(a, b) {
+                    return true;
+                }
+            }
+        }
+        t.cancel();
+        false
+    }
+
+    #[test]
+    fn pair_games_skip_covered_cards_and_keep_focus_on_a_stop() {
+        let mut t = GenericTable::new("giza", 3).unwrap();
+        // A lap of Tab stops only on cards that can be pressed.
+        for _ in 0..t.piles.len() {
+            t.change_pile(1);
+            assert!(t.is_available(t.focus), "focus stopped on {:?}", t.focus);
+        }
+        let mut removed = 0;
+        while remove_something(&mut t) {
+            removed += 1;
+            assert!(t.is_available(t.focus), "left on {:?}", t.focus);
+        }
+        assert!(removed > 0);
+        t.undo();
+        assert!(t.is_available(t.focus));
+    }
+
+    #[test]
+    fn up_and_down_move_between_grid_rows() {
+        let mut t = GenericTable::new("monte-carlo", 1).unwrap();
+        let board = crate::generic_board::GenericBoard::for_game(&t.game);
+        let tableau = t.game.spec().zones_of(ZoneRole::Tableau);
+        t.focus = Spot {
+            zone: tableau[2],
+            index: 0,
+        };
+        let start = board.slot(t.focus.zone).unwrap();
+        assert!(t.moves_by_rows());
+        t.change_row(true, |zone| board.slot(zone));
+        let below = board.slot(t.focus.zone).unwrap();
+        assert_eq!(below.x, start.x);
+        assert!(below.y > start.y);
+        t.change_row(false, |zone| board.slot(zone));
+        assert_eq!(t.focus.zone, tableau[2]);
+        // Klondike-style tables keep Up and Down for depth.
+        assert!(!table(1).moves_by_rows());
+    }
+
+    #[test]
+    fn row_movement_stays_on_the_pyramid_and_columns_keep_depth() {
+        let mut checked = false;
+        'seeds: for seed in 0..50 {
+            let mut t = GenericTable::new("giza", seed).unwrap();
+            let board = crate::generic_board::GenericBoard::for_game(&t.game);
+            let y = |s: Spot| board.slot(s.zone).unwrap().y;
+            loop {
+                let open: Vec<Spot> = spots(&t)
+                    .into_iter()
+                    .filter(|&s| t.role(s.zone) == ZoneRole::Pyramid && t.is_available(s))
+                    .collect();
+                let low = open.iter().copied().max_by(|&a, &b| y(a).total_cmp(&y(b)));
+                let above = low.map(|low| {
+                    open.iter()
+                        .map(|&s| y(s))
+                        .filter(|&row| row < y(low))
+                        .fold(f32::MIN, f32::max)
+                });
+                if let (Some(low), Some(above)) = (low, above.filter(|&row| row > f32::MIN)) {
+                    t.focus = low;
+                    t.change_row(false, |zone| board.slot(zone));
+                    assert_eq!(t.role(t.focus.zone), ZoneRole::Pyramid);
+                    assert_eq!(y(t.focus), above);
+                    checked = true;
+                    break 'seeds;
+                }
+                if !remove_something(&mut t) {
+                    continue 'seeds;
+                }
+            }
+        }
+        assert!(checked, "no deal exposed two pyramid rows");
+
+        let mut t = GenericTable::new("fourteen-out", 1).unwrap();
+        t.change_pile(1);
+        assert!(!t.moves_by_rows());
+    }
+
+    #[test]
+    fn an_empty_stock_stays_a_stop_while_it_can_close_gaps() {
+        for seed in 0..500 {
+            let mut t = GenericTable::new("monte-carlo", seed).unwrap();
+            let stock = t.game.spec().first_of(ZoneRole::Stock).unwrap();
+            loop {
+                let spot = Spot {
+                    zone: stock,
+                    index: 0,
+                };
+                if t.game.zone(stock).is_empty() && t.stock_action().is_some() {
+                    assert!(t.is_available(spot));
+                    return;
+                }
+                if !remove_something(&mut t) {
+                    let moves = t.game.move_count();
+                    t.draw();
+                    if t.game.move_count() == moves {
+                        break;
+                    }
+                }
+            }
+        }
+        panic!("no deal reached an empty stock with a gap");
     }
 
     #[test]

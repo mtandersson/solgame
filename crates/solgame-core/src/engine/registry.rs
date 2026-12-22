@@ -7,8 +7,6 @@ use super::{
     accordion::{accordion, ACCORDION},
     aces_up::{aces_up, ACES_UP},
     australian_patience::{australian_patience, AUSTRALIAN_PATIENCE},
-    bakers_dozen::{bakers_dozen, BAKERS_DOZEN},
-    bakers_dozen::{portuguese_solitaire, realm, PORTUGUESE_SOLITAIRE, REALM},
     batsford::{batsford, BATSFORD},
     black_hole::{black_hole, BLACK_HOLE},
     bristol::{bristol, BRISTOL},
@@ -59,11 +57,6 @@ use super::{
         black_widow, grounds_for_a_divorce, relaxed_spider, spider, spider_with_profile, tarantula,
         will_o_the_wisp, SpiderProfile, BLACK_WIDOW, GROUNDS_FOR_A_DIVORCE, RELAXED_SPIDER,
         SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT, TARANTULA, WILL_O_THE_WISP,
-    },
-    streets_and_alleys::{
-        beleaguered_castle, castles_in_spain, chessboard, citadel, fortress, streets_and_alleys,
-        stronghold, BELEAGUERED_CASTLE, CASTLES_IN_SPAIN, CHESSBOARD, CITADEL, FORTRESS,
-        STREETS_AND_ALLEYS, STRONGHOLD,
     },
     supply::{
         auld_lang_syne, carpet, congress, eagle_wing, royal_east, AULD_LANG_SYNE, CARPET, CONGRESS,
@@ -821,31 +814,7 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
-    Definition {
-        id: STREETS_AND_ALLEYS,
-        factory: streets_and_alleys,
-        metadata: Metadata {
-            desktop: DesktopProfile::DEFAULT,
-            name: "Streets and Alleys",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Build down by rank and move only one exposed card at a time.",
-                layout: "Eight columns hold all 52 cards face up: seven in each of the first four, six in each of the last four. The four foundations start empty.",
-                stock: "There is no stock, waste or redeal.",
-                tip: "Free a column when you can; its empty space can hold any exposed card.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "An ordinary move takes the top card. Drag a linked stack if spare columns can hold the separate steps.",
-                    "Build columns down one rank at a time, regardless of suit or colour.",
-                    "Any exposed card can fill an empty column.",
-                    "Start a foundation with an ace, then build up in the same suit. Cards cannot move back from foundations.",
-                ],
-            },
-            difficulty: Difficulty::Hard,
-            tags: &["foundations", "single card", "open tableau", "no stock"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::streets_and_alleys::classic::DEFINITION,
     Definition {
         id: SIMPLE_SIMON,
         factory: simple_simon,
@@ -1367,33 +1336,7 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
-    Definition {
-        id: BAKERS_DOZEN,
-        factory: bakers_dozen,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::ThirteenHomes),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Baker's Dozen",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Build four suited foundations from thirteen columns with no spare cells.",
-                layout: "Each column begins with four open cards. Kings sit at the bottom of their own column.",
-                stock: "The whole deck is on the table from the start. There is no stock or redeal.",
-                tip: "Look at the cards already visible under a column before covering its top card.",
-                objective: "Move all 52 cards to their suited Ace-to-King foundations.",
-                moves: &[
-                    "Only the exposed top card of a column can move.",
-                    "Build a column downward by one rank, regardless of suit. An empty column cannot be refilled.",
-                    "Place Aces on the foundations and build each up in suit through King.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["thirteen columns", "open tableau", "singles", "no stock"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::bakers_dozen::classic::DEFINITION,
     crate::games::freecell::forecell::DEFINITION,
     Definition {
         id: MONTE_CARLO,
@@ -1697,33 +1640,7 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
-    Definition {
-        id: FORTRESS,
-        factory: fortress,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::TenNumbered),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Fortress",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Build suited sequences in either direction across ten open columns.",
-                layout: "The first two columns start with six cards each and the other eight start with five. Every card is face up.",
-                stock: "The whole deck is already on the table.",
-                tip: "Keep an empty column free when you can; a single card of any rank can go there.",
-                objective: "Move all 52 cards to the four suited Ace-to-King foundations.",
-                moves: &[
-                    "Move only the exposed top card of a column.",
-                    "On an occupied column, play a card of the same suit exactly one rank higher or lower; Ace and King do not connect.",
-                    "Fill a vacant column with any exposed single card.",
-                ],
-            },
-            difficulty: Difficulty::Hard,
-            tags: &["castle", "open tableau", "suited neighbors", "no stock"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::streets_and_alleys::fortress::DEFINITION,
     Definition {
         id: SIMPLE_PAIRS,
         factory: simple_pairs,
@@ -2108,151 +2025,11 @@ static DEFINITIONS: &[Definition] = &[
             navigation: Navigation::Piles,
         },
     },
-    Definition {
-        id: BELEAGUERED_CASTLE,
-        factory: beleaguered_castle,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::CastleHomes(8)),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Beleaguered Castle",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "The four Aces start at home, leaving a fully open board.",
-                layout: "Four suited foundations start with their Aces. The other 48 cards form eight columns of six, all face up.",
-                stock: "Every card is already on the board. There is no stock or redeal.",
-                tip: "An empty column gives you room to set aside a card that blocks a useful sequence.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "Build down by one rank, regardless of suit. An ordinary move takes one exposed top card.",
-                    "Any available single card can fill an empty column.",
-                    "Drag a linked stack if there is a separate empty column to park each top card.",
-                    "Build each foundation up from Ace to King in its own suit.",
-                    "Foundation cards cannot return to the columns.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["foundations", "open tableau", "single card"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: CITADEL,
-        factory: citadel,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::CastleHomes(8)),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Citadel",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "The opening deal sends cards straight home whenever their suit is ready.",
-                layout: "The four Aces begin in suited foundations. Deal the remaining cards in rows of eight; each next suited rank goes straight home instead of filling its column seat.",
-                stock: "There is no stock after the opening deal.",
-                tip: "Check the foundations first: the opening can leave different ranks showing in each suit.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "Build down by one rank, regardless of suit. An ordinary move takes one exposed top card.",
-                    "Any available single card can fill an empty column.",
-                    "Drag a linked stack if there is a separate empty column to park each top card.",
-                    "Build each foundation up from Ace to King in its own suit.",
-                    "Foundation cards cannot return to the columns.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["foundations", "open tableau", "single card"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: CHESSBOARD,
-        factory: chessboard,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::CastleHomes(10)),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Chessboard",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Choose the first foundation rank and build round the ends of the ranks.",
-                layout: "Ten fully exposed columns start with six cards in each of the first two and five in each of the others. All four foundations are empty.",
-                stock: "All 52 cards are in the columns. There is no stock or redeal.",
-                tip: "Pick a common foundation start that is within reach in several suits.",
-                objective: "Build four suited 13-card foundations, all starting at the same chosen rank.",
-                moves: &[
-                    "Build up or down by one rank in the same suit. Ace and King are neighbours in either direction.",
-                    "Any available single card can fill an empty column.",
-                    "Drag a linked stack if there is a separate empty column to park each top card.",
-                    "The first card sent home sets the start for every suit. Build each home up in suit, wrapping from King to Ace.",
-                    "Foundation cards cannot return to the columns.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["foundations", "open tableau", "single card"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: CASTLES_IN_SPAIN,
-        factory: castles_in_spain,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::ThirteenHomes),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Castles in Spain",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Uncover thirteen short columns while building in alternating colours.",
-                layout: "Each column starts with three hidden cards and one open card. The four suited foundations are empty.",
-                stock: "All 52 cards have been dealt; there is no stock or redeal.",
-                tip: "Use an empty column to expose another covered card, even when the card you can move is not a King.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "An ordinary move takes one exposed top card, building down by one rank in alternating colours. Turn up a card when uncovered.",
-                    "Any available single card can fill an empty column.",
-                    "Drag a linked stack if there is a separate empty column to park each top card.",
-                    "Build each foundation up from Ace to King in its own suit.",
-                    "Foundation cards cannot return to the columns.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["foundations", "hidden tableau", "single card"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: STRONGHOLD,
-        factory: stronghold,
-        metadata: Metadata {
-            desktop: DesktopProfile {
-                board: BoardProfile::Columns(Strip::CastleCell),
-                ..DesktopProfile::DEFAULT
-            },
-            name: "Stronghold",
-            family: Family::Other,
-            rules: RuleText {
-                summary: "Use a single holding cell to open up a fully visible game.",
-                layout: "The first four columns start with seven cards and the other four with six. All cards are face up; the cell and foundations are empty.",
-                stock: "There is no stock or redeal.",
-                tip: "Keep the cell free until a single held card can unlock a useful move.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "Build down by one rank, ignoring suit. The cell holds one card, which can later play to a column or foundation. The cell does not count as a spare column.",
-                    "Any available single card can fill an empty column.",
-                    "Drag a linked stack if there is a separate empty column to park each top card.",
-                    "Build each foundation up from Ace to King in its own suit.",
-                    "Foundation cards cannot return to the columns.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["foundations", "open tableau", "one cell"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::streets_and_alleys::beleaguered_castle::DEFINITION,
+    crate::games::streets_and_alleys::citadel::DEFINITION,
+    crate::games::streets_and_alleys::chessboard::DEFINITION,
+    crate::games::streets_and_alleys::castles_in_spain::DEFINITION,
+    crate::games::streets_and_alleys::stronghold::DEFINITION,
     Definition {
         id: LA_BELLE_LUCIE,
         factory: la_belle_lucie,
@@ -3167,54 +2944,8 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::forty_thieves::gypsy::DEFINITION,
     crate::games::forty_thieves::yeast_dough::DEFINITION,
     crate::games::forty_thieves::nomad::DEFINITION,
-    Definition {
-        id: PORTUGUESE_SOLITAIRE,
-        factory: portuguese_solitaire,
-        metadata: Metadata {
-            desktop: DesktopProfile { board: BoardProfile::Columns(Strip::ThirteenHomes), ..DesktopProfile::DEFAULT },
-            name: "Portuguese Solitaire",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Build down by rank and reserve vacancies for Kings.",
-                layout: "Thirteen open columns of four cards, dealt without rearranging Kings.",
-                stock: "All cards start on the table; there is no stock.",
-                tip: "An empty column gives an exposed King somewhere to go.",
-                objective: FOUNDATIONS,
-                moves: &[
-                    "Move one card onto a card exactly one rank higher, regardless of suit or colour.",
-                    "Only a King fills an empty column.",
-                    "Build up in suit from Ace. A foundation top can return to a legal column.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["open tableau", "one card at a time"],
-            navigation: Navigation::Piles,
-        },
-    },
-    Definition {
-        id: REALM,
-        factory: realm,
-        metadata: Metadata {
-            desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
-            name: "Realm",
-            family: Family::FreeCell,
-            rules: RuleText {
-                summary: "Build in both directions and send cards to either end of each suit.",
-                layout: "Four open columns of seven cards followed by four open columns of six.",
-                stock: "All cards start on the table; there is no stock.",
-                tip: "A middle rank can fit either home as the two ends of its suit approach.",
-                objective: "Move all 52 cards to the eight suited foundations, four rising from Ace and four falling from King.",
-                moves: &[
-                    "Move one card onto an adjacent rank of the opposite colour, up or down. Ace and King do not touch.",
-                    "A vacant column cannot be refilled.",
-                    "The first four foundations start at Ace and build up in suit. The last four start at King and build down in suit. Foundation cards stay there.",
-                ],
-            },
-            difficulty: Difficulty::Moderate,
-            tags: &["open tableau", "two foundation directions"],
-            navigation: Navigation::Piles,
-        },
-    },
+    crate::games::bakers_dozen::portuguese_solitaire::DEFINITION,
+    crate::games::bakers_dozen::realm::DEFINITION,
     Definition {
         id: KING_ALBERT,
         factory: king_albert,
@@ -3639,6 +3370,13 @@ pub fn lookup_str(id: &str) -> Option<&'static Entry> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::{
+        bakers_dozen::{bakers_dozen, portuguese_solitaire, realm},
+        streets_and_alleys::{
+            beleaguered_castle, castles_in_spain, chessboard, citadel, fortress,
+            streets_and_alleys, stronghold,
+        },
+    };
     use crate::engine::{
         cell_games::{
             clink, double_freecell_traditional, footling, four_colours, headquarters,

@@ -1,4 +1,6 @@
-//! Table overlays: project an engine hint onto the current board and paint its cue.
+//! Table rendering and hint overlays.
+
+pub(crate) mod pyramid;
 
 use crate::{drop_targets, hint_cue};
 use macroquad::prelude::Rect;

@@ -238,7 +238,7 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
             (0., 0.),
         ),
     };
-    Some(Free {
+    let mut free = Free {
         slots,
         order,
         step,
@@ -250,7 +250,81 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
             Grid::StockLattice { fan_height } => Some(f32::from(fan_height)),
             _ => None,
         },
-    })
+    };
+    if free.dial.is_none() {
+        // Cards that lie across each other keep their pattern when enlarged.
+        let fans = fan_all
+            || spec
+                .zones
+                .iter()
+                .any(|zone| matches!(zone.layout, Layout::FanDown));
+        free.fit(fans, matches!(grid, Grid::Peaks | Grid::PyramidWithSides));
+    }
+    Some(free)
+}
+
+/// Widest card a grid grows to, in board units.
+const MAX_CARD_WIDTH: f32 = 100.;
+/// How far rows with fans, rows without, and columns move apart.
+const MAX_FAN_STRETCH: f32 = 1.3;
+const MAX_ROW_STRETCH: f32 = 1.25;
+const MAX_COLUMN_STRETCH: f32 = 1.25;
+/// Face-down cards of a fan show this much when there is room for it.
+const HIDDEN_STEP: f32 = 13.;
+
+impl Free {
+    /// Spend the room beyond the nominal board (#800): first on looser fans and
+    /// rows, then on larger cards up to a limit. The layout is centred across
+    /// the table and otherwise unchanged at nominal size.
+    fn fit(&mut self, fans: bool, rigid: bool) {
+        use crate::board::{extra_height, visible_span, TABLEAU_BOTTOM};
+        let Some(bounds) = self.slots.iter().copied().reduce(|a, b| a.combine_with(b)) else {
+            return;
+        };
+        let (span_x, span) = visible_span();
+        let nominal = TABLEAU_BOTTOM - bounds.y;
+        let growth = (nominal + extra_height()) / nominal;
+        let width = self.slots[0].w;
+        let largest = (MAX_CARD_WIDTH / width)
+            .min((span - 40.) / bounds.w)
+            .max(1.);
+        let (cards, rows) = if fans && !rigid {
+            let rows = growth.min(MAX_FAN_STRETCH);
+            ((growth / rows).min(largest), rows)
+        } else {
+            let cards = growth.min(largest);
+            let rows = if rigid { 1. } else { MAX_ROW_STRETCH };
+            (cards, (growth / cards).min(rows))
+        };
+        let columns = if rigid {
+            1.
+        } else {
+            let pitches = (bounds.w - width) * cards;
+            let room = (span - 40. - width * cards) / pitches.max(1.);
+            (span / 1000.).min(MAX_COLUMN_STRETCH).min(room).max(1.)
+        };
+        // Tables without fans do not grow downwards during play, so what is
+        // still left goes above them too.
+        let top = if fans && !rigid {
+            bounds.y
+        } else {
+            bounds.y + (growth - cards * rows) * nominal * 0.4
+        };
+        let across = (bounds.w - width) * cards * columns + width * cards;
+        let left = span_x + (span - across) / 2.;
+        for slot in &mut self.slots {
+            *slot = Rect::new(
+                left + (slot.x - bounds.x) * cards * columns,
+                top + (slot.y - bounds.y) * cards * rows,
+                slot.w * cards,
+                slot.h * cards,
+            );
+        }
+        let down = cards * rows;
+        self.step = (self.step.0 * down, self.step.1 * down);
+        self.fan_height = self.fan_height.map(|height| height * down);
+        self.cell_fan_height = self.cell_fan_height.map(|height| height * down);
+    }
 }
 
 pub struct GenericBoard {
@@ -458,8 +532,8 @@ impl GenericBoard {
     }
 
     /// Whether card sizes follow the room on the table instead of being fixed.
-    pub fn cards_fill_table(&self, game: &RuleGame) -> bool {
-        self.whole_faces() || crate::pyramid_board::layout(game.spec()).is_some()
+    pub fn cards_fill_table(&self) -> bool {
+        self.free.is_some()
     }
 
     /// How far the zone's cards are turned, in radians clockwise, each around
@@ -486,23 +560,9 @@ impl GenericBoard {
             if let Some(dial) = &free.dial {
                 return dial.cards(zone.index(), cards.iter().map(|card| card.face_up));
             }
-            let steps: Vec<f32> = if self.fanned(game, zone) {
-                cards
-                    .iter()
-                    .map(|card| {
-                        (if card.face_up {
-                            free.step.1
-                        } else {
-                            free.step.0
-                        }) * crate::card_spacing::factor()
-                    })
-                    .collect()
-            } else {
-                vec![0.; cards.len()]
-            };
             // Squeeze a long fan before the next row or the board bottom.
-            let spread: f32 = steps.iter().rev().skip(1).sum();
-            let mut room = crate::board::TABLEAU_BOTTOM - base.y - base.h;
+            let bottom = crate::board::TABLEAU_BOTTOM + crate::board::extra_height();
+            let mut room = bottom - base.y - base.h;
             let fan_height = if game.spec().zones[zone.index()].role == ZoneRole::Cell {
                 free.cell_fan_height.or(free.fan_height)
             } else {
@@ -511,6 +571,26 @@ impl GenericBoard {
             if let Some(height) = fan_height {
                 room = room.min(height - base.h);
             }
+            let fanned = self.fanned(game, zone);
+            let spacing = crate::card_spacing::factor();
+            let covered = &cards[..cards.len().saturating_sub(1)];
+            let faces = covered.iter().filter(|card| card.face_up).count();
+            let backs = covered.len() - faces;
+            // Show the backs of a fan too, as far as its faces leave room.
+            let mut hidden = free.step.0 * spacing;
+            if fan_height.is_some() && free.step.1 > 0. && backs > 0 {
+                let left = room - faces as f32 * free.step.1 * spacing;
+                hidden = (left / backs as f32).min(HIDDEN_STEP * spacing).max(hidden);
+            }
+            let steps: Vec<f32> = cards
+                .iter()
+                .map(|card| match (fanned, card.face_up) {
+                    (false, _) => 0.,
+                    (true, true) => free.step.1 * spacing,
+                    (true, false) => hidden,
+                })
+                .collect();
+            let spread: f32 = steps.iter().rev().skip(1).sum();
             let scale = if spread > room && spread > 0. {
                 room.max(0.) / spread
             } else {
@@ -705,6 +785,134 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn every_grid_game_uses_a_larger_table_without_new_overlaps_or_oversized_cards() {
+        let set = |x, width, extra| {
+            crate::board::set_visible_span(x, width);
+            crate::board::set_extra_height(extra);
+        };
+        let mut games = 0;
+        for entry in solgame_core::engine::registry::entries() {
+            let BoardProfile::Grid(grid) = entry.metadata().desktop.board else {
+                continue;
+            };
+            if matches!(grid, Grid::Dial) {
+                continue;
+            }
+            games += 1;
+            let mut game = entry.start(9).unwrap();
+            for _ in 0..8 {
+                let Some(&action) = game.legal_actions().first() else {
+                    break;
+                };
+                game.apply(action).unwrap();
+            }
+            let id = game.spec().id.as_str().to_owned();
+            let zones: Vec<_> = (0..game.spec().zones.len())
+                .map(|i| ZoneId(i as u16))
+                .collect();
+            set(0., 1000., 0.);
+            let nominal = GenericBoard::for_game(&game);
+            // Near-square, portrait, ultrawide, and a limited 4K window.
+            for (x, width, extra) in [
+                (0., 1000., 0.),
+                (0., 1000., 156.),
+                (0., 1000., 896.),
+                (-312., 1624., 0.),
+                (-384., 1768., 310.),
+            ] {
+                set(x, width, extra);
+                let board = GenericBoard::for_game(&game);
+                let slots: Vec<_> = zones.iter().map(|&z| board.slot(z).unwrap()).collect();
+                let all = slots
+                    .iter()
+                    .copied()
+                    .reduce(|a, b| a.combine_with(b))
+                    .unwrap();
+                assert!(
+                    (all.center().x - (x + width / 2.)).abs() < 0.1,
+                    "{id} centred"
+                );
+                for (i, &zone) in zones.iter().enumerate() {
+                    let old = nominal.slot(zone).unwrap();
+                    assert!(slots[i].w <= MAX_CARD_WIDTH.max(old.w) + 0.01, "{id}");
+                    assert!(
+                        (slots[i].h / slots[i].w - old.h / old.w).abs() < 0.001,
+                        "{id}"
+                    );
+                    for rect in board.card_rects(&game, zone).into_iter().chain([slots[i]]) {
+                        assert!(rect.x >= x - 0.1 && rect.right() <= x + width + 0.1, "{id}");
+                        let bottom = crate::board::TABLEAU_BOTTOM + extra;
+                        assert!(rect.y >= 80. && rect.bottom() <= bottom + 0.1, "{id}");
+                    }
+                    for j in 0..i {
+                        let before = old.intersect(nominal.slot(zones[j]).unwrap());
+                        if before.is_none_or(|r| r.w <= 0.1 || r.h <= 0.1) {
+                            let now = slots[i].intersect(slots[j]);
+                            assert!(now.is_none_or(|r| r.w <= 0.1 || r.h <= 0.1), "{id}");
+                        }
+                    }
+                    let covered = !game.spec().zones[i].blocked_by.is_empty();
+                    let accepts = desktop::accepts(
+                        board.profile.focus,
+                        game.spec(),
+                        game.spec().zones[i].role,
+                    );
+                    if let (Some(top), false, true) =
+                        (board.card_rects(&game, zone).last(), covered, accepts)
+                    {
+                        let point = top.center();
+                        let was = {
+                            set(0., 1000., 0.);
+                            let top = *nominal.card_rects(&game, zone).last().unwrap();
+                            let hit = nominal.hit(&game, top.center());
+                            set(x, width, extra);
+                            hit
+                        };
+                        assert_eq!(board.hit(&game, point), was, "{id} zone {i}");
+                    }
+                }
+            }
+        }
+        set(0., 1000., 0.);
+        assert!(games >= 70);
+    }
+
+    #[test]
+    fn backs_in_a_fan_close_up_gradually_as_the_pile_grows() {
+        let mut free = Free {
+            slots: vec![Rect::new(0., 84., 86., 108.)],
+            order: vec![ZoneId(0)],
+            step: (0., 22.),
+            fan_all: true,
+            fan_height: Some(170.),
+            cell_fan_height: None,
+            dial: None,
+        };
+        let game = generic("brunswick", 9);
+        let spec = game.spec();
+        // The longest opening pile with backs, given less and less room.
+        let zone = (0..spec.zones.len())
+            .map(|i| ZoneId(i as u16))
+            .max_by_key(|&z| game.zone(z).iter().filter(|c| !c.face_up).count())
+            .unwrap();
+        free.slots = vec![free.slots[0]; spec.zones.len()];
+        let mut board = GenericBoard::for_game(&game);
+        let mut last = f32::MAX;
+        for height in (108..=330).rev() {
+            free.fan_height = Some(height as f32);
+            board.free = Some(Free {
+                slots: free.slots.clone(),
+                order: free.order.clone(),
+                dial: None,
+                ..free
+            });
+            let end = board.card_rects(&game, zone).last().unwrap().y;
+            assert!(end <= last && (last == f32::MAX || last - end < 1.1));
+            last = end;
         }
     }
 

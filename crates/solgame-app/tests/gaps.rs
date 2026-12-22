@@ -274,7 +274,7 @@ fn gaps_shared_board_fits_and_seeded_redeal_win_survives_checkpoint() -> std::io
             }
         }
         let control = geometry.slot(ZoneId(52)).unwrap();
-        assert!(control.y + control.h < board::TABLEAU_BOTTOM);
+        assert!(control.y + control.h < board::TABLEAU_BOTTOM + board::extra_height());
         let hole = geometry.slot(ZoneId(12)).unwrap();
         assert_eq!(
             geometry

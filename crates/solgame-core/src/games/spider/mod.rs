@@ -1,0 +1,60 @@
+//! Spider-family declarations and parameterized suit profiles.
+
+use std::sync::Arc;
+
+use self::builders::build;
+use crate::engine::spider::{SpiderProfile, SpideretteSuits, SPIDER_4SUIT_SHUFFLE_REVISION};
+use crate::engine::GameSpec;
+use crate::Suit;
+
+pub(crate) mod black_widow;
+mod builders;
+pub(crate) mod four_suit;
+pub(crate) mod grounds_for_a_divorce;
+pub(crate) mod one_suit;
+pub(crate) mod relaxed_spider;
+pub(crate) mod scorpion;
+pub(crate) mod simple_simon;
+pub(crate) mod spiderette;
+pub(crate) mod tarantula;
+pub(crate) mod two_suit;
+pub(crate) mod will_o_the_wisp;
+
+/// Compatibility factory for the two original generic profiles.
+pub fn spider(two_suit: bool) -> Arc<GameSpec> {
+    spider_with_profile(if two_suit {
+        SpiderProfile::TwoSuit
+    } else {
+        SpiderProfile::OneSuit
+    })
+}
+
+pub fn spider_with_profile(profile: SpiderProfile) -> Arc<GameSpec> {
+    let (id, title, run_suits) = match profile {
+        SpiderProfile::OneSuit => (
+            one_suit::IDENTITY.key,
+            one_suit::IDENTITY.title,
+            Some(vec![Suit::Spades; 8]),
+        ),
+        SpiderProfile::TwoSuit => (
+            two_suit::IDENTITY.key,
+            two_suit::IDENTITY.title,
+            Some([[Suit::Hearts; 4], [Suit::Spades; 4]].concat()),
+        ),
+        SpiderProfile::FourSuit => (four_suit::IDENTITY.key, four_suit::IDENTITY.title, None),
+        SpiderProfile::Spiderette => return spiderette::spiderette(SpideretteSuits::Four),
+    };
+    let revision = if profile == SpiderProfile::FourSuit {
+        SPIDER_4SUIT_SHUFFLE_REVISION
+    } else {
+        1
+    };
+    build(
+        id,
+        title,
+        run_suits,
+        false,
+        revision,
+        matches!(profile, SpiderProfile::TwoSuit | SpiderProfile::FourSuit),
+    )
+}

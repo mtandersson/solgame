@@ -6,5 +6,6 @@ pub(crate) mod flower_garden;
 pub(crate) mod forty_thieves;
 pub(crate) mod freecell;
 pub(crate) mod klondike;
+pub(crate) mod spider;
 pub(crate) mod streets_and_alleys;
 pub(crate) mod yukon;

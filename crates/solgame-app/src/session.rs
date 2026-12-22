@@ -1,8 +1,11 @@
 //! Typed, renderer-free access to Klondike.
 //! A snapshot contains only information a player may see on the board.
-use crate::klondike_game::KlondikeGame as Game;
-
-use solgame_core::Move;
+use crate::generic_table::GenericTable;
+use solgame_core::engine::{
+    assist,
+    klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3},
+    Action, Game as _, ZoneId, ZoneRole,
+};
 pub use solgame_core::{Card, Destination, DrawProfile, Source, Suit};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -41,42 +44,55 @@ pub struct Snapshot {
     pub stock_count: usize,
     pub waste_visible: Vec<Card>,
     pub foundations: [Foundation; 4],
-    pub columns: [Vec<VisibleCard>; Game::COLUMN_COUNT],
+    pub columns: [Vec<VisibleCard>; COLUMNS],
     pub moves: usize,
     pub can_redo: bool,
     pub won: bool,
 }
 
+const COLUMNS: usize = 7;
+
 pub struct Session {
-    game: Game,
+    table: GenericTable,
+    draw: DrawProfile,
+}
+
+fn deal(seed: u64, draw: DrawProfile) -> GenericTable {
+    let id = match draw {
+        DrawProfile::One => KLONDIKE_DRAW1,
+        DrawProfile::Three => KLONDIKE_DRAW3,
+    };
+    GenericTable::new(id, seed).expect("Klondike is a registered game")
 }
 
 impl Session {
     pub fn new(seed: u64, draw_profile: DrawProfile) -> Self {
         Self {
-            game: Game::with_draw_profile(seed, draw_profile),
+            table: deal(seed, draw_profile),
+            draw: draw_profile,
         }
     }
 
     pub fn snapshot(&self) -> Snapshot {
-        snapshot_of(&self.game)
+        snapshot_of(&self.table, self.draw)
     }
 
     /// The same legality check the rules engine uses. No speculation, hidden
     /// cards or unreachable moves are reported.
     pub fn legal_actions(&self) -> Vec<Command> {
-        if self.game.is_won() {
+        let game = &self.table.game;
+        if game.is_won() {
             return Vec::new();
         }
         let mut actions = Vec::new();
-        if self.game.can_apply(Move::Draw) {
+        if game.can_apply(Action::Draw) {
             actions.push(Command::Draw);
         }
+        let columns = self.zones(ZoneRole::Tableau);
         let sources = std::iter::once(Source::Waste)
             .chain(Suit::ALL.map(Source::Foundation))
-            .chain((0..Game::COLUMN_COUNT).flat_map(|column| {
-                self.game
-                    .column(column)
+            .chain(columns.iter().enumerate().flat_map(|(column, &zone)| {
+                game.zone(zone)
                     .iter()
                     .enumerate()
                     .filter(|(_, entry)| entry.face_up)
@@ -86,9 +102,9 @@ impl Session {
             for to in Suit::ALL
                 .map(Destination::Foundation)
                 .into_iter()
-                .chain((0..Game::COLUMN_COUNT).map(Destination::Tableau))
+                .chain((0..COLUMNS).map(Destination::Tableau))
             {
-                if self.game.can_apply(Move::Transfer { from, to }) {
+                if self.transfer(from, to).is_some_and(|a| game.can_apply(a)) {
                     actions.push(Command::Move { from, to });
                 }
             }
@@ -98,54 +114,106 @@ impl Session {
 
     /// Rejected commands leave the board and history untouched.
     pub fn execute(&mut self, command: Command) -> Result<Snapshot, CommandError> {
-        dispatch(&mut self.game, command)?;
-        Ok(self.snapshot())
+        let action = match command {
+            Command::Draw => Some(Action::Draw),
+            Command::Move { from, to } => self.transfer(from, to),
+            Command::QuickMove(from) => self.quick(from),
+            Command::Undo => {
+                if self.table.game.move_count() == 0 {
+                    return Err(CommandError::NothingToUndo);
+                }
+                self.table.undo();
+                return Ok(self.snapshot());
+            }
+            Command::Redo => {
+                if !self.table.can_redo() {
+                    return Err(CommandError::NothingToRedo);
+                }
+                self.table.redo();
+                return Ok(self.snapshot());
+            }
+            Command::Restart => {
+                self.table = deal(self.table.game.seed(), self.draw);
+                return Ok(self.snapshot());
+            }
+        };
+        // A won deal takes no card back.
+        match action {
+            Some(action) if !self.table.game.is_won() && self.table.execute(action).is_ok() => {
+                Ok(self.snapshot())
+            }
+            _ => Err(CommandError::IllegalMove),
+        }
+    }
+
+    fn zones(&self, role: ZoneRole) -> Vec<ZoneId> {
+        self.table.game.spec().zones_of(role)
+    }
+
+    /// The foundations stand in the order of [`Suit::ALL`].
+    fn home(&self, suit: Suit) -> Option<ZoneId> {
+        self.zones(ZoneRole::Foundation).get(suit as usize).copied()
+    }
+
+    /// The engine move between two named places, if both hold that much.
+    fn transfer(&self, from: Source, to: Destination) -> Option<Action> {
+        let (from, count) = match from {
+            Source::Waste => (self.zones(ZoneRole::Waste).pop()?, 1),
+            Source::Foundation(suit) => (self.home(suit)?, 1),
+            Source::Tableau { column, index } => {
+                let zone = *self.zones(ZoneRole::Tableau).get(column)?;
+                (zone, self.table.game.zone(zone).len().checked_sub(index)?)
+            }
+        };
+        let to = match to {
+            Destination::Tableau(column) => *self.zones(ZoneRole::Tableau).get(column)?,
+            Destination::Foundation(suit) => self.home(suit)?,
+        };
+        Some(Action::Move {
+            from,
+            count: u8::try_from(count).ok().filter(|&c| c > 0)?,
+            to,
+        })
+    }
+
+    /// One exposed card to its foundation.
+    fn quick(&self, from: Source) -> Option<Action> {
+        let zone = match from {
+            Source::Waste => self.zones(ZoneRole::Waste).pop()?,
+            Source::Tableau { column, index } => {
+                let zone = *self.zones(ZoneRole::Tableau).get(column)?;
+                let exposed = self.table.game.zone(zone).len().checked_sub(1)?;
+                (index == exposed).then_some(zone)?
+            }
+            Source::Foundation(_) => return None,
+        };
+        assist::foundation_action(&self.table.game, zone)
     }
 }
 
-fn dispatch(game: &mut Game, command: Command) -> Result<(), CommandError> {
-    let mv = match command {
-        Command::Draw => game.has_stock().then_some(Move::Draw),
-        Command::Move { from, to } => {
-            (valid_source(from) && valid_destination(to)).then_some(Move::Transfer { from, to })
-        }
-        Command::QuickMove(from) => valid_source(from)
-            .then(|| game.foundation_move(from))
-            .flatten(),
-        Command::Undo => return game.undo().then_some(()).ok_or(CommandError::NothingToUndo),
-        Command::Redo => return game.redo().then_some(()).ok_or(CommandError::NothingToRedo),
-        Command::Restart => {
-            *game = Game::with_draw_profile(game.seed(), game.draw_profile());
-            return Ok(());
-        }
-    };
-    // A won deal takes no card back.
-    match mv {
-        Some(mv) if !game.is_won() && game.apply(mv).is_ok() => Ok(()),
-        _ => Err(CommandError::IllegalMove),
-    }
-}
-
-fn snapshot_of(game: &Game) -> Snapshot {
-    let draw = match game.draw_profile() {
+fn snapshot_of(table: &GenericTable, draw_profile: DrawProfile) -> Snapshot {
+    let game = &table.game;
+    let spec = game.spec();
+    let draw = match draw_profile {
         DrawProfile::One => 1,
         DrawProfile::Three => 3,
     };
-    let waste = game.waste();
+    let cards = |zone: ZoneId| game.zone(zone).iter().map(|c| c.card);
+    let first = |role| spec.first_of(role).expect("Klondike has this pile");
+    let waste: Vec<_> = cards(first(ZoneRole::Waste)).collect();
+    let homes = spec.zones_of(ZoneRole::Foundation);
+    let columns = spec.zones_of(ZoneRole::Tableau);
     Snapshot {
         seed: game.seed(),
-        draw_profile: game.draw_profile(),
-        stock_count: game.stock_len(),
+        draw_profile,
+        stock_count: game.zone(first(ZoneRole::Stock)).len(),
         waste_visible: waste[waste.len().saturating_sub(draw)..].to_vec(),
-        foundations: Suit::ALL.map(|suit| {
-            let pile = game.foundation(suit);
-            Foundation {
-                count: pile.len(),
-                top: pile.last().copied(),
-            }
+        foundations: std::array::from_fn(|i| Foundation {
+            count: game.zone(homes[i]).len(),
+            top: cards(homes[i]).next_back(),
         }),
-        columns: std::array::from_fn(|col| {
-            game.column(col)
+        columns: std::array::from_fn(|i| {
+            game.zone(columns[i])
                 .iter()
                 .map(|card| {
                     if card.face_up {
@@ -157,24 +225,15 @@ fn snapshot_of(game: &Game) -> Snapshot {
                 .collect()
         }),
         moves: game.move_count(),
-        can_redo: game.can_redo(),
+        can_redo: table.can_redo(),
         won: game.is_won(),
     }
-}
-
-fn valid_source(from: Source) -> bool {
-    !matches!(from, Source::Tableau { column, .. } if column >= Game::COLUMN_COUNT)
-}
-
-fn valid_destination(to: Destination) -> bool {
-    !matches!(to, Destination::Tableau(column) if column >= Game::COLUMN_COUNT)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::generic_table::{GenericTable, Spot};
-    use solgame_core::engine::{Game as _, ZoneRole};
+    use crate::generic_table::Spot;
     const REPLAY: &str = include_str!("../../solgame-core/tests/fixtures/seed-5.replay");
 
     /// The same token as a command here and as two clicks on the shared table.
@@ -245,7 +304,7 @@ mod tests {
     }
 
     fn shown(window: &GenericTable) -> Snapshot {
-        snapshot_of(&Game::from_rules(window.game.clone()).unwrap())
+        snapshot_of(window, DrawProfile::One)
     }
 
     #[test]

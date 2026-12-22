@@ -18,6 +18,7 @@ pub mod golf_game;
 pub mod history;
 pub mod host;
 pub mod klondike_game;
+pub mod own_rules;
 pub mod pyramid_board;
 pub mod pyramid_game;
 pub mod resume;

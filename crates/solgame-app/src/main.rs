@@ -1605,7 +1605,8 @@ fn history_body(
                     let y = rect.y + 23.;
                     let name = win.deal.variant.title();
                     let seconds = win.elapsed_ms / 1000;
-                    words(name, 184., y, 18., rgb(palette().ink));
+                    let name = art::shortened(name, 18., 178.);
+                    words(&name, 184., y, 18., rgb(palette().ink));
                     let seed = win.deal.seed.to_string();
                     words(
                         &seed,
@@ -3739,6 +3740,7 @@ async fn main() {
     let monitor = window_size::Monitor::watch(APP_ID);
     motion_speed::load();
     spacing_setting::load();
+    catalog::load_own_rules();
     auto_policy::load();
     prevent_quit();
     let mut look = Appearance::load();

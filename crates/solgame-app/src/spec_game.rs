@@ -116,7 +116,7 @@ impl SpecGame {
     }
 
     pub fn title(self) -> &'static str {
-        self.entry().metadata().name
+        crate::own_rules::name(self).unwrap_or(self.entry().metadata().name)
     }
 
     pub fn shuffle_version(self) -> u8 {

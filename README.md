@@ -164,6 +164,12 @@ Press **F10** for the game catalog. Type to filter variants, then use the arrow
 keys and Enter to choose one. Favorite markers are saved locally. Opening the
 catalog does not replace your deal; choosing another game requires confirmation.
 
+Press **F8** in the catalog to save your own rules for the selected game: how
+many cards the stock turns, how often it may be dealt again and what an empty
+column takes. They get a name, a place next to the original game, and saves and
+statistics of their own. F8 on your own rules changes or deletes them; finished
+games stay in the history. Games without these settings do not offer them.
+
 On a fresh deal or replay, cards glide individually into place, including the
 initial waste card in Golf. A click during the brief animation
 settles the board without selecting or dragging a card; click again to play.

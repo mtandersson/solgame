@@ -1,6 +1,7 @@
 //! Checkpoint slot paths, bounded filesystem reads, and atomic replacement.
 
 use super::{invalid, Store, MAX_FILE};
+use crate::spec_game::SpecGame;
 use solgame_core::engine::save;
 use std::{
     fs::{self, File, OpenOptions},
@@ -54,6 +55,29 @@ impl Store {
             return Err(invalid("Unsafe game id for a save slot"));
         }
         Ok(Self::new(dir.join(format!("{game_id}.bin"))))
+    }
+
+    /// Games with the player's own rules that have an unfinished deal in a slot.
+    pub fn own_rules_slots() -> Vec<SpecGame> {
+        Self::for_user()
+            .map(|main| Self::own_rules_in(&main.0.with_file_name("saves")))
+            .unwrap_or_default()
+    }
+
+    fn own_rules_in(dir: &Path) -> Vec<SpecGame> {
+        let Ok(files) = fs::read_dir(dir) else {
+            return Vec::new();
+        };
+        let mut games: Vec<_> = files
+            .flatten()
+            .filter_map(|file| {
+                let name = file.file_name();
+                SpecGame::from_id(name.to_str()?.strip_suffix(".bin")?)
+            })
+            .filter(|game| game.has_own_rules())
+            .collect();
+        games.sort_unstable();
+        games
     }
 
     pub fn exists(&self) -> bool {
@@ -119,4 +143,22 @@ impl Store {
         File::open(dir)?.sync_all()?;
         Ok(())
     }
+}
+
+#[test]
+fn slots_of_own_rules_are_found_by_file_name() -> io::Result<()> {
+    let dir = std::env::temp_dir().join(format!("solgame-own-slots-{}", std::process::id()));
+    fs::create_dir_all(&dir)?;
+    for name in [
+        "freecell--ek.bin",
+        "freecell.bin",
+        "freecell--zz.bin",
+        "x.tmp",
+    ] {
+        fs::write(dir.join(name), b"")?;
+    }
+    let found = Store::own_rules_in(&dir);
+    assert_eq!(found, [SpecGame::from_id("freecell--ek").unwrap()]);
+    assert!(Store::own_rules_in(&dir.join("missing")).is_empty());
+    fs::remove_dir_all(dir)
 }

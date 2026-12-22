@@ -141,7 +141,10 @@ fn favorites_round_trip_without_overwriting_bad_data() -> std::io::Result<()> {
     std::fs::create_dir(&dir)?;
     let result = (|| {
         let path = dir.join("favorites.conf");
-        assert_eq!(read_favorites(&path)?, vec![false; VARIANTS.len()]);
+        assert_eq!(
+            read_favorites(&path, &VARIANTS)?,
+            vec![false; VARIANTS.len()]
+        );
         let favorites: Vec<bool> = VARIANTS
             .iter()
             .map(|variant| {
@@ -149,16 +152,18 @@ fn favorites_round_trip_without_overwriting_bad_data() -> std::io::Result<()> {
             })
             .collect();
         std::fs::write(&path, "solgame-favorites-v1\nklondike-one\nspider-one\n")?;
-        assert_eq!(read_favorites(&path)?, favorites);
-        save_favorites(&path, &favorites)?;
-        assert_eq!(read_favorites(&path)?, favorites);
+        assert_eq!(read_favorites(&path, &VARIANTS)?, favorites);
+        save_favorites(&path, &VARIANTS, &favorites)?;
+        assert_eq!(read_favorites(&path, &VARIANTS)?, favorites);
         let all = vec![true; VARIANTS.len()];
-        save_favorites(&path, &all)?;
-        assert_eq!(read_favorites(&path)?, all);
+        save_favorites(&path, &VARIANTS, &all)?;
+        assert_eq!(read_favorites(&path, &VARIANTS)?, all);
         for corrupt in [b"invalid".to_vec(), vec![b'x'; 4097]] {
             std::fs::write(&path, &corrupt)?;
             assert_eq!(
-                save_favorites(&path, &favorites).unwrap_err().kind(),
+                save_favorites(&path, &VARIANTS, &favorites)
+                    .unwrap_err()
+                    .kind(),
                 io::ErrorKind::InvalidData
             );
             assert_eq!(std::fs::read(&path)?, corrupt);
@@ -166,25 +171,29 @@ fn favorites_round_trip_without_overwriting_bad_data() -> std::io::Result<()> {
         let nonregular = dir.join("not-a-file");
         std::fs::create_dir(&nonregular)?;
         assert_eq!(
-            read_favorites(&nonregular).unwrap_err().kind(),
+            read_favorites(&nonregular, &VARIANTS).unwrap_err().kind(),
             io::ErrorKind::InvalidData
         );
         assert_eq!(
-            save_favorites(&nonregular, &favorites).unwrap_err().kind(),
+            save_favorites(&nonregular, &VARIANTS, &favorites)
+                .unwrap_err()
+                .kind(),
             io::ErrorKind::InvalidData
         );
         assert!(nonregular.is_dir());
         #[cfg(unix)]
         {
-            save_favorites(&dir.join("regular.conf"), &favorites)?;
+            save_favorites(&dir.join("regular.conf"), &VARIANTS, &favorites)?;
             let link = dir.join("symlink.conf");
             std::os::unix::fs::symlink(dir.join("regular.conf"), &link)?;
             assert_eq!(
-                read_favorites(&link).unwrap_err().kind(),
+                read_favorites(&link, &VARIANTS).unwrap_err().kind(),
                 io::ErrorKind::InvalidData
             );
             assert_eq!(
-                save_favorites(&link, &favorites).unwrap_err().kind(),
+                save_favorites(&link, &VARIANTS, &favorites)
+                    .unwrap_err()
+                    .kind(),
                 io::ErrorKind::InvalidData
             );
             assert!(std::fs::symlink_metadata(&link)?.is_symlink());

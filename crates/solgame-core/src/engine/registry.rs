@@ -800,6 +800,18 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::klondike::joker_klondike::DEFINITION,
     crate::games::freecell::joker_freecell::DEFINITION,
     crate::games::spider::joker_scorpion::DEFINITION,
+    crate::games::fan::linus::DEFINITION,
+    crate::games::fan::lucky_fan::DEFINITION,
+    crate::games::fan::intelligence::DEFINITION,
+    crate::games::fan::ripple_fan::DEFINITION,
+    crate::games::fan::unusual::DEFINITION,
+    crate::games::fan::perseverance::DEFINITION,
+    crate::games::fan::perseverance_by_rows::DEFINITION,
+    crate::games::fan::demon_fan::DEFINITION,
+    crate::games::flower_garden::arizona::DEFINITION,
+    crate::games::flower_garden::phoenix::DEFINITION,
+    crate::games::flower_garden::northwest_territory::DEFINITION,
+    crate::games::flower_garden::klondike_territory::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1685,6 +1697,18 @@ mod tests {
             crate::games::klondike::joker_klondike::joker_klondike(),
             crate::games::freecell::joker_freecell::joker_freecell(),
             crate::games::spider::joker_scorpion::joker_scorpion(),
+            crate::games::fan::linus::linus(),
+            crate::games::fan::lucky_fan::lucky_fan(),
+            crate::games::fan::intelligence::intelligence(),
+            crate::games::fan::ripple_fan::ripple_fan(),
+            crate::games::fan::unusual::unusual(),
+            crate::games::fan::perseverance::perseverance(),
+            crate::games::fan::perseverance_by_rows::perseverance_by_rows(),
+            crate::games::fan::demon_fan::demon_fan(),
+            crate::games::flower_garden::arizona::arizona(),
+            crate::games::flower_garden::phoenix::phoenix(),
+            crate::games::flower_garden::northwest_territory::northwest_territory(),
+            crate::games::flower_garden::klondike_territory::klondike_territory(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

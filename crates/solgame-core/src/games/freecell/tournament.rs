@@ -31,6 +31,9 @@ pub fn tournament() -> Arc<GameSpec> {
         order: GatherOrder::Columns,
         cells: false,
         shuffled: false,
+        with_stock: false,
+        hidden: false,
+        first: None,
     });
     finish(spec)
 }

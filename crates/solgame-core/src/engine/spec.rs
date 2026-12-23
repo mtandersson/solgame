@@ -390,7 +390,8 @@ pub enum DealStep {
         one_buried_draw: bool,
     },
     /// Deal open fans; later repartition their top-first stream without a shuffle.
-    OrderedFans { batch: u8 },
+    /// Without `top_first` each fan is gathered from its bottom card up instead.
+    OrderedFans { batch: u8, top_first: bool },
     /// One standard deck, eight open columns of six with distinct ranks in
     /// each column. Conflicting cards rotate; a full rotation has a bounded repair.
     RankDistinctEightBySix { role: ZoneRole },
@@ -648,6 +649,12 @@ pub struct GatherRule {
     pub cells: bool,
     /// Shuffle what was gathered. Without this the order is kept.
     pub shuffled: bool,
+    /// Gather the stock too, so that a redeal need not wait until it is empty.
+    pub with_stock: bool,
+    /// Only the last card of each column is dealt face up.
+    pub hidden: bool,
+    /// Cards of this rank go to the bottom of the column they were dealt to.
+    pub first: Option<Rank>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -784,7 +791,7 @@ impl GameSpec {
 
     pub(crate) fn ordered_fans(&self) -> Option<u8> {
         self.deal.iter().find_map(|step| match *step {
-            DealStep::OrderedFans { batch } => Some(batch),
+            DealStep::OrderedFans { batch, .. } => Some(batch),
             _ => None,
         })
     }

@@ -34,6 +34,9 @@ pub fn usk() -> Arc<GameSpec> {
         order: GatherOrder::Rows,
         cells: false,
         shuffled: false,
+        with_stock: false,
+        hidden: false,
+        first: None,
     });
     validated(spec)
 }

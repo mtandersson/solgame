@@ -259,7 +259,7 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     });
                 }
             }
-            DealStep::ShuffledFans { batch, .. } | DealStep::OrderedFans { batch } => {
+            DealStep::ShuffledFans { batch, .. } | DealStep::OrderedFans { batch, .. } => {
                 let fans = spec.zones_of(ZoneRole::Tableau);
                 if deck.len() > fans.len() * usize::from(*batch)
                     || fans.iter().any(|fan| !zones[fan.index()].is_empty())

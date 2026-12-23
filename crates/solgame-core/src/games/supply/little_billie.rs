@@ -57,6 +57,9 @@ pub fn little_billie() -> Arc<GameSpec> {
         order: GatherOrder::Columns,
         cells: false,
         shuffled: true,
+        with_stock: false,
+        hidden: false,
+        first: None,
     });
     checked(spec)
 }

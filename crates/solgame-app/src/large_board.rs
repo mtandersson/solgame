@@ -107,6 +107,9 @@ fn place_supply(
     }
 }
 
+/// More single reserve cards than this stand in two rows.
+const BOUQUET_ROW: usize = 8;
+
 pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
     let zones = |wanted: &dyn Fn(ZoneRole, Layout) -> bool| -> Vec<usize> {
         spec.zones
@@ -125,6 +128,12 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
     let supply = zones(&|role, layout| {
         matches!(role, ZoneRole::Stock | ZoneRole::Waste)
             || (role == ZoneRole::Reserve && layout == Layout::Pile)
+    });
+    // A bouquet of single cards is too long for one row.
+    let (bouquet, supply): (Vec<_>, Vec<_>) = supply.into_iter().partition(|&i| {
+        spec.zones[i].role == ZoneRole::Reserve
+            && spec.zones[i].capacity == Some(1)
+            && spec.zones_of(ZoneRole::Reserve).len() > BOUQUET_ROW
     });
     // Open reserves stand to the left of the columns they feed, and so does a pocket.
     let mut reserves = zones(&|role, layout| role == ZoneRole::Reserve && layout != Layout::Pile);
@@ -174,6 +183,11 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
                 break;
             }
         }
+    } else if !bouquet.is_empty() {
+        // Two rows of flowers, with half of the homes beside each.
+        let long = bouquet.len().div_ceil(2) as f32 + 0.4 + homes.len().div_ceil(2) as f32;
+        let card = with_room(2, Row::fit(area, long.max(places), widest).card);
+        above.push((2, long, 0., card));
     } else if !homes.is_empty() || !supply.is_empty() {
         // Without columns there is room for a line for each kind of twelve homes.
         let most = if rows.is_empty() && homes.len() == 12 {
@@ -218,6 +232,20 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
             }
             for (i, zone) in line.iter().enumerate() {
                 piles.slots[zone.index()] = row.at(indent + before + i as f32, y);
+            }
+            y = row.below(y);
+        }
+    } else if !bouquet.is_empty() {
+        let row = Row::fit(area, long, columns.card);
+        let (flowers, beside) = (bouquet.len().div_ceil(2), homes.len().div_ceil(2));
+        for line in 0..2 {
+            let here = bouquet.iter().skip(line * flowers).take(flowers);
+            for (i, &zone) in here.enumerate() {
+                piles.slots[zone] = row.at(i as f32, y);
+            }
+            let here = homes.iter().skip(line * beside).take(beside);
+            for (i, zone) in here.enumerate() {
+                piles.slots[zone.index()] = row.at(long - (beside - i) as f32, y);
             }
             y = row.below(y);
         }

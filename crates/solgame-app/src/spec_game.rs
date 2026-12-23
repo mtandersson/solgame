@@ -14,7 +14,9 @@ use solgame_core::engine::{
 use std::sync::LazyLock;
 
 /// Storage keys written by earlier builds, and the registry id each one means.
-const LEGACY_KEYS: [(&str, &str); 15] = [
+const LEGACY_KEYS: [(&str, &str); 16] = [
+    // The same game had two names for a few hours.
+    ("old-carlton", "lexington-harp"),
     (
         "tripeaks",
         solgame_core::engine::tripeaks::TRIPEAKS_NON_WRAPPING,

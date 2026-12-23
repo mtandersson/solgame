@@ -1,0 +1,69 @@
+//! The catalogue has no game twice under two names.
+use solgame_core::engine::{registry, DealStep, Game as _, MaxRun, ZoneRole};
+
+/// Everything a player can tell a game by: its rules, piles and opening.
+fn fingerprint(entry: &registry::Entry) -> String {
+    let mut spec = entry.spec().clone();
+    let game = entry.start(1).unwrap();
+    let mut piles: Vec<_> = game
+        .view()
+        .zones
+        .iter()
+        .zip(&spec.zones)
+        .map(|(pile, zone)| {
+            let faces: Vec<_> = pile.cards.iter().map(|card| card.face_up).collect();
+            let start: Vec<_> = pile
+                .cards
+                .iter()
+                .filter(|_| pile.role == ZoneRole::Foundation)
+                .map(|card| card.card.rank)
+                .collect();
+            // Full suits fit every home, so its limit tells nothing.
+            let room = zone.capacity.filter(|&most| most != 13);
+            format!(
+                "{:?} {room:?} {:?} {:?} {faces:?} {start:?}",
+                pile.role, zone.empty_override, zone.onto_override
+            )
+        })
+        .collect();
+    piles.sort();
+    for rule in &mut spec.rules {
+        if matches!(rule.max_run, MaxRun::One | MaxRun::OneWithEmptyBuffers) {
+            // A single card has no run to follow.
+            rule.run = rule.onto;
+        }
+    }
+    let mut rules: Vec<_> = spec.rules.iter().map(|rule| format!("{rule:?}")).collect();
+    rules.sort();
+    let buried_draw = spec.deal.iter().any(|step| {
+        matches!(
+            step,
+            DealStep::ShuffledFans {
+                one_buried_draw: true,
+                ..
+            }
+        )
+    });
+    format!(
+        "{} {:?} {piles:?} {rules:?} {:?} {:?} {:?} {:?} {:?} {:?} {buried_draw}",
+        spec.decks,
+        spec.run_suits,
+        spec.stock,
+        spec.deal_row,
+        spec.collect,
+        spec.pair,
+        spec.refill,
+        spec.compaction,
+    )
+}
+
+#[test]
+fn no_two_games_have_the_same_rules() {
+    let mut seen = std::collections::HashMap::new();
+    for entry in registry::entries() {
+        let id = entry.spec().id.as_str().to_owned();
+        if let Some(other) = seen.insert(fingerprint(entry), id.clone()) {
+            panic!("{id} is {other} under another name");
+        }
+    }
+}

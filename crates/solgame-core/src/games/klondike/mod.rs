@@ -6,7 +6,7 @@ use crate::engine::{GameId, GameSpec, Redeals};
 use crate::KlondikeLayout;
 
 mod builders;
-mod table;
+pub(in crate::games) mod table;
 mod variant_builders;
 pub(crate) use builders::{build, ANY_COLOUR_SUIT};
 pub(crate) mod agnes_sorel;
@@ -40,7 +40,6 @@ pub(crate) mod lanes;
 pub(crate) mod morehead;
 pub(crate) mod motley;
 pub(crate) mod needle;
-pub(crate) mod old_carlton;
 pub(crate) mod pantagruel;
 pub(crate) mod pas_seul;
 pub(crate) mod pitchfork;

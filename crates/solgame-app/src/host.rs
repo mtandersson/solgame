@@ -55,6 +55,8 @@ pub enum Command {
     /// Menu only: the rank-by-suit overview of visible cards.
     Overview,
     Practice,
+    /// Menu only: the current game plays itself (#897).
+    Demo,
     /// Menu only: the daily patience calendar.
     Daily,
     /// Menu only: several games in a row (#890).
@@ -131,6 +133,7 @@ impl Command {
             Self::Piles => ("Pile overview…", KeyCode::H, true),
             Self::Overview => ("Card overview", KeyCode::O, false),
             Self::Practice => ("Klondike practice", KeyCode::B, false),
+            Self::Demo => ("Demo of this game", KeyCode::E, false),
             Self::Daily => ("Daily patience…", KeyCode::E, true),
             Self::Series => ("Series…", KeyCode::Period, true),
             #[cfg(not(target_arch = "wasm32"))]
@@ -230,6 +233,7 @@ pub const MENUS: [(&str, &[Command]); 5] = [
             Command::Help,
             Command::PileHelp,
             Command::Piles,
+            Command::Demo,
             Command::Practice,
             Command::About,
         ],

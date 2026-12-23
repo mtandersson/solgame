@@ -1,0 +1,228 @@
+//! Says which rule a move of the demo uses.
+use crate::{
+    engine::{
+        Action, ColourRule, EmptyAccepts, Link, PairMatch, RankStep, RuleGame, SingleRemoval,
+        SuitRule, WinRule, ZoneId, ZoneRole,
+    },
+    Card, Suit,
+};
+
+/// One or two short sentences on `action`, which is about to be played.
+pub fn caption(game: &RuleGame, action: Action) -> String {
+    let spec = game.spec();
+    let top = |zone: ZoneId| {
+        let card = game.zone(zone).last().filter(|card| card.face_up);
+        card.map_or_else(|| "the card".to_owned(), |card| the(card.card))
+    };
+    match action {
+        Action::Move { from, count, to } | Action::CompoundMove { from, count, to } => {
+            placed(game, from, usize::from(count), to)
+        }
+        Action::ExtractBuried { from, index, to } => {
+            let card = game.zone(from)[usize::from(index)].card;
+            let text = format!(
+                "Once in the game, a covered card may be played: {}",
+                the(card)
+            );
+            match game.zone(to).last() {
+                Some(target) => format!("{text} goes on {}.", the(target.card)),
+                None => format!("{text}."),
+            }
+        }
+        Action::Draw => {
+            let stock = spec.first_of(ZoneRole::Stock);
+            if stock.is_some_and(|zone| game.zone(zone).is_empty()) {
+                return "The stock is empty, so the waste is turned over to be used again.".into();
+            }
+            match spec.stock.map(|stock| stock.draw) {
+                Some(count) if count > 1 => {
+                    format!("Turn {count} cards from the stock. Only the top one can be played.")
+                }
+                _ => "Turn a card from the stock.".into(),
+            }
+        }
+        Action::DealRow => {
+            let to = spec.deal_row.map(|row| row.to);
+            format!(
+                "Deal new cards from the stock to {}.",
+                match to {
+                    Some(ZoneRole::Tableau) => "the columns",
+                    Some(ZoneRole::Waste) => "the waste",
+                    Some(ZoneRole::Reserve) => "the reserve",
+                    _ => "the table",
+                }
+            )
+        }
+        Action::TurnLastReserve(_) => "Turn the last card of the reserve.".into(),
+        Action::Fill => "Close the gaps and fill the table up from the stock.".into(),
+        Action::Redeal => {
+            "Nothing more can be done here, so the loose cards are dealt again.".into()
+        }
+        Action::Remove(zone) => {
+            let single = spec.pair.as_ref().map(|pair| pair.single);
+            let card = top(zone);
+            match single {
+                Some(SingleRemoval::Dominated { .. }) => {
+                    let card = capital(&card);
+                    format!("{card} can go, because a higher card of its suit is open.")
+                }
+                _ => format!("{} can be removed on its own.", capital(&card)),
+            }
+        }
+        Action::Pair(a, b) => {
+            let why = match spec.pair.as_ref().map(|pair| pair.matching) {
+                Some(PairMatch::Sum(total)) => format!("two cards that add up to {total}"),
+                Some(PairMatch::EitherSum(low, high)) => {
+                    format!("two cards that add up to {low} or {high}")
+                }
+                Some(PairMatch::SumOrHighPair(total)) => {
+                    format!("two cards that add up to {total}, or two equal high cards")
+                }
+                Some(PairMatch::EqualRank) => "two cards of the same rank".into(),
+                Some(PairMatch::Near) => "two cards of the same or the next rank".into(),
+                Some(PairMatch::SameSuitNonAce) => "two cards of one suit".into(),
+                _ => "two cards that match".into(),
+            };
+            format!("Remove {why}: {} and {}.", top(a), top(b))
+        }
+        Action::RemoveGroup(_) => match spec.group_rule() {
+            Some(rule) => format!(
+                "Remove cards that add up to {}, or a special group.",
+                rule.total
+            ),
+            None => "Remove a group of cards that match.".into(),
+        },
+    }
+}
+
+fn placed(game: &RuleGame, from: ZoneId, count: usize, to: ZoneId) -> String {
+    let spec = game.spec();
+    let role = |zone: ZoneId| spec.zones[zone.index()].role;
+    if spec.clock.is_some() {
+        return "The turned card goes under the pile of its rank, and that pile is next.".into();
+    }
+    let pile = game.zone(from);
+    let run = &pile[pile.len().saturating_sub(count)..];
+    let (Some(first), Some(last)) = (run.first(), run.last()) else {
+        return String::new();
+    };
+    if matches!(spec.win, WinRule::SuitedGapRows { .. }) {
+        let card = capital(&the(first.card));
+        return format!("{card} fills the gap, next to the card before it in its suit.");
+    }
+    if spec.reach.is_some() {
+        if let Some(target) = game.zone(to).last() {
+            let [card, target] = [last.card, target.card].map(the);
+            let link = spec.rules.first().map(|rule| rule.onto.rank);
+            let why = match link {
+                Some(RankStep::SameRankOrSuit) => " They have the same rank or suit.",
+                _ => "",
+            };
+            return format!("{} can go on {target}.{why}", capital(&card));
+        }
+    }
+    let what = if count == 1 {
+        the(first.card)
+    } else {
+        format!("the run from {} to {}", the(first.card), the(last.card))
+    };
+    let mut text = match (role(to), game.zone(to).last()) {
+        (ZoneRole::Cell, _) => return format!("Put {what} aside in a cell for now."),
+        (ZoneRole::Foundation, None) => format!("{} starts a foundation.", capital(&what)),
+        (ZoneRole::Reserve, _) => return format!("Put {what} aside in the reserve."),
+        (_, None) => format!("{}{} goes there.", empty(game, to), capital(&what)),
+        (place, Some(target)) => {
+            let piles = match place {
+                ZoneRole::Foundation => "Foundations",
+                ZoneRole::Waste => "The waste",
+                _ => "Columns",
+            };
+            let link = spec.zones[to.index()].onto_override.or_else(|| {
+                let mut rules = spec.rules.iter();
+                rules
+                    .find(|rule| (rule.from, rule.to) == (role(from), place))
+                    .map(|rule| rule.onto)
+            });
+            let grouped = spec.zones[to.index()].rank_groups.is_some();
+            let how = link.filter(|_| !grouped).and_then(building);
+            let how = how.map_or_else(String::new, |how| {
+                let verb = if place == ZoneRole::Waste {
+                    "builds"
+                } else {
+                    "build"
+                };
+                format!("{piles} {verb} {how}. ")
+            });
+            format!("{how}{} goes on {}.", capital(&what), the(target.card))
+        }
+    };
+    let uncovers = pile.len() > count && !pile[pile.len() - count - 1].face_up;
+    if uncovers && spec.flip_exposed {
+        text.push_str(" That turns up a new card.");
+    }
+    text
+}
+
+/// What an empty pile takes, if that is worth saying.
+fn empty(game: &RuleGame, to: ZoneId) -> String {
+    let spec = game.spec();
+    let place = &spec.zones[to.index()];
+    let mut rules = spec.rules.iter().filter(|rule| rule.to == place.role);
+    let any = place.empty_override.or(rules.next().map(|rule| rule.empty));
+    match (place.role, game.vacancy(to)) {
+        (ZoneRole::Tableau, Some(vacancy)) => match vacancy.rank {
+            Some(rank) => format!("An empty column takes only {}s. ", name(rank.value())),
+            None if any == Some(EmptyAccepts::Any) => "An empty column takes any card. ".into(),
+            None => "The column is empty. ".into(),
+        },
+        _ => "The pile is empty. ".into(),
+    }
+}
+
+/// How a pile is built: "down in alternating colours".
+fn building(link: Link) -> Option<String> {
+    let direction = match link.rank {
+        RankStep::Descending | RankStep::DescendingWrap | RankStep::DescendingAceHigh => "down",
+        RankStep::Ascending | RankStep::AscendingWrap => "up",
+        RankStep::Adjacent | RankStep::AdjacentWrap => "up or down",
+        RankStep::Advance(step) => {
+            let step = step.value();
+            return Some(match step {
+                1 => "up by one".into(),
+                _ => format!("up by {step} at a time"),
+            });
+        }
+        RankStep::Equal => return Some("with cards of the same rank".into()),
+        RankStep::SameRankOrSuit | RankStep::Any | RankStep::Never => return None,
+    };
+    let cards = match (link.colour, link.suit) {
+        (_, SuitRule::Same) => " in one suit",
+        (_, SuitRule::Different) => " in different suits",
+        (ColourRule::Alternating, _) => " in alternating colours",
+        (ColourRule::Same, _) => " in one colour",
+        (ColourRule::Any, SuitRule::Any) => ", whatever the suits",
+    };
+    Some(format!("{direction}{cards}"))
+}
+
+fn the(card: Card) -> String {
+    let suit = match card.suit {
+        Suit::Clubs => "clubs",
+        Suit::Diamonds => "diamonds",
+        Suit::Hearts => "hearts",
+        Suit::Spades => "spades",
+    };
+    format!("the {} of {suit}", name(card.rank.value()))
+}
+
+fn name(rank: u8) -> &'static str {
+    [
+        "ace", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "jack",
+        "queen", "king",
+    ][usize::from(rank) - 1]
+}
+
+fn capital(text: &str) -> String {
+    let (first, rest) = text.split_at(text.len().min(1));
+    first.to_uppercase() + rest
+}

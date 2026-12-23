@@ -16,6 +16,7 @@ pub mod canfield;
 pub mod cell_games;
 pub mod clock;
 pub mod corner_suite;
+pub mod demo;
 pub mod double_klondike;
 pub mod fan;
 pub mod five_piles;

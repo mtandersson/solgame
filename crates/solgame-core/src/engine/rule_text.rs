@@ -701,7 +701,7 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
     if spec
         .rules
         .iter()
-        .any(|rule| rule.to == Tableau && rule.onto != build.onto)
+        .any(|rule| rule.to == Tableau && rule.onto != build.onto && !only_fills_gaps(rule))
     {
         return None;
     }
@@ -778,6 +778,11 @@ pub(super) fn columns(spec: &GameSpec) -> Vec<String> {
             .chain(runs(rule))
             .collect()
     })
+}
+
+/// A reserve whose cards may fill an empty column but never build on another.
+fn only_fills_gaps(rule: &MoveRule) -> bool {
+    (rule.from, rule.onto.rank, rule.empty) == (Reserve, RankStep::Never, EmptyAccepts::Any)
 }
 
 fn building(onto: Link, one_suit: bool) -> Option<String> {
@@ -1026,12 +1031,23 @@ fn side_piles(spec: &GameSpec) -> Option<Vec<String>> {
         } else {
             "until it fits on a foundation"
         };
-        let homeward = role == Reserve && into.is_empty() && zones.len() == 1;
-        if building && !leaves(Tableau) && leaves(Foundation) && homeward {
-            lines.push(
-                "The top card of the reserve can only go to a foundation. Nothing goes back there."
-                    .into(),
-            );
+        let fills_gaps = spec
+            .rules
+            .iter()
+            .any(|rule| rule.to == Tableau && rule.from == role && only_fills_gaps(rule));
+        if role == Reserve && building && into.is_empty() && (fills_gaps || !leaves(Tableau)) {
+            if zones.len() != 1 || !leaves(Foundation) {
+                return None;
+            }
+            let gaps = if fills_gaps {
+                " or into an empty column"
+            } else {
+                ""
+            };
+            lines.push(format!(
+                "The top card of the reserve can only go to a foundation{gaps}. Nothing goes back \
+                 there."
+            ));
             continue;
         }
         if (building && !leaves(Tableau))

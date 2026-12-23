@@ -17,4 +17,5 @@ pub(crate) mod removal;
 pub(crate) mod spider;
 pub(crate) mod streets_and_alleys;
 pub(crate) mod supply;
+pub(crate) mod terrace;
 pub(crate) mod yukon;

@@ -765,6 +765,14 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::supply::buffalo_bill::DEFINITION,
     crate::games::supply::corners::DEFINITION,
     crate::games::supply::czarina::DEFINITION,
+    crate::games::terrace::signora::DEFINITION,
+    crate::games::terrace::falling_star::DEFINITION,
+    crate::games::terrace::blondes_and_brunettes::DEFINITION,
+    crate::games::terrace::colonel::DEFINITION,
+    crate::games::terrace::roman::DEFINITION,
+    crate::games::terrace::double_signora::DEFINITION,
+    crate::games::terrace::wood::DEFINITION,
+    crate::games::terrace::balcony::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1617,6 +1625,14 @@ mod tests {
             crate::games::supply::buffalo_bill::buffalo_bill(),
             crate::games::supply::corners::corners(),
             crate::games::supply::czarina::czarina(),
+            crate::games::terrace::signora::signora(),
+            crate::games::terrace::falling_star::falling_star(),
+            crate::games::terrace::blondes_and_brunettes::blondes_and_brunettes(),
+            crate::games::terrace::colonel::colonel(),
+            crate::games::terrace::roman::roman(),
+            crate::games::terrace::double_signora::double_signora(),
+            crate::games::terrace::wood::wood(),
+            crate::games::terrace::balcony::balcony(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

@@ -6,7 +6,7 @@ use solgame_core::engine::{
 use solgame_core::Rank;
 
 /// ID, decks, foundations, columns, cells, and cards left in the stock.
-const GAMES: [(&str, u8, usize, usize, usize, usize); 28] = [
+const GAMES: [(&str, u8, usize, usize, usize, usize); 29] = [
     ("triple-klondike", 3, 12, 13, 0, 65),
     ("quadruple-klondike", 4, 16, 16, 0, 72),
     ("quadruple-trigon", 4, 16, 16, 0, 72),
@@ -30,6 +30,7 @@ const GAMES: [(&str, u8, usize, usize, usize, usize); 28] = [
     ("triple-scorpion", 3, 12, 13, 0, 0),
     ("triple-canfield", 3, 12, 7, 0, 122),
     ("quadruple-canfield", 4, 16, 8, 0, 160),
+    ("three-demons", 3, 12, 9, 0, 98),
     ("racing-aces", 3, 16, 6, 0, 111),
     ("double-aces-and-kings", 4, 16, 8, 0, 148),
     ("leap-year", 4, 16, 8, 0, 184),
@@ -112,7 +113,7 @@ fn long_games_undo_replay_and_survive_a_save() {
 /// Every rule that differs from the smaller game it was made from.
 #[test]
 fn rules_that_differ_from_the_smaller_games() {
-    use solgame_core::engine::{EmptyAccepts, MaxRun, Redeals, RuleGame};
+    use solgame_core::engine::{EmptyAccepts, MaxRun, MoveRule, Redeals, RuleGame};
     let columns = |game: &RuleGame| {
         let rules = &game.spec().rules;
         *rules
@@ -120,7 +121,12 @@ fn rules_that_differ_from_the_smaller_games() {
             .find(|r| r.from == ZoneRole::Tableau && r.to == ZoneRole::Tableau)
             .unwrap()
     };
-    for id in ["triple-klondike", "quadruple-klondike", "triple-canfield"] {
+    for id in [
+        "triple-klondike",
+        "quadruple-klondike",
+        "triple-canfield",
+        "three-demons",
+    ] {
         let stock = start(id, 1).spec().stock.unwrap();
         assert_eq!((stock.draw, stock.redeals), (3, Redeals::Unlimited), "{id}");
     }
@@ -134,6 +140,15 @@ fn rules_that_differ_from_the_smaller_games() {
         let rule = columns(&start(id, 1));
         assert_eq!(rule.max_run, MaxRun::OneWithEmptyBuffers, "{id}");
     }
+    let demons = start("three-demons", 1);
+    let into_columns = |r: &&MoveRule| r.to == ZoneRole::Tableau;
+    for rule in demons.spec().rules.iter().filter(into_columns) {
+        assert_eq!(rule.empty, EmptyAccepts::BelowFoundationBase);
+    }
+    let base = demons.zone(demons.spec().zones_of(ZoneRole::Foundation)[0])[0];
+    let vacant = demons.vacancy(demons.spec().zones_of(ZoneRole::Tableau)[0]);
+    let below = vacant.unwrap().rank.unwrap().value();
+    assert_eq!(below % 13 + 1, base.card.rank.value());
     let game = start("leap-year", 1);
     for home in game.spec().zones_of(ZoneRole::Foundation) {
         assert_eq!(game.zone(home)[0].card.rank, Rank::Ace);

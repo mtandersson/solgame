@@ -665,6 +665,7 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::klondike::big_bertha::DEFINITION,
     crate::games::klondike::trevi_garden::DEFINITION,
     crate::games::bakers_dozen::bisley::DEFINITION,
+    crate::games::canfield::three_demons::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1427,6 +1428,7 @@ mod tests {
             crate::games::klondike::big_bertha::big_bertha(),
             crate::games::klondike::trevi_garden::trevi_garden(),
             crate::games::bakers_dozen::bisley::bisley(),
+            crate::games::canfield::three_demons::three_demons(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

@@ -109,4 +109,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ac
     difficulty: Difficulty::Hard,
     tags: &["same suit", "discard", "ace high", "stock rows"],
     navigation: Navigation::Piles,
-});
+}).also_called(&["Aces High", "Idiot’s Delight", "Firing Squad", "Drivel"]);

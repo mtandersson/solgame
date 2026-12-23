@@ -31,4 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, be
     difficulty: Difficulty::Hard,
     tags: &["arithmetic", "two redeals", "one deck"],
     navigation: Navigation::Piles,
-});
+}).also_called(&["Musical", "Fairest", "Four Kings", "Plus Belle", "Quadruple Alliance"]);

@@ -53,4 +53,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     difficulty: Difficulty::Hard,
     tags: &["reserve", "wrapping", "draw three", "redeals"],
     navigation: Navigation::Piles,
-});
+}).also_called(&["Demon"]);

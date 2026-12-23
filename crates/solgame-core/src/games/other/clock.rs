@@ -85,4 +85,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cl
     difficulty: Difficulty::Easy,
     tags: &["luck", "no decisions", "no stock"],
     navigation: Navigation::Piles,
-});
+}).also_called(&["Sundial"]);

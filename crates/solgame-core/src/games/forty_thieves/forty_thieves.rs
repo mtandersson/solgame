@@ -33,4 +33,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     difficulty: Difficulty::Hard,
     tags: &["two decks", "same suit", "single card", "one pass"],
     navigation: Navigation::Piles,
-});
+}).also_called(&["Napoleon at St Helena", "Roosevelt at San Juan", "Le Cadran"]);

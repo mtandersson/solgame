@@ -32,4 +32,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, le
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "Yukon", "stock rows"],
     navigation: Navigation::Piles,
-});
+}).also_called(&["Old Carlton"]);

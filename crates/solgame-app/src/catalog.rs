@@ -367,12 +367,12 @@ impl Catalog {
     }
 
     fn rebuild(&mut self) {
-        let query = self.query.to_ascii_lowercase().replace(['’', '\''], "");
+        let query = gallery::plain(&self.query);
         self.scope = match_indices(
             self.games.iter().enumerate().map(|(i, v)| {
                 (
                     i,
-                    v.title(),
+                    *v,
                     self.family.is_none_or(|f| f == v.metadata().family)
                         && (!self.favorites_only || self.favorites[i])
                         && (!self.recent_only || self.recent.contains(v))
@@ -417,7 +417,11 @@ impl Catalog {
                 )
             }),
         }
-        if !self.matches.contains(&self.selected) {
+        // Titles come first, so that Enter opens the game that was typed.
+        let by_title = |i: &usize| gallery::titled(self.games[*i], &query);
+        self.matches.sort_by_key(|i| !by_title(i));
+        let better = self.matches.first().is_some_and(by_title) && !by_title(&self.selected);
+        if better || !self.matches.contains(&self.selected) {
             self.selected = self.matches.first().copied().unwrap_or(0);
         }
         self.follow_selection();

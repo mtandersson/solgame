@@ -35,4 +35,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fl
     difficulty: Difficulty::Moderate,
     tags: &["bouquet", "open tableau", "single cards", "no stock"],
     navigation: Navigation::Piles,
-});
+}).also_called(&["The Bouquet", "The Garden", "Le Parterre"]);

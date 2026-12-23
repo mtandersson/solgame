@@ -40,4 +40,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ki
     difficulty: Difficulty::Moderate,
     tags: &["one-way reserve", "foundation building"],
     navigation: Navigation::Piles,
-});
+}).also_called(&["Idiot’s Delight"]);

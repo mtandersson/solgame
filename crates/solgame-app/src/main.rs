@@ -37,8 +37,10 @@ mod history_replay;
 mod look_picker;
 mod motion_speed;
 mod notes;
+mod own_picture;
 mod palette;
 mod pause;
+mod picture_dialog;
 mod pile_help;
 mod piles;
 mod practice;
@@ -94,6 +96,7 @@ use deal_motion::{DealMotion, DealPointer};
 use foundation_motion::FoundationMotion;
 use look_picker::{Kind as PickerKind, LookPicker};
 use macroquad::prelude::*;
+use own_picture::Place;
 use solgame_app::history::{AttemptId, History, RecordedScore, Summary, Win};
 use solgame_app::resume::Store;
 use solgame_app::spec_game::SpecGame;
@@ -1222,8 +1225,17 @@ async fn main() {
     let mut panel = None;
     let mut appearance_focus = 0usize;
     let mut look_open: Option<LookPicker> = None;
+    let mut picture_open: Option<picture_dialog::Dialog> = None;
     let mut help = HelpOverlay::default();
-    let mut checkpoint_status = imported;
+    let lost = [
+        (look.table == table_theme::TableTheme::Picture, Place::Table),
+        (look.back == art::BackTheme::Picture, Place::Back),
+    ]
+    .into_iter()
+    .any(|(used, place)| used && own_picture::current(place).is_none());
+    let mut checkpoint_status = imported.or_else(|| {
+        lost.then(|| "Your picture is missing or damaged. Choose it again under Options.".into())
+    });
     let mut restart = false;
     let mut unrecorded_win = false;
     let mut recent = None;
@@ -2190,9 +2202,22 @@ async fn main() {
                     modal_pressed,
                 );
             }
-            if let Some(open) = &mut look_open {
-                if open.input(modal_pressed, &mut look) != look_picker::Action::KeepOpen {
-                    look_open = None;
+            if let Some(open) = &mut picture_open {
+                match open.input(modal_pressed, &mut look) {
+                    picture_dialog::Outcome::Open => (),
+                    picture_dialog::Outcome::Back => picture_open = None,
+                    picture_dialog::Outcome::Use => {
+                        picture_open = None;
+                        look_open = None;
+                    }
+                }
+            } else if let Some(open) = &mut look_open {
+                match open.input(modal_pressed, &mut look) {
+                    look_picker::Action::KeepOpen => (),
+                    look_picker::Action::Picture(place) => {
+                        picture_open = Some(picture_dialog::Dialog::open(place, &look));
+                    }
+                    _ => look_open = None,
                 }
             } else if panel == Some(Panel::Appearance) && next_panel == panel {
                 let pressed = is_key_pressed;
@@ -2265,6 +2290,31 @@ async fn main() {
             }
             if panel == Some(Panel::Appearance) && next_panel.is_none() {
                 if commit_options {
+                    // A picture tried and left again must not replace the stored one.
+                    let mixes = look.own.into_iter().chain([Some(themes::Theme::of(&look))]);
+                    let new = mixes.flatten().filter(|mix| {
+                        *mix == themes::Theme::of(&look) || !original.own.contains(&Some(*mix))
+                    });
+                    let new: Vec<_> = new.collect();
+                    let used = |place| {
+                        new.iter().any(|mix| match place {
+                            Place::Table => mix.table == table_theme::TableTheme::Picture,
+                            Place::Back => mix.back == art::BackTheme::Picture,
+                        })
+                    };
+                    if own_picture::chosen(Place::Table).is_some() && !used(Place::Table) {
+                        // The shade was for the picture that is dropped now.
+                        look.picture = original.picture;
+                    }
+                    if let Err(error) = own_picture::save(used) {
+                        eprintln!("Could not save your picture: {error}");
+                        own_picture::forget();
+                        (look.table, look.back) = (original.table, original.back);
+                        look.picture = original.picture;
+                        look.own = original.own;
+                        checkpoint_status =
+                            Some("Could not save your picture. The look is as before.".into());
+                    }
                     table.set_next_scoring(look.scoring);
                     if original.auto_move != look.auto_move {
                         session_auto = look.auto_move;
@@ -2274,6 +2324,7 @@ async fn main() {
                     persist_appearance(look);
                 } else {
                     look = original;
+                    own_picture::forget();
                 }
             }
             look.publish();
@@ -2285,7 +2336,9 @@ async fn main() {
             match panel {
                 Some(Panel::Help) => help.draw(variant, table.scoring_mode(), cursor, help_frame),
                 Some(Panel::Appearance) => {
-                    if let Some(picker) = look_open {
+                    if let Some(dialog) = &picture_open {
+                        dialog.draw(look);
+                    } else if let Some(picker) = look_open {
                         picker.draw(look);
                     } else {
                         appearance_panel::draw(look, appearance_focus);

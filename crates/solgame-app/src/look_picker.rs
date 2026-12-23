@@ -5,6 +5,7 @@ use crate::{
     appearance::Appearance,
     art::{card_back_themed, centered, face_themed, plate, rgb, words, BackTheme, FaceTheme},
     dialog_style,
+    own_picture::Place,
     palette::palette,
     table_theme::TableTheme,
     themes::{self, Theme, OWN, READY},
@@ -51,11 +52,15 @@ pub enum Action {
     KeepOpen,
     Cancel,
     Accept,
+    /// Choose a picture of one's own.
+    Picture(Place),
 }
 
 const PANEL: Rect = Rect::new(152., 75., 696., 570.);
 const BACK: Rect = Rect::new(168., 592., 152., 36.);
 const REMOVE: Rect = Rect::new(405., 592., 190., 36.);
+/// In the same place, for tables and backs.
+const PICTURE: Rect = REMOVE;
 const APPLY: Rect = Rect::new(651., 592., 180., 36.);
 const COLUMNS: usize = 4;
 
@@ -108,6 +113,11 @@ fn sample_rect(index: usize) -> Rect {
     )
 }
 
+/// The choice at `index`; after the built-in ones comes the player's own.
+fn at<T: Copy>(all: &[T], index: usize, own: T) -> T {
+    all.get(index).copied().unwrap_or(own)
+}
+
 fn frame() -> ModalFrame {
     ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
 }
@@ -124,6 +134,15 @@ impl LookPicker {
             Kind::Backs => look.back.index(),
         };
         Self { kind, selected }
+    }
+
+    /// Which picture of the player's own could take part.
+    fn place(self) -> Option<Place> {
+        match self.kind {
+            Kind::Tables => Some(Place::Table),
+            Kind::Backs => Some(Place::Back),
+            Kind::Themes | Kind::Faces => None,
+        }
     }
 
     /// Which of the player's own places is selected.
@@ -148,9 +167,9 @@ impl LookPicker {
                     theme.apply(&mut look);
                 }
             }
-            Kind::Tables => look.table = TableTheme::ALL[index],
+            Kind::Tables => look.table = at(&TableTheme::ALL, index, TableTheme::Picture),
             Kind::Faces => look.face = FaceTheme::ALL[index],
-            Kind::Backs => look.back = BackTheme::ALL[index],
+            Kind::Backs => look.back = at(&BackTheme::ALL, index, BackTheme::Picture),
         }
         look
     }
@@ -180,6 +199,9 @@ impl LookPicker {
         if APPLY.contains(mouse) {
             return self.accept(look);
         }
+        if let Some(place) = self.place().filter(|_| PICTURE.contains(mouse)) {
+            return Action::Picture(place);
+        }
         if REMOVE.contains(mouse) {
             self.remove(look);
         } else if let Some(index) = (0..self.kind.len()).find(|&i| slot(i).contains(mouse)) {
@@ -189,6 +211,10 @@ impl LookPicker {
     }
 
     fn navigate(&mut self, x: isize, y: isize) {
+        // The player's own picture stands after the last choice.
+        if (x, y) == (0, 0) {
+            return;
+        }
         let last = self.kind.len() - 1;
         let row = (self.selected / COLUMNS)
             .saturating_add_signed(y)
@@ -212,6 +238,9 @@ impl LookPicker {
         }
         if is_key_pressed(Delete) {
             self.remove(look);
+        }
+        if let Some(place) = self.place().filter(|_| is_key_pressed(P)) {
+            return Action::Picture(place);
         }
         let x = is_key_pressed(Right) as isize - is_key_pressed(Left) as isize;
         let y = is_key_pressed(Down) as isize - is_key_pressed(Up) as isize;
@@ -268,6 +297,11 @@ impl LookPicker {
         dialog_style::button(BACK, "Back", 19., false, false, mouse);
         if self.removable(&look).is_some() {
             dialog_style::button(REMOVE, "Remove · Del", 19., false, false, mouse);
+        }
+        if self.place().is_some() {
+            // After the last built-in choice comes the picture in use.
+            let on = self.selected == self.kind.len();
+            dialog_style::button(PICTURE, "Your picture… · P", 19., false, on, mouse);
         }
         dialog_style::button(APPLY, apply, 19., true, false, mouse);
     }
@@ -360,6 +394,28 @@ mod tests {
             assert_eq!(picker.point(APPLY.center(), &mut look), Action::Accept);
             assert_ne!(look, Appearance::default());
             assert_eq!(LookPicker::new(kind, &look).selected, 5);
+        }
+    }
+
+    #[test]
+    fn a_picture_in_use_stays_chosen_until_another_is_picked() {
+        let own = Appearance {
+            table: TableTheme::Picture,
+            back: BackTheme::Picture,
+            ..Appearance::default()
+        };
+        for kind in [Kind::Tables, Kind::Backs] {
+            let mut look = own;
+            let mut picker = LookPicker::new(kind, &look);
+            picker.navigate(0, 0);
+            picker.accept(&mut look);
+            assert_eq!(look, own);
+            picker.navigate(-1, 0);
+            picker.accept(&mut look);
+            assert_ne!(look, own);
+            let place = picker.place().unwrap();
+            let action = picker.point(PICTURE.center(), &mut look);
+            assert_eq!(action, Action::Picture(place));
         }
     }
 

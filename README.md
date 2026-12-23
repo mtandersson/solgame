@@ -114,6 +114,14 @@ independently of reduced motion. Linux playback uses `aplay` from
 **Options → Appearance → Theme** changes table, card fronts, card backs and window
 style in one go. Twelve themes are ready made, four of them for the seasons, and
 you can keep four looks of your own. Every theme has a light and a dark version.
+
+The lists of tables and card backs also take a picture of your own: choose
+**Your picture…**, pick an SVG, PNG, JPEG, WebP or BMP file, or drop one on the window (not yet on
+Windows). An SVG stays sharp at every size. On the table a picture can fill, fit
+whole or repeat as tiles, with a shade that keeps cards and words clear. Solgame
+keeps its own copy beside its settings, so the original can move, and the copy is
+part of a backup.
+
 Use **F2–F4** to switch the table, card fronts and card backs. **F7** toggles safe
 autoplay; **F8** finishes a deal only when the visible board can be completed
 without drawing from the stock or revealing hidden cards. **Q** moves the

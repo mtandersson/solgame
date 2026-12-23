@@ -50,6 +50,9 @@ const SETTINGS: [&str; 7] = [
     "card-spacing.conf",
     "library.conf",
 ];
+/// The player's own pictures. They are replaced like settings, and larger.
+const PICTURES: [&str; 2] = ["own-table.picture", "own-back.picture"];
+const MAX_PICTURE: usize = 16 * 1024 * 1024;
 /// Lists that are added together, and the first line each must have.
 const LISTS: [(&str, &str); 5] = [
     ("favorites.conf", "solgame-favorites-v1"),
@@ -109,6 +112,7 @@ enum Kind<'a> {
     /// The save of one game, or of any game.
     Save(Option<&'a str>),
     Setting,
+    Picture,
     List(&'static str),
     Note,
 }
@@ -136,6 +140,9 @@ fn kind(path: &str) -> Option<Kind<'_>> {
     }
     if SETTINGS.contains(&name) {
         return Some(Kind::Setting);
+    }
+    if PICTURES.contains(&name) {
+        return Some(Kind::Picture);
     }
     LISTS
         .iter()
@@ -173,6 +180,8 @@ fn check(path: &str, bytes: &[u8]) -> Result<bool, Error> {
                 replayed => return Ok(replayed.is_ok()),
             }
         }
+        // Read with care where it is shown, and left out if it is damaged.
+        Kind::Picture => !bytes.is_empty() && bytes.len() <= MAX_PICTURE,
         Kind::Setting | Kind::Note => text().is_some(),
         Kind::List(header) => {
             text().is_some_and(|text| text.is_empty() || text.lines().next() == Some(header))
@@ -197,11 +206,13 @@ fn read_folder(dir: &Path, prefix: &str, found: &mut BTreeMap<String, Kept>) -> 
         let Some(name) = entry.file_name().to_str().map(|n| format!("{prefix}{n}")) else {
             continue;
         };
-        if kind(&name).is_none() {
-            continue;
-        }
+        let limit = match kind(&name) {
+            None => continue,
+            Some(Kind::Picture) => MAX_PICTURE,
+            Some(_) => MAX_SETTING,
+        };
         let meta = fs::symlink_metadata(entry.path())?;
-        if !meta.is_file() || meta.len() > MAX_SETTING as u64 {
+        if !meta.is_file() || meta.len() > limit as u64 {
             continue;
         }
         let bytes = fs::read(entry.path())?;
@@ -305,7 +316,7 @@ impl Folders {
                 continue;
             }
             match kind(name) {
-                Some(Kind::Setting) => self.write(name, theirs)?,
+                Some(Kind::Setting | Kind::Picture) => self.write(name, theirs)?,
                 Some(Kind::List(header)) => {
                     let bytes = joined(header, ours.map_or(&[], |file| &file.bytes), &theirs.bytes);
                     let modified = theirs.modified;

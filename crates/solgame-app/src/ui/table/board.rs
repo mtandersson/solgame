@@ -22,13 +22,7 @@ pub(crate) fn empty(r: Rect, caption: Option<&str>) {
         plate(r, 5., WHITE);
         plate(Rect::new(r.x + 3., r.y + 3., r.w - 6., r.h - 6.), 3., BLACK);
     } else {
-        let (outline, inside) = crate::table_theme::slot();
-        plate(r, 5., outline);
-        plate(
-            Rect::new(r.x + 1.5, r.y + 1.5, r.w - 3., r.h - 3.),
-            4.,
-            inside,
-        );
+        crate::table_theme::slot(r);
     }
     if let Some(t) = caption {
         centered(

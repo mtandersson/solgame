@@ -86,28 +86,35 @@ fn plural(count: usize, one: &str, many: &str) -> String {
 /// The folder the player expects a saved file in.
 #[cfg(not(target_arch = "wasm32"))]
 fn downloads() -> Option<PathBuf> {
+    user_folder("DOWNLOAD", "Downloads")
+}
+
+/// One of the player's own folders, or their home folder without it. `key` names
+/// it in `user-dirs.dirs`, `usual` everywhere else.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn user_folder(key: &str, usual: &str) -> Option<PathBuf> {
     let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
         .map(PathBuf::from)
         .filter(|home| home.is_absolute())?;
     let named = (cfg!(target_os = "linux"))
         .then(|| {
             let config = fs::config_dir()?.with_file_name("user-dirs.dirs");
-            download_setting(&std::fs::read_to_string(config).ok()?, &home)
+            folder_setting(&std::fs::read_to_string(config).ok()?, key, &home)
         })
         .flatten();
     named
         .into_iter()
-        .chain([home.join("Downloads")])
+        .chain([home.join(usual)])
         .find(|dir| dir.is_dir())
         .or(Some(home))
 }
 
 /// The folder in `user-dirs.dirs`, where desktops name it in the player's language.
 #[cfg(not(target_arch = "wasm32"))]
-fn download_setting(text: &str, home: &Path) -> Option<PathBuf> {
+fn folder_setting(text: &str, key: &str, home: &Path) -> Option<PathBuf> {
     let value = text
         .lines()
-        .find_map(|line| line.trim().strip_prefix("XDG_DOWNLOAD_DIR="))?
+        .find_map(|line| line.trim().strip_prefix(&format!("XDG_{key}_DIR=")))?
         .trim_matches('"');
     match value.strip_prefix("$HOME") {
         Some(rest) => Some(home.join(rest.trim_start_matches('/'))),
@@ -458,12 +465,15 @@ impl Dialog {
                 p.muted,
             );
         }
-        line(
-            "You can also drop a backup on this window.",
-            533.,
-            14.,
-            p.muted,
-        );
+        // Miniquad does not pass on what is dropped on Windows (#974).
+        if !cfg!(windows) {
+            line(
+                "You can also drop a backup on this window.",
+                533.,
+                14.,
+                p.muted,
+            );
+        }
     }
 
     fn paint_chosen(&self, chosen: &Chosen, mouse: Vec2) {
@@ -560,10 +570,16 @@ mod tests {
     fn the_downloads_folder_may_have_another_name() {
         let home = Path::new("/home/x");
         let text = "# c\nXDG_DOWNLOAD_DIR=\"$HOME/Hämtningar\"\n";
-        assert_eq!(download_setting(text, home), Some(home.join("Hämtningar")));
+        assert_eq!(
+            folder_setting(text, "DOWNLOAD", home),
+            Some(home.join("Hämtningar"))
+        );
         let absolute = "XDG_DOWNLOAD_DIR=\"/data/dl\"";
-        assert_eq!(download_setting(absolute, home), Some("/data/dl".into()));
-        assert_eq!(download_setting("", home), None);
+        assert_eq!(
+            folder_setting(absolute, "DOWNLOAD", home),
+            Some("/data/dl".into())
+        );
+        assert_eq!(folder_setting("", "DOWNLOAD", home), None);
     }
 
     #[test]

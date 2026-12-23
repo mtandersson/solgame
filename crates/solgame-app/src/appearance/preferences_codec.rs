@@ -3,6 +3,7 @@
 
 use super::{Appearance, InputStyle};
 use crate::art::{BackTheme, FaceTheme};
+use crate::own_picture::{Fit, Showing, SHADES};
 use crate::palette::{Mode, Style};
 use crate::table_theme::TableTheme;
 use crate::themes::Theme;
@@ -31,6 +32,17 @@ impl Appearance {
                 line if line.starts_with("back=") => {
                     if let Some(theme) = BackTheme::from_key(&line[5..]) {
                         result.back = theme;
+                    }
+                }
+                line if line.starts_with("picture-fit=") => {
+                    if let Some(fit) = Fit::from_key(&line[12..]) {
+                        result.picture.fit = fit;
+                    }
+                }
+                line if line.starts_with("picture-shade=") => {
+                    let shade = line[14..].parse().ok();
+                    if let Some(shade) = shade.filter(|shade| SHADES.contains(shade)) {
+                        result.picture.shade = shade;
                     }
                 }
                 line if line.starts_with("theme-") => {
@@ -82,6 +94,8 @@ impl Appearance {
             self.right_foundation.map(on).unwrap_or("native"),self.double_foundation.map(on).unwrap_or("native"),on(self.double_tableau),on(self.right_tableau),on(self.drop_hints),
             on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),match self.scoring { ScoringMode::None => "none", ScoringMode::Standard => "standard", ScoringMode::Vegas => "vegas" },self.style.name(),self.mode.name(),if self.draw==DrawProfile::Three{3}else{1},if self.four_colour{"four-colour"}else{"two-colour"},match self.input{InputStyle::Click=>"click",InputStyle::Both=>"both",InputStyle::Drag=>"drag"},on(self.single)
         );
+        let Showing { fit, shade } = self.picture;
+        text += &format!("picture-fit={}\npicture-shade={shade}\n", fit.key());
         for (place, theme) in self.own.iter().enumerate() {
             if let Some(theme) = theme {
                 text += &format!("theme-{}={}\n", place + 1, theme.encode());

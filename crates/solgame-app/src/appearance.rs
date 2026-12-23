@@ -5,6 +5,7 @@ use preferences_codec::uses_legacy_contrast;
 
 use crate::{
     art::{BackTheme, FaceTheme},
+    own_picture::Showing,
     table_theme::TableTheme,
 };
 use std::path::PathBuf;
@@ -29,6 +30,7 @@ impl Appearance {
     pub fn publish(self) {
         crate::palette::publish(self.style, self.mode);
         self.table.publish();
+        crate::own_picture::publish(self.picture);
         DEFAULT_DRAW.set(self.draw);
         CONFIRM_ABANDON.store(self.confirm_abandon, Ordering::Relaxed);
         FOUR_COLOUR.store(self.four_colour, Ordering::Relaxed);
@@ -80,6 +82,8 @@ pub struct Appearance {
     pub show_stuck: bool,
     /// Tell suits apart by hue: green clubs, blue diamonds (not only red and black).
     pub four_colour: bool,
+    /// How their own table picture is shown.
+    pub picture: Showing,
     /// Themes that the player has put together.
     pub own: crate::themes::Own,
 }
@@ -108,6 +112,7 @@ impl Default for Appearance {
             scoring: ScoringMode::None,
             show_stuck: true,
             four_colour: false,
+            picture: Showing::default(),
             own: [None; crate::themes::OWN],
         }
     }
@@ -246,6 +251,10 @@ mod tests {
             show_timer: false,
             show_stuck: false,
             four_colour: true,
+            picture: Showing {
+                fit: crate::own_picture::Fit::Tiles,
+                shade: 60,
+            },
             own: [
                 None,
                 Some(crate::themes::READY[11].1),

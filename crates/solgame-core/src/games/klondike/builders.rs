@@ -138,6 +138,7 @@ pub(crate) fn build(
         clock: None,
         gather: None,
         rotations: None,
+        jokers: 0,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
     spec.validate().expect("built-in spec is valid");

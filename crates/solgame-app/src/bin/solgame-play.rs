@@ -60,6 +60,7 @@ fn card_name(card: Card) -> String {
         11 => "J".to_owned(),
         12 => "Q".to_owned(),
         13 => "K".to_owned(),
+        100 => "Joker-".to_owned(),
         rank => rank.to_string(),
     };
     format!("{rank}{}", suit_name(card.suit))

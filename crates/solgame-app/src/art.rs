@@ -670,6 +670,9 @@ pub(crate) fn suit_ink(suit: Suit, theme: FaceTheme, four: bool) -> Color {
     })
 }
 
+/// What a joker shows in its corners and on the strip of it that a column leaves.
+const JOKER: &str = "Joker";
+
 pub(crate) fn rank_label(rank: u8) -> &'static str {
     match rank {
         1 => "A",
@@ -684,7 +687,8 @@ pub(crate) fn rank_label(rank: u8) -> &'static str {
         10 => "10",
         11 => "J",
         12 => "Q",
-        _ => "K",
+        13 => "K",
+        _ => JOKER,
     }
 }
 
@@ -708,7 +712,7 @@ pub fn face_band(r: Rect, card: Card, theme: FaceTheme) {
         2.8,
         rgb(theme.plate().1),
     );
-    let ink = if own_index() {
+    let ink = if own_index() || card.is_joker() {
         face_ink(card.suit, theme)
     } else if illustrated::label(r, card, theme) {
         return;
@@ -719,10 +723,14 @@ pub fn face_band(r: Rect, card: Card, theme: FaceTheme) {
     let x = r.x + 6.;
     // A Ten is too wide for the narrowest cards at full size.
     let room = r.w - 9.;
+    let radius = if card.is_joker() { 0. } else { radius };
     let wanted = text_width_bold(label, font) + 2. * radius + 3.;
     let shrink = (room / wanted).min(1.);
     let (font, radius) = ((font * shrink).floor().max(1.), radius * shrink);
     strong(label, x, r.y + baseline, font, ink);
+    if card.is_joker() {
+        return;
+    }
     let width = text_width_bold(label, font);
     pip(
         card.suit,
@@ -810,6 +818,9 @@ fn narrow_face(r: Rect, card: Card, theme: FaceTheme) {
     face_band(Rect::new(r.x, r.y, r.w, label), card, theme);
     let ink = face_ink(card.suit, theme);
     let y = r.y + label + (r.h - label) * 0.46;
+    if card.is_joker() {
+        return jester(vec2(r.center().x, y), r.w * 0.3, ink);
+    }
     pip(card.suit, r.center().x, y, r.w * 0.24, ink);
 }
 
@@ -820,6 +831,9 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
     let contrast = crate::view_options::current().contrast;
     if contrast {
         draw_rectangle_lines(r.x - 1., r.y - 1., r.w + 2., r.h + 2., 5., WHITE);
+    }
+    if c.is_joker() {
+        return joker(r, c, theme);
     }
     // A picture deck keeps its pictures, so that the whole table looks alike,
     // unless the player asked for a clearer index than it has.
@@ -912,6 +926,92 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
         }
     } else {
         court(r, rank, c.suit, ink, large);
+    }
+}
+
+/// Our own joker on the paper of the chosen cards, which have none themselves.
+fn joker(r: Rect, card: Card, theme: FaceTheme) {
+    if solgame_app::board::is_narrow_card(r.w) {
+        return narrow_face(r, card, theme);
+    }
+    let u = r.w / 96.;
+    let v = r.h / 134.;
+    plate(
+        Rect::new(r.x, r.y + 1.5 * u, r.w, r.h),
+        7. * u,
+        rgb(0x142824),
+    );
+    plate(r, 7. * u, rgb(theme.plate().0));
+    plate(
+        Rect::new(r.x + u, r.y + u, r.w - 2. * u, r.h - 2. * u),
+        6. * u,
+        rgb(theme.plate().1),
+    );
+    let ink = face_ink(card.suit, theme);
+    let size = 17. * u;
+    let (left, base) = (r.x + 6. * u, r.y + 19. * v);
+    strong(JOKER, left, base, size, ink);
+    strong_upside_down(
+        JOKER,
+        r.right() - 6. * u,
+        r.bottom() - (base - r.y),
+        size,
+        ink,
+    );
+    jester(r.center(), 27. * u.min(v), ink);
+}
+
+/// The dimmed picture of a joker on an empty pile, in one ink.
+pub(crate) fn joker_mark(slot: Rect, ink: Color) {
+    let size = 17. * slot.w / 96.;
+    let x = slot.center().x - text_width_bold(JOKER, size) / 2.;
+    strong(JOKER, x, slot.y + slot.h * 0.86, size, ink);
+    jester_cap(slot.center(), 27. * slot.w / 96., ink, ink);
+}
+
+/// A jester's head in a cap with three bells, `s` from its middle to its side.
+fn jester(at: Vec2, s: f32, ink: Color) {
+    let p = |x: f32, y: f32| at + vec2(x, y) * s;
+    let disc = |x: f32, y: f32, radius: f32, color: Color| {
+        let q = p(x, y);
+        draw_circle(q.x, q.y, radius * s, color);
+    };
+    let gold = rgb(0xc49a3a);
+    for x in [-0.6, -0.2, 0.2, 0.6] {
+        draw_triangle(p(x - 0.24, 0.72), p(x + 0.24, 0.72), p(x * 1.2, 1.16), ink);
+        disc(x * 1.2, 1.16, 0.08, gold);
+    }
+    disc(0., 0.34, 0.47, rgb(0xf3d9b8));
+    jester_cap(at, s, ink, gold);
+    for (x, y) in BELLS {
+        disc(x, y, 0.05, ink);
+    }
+    for x in [-0.17, 0.17] {
+        disc(x, 0.36, 0.055, ink);
+    }
+    let smile = [(-0.2, 0.52), (-0.08, 0.61), (0.08, 0.61), (0.2, 0.52)];
+    for pair in smile.windows(2) {
+        let (a, b) = (p(pair[0].0, pair[0].1), p(pair[1].0, pair[1].1));
+        draw_line(a.x, a.y, b.x, b.y, 0.06 * s, ink);
+    }
+}
+
+const BELLS: [(f32, f32); 3] = [(-1., 0.08), (1., 0.08), (0., -0.98)];
+
+/// The cap alone: two horns that hang down and one that stands up.
+fn jester_cap(at: Vec2, s: f32, ink: Color, trim: Color) {
+    let p = |x: f32, y: f32| at + vec2(x, y) * s;
+    for side in [-1., 1.] {
+        let tip = p(side * 0.62, -0.62);
+        draw_triangle(p(side * 0.5, 0.2), p(-side * 0.02, 0.2), tip, ink);
+        draw_triangle(p(side * 0.5, 0.2), tip, p(side, 0.02), ink);
+    }
+    draw_triangle(p(-0.36, 0.1), p(0.36, 0.1), p(0., -0.95), trim);
+    let (a, b) = (p(-0.52, 0.17), p(0.52, 0.17));
+    draw_line(a.x, a.y, b.x, b.y, 0.14 * s, trim);
+    for (x, y) in BELLS {
+        let q = p(x, y);
+        draw_circle(q.x, q.y, 0.13 * s, trim);
     }
 }
 

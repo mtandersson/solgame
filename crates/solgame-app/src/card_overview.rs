@@ -67,7 +67,9 @@ pub fn census(game: &RuleGame) -> Census {
     for index in 0..game.spec().zones.len() {
         let zone = ZoneId(index as u16);
         for state in game.zone(zone) {
-            if state.face_up {
+            if state.card.is_joker() && state.face_up {
+                // It has no place in a table of ranks and suits.
+            } else if state.face_up {
                 let rank = (state.card.rank as usize).saturating_sub(1).min(12);
                 let suit = row(state.card.suit);
                 census.spots[rank][suit].push(zone);
@@ -312,6 +314,7 @@ fn rank_label(rank: Rank) -> &'static str {
         Rank::Jack => "J",
         Rank::Queen => "Q",
         Rank::King => "K",
+        Rank::Joker => "Joker",
     }
 }
 

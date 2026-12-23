@@ -1207,6 +1207,12 @@ fn auto_finishes_every_game_that_collects_runs() {
                 ..card
             })
             .collect();
+        // The end of these games is the same once the jokers are set aside.
+        let (jokers, ordinary) = deck.into_iter().partition(|card| card.card.is_joker());
+        deck = ordinary;
+        if let Some(place) = game.spec.first_of(ZoneRole::Discard) {
+            game.state.zones[place.index()] = jokers;
+        }
         let mut run: Vec<CardState> = Vec::new();
         for rank in Rank::ALL.into_iter().rev() {
             let at = deck

@@ -2,6 +2,7 @@
 
 mod compound;
 mod fits;
+mod jokers;
 mod opening;
 mod redeal;
 mod removal;
@@ -18,8 +19,8 @@ use super::model::{Action, CardState, Event, Events, Game, IllegalMove, Outcome,
 #[cfg(test)]
 use super::spec::SuitRule;
 use super::spec::{
-    ClockRule, DealId, EmptyAccepts, GameSpec, Link, MaxRun, MoveRule, PairMatch, Redeals,
-    SpecError, Vacancy, WinRule, ZoneId, ZoneRole,
+    ClockRule, DealId, EmptyAccepts, GameSpec, Link, MaxRun, MoveRule, PairMatch, RankStep,
+    Redeals, SpecError, Vacancy, WinRule, ZoneId, ZoneRole,
 };
 use crate::{Card, Rank, Suit};
 
@@ -202,9 +203,7 @@ impl RuleGame {
                         | MaxRun::UnlimitedWithEmptyBuffers
                         | MaxRun::FreeCells => true,
                     };
-                    size_ok
-                        && (rule.max_run == MaxRun::WholePile
-                            || run.windows(2).all(|p| rule.run.holds(p[1].card, p[0].card)))
+                    size_ok && (rule.max_run == MaxRun::WholePile || self.is_run(run, rule.run))
                 })
     }
 
@@ -591,7 +590,7 @@ impl RuleGame {
             return Err(IllegalMove::RunTooLong);
         }
         let whole = rule.max_run == MaxRun::WholePile;
-        if !whole && !run.windows(2).all(|p| rule.run.holds(p[1].card, p[0].card)) {
+        if !whole && !self.is_run(run, rule.run) {
             return Err(IllegalMove::BrokenRun);
         }
         // A whole pile is matched by the card on top of it, not the one underneath.
@@ -600,7 +599,24 @@ impl RuleGame {
         } else {
             run[0].card
         };
-        self.check_landing(from, base, count, to, rule)
+        self.check_landing(from, base, count, to, rule)?;
+        // A joker in front of a run must fit below and above it as one card.
+        if base.is_joker() && count > 1 && !self.zone(to).is_empty() {
+            let onto = self.spec.zones[to.index()].onto_override;
+            let onto = onto.unwrap_or(rule.onto);
+            if !jokers::lands(self.zone(to), run, onto, rule.run) {
+                return Err(IllegalMove::DoesNotFit);
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether each of these cards may lie on the one before it.
+    fn is_run(&self, run: &[CardState], link: Link) -> bool {
+        if self.spec.jokers > 0 && link.rank != RankStep::Any {
+            return jokers::linked(run, link);
+        }
+        run.windows(2).all(|p| link.holds(p[1].card, p[0].card))
     }
 
     /// The immutable rank selected by the opening deal, when this rule is used.
@@ -744,7 +760,9 @@ impl RuleGame {
                 self.indicator_start_rank(to) == Some(base.rank)
             }
             None => match dest_spec.empty_override.unwrap_or(rule.empty) {
-                EmptyAccepts::Rank(r) => base.rank == r,
+                EmptyAccepts::Rank(r) => {
+                    base.rank == r || (base.is_joker() && dest_spec.role == ZoneRole::Tableau)
+                }
                 EmptyAccepts::EitherRank(r, other) => base.rank == r || base.rank == other,
                 EmptyAccepts::FoundationBase => {
                     self.foundation_base().is_some_and(|r| base.rank == r)
@@ -771,11 +789,13 @@ impl RuleGame {
                 EmptyAccepts::None => false,
             },
             Some(top) => {
+                let onto = dest_spec.onto_override.unwrap_or(rule.onto);
                 top.face_up
-                    && dest_spec
-                        .onto_override
-                        .unwrap_or(rule.onto)
-                        .holds(base, top.card)
+                    && if self.spec.jokers > 0 && dest_spec.role == ZoneRole::Tableau {
+                        jokers::fits(self.zone(to), base, onto)
+                    } else {
+                        onto.holds(base, top.card)
+                    }
             }
         };
         if fits {

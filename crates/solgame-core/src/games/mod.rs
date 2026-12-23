@@ -8,6 +8,7 @@ pub(crate) mod forty_thieves;
 pub(crate) mod foundation_routes;
 pub(crate) mod freecell;
 pub(crate) mod golf;
+pub(crate) mod jokers;
 pub(crate) mod klondike;
 pub(crate) mod large;
 pub(crate) mod milligan;

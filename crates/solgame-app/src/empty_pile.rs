@@ -7,7 +7,7 @@ use crate::{
     view_options,
 };
 use macroquad::prelude::{Color, Rect, WHITE};
-use solgame_core::{engine::Vacancy, Suit};
+use solgame_core::{engine::Vacancy, Rank, Suit};
 
 /// Whether there is anything to picture; a pile open to any card stays plain.
 pub fn is_specific(vacancy: Vacancy) -> bool {
@@ -23,6 +23,9 @@ pub fn draw(slot: Rect, vacancy: Vacancy) {
     // The same 96 x 134 reference card as the real faces.
     let (u, v) = (slot.w / 96., slot.h / 134.);
     let (cx, cy) = (slot.x + slot.w / 2., slot.y + slot.h / 2.);
+    if vacancy.rank == Some(Rank::Joker) {
+        return crate::art::joker_mark(slot, ink);
+    }
     if let Some(rank) = vacancy.rank {
         let mut label = rank_label(rank.value()).to_owned();
         let size = 20. * u;

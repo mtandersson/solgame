@@ -63,22 +63,21 @@ impl RuleGame {
             return None;
         }
         if singles {
-            if !run
-                .windows(2)
-                .all(|pair| rule.onto.holds(pair[1].card, pair[0].card))
-            {
+            if !self.is_run(run, rule.onto) {
                 return None;
             }
             return Some(vec![1; count]);
         }
         let mut chunks = vec![1];
-        for pair in run.windows(2) {
+        let mut packet = 0;
+        for next in 1..count {
             // A packet follows its ordinary run link; restoring a distinct
             // packet follows the ordinary landing link. Both preserve rank
             // direction, including the wrap in an explicitly opted-in game.
-            if rule.run.holds(pair[1].card, pair[0].card) {
+            if self.is_run(&run[packet..=next], rule.run) {
                 *chunks.last_mut().expect("one chunk") += 1;
-            } else if rule.onto.holds(pair[1].card, pair[0].card) {
+            } else if self.is_run(&run[next - 1..=next], rule.onto) {
+                packet = next;
                 chunks.push(1);
             } else {
                 // The restored packet must be able to land on the packet below it.

@@ -290,6 +290,12 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
                 None => "Holds cards temporarily.".to_owned(),
             },
         ),
+        ZoneRole::Discard if game.spec().jokers > 0 => (
+            "Jokers",
+            "set aside",
+            count,
+            "Open jokers can rest here. They do not come back.".to_owned(),
+        ),
         ZoneRole::Discard => (
             "Discard",
             "cards",

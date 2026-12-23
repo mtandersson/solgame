@@ -41,6 +41,9 @@ pub enum Rank {
     Jack,
     Queen,
     King,
+    /// Not in [`Rank::ALL`], and far enough from the other ranks to be no
+    /// neighbour of theirs. Its suit only tells the red one from the black one.
+    Joker = 100,
 }
 
 impl Rank {
@@ -68,6 +71,12 @@ impl Rank {
 pub struct Card {
     pub suit: Suit,
     pub rank: Rank,
+}
+
+impl Card {
+    pub fn is_joker(self) -> bool {
+        self.rank == Rank::Joker
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

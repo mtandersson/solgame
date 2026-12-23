@@ -6,6 +6,7 @@ use crate::engine::{GameId, GameSpec, Redeals};
 use crate::KlondikeLayout;
 
 mod builders;
+pub(crate) mod joker_klondike;
 pub(in crate::games) mod table;
 mod variant_builders;
 pub(crate) use builders::{build, ANY_COLOUR_SUIT};

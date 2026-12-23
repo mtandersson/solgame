@@ -23,6 +23,7 @@ pub(crate) mod grounds_for_a_divorce;
 pub(crate) mod how_they_run;
 pub(crate) mod huge_spider;
 pub(crate) mod incompatibility;
+pub(crate) mod joker_scorpion;
 pub(crate) mod lily;
 pub(crate) mod mrs_mop;
 pub(crate) mod one_suit;

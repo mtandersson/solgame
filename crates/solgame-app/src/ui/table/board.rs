@@ -330,6 +330,7 @@ pub(crate) fn render_generic(
                         ZoneRole::Waste if klondike => "",
                         ZoneRole::Waste => "Waste",
                         ZoneRole::Discard if active.uses_group_selection() => "Confirm group",
+                        ZoneRole::Discard if game.spec().jokers > 0 => "Jokers",
                         ZoneRole::Discard => "Discard",
                         ZoneRole::Reserve
                             if game.spec().deal_row.is_some_and(|row| {

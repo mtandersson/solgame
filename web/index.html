@@ -354,7 +354,8 @@ miniquad_add_plugin({
         notSaving(error);
     }
     try {
-        const response = await fetch("./solgame.wasm");
+        // Change this version when the browser import signatures change.
+        const response = await fetch("./solgame.wasm?abi=2");
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         bytes = await response.arrayBuffer();
     } catch (error) {

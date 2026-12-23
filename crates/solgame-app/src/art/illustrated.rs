@@ -1,5 +1,6 @@
 //! Optional illustrated face textures; the board still owns its hit rectangles.
 use super::FaceTheme;
+use crate::own_faces;
 use macroquad::prelude::*;
 use solgame_core::{Card, Rank, Suit};
 use std::{cell::RefCell, mem::ManuallyDrop};
@@ -46,6 +47,9 @@ fn deck(theme: FaceTheme) -> Option<Deck> {
 
 /// Whether this theme's faces are pictures rather than drawn in code.
 pub(super) fn has(theme: FaceTheme) -> bool {
+    if let FaceTheme::Own(place) = theme {
+        return own_faces::has(place);
+    }
     deck(theme).is_some()
 }
 
@@ -139,6 +143,11 @@ fn queen_tail(theme: FaceTheme, rank: Rank) -> f32 {
 
 /// The printed corner index as shares of the card, for covering it up.
 pub(super) fn index_area(theme: FaceTheme) -> Option<Rect> {
+    if let FaceTheme::Own(place) = theme {
+        // Nobody knows how wide it is; this is enough for most.
+        let bottom = own_faces::corner(place)? + 0.01;
+        return Some(Rect::new(0.02, 0.015, 0.2, bottom - 0.015));
+    }
     let area = deck(theme)?.area;
     let [rank, suit] = index_parts(theme)?;
     let both = rank.combine_with(suit);
@@ -152,6 +161,9 @@ pub(super) fn index_area(theme: FaceTheme) -> Option<Rect> {
 
 /// The share of the card above the bottom of its corner suit.
 pub(super) fn corner_share(theme: FaceTheme) -> Option<f32> {
+    if let FaceTheme::Own(place) = theme {
+        return own_faces::corner(place);
+    }
     let area = deck(theme)?.area;
     let bottom = index_parts(theme).map_or(36., |[_, suit]| suit.bottom());
     Some((bottom - area.y) / area.h)
@@ -230,6 +242,9 @@ fn with_textures(theme: FaceTheme, paint: impl FnOnce(&[Texture2D; 2])) -> bool 
 }
 
 pub(super) fn draw(r: Rect, card: Card, theme: FaceTheme) -> bool {
+    if let FaceTheme::Own(place) = theme {
+        return own_faces::draw(r, card, place);
+    }
     let Some(deck) = deck(theme) else {
         return false;
     };

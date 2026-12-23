@@ -119,6 +119,16 @@ impl Default for Appearance {
 }
 
 impl Appearance {
+    /// Use the usual faces where a set of the player's own was, since it is gone.
+    pub fn forget_faces(&mut self, place: u8) {
+        let own = self.own.iter_mut().flatten().map(|theme| &mut theme.face);
+        for face in own.chain([&mut self.face]) {
+            if *face == FaceTheme::Own(place) {
+                *face = FaceTheme::default();
+            }
+        }
+    }
+
     pub fn load() -> Self {
         use std::io::Read;
         let mut input = String::new();
@@ -284,6 +294,16 @@ mod tests {
             let themed = Appearance { face, ..all };
             assert_eq!(Appearance::parse(&themed.encode()), themed);
         }
+        let mut own = Appearance {
+            face: FaceTheme::Own(2),
+            ..all
+        };
+        own.own[1] = Some(crate::themes::Theme::of(&own));
+        assert_eq!(Appearance::parse(&own.encode()), own);
+        own.forget_faces(1);
+        assert_eq!(own.face, FaceTheme::Own(2));
+        own.forget_faces(2);
+        assert!([own.face, own.own[1].unwrap().face] == [FaceTheme::Classic; 2]);
         for back in BackTheme::ALL {
             let themed = Appearance { back, ..all };
             assert_eq!(Appearance::parse(&themed.encode()), themed);

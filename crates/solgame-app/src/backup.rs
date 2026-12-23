@@ -50,8 +50,15 @@ const SETTINGS: [&str; 7] = [
     "card-spacing.conf",
     "library.conf",
 ];
-/// The player's own pictures. They are replaced like settings, and larger.
-const PICTURES: [&str; 2] = ["own-table.picture", "own-back.picture"];
+/// The player's own pictures and card faces. They are replaced like settings, and larger.
+const PICTURES: [&str; 6] = [
+    "own-table.picture",
+    "own-back.picture",
+    "own-faces-1.zip",
+    "own-faces-2.zip",
+    "own-faces-3.zip",
+    "own-faces-4.zip",
+];
 const MAX_PICTURE: usize = 16 * 1024 * 1024;
 /// Lists that are added together, and the first line each must have.
 const LISTS: [(&str, &str); 5] = [

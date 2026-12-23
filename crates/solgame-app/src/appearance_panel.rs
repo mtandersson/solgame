@@ -250,10 +250,11 @@ fn paint(look: Appearance, focus: usize, mouse: Vec2) {
     );
     let theme = crate::themes::position(&look)
         .map_or_else(|| "Your own mix".to_owned(), crate::themes::name);
+    let face_name = look.face.name();
     for (index, (heading, key, label)) in [
         ("Theme", "T", theme.as_str()),
         ("Table", "F2", look.table.label()),
-        ("Card faces", "F3", look.face.label()),
+        ("Card faces", "F3", face_name.as_str()),
         ("Card backs", "F4", look.back.label()),
     ]
     .into_iter()

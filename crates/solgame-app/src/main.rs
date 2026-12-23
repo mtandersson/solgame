@@ -27,6 +27,8 @@ mod demo;
 mod dialog_style;
 mod drop_targets;
 mod empty_pile;
+mod faces_dialog;
+mod file_list;
 mod fit_cues;
 mod foundation_motion;
 mod held;
@@ -37,6 +39,7 @@ mod history_replay;
 mod look_picker;
 mod motion_speed;
 mod notes;
+mod own_faces;
 mod own_picture;
 mod palette;
 mod pause;
@@ -83,6 +86,7 @@ mod viewport;
 mod wikipedia;
 mod win_dialog;
 mod window_size;
+mod zip;
 
 #[cfg(test)]
 use app_tests::{column_spot, spider_spec};
@@ -1246,6 +1250,7 @@ async fn main() {
     let mut appearance_focus = 0usize;
     let mut look_open: Option<LookPicker> = None;
     let mut picture_open: Option<picture_dialog::Dialog> = None;
+    let mut faces_open: Option<faces_dialog::Dialog> = None;
     let mut help = HelpOverlay::default();
     let lost = [
         (look.table == table_theme::TableTheme::Picture, Place::Table),
@@ -1253,7 +1258,11 @@ async fn main() {
     ]
     .into_iter()
     .any(|(used, place)| used && own_picture::current(place).is_none());
+    let lost_faces = matches!(look.face, art::FaceTheme::Own(place) if !own_faces::has(place));
     let mut checkpoint_status = imported.or_else(|| {
+        if lost_faces {
+            return Some("Your card faces are missing or damaged. Add them again.".into());
+        }
         lost.then(|| "Your picture is missing or damaged. Choose it again under Options.".into())
     });
     let mut restart = false;
@@ -2325,13 +2334,43 @@ async fn main() {
                         look_open = None;
                     }
                 }
+            } else if let Some(open) = &mut faces_open {
+                match open.input(modal_pressed) {
+                    faces_dialog::Outcome::Open => (),
+                    faces_dialog::Outcome::Back => faces_open = None,
+                    faces_dialog::Outcome::Added(place) => {
+                        look.face = art::FaceTheme::Own(place);
+                        faces_open = None;
+                        look_open = None;
+                    }
+                }
             } else if let Some(open) = &mut look_open {
                 match open.input(modal_pressed, &mut look) {
                     look_picker::Action::KeepOpen => (),
                     look_picker::Action::Picture(place) => {
                         picture_open = Some(picture_dialog::Dialog::open(place, &look));
                     }
-                    _ => look_open = None,
+                    look_picker::Action::AddFaces => {
+                        faces_open = Some(faces_dialog::Dialog::open())
+                    }
+                    look_picker::Action::RemoveFaces(place) => {
+                        let removed = own_faces::remove(place);
+                        if let Err(error) = &removed {
+                            eprintln!("Could not remove your cards: {error}");
+                        } else {
+                            // They are gone whether Options is saved or not.
+                            let before = original;
+                            original.forget_faces(place);
+                            look.forget_faces(place);
+                            if original != before {
+                                persist_appearance(original);
+                            }
+                        }
+                        let mut picker = LookPicker::new(PickerKind::Faces, &look);
+                        picker.failed = removed.is_err();
+                        look_open = Some(picker);
+                    }
+                    look_picker::Action::Cancel | look_picker::Action::Accept => look_open = None,
                 }
             } else if panel == Some(Panel::Appearance) && next_panel == panel {
                 let pressed = is_key_pressed;
@@ -2452,6 +2491,8 @@ async fn main() {
                 Some(Panel::Appearance) => {
                     if let Some(dialog) = &picture_open {
                         dialog.draw(look);
+                    } else if let Some(dialog) = &faces_open {
+                        dialog.draw(look.table);
                     } else if let Some(picker) = look_open {
                         picker.draw(look);
                     } else {

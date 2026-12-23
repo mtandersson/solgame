@@ -27,7 +27,7 @@ impl Kind {
         match self {
             Self::Themes => READY.len() + OWN,
             Self::Tables => TableTheme::ALL.len(),
-            Self::Faces => FaceTheme::ALL.len(),
+            Self::Faces => FaceTheme::choices().len(),
             Self::Backs => BackTheme::ALL.len(),
         }
     }
@@ -45,6 +45,10 @@ impl Kind {
 pub struct LookPicker {
     kind: Kind,
     selected: usize,
+    /// Asked once whether the selected set of cards should go.
+    removing: bool,
+    /// Why the last removal changed nothing.
+    pub failed: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,6 +58,10 @@ pub enum Action {
     Accept,
     /// Choose a picture of one's own.
     Picture(Place),
+    /// Add a set of card faces of one's own.
+    AddFaces,
+    /// Delete the set in this place.
+    RemoveFaces(u8),
 }
 
 const PANEL: Rect = Rect::new(152., 75., 696., 570.);
@@ -61,6 +69,9 @@ const BACK: Rect = Rect::new(168., 592., 152., 36.);
 const REMOVE: Rect = Rect::new(405., 592., 190., 36.);
 /// In the same place, for tables and backs.
 const PICTURE: Rect = REMOVE;
+/// Two buttons in that room, for card faces.
+const ADD_FACES: Rect = Rect::new(334., 592., 150., 36.);
+const REMOVE_FACES: Rect = Rect::new(494., 592., 143., 36.);
 const APPLY: Rect = Rect::new(651., 592., 180., 36.);
 const COLUMNS: usize = 4;
 
@@ -130,10 +141,19 @@ impl LookPicker {
                 .or_else(|| Some(READY.len() + look.own.iter().position(Option::is_none)?))
                 .unwrap_or(0),
             Kind::Tables => look.table.index(),
-            Kind::Faces => look.face.index(),
+            Kind::Faces => {
+                let choices = FaceTheme::choices();
+                let now = choices.iter().position(|&face| face == look.face);
+                now.unwrap_or(choices.len())
+            }
             Kind::Backs => look.back.index(),
         };
-        Self { kind, selected }
+        Self {
+            kind,
+            selected,
+            removing: false,
+            failed: false,
+        }
     }
 
     /// Which picture of the player's own could take part.
@@ -168,7 +188,7 @@ impl LookPicker {
                 }
             }
             Kind::Tables => look.table = at(&TableTheme::ALL, index, TableTheme::Picture),
-            Kind::Faces => look.face = FaceTheme::ALL[index],
+            Kind::Faces => look.face = at(&FaceTheme::choices(), index, look.face),
             Kind::Backs => look.back = at(&BackTheme::ALL, index, BackTheme::Picture),
         }
         look
@@ -180,6 +200,25 @@ impl LookPicker {
             look.own[place].get_or_insert(Theme::of(look));
         }
         Action::Accept
+    }
+
+    /// The place of the selected set of card faces, if the player added it.
+    fn own_faces(self) -> Option<u8> {
+        match FaceTheme::choices().get(self.selected) {
+            Some(&FaceTheme::Own(place)) if self.kind == Kind::Faces => Some(place),
+            _ => None,
+        }
+    }
+
+    /// Deleting cannot be undone, so the first press only asks.
+    fn remove_faces(&mut self, place: u8) -> Action {
+        self.failed = false;
+        self.removing = !self.removing;
+        if self.removing {
+            Action::KeepOpen
+        } else {
+            Action::RemoveFaces(place)
+        }
     }
 
     fn removable(self, look: &Appearance) -> Option<usize> {
@@ -202,6 +241,13 @@ impl LookPicker {
         if let Some(place) = self.place().filter(|_| PICTURE.contains(mouse)) {
             return Action::Picture(place);
         }
+        if self.kind == Kind::Faces && ADD_FACES.contains(mouse) {
+            return Action::AddFaces;
+        }
+        if let Some(place) = self.own_faces().filter(|_| REMOVE_FACES.contains(mouse)) {
+            return self.remove_faces(place);
+        }
+        self.removing = false;
         if REMOVE.contains(mouse) {
             self.remove(look);
         } else if let Some(index) = (0..self.kind.len()).find(|&i| slot(i).contains(mouse)) {
@@ -215,6 +261,7 @@ impl LookPicker {
         if (x, y) == (0, 0) {
             return;
         }
+        self.removing = false;
         let last = self.kind.len() - 1;
         let row = (self.selected / COLUMNS)
             .saturating_add_signed(y)
@@ -236,7 +283,13 @@ impl LookPicker {
         if click {
             return self.point(frame().cursor(), look);
         }
+        if self.kind == Kind::Faces && is_key_pressed(P) {
+            return Action::AddFaces;
+        }
         if is_key_pressed(Delete) {
+            if let Some(place) = self.own_faces() {
+                return self.remove_faces(place);
+            }
             self.remove(look);
         }
         if let Some(place) = self.place().filter(|_| is_key_pressed(P)) {
@@ -262,7 +315,7 @@ impl LookPicker {
             Kind::Themes if Self::theme(index, look).is_none() => "Keep this look".to_owned(),
             Kind::Themes => themes::name(index),
             Kind::Tables => TableTheme::ALL[index].label().to_owned(),
-            Kind::Faces => FaceTheme::ALL[index].label().to_owned(),
+            Kind::Faces => at(&FaceTheme::choices(), index, look.face).name(),
             Kind::Backs => BackTheme::ALL[index].label().to_owned(),
         }
     }
@@ -270,13 +323,14 @@ impl LookPicker {
     fn paint(self, look: Appearance, mouse: Vec2) {
         plate(PANEL, 7., rgb(palette().surface));
         words(self.kind.title(), 170., 116., 28., rgb(palette().ink));
-        words(
-            "Arrow keys or click to preview · Enter to apply · Esc to go back",
-            170.,
-            148.,
-            17.,
-            rgb(palette().muted),
-        );
+        let (text, ink) = if self.failed {
+            let red = dialog_style::red(palette());
+            ("Could not remove these cards. They are still there.", red)
+        } else {
+            let keys = "Arrow keys or click to preview · Enter to apply · Esc to go back";
+            (keys, palette().muted)
+        };
+        words(text, 170., 148., 17., rgb(ink));
         let shown = self.with(self.selected, look);
         shown.table.draw(PREVIEW);
         card_back_themed(sample_rect(0), shown.back);
@@ -302,6 +356,13 @@ impl LookPicker {
             // After the last built-in choice comes the picture in use.
             let on = self.selected == self.kind.len();
             dialog_style::button(PICTURE, "Your picture… · P", 19., false, on, mouse);
+        }
+        if self.kind == Kind::Faces {
+            dialog_style::button(ADD_FACES, "Your cards… · P", 18., false, false, mouse);
+        }
+        if self.own_faces().is_some() {
+            let label = ["Remove · Del", "Really remove?"][usize::from(self.removing)];
+            dialog_style::button(REMOVE_FACES, label, 18., self.removing, false, mouse);
         }
         dialog_style::button(APPLY, apply, 19., true, false, mouse);
     }
@@ -363,6 +424,7 @@ mod tests {
             assert!(parts[..i].iter().all(|other| !part.overlaps(other)));
         }
         assert!(KINDS.iter().all(|kind| kind.len() <= COLUMNS * 4));
+        assert!(FaceTheme::ALL.len() + crate::own_faces::PLACES <= COLUMNS * 4);
         for index in 0..=SAMPLE.len() {
             let r = sample_rect(index);
             assert!(r.x >= PREVIEW.x && r.right() <= PREVIEW.right());
@@ -371,6 +433,10 @@ mod tests {
         for suit in [Suit::Clubs, Suit::Diamonds, Suit::Hearts, Suit::Spades] {
             assert!(SAMPLE.iter().any(|card| card.suit == suit));
         }
+        for part in [ADD_FACES, REMOVE_FACES] {
+            assert!([BACK, APPLY].iter().all(|other| !part.overlaps(other)));
+        }
+        assert!(!ADD_FACES.overlaps(&REMOVE_FACES));
         parts.push(PANEL);
         crate::viewport::assert_modal_fits(
             |client| ModalFrame::at(client, PANEL.size(), PANEL.h, PANEL.point()),

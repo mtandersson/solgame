@@ -3,8 +3,9 @@
 //! folder here; a browser asks for the file itself.
 use crate::{
     appearance::Appearance,
-    art::{card_back_themed, centered, face_themed, plate, rgb, shortened, words, BackTheme},
+    art::{card_back_themed, centered, face_themed, plate, rgb, words, BackTheme},
     dialog_style,
+    file_list::{Entry, FileList, Wanted},
     own_picture::{self, Error, Fit, Picture, Place, SHADES},
     palette::palette,
     table_theme::{self, TableTheme},
@@ -14,7 +15,7 @@ use macroquad::prelude::*;
 #[cfg(target_arch = "wasm32")]
 use solgame_app::platform;
 use solgame_core::{Card, Rank, Suit};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 const PANEL: Rect = Rect::new(152., 75., 696., 570.);
 const BACK: Rect = Rect::new(168., 592., 152., 36.);
@@ -22,8 +23,11 @@ const USE: Rect = Rect::new(651., 592., 180., 36.);
 const LIST: Rect = Rect::new(168., 188., 330., 364.);
 const CHOOSE: Rect = Rect::new(168., 188., 200., 38.);
 const PREVIEW: Rect = Rect::new(514., 188., 317., 238.);
-const ROWS: usize = 13;
-const ROW: f32 = 28.;
+const PICTURES: Wanted = Wanted {
+    endings: &own_picture::EXTENSIONS,
+    none: "No pictures in this folder.",
+    whole_folder: None,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
@@ -32,74 +36,15 @@ pub enum Outcome {
     Use,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum Entry {
-    Up(PathBuf),
-    Folder(PathBuf),
-    File(PathBuf),
-}
-
-impl Entry {
-    fn label(&self) -> String {
-        let name = |path: &Path| {
-            path.file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned()
-        };
-        match self {
-            Self::Up(_) => "Up one folder".to_owned(),
-            Self::Folder(path) => name(path) + "/",
-            Self::File(path) => name(path),
-        }
-    }
-}
-
-/// Folders by name, then pictures with the newest first.
-fn list(folder: &Path) -> std::io::Result<Vec<Entry>> {
-    let (mut folders, mut files) = (Vec::new(), Vec::new());
-    for entry in solgame_app::files::read_dir(folder)?.flatten() {
-        let path = entry.path();
-        if entry.file_name().to_string_lossy().starts_with('.') {
-            continue;
-        }
-        if path.is_dir() {
-            folders.push(path);
-        } else if path.extension().is_some_and(|ending| {
-            own_picture::EXTENSIONS
-                .iter()
-                .any(|known| ending.eq_ignore_ascii_case(known))
-        }) {
-            let changed = solgame_app::files::symlink_metadata(&path).and_then(|m| m.modified());
-            files.push((changed.ok(), path));
-        }
-    }
-    folders.sort_by_key(|path| path.to_string_lossy().to_lowercase());
-    files.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
-    let up = folder.parent().map(|parent| Entry::Up(parent.into()));
-    Ok(up
-        .into_iter()
-        .chain(folders.into_iter().map(Entry::Folder))
-        .chain(files.into_iter().map(|(_, path)| Entry::File(path)))
-        .collect())
-}
-
 pub struct Dialog {
     place: Place,
     /// What Options showed before, for the way back.
     before: (Option<Picture>, own_picture::Showing),
-    folder: PathBuf,
-    entries: Vec<Entry>,
-    selected: usize,
-    scroll: usize,
+    files: FileList,
     /// Read after a frame that says so, since a large picture takes a while.
     next: Option<PathBuf>,
     shown: Option<PathBuf>,
     message: Option<(&'static str, bool)>,
-}
-
-fn row(index: usize) -> Rect {
-    Rect::new(LIST.x, LIST.y + ROW * index as f32, LIST.w, ROW - 2.)
 }
 
 fn segment(group: usize, index: usize) -> Rect {
@@ -123,50 +68,21 @@ impl Dialog {
         let mut dialog = Self {
             place,
             before: (own_picture::chosen(place), look.picture),
-            folder: PathBuf::new(),
-            entries: Vec::new(),
-            selected: 0,
-            scroll: 0,
+            files: FileList::new(PICTURES, LIST.point(), LIST.w),
             next: None,
             shown: None,
             message: None,
         };
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(folder) = crate::backup_dialog::user_folder("PICTURES", "Pictures") {
-            // An unreadable folder still leaves a way to the others.
-            let parents: Vec<_> = folder.ancestors().map(Path::to_owned).collect();
-            for folder in parents {
-                dialog.go_to(folder);
-                if !dialog.entries.is_empty() {
-                    break;
-                }
-            }
+            dialog.files.start(&folder);
         }
         dialog
     }
 
     fn go_to(&mut self, folder: PathBuf) {
-        match list(&folder) {
-            Ok(entries) => {
-                // Coming up from a folder, stand on it.
-                self.selected = entries
-                    .iter()
-                    .position(|entry| matches!(entry, Entry::Folder(path) if *path == self.folder))
-                    .unwrap_or(0);
-                self.scroll = 0;
-                self.entries = entries;
-                self.folder = folder;
-                self.message = None;
-                self.follow();
-            }
-            Err(_) => self.message = Some(("Could not open this folder.", true)),
-        }
-    }
-
-    fn follow(&mut self) {
-        self.scroll = self
-            .scroll
-            .clamp((self.selected + 1).saturating_sub(ROWS), self.selected);
+        let opened = self.files.go_to(folder);
+        self.message = (!opened).then_some(("Could not open this folder.", true));
     }
 
     fn show(&mut self, bytes: Result<Vec<u8>, Error>, look: &mut Appearance) {
@@ -183,14 +99,14 @@ impl Dialog {
     }
 
     fn open_selected(&mut self) -> Outcome {
-        match self.entries.get(self.selected).cloned() {
+        match self.files.selected() {
             Some(Entry::Up(path) | Entry::Folder(path)) => self.go_to(path),
             Some(Entry::File(path)) if self.shown.as_ref() == Some(&path) => return Outcome::Use,
             Some(Entry::File(path)) => {
                 self.message = Some(("Opening the picture…", false));
                 self.next = Some(path);
             }
-            None => (),
+            Some(Entry::Whole(..)) | None => (),
         }
         Outcome::Open
     }
@@ -266,30 +182,8 @@ impl Dialog {
 
     fn keys(&mut self, look: &mut Appearance) {
         use KeyCode::*;
-        let last = self.entries.len().saturating_sub(1);
-        let step = |down, up, by: isize| {
-            by * (is_key_pressed(down) as isize - is_key_pressed(up) as isize)
-        };
-        let moved = step(Down, Up, 1) + step(PageDown, PageUp, ROWS as isize - 1);
-        if is_key_pressed(Home) {
-            self.selected = 0;
-        } else if is_key_pressed(End) {
-            self.selected = last;
-        }
-        if moved != 0 || is_key_pressed(Home) || is_key_pressed(End) {
-            self.selected = self.selected.saturating_add_signed(moved).min(last);
-            self.follow();
-        }
-        let wheel = mouse_wheel().1;
-        if wheel != 0. {
-            let by = if wheel > 0. { -3 } else { 3 };
-            let most = self.entries.len().saturating_sub(ROWS);
-            self.scroll = self.scroll.saturating_add_signed(by).min(most);
-        }
-        if is_key_pressed(Backspace) {
-            if let Some(Entry::Up(parent)) = self.entries.first().cloned() {
-                self.go_to(parent);
-            }
+        if let Some(above) = self.files.keys() {
+            self.go_to(above);
         }
         #[cfg(target_arch = "wasm32")]
         if is_key_pressed(C) {
@@ -328,15 +222,9 @@ impl Dialog {
         if CHOOSE.contains(mouse) {
             pick();
         }
-        let at = (0..ROWS).find(|&index| row(index).contains(mouse));
-        if let Some(index) = at.map(|index| index + self.scroll) {
-            if index < self.entries.len() {
-                self.selected = index;
-                // A second click on a picture does not close the dialog.
-                if self.open_selected() == Outcome::Use {
-                    return Outcome::Open;
-                }
-            }
+        // A second click on a picture does not close the dialog.
+        if self.files.point(mouse) && self.open_selected() == Outcome::Use {
+            return Outcome::Open;
         }
         Outcome::Open
     }
@@ -375,7 +263,7 @@ impl Dialog {
         if cfg!(target_arch = "wasm32") {
             dialog_style::button(CHOOSE, "Choose a file · C", 18., false, false, mouse);
         } else {
-            self.paint_list(mouse);
+            self.files.paint(mouse);
         }
         self.paint_preview(look);
         if self.place == Place::Table {
@@ -388,48 +276,6 @@ impl Dialog {
         let some = own_picture::current(self.place).is_some();
         dialog_style::button(BACK, "Back", 19., false, false, mouse);
         dialog_style::button(USE, "Use picture", 19., some, false, mouse);
-    }
-
-    fn paint_list(&self, mouse: Vec2) {
-        let p = palette();
-        let path = self.folder.display().to_string();
-        words(
-            &shortened(&path, 14., LIST.w),
-            170.,
-            176.,
-            14.,
-            rgb(p.muted),
-        );
-        let shown = self.entries.iter().enumerate().skip(self.scroll).take(ROWS);
-        for (at, (index, entry)) in shown.enumerate() {
-            let r = row(at);
-            let selected = index == self.selected;
-            if selected || r.contains(mouse) {
-                plate(r, 4., rgb(if selected { p.button } else { p.selected }));
-            }
-            let ink = match (selected, entry) {
-                (true, _) => 0xffffff,
-                (_, Entry::File(_)) => p.ink,
-                _ => p.accent,
-            };
-            let label = shortened(&entry.label(), 16., r.w - 24.).into_owned();
-            words(&label, r.x + 8., r.y + 18., 16., rgb(ink));
-        }
-        if !self.entries.iter().any(|e| matches!(e, Entry::File(_))) {
-            let y = row(self.entries.len().min(ROWS - 1)).y + 40.;
-            if y < LIST.bottom() {
-                words("No pictures in this folder.", 176., y, 15., rgb(p.muted));
-            }
-        }
-        // How far down the list this is.
-        let count = self.entries.len();
-        if count > ROWS {
-            let bar = Rect::new(LIST.right() - 5., LIST.y, 4., LIST.h);
-            plate(bar, 2., rgb(p.bar));
-            let part = |rows: usize| bar.h * rows as f32 / count as f32;
-            let thumb = Rect::new(bar.x, bar.y + part(self.scroll), bar.w, part(ROWS));
-            plate(thumb, 2., rgb(p.muted));
-        }
     }
 
     fn paint_preview(&self, look: Appearance) {
@@ -515,25 +361,11 @@ mod tests {
             assert!(PANEL.contains(part.point()) && PANEL.contains(part.point() + part.size()));
             assert!(parts[..i].iter().all(|other| !part.overlaps(other)));
         }
-        assert!(row(ROWS - 1).bottom() <= LIST.bottom() && LIST.bottom() < 574.);
+        assert!(LIST.bottom() < 574.);
         parts.push(PANEL);
         crate::viewport::assert_modal_fits(
             |client| ModalFrame::at(client, PANEL.size(), PANEL.h, PANEL.point()),
             &parts,
         );
-    }
-
-    #[test]
-    fn a_folder_lists_folders_and_then_the_newest_pictures() -> std::io::Result<()> {
-        let dir = std::env::temp_dir().join(format!("solgame-pictures-{}", std::process::id()));
-        std::fs::create_dir_all(dir.join("Trips"))?;
-        std::fs::create_dir_all(dir.join(".hidden"))?;
-        for (name, age) in [("old.JPG", 100), ("new.png", 0), ("notes.txt", 0)] {
-            let time = std::time::SystemTime::now() - std::time::Duration::from_secs(age);
-            std::fs::File::create(dir.join(name))?.set_modified(time)?;
-        }
-        let labels: Vec<_> = list(&dir)?.iter().map(Entry::label).collect();
-        assert_eq!(labels, ["Up one folder", "Trips/", "new.png", "old.JPG"]);
-        std::fs::remove_dir_all(dir)
     }
 }

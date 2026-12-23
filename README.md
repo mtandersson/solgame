@@ -136,6 +136,18 @@ whole or repeat as tiles, with a shade that keeps cards and words clear. Solgame
 keeps its own copy beside its settings, so the original can move, and the copy is
 part of a backup.
 
+The list of card faces takes whole decks of your own: choose **Your cards…** and
+pick a zip or a folder with one picture for each card, preferably SVG. The files
+are named by rank and suit. All of these work, in capitals or not:
+
+- `ace_of_spades.svg`, `spades_ace.svg`, `cardSpadesA.png`
+- `AS.svg`, `10H.svg`, `TH.svg`, `spades-1.svg` (11, 12 and 13 are the courts)
+- `spades/ace.svg`, with a folder for every suit
+
+If a card has several files, the SVG is used, then the shortest name. Solgame
+shows which cards are missing and uses its own for them. You can keep four decks,
+remove them in the same list, and they are part of a backup.
+
 Use **F2–F4** to switch the table, card fronts and card backs. **F7** toggles safe
 autoplay; **F8** finishes a deal only when the visible board can be completed
 without drawing from the stock or revealing hidden cards. **Q** moves the

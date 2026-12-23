@@ -108,6 +108,9 @@ pub enum Grid {
     CentralTarget,
     Fans(u8),
     StockLattice { fan_height: u16 },
+    /// Three- and four-deck tables: the app derives the rows and the card size
+    /// from the piles the game has.
+    Large,
     LayeredCells,
     ReserveRows,
     PyramidWithSides,

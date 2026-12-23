@@ -1109,7 +1109,7 @@ impl GenericTable {
                     .manual_redeal_limit()
                     .is_some_and(|limit| self.game.redeals_used() < limit)
             {
-                "Waiting for a complete finish. Redeals are manual."
+                "No safe foundation moves. Redeals are manual."
             } else if self.safe_home() {
                 "No safe foundation moves."
             } else {

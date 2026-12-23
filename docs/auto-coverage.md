@@ -40,8 +40,7 @@ only moves a card that has no other use left:
   take one back until your next move.
 - Every lower card of its suit is home, in all decks, so another copy of the
   card can go home just as freely.
-- Moving it does not change what the stock, a refill or a redeal brings out
-  later. For example, a waste card stays while cards are turned several at a
+- Moving it does not change what the stock or a refill brings out later. For example, a waste card stays while cards are turned several at a
   time and the waste can still be turned over.
 - No gap is waiting to be filled before the next row can be dealt, as in
   Sunrise Ridge.
@@ -58,7 +57,13 @@ finish in these games:
   card up may still need the card, even an Ace.
 - Games whose homes ignore suit, start at a rank chosen during play that is
   not known yet, or differ from pile to pile, such as Sir Tommy and Bristol.
-- Games with a reshuffle left, such as Cruel, and games without homes.
+- Games without homes.
+
+In Cruel, Trefoil and the other games that gather the piles and deal them
+again, a card that leaves a pile changes what the next redeal brings. Auto
+sends safe cards home there too. A search of 200 Cruel deals found none that
+could be won only by keeping such a card back. To keep one anyway, undo the
+move; Auto then waits for your next move.
 
 ## Clock
 
@@ -88,9 +93,8 @@ Several games in the supported rows can still wait even at the end. For
 example, Bristol's multiple waste piles are valid sources, but the
 foundation proof waits for stock exhaustion and only proceeds if all
 remaining cards can go directly home. Fan supports foundation transfers but
-not automatic tableau rearrangement. Trefoil waits rather than moving a
-single card that could change a future redeal. With both redeals spent,
-a card that can go home is no longer needed as a tableau support: the
+not automatic tableau rearrangement. Trefoil's finish waits until both
+redeals are spent. Then a card that can go home is no longer needed as a tableau support: the
 next lower card of its suit is already permanently home. Auto never
 redeals or shifts cards between fans. Open reserves are valid sources, as
 in Carpet, but Auto still waits if any card remains face down or if the

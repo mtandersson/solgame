@@ -35,7 +35,11 @@ editable project, typeface files or runtime downloads.
 
 The original Wikimedia SVGs live in `artwork/english-pattern/` at the repository root.
 Run `scripts/build-english-pattern.sh` to regenerate the three PNG atlases.
-Only the PNGs are bundled with the game.
+The build also extracts the 52 faces and six backs as compressed SVGs.
+At display widths above 120 pixels for faces or 180 pixels for backs,
+Solgame renders the paths with resvg and caches a texture up to 480 pixels
+wide per design. Smaller cards, stacked corner labels and cards waiting
+for a texture use the PNG atlases. Other decks keep their existing renderer.
 
 Both sources are available under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 

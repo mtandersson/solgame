@@ -10,7 +10,12 @@ publish = false
 name = "solgame"
 path = "src/main.rs"
 
+[build-dependencies]
+flate2 = "1"
+roxmltree = "0.21"
+
 [dependencies]
+resvg = { version = "0.47", default-features = false }
 macroquad = { version = "0.4", default-features = false }
 solgame-core = { path = "../solgame-core" }
 

@@ -73,13 +73,16 @@ const PRINTS: [BackTheme; 6] = [
     BackTheme::FourSuits,
 ];
 
-fn print_area(theme: BackTheme) -> Option<Rect> {
-    let index = PRINTS.iter().position(|&back| back == theme)?;
-    Some(Rect::new(2. + 184. * index as f32, 2., 180., 251.))
+fn print_area(index: usize) -> Rect {
+    Rect::new(2. + 184. * index as f32, 2., 180., 251.)
 }
 
 pub(super) fn draw(r: Rect, theme: BackTheme) {
-    if let Some(source) = print_area(theme) {
+    if let Some(index) = PRINTS.iter().position(|&back| back == theme) {
+        if super::svg::draw(r, 52 + index, false) {
+            return;
+        }
+        let source = print_area(index);
         // Keep the texture alive through GL shutdown, like the face atlases.
         thread_local! {
             static TEXTURE: std::mem::ManuallyDrop<Texture2D> = std::mem::ManuallyDrop::new(Texture2D::from_file_with_format(COMMONS, None));
@@ -124,7 +127,8 @@ mod tests {
             (184 * PRINTS.len(), 255)
         );
         for (i, theme) in PRINTS.into_iter().enumerate() {
-            let area = print_area(theme).unwrap();
+            assert!(BackTheme::ALL.contains(&theme));
+            let area = print_area(i);
             assert_eq!(area.x, (i * 184 + 2) as f32);
             assert_eq!(image.get_pixel(i as u32 * 184, 120).a, 0.);
             assert_eq!(image.get_pixel(area.center().x as u32, 120).a, 1.);
@@ -134,7 +138,7 @@ mod tests {
     #[test]
     fn backs_use_few_finite_convex_polygons_within_card() {
         for theme in BackTheme::ALL {
-            if theme.is_threads() || print_area(theme).is_some() {
+            if theme.is_threads() || PRINTS.contains(&theme) {
                 continue;
             }
             let polygons = artwork(theme);

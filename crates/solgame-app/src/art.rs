@@ -5,6 +5,8 @@ use solgame_core::{Card, Suit};
 mod backs;
 mod illustrated;
 mod patterns;
+mod svg;
+pub(crate) use svg::begin_frame as begin_card_frame;
 
 pub fn rgb(n: u32) -> Color {
     Color::from_rgba((n >> 16) as u8, (n >> 8) as u8, n as u8, 255)

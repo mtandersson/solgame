@@ -90,17 +90,20 @@ fn tint_pips(image: &mut Image) {
         if x >= 124 * 10 || pixel[3] == 0 {
             continue;
         }
-        let [r, g, b, _] = *pixel;
-        let ink = if y < 171 {
-            [27, 79, 176]
-        } else {
-            [20, 105, 46]
-        };
-        let shade = r.min(g).min(b);
-        if shade < 215 {
-            for (p, c) in pixel[..3].iter_mut().zip(ink) {
-                *p = (c + (255 - c) * u32::from(shade) / 255) as u8;
-            }
+        tint(pixel, y < 171);
+    }
+}
+
+pub(super) fn tint(pixel: &mut [u8; 4], diamonds: bool) {
+    let shade = pixel[0].min(pixel[1]).min(pixel[2]);
+    let ink = if diamonds {
+        [27, 79, 176]
+    } else {
+        [20, 105, 46]
+    };
+    if shade < 215 {
+        for (p, c) in pixel[..3].iter_mut().zip(ink) {
+            *p = (c + (255 - c) * u32::from(shade) / 255) as u8;
         }
     }
 }
@@ -232,6 +235,19 @@ fn with_textures(theme: FaceTheme, paint: impl FnOnce(&[Texture2D; 2])) -> bool 
 }
 
 pub(super) fn draw(r: Rect, card: Card, theme: FaceTheme) -> bool {
+    if theme == FaceTheme::English {
+        let row = match card.suit {
+            Suit::Spades => 0,
+            Suit::Hearts => 1,
+            Suit::Diamonds => 2,
+            Suit::Clubs => 3,
+        };
+        let index = row * 13 + usize::from(card.rank.value() - 1);
+        let tint = row >= 2 && card.rank.value() <= 10 && crate::appearance::four_colour_suits();
+        if super::svg::draw(r, index, tint) {
+            return true;
+        }
+    }
     let Some(deck) = deck(theme) else {
         return false;
     };

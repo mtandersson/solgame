@@ -11,20 +11,20 @@ use solgame_core::engine::{GameSpec, Layout, ZoneId, ZoneRole};
 /// The first row of piles, below the toolbar.
 pub const TOP: f32 = 84.;
 /// Height of a card for its width.
-const ASPECT: f32 = 1.26;
+pub(crate) const ASPECT: f32 = 1.26;
 /// Share of the distance between two columns that the card covers.
 const FILL: f32 = 0.91;
 /// Widest card on a table of the nominal height, and at all.
-const CARD_WIDTH: f32 = 86.;
-const MAX_CARD_WIDTH: f32 = 100.;
+pub(crate) const CARD_WIDTH: f32 = 86.;
+pub(crate) const MAX_CARD_WIDTH: f32 = 100.;
 const MARGIN: f32 = 20.;
 /// Height kept free for the covered cards of a long column: eighteen, each
 /// showing enough of itself to be read.
-const LONG_COLUMN: f32 = 18. * 14.;
+pub(crate) const LONG_COLUMN: f32 = 18. * 14.;
 /// Cards give up at most this share of their width for it.
 const LEAST_OF_WIDTH: f32 = 0.85;
 /// Space between two rows of piles.
-const ROW_GAP: f32 = 9.;
+pub(crate) const ROW_GAP: f32 = 9.;
 
 pub struct Piles {
     /// One rectangle per zone: its slot and first card.
@@ -35,15 +35,15 @@ pub struct Piles {
 
 /// Evenly spaced places across the table.
 #[derive(Clone, Copy)]
-struct Row {
+pub(crate) struct Row {
     left: f32,
-    pitch: f32,
-    card: f32,
+    pub(crate) pitch: f32,
+    pub(crate) card: f32,
 }
 
 impl Row {
     /// Centre `places` cards (fractions allowed) in `area`.
-    fn fit(area: Rect, places: f32, widest: f32) -> Self {
+    pub(crate) fn fit(area: Rect, places: f32, widest: f32) -> Self {
         let room = area.w - 2. * MARGIN;
         // The last card needs no gap after it.
         let pitch = room / (places - 1. + FILL);
@@ -57,7 +57,7 @@ impl Row {
         }
     }
 
-    fn at(self, place: f32, y: f32) -> Rect {
+    pub(crate) fn at(self, place: f32, y: f32) -> Rect {
         Rect::new(
             self.left + place * self.pitch,
             y,

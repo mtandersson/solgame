@@ -57,6 +57,7 @@ pub fn gaps() -> Arc<GameSpec> {
         reach: None,
         clock: None,
         gather: None,
+        rotations: None,
         flip_exposed: false,
         win: WinRule::SuitedGapRows { redeals: 2 },
     };

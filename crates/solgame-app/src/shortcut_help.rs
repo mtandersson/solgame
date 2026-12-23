@@ -7,6 +7,7 @@ const DRAW_THREE: (&str, &str) = (
     "D",
     "Turn three cards from the stock; recycle the waste if allowed",
 );
+const TURN_COLUMNS: (&str, &str) = ("D", "Bring every bottom card to the top of its pile");
 const DRAW: (&str, &str) = ("D", "Draw from the stock; recycle the waste if allowed");
 const SAFE_AUTO: (&str, &str) = ("F7", "Toggle safe autoplay");
 const DRAW_ONCE: (&str, &str) = ("D", "Draw from the stock; no redeal");
@@ -112,6 +113,9 @@ impl Variant {
         } else {
             DRAW
         };
+        if spec.rotations.is_some() {
+            return &[TURN_COLUMNS, SPEC_FOUNDATION, HINT_SHORTCUT];
+        }
         match (stock, foundation, draw) {
             (true, true, DEAL_ROW) => &[DEAL_ROW, SPEC_FOUNDATION, HINT_SHORTCUT],
             (true, true, DRAW_THREE) => &[DRAW_THREE, SPEC_FOUNDATION, HINT_SHORTCUT],

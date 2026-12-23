@@ -219,6 +219,9 @@ pub fn move_phrase(game: &RuleGame, events: &[Event]) -> Option<String> {
                     parts.push(format!("Turned up {}", card_name(c.card)));
                 }
             }
+            Event::StockRecycled if game.spec().rotations.is_some() => {
+                parts.push("Turned the fans, bottom cards on top".into());
+            }
             Event::StockRecycled => parts.push("Stock recycled".into()),
             Event::RunCompleted { to, .. } => {
                 parts.push(format!("Run completed, moved to {}", zone_phrase(game, to)));
@@ -239,6 +242,7 @@ pub fn tells_of_a_move(text: &str) -> bool {
         "Moved ",
         "Turned up ",
         "Stock recycled",
+        "Turned the fans",
         "Run completed",
         "You won",
     ]
@@ -589,6 +593,7 @@ mod tests {
             "Drew Eight of clubs. Stock, 23 cards",
             "Moved Ace of hearts to hearts foundation. Column 3, empty",
             "Dealt 10 cards. Stock, 40 cards",
+            "Turned the fans, bottom cards on top. Column 3, empty",
         ] {
             assert!(tells_of_a_move(text), "{text}");
         }

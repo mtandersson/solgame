@@ -35,6 +35,7 @@ pub(super) fn game(identity: BuiltinIdentity, decks: u8) -> GameSpec {
         reach: None,
         clock: None,
         gather: None,
+        rotations: None,
         flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     }

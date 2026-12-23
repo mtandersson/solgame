@@ -5,6 +5,7 @@
 //! tables use today. Nothing here knows a game's rules.
 
 use crate::board::{BoardLayout, TableauView, Zone};
+use crate::crescent;
 use crate::desktop;
 use crate::dial::{self, Dial};
 use crate::large_board;
@@ -52,11 +53,15 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         return None;
     };
     let spec = game.spec();
-    if grid == Grid::Large {
+    if matches!(grid, Grid::Large | Grid::Crescent) {
         let (x, width) = crate::board::visible_span();
         let bottom = crate::board::TABLEAU_BOTTOM + crate::board::extra_height();
         let area = Rect::new(x, large_board::TOP, width, bottom - large_board::TOP);
-        let piles = large_board::arrange(spec, area);
+        let piles = if grid == Grid::Crescent {
+            crescent::arrange(spec, area)
+        } else {
+            large_board::arrange(spec, area)
+        };
         return Some(Free {
             slots: piles.slots,
             order: (0..spec.zones.len()).map(|i| ZoneId(i as u16)).collect(),
@@ -104,7 +109,7 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         )
     });
     let (slots, step) = match grid {
-        Grid::Large | Grid::Pyramids => unreachable!("arranged above"),
+        Grid::Large | Grid::Crescent | Grid::Pyramids => unreachable!("arranged above"),
         Grid::CentralTarget => (
             place(&|_, role, (column, row)| {
                 let column = f32::from(column);
@@ -818,7 +823,7 @@ impl GenericBoard {
         self.free.is_some()
     }
 
-    /// Whether this is a three- or four-deck table with columns to match.
+    /// Whether this table, for many columns, has sized itself to the window.
     pub fn is_large(&self) -> bool {
         self.free.as_ref().is_some_and(|free| free.floors.is_some())
     }

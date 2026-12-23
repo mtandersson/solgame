@@ -493,6 +493,8 @@ impl Hints {
                 "Hint: select the marked cards, then click Discard or press Enter."
             } else if matches!(hint, EngineAction::TurnLastReserve(_)) {
                 "Hint: turn the last reserve card."
+            } else if hint == EngineAction::Redeal && game.spec().rotations.is_some() {
+                "Hint: Bring every bottom card to the top (D)."
             } else if hint == EngineAction::Redeal {
                 "Hint: Redeal the loose cards (D)."
             } else if matches!(hint, EngineAction::ExtractBuried { .. }) {

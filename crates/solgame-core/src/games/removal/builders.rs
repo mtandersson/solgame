@@ -161,6 +161,7 @@ pub(super) fn pairing(
         reach: None,
         clock: None,
         gather: None,
+        rotations: None,
         flip_exposed: false,
         win: WinRule::AllCardsIn(Discard),
     }

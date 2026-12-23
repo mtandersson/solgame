@@ -694,6 +694,9 @@ pub struct GameSpec {
     pub clock: Option<ClockRule>,
     /// Gather the columns and deal them again without a shuffle.
     pub gather: Option<GatherRule>,
+    /// How often the player may move the bottom card of every column to its top
+    /// (Crescent). Counts as a redeal.
+    pub rotations: Option<u8>,
     /// Turn a face-down card face up when a move exposes it, including covered zones
     /// (`blocked_by`) whose covering zones have just emptied.
     pub flip_exposed: bool,
@@ -786,6 +789,7 @@ impl GameSpec {
         self.gap_redeals()
             .or_else(|| self.shuffled_fans().map(|(_, limit)| limit))
             .or_else(|| self.gather.as_ref().map(|rule| rule.redeals))
+            .or(self.rotations)
     }
 
     /// Zones of a role, in spec order.
@@ -1116,6 +1120,23 @@ impl GameSpec {
                 || self.gap_redeals().is_some()
             {
                 return err("a redeal in order needs a height for every column, a stock zone and no other redeal");
+            }
+        }
+        if let Some(times) = self.rotations {
+            if times == 0
+                || self.first_of(ZoneRole::Tableau).is_none()
+                || self.zones_of(ZoneRole::Stock).len() != 1
+                || self.stock.is_some()
+                || self.deal_row.is_some()
+                || self.compaction.is_some()
+                || self.gather.is_some()
+                || self.ordered_fans().is_some()
+                || self.shuffled_fans().is_some()
+                || self.gap_redeals().is_some()
+            {
+                return err(
+                    "rotations need columns, a stock zone as their button and no other redeal",
+                );
             }
         }
         if self.allows_buried_draw()

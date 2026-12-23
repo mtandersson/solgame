@@ -98,6 +98,7 @@ pub(super) fn two_deck_staircase(
         reach: None,
         clock: None,
         gather: None,
+        rotations: None,
         flip_exposed: true,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };

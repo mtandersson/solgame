@@ -46,7 +46,18 @@ impl StockDisplay {
                 .manual_redeal_limit()
                 .is_some_and(|limit| game.redeals_used() >= limit)
             {
-                return Some(Self::Exhausted("No redeals"));
+                return Some(Self::Exhausted(if spec.rotations.is_some() {
+                    "No turns"
+                } else {
+                    "No redeals"
+                }));
+            }
+            if spec.rotations.is_some() {
+                return Some(if game.can_apply(Action::Redeal) {
+                    Self::Ready("Turn (D)")
+                } else {
+                    Self::Waiting("No turn")
+                });
             }
             return Some(match game.check(Action::Redeal) {
                 Ok(()) => Self::Ready("Redeal (D)"),
@@ -99,6 +110,7 @@ pub enum StockAmount {
     DrawsThisPass(usize),
     Rows(usize),
     Redeals(usize),
+    Turns(usize),
     Recycles(usize),
 }
 
@@ -110,6 +122,7 @@ impl StockAmount {
             | Self::DrawsThisPass(n)
             | Self::Rows(n)
             | Self::Redeals(n)
+            | Self::Turns(n)
             | Self::Recycles(n) => n,
         }
     }
@@ -122,6 +135,7 @@ impl StockAmount {
             Self::DrawsThisPass(_) => ("draw", " this pass"),
             Self::Rows(_) => ("row", " left"),
             Self::Redeals(_) => ("redeal", " left"),
+            Self::Turns(_) => ("turn", " left"),
             Self::Recycles(_) => ("recycle", " left"),
         };
         let plural = if n == 1 { "" } else { "s" };
@@ -140,10 +154,13 @@ impl StockAmounts {
         // While there are rows to deal, they come before a redeal.
         let rows_first = spec.deal_row.is_some() && cards > 0;
         if let Some(limit) = spec.manual_redeal_limit().filter(|_| !rows_first) {
+            let left = usize::from(limit.saturating_sub(used));
             return Self {
-                current: Some(StockAmount::Redeals(usize::from(
-                    limit.saturating_sub(used),
-                ))),
+                current: Some(if spec.rotations.is_some() {
+                    StockAmount::Turns(left)
+                } else {
+                    StockAmount::Redeals(left)
+                }),
                 recycles: None,
             };
         }

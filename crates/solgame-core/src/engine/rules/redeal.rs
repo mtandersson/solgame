@@ -17,6 +17,14 @@ impl RuleGame {
         if self.state.redeals_used >= limit {
             return Err(IllegalMove::NoRedeals);
         }
+        if self.spec.rotations.is_some() {
+            let columns = self.spec.zones_of(ZoneRole::Tableau);
+            return if columns.iter().any(|&column| self.zone(column).len() > 1) {
+                Ok(())
+            } else {
+                Err(IllegalMove::NotPlayable)
+            };
+        }
         if self.spec.gather.is_some() {
             let stock = self.spec.first_of(ZoneRole::Stock).expect("validated");
             return if self.zone(stock).is_empty() {
@@ -118,6 +126,17 @@ impl RuleGame {
             face_up: false,
             ..card
         }));
+    }
+
+    /// Move the bottom card of every column to its top, in place.
+    pub(super) fn rotate_columns(&mut self) {
+        self.state.redeals_used += 1;
+        for column in self.spec.zones_of(ZoneRole::Tableau) {
+            let cards = &mut self.state.zones[column.index()];
+            if !cards.is_empty() {
+                cards.rotate_left(1);
+            }
+        }
     }
 
     pub(super) fn ordered_fans_change(&self, batch: usize) -> bool {

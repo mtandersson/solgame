@@ -5,6 +5,8 @@ pub(crate) mod box_fan;
 mod builders;
 pub(crate) mod ceiling_fan;
 pub(crate) mod classic;
+pub(crate) mod crescent;
+pub(crate) mod crescent_four;
 pub(crate) mod cruel;
 pub(crate) mod free_fan;
 pub(crate) mod la_belle_lucie;

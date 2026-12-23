@@ -797,6 +797,9 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::foundation_routes::grandfather::DEFINITION,
     crate::games::foundation_routes::father::DEFINITION,
     crate::games::foundation_routes::gilbert::DEFINITION,
+    crate::games::klondike::joker_klondike::DEFINITION,
+    crate::games::freecell::joker_freecell::DEFINITION,
+    crate::games::spider::joker_scorpion::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1679,6 +1682,9 @@ mod tests {
             crate::games::foundation_routes::grandfather::grandfather(),
             crate::games::foundation_routes::father::father(),
             crate::games::foundation_routes::gilbert::gilbert(),
+            crate::games::klondike::joker_klondike::joker_klondike(),
+            crate::games::freecell::joker_freecell::joker_freecell(),
+            crate::games::spider::joker_scorpion::joker_scorpion(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

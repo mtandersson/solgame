@@ -28,6 +28,9 @@ pub(super) fn complete(written: RuleText, spec: &GameSpec, family: Family) -> Op
             text.leak()
         }
     };
+    let whole = spec;
+    let plain = without_jokers(spec);
+    let spec = plain.as_ref().unwrap_or(spec);
     let one_suit = with_one_suit(spec);
     let spec = one_suit.as_ref().unwrap_or(spec);
     let mut text = written;
@@ -35,13 +38,51 @@ pub(super) fn complete(written: RuleText, spec: &GameSpec, family: Family) -> Op
         text.objective = named(objective(spec)?);
     }
     if text.stock.is_empty() {
-        text.stock = named(stock(spec)?);
+        // The jokers are part of what the stock deals.
+        text.stock = named(stock(if whole.jokers > 0 { whole } else { spec })?);
     }
     if text.moves.is_empty() {
-        let lines: Vec<_> = moves(spec)?.into_iter().map(named).collect();
+        let mut lines = moves(spec)?;
+        if whole.jokers > 0 {
+            lines.extend(joker_moves(spec));
+        }
+        let lines: Vec<_> = lines.into_iter().map(named).collect();
         text.moves = lines.leak();
     }
     Some(text)
+}
+
+/// The same game played with the ordinary cards alone.
+fn without_jokers(spec: &GameSpec) -> Option<GameSpec> {
+    if spec.jokers == 0 {
+        return None;
+    }
+    let mut plain = spec.clone();
+    plain.jokers = 0;
+    plain.rules.retain(|rule| rule.to != ZoneRole::Discard);
+    plain.zones.retain(|zone| zone.role != ZoneRole::Discard);
+    plain.win = WinRule::AllCardsIn(Foundation);
+    Some(plain)
+}
+
+fn joker_moves(spec: &GameSpec) -> Vec<String> {
+    let mut lines = vec![
+        "A joker in a column stands for any card that fits on the one below it. Build on it as on \
+         that card."
+            .to_owned(),
+        "On an Ace, on a hidden card or at the bottom of a column a joker can be any card.".into(),
+        "Jokers never go to the foundations. You can set an open joker aside at any time, but it \
+         does not come back."
+            .into(),
+    ];
+    let closed = |rule: &MoveRule| rule.to == Tableau && rule.empty == EmptyAccepts::None;
+    if !spec.rules.iter().any(closed) {
+        lines[1].push_str(" It can also start an empty column.");
+    }
+    if spec.collect.is_some() {
+        lines.push("A run with a joker in it is not finished.".into());
+    }
+    lines
 }
 
 /// The rules of a game with a single suit, without the words about suits.

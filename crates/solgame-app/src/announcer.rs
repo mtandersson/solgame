@@ -22,6 +22,7 @@ pub fn rank_name(rank: Rank) -> &'static str {
         Rank::Jack => "Jack",
         Rank::Queen => "Queen",
         Rank::King => "King",
+        Rank::Joker => "Joker",
     }
 }
 
@@ -36,6 +37,14 @@ pub fn suit_name(suit: Suit) -> &'static str {
 
 /// "Seven of hearts".
 pub fn card_name(card: Card) -> String {
+    if card.is_joker() {
+        return if card.suit.is_red() {
+            "Red joker"
+        } else {
+            "Black joker"
+        }
+        .into();
+    }
     format!("{} of {}", rank_name(card.rank), suit_name(card.suit))
 }
 
@@ -81,6 +90,7 @@ pub fn zone_phrase(game: &RuleGame, zone: ZoneId) -> String {
         ZoneRole::Cell if z.opens_after.is_some() => "pocket".to_owned(),
         ZoneRole::Cell => numbered("free cell"),
         ZoneRole::Reserve => numbered("reserve"),
+        ZoneRole::Discard if spec.jokers > 0 => "joker pile".to_owned(),
         ZoneRole::Discard => numbered("discard pile"),
         ZoneRole::Pyramid => format!("pyramid card {ordinal}"),
     }

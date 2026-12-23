@@ -148,6 +148,9 @@ fn placed(game: &RuleGame, from: ZoneId, count: usize, to: ZoneId) -> String {
         (ZoneRole::Cell, _) => return format!("Put {what} aside in a cell for now."),
         (ZoneRole::Foundation, None) => format!("{} starts a foundation.", capital(&what)),
         (ZoneRole::Reserve, _) => return format!("Put {what} aside in the reserve."),
+        (ZoneRole::Discard, _) if first.card.is_joker() => {
+            "The joker is not needed any more, so it is set aside.".into()
+        }
         (_, None) => format!("{}{} goes there.", empty(game, to), capital(&what)),
         (place, Some(target)) => {
             let piles = match place {
@@ -189,14 +192,15 @@ fn empty(game: &RuleGame, to: ZoneId) -> String {
     let any = place.empty_override.or(rules.next().map(|rule| rule.empty));
     match (place.role, game.vacancy(to)) {
         (ZoneRole::Tableau, Some(vacancy)) => match vacancy.rank {
-            Some(rank) => match vacancy.or {
-                Some(other) => format!(
-                    "An empty column takes only {}s and {}s. ",
-                    name(rank.value()),
-                    name(other.value())
-                ),
-                None => format!("An empty column takes only {}s. ", name(rank.value())),
-            },
+            Some(rank) => {
+                let kind = name(rank.value());
+                let other = match vacancy.or {
+                    Some(other) => format!(" and {}s", name(other.value())),
+                    None if spec.jokers > 0 => " and jokers".into(),
+                    None => String::new(),
+                };
+                format!("An empty column takes only {kind}s{other}. ")
+            }
             None if any == Some(EmptyAccepts::Any) => "An empty column takes any card. ".into(),
             None => "The column is empty. ".into(),
         },
@@ -232,6 +236,9 @@ fn building(link: Link) -> Option<String> {
 }
 
 fn the(card: Card) -> String {
+    if card.is_joker() {
+        return "the joker".into();
+    }
     let suit = match card.suit {
         Suit::Clubs => "clubs",
         Suit::Diamonds => "diamonds",

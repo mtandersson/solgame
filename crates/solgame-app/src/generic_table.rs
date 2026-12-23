@@ -176,7 +176,7 @@ impl GenericTable {
             .enumerate()
             .filter(|(_, z)| {
                 desktop::accepts(profile.focus, spec, z.role)
-                    && (z.role != ZoneRole::Discard || spec.pair.is_some())
+                    && (z.role != ZoneRole::Discard || spec.pair.is_some() || spec.jokers > 0)
             })
             .map(|(i, _)| ZoneId(i as u16))
             .collect();

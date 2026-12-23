@@ -707,6 +707,9 @@ pub struct GameSpec {
     /// How often the player may move the bottom card of every column to its top
     /// (Crescent). Counts as a redeal.
     pub rotations: Option<u8>,
+    /// How many jokers are shuffled in with the deck, red and black in turn. In a
+    /// column a joker stands for any card that fits there.
+    pub jokers: u8,
     /// Turn a face-down card face up when a move exposes it, including covered zones
     /// (`blocked_by`) whose covering zones have just emptied.
     pub flip_exposed: bool,
@@ -1131,6 +1134,29 @@ impl GameSpec {
             {
                 return err("a redeal in order needs a height for every column, a stock zone and no other redeal");
             }
+        }
+        if self.jokers > 0
+            && (self.pair.is_some()
+                || self.compaction.is_some()
+                || self.clock.is_some()
+                || self.reach.is_some()
+                || self.gap_redeals().is_some()
+                || self.shuffled_fans().is_some()
+                || !self.zones.iter().any(|zone| {
+                    zone.role == ZoneRole::Discard
+                        && zone.empty_override == Some(EmptyAccepts::Rank(Rank::Joker))
+                })
+                || !matches!(
+                    self.win,
+                    WinRule::CountIn {
+                        role: ZoneRole::Foundation,
+                        ..
+                    }
+                ))
+        {
+            return err(
+                "jokers need columns to build on, a place of their own and a win without them",
+            );
         }
         if let Some(times) = self.rotations {
             if times == 0

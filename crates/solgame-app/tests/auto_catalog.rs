@@ -165,6 +165,7 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "yukon-kings",
             "chelicera",
             "beehive",
+            "joker-scorpion",
         ]
     );
     for id in [

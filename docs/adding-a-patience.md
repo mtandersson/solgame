@@ -58,6 +58,14 @@ The generated checks exercise setup, hints, stock actions, keyboard focus,
 pointer hits, undo, saves, history and replay. Existing per-game fixtures
 remain the authority for exact deals and winning lines.
 
+## Jokers
+
+`games/jokers.rs` adds two jokers to a finished recipe (`with_jokers`). They are
+shuffled in after the ordinary deck, so games without them deal as before. In a
+column a joker stands for any card that fits on the one below it; the rules for
+that are in `engine/rules/jokers.rs`. It never goes to a foundation, may be set
+aside at any time and is not needed for the win.
+
 ## The player's own rules
 
 `solgame_core::engine::house_rules` changes a few settings of a built-in game:

@@ -16,6 +16,14 @@ pub struct Context<'a> {
 }
 
 fn card_name(card: Card) -> String {
+    if card.is_joker() {
+        return if card.suit.is_red() {
+            "Joker-red"
+        } else {
+            "Joker-black"
+        }
+        .into();
+    }
     let rank = match card.rank {
         Rank::Ace => "A".to_owned(),
         Rank::Jack => "J".to_owned(),

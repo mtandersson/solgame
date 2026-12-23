@@ -41,6 +41,8 @@ impl Pile {
 
 pub struct Map {
     piles: Vec<Pile>,
+    /// Whether the pile for removed cards is the place of the jokers.
+    jokers: bool,
 }
 
 fn label(role: ZoneRole) -> &'static str {
@@ -76,7 +78,10 @@ impl Map {
             piles.extend(
                 pyramid_board::pyramid_rects().map(|(_, r)| Pile::upright(Pyramid, r, false)),
             );
-            return Some(Self { piles });
+            return Some(Self {
+                piles,
+                jokers: false,
+            });
         }
         let layout = GenericBoard::layout_for_game(&game);
         let board = GenericBoard::new(&game, layout);
@@ -103,7 +108,10 @@ impl Map {
                 angle: board.angle(zone),
             });
         }
-        (!piles.is_empty()).then_some(Self { piles })
+        (!piles.is_empty()).then_some(Self {
+            piles,
+            jokers: game.spec().jokers > 0,
+        })
     }
 
     pub fn piles(&self) -> &[Pile] {
@@ -121,7 +129,11 @@ impl Map {
             .into_iter()
             .map(|role| {
                 let n = self.piles.iter().filter(|p| p.role == role).count();
-                let name = label(role);
+                let name = if role == ZoneRole::Discard && self.jokers {
+                    "Jokers"
+                } else {
+                    label(role)
+                };
                 (
                     role,
                     if n == 1 {

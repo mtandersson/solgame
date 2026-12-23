@@ -80,6 +80,7 @@ pub(super) fn refill_pairs(
         clock: None,
         gather: None,
         rotations: None,
+        jokers: 0,
         flip_exposed: false,
         win: match to_remove {
             52 => WinRule::AllCardsIn(ZoneRole::Discard),

@@ -60,6 +60,7 @@ pub fn pyramid() -> Arc<GameSpec> {
         clock: None,
         gather: None,
         rotations: None,
+        jokers: 0,
         win: WinRule::ZonesEmpty(ZoneRole::Pyramid),
     };
     spec.validate().expect("built-in spec is valid");

@@ -15,8 +15,18 @@ pub fn foundation_action(game: &RuleGame, from: ZoneId) -> Option<Action> {
     if matches!(role, ZoneRole::Foundation | ZoneRole::Stock) {
         return None;
     }
+    // A joker has a place of its own instead.
+    let joker = game
+        .zone(from)
+        .last()
+        .is_some_and(|top| top.card.is_joker());
+    let home = if joker {
+        ZoneRole::Discard
+    } else {
+        ZoneRole::Foundation
+    };
     game.spec()
-        .zones_of(ZoneRole::Foundation)
+        .zones_of(home)
         .into_iter()
         .map(|to| Action::Move { from, count: 1, to })
         .find(|&a| game.can_apply(a))
@@ -203,11 +213,15 @@ struct SupportLink {
 }
 
 fn support_links(spec: &GameSpec) -> Vec<SupportLink> {
+    // Only jokers go to their place, so it supports no other card.
+    let holds_cards = |role: ZoneRole| {
+        role != ZoneRole::Foundation && (role != ZoneRole::Discard || spec.jokers == 0)
+    };
     let from_rules = spec
         .rules
         .iter()
         .filter(|rule| {
-            rule.to != ZoneRole::Foundation
+            holds_cards(rule.to)
                 && spec
                     .zones
                     .iter()
@@ -220,7 +234,7 @@ fn support_links(spec: &GameSpec) -> Vec<SupportLink> {
     let from_zones = spec
         .zones
         .iter()
-        .filter(|zone| zone.role != ZoneRole::Foundation)
+        .filter(|zone| holds_cards(zone.role))
         .filter_map(|zone| zone.onto_override)
         .map(|onto| SupportLink {
             onto,
@@ -786,6 +800,14 @@ pub fn proven_finish(game: &RuleGame) -> Option<Vec<Action>> {
     }
 }
 
+fn jokers_in_play(game: &RuleGame) -> bool {
+    let view = game.view();
+    let mut zones = view.zones.iter();
+    zones.any(|zone| {
+        zone.role != ZoneRole::Discard && zone.cards.iter().any(|state| state.card.is_joker())
+    })
+}
+
 /// A complete finish for visible, stockless games that sweep finished runs away
 /// or are won when every column holds one.
 /// Each step joins cards that belong together in a run and parts none, starting
@@ -800,6 +822,10 @@ pub fn collection_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
         (WinRule::AllCardsIn(Foundation), Some(collect))
             if collect.from == Tableau && collect.to == Foundation && spec.refill.is_none() =>
         {
+            (&collect.link, collect.len)
+        }
+        // Once no joker is left on the table, the rest is the ordinary game.
+        (WinRule::CountIn { .. }, Some(collect)) if spec.jokers > 0 && !jokers_in_play(game) => {
             (&collect.link, collect.len)
         }
         _ => return None,
@@ -1106,8 +1132,17 @@ pub fn hints(game: &RuleGame) -> Vec<Action> {
                     continue;
                 }
                 match role(to) {
+                    // It can always go later, and until then it can help.
+                    ZoneRole::Discard if pile[pile.len() - 1].card.is_joker() => 4,
                     ZoneRole::Foundation => 100,
                     _ if reveals => 70,
+                    // A joker fits nearly everywhere, so moving it about gains nothing.
+                    _ if pile[pile.len() - count].card.is_joker()
+                        && role(from) == ZoneRole::Tableau
+                        && !empties =>
+                    {
+                        3
+                    }
                     ZoneRole::Cell => 10,
                     ZoneRole::Waste => 60,
                     _ if empties && role(from) == ZoneRole::Tableau => 50,

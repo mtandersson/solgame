@@ -213,6 +213,7 @@ pub(super) fn build_fan(identity: BuiltinIdentity, profile: FanRules) -> Arc<Gam
         clock: None,
         gather: None,
         rotations: None,
+        jokers: 0,
         flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };

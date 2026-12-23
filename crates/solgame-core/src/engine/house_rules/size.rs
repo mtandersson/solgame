@@ -91,6 +91,7 @@ fn plain(spec: &GameSpec) -> bool {
         && between(spec).is_some()
         && spec.gather.is_none()
         && spec.rotations.is_none()
+        && spec.jokers == 0
         && spec.run_suits.is_none()
         && spec
             .zones

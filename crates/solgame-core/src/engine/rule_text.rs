@@ -463,6 +463,21 @@ fn stock(spec: &GameSpec) -> Option<String> {
         _ => return None,
     };
     let (rows, rest) = (cards / targets, cards % targets);
+    if rows == 0 {
+        // One deal that does not reach every pile.
+        let must = if row.require_no_empty {
+            " Every column must hold a card first."
+        } else {
+            ""
+        };
+        return (row.to == Tableau).then(|| {
+            format!(
+                "Deal the last {} cards, open, onto the first {} columns, once.{must}",
+                number(rest),
+                number(rest)
+            )
+        });
+    }
     let plural = if rows == 1 { "" } else { "s" };
     let _ = write!(text, " There are {} row{plural}", number(rows));
     if rest > 0 {
@@ -628,5 +643,14 @@ mod tests {
             .moves
             .iter()
             .any(|line| line.contains("one card of its own suit")));
+    }
+
+    #[test]
+    fn a_deal_that_never_fills_a_row_names_the_columns_it_reaches() {
+        let game = registry::lookup_str("chinese-solitaire").unwrap();
+        assert_eq!(
+            game.metadata().rules.stock,
+            "Deal the last three cards, open, onto the first three columns, once."
+        );
     }
 }

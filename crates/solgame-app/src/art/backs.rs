@@ -1,5 +1,5 @@
-//! Backs made of flat polygons: two from bundled SVGs, the rest from `patterns`.
-//! They use only flat, convex polygons and a 100 × 140 viewBox. Decode them
+//! Classic backs use flat polygons. Six illustrated backs share a texture.
+//! The two SVGs use convex polygons and a 100 × 140 viewBox. Decode them
 //! once; no source bitmap, texture cache, or DPI-specific resource is needed.
 use macroquad::prelude::*;
 use std::sync::OnceLock;
@@ -63,7 +63,42 @@ fn artwork(theme: BackTheme) -> &'static [Polygon] {
     })
 }
 
+const COMMONS: &[u8] = include_bytes!("../../assets/backs/commons.png");
+const PRINTS: [BackTheme; 6] = [
+    BackTheme::RoyalBlue,
+    BackTheme::RoyalRed,
+    BackTheme::RoyalPurple,
+    BackTheme::RoyalGold,
+    BackTheme::BlueFrame,
+    BackTheme::FourSuits,
+];
+
+fn print_area(theme: BackTheme) -> Option<Rect> {
+    let index = PRINTS.iter().position(|&back| back == theme)?;
+    Some(Rect::new(2. + 184. * index as f32, 2., 180., 251.))
+}
+
 pub(super) fn draw(r: Rect, theme: BackTheme) {
+    if let Some(source) = print_area(theme) {
+        // Keep the texture alive through GL shutdown, like the face atlases.
+        thread_local! {
+            static TEXTURE: std::mem::ManuallyDrop<Texture2D> = std::mem::ManuallyDrop::new(Texture2D::from_file_with_format(COMMONS, None));
+        }
+        TEXTURE.with(|texture| {
+            draw_texture_ex(
+                texture,
+                r.x,
+                r.y,
+                WHITE,
+                DrawTextureParams {
+                    dest_size: Some(r.size()),
+                    source: Some(source),
+                    ..Default::default()
+                },
+            )
+        });
+        return;
+    }
     let polygons = artwork(theme);
     let place = |p: Vec2| vec2(r.x + (p.x / 100.) * r.w, r.y + (p.y / 140.) * r.h);
 
@@ -82,9 +117,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn printed_backs_have_separate_padded_cells() {
+        let image = Image::from_file_with_format(COMMONS, None).unwrap();
+        assert_eq!(
+            (image.width as usize, image.height),
+            (184 * PRINTS.len(), 255)
+        );
+        for (i, theme) in PRINTS.into_iter().enumerate() {
+            let area = print_area(theme).unwrap();
+            assert_eq!(area.x, (i * 184 + 2) as f32);
+            assert_eq!(image.get_pixel(i as u32 * 184, 120).a, 0.);
+            assert_eq!(image.get_pixel(area.center().x as u32, 120).a, 1.);
+        }
+    }
+
+    #[test]
     fn backs_use_few_finite_convex_polygons_within_card() {
         for theme in BackTheme::ALL {
-            if theme.is_threads() {
+            if theme.is_threads() || print_area(theme).is_some() {
                 continue;
             }
             let polygons = artwork(theme);

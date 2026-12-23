@@ -27,6 +27,28 @@ atlas SHA-256 is a46be5820a9db964bbb5d4ff73436d21e88066c5844e30732303f65888db340
 - **Cartoon**, by safe-acid, CC0 1.0, used as exported PNGs only. See
   [provenance](provenance/cartoon.md).
 
-All four packs have 52 faces only; existing backs remain independent. They
+All optional decks have 52 faces. Backs can be chosen independently. They
 are embedded compressed, with textures decoded on demand, and include no
 editable project, typeface files or runtime downloads.
+
+## English Pattern and Wikimedia Commons backs
+
+Both sources are available under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+- [English pattern playing cards deck PLUS CC0](https://commons.wikimedia.org/wiki/File:English_pattern_playing_cards_deck_PLUS_CC0.svg)
+  by Linux_dr, using artwork by Dmitry Fomin, Guy Vandegrift and Loren Osborn.
+  The four Royal backs are Osborn's designs. Blue frame uses Vandegrift's back.
+  Source SVG SHA-256 `d9f4fafd2a90cf37f7f7523dffae819fed99c9e7d547f4ddd1b7baa4d8770c22`.
+- [Back09](https://commons.wikimedia.org/wiki/File:Back09.svg) by Nicu Buculei
+  via Open Clip Art Library supplies Four suits.
+  Source SVG SHA-256 `a6f057a5a9011a9027209108928ae80e92642f5937d7b16f9e416e4d8b3c74c7`.
+
+Rendered with librsvg 2.63.4 and ImageMagick 7.1.2. Hide the green layer1
+of the English sheet, render at native resolution and crop 5070×2850 at
+(24, 15). Split into 390×570 cells in reading order and trim transparent
+margins. Cells 0–25 and 26–51 form english-sh.png and english-dc.png
+using the face dimensions and padding above. Jokers and the blank are omitted.
+
+For backs/commons.png, use cells 56–59 followed by 52 and Back09 rendered
+at 480 pixels wide. Each back occupies 180×251 pixels with two pixels of
+transparent padding on every side. All three PNGs use 8-bit channels.

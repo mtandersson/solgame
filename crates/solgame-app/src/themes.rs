@@ -30,7 +30,7 @@ const fn theme(table: TableTheme, face: FaceTheme, back: BackTheme, style: Style
 }
 
 /// None uses Woodcut: its corner numbers are small on a full board.
-pub const READY: [(&str, Theme); 12] = {
+pub const READY: [(&str, Theme); 18] = {
     use BackTheme as Back;
     use FaceTheme as Face;
     use Style::{Classic, Modern};
@@ -88,6 +88,30 @@ pub const READY: [(&str, Theme); 12] = {
         (
             "Winter",
             theme(Table::Winter, Face::Ornamental, Back::Snowflakes, Modern),
+        ),
+        (
+            "Regatta",
+            theme(Table::Harbour, Face::English, Back::RoyalBlue, Classic),
+        ),
+        (
+            "Garnet",
+            theme(Table::ClassicGreen, Face::English, Back::RoyalRed, Classic),
+        ),
+        (
+            "Amethyst",
+            theme(Table::Midnight, Face::English, Back::RoyalPurple, Classic),
+        ),
+        (
+            "Gilded",
+            theme(Table::Walnut, Face::English, Back::RoyalGold, Classic),
+        ),
+        (
+            "Cobalt",
+            theme(Table::Slate, Face::English, Back::BlueFrame, Classic),
+        ),
+        (
+            "Quartet",
+            theme(Table::Felt, Face::English, Back::FourSuits, Classic),
         ),
     ]
 };

@@ -40,7 +40,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     tidal_ring,
     CatalogDetails {
         desktop: DesktopProfile::DEFAULT,
-        family: Family::FreeCell,
+        family: Family::FortyThieves,
         rules: RuleText {
             summary: "Build down (King on Ace allowed) regardless of suit. Move ordered runs.",
             layout: "Deal across ten columns (5, 5, 5, 5, 5, 5, 5, 5, 5, 5 cards). All face up.",

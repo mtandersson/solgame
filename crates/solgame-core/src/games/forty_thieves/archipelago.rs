@@ -38,7 +38,7 @@ pub fn archipelago() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, archipelago, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::FreeCell,
+    family: Family::CellsAndStock,
     rules: RuleText {
         summary: "Build up or down in suit. Move single cards.",
         layout: "4 holding cells. Deal across ten columns (1, 5, 1, 5, 1, 5, 1, 5, 1, 5 cards). Expose up to 1 per column.",

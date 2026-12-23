@@ -32,7 +32,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sh
         board: BoardProfile::Grid(Grid::Fans(9)),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Fans,
     rules: RuleText {
         summary: "Build four foundations while working within a three-card limit on each fan.",
         layout: "Seventeen fans start with three open cards, and one with a single card. Kings start at the bottom of their fan.",

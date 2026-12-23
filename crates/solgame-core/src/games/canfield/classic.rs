@@ -36,7 +36,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
         board: BoardProfile::Grid(Grid::ReserveColumns),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Klondike,
+    family: Family::Canfield,
     rules: RuleText {
         summary: "Build four foundations from a random base rank, fed by a 13-card reserve.",
         layout: "Thirteen cards form the reserve, one card starts the first foundation and sets the base rank for all four, and four cards start the tableau. The other 34 cards form the stock.",

@@ -23,7 +23,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, th
         board: BoardProfile::Grid(Grid::Fans(9)),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Fans,
     rules: RuleText {
         summary: "Play the open fans and use one draw to free a buried card.",
         layout: "Seventeen fans have three face-up cards and the last fan starts with one. All four foundations start empty.",

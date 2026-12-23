@@ -27,7 +27,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, br
         board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::FreeCell,
+    family: Family::FortyThieves,
     rules: RuleText {
         summary: "Build eight foundations from two decks and seven partly hidden columns.",
         layout: "Seven columns receive seven cards each. Cards two, four and six are face down. The other 55 cards form the stock.",

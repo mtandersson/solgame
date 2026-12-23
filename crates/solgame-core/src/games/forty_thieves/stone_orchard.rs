@@ -36,7 +36,7 @@ pub fn stone_orchard() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, stone_orchard, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::FreeCell,
+    family: Family::CellsAndStock,
     rules: RuleText {
         summary: "Build down by matching colour. Move ordered runs.",
         layout: "4 holding cells. Deal across ten columns (3, 3, 3, 3, 3, 3, 3, 3, 3, 3 cards). Expose up to 2 per column.",

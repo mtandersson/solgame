@@ -23,7 +23,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ci
         board: BoardProfile::Columns(Strip::CastleHomes(8)),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Castles,
     rules: RuleText {
         summary: "The opening deal sends cards straight home whenever their suit is ready.",
         layout: "The four Aces begin in suited foundations. Deal the remaining cards in rows of eight; each next suited rank goes straight home instead of filling its column seat.",

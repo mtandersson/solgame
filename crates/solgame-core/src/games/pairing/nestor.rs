@@ -82,7 +82,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ne
         board: BoardProfile::Grid(Grid::ReserveStrip),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Pyramid,
+    family: Family::Pairs,
     rules: RuleText {
         summary: "Find equal ranks among eight columns and four independent reserve cards.",
         layout: "Each column has six open cards with no repeated rank. Four other cards start individually available in the reserve.",

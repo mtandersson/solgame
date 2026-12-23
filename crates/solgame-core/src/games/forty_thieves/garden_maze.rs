@@ -38,7 +38,7 @@ pub fn garden_maze() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, garden_maze, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::FreeCell,
+    family: Family::CellsAndStock,
     rules: RuleText {
         summary: "Build up or down regardless of suit. Move ordered runs.",
         layout: "2 holding cells. Deal across ten columns (3, 3, 1, 1, 3, 3, 1, 1, 3, 3 cards). Expose up to 2 per column.",

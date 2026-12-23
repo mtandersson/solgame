@@ -51,7 +51,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ro
         board: BoardProfile::Grid(Grid::StockLattice { fan_height: 120 }),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::ShortPiles,
     rules: RuleText {
         summary: "Use a cross of five piles and read the dealt rank on the homes.",
         layout: "The first card dealt sets the shared starting rank. Five tableau piles and the waste each start with one card.",

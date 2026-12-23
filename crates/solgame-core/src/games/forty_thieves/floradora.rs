@@ -65,7 +65,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
             board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }),
             ..DesktopProfile::DEFAULT
         },
-        family: Family::FreeCell,
+        family: Family::FortyThieves,
         rules: RuleText {
             summary: "Build down with single cards and send the Kings to their own home.",
             layout: "Six columns of six open cards; 68 cards in the stock.",

@@ -16,7 +16,7 @@ pub fn emperor() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, emperor, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::Klondike,
+    family: Family::FortyThieves,
     rules: RuleText {
         summary: "Build down in alternating colours, moving one card at a time.",
         layout: "Each of ten columns starts with three hidden cards below one exposed card. The 64 undealt cards become the stock.",

@@ -20,7 +20,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, be
         board: BoardProfile::Columns(Strip::CastleHomes(8)),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Castles,
     rules: RuleText {
         summary: "The four Aces start at home, leaving a fully open board.",
         layout: "Four suited foundations start with their Aces. The other 48 cards form eight columns of six, all face up.",

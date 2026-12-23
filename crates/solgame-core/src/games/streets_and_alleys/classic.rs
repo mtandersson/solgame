@@ -22,7 +22,7 @@ pub fn streets_and_alleys() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, streets_and_alleys, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::Other,
+    family: Family::Castles,
     rules: RuleText {
         summary: "Build down by rank and move only one exposed card at a time.",
         layout: "Eight columns hold all 52 cards face up: seven in each of the first four, six in each of the last four. The four foundations start empty.",

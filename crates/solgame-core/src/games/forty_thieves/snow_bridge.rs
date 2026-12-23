@@ -36,7 +36,7 @@ pub fn snow_bridge() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, snow_bridge, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::FreeCell,
+    family: Family::FortyThieves,
     rules: RuleText {
         summary: "Build down by alternating colour. Move ordered runs.",
         layout: "Deal across ten columns (6, 5, 4, 3, 2, 1, 2, 3, 4, 5 cards). Expose up to 1 per column.",

@@ -54,7 +54,7 @@ pub fn four_seasons() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, four_seasons, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 128 }), ..DesktopProfile::DEFAULT },
-    family: Family::FreeCell,
+    family: Family::ShortPiles,
     rules: RuleText {
         summary: "Build down around the centre and up from the initial rank at the corners.",
         layout: "Five open piles form a cross. One card starts in its matching foundation and one is already in the waste.",

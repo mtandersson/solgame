@@ -5,13 +5,36 @@ use std::sync::{Arc, LazyLock};
 
 use super::{GameId, GameSpec, RuleGame, SpecError};
 
+/// The group a game is listed under in the library. Most follow the folders in
+/// `games`; a game goes where a player would look for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Family {
-    Klondike,
+    /// Thirteen short columns of open cards and no stock.
+    BakersDozen,
+    /// Foundations that follow their own arithmetic, fed from holding piles.
+    Calculation,
+    /// A face-down or stacked reserve and foundations that start on a dealt rank.
+    Canfield,
+    /// Open rows beside the foundations, one card at a time and no stock.
+    Castles,
+    /// One deck with both holding cells and a stock.
+    CellsAndStock,
+    Fans,
+    FortyThieves,
     FreeCell,
-    Spider,
-    Pyramid,
     Golf,
+    Klondike,
+    /// Remove cards of equal rank.
+    Pairs,
+    /// Open reserve cards that can be played but not put back.
+    Reserves,
+    /// A few short piles, kept going from the stock and waste.
+    ShortPiles,
+    Spider,
+    /// Remove cards that add up to a number: Pyramid, Elevens.
+    Pyramid,
+    /// Move any face-up card together with everything on top of it.
+    Yukon,
     /// Games that fit no other family: Accordion, Clock.
     Other,
 }
@@ -542,6 +565,29 @@ fn validate(definitions: impl IntoIterator<Item = Definition>) -> Result<Vec<Ent
     Ok(entries)
 }
 
+/// Well-known or gentle games to start with, whatever their family.
+const FOR_BEGINNERS: &[&str] = &[
+    "klondike-draw1",
+    "westcliff",
+    "spider-1suit",
+    "freecell",
+    "pyramid-single-pass",
+    "golf-non-wrapping",
+    "tripeaks-non-wrapping",
+    "golf-rush",
+    "thirteens",
+    "elevens",
+    "monte-carlo",
+    "simple-pairs",
+    "corner-suite",
+    "clock",
+];
+
+/// Whether a game is in the ready-made selection for new players.
+pub fn is_for_beginners(id: &str) -> bool {
+    FOR_BEGINNERS.contains(&id)
+}
+
 /// Enumerate the validated built-ins in display order.
 pub fn entries() -> &'static [Entry] {
     &BUILT_INS
@@ -824,6 +870,23 @@ mod tests {
             lookup_str(SPIDER_2SUIT).unwrap().metadata().family,
             Family::Spider
         );
+    }
+
+    #[test]
+    fn the_beginner_selection_names_real_games_that_are_not_hard() {
+        for id in FOR_BEGINNERS {
+            let entry = lookup_str(id).unwrap_or_else(|| panic!("{id} is not a game"));
+            assert_ne!(entry.metadata().difficulty, Difficulty::Hard, "{id}");
+        }
+    }
+
+    #[test]
+    fn few_games_are_left_without_a_family() {
+        let other = entries()
+            .iter()
+            .filter(|entry| entry.metadata().family == Family::Other)
+            .count();
+        assert!(other <= 8, "{other} games in Other: give them a group");
     }
 
     #[test]

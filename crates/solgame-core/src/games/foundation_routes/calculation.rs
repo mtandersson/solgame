@@ -16,7 +16,7 @@ pub fn calculation() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, calculation, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 390 }), ..DesktopProfile::DEFAULT },
-    family: Family::Other,
+    family: Family::Calculation,
     rules: RuleText {
         summary: "Build four arithmetic progressions while managing four holding piles.",
         layout: "The four foundations start at A, 2, 3 and 4. Four holding piles begin empty and one stock card starts face up.",

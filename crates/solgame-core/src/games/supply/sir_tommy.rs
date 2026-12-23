@@ -108,7 +108,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
         board: BoardProfile::Grid(Grid::ReserveAndHomes),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Calculation,
     rules: RuleText {
         summary: "Place the next card in one of four parking piles or send it straight home.",
         layout: "One card is visible in the feed. Four parking piles and four foundations start empty.",

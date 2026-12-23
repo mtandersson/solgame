@@ -36,7 +36,7 @@ pub fn queenie() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, queenie, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), ..DesktopProfile::DEFAULT },
-    family: Family::Klondike,
+    family: Family::Yukon,
     rules: RuleText {
         summary: "Move Yukon tails and decide when to deal another stock row.",
         layout: "The seven columns start fully open at heights one through seven. The other 24 cards form the stock.",

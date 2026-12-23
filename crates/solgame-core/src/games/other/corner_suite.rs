@@ -108,7 +108,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, co
         board: BoardProfile::Columns(Strip::NineNumbered),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::ShortPiles,
     rules: RuleText {
         summary: "Build nine columns from an entirely undealt deck.",
         layout: "Nine columns and four foundations start empty. All 52 cards begin face down in the stock.",

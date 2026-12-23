@@ -37,7 +37,7 @@ pub fn mirror_hall() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mirror_hall, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::FreeCell,
+    family: Family::FortyThieves,
     rules: RuleText {
         summary: "Build up by alternating colour. Move ordered runs.",
         layout: "Deal across ten columns (6, 6, 6, 4, 4, 4, 4, 6, 6, 6 cards). Expose up to 3 per column.",

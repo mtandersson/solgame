@@ -54,7 +54,7 @@ pub fn realm() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, realm, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
-    family: Family::FreeCell,
+    family: Family::BakersDozen,
     rules: RuleText {
         summary: "Build in both directions and send cards to either end of each suit.",
         layout: "Four open columns of seven cards followed by four open columns of six.",

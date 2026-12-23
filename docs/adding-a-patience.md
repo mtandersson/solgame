@@ -20,6 +20,8 @@ the desktop discovers non-native games automatically.
    seven columns plus stock and waste. `Grid::Fans(6)` puts six fans in
    each row. Pair games can use `Activation::Pair` and
    `FocusPolicy::PairParticipants`. Pixel geometry lives in the app.
+   The family is the group in the Game Library: choose the one where a player
+   would look for the game, and keep `Other` for games that fit nowhere.
 4. Run the tests below. Open the picker, play the new game and check the
    help text and layout. If a new mechanic is needed, add a dedicated
    seeded fixture testing its legal moves, end condition and replay.

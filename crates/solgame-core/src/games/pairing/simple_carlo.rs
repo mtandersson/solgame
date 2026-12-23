@@ -26,7 +26,7 @@ pub fn simple_carlo() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, simple_carlo, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::FiveByFive), ..DesktopProfile::DEFAULT },
-    family: Family::Pyramid,
+    family: Family::Pairs,
     rules: RuleText {
         summary: "Pair equal ranks anywhere on the board.",
         layout: "Twenty-five open cards form a five-by-five grid; twenty-seven more are in stock.",

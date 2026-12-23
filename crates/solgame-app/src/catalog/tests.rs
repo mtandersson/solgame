@@ -1,5 +1,6 @@
 use super::*;
 
+mod filters;
 mod freecell_profiles;
 mod klondike_profiles;
 mod launch;

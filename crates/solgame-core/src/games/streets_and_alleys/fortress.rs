@@ -24,7 +24,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
         board: BoardProfile::Columns(Strip::TenNumbered),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Castles,
     rules: RuleText {
         summary: "Build suited sequences in either direction across ten open columns.",
         layout: "The first two columns start with six cards each and the other eight start with five. Every card is face up.",

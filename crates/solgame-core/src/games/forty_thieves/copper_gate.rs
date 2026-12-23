@@ -37,7 +37,7 @@ pub fn copper_gate() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, copper_gate, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::FreeCell,
+    family: Family::FortyThieves,
     rules: RuleText {
         summary: "Move alternating runs and open gates for Kings.",
         layout: "Deal four face-up cards to each of ten columns and leave the other 64 in the stock.",

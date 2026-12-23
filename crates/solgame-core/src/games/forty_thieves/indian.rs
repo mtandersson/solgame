@@ -64,7 +64,7 @@ pub fn indian() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, indian, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(10)), ..DesktopProfile::DEFAULT },
-    family: Family::FreeCell,
+    family: Family::FortyThieves,
     rules: RuleText {
         summary: "Build down across different suits and clear the hidden cards.",
         layout: "Ten columns start with a hidden card under two open cards. One open card starts in the waste.",

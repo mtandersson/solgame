@@ -39,7 +39,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     silk_road,
     CatalogDetails {
         desktop: DesktopProfile::DEFAULT,
-        family: Family::FreeCell,
+        family: Family::FortyThieves,
         rules: RuleText {
             summary: "Build down in suit. Move ordered runs.",
             layout: "Deal across ten columns (4, 4, 4, 4, 4, 4, 4, 4, 4, 4 cards). All face up.",

@@ -25,7 +25,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
         board: BoardProfile::Grid(Grid::ThreeByThree),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Pairs,
     rules: RuleText {
         summary: "Find two cards of the same rank anywhere in the nine-card grid.",
         layout: "Nine cards start face up, one in each slot. The other 43 form the replacement stock.",

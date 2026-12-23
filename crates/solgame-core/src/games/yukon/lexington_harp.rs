@@ -16,7 +16,7 @@ pub fn lexington_harp() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lexington_harp, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
-    family: Family::Klondike,
+    family: Family::Yukon,
     rules: RuleText {
         summary: "Move exposed tails and add more cards a row at a time.",
         layout: "8 columns have one through 8 cards, with only their top cards open. The stock has 68 cards.",

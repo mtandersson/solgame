@@ -49,7 +49,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, au
         board: BoardProfile::Grid(Grid::StockLattice { fan_height: 390 }),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Calculation,
     rules: RuleText {
         summary: "Choose homes for top cards before each new row covers them.",
         layout: "Four Aces start in the foundations. Each of four tableau piles starts with one open card.",

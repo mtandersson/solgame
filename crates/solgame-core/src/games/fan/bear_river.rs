@@ -31,7 +31,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, be
         board: BoardProfile::Grid(Grid::Fans(9)),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Fans,
     rules: RuleText {
         summary: "Build in both directions in shallow suited fans; the dealt home card sets your starting rank.",
         layout: "Fifteen fans have three face-up cards and the last three have two. The last dealt card goes in its suit's foundation.",

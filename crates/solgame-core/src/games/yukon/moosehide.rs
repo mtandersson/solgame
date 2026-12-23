@@ -30,7 +30,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mo
         board: BoardProfile::Columns(Strip::SevenSuited),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Klondike,
+    family: Family::Yukon,
     rules: RuleText {
         summary: "Carry exposed tails as in Yukon, but build on a different suit.",
         layout: "Seven columns start with 1, 6, 7, 8, 9, 10 and 11 cards. The first is open; the other columns show five cards each.",

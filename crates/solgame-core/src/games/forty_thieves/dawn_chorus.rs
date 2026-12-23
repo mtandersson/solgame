@@ -35,7 +35,7 @@ pub fn dawn_chorus() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, dawn_chorus, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::FreeCell,
+    family: Family::CellsAndStock,
     rules: RuleText {
         summary: "Build up by matching colour. Move single cards.",
         layout: "3 holding cells. Deal across ten columns (2, 3, 2, 3, 2, 3, 2, 3, 2, 3 cards). Expose up to 1 per column.",

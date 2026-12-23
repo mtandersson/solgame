@@ -36,7 +36,7 @@ pub fn painted_steps() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, painted_steps, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::FreeCell,
+    family: Family::FortyThieves,
     rules: RuleText {
         summary: "Build down by matching colour. Move ordered runs.",
         layout: "Deal across ten columns (1, 2, 3, 4, 5, 6, 7, 6, 5, 4 cards). Expose up to 2 per column.",

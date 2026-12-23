@@ -36,7 +36,7 @@ pub fn brisbane() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, brisbane, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), ..DesktopProfile::DEFAULT },
-    family: Family::Klondike,
+    family: Family::Yukon,
     rules: RuleText {
         summary: "Move any exposed tail onto the next higher rank.",
         layout: "Seven columns start with 5, 6, 7, 7, 8, 9 and 10 cards. Five are open in the first three columns and four in each of the others.",

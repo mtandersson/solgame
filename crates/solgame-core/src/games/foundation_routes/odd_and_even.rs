@@ -76,7 +76,7 @@ pub fn odd_and_even() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, odd_and_even, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 120 }), ..DesktopProfile::DEFAULT },
-    family: Family::Other,
+    family: Family::Calculation,
     rules: RuleText {
         summary: "Build suited foundations in two-rank jumps, feeding them from nine open reserves.",
         layout: "Nine reserve slots each start with one open card. Each suit has an Ace-start and a Two-start foundation.",

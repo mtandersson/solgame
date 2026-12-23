@@ -24,7 +24,7 @@ pub fn yukon() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, yukon, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), safe_home: true, ..DesktopProfile::DEFAULT },
-    family: Family::Klondike,
+    family: Family::Yukon,
     rules: RuleText {
         summary: "Move whole groups of exposed cards without putting them in order first.",
         layout: "The first column starts with one open card. The remaining six have one through six hidden cards and five open cards each.",

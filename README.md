@@ -190,6 +190,11 @@ Press **F10** for the game catalog. Type to filter variants, then use the arrow
 keys and Enter to choose one. Favorite markers are saved locally. Opening the
 catalog does not replace your deal; choosing another game requires confirmation.
 
+The list on the left sorts the games into groups, with a selection **For
+beginners** near the top. **Decks**, **Difficulty** and the play status narrow
+down whatever group and search is chosen. Tab moves between them, the arrow keys
+change them, and the pager or mouse wheel shows more groups in a small window.
+
 Press **F8** in the catalog to save your own rules for the selected game: how
 many cards the stock turns, how often it may be dealt again and what an empty
 column takes. They get a name, a place next to the original game, and saves and

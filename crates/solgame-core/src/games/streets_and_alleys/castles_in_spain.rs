@@ -33,7 +33,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
         board: BoardProfile::Columns(Strip::ThirteenHomes),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Castles,
     rules: RuleText {
         summary: "Uncover thirteen short columns while building in alternating colours.",
         layout: "Each column starts with three hidden cards and one open card. The four suited foundations are empty.",

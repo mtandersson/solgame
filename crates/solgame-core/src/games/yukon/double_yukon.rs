@@ -23,7 +23,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
         board: BoardProfile::Columns(Strip::WideStock(10)),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Klondike,
+    family: Family::Yukon,
     rules: RuleText {
         summary: "Free the hidden cards across ten columns in a two-deck Yukon deal.",
         layout: "Each column starts with six open cards; hidden cards form a staircase from zero through eight, with eight in both rightmost columns.",

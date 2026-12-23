@@ -88,7 +88,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
         board: BoardProfile::Columns(Strip::TwelveStock),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::ShortPiles,
     rules: RuleText {
         summary: "Build down among twelve piles until the last stock card is on the table.",
         layout: "A single open card starts each pile. The other forty are face down in stock.",

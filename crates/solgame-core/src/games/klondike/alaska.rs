@@ -30,7 +30,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, al
         board: BoardProfile::Columns(Strip::SevenSuited),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Klondike,
+    family: Family::Yukon,
     rules: RuleText {
         summary: "Build one rank higher or lower in the same suit.",
         layout: "The first column holds one open card. The next six hold one through six hidden cards, with five open cards on each.",

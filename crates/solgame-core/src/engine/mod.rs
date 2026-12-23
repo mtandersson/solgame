@@ -51,5 +51,5 @@ pub mod trusty_twelve;
 pub mod yukon;
 
 pub use model::*;
-pub use rules::RuleGame;
+pub use rules::{Fit, RuleGame};
 pub use spec::*;

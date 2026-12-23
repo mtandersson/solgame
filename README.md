@@ -309,6 +309,10 @@ The draw default applies on startup and to the next new classic Klondike
 deal. The catalog preselects it when opened from classic Klondike. Selecting
 a specific catalog entry or replaying a deal keeps that deal's rules.
 
+Hold a mouse button still on a pile to light up the open cards that fit there:
+solid yellow for those that can go now, dashed blue for those still covered.
+Nothing moves when a long right press is released.
+
 **Move safe cards to foundations** enables safe autoplay for the Klondike
 and FreeCell families. F7 overrides it for the session. Undo pauses it.
 Spider automatically collects completed runs. **Highlight legal drop targets**

@@ -5,6 +5,18 @@ use super::super::spec::{GroupRule, PairMatch, PairReach, SingleRemoval};
 use super::{Action, IllegalMove, RuleGame, ZoneId, ZoneRole};
 use crate::{Card, Rank};
 
+impl PairMatch {
+    /// Whether these two cards go together, wherever they lie.
+    pub(super) fn holds(self, a: Card, b: Card) -> bool {
+        match self {
+            Self::Never | Self::Group(_) => false,
+            Self::Sum(sum) => a.rank.value() + b.rank.value() == sum,
+            Self::EqualRank => a.rank == b.rank,
+            Self::SameSuitNonAce => a.suit == b.suit && a.rank != Rank::Ace && b.rank != Rank::Ace,
+        }
+    }
+}
+
 impl RuleGame {
     pub(super) fn check_remove(&self, zones: &[ZoneId]) -> Result<(), IllegalMove> {
         let rule = self.spec.pair.as_ref().ok_or(IllegalMove::NoRule)?;
@@ -48,14 +60,7 @@ impl RuleGame {
                 if zones[0] == zones[1] {
                     return Err(IllegalMove::SameZone);
                 }
-                let matches = match rule.matching {
-                    PairMatch::Never | PairMatch::Group(_) => false,
-                    PairMatch::Sum(sum) => a.rank.value() + b.rank.value() == sum,
-                    PairMatch::EqualRank => a.rank == b.rank,
-                    PairMatch::SameSuitNonAce => {
-                        a.suit == b.suit && a.rank != Rank::Ace && b.rank != Rank::Ace
-                    }
-                };
+                let matches = rule.matching.holds(a, b);
                 let reaches = match rule.reach {
                     PairReach::Any => true,
                     PairReach::RowOrColumn => {

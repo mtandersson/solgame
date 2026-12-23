@@ -113,6 +113,25 @@ impl HelpFrame {
         }
     }
 
+    fn wikipedia(self, picker: bool) -> Rect {
+        let close = self.close(picker);
+        Rect::new(close.x - 144., close.y, 132., close.h)
+    }
+
+    pub(crate) fn wikipedia_input(
+        self,
+        variant: CatalogVariant,
+        cursor: Vec2,
+        pressed: bool,
+        picker: bool,
+    ) {
+        if pressed && self.wikipedia(picker).contains(self.pointer(cursor)) {
+            if let Some(page) = crate::wikipedia::article(variant.favorite_key()) {
+                solgame_app::platform::open_wikipedia(page);
+            }
+        }
+    }
+
     pub(crate) fn height_delta(self) -> f32 {
         self.0.size.y - 613.
     }
@@ -162,6 +181,7 @@ impl HelpOverlay {
         };
         self.tab.switch(is_key_pressed(KeyCode::Tab), clicked);
         if self.tab == Tab::Rules {
+            frame.wikipedia_input(variant, cursor, pressed, false);
             self.rules.input(
                 active_rules(variant, mode),
                 score_rule(variant, mode),
@@ -289,6 +309,16 @@ pub(crate) fn render_rules_dialog(
         17.,
         rgb(palette().muted),
     );
+    if help_tab != Some(Tab::Shortcuts)
+        && crate::wikipedia::article(variant.favorite_key()).is_some()
+    {
+        shortcut_button(
+            projection.wikipedia(help_tab.is_none()),
+            "Wikipedia",
+            19.,
+            mouse,
+        );
+    }
     shortcut_button(projection.close(help_tab.is_none()), label, 20., mouse);
     pop_camera_state();
 }

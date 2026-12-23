@@ -268,6 +268,10 @@ miniquad_add_plugin({
             },
             solgame_keeps_files: () => database ? 1 : 0,
             solgame_restart: restart,
+            solgame_wikipedia(page, length) {
+                const title = new TextDecoder().decode(memory(page, length));
+                window.open("https://en.wikipedia.org/wiki/" + title, "_blank", "noopener,noreferrer");
+            },
             solgame_download(name, nameLength, content, length) {
                 download(new TextDecoder().decode(memory(name, nameLength)), memory(content, length).slice());
             },

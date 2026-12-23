@@ -240,9 +240,10 @@ pub enum FaceTheme {
     Ornamental,
     RetroPixel,
     Cartoon,
+    English,
 }
 impl FaceTheme {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Classic,
         Self::LargeIndex,
         Self::Traditional,
@@ -251,6 +252,7 @@ impl FaceTheme {
         Self::Ornamental,
         Self::RetroPixel,
         Self::Cartoon,
+        Self::English,
     ];
 
     const fn metadata(self) -> (&'static str, &'static str) {
@@ -262,6 +264,7 @@ impl FaceTheme {
             Self::Woodcut => ("woodcut", "Woodcut"),
             Self::Ornamental => ("ornamental", "Ornamental"),
             Self::RetroPixel => ("retro-pixel", "Retro Pixel"),
+            Self::English => ("english-pattern", "English Pattern"),
             Self::Cartoon => ("cartoon", "Cartoon"),
         }
     }
@@ -299,6 +302,7 @@ impl FaceTheme {
             Self::Woodcut => (0xc0af8d, 0xf6f3ec),
             Self::Ornamental => (0xa8ab8e, 0xecf1d1),
             Self::RetroPixel => (0x323840, 0xffffff),
+            Self::English => (0x000000, 0xffffff),
             Self::Cartoon => (0xb4b5b6, 0xf3f4f5),
         }
     }
@@ -322,9 +326,15 @@ pub enum BackTheme {
     Sunburst,
     Leaves,
     Snowflakes,
+    RoyalBlue,
+    RoyalRed,
+    RoyalPurple,
+    RoyalGold,
+    BlueFrame,
+    FourSuits,
 }
 impl BackTheme {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 22] = [
         Self::Lattice,
         Self::Beacon,
         Self::BlueDiagonal,
@@ -341,6 +351,12 @@ impl BackTheme {
         Self::Sunburst,
         Self::Leaves,
         Self::Snowflakes,
+        Self::RoyalBlue,
+        Self::RoyalRed,
+        Self::RoyalPurple,
+        Self::RoyalGold,
+        Self::BlueFrame,
+        Self::FourSuits,
     ];
 
     /// The word in the settings file and the name on screen.
@@ -361,6 +377,12 @@ impl BackTheme {
             Self::Blossom => ("blossom", "Blossom"),
             Self::Sunburst => ("sunburst", "Sunburst"),
             Self::Leaves => ("leaves", "Leaves"),
+            Self::RoyalBlue => ("royal-blue", "Royal blue"),
+            Self::RoyalRed => ("royal-red", "Royal red"),
+            Self::RoyalPurple => ("royal-purple", "Royal purple"),
+            Self::RoyalGold => ("royal-gold", "Royal gold"),
+            Self::BlueFrame => ("blue-frame", "Blue frame"),
+            Self::FourSuits => ("four-suits", "Four suits"),
             Self::Snowflakes => ("snowflakes", "Snowflakes"),
         }
     }
@@ -606,8 +628,9 @@ fn suit_ink(suit: Suit, theme: FaceTheme, four: bool) -> Color {
         (false, FaceTheme::Woodcut) => 0x23262b,
         (true, FaceTheme::RetroPixel) => 0xb32029,
         (false, FaceTheme::RetroPixel) => 0x111f1f,
+        (true, FaceTheme::English) => 0xff5555,
         (true, FaceTheme::Ornamental | FaceTheme::Cartoon) => 0xff0000,
-        (false, FaceTheme::Ornamental | FaceTheme::Cartoon) => 0x000000,
+        (false, FaceTheme::English | FaceTheme::Ornamental | FaceTheme::Cartoon) => 0x000000,
     })
 }
 

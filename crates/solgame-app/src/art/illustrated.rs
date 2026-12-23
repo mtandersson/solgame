@@ -34,6 +34,7 @@ fn deck(theme: FaceTheme) -> Option<Deck> {
             "ornamental-spades-hearts.png",
             "ornamental-diamonds-clubs.png"
         ),
+        FaceTheme::English => deck!("english-sh.png", "english-dc.png"),
         FaceTheme::Cartoon => deck!("cartoon-spades-hearts.png", "cartoon-diamonds-clubs.png"),
         FaceTheme::RetroPixel => Deck {
             area: Rect::new(6., 5., 112., 160.),
@@ -122,6 +123,7 @@ fn index_parts(theme: FaceTheme) -> Option<[Rect; 2]> {
     Some(match theme {
         FaceTheme::Illustrated => [Rect::new(4., 4., 15., 23.), Rect::new(3., 27., 17., 17.)],
         FaceTheme::Ornamental => [Rect::new(6., 11., 28., 30.), Rect::new(7., 43., 25., 32.)],
+        FaceTheme::English => [Rect::new(4., 9., 15., 21.), Rect::new(5., 29., 14., 17.)],
         FaceTheme::Cartoon => [Rect::new(6., 10., 29., 25.), Rect::new(6., 36., 32., 31.)],
         FaceTheme::RetroPixel => [Rect::new(10., 13., 14., 14.), Rect::new(12., 29., 10., 12.)],
         _ => return None,

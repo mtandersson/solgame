@@ -301,7 +301,8 @@ mod tests {
                 "woodcut",
                 "ornamental",
                 "retro-pixel",
-                "cartoon"
+                "cartoon",
+                "english-pattern"
             ]
         );
         // Files from before these settings existed keep the old behaviour.

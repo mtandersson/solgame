@@ -59,12 +59,13 @@ const REMOVE: Rect = Rect::new(405., 592., 190., 36.);
 const APPLY: Rect = Rect::new(651., 592., 180., 36.);
 const COLUMNS: usize = 4;
 
-fn slot(index: usize) -> Rect {
+fn slot(index: usize, count: usize) -> Rect {
+    let step = if count > 16 { 37. } else { 54. };
     Rect::new(
         169. + (index % COLUMNS) as f32 * 168.,
-        370. + (index / COLUMNS) as f32 * 54.,
+        370. + (index / COLUMNS) as f32 * step,
         157.,
-        47.,
+        step - 6.,
     )
 }
 
@@ -182,7 +183,9 @@ impl LookPicker {
         }
         if REMOVE.contains(mouse) {
             self.remove(look);
-        } else if let Some(index) = (0..self.kind.len()).find(|&i| slot(i).contains(mouse)) {
+        } else if let Some(index) =
+            (0..self.kind.len()).find(|&i| slot(i, self.kind.len()).contains(mouse))
+        {
             self.selected = index;
         }
         Action::KeepOpen
@@ -273,7 +276,7 @@ impl LookPicker {
     }
 
     fn paint_slot(self, index: usize, look: &Appearance, mouse: Vec2) {
-        let r = slot(index);
+        let r = slot(index, self.kind.len());
         let selected = index == self.selected;
         plate(
             r,
@@ -291,10 +294,16 @@ impl LookPicker {
         let mut left = r.x + 6.;
         if self.kind != Kind::Faces && !empty {
             let choice = self.with(index, *look);
-            let table = Rect::new(r.x + 5., r.y + 5., 46., 37.);
+            let table = Rect::new(r.x + 5., r.y + 5., 46., r.h - 10.);
             choice.table.draw(table);
             if self.kind != Kind::Tables {
-                let back = Rect::new(table.center().x - 11., table.y + 3., 22., 31.);
+                let h = (table.h - 3.).min(31.);
+                let back = Rect::new(
+                    table.center().x - 0.35 * h,
+                    table.center().y - h / 2.,
+                    0.7 * h,
+                    h,
+                );
                 card_back_themed(back, choice.back);
             }
             left = table.right() + 6.;
@@ -323,12 +332,14 @@ mod tests {
     #[test]
     fn every_control_fits_every_window_shape_without_overlap() {
         let mut parts = vec![BACK, REMOVE, APPLY, PREVIEW];
-        parts.extend((0..COLUMNS * 4).map(slot));
-        for (i, part) in parts.iter().enumerate() {
-            assert!(PANEL.contains(part.point()) && PANEL.contains(part.point() + part.size()));
-            assert!(parts[..i].iter().all(|other| !part.overlaps(other)));
+        for kind in KINDS {
+            parts.truncate(4);
+            parts.extend((0..kind.len()).map(|i| slot(i, kind.len())));
+            for (i, part) in parts.iter().enumerate() {
+                assert!(PANEL.contains(part.point()) && PANEL.contains(part.point() + part.size()));
+                assert!(parts[..i].iter().all(|other| !part.overlaps(other)));
+            }
         }
-        assert!(KINDS.iter().all(|kind| kind.len() <= COLUMNS * 4));
         for index in 0..=SAMPLE.len() {
             let r = sample_rect(index);
             assert!(r.x >= PREVIEW.x && r.right() <= PREVIEW.right());
@@ -354,7 +365,10 @@ mod tests {
                 picker.navigate(x, y);
                 assert!(picker.selected < kind.len());
             }
-            assert_eq!(picker.point(slot(5).center(), &mut look), Action::KeepOpen);
+            assert_eq!(
+                picker.point(slot(5, kind.len()).center(), &mut look),
+                Action::KeepOpen
+            );
             assert_eq!(picker.point(BACK.center(), &mut look), Action::Cancel);
             assert_eq!(look, Appearance::default());
             assert_eq!(picker.point(APPLY.center(), &mut look), Action::Accept);

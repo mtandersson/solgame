@@ -334,6 +334,33 @@ fn a_two_goes_home_in_four_decks_as_soon_as_one_ace_has() {
     assert!(early > 0);
 }
 
+/// Where fans build up and down with two decks, both copies of the next card
+/// may need the one that is going home.
+#[test]
+fn a_card_stays_while_a_neighbour_from_the_other_deck_needs_it() {
+    for id in ["intelligence", "harbor-lights"] {
+        let found = safe_positions(id, |game, action| {
+            let Action::Move { from, to, .. } = action else {
+                panic!("{action:?}")
+            };
+            let height = game.zone(to).len();
+            if height < 2 {
+                return;
+            }
+            let card = game.zone(from).last().unwrap().card;
+            let homes = game.spec().zones_of(ZoneRole::Foundation);
+            let height_of = |zone: &ZoneId| match game.zone(*zone).last() {
+                Some(top) if top.card.suit == card.suit => game.zone(*zone).len(),
+                _ => 0,
+            };
+            // Both cards below are home, so both copies of this one can follow.
+            let ready = homes.iter().filter(|zone| height_of(zone) >= height);
+            assert_eq!(ready.count(), 2, "{id}: {card:?} went too early");
+        });
+        assert!(found > 0, "{id}");
+    }
+}
+
 #[test]
 fn kings_leave_a_pyramid_at_once() {
     for id in ["pyramid-single-pass", "giza"] {

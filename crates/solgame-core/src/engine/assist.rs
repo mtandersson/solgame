@@ -147,20 +147,23 @@ impl<'a> Homes<'a> {
         home_position(self.advance, self.base, card.rank).filter(|&place| place < self.length)
     }
 
-    /// Whether every card that can stand for `card` in a home is home.
-    fn all_home(&self, card: Card) -> bool {
+    /// Whether every card that can stand for `card` in a home is home, once the
+    /// cards in `gone` are too. With more decks, one copy does not answer for
+    /// the others.
+    fn all_home(&self, card: Card, gone: &[Card]) -> bool {
+        let stands_for =
+            |other: Card| other.rank == card.rank && (!self.suited || other.suit == card.suit);
         let placed = self
             .zones
             .iter()
             .flat_map(|&home| self.game.zone(home))
-            .filter(|placed| {
-                placed.card.rank == card.rank && (!self.suited || placed.card.suit == card.suit)
-            })
-            .count();
+            .filter(|placed| stands_for(placed.card))
+            .count()
+            + gone.iter().filter(|&&other| stands_for(other)).count();
         let spec = self.game.spec();
         let counts = |suit: &Suit| !self.suited || *suit == card.suit;
         placed
-            == match &spec.run_suits {
+            >= match &spec.run_suits {
                 Some(runs) => runs.iter().filter(|&suit| counts(suit)).count(),
                 None => {
                     Suit::ALL.iter().filter(|&suit| counts(suit)).count() * usize::from(spec.decks)
@@ -181,7 +184,7 @@ impl<'a> Homes<'a> {
                 let Some(first) = holds.next() else {
                     return true;
                 };
-                if gone.contains(&other) || self.all_home(other) {
+                if self.all_home(other, gone) {
                     return true;
                 }
                 // A card that can bring loose cards along may not be free itself.
@@ -197,7 +200,7 @@ impl<'a> Homes<'a> {
                             self.position(*below) == Some(place - 1)
                                 && (!self.suited || below.suit == other.suit)
                         })
-                        .all(|below| gone.contains(&below) || self.all_home(below));
+                        .all(|below| self.all_home(below, gone));
                 ready && !buried && self.is_spare(other, links, gone)
             });
         gone.pop();

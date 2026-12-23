@@ -5,7 +5,7 @@
 use super::{
     Action, ColourRule, DealRowWidth, DealStep, EmptyAccepts, Game as _, GameSpec, Link, MaxRun,
     MoveRule, PairMatch, RankStep, RuleGame, SingleRemoval, SpecialGroup, SuitRule, WinRule,
-    ZoneId, ZoneRole,
+    ZoneId, ZoneRole, ZoneSpec,
 };
 use crate::{Card, Rank, Suit};
 
@@ -315,7 +315,53 @@ fn starts_a_home(game: &RuleGame, card: Card, to: ZoneId) -> bool {
     let copies = spec.zones[to.index()]
         .rank_groups
         .map_or(1, |copies| usize::from(copies.get()));
-    one_way && start_of(game, to).is_some() && game.zone(to).len() < 2 * copies
+    one_way
+        && start_of(game, to).is_some()
+        && game.zone(to).len() < 2 * copies
+        && !holds_later_card(game, card, to)
+}
+
+/// Whether a card that comes later in the home `to` could still be laid on
+/// `card`, such as a Queen on the first King, where `to` goes down and other homes
+/// go up. Where all homes go one way the player expects their first cards to go.
+fn holds_later_card(game: &RuleGame, card: Card, to: ZoneId) -> bool {
+    let spec = game.spec();
+    let home = &spec.zones[to.index()];
+    let shared = spec
+        .rules
+        .iter()
+        .find(|rule| rule.to == ZoneRole::Foundation)
+        .map(|rule| rule.onto.rank);
+    let advance = |zone: &ZoneSpec| {
+        zone.onto_override
+            .map(|link| link.rank)
+            .or(shared)
+            .and_then(home_advance)
+    };
+    let goes_up = |zone: &ZoneSpec| {
+        zone.role == ZoneRole::Foundation && advance(zone).is_some_and(|step| step <= 6)
+    };
+    let Some(advance) = advance(home).filter(|&step| step > 6) else {
+        return false;
+    };
+    if !spec.zones.iter().any(goes_up) {
+        return false;
+    }
+    let Some(base) = start_of(game, to).filter(|_| home.rank_groups.is_none()) else {
+        return false;
+    };
+    let place = home_position(advance, base, card.rank);
+    let links = support_links(spec);
+    let mut out = spec
+        .zones
+        .iter()
+        .enumerate()
+        .filter(|(_, zone)| zone.role != ZoneRole::Foundation)
+        .flat_map(|(index, _)| game.zone(ZoneId(index as u16)));
+    out.any(|other| {
+        home_position(advance, base, other.card.rank) > place
+            && links.iter().any(|link| link.onto.holds(other.card, card))
+    })
 }
 
 /// Whether taking the last card of `from` would change what the stock or a

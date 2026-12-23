@@ -74,6 +74,7 @@ fails when Auto leaves the first or second card of a home lying, except here:
 | Stalactites, both ways of building | Homes take any suit, so cards of one rank compete for few places. Only the last card of a rank goes. |
 | River Junction, Spiral Court | A gap must be filled before the next row, and any card may be the one you want there. |
 | Floradora, Big Bertha | Only the Kings, which may still hold a Queen. |
+| Bisley, Gilbert, Box Kite and others where some homes go up and some down | Only a King or Queen that a lower card still out could be laid on. |
 
 Games without homes, such as Golf, Aces Up and the pairing games, are choices
 all the way; there Auto only plays out a proven finish.

@@ -13,7 +13,7 @@ use solgame_app::{
     spec_game::SpecGame,
 };
 use solgame_core::engine::{
-    house_rules::{self, EmptyColumns, HouseRules},
+    house_rules::{self, Build, EmptyColumns, HouseRules, Together},
     registry::{self, Entry},
     Redeals,
 };
@@ -66,11 +66,11 @@ fn change(path: &Path, old: Option<SpecGame>, new: Option<Named>) -> io::Result<
     Ok(list)
 }
 
-const PANEL: Rect = Rect::new(200., 130., 600., 410.);
-const NAME: Rect = Rect::new(430., 220., 340., 34.);
-const DELETE: Rect = Rect::new(230., 482., 150., 36.);
-const CANCEL: Rect = Rect::new(456., 482., 140., 36.);
-const SAVE: Rect = Rect::new(610., 482., 160., 36.);
+const PANEL: Rect = Rect::new(180., 90., 640., 496.);
+const NAME: Rect = Rect::new(430., 178., 360., 34.);
+const DELETE: Rect = Rect::new(210., 530., 150., 36.);
+const CANCEL: Rect = Rect::new(476., 530., 140., 36.);
+const SAVE: Rect = Rect::new(630., 530., 160., 36.);
 
 fn frame() -> ModalFrame {
     ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
@@ -82,6 +82,8 @@ enum Row {
     Draw,
     Redeals,
     Empty,
+    Build,
+    Together,
 }
 
 impl Row {
@@ -91,6 +93,8 @@ impl Row {
             Self::Draw => "Cards drawn at a time",
             Self::Redeals => "Times through again",
             Self::Empty => "Empty columns take",
+            Self::Build => "Columns build in",
+            Self::Together => "Cards moved at a time",
         }
     }
 }
@@ -145,12 +149,14 @@ impl Editor {
         let base = house_rules::parts(id)
             .map(|(base, _)| base)
             .or_else(|| registry::lookup_str(id))?;
-        let rules = HouseRules::of(variant.spec());
+        let rules = HouseRules::in_force(id)?;
         let rows: Vec<_> = [
             Some(Row::Name),
             rules.draw.map(|_| Row::Draw),
             rules.redeals.map(|_| Row::Redeals),
             rules.empty.map(|_| Row::Empty),
+            rules.build.map(|_| Row::Build),
+            rules.together.map(|_| Row::Together),
         ]
         .into_iter()
         .flatten()
@@ -231,6 +237,15 @@ impl Editor {
                 &house_rules::empty_choices(spec),
                 forward,
             ),
+            Row::Build => turn(
+                &mut self.rules.build,
+                &house_rules::build_choices(spec),
+                forward,
+            ),
+            Row::Together => {
+                let choices = house_rules::together_choices(spec, self.rules);
+                turn(&mut self.rules.together, &choices, forward);
+            }
         }
         self.failed = false;
         self.deleting = false;
@@ -251,6 +266,25 @@ impl Editor {
                 Some(EmptyColumns::Kings) => "Only kings",
                 Some(EmptyColumns::Nothing) => "Nothing",
                 None => "",
+            }
+            .into(),
+            Row::Build => match self.rules.build {
+                Some(Build::SameSuit) => "The same suit",
+                Some(Build::Alternating) => "Alternating colours",
+                Some(Build::SameColour) => "The same colour",
+                Some(Build::OtherSuit) => "Any suit but the card’s own",
+                Some(Build::AnySuit) => "Any suit",
+                None => "",
+            }
+            .into(),
+            Row::Together => match self.rules.together.filter(|choice| {
+                house_rules::together_choices(self.base.spec(), self.rules).contains(choice)
+            }) {
+                Some(Together::One) => "One",
+                Some(Together::Spaces) => "As many as spaces allow",
+                Some(Together::Runs) => "A whole run",
+                // No spaces are left to move cards over.
+                None => "One",
             }
             .into(),
         }
@@ -376,13 +410,13 @@ impl Editor {
             Some(_) => "Change your own rules",
             None => "Your own rules",
         };
-        strong(heading, 230., 172., 24., ink);
+        strong(heading, 210., 128., 24., ink);
         let based = format!("Based on {}", self.base.metadata().name);
-        words(&based, 230., 198., 16., muted);
+        words(&based, 210., 154., 16., muted);
         for (index, &setting) in self.rows.iter().enumerate() {
             let r = row(index);
             let baseline = r.y + 23.;
-            words(setting.label(), 230., baseline, 17., ink);
+            words(setting.label(), 210., baseline, 17., ink);
             if index == self.focus {
                 dialog_style::focus_ring(r);
             }
@@ -443,11 +477,11 @@ impl Editor {
         } else {
             muted
         };
-        words(&status, 230., 430., 16., colour);
+        words(&status, 210., 480., 16., colour);
         words(
             "Up and Down: choose a rule    Left and Right: change it",
-            230.,
-            456.,
+            210.,
+            506.,
             15.,
             muted,
         );
@@ -508,12 +542,15 @@ mod tests {
             Verdict::Refused(why) => why,
             Verdict::Ready(game, _) => panic!("{} was accepted", game.id()),
         };
-        assert!(Editor::open(crate::spider_spec("spider-1suit")).is_none());
+        assert!(Editor::open(Variant::from_favorite_key("accordion").unwrap()).is_none());
         let cells = Editor::open(Variant::from_favorite_key("freecell").unwrap()).unwrap();
-        assert_eq!(cells.rows, [Row::Name, Row::Empty]);
+        assert_eq!(
+            cells.rows,
+            [Row::Name, Row::Empty, Row::Build, Row::Together]
+        );
 
         let mut editor = Editor::open(Variant::DRAW_ONE).unwrap();
-        assert_eq!(editor.rows.len(), 4);
+        assert_eq!(editor.rows.len(), 6);
         assert_eq!(refused(&editor), "Change at least one rule to save.");
         editor.step(Row::Draw, true);
         let Verdict::Ready(game, name) = editor.verdict() else {
@@ -541,9 +578,9 @@ mod tests {
     fn the_dialog_fits_every_window() {
         crate::viewport::assert_modal_fits(
             |client| ModalFrame::at(client, PANEL.size(), PANEL.h, PANEL.point()),
-            &[PANEL, SAVE, CANCEL, DELETE, row(0), row(3)],
+            &[PANEL, SAVE, CANCEL, DELETE, row(0), row(5)],
         );
-        assert!(row(3).bottom() < 410. && !DELETE.overlaps(&CANCEL) && !CANCEL.overlaps(&SAVE));
+        assert!(row(5).bottom() < 460. && !DELETE.overlaps(&CANCEL) && !CANCEL.overlaps(&SAVE));
         assert!(!row(0).overlaps(&row(1)));
     }
 }

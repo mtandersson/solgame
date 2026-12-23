@@ -16,8 +16,11 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use super::registry::{self, BoardProfile, Entry, Grid, RuleText, Strip, KINGS};
 use super::rule_text;
-use super::{EmptyAccepts, GameId, GameSpec, MaxRun, MoveRule, RankStep, Redeals, ZoneRole};
-use crate::Rank;
+use super::{
+    ColourRule, EmptyAccepts, GameId, GameSpec, Link, MaxRun, MoveRule, RankStep, Redeals,
+    SuitRule, ZoneRole,
+};
+use crate::{Card, Rank, Suit};
 
 /// Separates the built-in ID from the changes. No built-in ID contains it.
 const SEPARATOR: &str = "--";
@@ -48,6 +51,85 @@ impl EmptyColumns {
     }
 }
 
+/// Which suits may lie on each other in a column. The ranks stay the game's own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Build {
+    SameSuit,
+    Alternating,
+    SameColour,
+    OtherSuit,
+    AnySuit,
+}
+
+impl Build {
+    pub const ALL: [Self; 5] = [
+        Self::SameSuit,
+        Self::Alternating,
+        Self::SameColour,
+        Self::OtherSuit,
+        Self::AnySuit,
+    ];
+
+    const fn link(self, rank: RankStep) -> Link {
+        let (colour, suit) = match self {
+            Self::SameSuit => (ColourRule::Any, SuitRule::Same),
+            Self::Alternating => (ColourRule::Alternating, SuitRule::Any),
+            Self::SameColour => (ColourRule::Same, SuitRule::Any),
+            Self::OtherSuit => (ColourRule::Any, SuitRule::Different),
+            Self::AnySuit => (ColourRule::Any, SuitRule::Any),
+        };
+        Link { rank, colour, suit }
+    }
+
+    fn from_link(link: Link) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|build| build.link(link.rank) == link)
+    }
+
+    const fn letter(self) -> char {
+        match self {
+            Self::SameSuit => 's',
+            Self::Alternating => 'a',
+            Self::SameColour => 'c',
+            Self::OtherSuit => 'o',
+            Self::AnySuit => 'n',
+        }
+    }
+}
+
+/// How many cards may move from column to column in one step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Together {
+    One,
+    /// As many as could be moved one by one over the free cells and empty columns.
+    Spaces,
+    Runs,
+}
+
+impl Together {
+    pub const ALL: [Self; 3] = [Self::One, Self::Spaces, Self::Runs];
+
+    const fn of(rule: MaxRun) -> Option<Self> {
+        match rule {
+            MaxRun::One => Some(Self::One),
+            MaxRun::OneWithEmptyBuffers | MaxRun::FreeCells | MaxRun::FreeCellsOnly => {
+                Some(Self::Spaces)
+            }
+            MaxRun::Unlimited | MaxRun::UnlimitedWithEmptyBuffers => Some(Self::Runs),
+            MaxRun::OneWithZoneBuffers | MaxRun::WholePile => None,
+        }
+    }
+
+    const fn letter(self) -> char {
+        match self {
+            Self::One => '1',
+            Self::Spaces => 's',
+            Self::Runs => 'r',
+        }
+    }
+}
+
 /// Settings of a game. In a set of changes `None` keeps the built-in rule; in
 /// [`HouseRules::of`] it means that the game does not have the setting.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -56,6 +138,8 @@ pub struct HouseRules {
     pub draw: Option<u8>,
     pub redeals: Option<Redeals>,
     pub empty: Option<EmptyColumns>,
+    pub build: Option<Build>,
+    pub together: Option<Together>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,6 +150,8 @@ pub enum HouseRuleError {
     Draw,
     Redeals,
     Empty,
+    Build,
+    Together,
     UnknownGame,
 }
 
@@ -76,6 +162,8 @@ impl std::fmt::Display for HouseRuleError {
             Self::Draw => "This game cannot draw that many cards.",
             Self::Redeals => "This game cannot use that redeal limit.",
             Self::Empty => "This game cannot use that rule for empty columns.",
+            Self::Build => "This game could not be won with columns built like that.",
+            Self::Together => "Without free cells, this needs empty columns that take any card.",
             Self::UnknownGame => "This game does not take your own rules.",
         })
     }
@@ -92,23 +180,72 @@ impl HouseRules {
                 .map(|stock| stock.draw),
             redeals: spec.stock.map(|stock| stock.redeals),
             empty: empty_columns(spec),
+            build: column_build(spec),
+            together: together(spec),
         }
     }
 
-    pub const fn is_empty(self) -> bool {
-        self.draw.is_none() && self.redeals.is_none() && self.empty.is_none()
+    /// Every setting of the game with this ID, built-in or not.
+    pub fn in_force(id: &str) -> Option<Self> {
+        let Some((base, changes)) = parts(id) else {
+            return built_in(id).map(|entry| Self::of(entry.spec()));
+        };
+        let own = changes.own_with_spaces(base.spec());
+        Some(Self {
+            draw: changes.draw.or(own.draw),
+            redeals: changes.redeals.or(own.redeals),
+            empty: changes.empty.or(own.empty),
+            build: changes.build.or(own.build),
+            together: changes.together.or(own.together),
+        })
+    }
+
+    pub fn is_empty(self) -> bool {
+        self == Self::default()
+    }
+
+    /// What an empty column takes with these changes.
+    fn takes_any(self, spec: &GameSpec) -> bool {
+        self.empty.map_or_else(
+            || between(spec).is_some_and(|rule| rule.empty == EmptyAccepts::Any),
+            |empty| empty == EmptyColumns::Any,
+        )
+    }
+
+    /// Whether [`Together::Spaces`] means more than one card with these rules.
+    fn has_spaces(self, spec: &GameSpec) -> bool {
+        has_cells(spec) || self.takes_any(spec)
+    }
+
+    /// The game's own settings, as the changed rule for empty columns leaves them:
+    /// moving over empty columns is moving one card when they do not take any card.
+    fn own_with_spaces(self, spec: &GameSpec) -> Self {
+        let mut own = Self::of(spec);
+        if between(spec).is_some_and(|rule| rule.max_run == MaxRun::OneWithEmptyBuffers)
+            && !self.takes_any(spec)
+        {
+            own.together = own.together.map(|_| Together::One);
+        }
+        own
     }
 
     /// Drop settings that equal the built-in rule, so equal rules get one ID.
     fn changes_to(self, spec: &GameSpec) -> Self {
-        let own = Self::of(spec);
+        let own = self.own_with_spaces(spec);
+        // Without any space, a choice left at the game's own rule changes nothing.
+        let idle = self.together == together(spec) && !self.has_spaces(spec);
         Self {
             draw: self.draw.filter(|_| self.draw != own.draw),
             redeals: self.redeals.filter(|_| self.redeals != own.redeals),
             empty: self.empty.filter(|_| self.empty != own.empty),
+            build: self.build.filter(|_| self.build != own.build),
+            together: self
+                .together
+                .filter(|_| self.together != own.together && !idle),
         }
     }
 
+    /// Whether these changes, from [`HouseRules::changes_to`], work in the game.
     fn check(self, spec: &GameSpec) -> Result<(), HouseRuleError> {
         let own = Self::of(spec);
         if let Some(draw) = self.draw {
@@ -127,6 +264,18 @@ impl HouseRules {
             // Kings start a column only where columns are built downwards.
             if own.empty.is_none() || (empty == EmptyColumns::Kings && !builds_down(spec)) {
                 return Err(HouseRuleError::Empty);
+            }
+        }
+        if let Some(build) = self.build {
+            if own.build.is_none() || !build_choices(spec).contains(&build) {
+                return Err(HouseRuleError::Build);
+            }
+        }
+        if let Some(together) = self.together {
+            if own.together.is_none()
+                || (together == Together::Spaces && !(self.has_spaces(spec) && moves_ordered(spec)))
+            {
+                return Err(HouseRuleError::Together);
             }
         }
         if self.is_empty() {
@@ -151,6 +300,11 @@ impl HouseRules {
             Some(EmptyColumns::Nothing) => parts.push("en".into()),
             None => (),
         }
+        parts.extend(self.build.map(|build| format!("b{}", build.letter())));
+        parts.extend(
+            self.together
+                .map(|together| format!("m{}", together.letter())),
+        );
         parts.join("-")
     }
 
@@ -171,6 +325,12 @@ impl HouseRules {
                 ('e', 'a') => rules.empty = Some(EmptyColumns::Any),
                 ('e', 'k') => rules.empty = Some(EmptyColumns::Kings),
                 ('e', 'n') => rules.empty = Some(EmptyColumns::Nothing),
+                ('b', _) => {
+                    rules.build = Some(Build::ALL.into_iter().find(|b| b.letter() == value)?);
+                }
+                ('m', _) => {
+                    rules.together = Some(Together::ALL.into_iter().find(|t| t.letter() == value)?);
+                }
                 _ => return None,
             }
         }
@@ -202,17 +362,28 @@ impl HouseRules {
             Some(EmptyColumns::Nothing) => add("empty columns stay empty"),
             None => (),
         }
+        match self.build {
+            Some(Build::SameSuit) => add("build in the same suit"),
+            Some(Build::Alternating) => add("build in alternating colours"),
+            Some(Build::SameColour) => add("build in the same colour"),
+            Some(Build::OtherSuit) => add("build on other suits"),
+            Some(Build::AnySuit) => add("build in any suit"),
+            None => (),
+        }
+        match self.together {
+            Some(Together::One) => add("move one card at a time"),
+            Some(Together::Spaces) => add("move as many cards as spaces allow"),
+            Some(Together::Runs) => add("move whole runs"),
+            None => (),
+        }
         text
     }
 
     /// Validate these settings for a built-in game and return the variant's entry.
     pub fn apply(self, base: &str) -> Result<&'static Entry, HouseRuleError> {
         let entry = built_in(base).ok_or(HouseRuleError::UnknownGame)?;
-        self.check(entry.spec())?;
         let changes = self.changes_to(entry.spec());
-        if changes.is_empty() {
-            return Err(HouseRuleError::Unchanged);
-        }
+        changes.check(entry.spec())?;
         let id = format!("{base}{SEPARATOR}{}", changes.suffix());
         lookup(&id).ok_or(HouseRuleError::UnknownGame)
     }
@@ -303,6 +474,12 @@ fn build(id: &str) -> Option<Entry> {
             };
         }
     }
+    if let Some(build) = changes.build {
+        set_build(&mut spec, build);
+    }
+    if let Some(together) = changes.together {
+        set_together(&mut spec, together);
+    }
     spec.validate().ok()?;
 
     let mut metadata = *base.metadata();
@@ -310,11 +487,65 @@ fn build(id: &str) -> Option<Entry> {
     metadata.other_names = &[];
     metadata.desktop.board = shared_board(metadata.desktop.board, &spec);
     // What the game leaves to its rules follows the changed ones.
-    metadata.rules = match rule_text::complete(metadata.written, &spec, metadata.family) {
-        Some(rules) => rules_text(rules, metadata.written, &spec, changes, &described),
+    // Hand-written sentences about building and runs would be wrong now.
+    let mut written = metadata.written;
+    if changes.build.is_some() || changes.together.is_some() {
+        written.moves = &[];
+    }
+    let texts = [written, metadata.written];
+    let text = texts.into_iter().find_map(|written| {
+        rule_text::complete(written, &spec, metadata.family).map(|rules| (rules, written))
+    });
+    metadata.rules = match text {
+        Some((rules, written)) => rules_text(rules, written, &spec, changes, &described),
         None => rules_text(metadata.rules, metadata.rules, &spec, changes, &described),
     };
     Some(Entry::derived(Arc::new(spec), metadata))
+}
+
+fn set_build(spec: &mut GameSpec, build: Build) {
+    let Some(old) = between(spec).copied() else {
+        return;
+    };
+    let onto = build.link(old.onto.rank);
+    // Cards that moved together before still do, if they can still lie together.
+    let run = if within(old.run, onto) || old.run.rank == RankStep::Any {
+        old.run
+    } else {
+        onto
+    };
+    for rule in &mut spec.rules {
+        if rule.to == ZoneRole::Tableau && rule.onto.rank != RankStep::Never {
+            rule.onto = onto;
+        }
+        if rule.run == old.run {
+            rule.run = run;
+        }
+        // Runs that build like the columns have no mixed runs beside them.
+        if rule.max_run == MaxRun::UnlimitedWithEmptyBuffers && rule.run == rule.onto {
+            rule.max_run = MaxRun::Unlimited;
+        }
+    }
+}
+
+fn set_together(spec: &mut GameSpec, together: Together) {
+    let cells = has_cells(spec);
+    let columns = |rule: &MoveRule| (rule.from, rule.to) == (ZoneRole::Tableau, ZoneRole::Tableau);
+    for rule in spec.rules.iter_mut().filter(|rule| columns(rule)) {
+        // What a run is matters only from now on.
+        if moves_singles(rule) {
+            rule.run = rule.onto;
+        }
+        rule.max_run = match together {
+            Together::One => MaxRun::One,
+            Together::Runs => MaxRun::Unlimited,
+            Together::Spaces => match (cells, rule.empty == EmptyAccepts::Any) {
+                (true, true) => MaxRun::FreeCells,
+                (true, false) => MaxRun::FreeCellsOnly,
+                (false, _) => MaxRun::OneWithEmptyBuffers,
+            },
+        };
+    }
 }
 
 /// Variants always play on the shared table. A built-in game with a table of its
@@ -348,6 +579,9 @@ fn rules_text(
     // The hand-written tip and layout may still speak of the original rules.
     let own = format!("Your own rules, which replace any other rule here: {described}.");
     let mut moves = vec![leak(own)];
+    if !written.moves.is_empty() && (changes.build.is_some() || changes.together.is_some()) {
+        moves.extend(rule_text::columns(spec).into_iter().map(leak));
+    }
     moves.extend(
         base.moves
             .iter()
@@ -411,6 +645,101 @@ pub fn max_draw(spec: &GameSpec) -> u8 {
         .map_or(MAX_DRAW, |capacity| capacity.min(MAX_DRAW))
 }
 
+/// The ways of building that leave this game a way to be won.
+pub fn build_choices(spec: &GameSpec) -> Vec<Build> {
+    let Some(rule) = between(spec) else {
+        return Vec::new();
+    };
+    Build::ALL
+        .into_iter()
+        .filter(|build| {
+            // Finished runs are swept off the columns, so they must fit there.
+            spec.collect
+                .is_none_or(|collect| within(collect.link, build.link(rule.onto.rank)))
+        })
+        .collect()
+}
+
+/// How many cards may be set to move together when these settings are chosen.
+pub fn together_choices(spec: &GameSpec, chosen: HouseRules) -> Vec<Together> {
+    Together::ALL
+        .into_iter()
+        .filter(|&choice| {
+            choice != Together::Spaces || (chosen.has_spaces(spec) && moves_ordered(spec))
+        })
+        .collect()
+}
+
+/// Whether the game has cells for any card. A run may not fit in cells that
+/// each take one suit.
+fn has_cells(spec: &GameSpec) -> bool {
+    spec.zones
+        .iter()
+        .any(|zone| zone.role == ZoneRole::Cell && zone.fixed_suit.is_none())
+}
+
+/// Whether every card that may lie on another by `inner` may do so by `outer`.
+fn within(inner: Link, outer: Link) -> bool {
+    let deck = || {
+        let suits = Suit::ALL.into_iter();
+        suits.flat_map(|suit| Rank::ALL.map(|rank| Card { rank, suit }))
+    };
+    deck().all(|upper| deck().all(|lower| !inner.holds(upper, lower) || outer.holds(upper, lower)))
+}
+
+fn between(spec: &GameSpec) -> Option<&MoveRule> {
+    column_rules(spec).find(|rule| rule.from == ZoneRole::Tableau)
+}
+
+/// Whether a move takes one card, however the longer runs are described.
+const fn moves_singles(rule: &MoveRule) -> bool {
+    matches!(rule.max_run, MaxRun::One | MaxRun::OneWithEmptyBuffers)
+}
+
+/// Whether only ordered runs move, unlike in Yukon.
+fn moves_ordered(spec: &GameSpec) -> bool {
+    between(spec).is_some_and(|rule| moves_singles(rule) || rule.run.rank != RankStep::Any)
+}
+
+/// How every card that reaches a column builds on it, if they all do it alike.
+fn column_build(spec: &GameSpec) -> Option<Build> {
+    let rule = between(spec)?;
+    let ranked = matches!(
+        rule.onto.rank,
+        RankStep::Descending
+            | RankStep::Ascending
+            | RankStep::Adjacent
+            | RankStep::AdjacentWrap
+            | RankStep::DescendingWrap
+            | RankStep::DescendingAceHigh
+            | RankStep::AscendingWrap
+    );
+    let alike = column_rules(spec)
+        .all(|other| other.onto == rule.onto || other.onto.rank == RankStep::Never);
+    (ranked && alike && plain_columns(spec))
+        .then(|| Build::from_link(rule.onto))
+        .flatten()
+}
+
+fn together(spec: &GameSpec) -> Option<Together> {
+    let rule = between(spec)?;
+    // Moving runs needs cards that build on each other.
+    column_build(spec)?;
+    Together::of(rule.max_run)
+}
+
+/// Whether the columns follow the move rules alone.
+fn plain_columns(spec: &GameSpec) -> bool {
+    spec.reach.is_none()
+        && spec.pair.is_none()
+        && spec.clock.is_none()
+        && spec.compaction.is_none()
+        && spec
+            .zones
+            .iter()
+            .all(|zone| zone.role != ZoneRole::Tableau || zone.onto_override.is_none())
+}
+
 fn column_rules(spec: &GameSpec) -> impl Iterator<Item = &MoveRule> {
     spec.rules
         .iter()
@@ -471,6 +800,15 @@ mod tests {
             draw,
             redeals,
             empty,
+            ..HouseRules::default()
+        }
+    }
+
+    fn building(build: Option<Build>, together: Option<Together>) -> HouseRules {
+        HouseRules {
+            build,
+            together,
+            ..HouseRules::default()
         }
     }
 
@@ -591,6 +929,107 @@ mod tests {
         assert!(other.replay().is_err());
     }
 
+    #[test]
+    fn building_and_moving_runs_can_be_changed() {
+        let entry = building(Some(Build::SameSuit), Some(Together::One))
+            .apply("klondike-draw1")
+            .unwrap();
+        assert_eq!(entry.id().as_str(), "klondike-draw1--bs-m1");
+        assert_eq!(
+            entry.metadata().name,
+            "Klondike: build in the same suit, move one card at a time"
+        );
+        let text = entry.metadata().rules.moves;
+        assert!(text.contains(&"Build columns down in the same suit."));
+        assert!(text.contains(&"Move one card at a time, never a run."));
+        assert!(column_rules(entry.spec()).all(|rule| rule.onto.suit == SuitRule::Same));
+
+        // The same moves as in the original, spread over other letters.
+        let any = registry::lookup_str("forty-thieves--bn-mr").unwrap();
+        let rule = between(any.spec()).unwrap();
+        assert_eq!((rule.max_run, rule.run), (MaxRun::Unlimited, rule.onto));
+        let cells = registry::lookup_str("freecell--ek-mr").unwrap();
+        assert_eq!(between(cells.spec()).unwrap().max_run, MaxRun::Unlimited);
+
+        // Yukon still moves any open cards, whatever they are built on.
+        let yukon = registry::lookup_str("yukon--bs").unwrap();
+        assert_eq!(between(yukon.spec()).unwrap().run.rank, RankStep::Any);
+
+        // Only suited building can finish a suited run in Spider.
+        let spider = registry::lookup_str("spider-4suit").unwrap().spec();
+        assert_eq!(
+            build_choices(spider),
+            [Build::SameSuit, Build::SameColour, Build::AnySuit]
+        );
+        let suited = registry::lookup_str("spider-4suit--bs").unwrap();
+        let text = suited.metadata().rules.moves;
+        assert!(text.contains(&"Build columns down in the same suit."));
+        for (id, error) in [
+            ("spider-4suit", HouseRuleError::Build),
+            ("klondike-draw1", HouseRuleError::Together),
+        ] {
+            let choice = building(
+                (id == "spider-4suit").then_some(Build::Alternating),
+                (id != "spider-4suit").then_some(Together::Spaces),
+            );
+            assert_eq!(choice.apply(id).unwrap_err(), error);
+        }
+    }
+
+    #[test]
+    fn one_rule_set_has_one_id() {
+        // Moving over spaces is moving one card when nothing may fill a space.
+        let forty = |rules: HouseRules| rules.apply("forty-thieves").map(|e| e.id().as_str());
+        let empty = Some(EmptyColumns::Nothing);
+        for together in [None, Some(Together::One)] {
+            let rules = HouseRules {
+                empty,
+                together,
+                ..HouseRules::default()
+            };
+            assert_eq!(forty(rules), Ok("forty-thieves--en"), "{together:?}");
+        }
+        let own = HouseRules::in_force("forty-thieves--en").unwrap();
+        assert_eq!(own.empty, empty);
+        assert_eq!(own.together, Some(Together::One));
+        assert_eq!(forty(own), Ok("forty-thieves--en"));
+        let left = HouseRules {
+            together: Some(Together::Spaces),
+            ..own
+        };
+        assert_eq!(forty(left), Ok("forty-thieves--en"));
+
+        // Cells are a space of their own, for runs of any suit.
+        let dawn = |id: &str| registry::lookup_str(id).map(|e| between(e.spec()).unwrap().max_run);
+        assert_eq!(dawn("dawn-chorus--en"), Some(MaxRun::One));
+        assert_eq!(dawn("dawn-chorus--en-m1"), None);
+        assert_eq!(dawn("dawn-chorus--en-ms"), Some(MaxRun::FreeCellsOnly));
+        assert!(!has_cells(
+            registry::lookup_str("four-colours").unwrap().spec()
+        ));
+    }
+
+    /// The dialog hands over every setting of a game with one of them changed.
+    #[test]
+    fn one_changed_setting_among_the_games_own_gives_the_same_id() {
+        for entry in registry::entries() {
+            let own = HouseRules::of(entry.spec());
+            for build in build_choices(entry.spec()) {
+                if own.build.is_none() || own.build == Some(build) {
+                    continue;
+                }
+                let all = HouseRules {
+                    build: Some(build),
+                    ..own
+                };
+                let id = |rules: HouseRules| rules.apply(entry.id().as_str()).map(Entry::id);
+                assert_eq!(id(all), id(building(Some(build), None)), "{}", entry.id());
+                let id = id(all).unwrap();
+                assert_eq!(HouseRules::in_force(id.as_str()), Some(all), "{id}");
+            }
+        }
+    }
+
     /// Every offered setting, alone, on every built-in game: it resolves, fits
     /// the save format and can be played and taken back.
     #[test]
@@ -619,6 +1058,20 @@ mod tests {
                     .map(|empty| rules(None, None, Some(empty))),
                 );
             }
+            if own.build.is_some() {
+                choices.extend(
+                    build_choices(entry.spec())
+                        .into_iter()
+                        .map(|build| self::building(Some(build), None)),
+                );
+            }
+            if own.together.is_some() {
+                choices.extend(
+                    together_choices(entry.spec(), own)
+                        .into_iter()
+                        .map(|together| self::building(None, Some(together))),
+                );
+            }
             for choice in choices {
                 let variant = match choice.apply(entry.id().as_str()) {
                     Ok(variant) => variant,
@@ -632,7 +1085,7 @@ mod tests {
                     Err(error) => panic!("{} {choice:?}: {error}", entry.id()),
                 };
                 offered += 1;
-                let longest = format!("{}{SEPARATOR}d5-r9-ek", entry.id());
+                let longest = format!("{}{SEPARATOR}d5-r9-ek-bs-m1", entry.id());
                 assert!(longest.len() <= 64, "{longest}");
                 let mut game = variant.start(7).unwrap();
                 assert!(
@@ -647,7 +1100,13 @@ mod tests {
                     .map(|z| z.cards.to_vec())
                     .collect::<Vec<_>>();
                 let mut save = SaveGame::new(game.deal_id());
-                for step in 0..40usize {
+                // There are many of these; a few moves show that they work.
+                let steps: usize = if choice.build.is_some() || choice.together.is_some() {
+                    12
+                } else {
+                    40
+                };
+                for step in 0..steps {
                     let legal = game.legal_actions();
                     if legal.is_empty() || game.outcome() != Outcome::Playing {
                         break;

@@ -6,7 +6,7 @@ use solgame_app::{
     resume::Store,
 };
 use solgame_core::engine::{
-    house_rules::{EmptyColumns, HouseRules},
+    house_rules::{self, EmptyColumns, HouseRules, Together},
     registry, Action, Game as _, ZoneId, ZoneRole,
 };
 
@@ -71,6 +71,14 @@ fn the_shared_board_has_a_place_for_every_pile() {
             empty: own.empty.map(|empty| match empty {
                 EmptyColumns::Nothing => EmptyColumns::Any,
                 _ => EmptyColumns::Nothing,
+            }),
+            build: own.build.and_then(|build| {
+                let mut choices = house_rules::build_choices(entry.spec()).into_iter();
+                choices.find(|&choice| choice != build)
+            }),
+            together: own.together.map(|together| match together {
+                Together::Runs => Together::One,
+                _ => Together::Runs,
             }),
         };
         if changes.is_empty() {

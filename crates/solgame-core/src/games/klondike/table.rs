@@ -9,7 +9,7 @@ use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::{Rank, Suit};
 
-use ZoneRole::{Foundation, Stock, Tableau, Waste};
+use ZoneRole::{Foundation, Reserve, Stock, Tableau, Waste};
 
 pub(in crate::games) const ALTERNATING: Link = Link {
     rank: RankStep::Descending,
@@ -44,6 +44,8 @@ pub(in crate::games) enum Feed {
     Wastes(u8),
     /// One open card to each column; the last row may be short.
     Rows,
+    /// One open card to each of this many reserves, which start with one card.
+    Reserves(u8),
 }
 
 pub(in crate::games) struct Table {
@@ -88,7 +90,7 @@ impl Table {
     pub(in crate::games) fn spec(self, identity: BuiltinIdentity) -> GameSpec {
         let mut zones = Vec::new();
         let wastes = match self.feed {
-            Feed::Nothing | Feed::Rows => 0,
+            Feed::Nothing | Feed::Rows | Feed::Reserves(_) => 0,
             Feed::Waste { .. } => 1,
             Feed::Wastes(count) => count,
         };
@@ -132,10 +134,27 @@ impl Table {
             )
         }));
 
+        let reserves = match self.feed {
+            Feed::Reserves(count) => count,
+            _ => 0,
+        };
+        zones.extend((0..reserves).map(|i| {
+            ZoneSpec::new(
+                format!("reserve{}", i + 1),
+                Reserve,
+                Layout::FanDown,
+                (i, 2),
+            )
+        }));
+
         let mut rules = Vec::new();
-        let sources = [(Tableau, self.max_run), (Waste, MaxRun::One)];
+        let sources = [
+            (Tableau, self.max_run),
+            (Waste, MaxRun::One),
+            (Reserve, MaxRun::One),
+        ];
         for (from, max_run) in sources {
-            if from == Waste && wastes == 0 {
+            if (from == Waste && wastes == 0) || (from == Reserve && reserves == 0) {
                 continue;
             }
             rules.push(MoveRule {
@@ -163,6 +182,12 @@ impl Table {
             });
         }
         let mut deal = self.opening;
+        if reserves > 0 {
+            deal.push(DealStep::OneEach {
+                role: Reserve,
+                face_up: true,
+            });
+        }
         if !matches!(self.feed, Feed::Nothing) {
             deal.push(DealStep::Rest {
                 role: Stock,
@@ -191,6 +216,7 @@ impl Table {
             deal_row: match self.feed {
                 Feed::Rows => Some(row(Tableau)),
                 Feed::Wastes(_) => Some(row(Waste)),
+                Feed::Reserves(_) => Some(row(Reserve)),
                 _ => None,
             },
             collect: None,
@@ -203,6 +229,7 @@ impl Table {
             }),
             reach: None,
             clock: None,
+            gather: None,
             flip_exposed: true,
             win: WinRule::AllCardsIn(Foundation),
         };

@@ -180,6 +180,8 @@ pub enum RankStep {
     AdjacentWrap,
     /// As `Descending`, and a king lies on an ace.
     DescendingWrap,
+    /// Aces are high: a king lies on an ace, and an ace on nothing.
+    DescendingAceHigh,
     /// As `Ascending`, and an ace lies on a king.
     AscendingWrap,
     /// Advance by the declared number of ranks, wrapping after King.
@@ -225,6 +227,7 @@ impl Link {
             RankStep::Adjacent => u.abs_diff(l) == 1,
             RankStep::AdjacentWrap => matches!(u.abs_diff(l), 1 | 12),
             RankStep::DescendingWrap => u + 1 == l || (u == 13 && l == 1),
+            RankStep::DescendingAceHigh => (u > 1 && u + 1 == l) || (u == 13 && l == 1),
             RankStep::AscendingWrap => u == l + 1 || (u == 1 && l == 13),
             RankStep::Advance(step) => u == (l - 1 + step.value()) % 13 + 1,
             RankStep::Equal => u == l,
@@ -550,6 +553,27 @@ pub struct ClockRule {
     pub role: ZoneRole,
 }
 
+/// The player may gather the columns, from left to right and each from its bottom
+/// card up, and deal the cards out again in that order, face up. Whatever the
+/// columns and cells do not take becomes the stock. Allowed once the stock is empty.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GatherRule {
+    pub redeals: u8,
+    /// How many cards each column gets.
+    pub heights: Vec<u8>,
+    pub order: GatherOrder,
+    /// Cards in cells are gathered first, and every cell gets one card last.
+    pub cells: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GatherOrder {
+    /// One card to each column in turn.
+    Rows,
+    /// One whole column after the other.
+    Columns,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WinRule {
     /// Every zone of this role is empty.
@@ -591,6 +615,8 @@ pub struct GameSpec {
     pub reach: Option<Reach>,
     /// Clock-style forced play.
     pub clock: Option<ClockRule>,
+    /// Gather the columns and deal them again without a shuffle.
+    pub gather: Option<GatherRule>,
     /// Turn a face-down card face up when a move exposes it, including covered zones
     /// (`blocked_by`) whose covering zones have just emptied.
     pub flip_exposed: bool,
@@ -682,6 +708,7 @@ impl GameSpec {
     pub fn manual_redeal_limit(&self) -> Option<u8> {
         self.gap_redeals()
             .or_else(|| self.shuffled_fans().map(|(_, limit)| limit))
+            .or_else(|| self.gather.as_ref().map(|rule| rule.redeals))
     }
 
     /// Zones of a role, in spec order.
@@ -979,6 +1006,20 @@ impl GameSpec {
                 })
             {
                 return err("redealt fans need a final positive batch, uncapped tableau and a separate redeal control");
+            }
+        }
+        if let Some(gather) = &self.gather {
+            if gather.redeals == 0
+                || gather.heights.len() != self.zones_of(ZoneRole::Tableau).len()
+                || gather.cells != self.first_of(ZoneRole::Cell).is_some()
+                || self.zones_of(ZoneRole::Stock).len() != 1
+                || self.stock.is_some()
+                || self.compaction.is_some()
+                || self.ordered_fans().is_some()
+                || self.shuffled_fans().is_some()
+                || self.gap_redeals().is_some()
+            {
+                return err("a redeal in order needs a height for every column, a stock zone and no other redeal");
             }
         }
         if self.allows_buried_draw()

@@ -684,6 +684,10 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::removal::pharaohs::DEFINITION,
     crate::games::removal::pyramid_dozen::DEFINITION,
     crate::games::removal::dark_pyramid::DEFINITION,
+    crate::games::klondike::agnes_bernauer::DEFINITION,
+    crate::games::klondike::usk::DEFINITION,
+    crate::games::klondike::swiss::DEFINITION,
+    crate::games::klondike::bureau::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1463,6 +1467,10 @@ mod tests {
             crate::games::removal::pharaohs::pharaohs(),
             crate::games::removal::pyramid_dozen::pyramid_dozen(),
             crate::games::removal::dark_pyramid::dark_pyramid(),
+            crate::games::klondike::agnes_bernauer::agnes_bernauer(),
+            crate::games::klondike::usk::usk(),
+            crate::games::klondike::swiss::swiss(),
+            crate::games::klondike::bureau::bureau(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

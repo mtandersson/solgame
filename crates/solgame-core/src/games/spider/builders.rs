@@ -120,6 +120,7 @@ pub(super) fn build(
         refill: None,
         reach: None,
         clock: None,
+        gather: None,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
     spec.validate().expect("built-in spec is valid");

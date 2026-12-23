@@ -75,6 +75,7 @@ pub fn simple_simon() -> Arc<GameSpec> {
         refill: None,
         reach: None,
         clock: None,
+        gather: None,
         flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };

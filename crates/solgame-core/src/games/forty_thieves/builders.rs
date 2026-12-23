@@ -222,6 +222,7 @@ pub(super) fn base(id: &str, title: &str) -> GameSpec {
         refill: None,
         reach: None,
         clock: None,
+        gather: None,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
     spec.validate()

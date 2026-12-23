@@ -75,6 +75,7 @@ pub fn trusty_twelve() -> Arc<GameSpec> {
         }),
         reach: None,
         clock: None,
+        gather: None,
         flip_exposed: false,
         win: WinRule::ZonesEmpty(ZoneRole::Stock),
     };

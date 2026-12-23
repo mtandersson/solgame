@@ -62,6 +62,7 @@ pub(super) fn stock_game(identity: BuiltinIdentity, decks: u8, redeals: u8) -> G
         refill: None,
         reach: None,
         clock: None,
+        gather: None,
         flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     }

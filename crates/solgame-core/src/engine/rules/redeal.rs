@@ -1,5 +1,6 @@
 //! Validation and execution of manual redeals for gap rows and fans.
 
+use super::super::spec::{GatherOrder, GatherRule};
 use super::opening::shuffle;
 use super::{CardState, IllegalMove, RuleGame, ZoneRole};
 
@@ -15,6 +16,14 @@ impl RuleGame {
         let limit = self.spec.manual_redeal_limit().ok_or(IllegalMove::NoRule)?;
         if self.state.redeals_used >= limit {
             return Err(IllegalMove::NoRedeals);
+        }
+        if self.spec.gather.is_some() {
+            let stock = self.spec.first_of(ZoneRole::Stock).expect("validated");
+            return if self.zone(stock).is_empty() {
+                Ok(())
+            } else {
+                Err(IllegalMove::NotPlayable)
+            };
         }
         if !self.actions_without_redeal().is_empty() {
             return Err(IllegalMove::NotPlayable);
@@ -65,6 +74,46 @@ impl RuleGame {
         for (fan, cards) in fans.into_iter().zip(loose.chunks(batch)) {
             self.state.zones[fan.index()].extend_from_slice(cards);
         }
+    }
+
+    pub(super) fn redeal_gathered(&mut self, rule: &GatherRule) {
+        self.state.redeals_used += 1;
+        let columns = self.spec.zones_of(ZoneRole::Tableau);
+        let cells = if rule.cells {
+            self.spec.zones_of(ZoneRole::Cell)
+        } else {
+            Vec::new()
+        };
+        let mut gathered = Vec::new();
+        for &pile in cells.iter().chain(&columns) {
+            gathered.append(&mut self.state.zones[pile.index()]);
+        }
+        let mut targets = Vec::new();
+        match rule.order {
+            GatherOrder::Rows => {
+                for row in 0..rule.heights.iter().copied().max().unwrap_or(0) {
+                    let reached = columns.iter().zip(&rule.heights);
+                    targets.extend(reached.filter(|(_, &height)| row < height).map(|(&z, _)| z));
+                }
+            }
+            GatherOrder::Columns => {
+                for (&column, &height) in columns.iter().zip(&rule.heights) {
+                    targets.extend(std::iter::repeat_n(column, height.into()));
+                }
+            }
+        }
+        targets.extend(cells);
+        let mut cards = gathered.into_iter();
+        for (target, mut card) in targets.into_iter().zip(cards.by_ref()) {
+            card.face_up = true;
+            self.state.zones[target.index()].push(card);
+        }
+        // The next card dealt from a stock is its last one.
+        let stock = self.spec.first_of(ZoneRole::Stock).expect("validated");
+        self.state.zones[stock.index()].extend(cards.rev().map(|card| CardState {
+            face_up: false,
+            ..card
+        }));
     }
 
     pub(super) fn ordered_fans_change(&self, batch: usize) -> bool {

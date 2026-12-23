@@ -72,6 +72,7 @@ pub fn monte_carlo() -> Arc<GameSpec> {
         refill: None,
         reach: None,
         clock: None,
+        gather: None,
         flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Discard),
     };

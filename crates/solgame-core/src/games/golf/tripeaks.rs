@@ -120,6 +120,7 @@ pub fn tripeaks() -> Arc<GameSpec> {
         refill: None,
         reach: None,
         clock: None,
+        gather: None,
         flip_exposed: true,
         win: WinRule::ZonesEmpty(ZoneRole::Pyramid),
     };

@@ -972,6 +972,8 @@ pub fn hints(game: &RuleGame) -> Vec<Action> {
             Action::ExtractBuried { .. } => 12,
             Action::Pair(..) | Action::RemoveGroup(_) => 95,
             Action::Remove(_) => 90,
+            // One of a few redeals that stay available: look for a move first.
+            Action::Redeal if spec.gather.is_some() => 3,
             Action::DealRow | Action::Fill | Action::Redeal => 15,
             Action::Draw => 5,
             Action::TurnLastReserve(_) => 20,

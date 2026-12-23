@@ -56,6 +56,7 @@ pub fn clock() -> Arc<GameSpec> {
         clock: Some(ClockRule {
             role: ZoneRole::Tableau,
         }),
+        gather: None,
         win: WinRule::AllFaceUp,
     };
     spec.validate().expect("built-in spec is valid");

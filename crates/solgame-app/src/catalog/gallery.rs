@@ -707,7 +707,7 @@ pub(super) fn draw(c: &Catalog, notice: Option<&str>) {
         rgb(palette().border),
     );
     strong("Browse", 50. + top.x, 160. + top.y, 17., rgb(palette().ink));
-    c.draw_search(FILTER, "Search games (F3)");
+    c.draw_search(l.control(FILTER), "Search games (F3)");
     button(
         SORT,
         &format!("Sort: {} (F7)", c.sort.label()),

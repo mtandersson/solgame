@@ -23,13 +23,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ve
     rules: RuleText {
         summary: "Clear the table by removing equal ranks in pairs.",
         layout: "Seven open columns hold six cards each except the seven-card middle column. Nine single-card reserves are open.",
-        stock: "Cards cannot be drawn or redealt by hand.",
         tip: "Pair cards to reveal the ranks buried deepest in the columns.",
-        objective: "Remove all 52 cards in matching pairs.",
-        moves: &[
-            "Pair two equal ranks from exposed column ends or the reserves. Reserve cards never refill.",
-            "Suits do not matter when two exposed ranks match.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["equal-rank pairs", "no manual draws"],

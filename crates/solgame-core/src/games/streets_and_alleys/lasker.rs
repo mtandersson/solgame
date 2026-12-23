@@ -33,7 +33,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, la
         summary: "Chessboard where whole runs move as one.",
         layout: "The first two columns hold six open cards each and the other eight hold five. All four foundations are empty.",
         tip: "Join runs in one direction. The foundations take them from one end only.",
-        objective: "Build four suited foundations up from the rank of the first card you send home, with the Ace after the King.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Easy,

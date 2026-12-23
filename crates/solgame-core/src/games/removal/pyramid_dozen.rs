@@ -48,14 +48,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, py
     rules: RuleText {
         summary: "Giza with pairs that add up to twelve.",
         layout: "Twenty-eight open cards form a pyramid. Six piles of four open cards stand beside it.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "Kings and Queens only match each other. Do not let one King cover the last Queen.",
-        objective: "Remove all 52 cards.",
-        moves: &[
-            "Remove two uncovered cards whose ranks add up to 12. Jack is 11.",
-            "Remove a King together with a Queen.",
-            "The top cards of the side piles can be paired, also with each other.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["sum 12", "no stock", "side piles"],

@@ -30,15 +30,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, al
     rules: RuleText {
         summary: "Golf with the whole deck on the table and no stock.",
         layout: "Thirteen columns hold four open cards each. The single foundation starts empty.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "Any top card may start. Look for a rank that lets the chain run in both directions.",
-        objective: "Play all 52 cards to the one foundation.",
-        moves: &[
-            "The first card can be any top card.",
-            "Play a column’s top card on the foundation if it is one rank higher or lower, whatever the suit.",
-            "King and Ace are neighbours.",
-            "Cards never move between columns, and empty columns stay empty.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["wrapping", "no stock", "open information"],

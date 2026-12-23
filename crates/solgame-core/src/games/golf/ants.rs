@@ -29,14 +29,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, an
     rules: RuleText {
         summary: "Four small games of Golf side by side.",
         layout: "Four cards start the foundations and four more start the columns. The other 44 cards are the stock.",
-        stock: "Deal one open card onto each of the four columns, vacant ones too. There is no redeal.",
         tip: "A card you leave will be covered by the next deal. Play as many as you can first.",
-        objective: "Play all 52 cards to the four foundations.",
-        moves: &[
-            "Play a column’s top card on any foundation if it is one rank higher or lower, whatever the suit.",
-            "King and Ace are neighbours.",
-            "Cards never move between columns.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["four foundations", "stock rows", "wrapping"],

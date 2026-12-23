@@ -61,7 +61,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
         summary: "Build down by rank and work through four reserves.",
         layout: "Eight open columns of seven, seven, seven, seven, six, six, six and six cards. Four open reserves hold thirteen cards each.",
         tip: "Play an exposed reserve card to uncover the next one.",
-        objective: "Build eight foundations up from Ace to King, whatever the suits.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,

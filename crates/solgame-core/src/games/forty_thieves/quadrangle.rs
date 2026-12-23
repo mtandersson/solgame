@@ -53,7 +53,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, qu
         summary: "Corona where the first card dealt decides how the foundations begin.",
         layout: "One card starts the first foundation, and its rank starts them all. Twelve columns hold three open cards each. The other 67 cards are the stock.",
         tip: "Find the seven other starting cards before you plan anything else.",
-        objective: "Build eight suited foundations up from the starting rank, two in each suit. The Ace follows the King.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,

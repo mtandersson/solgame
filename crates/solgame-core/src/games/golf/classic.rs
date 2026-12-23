@@ -33,14 +33,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, go
     rules: RuleText {
         summary: "Clear the columns by moving a card one rank from the waste.",
         layout: "Seven columns of five face-up cards sit above the stock and a waste pile that starts with one card.",
-        stock: "Draw one card to the waste whenever you choose. Neither the stock nor the waste cycles.",
         tip: "Before playing a card, look for a chain of adjacent ranks that clears several columns.",
-        objective: "Clear all seven columns.",
-        moves: &[
-            "Move a column’s top card onto the waste if it is exactly one rank higher or lower.",
-            "Suits do not matter. Ace and King cannot follow each other.",
-            "Cards moved onto the waste cannot be moved back to the columns.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Easy,
     tags: &["adjacent ranks", "single pass", "no wrapping"],

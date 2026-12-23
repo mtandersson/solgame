@@ -84,16 +84,11 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fi
     },
     family: Family::Pyramid,
     rules: RuleText {
-        summary: "Discard matching pairs from five columns, with two grace cards at the end.",
-        layout: "Each column starts with one open card. Two spaces are set aside for the last cards.",
-        stock: "Deal a five-card row whenever you like, including onto vacant columns. The final two cards go to the separate grace spaces; there is no redeal.",
+        summary: "Discard matching pairs from five columns, with two reserve cards at the end.",
+        layout: "Each column starts with one open card. Two reserve spaces are set aside for the last cards.",
+        stock: "Deal a five-card row whenever you like, including onto vacant columns. The final two cards go to the two reserve spaces. There is no redeal.",
         tip: "When two pairings are possible, prefer the one that uncovers a card in a deeper column.",
-        objective: "Discard all 52 cards.",
-        moves: &[
-            "Match two exposed cards totaling 13, with Ace counting as 1, Jack as 11 and Queen as 12.",
-            "Discard an exposed King by itself.",
-            "A grace card is playable once revealed, like the top of a column. Cards never move back to a column or grace space.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["baroness", "sum 13", "grace cards", "stock rows"],

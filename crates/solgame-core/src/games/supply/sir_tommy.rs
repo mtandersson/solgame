@@ -116,12 +116,12 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
         layout: "One card is visible in the feed. Four parking piles and four foundations start empty.",
         stock: "The next card is revealed when the feed card moves. There is no manual draw, skip or redeal.",
         tip: "When parking cards, leave the lower ranks accessible so they can get to the foundations first.",
-        objective: "Move all 52 cards to the four foundations, building Ace to King regardless of suit.",
         moves: &[
             "Put the feed card on any parking pile or a foundation that accepts its rank.",
             "Only the top card of a parking pile can go to a foundation; cards never move between parking piles.",
             "Each foundation starts with an Ace and grows one rank at a time, even across different suits.",
         ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["parking", "mixed foundations", "one-pass feed"],

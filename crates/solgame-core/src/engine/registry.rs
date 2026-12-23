@@ -316,8 +316,6 @@ impl Definition {
     }
 }
 
-pub(crate) const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
-
 static DEFINITIONS: &[Definition] = &[
     crate::games::klondike::draw_one::DEFINITION,
     crate::games::klondike::draw_three::DEFINITION,

@@ -34,7 +34,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, se
         summary: "FreeCell where your first card home decides where all homes start.",
         layout: "All 52 cards lie open in eight columns: seven cards in the first four, six in the others. The four cells and four homes start empty.",
         tip: "Look for a rank with all four cards near the ends of the columns, and start with that.",
-        objective: "Build four suited foundations up from the rank of the first card you send home, with the Ace after the King.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Easy,

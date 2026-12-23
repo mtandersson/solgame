@@ -30,7 +30,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, se
         summary: "Beleaguered Castle where you choose how the foundations begin.",
         layout: "The first four columns hold seven open cards each and the other four hold six. All four foundations are empty.",
         tip: "Look for a rank whose four cards lie near the ends before you play the first one home.",
-        objective: "Build four suited foundations up from the rank of the first card you send home, with the Ace after the King.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,

@@ -32,15 +32,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     rules: RuleText {
         summary: "Pyramid with two decks and nine rows.",
         layout: "Forty-five open cards form a pyramid of nine rows. The other 59 cards are the stock.",
-        stock: "Turn one card at a time onto the waste. The waste can be turned over twice.",
         tip: "Pairs within the pyramid are worth most. Use the stock for what they leave behind.",
-        objective: "Remove all 104 cards.",
-        moves: &[
-            "Remove two uncovered cards whose ranks add up to 13. Jack is 11 and Queen is 12.",
-            "Remove an uncovered King by itself.",
-            "The top of the waste can be paired too.",
-            "The top of the stock lies open. Pick another card first and then the stock to pair the two.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "sum 13", "two redeals"],

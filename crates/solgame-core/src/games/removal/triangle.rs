@@ -28,14 +28,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     rules: RuleText {
         summary: "Pyramid upside down: one free card to begin with.",
         layout: "Twenty-eight open cards form a triangle that stands on its tip. The other 24 cards are the stock.",
-        stock: "Deal one card to each of the two wastes. There is no redeal.",
         tip: "Every card in the triangle waits for the one at the tip. Match that one first.",
-        objective: "Remove all 52 cards.",
-        moves: &[
-            "Remove two uncovered cards whose ranks add up to 13. Jack is 11 and Queen is 12.",
-            "Remove an uncovered King by itself.",
-            "The top cards of both wastes can be paired, also with each other.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["sum 13", "upside down", "two wastes"],

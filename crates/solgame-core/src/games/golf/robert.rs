@@ -76,14 +76,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ro
     rules: RuleText {
         summary: "Build a single pile up or down from the top of the waste.",
         layout: "One random card begins the target. There are no tableau columns; the other 51 cards start face down.",
-        stock: "Draw one to the waste each time. You can turn the waste back into the stock twice.",
         tip: "The next rank can reverse direction at any time. Watch the cards waiting below the waste's top.",
-        objective: "Move the entire deck to the target.",
-        moves: &[
-            "Only the top waste card can move to the target, one rank higher or lower in any suit.",
-            "Ace and King are neighbours in both directions.",
-            "The target is one-way; cards cannot move out of it.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["adjacent ranks", "wrapping", "two redeals", "no tableau"],

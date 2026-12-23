@@ -42,14 +42,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, es
     rules: RuleText {
         summary: "Take a pyramid apart by the rules of Golf.",
         layout: "Twenty-eight open cards form a pyramid of seven rows. One card starts the waste and the other 23 are the stock.",
-        stock: "Turn one card onto the waste whenever you like. There is no redeal.",
         tip: "Work on both ends of the bottom row. The middle opens by itself.",
-        objective: "Clear the whole pyramid.",
-        moves: &[
-            "Play an uncovered card on the waste if it is one rank higher or lower, whatever the suit.",
-            "King and Ace are neighbours.",
-            "A card is uncovered when neither of the two cards on it is left.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Easy,
     tags: &["pyramid", "wrapping", "single pass"],

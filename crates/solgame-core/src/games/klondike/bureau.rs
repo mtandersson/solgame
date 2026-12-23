@@ -43,7 +43,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bu
         summary: "Two decks whose foundations also alternate in colour, and no gap is ever filled.",
         layout: "Thirteen columns hold four cards each; the first and third are face down, the second and fourth open. The other 52 cards form the stock.",
         tip: "Any red Two goes on any black Ace, so a card nearly always has more than one way home. Clearing a column gains no space, only its cards.",
-        objective: "Build eight foundations from Ace to King in alternating colours.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,

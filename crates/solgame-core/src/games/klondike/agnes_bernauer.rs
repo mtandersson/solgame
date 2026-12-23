@@ -44,7 +44,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ag
         layout: "One card starts its foundation and sets the starting rank for all four. Seven columns hold one to seven open cards, seven reserves hold one open card each, and the other 16 cards are the stock.",
         stock: "Deal one open card onto every reserve: two full rows and a last row of two. No redeal.",
         tip: "Every new row buries the reserves. Play what you can from them before you deal.",
-        objective: "Build four suited foundations up from the dealt rank, going from King to Ace, until each holds 13 cards.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Easy,

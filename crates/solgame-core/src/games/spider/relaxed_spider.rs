@@ -26,16 +26,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, re
     rules: RuleText {
         summary: "Keep normal suited runs, but deal a row without filling the gaps first.",
         layout: "Two decks form ten columns, the first four with six cards and the rest with five. Only the top card of each shows.",
-        stock: "Deal one card onto each column, including empty ones. The stock starts with 50 cards and has no redeal.",
         tip: "An empty column can help sort a run, so consider using it before a deal fills it.",
-        objective: "Clear eight suited King-to-Ace runs.",
-        moves: &[
-            "Place a card one rank lower on any suit; Kings can only go into empty columns.",
-            "Move a single card or an exposed descending group of one suit.",
-            "You can move a mixed descending sequence when enough spare empty columns are available.",
-            "Any movable card or group may go into a gap. Turn up hidden cards left uncovered.",
-            "A complete King-to-Ace run in one suit clears automatically.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["runs", "two decks", "stock rows"],

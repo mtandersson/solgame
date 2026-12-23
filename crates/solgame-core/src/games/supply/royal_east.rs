@@ -56,7 +56,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ro
         summary: "Use a cross of five piles and read the dealt rank on the homes.",
         layout: "The first card dealt sets the shared starting rank. Five tableau piles and the waste each start with one card.",
         tip: "An empty pile can hold any card. Save it when you need to get around a blocked rank.",
-        objective: "Build four suited foundations up from the rank of the dealt home card, with the Ace after the King.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,

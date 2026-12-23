@@ -83,14 +83,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gi
     rules: RuleText {
         summary: "Find pairs totaling 13 in a pyramid and eight open side piles.",
         layout: "Twenty-eight cards form the overlapped pyramid, and eight piles of three sit at its side. All cards start face up.",
-        stock: "The entire deck is on the table; there is no stock or refill.",
         tip: "Removing a covering card from the pyramid or a top card from a side pile can expose several new matches.",
-        objective: "Discard all 52 cards, not just the pyramid.",
-        moves: &[
-            "Use an uncovered pyramid card or the top card of a side pile.",
-            "Match ranks totaling 13 across either area. An exposed King is discarded by itself.",
-            "Empty spaces stay empty.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["sum 13", "open tableau", "pyramid", "no stock"],

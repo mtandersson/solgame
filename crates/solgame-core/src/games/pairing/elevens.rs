@@ -35,14 +35,13 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, el
     rules: RuleText {
         summary: "Remove pairs adding to eleven or a Jack, Queen and King together.",
         layout: "Nine open cards begin in a three-by-three grid, with forty-three in stock.",
-        stock: "The stock fills the exact spaces just cleared in reading order. There is no manual draw or redeal.",
         tip: "Click a card or press Space on it to toggle its selection. Press Esc to clear all marks.",
-        objective: "Discard all fifty-two cards.",
         moves: &[
             "Select two number cards adding to eleven. Ace counts as one; the largest number card is ten.",
             "Instead choose one Jack, one Queen and one King of any suits.",
             "Click the discard pile or press Enter to remove the selected group together.",
         ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["group selection", "arithmetic", "automatic refill"],

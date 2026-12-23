@@ -47,15 +47,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ||
     rules: RuleText {
         summary: "Clear four suited runs on a seven-column, one-deck board.",
         layout: "One deck forms seven columns of one through seven cards. Each column shows only its top card, leaving 24 cards in the stock.",
-        stock: "Every column must contain a card to deal. The first three rows place seven cards each; the final three cards go to the leftmost columns. There is no redeal.",
         tip: "Build suited groups and uncover the bottom of the longer columns before the last short row.",
-        objective: "Clear four suited King-to-Ace runs.",
-        moves: &[
-            "Build downward by one rank regardless of suit. Ordinary group moves must be face up and in one suit.",
-            "A face-up mixed run can use the shortcut if each extra suited group has a spare empty column and no hidden card would be exposed.",
-            "Any movable card or group may go into a gap. Cards you uncover turn face up.",
-            "Complete suited runs from King through Ace clear automatically.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["runs", "same suit", "stock rows", "one deck"],

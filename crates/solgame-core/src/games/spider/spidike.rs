@@ -28,16 +28,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sp
     rules: RuleText {
         summary: "Half Spider, half Klondike.",
         layout: "Seven columns hold one to seven cards, each with only its last card open. The other 24 cards are the stock.",
-        stock: "Deal one card onto every column, vacant ones too. The last row reaches only the first three columns. No redeal.",
         tip: "Groups move only in one suit. Before a row is dealt, join the suits you can.",
-        objective: "Build four suited foundations from Ace through King.",
-        moves: &[
-            "Place a card on any card one rank higher, whatever the suits.",
-            "Move one card, or an open descending group of one suit.",
-            "Only a King, or a run it leads, starts an empty column.",
-            "A hidden card turns up as soon as it is uncovered.",
-            "Send single top cards home, from Ace to King in suit. Cards at home stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["one deck", "stock rows", "kings only"],

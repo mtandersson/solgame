@@ -59,7 +59,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
         summary: "Build down around the centre and up from the initial rank at the corners.",
         layout: "Five open piles form a cross. One card starts in its matching foundation and one is already in the waste.",
         tip: "An empty centre or arm can park a difficult waste card.",
-        objective: "Build four suited foundations up from the rank of the dealt home card, with the Ace after the King.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,

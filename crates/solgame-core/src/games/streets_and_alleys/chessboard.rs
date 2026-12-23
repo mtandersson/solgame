@@ -33,7 +33,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ch
         summary: "Choose the first foundation rank and build round the ends of the ranks.",
         layout: "Ten fully exposed columns start with six cards in each of the first two and five in each of the others. All four foundations are empty.",
         tip: "Pick a common foundation start that is within reach in several suits.",
-        objective: "Build four suited foundations up from the rank of the first card you send home, with the Ace after the King.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,

@@ -76,14 +76,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     rules: RuleText {
         summary: "Clear an open deck by pairing cards whose ranks add to 14.",
         layout: "Twelve open piles hold the whole deck. The four leftmost piles each have one more card than the other eight.",
-        stock: "There is no stock and no replacement after a match.",
         tip: "Either pair two Sevens or use complementary ranks, such as Ace and King. Suits are irrelevant.",
-        objective: "Discard all 52 cards in 26 pairs.",
-        moves: &[
-            "Match only the top cards of two different piles.",
-            "Count Ace as 1, Jack as 11, Queen as 12 and King as 13.",
-            "No card can be discarded alone. Clearing a pile leaves it empty.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["pairs", "sum 14", "no stock", "all visible"],

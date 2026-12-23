@@ -125,7 +125,7 @@ cycles the volume through 25%, 50%, 75% and 100%. Both settings persist
 independently of reduced motion. Linux playback uses `aplay` from
 `alsa-utils`. See [sound sources](crates/solgame-app/assets/sounds/README.md).
 
-**Options → Look → Theme** changes table, card fronts, card backs and window
+**Options → Appearance → Theme** changes table, card fronts, card backs and window
 style in one go. Twelve themes are ready made, four of them for the seasons, and
 you can keep four looks of your own. Every theme has a light and a dark version.
 
@@ -359,8 +359,9 @@ Replay the winning fixture from the repository root with
 
 ### Options
 
-Open Options with **A**. It has three pages: **Look**, **Play** and **Mouse**. Every
-setting says below its name what it does. Ctrl+Tab changes the page, Tab and
+Open Options with **A**. It has four pages: **Appearance**,
+**Game**, **Mouse** and **Accessibility**. A moving picture at the bottom shows what the
+choice under the pointer or in focus does. Ctrl+Tab changes the page, Tab and
 Shift+Tab move between controls, Left and Right change a setting, and Space or
 Enter activates the focused control. OK saves the preview. Esc or Cancel restores
 the previous settings. Restore defaults resets all pages, also as a preview until

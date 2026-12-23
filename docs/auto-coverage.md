@@ -89,7 +89,7 @@ drawing, redealing or letting the deal end can be a choice too.
 
 ## Optional forced reveals
 
-Under **Options → Play**, turn on **Auto may uncover new cards** to
+Under **Options → Game**, turn on **Auto may uncover new cards** to
 allow the case below. It is off by default and does not turn on Auto
 itself. The normal pause, timing, manual-input and Undo behavior still
 applies, and resuming a saved game does not start automatic play.

@@ -8,9 +8,9 @@ use macroquad::prelude::*;
 use solgame_core::{scoring::Mode as ScoringMode, Card, Rank, Suit};
 
 pub const BUTTON: Rect = crate::chrome::Tool::Look.rect();
-pub const CLOSE: Rect = Rect::new(728., 608., 104., 33.);
-pub const CANCEL: Rect = Rect::new(608., 608., 104., 33.);
-pub const RESTORE: Rect = Rect::new(168., 608., 172., 33.);
+pub const CLOSE: Rect = Rect::new(850., 625., 104., 33.);
+pub const CANCEL: Rect = Rect::new(730., 625., 104., 33.);
+pub const RESTORE: Rect = Rect::new(214., 625., 172., 33.);
 const CHOICES: usize = 4;
 pub const STYLE: usize = 9;
 pub const INPUT: usize = 21;
@@ -20,7 +20,10 @@ pub const THEME: usize = 24;
 
 /// The panel (#576) is centred in the window at its design size and shrinks to fit a small one, with paint and
 /// hit-testing sharing one pointer mapping.
-const OPTIONS: Rect = Rect::new(152., 93., 696., 557.);
+const OPTIONS: Rect = Rect::new(30., 28., 940., 640.);
+/// What the setting at hand does, as a moving picture and in words.
+const SHOWN: Rect = Rect::new(214., 450., 740., 162.);
+const PICTURE: Rect = Rect::new(214., 450., 330., 162.);
 
 fn frame() -> crate::viewport::ModalFrame {
     crate::viewport::ModalFrame::for_window(OPTIONS.size(), OPTIONS.h, OPTIONS.point())
@@ -35,17 +38,17 @@ pub const SCORING: usize = 15;
 pub const MOTION: usize = 3;
 /// The names of the pages, as one control.
 pub const PAGES: usize = 25;
-const CONFIRM: usize = 4;
-const TIMER: usize = 5;
-const STUCK: usize = 6;
-const AUTO: usize = 7;
-const DROP_HINTS: usize = 8;
-const DRAW: usize = 10;
-const SUITS: usize = 14;
-const RIGHT_HOME: usize = 16;
-const RIGHT_COLUMN: usize = 17;
-const DOUBLE_HOME: usize = 18;
-const DOUBLE_COLUMN: usize = 19;
+pub const CONFIRM: usize = 4;
+pub const TIMER: usize = 5;
+pub const STUCK: usize = 6;
+pub const AUTO: usize = 7;
+pub const DROP_HINTS: usize = 8;
+pub const DRAW: usize = 10;
+pub const SUITS: usize = 14;
+pub const RIGHT_HOME: usize = 16;
+pub const RIGHT_COLUMN: usize = 17;
+pub const DOUBLE_HOME: usize = 18;
+pub const DOUBLE_COLUMN: usize = 19;
 pub const SCORE_MODES: [ScoringMode; 3] =
     [ScoringMode::None, ScoringMode::Standard, ScoringMode::Vegas];
 pub fn score_index(mode: ScoringMode) -> usize {
@@ -65,229 +68,271 @@ fn home_index(value: Option<bool>) -> usize {
 pub enum Page {
     #[default]
     Look,
-    Play,
+    Game,
     Mouse,
+    Access,
 }
 
 impl Page {
-    pub const ALL: [Self; 3] = [Self::Look, Self::Play, Self::Mouse];
+    pub const ALL: [Self; 4] = [Self::Look, Self::Game, Self::Mouse, Self::Access];
     const fn name(self) -> &'static str {
         match self {
-            Self::Look => "Look",
-            Self::Play => "Play",
+            Self::Look => "Appearance",
+            Self::Game => "Game",
             Self::Mouse => "Mouse",
+            Self::Access => "Accessibility",
         }
     }
     pub fn change(self, back: bool) -> Self {
-        Self::ALL[(self as usize + if back { 2 } else { 1 }) % 3]
+        let count = Self::ALL.len();
+        Self::ALL[(self as usize + if back { count - 1 } else { 1 }) % count]
+    }
+    /// The page that has the control `id`.
+    pub fn of(id: usize) -> Self {
+        let look = Appearance::default();
+        Self::ALL
+            .into_iter()
+            .find(|&page| settings(page, &look).iter().any(|one| one.id == id))
+            .unwrap_or_default()
     }
 }
 
-/// A setting with a name, what it does in plain words, and its choices.
+/// A setting with a name, what it is about, its choices and what each does.
 struct Setting {
     id: usize,
     heading: Option<&'static str>,
     title: &'static str,
     about: &'static str,
     choices: &'static [&'static str],
+    says: &'static [&'static str],
     selected: usize,
+    /// Another setting makes this one do nothing.
+    unused: bool,
 }
 
 const OFF_ON: &[&str] = &["Off", "On"];
 const IN_GAMES: &[&str] = &["Klondike and FreeCell", "All games", "Never"];
+const HOME_SAYS: &[&str] = &[
+    "In Klondike, FreeCell and games much like them, the card goes to its foundation. In other games nothing happens.",
+    "The card goes to its foundation in every game that has foundations.",
+    "The card does not go to a foundation.",
+];
+const COLUMN_SAYS: &[&str] = &[
+    "The card does not go to another column.",
+    "The card goes to the first column where it fits. If it can also go to a foundation and that is on, the foundation comes first.",
+];
 
-fn setting(
-    id: usize,
-    title: &'static str,
-    about: &'static str,
-    choices: &'static [&'static str],
-    selected: usize,
-) -> Setting {
-    Setting {
-        id,
-        heading: None,
-        title,
-        about,
-        choices,
-        selected,
-    }
-}
+const UNUSED: &str = "Not in use, since you only drag cards.";
 
 fn settings(page: Page, look: &Appearance) -> Vec<Setting> {
     let mut settings = usual_settings(page, look);
     if look.input == InputStyle::Drag {
         const CLICKS: [usize; 5] = [SINGLE, RIGHT_HOME, RIGHT_COLUMN, DOUBLE_HOME, DOUBLE_COLUMN];
         for setting in settings.iter_mut().filter(|one| CLICKS.contains(&one.id)) {
-            setting.about = "Not in use, since you only drag cards.";
+            setting.about = UNUSED;
+            setting.unused = true;
         }
     }
     settings
 }
 
 fn usual_settings(page: Page, look: &Appearance) -> Vec<Setting> {
-    let switch = |id, title, about, on| setting(id, title, about, OFF_ON, usize::from(on));
+    let choice = |id, title, about, choices, says, selected| Setting {
+        id,
+        heading: None,
+        title,
+        about,
+        choices,
+        says,
+        selected,
+        unused: false,
+    };
+    let switch =
+        |id, title, about, says, on| choice(id, title, about, OFF_ON, says, usize::from(on));
     let under = |heading, setting| Setting {
         heading: Some(heading),
         ..setting
     };
+    let home = |id, value| {
+        let about = "The pile where its suit is built up.";
+        choice(
+            id,
+            "to its foundation",
+            about,
+            IN_GAMES,
+            HOME_SAYS,
+            home_index(value),
+        )
+    };
+    let column = |id, on| {
+        let about = "The first column where it fits.";
+        switch(id, "to another column", about, COLUMN_SAYS, on)
+    };
     match page {
         Page::Look => vec![
-            setting(
+            choice(
                 MODE,
                 "Light or dark",
-                "System follows your computer.",
+                "For windows and the table.",
                 &["System", "Light", "Dark"],
+                &[
+                    "Follows your computer, and changes when it does.",
+                    "Always light windows and a light table.",
+                    "Always dark windows and a dark table.",
+                ],
                 look.mode as usize,
             ),
-            setting(
+            choice(
                 STYLE,
                 "Window style",
-                "Only the look of menus, windows and buttons.",
+                "Only menus, windows and buttons, not the cards.",
                 &["Modern", "Classic"],
+                &[
+                    "Cool colours with blue buttons.",
+                    "Warm colours with green buttons.",
+                ],
                 look.style as usize,
             ),
-            setting(
+            choice(
                 SUITS,
                 "Suit colours",
-                "Four colours makes clubs green and diamonds blue.",
+                "Makes the suits easier to tell apart.",
                 &["Red and black", "Four colours"],
+                &[
+                    "Hearts and diamonds are red, spades and clubs are black.",
+                    "Clubs are green and diamonds are blue.",
+                ],
                 usize::from(look.four_colour),
             ),
-            switch(
-                MOTION,
-                "Reduced motion · M",
-                "Cards move at once, with no gliding and no win animation.",
-                look.reduced_motion,
-            ),
         ],
-        Page::Play => vec![
+        Page::Game => vec![
             switch(
                 CONFIRM,
                 "Ask before leaving a deal",
-                "Asks first when another game would end the one you play.",
+                "When another game would end the one you play.",
+                &[
+                    "A new game starts at once.",
+                    "Solgame asks first, so that a slip does not end your deal.",
+                ],
                 look.confirm_abandon,
             ),
             switch(
                 TIMER,
                 "Show the time",
-                "Shows below the table how long you have played.",
+                "How long you have played, below the table.",
+                &[
+                    "The time is not shown.",
+                    "The time is shown in the bar below the table.",
+                ],
                 look.show_timer,
             ),
             switch(
                 STUCK,
                 "Say when no moves are left",
-                "A notice tells you that the deal cannot go on.",
+                "So that you do not have to search for one.",
+                &[
+                    "Nothing is said. You find out yourself.",
+                    "A notice tells you that the deal cannot go on.",
+                ],
                 look.show_stuck,
             ),
             switch(
                 AUTO,
                 "Play safe cards for me",
-                "Cards you no longer need go to the foundations by themselves.",
+                "The same as Auto in the toolbar.",
+                &[
+                    "You move every card yourself.",
+                    "Cards that you no longer need on the table go to the foundations by themselves.",
+                ],
                 look.auto_move,
             ),
             switch(
                 FORCED_REVEALS,
                 "Auto may uncover new cards",
-                "Auto also makes the only possible move if it uncovers a card.",
+                "Only when a single move is possible.",
+                &[
+                    "Auto stops before a move that uncovers a new card.",
+                    "Auto makes the only possible move, also when it uncovers a new card.",
+                ],
                 look.forced_reveals,
             ),
             under(
                 "Klondike, from the next deal",
-                setting(
+                choice(
                     DRAW,
                     "Cards from the stock",
-                    "How many cards you turn over at a time.",
+                    "How many you turn over at a time.",
                     &["One", "Three"],
+                    &[
+                        "You turn one card at a time. This is easier.",
+                        "You turn three cards at a time and can only play the top one.",
+                    ],
                     usize::from(look.draw == solgame_core::DrawProfile::Three),
                 ),
             ),
-            setting(
+            choice(
                 SCORING,
                 "Score",
-                match look.scoring {
-                    ScoringMode::None => "Five points for every card on a foundation.",
-                    ScoringMode::Standard => "Points for good moves, minus points for time.",
-                    ScoringMode::Vegas => "A deal costs 52, every card on a foundation gives 5.",
-                },
+                "How points are counted.",
                 &["Simple", "Standard", "Vegas"],
+                &[
+                    "Five points for every card on a foundation.",
+                    "Points for good moves. Time and extra rounds through the stock cost points.",
+                    "Every deal costs 52 and every card on a foundation gives 5. The stock runs out after one round, or three if you turn three cards.",
+                ],
                 score_index(look.scoring),
             ),
         ],
         Page::Mouse => vec![
-            setting(
+            choice(
                 INPUT,
                 "Moving cards",
-                match look.input {
-                    InputStyle::Both => {
-                        "Drag a card to a pile, or click the card and then the pile."
-                    }
-                    InputStyle::Drag => "Hold the button down and drag the card to a pile.",
-                    InputStyle::Click => "Click the card, then the pile it should go to.",
-                },
+                "How you move a card to another pile.",
                 &["Drag or click", "Only drag", "Only click"],
+                &[
+                    "Drag the card to a pile, or click the card and then the pile.",
+                    "Hold the button down and drag the card to a pile. Clicks do not move cards.",
+                    "Click the card, then the pile it should go to.",
+                ],
                 look.input as usize,
             ),
             switch(
                 SINGLE,
                 "Move with one click",
-                "A clicked card moves at once if it fits in only one place.",
+                "When a card fits in only one place.",
+                &[
+                    "A click only picks the card. Click the pile to move it.",
+                    "A click moves the card at once if it fits in only one place.",
+                ],
                 look.single,
+            ),
+            under("Right-click a card to send it", home(RIGHT_HOME, look.right_foundation)),
+            column(RIGHT_COLUMN, look.right_tableau),
+            under("Double-click a card to send it", home(DOUBLE_HOME, look.double_foundation)),
+            column(DOUBLE_COLUMN, look.double_tableau),
+        ],
+        Page::Access => vec![
+            switch(
+                MOTION,
+                "Reduced motion · M",
+                "For those who are disturbed by movement.",
+                &[
+                    "Cards glide to their place, and a win is celebrated.",
+                    "Cards are in their place at once, and there is no win animation.",
+                ],
+                look.reduced_motion,
             ),
             switch(
                 DROP_HINTS,
                 "Show where a card fits",
-                "Marks the piles that can take the card you are moving.",
+                "While you move a card.",
+                &[
+                    "The piles look as usual.",
+                    "The piles that can take the card you are moving get a frame.",
+                ],
                 look.drop_hints,
             ),
-            under(
-                "Right-click a card to send it",
-                setting(
-                    RIGHT_HOME,
-                    "to its foundation",
-                    home_about(look.right_foundation),
-                    IN_GAMES,
-                    home_index(look.right_foundation),
-                ),
-            ),
-            switch(
-                RIGHT_COLUMN,
-                "to another column",
-                column_about(look.right_tableau, look.right_foundation),
-                look.right_tableau,
-            ),
-            under(
-                "Double-click a card to send it",
-                setting(
-                    DOUBLE_HOME,
-                    "to its foundation",
-                    home_about(look.double_foundation),
-                    IN_GAMES,
-                    home_index(look.double_foundation),
-                ),
-            ),
-            switch(
-                DOUBLE_COLUMN,
-                "to another column",
-                column_about(look.double_tableau, look.double_foundation),
-                look.double_tableau,
-            ),
         ],
-    }
-}
-
-const fn home_about(home: Option<bool>) -> &'static str {
-    match home {
-        None => "Also in games that are much like them.",
-        Some(true) => "In every game that has foundations.",
-        Some(false) => "Does not send cards to a foundation.",
-    }
-}
-
-const fn column_about(on: bool, home: Option<bool>) -> &'static str {
-    match (on, home) {
-        (false, _) => "Does not send cards to a column.",
-        (true, Some(false)) => "The first column where it fits.",
-        (true, _) => "The first where it fits, if it cannot go to a foundation.",
     }
 }
 
@@ -335,14 +380,14 @@ pub fn step(look: &mut Appearance, id: usize, back: bool) -> bool {
     true
 }
 
-const LEFT: f32 = 168.;
-const RIGHT: f32 = 832.;
+const LEFT: f32 = 214.;
+const RIGHT: f32 = 954.;
 const ROW: f32 = 46.;
 const HEADING: f32 = 32.;
 
 /// Where the settings of a page go, in the same order.
 fn rows(page: Page, settings: &[Setting]) -> Vec<Rect> {
-    let mut y = if page == Page::Look { 324. } else { 186. };
+    let mut y = if page == Page::Look { 256. } else { 74. };
     let mut rows = Vec::new();
     for setting in settings {
         if setting.heading.is_some() {
@@ -371,7 +416,7 @@ fn choices(row: Rect, setting: &Setting) -> Vec<Rect> {
 }
 
 fn page_tab(index: usize) -> Rect {
-    Rect::new(LEFT + 112. * index as f32, 134., 104., 32.)
+    Rect::new(40., 76. + 44. * index as f32, 148., 38.)
 }
 
 /// What a click in the panel does.
@@ -468,7 +513,7 @@ pub fn route(
 
 /// Theme, table, faces and backs, from the left.
 fn choice_rect(index: usize) -> Rect {
-    Rect::new(168. + 169. * index as f32, 180., 157., 112.)
+    Rect::new(LEFT + 188.67 * index as f32, 76., 174., 140.)
 }
 
 const fn choice_focus(index: usize) -> usize {
@@ -479,45 +524,46 @@ const fn choice_focus(index: usize) -> usize {
     }
 }
 
-pub fn draw(look: Appearance, page: Page, focus: usize) {
+/// With `keyboard` the focus and not the pointer decides what is explained.
+pub fn draw(look: Appearance, page: Page, focus: usize, keyboard: bool, still: bool) {
     let frame = frame();
     let mouse = frame.cursor();
     frame.paint(|| {
         frame.scrim(dialog_style::SCRIM);
-        paint(look, page, focus, mouse);
+        paint(look, page, focus, mouse, keyboard, still);
     });
 }
 
-fn paint(look: Appearance, page: Page, focus: usize, mouse: Vec2) {
+fn paint(look: Appearance, page: Page, focus: usize, mouse: Vec2, keyboard: bool, still: bool) {
     dialog_style::panel(OPTIONS);
     plate(
         Rect::new(OPTIONS.x + 1., OPTIONS.y + 1., OPTIONS.w - 2., 34.),
         5.,
         rgb(palette().bar),
     );
-    words("Options", 169., 117., 16., rgb(palette().ink));
+    words("Options", 47., 52., 16., rgb(palette().ink));
     words(
         "Changes show at once · OK saves · Esc cancels",
-        456.,
-        117.,
+        570.,
+        52.,
         16.,
         rgb(palette().muted),
     );
     paint_pages(page, focus, mouse);
     if page == Page::Look {
         paint_previews(look, focus, mouse);
-        words(
-            "A theme sets the table, card faces, card backs and window style in one go.",
-            LEFT,
-            313.,
-            14.,
-            rgb(palette().muted),
-        );
+        words(THEME_SAYS, LEFT, 240., 14., rgb(palette().muted));
     }
     let settings = settings(page, &look);
     for (row, setting) in rows(page, &settings).into_iter().zip(&settings) {
         paint_setting(row, setting, focus == setting.id, mouse);
     }
+    if page == Page::Access {
+        let more = "High contrast (Ctrl+K) and larger cards (Ctrl+Plus) are in the View menu.";
+        words(more, LEFT, 200., 14., rgb(palette().muted));
+    }
+    let pointer = (!keyboard).then_some(mouse);
+    paint_shown(look, page, &settings, focus, pointer, still);
     for (i, (r, label)) in [
         (RESTORE, "Restore defaults"),
         (CANCEL, "Cancel"),
@@ -530,21 +576,87 @@ fn paint(look: Appearance, page: Page, focus: usize, mouse: Vec2) {
     }
 }
 
+const THEME_SAYS: &str =
+    "A theme sets the table, card faces, card backs and window style in one go.";
+
+/// Show what the choice under the pointer does, or else the one in focus.
+fn paint_shown(
+    look: Appearance,
+    page: Page,
+    settings: &[Setting],
+    focus: usize,
+    mouse: Option<Vec2>,
+    still: bool,
+) {
+    // Beside its choices, a setting shows the one it has.
+    let pointed = mouse.and_then(|mouse| {
+        if let Some(Target::Control(id)) = target_at(page, &look, mouse) {
+            return (id < CHOICES || id == THEME).then_some((id, 0));
+        }
+        let mut all = rows(page, settings).into_iter().zip(settings);
+        let (row, setting) = all.find(|(row, _)| row.contains(mouse))?;
+        let choice = choices(row, setting).iter().position(|r| r.contains(mouse));
+        Some((setting.id, choice.unwrap_or(setting.selected)))
+    });
+    let find = |id| settings.iter().find(|setting| setting.id == id);
+    let current = |setting: &Setting| (setting.id, setting.selected);
+    let (id, choice) = pointed
+        .or_else(|| find(focus).map(current))
+        .or_else(|| (page != Page::Look).then(|| current(&settings[0])))
+        .unwrap_or((THEME, 0));
+    let unused = find(id).is_some_and(|setting| setting.unused);
+    let shown = match id {
+        // Nothing moves, whatever is chosen.
+        RIGHT_HOME | DOUBLE_HOME if unused => 2,
+        _ if unused => 0,
+        _ => choice,
+    };
+    crate::options_demo::draw(PICTURE, id, shown, look, still);
+    let (title, says) = match find(id) {
+        Some(setting) => {
+            let name = setting.title.trim_end_matches(" · M");
+            let title = match id {
+                RIGHT_HOME | RIGHT_COLUMN => format!("Right-click, {name}"),
+                DOUBLE_HOME | DOUBLE_COLUMN => format!("Double-click, {name}"),
+                _ => name.to_owned(),
+            };
+            let choice = choice.min(setting.choices.len() - 1);
+            (
+                format!("{title}: {}", setting.choices[choice]),
+                if unused { UNUSED } else { setting.says[choice] },
+            )
+        }
+        None => ("Cards and table".to_owned(), THEME_SAYS),
+    };
+    let left = PICTURE.right() + 20.;
+    let room = SHOWN.right() - left;
+    let title = crate::art::shortened(&title, 17., room);
+    words(&title, left, SHOWN.y + 24., 17., rgb(palette().accent));
+    let lines = crate::rules_help::wrap(says, room, |text| crate::art::text_width(text, 16.));
+    for (i, line) in lines.iter().enumerate() {
+        let y = SHOWN.y + 52. + 23. * i as f32;
+        words(line, left, y, 16., rgb(palette().ink));
+    }
+}
+
 fn paint_pages(page: Page, focus: usize, mouse: Vec2) {
-    dialog_style::rule(LEFT, 170., RIGHT - LEFT);
+    let side = Rect::new(OPTIONS.x + 1., 62., 168., OPTIONS.bottom() - 63.);
+    plate(side, 5., rgb(palette().bar));
     for (i, one) in Page::ALL.into_iter().enumerate() {
         let (r, on) = (page_tab(i), one == page);
         if on && focus == PAGES {
             dialog_style::focus_ring(r);
         }
-        if r.contains(mouse) && !on {
-            plate(r, 4., rgb(palette().selected));
+        if on || r.contains(mouse) {
+            let fill = if on {
+                palette().button
+            } else {
+                palette().selected
+            };
+            plate(r, 4., rgb(fill));
         }
-        let ink = if on { palette().accent } else { palette().ink };
-        centered(one.name(), r.center().x, r.y + 22., 18., rgb(ink));
-        if on {
-            draw_rectangle(r.x, 168., r.w, 3., rgb(palette().accent));
-        }
+        let ink = if on { 0xffffff } else { palette().ink };
+        words(one.name(), r.x + 12., r.y + 25., 17., rgb(ink));
     }
 }
 
@@ -613,7 +725,7 @@ fn paint_previews(look: Appearance, focus: usize, mouse: Vec2) {
             }),
         );
         // A compact preview on the left, its name and shortcut on the right.
-        let picture = Rect::new(r.x + 8., r.y + 20., 52., 72.);
+        let picture = Rect::new(r.x + 8., r.y + 21., 70., 98.);
         let face = |r| {
             let card = Card {
                 suit: Suit::Hearts,
@@ -624,9 +736,9 @@ fn paint_previews(look: Appearance, focus: usize, mouse: Vec2) {
         match index {
             0 => {
                 look.table.draw(picture);
-                let card = Rect::new(picture.x + 5., picture.y + 6., 29., 40.);
+                let card = Rect::new(picture.x + 7., picture.y + 8., 39., 54.);
                 card_back_themed(card, look.back);
-                face(card.offset(vec2(13., 20.)));
+                face(card.offset(vec2(17., 28.)));
             }
             1 => look.table.draw(picture),
             2 => face(picture),
@@ -638,9 +750,9 @@ fn paint_previews(look: Appearance, focus: usize, mouse: Vec2) {
                 .min(size)
         };
         for (text, down, size, color) in [
-            (heading, 32., 18., palette().ink),
-            (label, 58., 16., palette().muted),
-            (&format!("Pick · {key}"), 84., 14., palette().accent),
+            (heading, 48., 18., palette().ink),
+            (label, 74., 16., palette().muted),
+            (&format!("Pick · {key}"), 100., 14., palette().accent),
         ] {
             words(text, text_x, r.y + down, fit(text, size), rgb(color));
         }
@@ -702,14 +814,15 @@ mod tests {
             // The names of the longest choices decide the widths.
             let look = Appearance::default();
             let settings = settings(page, &look);
-            let mut parts = vec![RESTORE, CANCEL, CLOSE];
+            let mut parts = vec![RESTORE, CANCEL, CLOSE, SHOWN];
             parts.extend((0..Page::ALL.len()).map(page_tab));
             if page == Page::Look {
                 parts.extend((0..CHOICES).map(choice_rect));
             }
             let mut targets = Vec::new();
             for (row, setting) in rows(page, &settings).into_iter().zip(&settings) {
-                assert!(row.bottom() <= CLOSE.y - 6.);
+                assert!(row.bottom() <= SHOWN.y - 6.);
+                assert_eq!(setting.choices.len(), setting.says.len());
                 for (i, r) in choices(row, setting).into_iter().enumerate() {
                     assert!(r.x > row.x + 300. && row.contains(r.point() + r.size() - 1.));
                     targets.push((r, Target::Choice(setting.id, i)));
@@ -724,7 +837,12 @@ mod tests {
             for (r, target) in &targets {
                 assert_eq!(target_at(page, &look, r.center()), Some(*target));
             }
-            parts.extend(targets.iter().map(|(r, _)| *r).take(targets.len() - 6));
+            parts.extend(
+                targets
+                    .iter()
+                    .map(|(r, _)| *r)
+                    .take(targets.len() - 3 - Page::ALL.len()),
+            );
             for (i, part) in parts.iter().enumerate() {
                 assert!(OPTIONS.contains(part.point()));
                 assert!(OPTIONS.contains(part.point() + part.size()));

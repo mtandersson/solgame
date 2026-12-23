@@ -642,7 +642,7 @@ fn own_index() -> bool {
 }
 
 /// The deck's own ink, or the four suit colours.
-fn suit_ink(suit: Suit, theme: FaceTheme, four: bool) -> Color {
+pub(crate) fn suit_ink(suit: Suit, theme: FaceTheme, four: bool) -> Color {
     if four {
         // Hue as well as shape: green clubs and blue diamonds, dark enough to stay readable.
         match suit {

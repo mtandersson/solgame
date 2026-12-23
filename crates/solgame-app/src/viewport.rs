@@ -15,8 +15,8 @@ thread_local! {
 }
 
 /// A board unit is at most this large on screen at 100% zoom (#818): a Klondike
-/// card is then up to 47 mm wide, a little smaller than a real playing card.
-const UNIT_MM: f32 = 0.4;
+/// card is then up to 45 mm wide, a little smaller than a real playing card.
+const UNIT_MM: f32 = 0.38;
 
 /// Limit the size of cards on a monitor with this many client pixels per mm.
 pub fn limit_for(pixels_per_mm: f32) {
@@ -289,7 +289,7 @@ mod tests {
         PAN.set(Vec2::ZERO);
         limit_for(5.43);
         let normal = at(100);
-        assert!((normal.projection.scale - 0.4 * 5.43).abs() < 0.001);
+        assert!((normal.projection.scale - UNIT_MM * 5.43).abs() < 0.001);
         let table = visible();
         assert!((table.center().x - 500.).abs() < 0.01 && table.w > 1700.);
         assert!(solgame_app::board::extra_height() > 300.);

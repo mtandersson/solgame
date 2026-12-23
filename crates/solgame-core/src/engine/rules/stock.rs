@@ -105,10 +105,14 @@ impl RuleGame {
         let zones = &mut self.state.zones;
         if zones[stock.index()].is_empty() {
             let cards: Vec<_> = zones[waste.index()].drain(..).rev().collect();
-            zones[stock.index()].extend(cards.into_iter().map(|c| CardState {
-                face_up: false,
-                ..c
-            }));
+            // A stock whose top card can be paired lies open.
+            let open = self
+                .spec
+                .pair
+                .as_ref()
+                .is_some_and(|rule| rule.from.contains(&ZoneRole::Stock));
+            zones[stock.index()]
+                .extend(cards.into_iter().map(|c| CardState { face_up: open, ..c }));
             self.state.redeals_used = self.state.redeals_used.saturating_add(1);
             events.push(Event::StockRecycled);
         } else {

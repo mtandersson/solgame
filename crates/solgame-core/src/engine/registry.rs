@@ -126,6 +126,8 @@ pub enum Grid {
     PackedRows,
     Dial,
     Peaks,
+    /// Pyramids of any size, also upside down or side by side.
+    Pyramids,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -666,6 +668,22 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::klondike::trevi_garden::DEFINITION,
     crate::games::bakers_dozen::bisley::DEFINITION,
     crate::games::canfield::three_demons::DEFINITION,
+    crate::games::golf::all_in_a_row::DEFINITION,
+    crate::games::golf::putt_putt::DEFINITION,
+    crate::games::golf::panther_creek::DEFINITION,
+    crate::games::golf::lincoln_greens::DEFINITION,
+    crate::games::golf::binary_star::DEFINITION,
+    crate::games::golf::eliminator::DEFINITION,
+    crate::games::golf::ants::DEFINITION,
+    crate::games::golf::escalator::DEFINITION,
+    crate::games::removal::double_pyramid::DEFINITION,
+    crate::games::removal::king_tut::DEFINITION,
+    crate::games::removal::triangle::DEFINITION,
+    crate::games::removal::eleven_triangle::DEFINITION,
+    crate::games::removal::cheops::DEFINITION,
+    crate::games::removal::pharaohs::DEFINITION,
+    crate::games::removal::pyramid_dozen::DEFINITION,
+    crate::games::removal::dark_pyramid::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1429,6 +1447,22 @@ mod tests {
             crate::games::klondike::trevi_garden::trevi_garden(),
             crate::games::bakers_dozen::bisley::bisley(),
             crate::games::canfield::three_demons::three_demons(),
+            crate::games::golf::all_in_a_row::all_in_a_row(),
+            crate::games::golf::putt_putt::putt_putt(),
+            crate::games::golf::panther_creek::panther_creek(),
+            crate::games::golf::lincoln_greens::lincoln_greens(),
+            crate::games::golf::binary_star::binary_star(),
+            crate::games::golf::eliminator::eliminator(),
+            crate::games::golf::ants::ants(),
+            crate::games::golf::escalator::escalator(),
+            crate::games::removal::double_pyramid::double_pyramid(),
+            crate::games::removal::king_tut::king_tut(),
+            crate::games::removal::triangle::triangle(),
+            crate::games::removal::eleven_triangle::eleven_triangle(),
+            crate::games::removal::cheops::cheops(),
+            crate::games::removal::pharaohs::pharaohs(),
+            crate::games::removal::pyramid_dozen::pyramid_dozen(),
+            crate::games::removal::dark_pyramid::dark_pyramid(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

@@ -364,7 +364,7 @@ pub enum DealStep {
     RoundRobin { role: ZoneRole, face_up: bool },
     /// Deal remaining cards to open columns, promoting each current next rank into its suited home.
     RoundRobinWithFoundationPromotions { role: ZoneRole },
-    /// Deal the first matching card to the first zone of the role without reordering any other cards.
+    /// Deal the first matching card to the first empty zone of the role without reordering any other cards.
     SpecificCard {
         role: ZoneRole,
         card: Card,
@@ -452,7 +452,13 @@ pub struct PairRule {
 pub enum PairMatch {
     Never,
     Sum(u8),
+    /// Ranks that add up to either total.
+    EitherSum(u8, u8),
+    /// Ranks that add up to the total, or two equal ranks at least that high.
+    SumOrHighPair(u8),
     EqualRank,
+    /// Equal ranks or neighbours. Ace and King are not neighbours.
+    Near,
     SameSuitNonAce,
     /// Multi-selection only: the Pair action is not accepted.
     Group(GroupRule),

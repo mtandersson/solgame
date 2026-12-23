@@ -11,7 +11,14 @@ impl PairMatch {
         match self {
             Self::Never | Self::Group(_) => false,
             Self::Sum(sum) => a.rank.value() + b.rank.value() == sum,
+            Self::EitherSum(one, other) => {
+                [one, other].contains(&(a.rank.value() + b.rank.value()))
+            }
+            Self::SumOrHighPair(sum) => {
+                a.rank.value() + b.rank.value() == sum || a.rank == b.rank && a.rank.value() >= sum
+            }
             Self::EqualRank => a.rank == b.rank,
+            Self::Near => a.rank.value().abs_diff(b.rank.value()) <= 1,
             Self::SameSuitNonAce => a.suit == b.suit && a.rank != Rank::Ace && b.rank != Rank::Ace,
         }
     }

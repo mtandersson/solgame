@@ -694,6 +694,17 @@ pub fn stuck_tool(mouse: Vec2) -> Option<Tool> {
         .find(|(i, _)| exit_rect(*i).contains(mouse))
         .map(|(_, entry)| entry.0)
 }
+/// The start of a long title, up to a whole word.
+fn brief(title: &str) -> std::borrow::Cow<'_, str> {
+    const MOST: usize = 34;
+    let Some((cut, _)) = title.char_indices().nth(MOST) else {
+        return title.into();
+    };
+    let start = &title[..cut];
+    let words = start.rfind(' ').map_or(start, |space| &start[..space]);
+    format!("{}…", words.trim_end_matches([',', ':'])).into()
+}
+
 /// Live game feedback shares a slim band, separate from the deal identity.
 pub fn message(text: &str) {
     message_with_supply(text, None);
@@ -786,6 +797,8 @@ pub fn status(
     let top = status_top();
     draw_rectangle(v.x, top, v.w, v.bottom() - top, rgb(palette().bar));
     draw_line(v.x, top, v.x + v.w, top, 1., rgb(palette().border));
+    // The names of own rules can be long; the deal number must stay readable.
+    let title = brief(title);
     let cells = [
         (
             match (score.is_some(), vegas) {
@@ -846,6 +859,15 @@ pub fn status(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_long_title_ends_at_a_word() {
+        assert_eq!(brief("Klondike · Draw 1"), "Klondike · Draw 1");
+        assert_eq!(
+            brief("Klondike: 3 decks, 3 free cells, draw 2, move whole runs"),
+            "Klondike: 3 decks, 3 free cells…"
+        );
+    }
 
     #[test]
     fn only_a_vegas_score_shows_the_running_total() {

@@ -80,6 +80,33 @@ fn waste_fan(spec: &GameSpec, narrow: bool) -> f32 {
     }
 }
 
+/// Places that the stock, the waste and the gap after them take beside the cells.
+fn supplied(supply: &[usize], fan: f32) -> f32 {
+    if supply.is_empty() {
+        0.
+    } else {
+        supply.len() as f32 + fan + 0.3
+    }
+}
+
+/// The stock and the piles it feeds, with room for one draw after each waste.
+fn place_supply(
+    spec: &GameSpec,
+    supply: &[usize],
+    fan: f32,
+    at: impl Fn(f32) -> Rect,
+    piles: &mut Piles,
+) {
+    let mut place = 0.;
+    for &zone in supply {
+        piles.slots[zone] = at(place);
+        place += 1.;
+        if spec.zones[zone].role == ZoneRole::Waste {
+            place += fan;
+        }
+    }
+}
+
 pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
     let zones = |wanted: &dyn Fn(ZoneRole, Layout) -> bool| -> Vec<usize> {
         spec.zones
@@ -130,9 +157,18 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
     if !cells.is_empty() {
         // Cells and homes each get a row.
         let columns = Row::fit(area, places, widest);
-        let longest = cells.len().max(homes.len()) as f32;
-        let card = Row::fit(area, longest, columns.card).card;
-        above.push((1, longest, 0., with_room(2, card)));
+        for narrow in [false, true] {
+            // A stock and waste stand to the left of the cells.
+            let fan = waste_fan(spec, narrow);
+            let supplied = supplied(&supply, fan);
+            let longest = (supplied + cells.len() as f32).max(homes.len() as f32);
+            let card = Row::fit(area, longest, columns.card).card;
+            let card = with_room(2, card);
+            if narrow == (card <= NARROW_CARD) || narrow {
+                above.push((1, longest, fan, card));
+                break;
+            }
+        }
     } else if !homes.is_empty() || !supply.is_empty() {
         for lines in [1, 2] {
             // Narrow cards need more room beside the waste to show one draw.
@@ -158,10 +194,19 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
     let mut y = area.y;
     if !cells.is_empty() {
         let row = Row::fit(area, long, columns.card);
-        for line in [&cells, &homes] {
-            let indent = (long - line.len() as f32) / 2.;
+        for (line, before) in [(&cells, supplied(&supply, fan)), (&homes, 0.)] {
+            let indent = (long - before - line.len() as f32) / 2.;
+            if before > 0. {
+                place_supply(
+                    spec,
+                    &supply,
+                    fan,
+                    |place| row.at(indent + place, y),
+                    &mut piles,
+                );
+            }
             for (i, zone) in line.iter().enumerate() {
-                piles.slots[zone.index()] = row.at(indent + i as f32, y);
+                piles.slots[zone.index()] = row.at(indent + before + i as f32, y);
             }
             y = row.below(y);
         }
@@ -172,14 +217,7 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
         } else {
             (Row::fit(area, long, columns.card), long)
         };
-        let mut place = 0.;
-        for &zone in &supply {
-            piles.slots[zone] = row.at(place, y);
-            place += 1.;
-            if spec.zones[zone].role == ZoneRole::Waste {
-                place += fan;
-            }
-        }
+        place_supply(spec, &supply, fan, |place| row.at(place, y), &mut piles);
         let each = homes.len().div_ceil(lines).max(1);
         let first = if supply.is_empty() {
             (total - each as f32) / 2.
@@ -362,6 +400,67 @@ mod tests {
             }
             assert!(tried >= 30, "only {tried} variants");
         });
+    }
+
+    /// The smallest and largest tables of the player's own rules, in every shape.
+    #[test]
+    fn own_sizes_keep_every_pile_apart_and_the_draw_in_sight() {
+        use solgame_core::engine::house_rules::HouseRules;
+        use solgame_core::engine::{Action, Game as _};
+        let mut tried = 0;
+        for (width, extra) in [(1000., 0.), (1500., 0.), (1000., 500.)] {
+            at_nominal_size(|| {
+                set_visible_span((1000. - width) / 2., width);
+                set_extra_height(extra);
+                let table = Rect::new((1000. - width) / 2., 0., width, 631. + extra);
+                for entry in entries() {
+                    let own = HouseRules::of(entry.spec());
+                    if own.columns.is_none() {
+                        continue;
+                    }
+                    for (columns, cells, decks) in [(3, 0, 1), (16, 8, 4), (16, 0, 4), (8, 1, 2)] {
+                        let rules = HouseRules {
+                            columns: Some(columns),
+                            cells: own.cells.map(|_| cells),
+                            decks: own.decks.map(|_| decks),
+                            draw: own.draw.map(|_| 5),
+                            ..own
+                        };
+                        let Ok(variant) = rules.apply(entry.id().as_str()) else {
+                            continue;
+                        };
+                        let id = variant.id();
+                        let mut game = variant.start(3).unwrap();
+                        if game.can_apply(Action::Draw) {
+                            game.apply(Action::Draw).unwrap();
+                        }
+                        tried += 1;
+                        let board = GenericBoard::for_game(&game);
+                        let piles: Vec<Rect> = (0..variant.spec().zones.len())
+                            .map(|i| {
+                                let zone = ZoneId(i as u16);
+                                let slot = board.slot(zone).unwrap();
+                                let cards = board.card_rects(&game, zone);
+                                cards.into_iter().fold(slot, |a, b| a.combine_with(b))
+                            })
+                            .collect();
+                        for (i, pile) in piles.iter().enumerate() {
+                            assert!(pile.w >= 41., "{id}: cards of {} units", pile.w);
+                            assert!(
+                                pile.x >= table.x
+                                    && pile.right() <= table.right()
+                                    && pile.bottom() <= table.bottom() + 0.01,
+                                "{id}: {pile:?} leaves {table:?}"
+                            );
+                            for other in &piles[..i] {
+                                assert!(!pile.overlaps(other), "{id}: {pile:?} covers {other:?}");
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        assert!(tried > 500, "only {tried}");
     }
 
     #[test]

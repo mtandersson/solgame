@@ -200,12 +200,16 @@ pub(crate) fn render_generic(
         || GenericBoard::new(game, layout),
         |step| step.board(game, layout),
     );
+    // A table that fits its rows to the window has no room between them for titles.
+    let titled = !b.is_large();
     let safe_home = active.safe_home();
     let cells = safe_home
         .then(|| game.spec().zones_of(ZoneRole::Cell))
         .filter(|cells| !cells.is_empty());
     let homes = game.spec().zones_of(ZoneRole::Foundation);
-    if let Some(cells) = &cells {
+    if !titled {
+        // The piles speak for themselves.
+    } else if let Some(cells) = &cells {
         for (zone, title) in [
             (cells.first(), "FREE CELLS"),
             (homes.first(), "FOUNDATIONS"),
@@ -317,7 +321,7 @@ pub(crate) fn render_generic(
                 b.shows_empty(game, zone).then(|| {
                     Some(match game.spec().zones[zone.index()].role {
                         // The "FREE CELLS" heading already names these.
-                        ZoneRole::Cell if safe_home => "",
+                        ZoneRole::Cell if safe_home && titled => "",
                         ZoneRole::Cell => "Cell",
                         // Board paint supplies the same stock status as native games.
                         ZoneRole::Stock => "",
@@ -371,7 +375,7 @@ pub(crate) fn render_generic(
     if counter {
         run_clear::draw(get_time(), look);
     }
-    if klondike {
+    if klondike && titled {
         klondike_captions(game, &b, amounts);
     }
     if let Some(step) = &flight {

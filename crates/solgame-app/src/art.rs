@@ -4,6 +4,7 @@ use solgame_core::{Card, Suit};
 
 mod backs;
 mod illustrated;
+mod patterns;
 
 pub fn rgb(n: u32) -> Color {
     Color::from_rgba((n >> 16) as u8, (n >> 8) as u8, n as u8, 255)
@@ -311,17 +312,80 @@ pub enum BackTheme {
     RedDiagonal,
     GreenDots,
     VioletPlaid,
+    Waves,
+    NightSky,
+    Argyle,
+    Honeycomb,
+    Chevron,
+    Compass,
+    Blossom,
+    Sunburst,
+    Leaves,
+    Snowflakes,
 }
 impl BackTheme {
-    pub fn next(self) -> Self {
+    pub const ALL: [Self; 16] = [
+        Self::Lattice,
+        Self::Beacon,
+        Self::BlueDiagonal,
+        Self::RedDiagonal,
+        Self::GreenDots,
+        Self::VioletPlaid,
+        Self::Waves,
+        Self::NightSky,
+        Self::Argyle,
+        Self::Honeycomb,
+        Self::Chevron,
+        Self::Compass,
+        Self::Blossom,
+        Self::Sunburst,
+        Self::Leaves,
+        Self::Snowflakes,
+    ];
+
+    /// The word in the settings file and the name on screen.
+    const fn metadata(self) -> (&'static str, &'static str) {
         match self {
-            Self::Lattice => Self::Beacon,
-            Self::Beacon => Self::BlueDiagonal,
-            Self::BlueDiagonal => Self::RedDiagonal,
-            Self::RedDiagonal => Self::GreenDots,
-            Self::GreenDots => Self::VioletPlaid,
-            Self::VioletPlaid => Self::Lattice,
+            Self::Lattice => ("lattice", "Lattice"),
+            Self::Beacon => ("beacon", "Beacon"),
+            Self::BlueDiagonal => ("blue-diagonal", "Blue diagonal"),
+            Self::RedDiagonal => ("red-diagonal", "Red diagonal"),
+            Self::GreenDots => ("green-dots", "Green dots"),
+            Self::VioletPlaid => ("violet-plaid", "Violet plaid"),
+            Self::Waves => ("waves", "Waves"),
+            Self::NightSky => ("night-sky", "Night sky"),
+            Self::Argyle => ("argyle", "Argyle"),
+            Self::Honeycomb => ("honeycomb", "Honeycomb"),
+            Self::Chevron => ("chevron", "Chevron"),
+            Self::Compass => ("compass", "Compass"),
+            Self::Blossom => ("blossom", "Blossom"),
+            Self::Sunburst => ("sunburst", "Sunburst"),
+            Self::Leaves => ("leaves", "Leaves"),
+            Self::Snowflakes => ("snowflakes", "Snowflakes"),
         }
+    }
+    pub const fn key(self) -> &'static str {
+        self.metadata().0
+    }
+    pub const fn label(self) -> &'static str {
+        self.metadata().1
+    }
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|theme| theme.key() == key)
+    }
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+    pub fn next(self) -> Self {
+        Self::ALL[(self.index() + 1) % Self::ALL.len()]
+    }
+
+    /// Drawn with threads on a plain card rather than as polygons.
+    const fn is_threads(self) -> bool {
+        matches!(
+            self,
+            Self::BlueDiagonal | Self::RedDiagonal | Self::GreenDots | Self::VioletPlaid
+        )
     }
 }
 
@@ -355,12 +419,15 @@ pub fn card_back_themed(r: Rect, theme: BackTheme) {
         );
         return;
     }
+    if !theme.is_threads() {
+        return backs::draw(r, theme);
+    }
     let (field, thread) = match theme {
-        BackTheme::Lattice | BackTheme::Beacon => return backs::draw(r, theme),
         BackTheme::BlueDiagonal => (0x1f3f8f, 0x2b55b5),
         BackTheme::RedDiagonal => (0x9b1c22, 0xb8323a),
         BackTheme::GreenDots => (0x1d5e36, 0x4aa36a),
         BackTheme::VioletPlaid => (0x5a3d8a, 0x7d63ad),
+        _ => unreachable!("polygon backs return above"),
     };
     plate(r, 6. * u, rgb(0xece7d3));
     plate(
@@ -431,7 +498,7 @@ pub fn card_back_themed(r: Rect, theme: BackTheme) {
                 y += step;
             }
         }
-        BackTheme::Lattice | BackTheme::Beacon => unreachable!("vector backs return above"),
+        _ => unreachable!("polygon backs return above"),
     }
 }
 /// Endpoints of a 45 degree line `x - y = k` (relative to the rect origin),
@@ -1010,17 +1077,14 @@ mod tests {
         }
     }
     #[test]
-    fn themes_cycle_independently() {
-        let mut face = FaceTheme::default();
-        let mut back = BackTheme::default();
-        for _ in FaceTheme::ALL {
-            face = face.next();
+    fn cycling_visits_every_face_and_back_in_order() {
+        for (i, face) in FaceTheme::ALL.into_iter().enumerate() {
+            assert_eq!(face.next().index(), (i + 1) % FaceTheme::ALL.len());
         }
-        for _ in 0..6 {
-            back = back.next();
+        for (i, back) in BackTheme::ALL.into_iter().enumerate() {
+            assert_eq!(back.index(), i);
+            assert_eq!(back.next().index(), (i + 1) % BackTheme::ALL.len());
         }
-        assert_eq!(face, FaceTheme::Classic);
-        assert_eq!(back, BackTheme::Lattice);
     }
 }
 

@@ -80,6 +80,8 @@ pub struct Appearance {
     pub show_stuck: bool,
     /// Tell suits apart by hue: green clubs, blue diamonds (not only red and black).
     pub four_colour: bool,
+    /// Themes that the player has put together.
+    pub own: crate::themes::Own,
 }
 
 impl Default for Appearance {
@@ -106,6 +108,7 @@ impl Default for Appearance {
             scoring: ScoringMode::None,
             show_stuck: true,
             four_colour: false,
+            own: [None; crate::themes::OWN],
         }
     }
 }
@@ -116,7 +119,7 @@ impl Appearance {
         let mut input = String::new();
         if path()
             .and_then(|path| solgame_app::files::File::open(path).ok())
-            .is_some_and(|file| file.take(1024).read_to_string(&mut input).is_ok())
+            .is_some_and(|file| file.take(4096).read_to_string(&mut input).is_ok())
         {
             // The old 'Contrast' window style is now the High contrast setting.
             if uses_legacy_contrast(&input) {
@@ -243,6 +246,12 @@ mod tests {
             show_timer: false,
             show_stuck: false,
             four_colour: true,
+            own: [
+                None,
+                Some(crate::themes::READY[11].1),
+                None,
+                Some(crate::themes::READY[2].1),
+            ],
         };
         assert_eq!(Appearance::parse(&appearance.encode()), appearance);
         for style in Style::ALL {
@@ -266,6 +275,22 @@ mod tests {
             let themed = Appearance { face, ..all };
             assert_eq!(Appearance::parse(&themed.encode()), themed);
         }
+        for back in BackTheme::ALL {
+            let themed = Appearance { back, ..all };
+            assert_eq!(Appearance::parse(&themed.encode()), themed);
+        }
+        // Names in files from older versions must keep their meaning.
+        assert_eq!(
+            BackTheme::ALL.map(BackTheme::key)[..6],
+            [
+                "lattice",
+                "beacon",
+                "blue-diagonal",
+                "red-diagonal",
+                "green-dots",
+                "violet-plaid"
+            ]
+        );
         assert_eq!(
             FaceTheme::ALL.map(FaceTheme::key),
             [

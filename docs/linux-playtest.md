@@ -82,7 +82,9 @@ the game. Try one transfer or selection with the mouse and with Tab/Enter.
   path as not exercised rather than inferring success.
 - **Shortcuts (F1) and Appearance (A):** Open with keyboard and mouse; close
   with Escape and Close. Check displayed shortcuts match the selected game.
-  Change each named preview with the mouse or Tab/Enter; F2/F3/F4 should
+  Theme, Table, Card faces and Card backs each open a list with a preview.
+  Keep a mixed look as a theme of your own, use it and remove it.
+  Change each of them with the mouse or Tab/Enter; F2/F3/F4 should
   still work. Restart with the same isolated directories and confirm
   appearance choices persist.
 - **Motion:** During an animated deal, click once on the board to settle it;

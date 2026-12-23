@@ -4,7 +4,7 @@
 //! The rows follow from the piles a game has, so a new large game needs no
 //! geometry of its own. Cards are as wide as the window lets the columns be.
 
-use crate::board::BoardLayout;
+use crate::board::{BoardLayout, NARROW_CARD};
 use macroquad::prelude::Rect;
 use solgame_core::engine::{GameSpec, Layout, ZoneId, ZoneRole};
 
@@ -17,11 +17,14 @@ const FILL: f32 = 0.91;
 /// Widest card on a table of the nominal height, and at all.
 const CARD_WIDTH: f32 = 86.;
 const MAX_CARD_WIDTH: f32 = 100.;
-/// Narrowest card for homes set in two rows.
-const SMALL_CARD: f32 = 48.;
 /// Columns with few neighbours still stay together.
 const MAX_PITCH: f32 = 1.45;
 const MARGIN: f32 = 20.;
+/// Height kept free for the covered cards of a long column: eighteen, each
+/// showing enough of itself to be read.
+const LONG_COLUMN: f32 = 18. * 14.;
+/// Cards give up at most this share of their width for it.
+const LEAST_OF_WIDTH: f32 = 0.85;
 /// Space between two rows of piles.
 const ROW_GAP: f32 = 9.;
 
@@ -70,6 +73,15 @@ impl Row {
     }
 }
 
+/// Room for the cards of one draw beside the waste, in places of its row.
+fn waste_fan(spec: &GameSpec, narrow: bool) -> f32 {
+    match spec.stock.map_or(0, |stock| stock.draw.saturating_sub(1)) {
+        0 => 0.,
+        covered if narrow => 0.65 * f32::from(covered) - 0.2,
+        covered => 0.28 * f32::from(covered) + 0.1,
+    }
+}
+
 pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
     let zones = |wanted: &dyn Fn(ZoneRole, Layout) -> bool| -> Vec<usize> {
         spec.zones
@@ -104,72 +116,84 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
     let between = if reserves.is_empty() { 0. } else { 0.4 };
     let beside = if removed.is_empty() { 0. } else { 1.2 };
     let across = rows.iter().map(Vec::len).max().unwrap_or(1).max(1) + reserves.len();
-    let columns = Row::fit(area, across as f32 + between + beside, widest);
+    let places = across as f32 + between + beside;
+
+    // All cards on the table are the same size: the largest at which the columns
+    // and the rows above them fit.
+    let with_room = |lines: usize, card: f32| {
+        if rows.len() != 1 {
+            return card;
+        }
+        let gaps = lines as f32 * ROW_GAP;
+        let tallest = (area.h - gaps - LONG_COLUMN) / (lines + 1) as f32;
+        card.min((tallest / ASPECT).max(card * LEAST_OF_WIDTH))
+    };
+    let mut above = Vec::new();
+    if !cells.is_empty() {
+        // Cells and homes each get a row.
+        let columns = Row::fit(area, places, widest);
+        let longest = cells.len().max(homes.len()) as f32;
+        let card = Row::fit(area, longest, columns.card).card;
+        above.push((1, longest, 0., with_room(2, card)));
+    } else if !homes.is_empty() || !supply.is_empty() {
+        for lines in [1, 2] {
+            // Narrow cards need more room beside the waste to show one draw.
+            for narrow in [false, true] {
+                let fan = waste_fan(spec, narrow);
+                let gap = if supply.is_empty() { 0. } else { 0.3 };
+                let long = supply.len() as f32 + fan + gap + homes.len().div_ceil(lines) as f32;
+                let card = with_room(lines, Row::fit(area, long.max(places), widest).card);
+                if narrow == (card <= NARROW_CARD) || narrow {
+                    above.push((lines, long, fan, card));
+                    break;
+                }
+            }
+        }
+    }
+    // A second line of homes takes height from the columns, so it has to pay off.
+    let (lines, long, fan, card) = above
+        .into_iter()
+        .reduce(|one, two| if two.3 > one.3 * 1.05 { two } else { one })
+        .unwrap_or((1, 0., 0., widest));
+    let columns = Row::fit(area, places, card);
 
     let mut y = area.y;
-    // Few columns: the piles the player draws from are as large as the columns.
-    let large_supply = spec.refill.is_some() && reserves.is_empty();
-    // Room for the cards of one draw beside the waste, in places of its row.
-    // Narrow cards need more, but have a gap before the homes to use as well.
-    let covered = spec.stock.map_or(0, |stock| stock.draw.saturating_sub(1));
-    let fan = match (covered, large_supply) {
-        (0, _) => 0.,
-        (n, true) => 0.25 * f32::from(n) + 0.1,
-        (n, false) => 0.65 * f32::from(n) - 0.4,
-    };
-    let mut place = 0.;
-    let supply: Vec<(usize, f32)> = supply
-        .into_iter()
-        .map(|zone| {
-            let here = place;
-            let wide = spec.zones[zone].role == ZoneRole::Waste;
-            place += if wide { 1. + fan } else { 1. };
-            (zone, here)
-        })
-        .collect();
-    let width = place;
     if !cells.is_empty() {
-        // Cells and homes each get a row, so that both keep readable cards.
-        let row = Row::fit(area, cells.len().max(homes.len()) as f32, columns.card);
+        let row = Row::fit(area, long, columns.card);
         for line in [&cells, &homes] {
-            let indent = (cells.len().max(homes.len()) - line.len()) as f32 / 2.;
+            let indent = (long - line.len() as f32) / 2.;
             for (i, zone) in line.iter().enumerate() {
                 piles.slots[zone.index()] = row.at(indent + i as f32, y);
             }
             y = row.below(y);
         }
-    } else if large_supply {
-        // The homes stand beside them in two rows of small cards.
-        for &(zone, place) in &supply {
-            piles.slots[zone] = columns.at(place, y);
-        }
-        let height = columns.card * ASPECT;
-        let card = ((height - ROW_GAP / 2.) / 2. / ASPECT).max(SMALL_CARD);
-        let line = card * ASPECT + ROW_GAP / 2.;
-        let half = homes.len().div_ceil(2);
-        let right = columns.at(across as f32 - 1., y).right();
-        let left = columns.at(width + 0.3, y).x;
-        let pitch = ((right - left - card) / (half - 1).max(1) as f32).min(card * MAX_PITCH);
-        let left = right - card - pitch * (half - 1) as f32;
-        for (i, zone) in homes.iter().enumerate() {
-            piles.slots[zone.index()] = Rect::new(
-                left + (i % half) as f32 * pitch,
-                y + (i / half) as f32 * line,
-                card,
-                card * ASPECT,
-            );
-        }
-        y = columns.below(y).max(y + line + card * ASPECT + ROW_GAP);
-    } else if !homes.is_empty() {
-        let gap = if supply.is_empty() { 0. } else { 0.5 };
-        let row = Row::fit(area, width + gap + homes.len() as f32, columns.card);
-        for &(zone, place) in &supply {
+    } else if long > 0. {
+        // In line with the columns if they are at least as many.
+        let (row, total) = if long <= places {
+            (columns, places)
+        } else {
+            (Row::fit(area, long, columns.card), long)
+        };
+        let mut place = 0.;
+        for &zone in &supply {
             piles.slots[zone] = row.at(place, y);
+            place += 1.;
+            if spec.zones[zone].role == ZoneRole::Waste {
+                place += fan;
+            }
         }
+        let each = homes.len().div_ceil(lines).max(1);
+        let first = if supply.is_empty() {
+            (total - each as f32) / 2.
+        } else {
+            total - each as f32
+        };
+        let line = row.card * ASPECT + ROW_GAP / 2.;
         for (i, zone) in homes.iter().enumerate() {
-            piles.slots[zone.index()] = row.at(width + gap + i as f32, y);
+            let place = first + (i % each) as f32;
+            piles.slots[zone.index()] = row.at(place, y + (i / each) as f32 * line);
         }
-        y = row.below(y);
+        y = row.below(y + (homes.len().div_ceil(each).max(1) - 1) as f32 * line);
     }
 
     for (i, zone) in reserves.iter().enumerate() {
@@ -257,6 +281,43 @@ mod tests {
                 }
             });
         }
+    }
+
+    #[test]
+    fn all_cards_on_a_table_are_the_same_size() {
+        for (width, extra) in [(1000., 0.), (1500., 0.), (1000., 500.), (1800., 400.)] {
+            at_nominal_size(|| {
+                set_visible_span((1000. - width) / 2., width);
+                set_extra_height(extra);
+                for entry in large() {
+                    let board = GenericBoard::for_game(&entry.start(3).unwrap());
+                    let sizes: Vec<_> = (0..entry.spec().zones.len())
+                        .map(|i| board.slot(ZoneId(i as u16)).unwrap().size())
+                        .collect();
+                    for size in &sizes {
+                        let same = (*size - sizes[0]).abs().max_element() < 0.01;
+                        assert!(same, "{}: {sizes:?}", entry.id());
+                    }
+                }
+            });
+        }
+    }
+
+    #[test]
+    fn a_long_column_stays_readable_in_a_small_window() {
+        at_nominal_size(|| {
+            for entry in large() {
+                let board = GenericBoard::for_game(&entry.start(3).unwrap());
+                let columns = entry.spec().zones_of(ZoneRole::Tableau);
+                let slots: Vec<Rect> = columns.iter().map(|&z| board.slot(z).unwrap()).collect();
+                if slots.iter().any(|slot| slot.y != slots[0].y) {
+                    continue; // Two rows of short columns.
+                }
+                let cards = fan(slots[0], 631., std::iter::repeat_n(true, 19));
+                let step = cards[1].y - cards[0].y;
+                assert!(step >= 12., "{}: {step}", entry.id());
+            }
+        });
     }
 
     #[test]

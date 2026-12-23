@@ -211,7 +211,12 @@ impl GenericTable {
             // A pyramid deal opens by saying what makes a pair.
             message: if matches!(profile.board, BoardProfile::Columns(Strip::CountedRuns(_))) {
                 "Move descending runs. Fill every column before dealing a stock row."
-            } else if crate::pyramid_board::layout(spec).is_some() {
+            } else if crate::pyramid_board::layout(spec).is_some()
+                && spec
+                    .pair
+                    .as_ref()
+                    .is_some_and(|rule| rule.matching == PairMatch::Sum(13))
+            {
                 "Match two cards that sum to 13. Remove kings alone."
             } else {
                 "Ready to play."
@@ -221,6 +226,7 @@ impl GenericTable {
             activation: desktop::activation(profile.activation, spec),
             game,
         };
+        table.focus = table.at(0);
         // A game played out of its columns starts there, not on an empty cell.
         let no_stock = table.game.spec().first_of(ZoneRole::Stock).is_none();
         if (profile.safe_home && no_stock) || !table.is_available(table.focus) {
@@ -228,6 +234,8 @@ impl GenericTable {
             if let Some(n) = first.and_then(|z| table.piles.iter().position(|&p| p == z)) {
                 table.focus = table.at(n);
             }
+            // Without columns, the first pile that can be used.
+            table.settle_focus();
         }
         table.follow_clock();
         Ok(table)
@@ -257,12 +265,20 @@ impl GenericTable {
             })
     }
 
+    /// The stock of a game where its open top card can be paired.
+    fn pairs_from_stock(&self, zone: ZoneId) -> bool {
+        let pair = self.game.spec().pair.as_ref();
+        self.role(zone) == ZoneRole::Stock
+            && pair.is_some_and(|rule| rule.from.contains(&ZoneRole::Stock))
+    }
+
     pub fn at(&self, n: usize) -> Spot {
         let zone = self.piles[n % self.piles.len()];
         let index = if matches!(
             self.role(zone),
             ZoneRole::Tableau | ZoneRole::Waste | ZoneRole::Reserve
         ) || self.cell_has_depth(zone)
+            || self.pairs_from_stock(zone)
         {
             self.game.zone(zone).len().saturating_sub(1)
         } else {
@@ -448,9 +464,18 @@ impl GenericTable {
     fn play_on_click(&mut self, spot: Spot) {
         self.selected = None;
         let zone = spot.zone;
-        if self.role(zone) != ZoneRole::Tableau || spot.index + 1 != self.game.zone(zone).len() {
+        let playable = match self.role(zone) {
+            ZoneRole::Tableau => spot.index + 1 == self.game.zone(zone).len(),
+            ZoneRole::Pyramid => self.game.can_lift(zone, 1),
+            _ => false,
+        };
+        if !playable {
             crate::feedback::rejected();
-            self.message = "Only the top card of a column can be played.";
+            self.message = if self.game.spec().first_of(ZoneRole::Pyramid).is_some() {
+                "Only a card with nothing on it can be played."
+            } else {
+                "Only the top card of a column can be played."
+            };
             return;
         }
         let action =
@@ -461,7 +486,7 @@ impl GenericTable {
             self.message = "Card moved.";
         } else {
             crate::feedback::rejected();
-            self.message = "Choose a card one rank above or below the waste.";
+            self.message = "Choose a card one rank above or below the last one played.";
         }
     }
 
@@ -1379,6 +1404,16 @@ impl GenericTable {
         }
         if self.uses_pair_gestures() {
             if self.role(spot.zone) == ZoneRole::Stock {
+                // An open stock card pairs with a card picked first, or goes alone.
+                if let Some(first) = self.selected {
+                    if self.play_pair(first, spot) {
+                        return;
+                    }
+                } else if self.pair_card(spot) && self.apply(Action::Remove(spot.zone)) {
+                    self.refocus(spot);
+                    self.message = "Single card removed.";
+                    return;
+                }
                 self.refocus(spot);
                 self.draw();
             } else {

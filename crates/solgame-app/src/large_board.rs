@@ -347,7 +347,9 @@ mod tests {
                     let board = GenericBoard::for_game(&game);
                     let waste = own.spec().first_of(ZoneRole::Waste).unwrap();
                     let cards = board.card_rects(&game, waste);
-                    assert_eq!(cards.len(), draw, "{id}");
+                    // The waste may have started with a card.
+                    assert!(cards.len() >= draw, "{id}");
+                    let cards = &cards[cards.len() - draw..];
                     for pair in cards.windows(2) {
                         assert!(pair[1].x - pair[0].x >= 20., "{id}: {pair:?}");
                     }

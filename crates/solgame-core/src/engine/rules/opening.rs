@@ -257,7 +257,12 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                 card,
                 face_up,
             } => {
-                let id = spec.first_of(*role).expect("validated");
+                let id = spec
+                    .zones_of(*role)
+                    .into_iter()
+                    .find(|id| zones[id.index()].is_empty())
+                    .or_else(|| spec.first_of(*role))
+                    .expect("validated");
                 let state = extract_opening_card(spec, &mut deck, *card, *face_up)?;
                 zones[id.index()].push(state);
             }

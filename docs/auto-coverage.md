@@ -67,7 +67,8 @@ fails when Auto leaves the first or second card of a home lying, except here:
 
 | Games | Why |
 | --- | --- |
-| Black Hole, Robert | The only home goes up and down, so each card is a choice. |
+| Black Hole, Robert, All in a Row | The only home goes up and down, so each card is a choice. |
+| Binary Star, Eliminator, Ants | The homes go up and down, so each card is a choice. |
 | Calculation, Betsy Ross | The homes count in different steps, and a card fits several. |
 | Chessboard, Lasker, Selective Castle, Selective FreeCell | You choose the rank the homes start at. |
 | River Junction, Spiral Court | A gap must be filled before the next row, and any card may be the one you want there. |

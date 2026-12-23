@@ -68,6 +68,21 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
             floors: Some(piles.floors),
         });
     }
+    if grid == Grid::Pyramids {
+        let (x, width) = crate::board::visible_span();
+        let bottom = crate::board::TABLEAU_BOTTOM + crate::board::extra_height();
+        let area = Rect::new(x + 16., 92., width - 32., bottom - 92. - 8.);
+        return Some(Free {
+            slots: crate::pyramid_board::arrange(spec, area),
+            order: (0..spec.zones.len()).map(|i| ZoneId(i as u16)).collect(),
+            step: (0., 0.),
+            fan_all: false,
+            fan_height: None,
+            cell_fan_height: None,
+            dial: None,
+            floors: None,
+        });
+    }
     let place = |f: &dyn Fn(usize, ZoneRole, (u8, u8)) -> (f32, f32)| -> Vec<Rect> {
         spec.zones
             .iter()
@@ -89,7 +104,7 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         )
     });
     let (slots, step) = match grid {
-        Grid::Large => unreachable!("arranged above"),
+        Grid::Large | Grid::Pyramids => unreachable!("arranged above"),
         Grid::CentralTarget => (
             place(&|_, role, (column, row)| {
                 let column = f32::from(column);

@@ -163,6 +163,18 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
     Some(lines)
 }
 
+/// How columns build and which cards move together, for a game whose other rules
+/// are in its own words.
+pub(super) fn columns(spec: &GameSpec) -> Vec<String> {
+    let rule = spec
+        .rules
+        .iter()
+        .find(|rule| (rule.from, rule.to) == (Tableau, Tableau));
+    rule.map_or_else(Vec::new, |rule| {
+        building(rule.onto).into_iter().chain(runs(rule)).collect()
+    })
+}
+
 fn building(onto: Link) -> Option<String> {
     let (direction, round) = match onto.rank {
         RankStep::Descending => ("down", ""),

@@ -61,11 +61,12 @@ remain the authority for exact deals and winning lines.
 ## The player's own rules
 
 `solgame_core::engine::house_rules` changes a few settings of a built-in game:
-cards drawn at a time, redeals and what may start an empty column. The changes
+cards drawn at a time, redeals, what may start an empty column, how columns
+build and how many cards move together. The changes
 are part of the game ID (`klondike-draw1--d2-r1-ea`), and looking up such an ID
 rebuilds the rules. Saves, history and favourites therefore need no list of
 variants. Two consequences when you edit the registry:
 
 - Never use `--` in a built-in ID.
-- Changing the stock or empty-column rules of a released game changes its
+- Changing the stock or column rules of a released game changes its
   variants too, so bump `rules_revision` as usual.

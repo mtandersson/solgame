@@ -204,8 +204,8 @@ after a restart, but not the search. **Show all** (F9) clears the
 group, the filters and the search.
 
 Press **F8** in the catalog to save your own rules for the selected game: how
-many cards the stock turns, how often it may be dealt again and what an empty
-column takes. They get a name, a place next to the original game, and saves and
+many cards the stock turns, how often it may be dealt again, what an empty
+column takes, how columns build and how many cards move together. They get a name, a place next to the original game, and saves and
 statistics of their own. F8 on your own rules changes or deletes them; finished
 games stay in the history. Games without these settings do not offer them.
 

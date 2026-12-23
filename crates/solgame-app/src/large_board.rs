@@ -117,13 +117,18 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
             .collect()
     };
     let homes = spec.zones_of(ZoneRole::Foundation);
-    let cells = spec.zones_of(ZoneRole::Cell);
+    let cells: Vec<_> = spec
+        .zones_of(ZoneRole::Cell)
+        .into_iter()
+        .filter(|cell| spec.zones[cell.index()].opens_after.is_none())
+        .collect();
     let supply = zones(&|role, layout| {
         matches!(role, ZoneRole::Stock | ZoneRole::Waste)
             || (role == ZoneRole::Reserve && layout == Layout::Pile)
     });
-    // Open reserves stand to the left of the columns they feed.
-    let reserves = zones(&|role, layout| role == ZoneRole::Reserve && layout != Layout::Pile);
+    // Open reserves stand to the left of the columns they feed, and so does a pocket.
+    let mut reserves = zones(&|role, layout| role == ZoneRole::Reserve && layout != Layout::Pile);
+    reserves.extend((0..spec.zones.len()).filter(|&i| spec.zones[i].opens_after.is_some()));
     let removed = spec.zones_of(ZoneRole::Discard);
     let mut rows: Vec<Vec<usize>> = Vec::new();
     for zone in spec.zones_of(ZoneRole::Tableau) {

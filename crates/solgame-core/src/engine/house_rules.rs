@@ -122,7 +122,7 @@ impl Together {
                 Some(Self::Spaces)
             }
             MaxRun::Unlimited | MaxRun::UnlimitedWithEmptyBuffers => Some(Self::Runs),
-            MaxRun::OneWithZoneBuffers | MaxRun::WholePile => None,
+            MaxRun::OneWithZoneBuffers | MaxRun::WholePile | MaxRun::WholeRun => None,
         }
     }
 
@@ -574,11 +574,11 @@ fn essence(spec: &GameSpec) -> GameSpec {
     spec.rules
         .sort_by_key(|rule| (rule.from as u8, rule.to as u8));
     // Piles that name each other by number keep their order.
-    if spec
-        .zones
-        .iter()
-        .all(|zone| zone.blocked_by.is_empty() && zone.foundation_indicator.is_none())
-    {
+    if spec.zones.iter().all(|zone| {
+        zone.blocked_by.is_empty()
+            && zone.opens_after.is_none()
+            && zone.foundation_indicator.is_none()
+    }) {
         spec.zones.sort_by_key(|zone| zone.role as u8);
         for zone in &mut spec.zones {
             zone.name.clear();

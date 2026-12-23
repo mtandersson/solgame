@@ -196,7 +196,7 @@ impl RuleGame {
                         MaxRun::One | MaxRun::OneWithEmptyBuffers | MaxRun::OneWithZoneBuffers => {
                             count == 1
                         }
-                        MaxRun::WholePile => count == pile.len(),
+                        MaxRun::WholePile | MaxRun::WholeRun => count == pile.len(),
                         MaxRun::FreeCellsOnly => count <= self.empty_cell_count() + 1,
                         MaxRun::Unlimited
                         | MaxRun::UnlimitedWithEmptyBuffers
@@ -582,8 +582,10 @@ impl RuleGame {
             MaxRun::Unlimited | MaxRun::UnlimitedWithEmptyBuffers => usize::MAX,
             MaxRun::FreeCells => self.free_cell_capacity(to),
             MaxRun::FreeCellsOnly => self.empty_cell_count() + 1,
-            MaxRun::WholePile if count != pile.len() => return Err(IllegalMove::CountOutOfRange),
-            MaxRun::WholePile => usize::MAX,
+            MaxRun::WholePile | MaxRun::WholeRun if count != pile.len() => {
+                return Err(IllegalMove::CountOutOfRange)
+            }
+            MaxRun::WholePile | MaxRun::WholeRun => usize::MAX,
         };
         if count > cap {
             return Err(IllegalMove::RunTooLong);
@@ -619,10 +621,23 @@ impl RuleGame {
             .then(|| Rank::ALL[usize::from(card.card.rank.value()) % Rank::ALL.len()])
     }
 
+    /// Whether `zone` takes cards already, or still waits for the stock to run out.
+    pub fn is_open(&self, zone: ZoneId) -> bool {
+        self.spec
+            .zones
+            .get(zone.index())
+            .and_then(|zone| zone.opens_after)
+            .is_none_or(|stock| self.zone(stock).is_empty())
+    }
+
     /// What a move may put on `zone` when it holds no card. `None` when no move can
     /// land there: piles filled only by a deal, a refill or a completed run.
     pub fn vacancy(&self, zone: ZoneId) -> Option<Vacancy> {
-        let home = self.spec.zones.get(zone.index())?;
+        let home = self
+            .spec
+            .zones
+            .get(zone.index())
+            .filter(|_| self.is_open(zone))?;
         let any = Vacancy {
             rank: None,
             suit: home.fixed_suit,
@@ -692,6 +707,9 @@ impl RuleGame {
             }
         }
         let dest_spec = &self.spec.zones[to.index()];
+        if !self.is_open(to) {
+            return Err(IllegalMove::NotPlayable);
+        }
         if let Some(marker) = dest_spec.foundation_indicator {
             let correct_source = if self.zone(to).len() == 12 {
                 from == marker.source

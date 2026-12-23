@@ -31,4 +31,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     difficulty: Difficulty::Hard,
     tags: &["two decks", "stock rows", "no redeal"],
     navigation: Navigation::Piles,
-});
+}).also_called(&["Milligan Harp"]);

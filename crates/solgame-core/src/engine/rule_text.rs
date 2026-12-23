@@ -849,7 +849,7 @@ fn runs(rule: &MoveRule) -> Option<String> {
         MaxRun::FreeCellsOnly => {
             format!("Move {ordered} in one step if empty cells would let you move it card by card.")
         }
-        MaxRun::OneWithZoneBuffers | MaxRun::WholePile => return None,
+        MaxRun::OneWithZoneBuffers | MaxRun::WholePile | MaxRun::WholeRun => return None,
     })
 }
 
@@ -969,12 +969,17 @@ fn side_piles(spec: &GameSpec) -> Option<Vec<String>> {
         let zones: Vec<_> = spec.zones.iter().filter(|zone| zone.role == role).collect();
         let into: Vec<_> = spec.rules.iter().filter(|rule| rule.to == role).collect();
         let Some(first) = zones.first() else { continue };
+        if first.opens_after.is_some() {
+            lines.push(pocket(spec)?);
+            continue;
+        }
         let suited = first.fixed_suit.is_some();
         if zones.iter().any(|zone| {
             zone.empty_override.is_some()
                 || zone.onto_override.is_some()
                 || zone.manual_last_reveal
                 || !zone.blocked_by.is_empty()
+                || zone.opens_after.is_some()
                 || zone.fixed_suit.is_some() != suited
                 || (zone.capacity != first.capacity && !into.is_empty())
         }) || (suited && role != Cell)
@@ -1065,6 +1070,47 @@ fn side_piles(spec: &GameSpec) -> Option<Vec<String>> {
     Some(lines)
 }
 
+/// The one place for cards that opens when the stock has run out.
+fn pocket(spec: &GameSpec) -> Option<String> {
+    let &[zone] = spec.zones_of(Cell).as_slice() else {
+        return None;
+    };
+    let zone = &spec.zones[zone.index()];
+    let rule = |from, to| {
+        spec.rules
+            .iter()
+            .find(|rule| (rule.from, rule.to) == (from, to))
+    };
+    let (into, back, home) = (
+        rule(Tableau, Cell)?,
+        rule(Cell, Tableau)?,
+        rule(Cell, Foundation)?,
+    );
+    let between = rule(Tableau, Tableau)?;
+    let known = zone.capacity.is_none()
+        && zone.fixed_suit.is_none()
+        && zone.empty_override.is_none()
+        && zone.onto_override.is_none()
+        && zone.blocked_by.is_empty()
+        && !spec
+            .rules
+            .iter()
+            .any(|rule| rule.to == Cell && rule.from != Tableau)
+        && (into.max_run, into.run) == (between.max_run, between.run)
+        && (into.onto.rank, into.empty) == (RankStep::Never, EmptyAccepts::Any)
+        && (back.max_run, back.run) == (MaxRun::WholeRun, between.run)
+        // No run in the columns also goes up in suit, so only a single card goes home.
+        && (home.max_run, home.run) == (MaxRun::WholeRun, home.onto)
+        && home.onto.suit == SuitRule::Same
+        && between.run.colour == ColourRule::Alternating;
+    known.then(|| {
+        "The pocket opens when the stock has run out. It holds one card or one ordered run from a \
+         column. A run leaves the pocket whole, and only a single card can go from there to a \
+         foundation."
+            .into()
+    })
+}
+
 /// Whether and where cards may go from the foundations.
 fn leaving_home(spec: &GameSpec) -> Option<String> {
     let mut to = Vec::new();
@@ -1077,6 +1123,25 @@ fn leaving_home(spec: &GameSpec) -> Option<String> {
             Reserve => to.push("to the reserve"),
             _ => return None,
         }
+    }
+    let mut covers = spec
+        .zones
+        .iter()
+        .filter(|zone| zone.role == Foundation)
+        .map(|zone| zone.blocked_by.as_slice());
+    let cover = covers.next().unwrap_or_default();
+    if covers.any(|other| other != cover) {
+        return None;
+    }
+    match cover {
+        [] => {}
+        [stock] if spec.zones[stock.index()].role == Stock && !to.is_empty() => {
+            return Some(format!(
+                "Once the stock has run out, the top card of a foundation can go {}.",
+                list(&to, "or")
+            ));
+        }
+        _ => return None,
     }
     Some(if to.is_empty() {
         "Cards stay on the foundations.".into()

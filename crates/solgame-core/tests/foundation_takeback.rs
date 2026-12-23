@@ -14,7 +14,7 @@ fn takes_back(entry: &registry::Entry) -> bool {
 
 /// The Klondike relatives where the sources agree that cards stay up, or where
 /// nobody describes taking them back.
-const STAY: [&str; 8] = [
+const STAY: [&str; 12] = [
     "agnes-bernauer",
     "bureau",
     "swiss",
@@ -23,6 +23,10 @@ const STAY: [&str; 8] = [
     "agnes-sorel",
     "spike",
     "suit-triangle",
+    "millie",
+    "little-milligan",
+    "little-giant",
+    "milligan-cell",
 ];
 
 #[test]

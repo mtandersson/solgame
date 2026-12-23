@@ -133,6 +133,9 @@ fn placed(game: &RuleGame, from: ZoneId, count: usize, to: ZoneId) -> String {
         format!("the run from {} to {}", the(first.card), the(last.card))
     };
     let mut text = match (role(to), game.zone(to).last()) {
+        (ZoneRole::Cell, _) if spec.zones[to.index()].opens_after.is_some() => {
+            return format!("Put {what} aside in the pocket.")
+        }
         (ZoneRole::Cell, _) => return format!("Put {what} aside in a cell for now."),
         (ZoneRole::Foundation, None) => format!("{} starts a foundation.", capital(&what)),
         (ZoneRole::Reserve, _) => return format!("Put {what} aside in the reserve."),

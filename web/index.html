@@ -243,6 +243,13 @@ function download(name, bytes) {
 }
 
 const memory = (pointer, length) => new Uint8Array(wasm_memory.buffer, pointer, length);
+// These views point into live Rust allocations. Validate lengths before
+// writing and never retain a view across a callback or a memory growth.
+function outputBuffer(pointer, length, source) {
+    if (!source || source.length !== length) throw new RangeError("Unexpected Solgame buffer length");
+    return memory(pointer, length);
+}
+
 miniquad_add_plugin({
     register_plugin(imports) {
         Object.assign(imports.env, {
@@ -256,10 +263,12 @@ miniquad_add_plugin({
             solgame_saved_count: () => saved.length,
             solgame_saved_path_len: index => saved[index].path.length,
             solgame_saved_len: index => saved[index].bytes.length,
-            solgame_saved_read(index, path, content) {
+            solgame_saved_read(index, path, content, pathLength, length) {
                 const file = saved[index];
-                memory(path, file.path.length).set(file.path);
-                memory(content, file.bytes.length).set(file.bytes);
+                const name = outputBuffer(path, pathLength, file.path);
+                const bytes = outputBuffer(content, length, file.bytes);
+                name.set(file.path);
+                bytes.set(file.bytes);
                 return file.modified;
             },
             solgame_keep(path, pathLength, content, length, modified) {
@@ -287,8 +296,8 @@ miniquad_add_plugin({
             },
             solgame_pick(accept, length) { pick(new TextDecoder().decode(memory(accept, length))); },
             solgame_picked_len: () => picked ? picked.length : -1,
-            solgame_picked_read(content) {
-                memory(content, picked.length).set(picked);
+            solgame_picked_read(content, length) {
+                outputBuffer(content, length, picked).set(picked);
                 picked = null;
             },
             solgame_copy(pointer, length) {
@@ -306,7 +315,7 @@ miniquad_add_plugin({
             },
             // -1 while the browser decides, -2 when refused.
             solgame_pasted_len: () => pasted === null ? -1 : pasted ? pasted.length : -2,
-            solgame_pasted_read(content) { memory(content, pasted.length).set(pasted); },
+            solgame_pasted_read(content, length) { outputBuffer(content, length, pasted).set(pasted); },
             solgame_play(pointer, length, rate) {
                 try {
                     audio ??= new AudioContext();

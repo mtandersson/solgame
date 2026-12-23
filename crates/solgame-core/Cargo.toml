@@ -8,3 +8,6 @@ description = "Deterministic, display-independent solitaire rules"
 
 [features]
 contract-fixture = []
+
+[lints.rust]
+unsafe_code = "forbid"

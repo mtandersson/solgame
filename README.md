@@ -85,7 +85,21 @@ cargo build --locked -p solgame-app
 cargo check --locked --target wasm32-unknown-unknown -p solgame-app --bin solgame
 ```
 
-The last command catches changes that only break the browser version.
+Cargo forbids unsafe code in solgame-core and denies it by default in
+solgame-app. Keep exceptions local to the function or foreign declaration
+that needs them. Use `#[expect(unsafe_code)]` and explain the safety
+conditions immediately above each unsafe block with a `// SAFETY:` comment.
+
+For browser changes, also run the target-specific safety lints and buffer tests.
+
+```sh
+cargo clippy --locked -p solgame-app --target wasm32-unknown-unknown --lib --bin solgame -- -D warnings
+node scripts/test-web-buffers.mjs
+```
+
+Deploy the page and WebAssembly module together. JavaScript must validate
+the destination lengths before writing and release all views of Rust buffers
+before returning.
 
 On the initial bootstrap only, if no lockfile is present, run
 `cargo generate-lockfile` before the checks above. CI also publishes its

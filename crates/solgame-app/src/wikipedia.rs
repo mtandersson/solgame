@@ -16,7 +16,6 @@ const ARTICLES: &[(&str, &str)] = &[
     ("bristol", "Bristol_(card_game)"),
     ("calculation", "Calculation_(card_game)"),
     ("canfield", "Canfield_(solitaire)"),
-    ("castles-in-spain", "Castles_in_Spain_(solitaire)"),
     ("chameleon", "Canfield_(solitaire)#Variations"),
     ("chessboard", "Chessboard_(solitaire)"),
     ("citadel", "Citadel_(solitaire)"),
@@ -103,6 +102,7 @@ fn links_cover_only_known_games_and_are_searchable() {
     }
     assert_eq!(article("klondike-draw3"), Some("Klondike_(solitaire)"));
     for id in [
+        "castles-in-spain",
         "double-klondike",
         "batsford",
         "big-harp",

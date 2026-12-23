@@ -1,10 +1,14 @@
 # Wikipedia rule comparison
 
-Of 104 candidates from the [Wikipedia solitaire index](https://en.wikipedia.org/wiki/List_of_solitaire_games), 79 have a [link in Solgame](../crates/solgame-app/src/wikipedia.rs). The other 25 are listed below. Each game name links to its implementation. Wikipedia links follow the index, including redirects to articles covering several variants.
+Of 104 candidates in the catalog at `ab47df5` from the [Wikipedia solitaire index](https://en.wikipedia.org/wiki/List_of_solitaire_games), 78 have a [link in Solgame](../crates/solgame-app/src/wikipedia.rs). The other 26 are listed below. Each game name links to its implementation. Wikipedia links follow the index, including redirects to articles covering several variants.
 
 The review compared the opening deal, legal moves, empty columns, stock and redeals where described. A link means the main rules fit the game or a documented variant. Scoring and every edge case have not been verified. In-game rules govern play.
 
-## 11 differences in the published rules
+## Golf matches a documented variant
+
+In [Golf](../crates/solgame-core/src/games/golf/builders.rs), a Queen can follow a King. The [Wikipedia article](https://en.wikipedia.org/wiki/Golf_(patience)) stops play on a King in the strict rules, then explicitly lists Queen on King as a common variation. Solgame allows that variation and keeps Ace and King separate.
+
+## 12 differences in the published rules
 
 | Sources | How the rules differ |
 | --- | --- |
@@ -13,6 +17,7 @@ The review compared the opening deal, legal moves, empty columns, stock and rede
 | [Big Forty](../crates/solgame-core/src/games/forty_thieves/big_forty.rs) · [Wikipedia](https://en.wikipedia.org/wiki/Big_Forty_(solitaire)) | Solgame uses one deck. The article uses this name for a two-deck game. |
 | [Big Harp](../crates/solgame-core/src/games/klondike/big_harp.rs) · [Wikipedia](https://en.wikipedia.org/wiki/Big_Harp_(solitaire)) | Solgame allows one pass. The article allows a second pass. |
 | [Carpet](../crates/solgame-core/src/games/supply/carpet.rs) · [Wikipedia](https://en.wikipedia.org/wiki/Carpet_(card_game)) | Solgame leaves gaps for manual waste placement. The article also fills from stock. |
+| [Castles in Spain](../crates/solgame-core/src/games/streets_and_alleys/castles_in_spain.rs) · [Wikipedia](https://en.wikipedia.org/wiki/Castles_in_Spain_(solitaire)) | Solgame moves one card at a time. A stack requires a spare empty column for each extra card. Wikipedia allows moving all or part of a sequence as a unit. |
 | [Corona](../crates/solgame-core/src/games/forty_thieves/corona.rs) · [Wikipedia](https://en.wikipedia.org/wiki/Corona_(card_game)) | Solgame fills from waste first. The article specifies the stock. |
 | [Deuces](../crates/solgame-core/src/games/forty_thieves/deuces.rs) · [Wikipedia](https://en.wikipedia.org/wiki/Deuces_(card_game)) | Solgame accepts any exposed single card in a gap. The article restricts the source to stock or waste. |
 | [Pyramid](../crates/solgame-core/src/games/removal/pyramid.rs) · [Wikipedia](https://en.wikipedia.org/wiki/Pyramid_(solitaire)) | The article allows pairing a fresh draw with the previous waste top. Solgame exposes only one waste card. |

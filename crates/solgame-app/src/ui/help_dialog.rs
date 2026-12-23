@@ -120,14 +120,22 @@ impl HelpFrame {
 
     pub(crate) fn wikipedia_input(
         self,
+        scroll: &mut RulesScroll,
         variant: CatalogVariant,
         cursor: Vec2,
         pressed: bool,
         picker: bool,
     ) {
-        if pressed && self.wikipedia(picker).contains(self.pointer(cursor)) {
+        if crate::shortcut(
+            is_key_pressed(KeyCode::W),
+            pressed,
+            self.pointer(cursor),
+            self.wikipedia(picker),
+        ) {
             if let Some(page) = crate::wikipedia::article(variant.favorite_key()) {
-                solgame_app::platform::open_wikipedia(page);
+                // A late failure from an earlier attempt belongs to its own dialog.
+                scroll.wikipedia_failed = Default::default();
+                solgame_app::platform::open_wikipedia(page, scroll.wikipedia_failed.clone());
             }
         }
     }
@@ -181,7 +189,7 @@ impl HelpOverlay {
         };
         self.tab.switch(is_key_pressed(KeyCode::Tab), clicked);
         if self.tab == Tab::Rules {
-            frame.wikipedia_input(variant, cursor, pressed, false);
+            frame.wikipedia_input(&mut self.rules, variant, cursor, pressed, false);
             self.rules.input(
                 active_rules(variant, mode),
                 score_rule(variant, mode),
@@ -302,23 +310,33 @@ pub(crate) fn render_rules_dialog(
             "Close",
         ),
     };
+    let mut footer = hint.to_owned();
+    let mut right = projection.close(help_tab.is_none()).x;
+    if let Some(page) = crate::wikipedia::article(variant.favorite_key())
+        .filter(|_| help_tab != Some(Tab::Shortcuts))
+    {
+        let button = projection.wikipedia(help_tab.is_none());
+        right = button.x;
+        footer = if scroll
+            .wikipedia_failed
+            .load(std::sync::atomic::Ordering::Relaxed)
+        {
+            format!("Could not open en.wikipedia.org/wiki/{page}")
+        } else if help_tab.is_none() {
+            "Wheel or arrows: scroll · W: Wikipedia · F2 or Esc: back".into()
+        } else {
+            "Tab: Shortcuts · Arrows: scroll · W: Wikipedia · F1 or Esc: close".into()
+        };
+        shortcut_button(button, "Wikipedia ↗", 18., mouse);
+    }
+    let size = (17. * ((right - 114.) / art::text_width(&footer, 17.)).min(1.)).floor();
     words(
-        hint,
+        &footer,
         102.,
         621. + projection.height_delta(),
-        17.,
+        size,
         rgb(palette().muted),
     );
-    if help_tab != Some(Tab::Shortcuts)
-        && crate::wikipedia::article(variant.favorite_key()).is_some()
-    {
-        shortcut_button(
-            projection.wikipedia(help_tab.is_none()),
-            "Wikipedia",
-            19.,
-            mouse,
-        );
-    }
     shortcut_button(projection.close(help_tab.is_none()), label, 20., mouse);
     pop_camera_state();
 }

@@ -7,6 +7,10 @@ in `builders.rs`. Append the new `DEFINITION` to `DEFINITIONS` in
 `crates/solgame-core/src/engine/registry.rs`. The catalog derives its size and
 the desktop discovers non-native games automatically.
 
+For optional further reading, compare the deal and moves with the
+[Wikipedia criteria](wikipedia-links.md). Add a matching article under the
+stable ID in the sorted [link table](../crates/solgame-app/src/wikipedia.rs).
+
 1. Choose a stable lowercase ID using letters, numbers and hyphens. Keep it
    unique across engine IDs, favorite keys, history keys and historical aliases.
    Write the ID and title once, in the file's `BuiltinIdentity`, and use that

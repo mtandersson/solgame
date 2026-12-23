@@ -671,7 +671,7 @@ impl Catalog {
                 || rules_frame.clicked_close(cursor, click, true),
         ) {
             if let Some(variant) = self.preview {
-                rules_frame.wikipedia_input(variant, cursor, click, true);
+                rules_frame.wikipedia_input(&mut self.preview_scroll, variant, cursor, click, true);
                 self.preview_scroll.input(
                     crate::active_rules(variant, self.rules_mode),
                     crate::ui::help_dialog::score_rule(variant, self.rules_mode),

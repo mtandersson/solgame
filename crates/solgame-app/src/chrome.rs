@@ -55,6 +55,7 @@ pub fn header() {
         Tool::ZoomReset,
         Tool::ZoomPerGame,
         Tool::Reveal,
+        Tool::WinStyle,
         Tool::Exit,
     ] {
         note_shown(tool);
@@ -204,6 +205,7 @@ fn item_label(tool: Tool) -> &'static str {
         },
         Tool::ZoomPerGame if crate::view_options::current().zoom_per_game => "Zoom per game: On",
         Tool::Reveal if crate::view_options::current().reveal => "Show hidden cards: On",
+        Tool::WinStyle => crate::view_options::current().win.label(),
         Tool::Reveal => "Show hidden cards: Off",
         Tool::Sound => crate::sound::label(false),
         Tool::Autosave => {
@@ -303,7 +305,7 @@ impl MenuState {
             }
             return true;
         }
-        if ctrl || key == Key0 {
+        if ctrl || matches!(key, Key0 | T) {
             let commands = Commands {
                 enabled: &self.shown,
                 toggles: &[],
@@ -667,6 +669,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::ZoomReset
         | Tool::ZoomPerGame
         | Tool::Reveal
+        | Tool::WinStyle
         | Tool::About
         | Tool::Pause
         | Tool::Speed

@@ -311,6 +311,7 @@ impl BoardFrame<'_> {
             *self.cascade = victory::PileCascade::new(
                 &self.active.game,
                 Some(generic_layout(self.active)),
+                crate::view_options::current().win,
                 input.reduced_motion,
             );
             *self.history_save_failed = !save_win(history, win, input.reduced_motion);

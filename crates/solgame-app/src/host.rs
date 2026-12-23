@@ -50,6 +50,8 @@ pub enum Command {
     ZoomPerGame,
     /// Whether hidden cards are shown while S is held (#898).
     Reveal,
+    /// Menu only: cycles the win animation and shows it (#900).
+    WinStyle,
     /// Menu only: freezes the clock, Auto and gestures until resumed.
     Pause,
     /// Menu only: cycles the animation speed.
@@ -134,6 +136,7 @@ impl Command {
             Self::ZoomReset => ("Reset zoom", KeyCode::Key0, true),
             Self::ZoomPerGame => ("Zoom per game", KeyCode::Key0, false),
             Self::Reveal => ("Show hidden cards", KeyCode::S, false),
+            Self::WinStyle => ("Win animation", KeyCode::T, false),
             Self::Contrast => ("High contrast", KeyCode::K, true),
             Self::Pause => ("Pause", KeyCode::P, false),
             Self::Speed => ("Animation speed", KeyCode::J, true),
@@ -235,6 +238,7 @@ pub const MENUS: [(&str, &[Command]); 5] = [
             Command::Sound,
             Command::Volume,
             Command::Speed,
+            Command::WinStyle,
             Command::Spacing,
             Command::AutoStart,
             Command::Autosave,

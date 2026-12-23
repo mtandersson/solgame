@@ -25,9 +25,6 @@ impl Mode {
             Self::Dark => "Dark",
         }
     }
-    pub fn change(self, back: bool) -> Self {
-        Self::ALL[(self as usize + if back { Self::ALL.len() - 1 } else { 1 }) % Self::ALL.len()]
-    }
     fn is_dark(self, system: impl FnOnce() -> Option<bool>) -> bool {
         match self {
             Self::System => system().unwrap_or(false),
@@ -57,9 +54,6 @@ impl Style {
     }
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|style| style.name() == name)
-    }
-    pub fn change(self, back: bool) -> Self {
-        Self::ALL[(self as usize + if back { Self::ALL.len() - 1 } else { 1 }) % Self::ALL.len()]
     }
     pub fn colors(self, dark: bool) -> Palette {
         match (self, dark) {

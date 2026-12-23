@@ -642,10 +642,7 @@ impl GenericTable {
     /// used by the desktop controller. Invalid actions leave it untouched.
     pub fn execute(&mut self, action: Action) -> Result<(), solgame_core::engine::IllegalMove> {
         let before = StockShape::of(&self.game);
-        let staged = desktop::profile(self.game.spec())
-            .staged_runs
-            .then(|| Supermove::plan(&self.game, action, self.supermove_speed))
-            .flatten();
+        let staged = Supermove::plan(&self.game, action, self.supermove_speed);
         self.supermove = None;
         let events = self.game.apply(action)?;
         self.supermove = staged.filter(|plan| plan.matches(&self.game));

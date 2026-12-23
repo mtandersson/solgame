@@ -1,7 +1,7 @@
 use crate::board::BoardLayout;
 use crate::generic_board::GenericBoard;
 use macroquad::prelude::Rect;
-use solgame_core::engine::{Action, Game as _, RuleGame, ZoneId, ZoneRole};
+use solgame_core::engine::{Action, Game as _, MaxRun, RuleGame, ZoneId, ZoneRole};
 use solgame_core::Card;
 
 /// Visual scratch positions only: the real game commits the whole run at once.
@@ -19,6 +19,8 @@ struct Step {
 }
 
 pub struct Frame<'a> {
+    /// The table before the first and after the last card moves.
+    ends: [&'a RuleGame; 2],
     pub before: &'a RuleGame,
     pub after: &'a RuleGame,
     pub from: ZoneId,
@@ -28,10 +30,15 @@ pub struct Frame<'a> {
 }
 
 impl Supermove {
-    const MAX_STEPS: usize = 15;
+    /// Thirteen cards through the ten cells of a three-deck table, and more.
+    const MAX_STEPS: usize = 40;
+    /// Long transfers take longer, so that each card can still be followed.
+    const SHORTEST_STEP: f32 = 0.045;
+    const LONGEST: f32 = 1.8;
 
     pub(crate) fn plan(rules: &RuleGame, action: Action, scale: f32) -> Option<Self> {
-        let Action::Move { from, count, to } = action else {
+        let (Action::Move { from, count, to } | Action::CompoundMove { from, count, to }) = action
+        else {
             return None;
         };
         if count <= 1 || scale <= 0. {
@@ -52,13 +59,26 @@ impl Supermove {
             .into_iter()
             .filter(|&z| z != from && z != to && rules.zone(z).is_empty())
             .collect();
+        let rule = spec
+            .rules
+            .iter()
+            .find(|rule| rule.from == ZoneRole::Tableau && rule.to == ZoneRole::Tableau)?;
+        let (cells, spare) = match rule.max_run {
+            MaxRun::FreeCells => (cells, spare),
+            MaxRun::FreeCellsOnly => (cells, Vec::new()),
+            // Every card waits in an empty column of its own.
+            MaxRun::OneWithEmptyBuffers | MaxRun::OneWithZoneBuffers => (spare, Vec::new()),
+            // These runs are lifted as they are.
+            _ => return None,
+        };
         let mut planner = Planner {
             board: rules.clone(),
             steps: Vec::new(),
         };
         planner.transfer(from, to, usize::from(count), &cells, &spare)?;
-        let duration = (0.100 * planner.steps.len() as f32).min(0.65) * scale;
-        let duration = duration.min(0.90);
+        let steps = planner.steps.len() as f32;
+        let duration = ((0.100 * steps).min(0.65) * scale).min(0.90);
+        let duration = duration.max((Self::SHORTEST_STEP * steps * scale).min(Self::LONGEST));
         Some(Self {
             segment: duration / planner.steps.len() as f32,
             steps: planner.steps,
@@ -96,6 +116,7 @@ impl Supermove {
         let index = (self.elapsed / self.segment) as usize;
         let step = self.steps.get(index)?;
         Some(Frame {
+            ends: [&self.steps[0].board, settled],
             before: &step.board,
             after: self.steps.get(index + 1).map_or(settled, |s| &s.board),
             from: step.from,
@@ -161,10 +182,17 @@ impl Planner {
 }
 
 impl Frame<'_> {
+    /// The board of a step. The columns keep one spacing through all steps.
+    pub fn board(&self, game: &RuleGame, layout: BoardLayout) -> GenericBoard {
+        let mut board = GenericBoard::new(game, layout);
+        board.share_steps(&self.ends);
+        board
+    }
+
     /// Where the travelling card is, between the top of one pile and the other.
     pub fn rect(&self, layout: BoardLayout) -> Option<Rect> {
-        let source = GenericBoard::new(self.before, layout);
-        let target = GenericBoard::new(self.after, layout);
+        let source = self.board(self.before, layout);
+        let target = self.board(self.after, layout);
         let from = *source.card_rects(self.before, self.from).last()?;
         let to = *target.card_rects(self.after, self.to).last()?;
         let t = self.phase * self.phase * (3. - 2. * self.phase);

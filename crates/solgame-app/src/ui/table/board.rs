@@ -189,7 +189,10 @@ pub(crate) fn render_generic(
     // While a run is shown card by card, the board is a step on the way there.
     let flight = active.supermove_frame();
     let game = flight.as_ref().map_or(&active.game, |step| step.before);
-    let b = GenericBoard::new(game, layout);
+    let b = flight.as_ref().map_or_else(
+        || GenericBoard::new(game, layout),
+        |step| step.board(game, layout),
+    );
     let safe_home = active.safe_home();
     let cells = safe_home
         .then(|| game.spec().zones_of(ZoneRole::Cell))

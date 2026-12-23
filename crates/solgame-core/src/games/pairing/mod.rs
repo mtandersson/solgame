@@ -16,4 +16,5 @@ pub(crate) mod simple_pairs;
 pub(crate) mod tens;
 pub(crate) mod thirteens;
 mod top_pairs;
+pub(crate) mod triple_fourteens;
 pub(crate) mod vertical;

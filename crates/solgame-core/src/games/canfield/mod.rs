@@ -4,3 +4,5 @@ pub(crate) mod acme;
 mod builders;
 pub(crate) mod chameleon;
 pub(crate) mod classic;
+pub(crate) mod quadruple_canfield;
+pub(crate) mod triple_canfield;

@@ -1065,6 +1065,7 @@ impl GenericTable {
                 (!self.just_took_back())
                     .then(|| assist::safe_foundation_action(&self.game))
                     .flatten()
+                    .or_else(|| assist::safe_single_removal(&self.game))
             });
         if let Some(action) = action {
             if self.apply_for_auto(action) {
@@ -1781,13 +1782,19 @@ mod tests {
         assert_eq!(t.game.move_count(), 1);
         assert_eq!(foundation_len(&t, 2), 1);
         // No further safe move: Auto keeps waiting instead of switching itself off.
+        while assist::safe_foundation_action(&t.game).is_some() {
+            t.tick_autoplay();
+        }
+        let moves = t.game.move_count();
         t.tick_autoplay();
-        assert_eq!(t.game.move_count(), 1);
+        assert_eq!(t.game.move_count(), moves);
         assert!(t.autoplay_enabled() && t.autoplay);
-        t.undo();
-        t.tick_autoplay();
-        assert_eq!(t.game.move_count(), 0);
-        assert!(!t.autoplay, "Undo pauses Auto");
+        for left in (0..moves).rev() {
+            t.undo();
+            t.tick_autoplay();
+            assert_eq!(t.game.move_count(), left);
+            assert!(!t.autoplay, "Undo pauses Auto");
+        }
         t.activate(column(&t, 2, 2)); // seed 5: exposed heart ace
         t.change_pile(1);
         t.quick_move();

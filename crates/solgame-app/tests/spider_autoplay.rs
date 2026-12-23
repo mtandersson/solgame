@@ -145,10 +145,8 @@ fn four_suit_spiderette_auto_collects_two_real_runs_one_at_a_time() -> std::io::
 }
 
 #[test]
-fn spiderette_waits_even_when_one_collection_is_possible_but_no_finish_is_proven(
-) -> std::io::Result<()> {
-    // The independently verified refusal is one legal manual rearrangement
-    // short of the positive two-run fixture, not a crafted or hidden position.
+fn spiderette_finishes_through_a_step_that_completes_no_run_yet() -> std::io::Result<()> {
+    // One legal rearrangement short of the two-run fixture.
     let (seed, _, mut moves) = fixture(SPIDERETTE, "spiderette");
     let preparation = moves.pop().unwrap();
     let mut table = replay("spiderette", seed, &moves);
@@ -167,19 +165,22 @@ fn spiderette_waits_even_when_one_collection_is_possible_but_no_finish_is_proven
             .iter()
             .any(|event| matches!(event, Event::RunCompleted { .. }))
     }));
-    assert!(assist::collection_finish_plan(&table.game).is_none());
+    let plan = assist::collection_finish_plan(&table.game).unwrap();
+    let mut won = table.game.clone();
+    for &action in &plan {
+        won.apply(action).unwrap();
+    }
+    assert!(won.is_won() && plan.len() > 2);
 
     let mut prepared = table.game.clone();
     prepared.apply(engine_action(&table, preparation)).unwrap();
     assert_eq!(assist::collection_finish_plan(&prepared).unwrap().len(), 2);
 
-    let initial = table.game.clone();
     table.toggle_autoplay();
-    for now in [0., 1., 5.] {
-        table.advance_autoplay(now, false);
-        assert_eq!(table.game, initial);
-        assert!(table.autoplay_enabled() && table.autoplay);
+    for step in 0..=plan.len() {
+        table.advance_autoplay(1. + step as f64 * 5., false);
     }
+    assert!(table.game.is_won());
     Ok(())
 }
 

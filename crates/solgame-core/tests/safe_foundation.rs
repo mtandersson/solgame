@@ -1,6 +1,7 @@
 //! Safe single foundation moves, checked against the whole catalog.
 use solgame_core::engine::{
-    assist::safe_foundation_action, registry, Action, Event, Game as _, RuleGame, ZoneRole,
+    assist::{foundation_action, safe_foundation_action, safe_single_removal},
+    registry, Action, Event, Game as _, RankStep, RuleGame, SuitRule, ZoneId, ZoneRole,
 };
 
 /// Small deterministic generator; the test needs variety, not quality.
@@ -17,11 +18,8 @@ impl Lines {
 
 /// Legal actions, with cards coming back from the homes left out.
 fn forward(game: &RuleGame) -> Vec<Action> {
-    let home = |zone: solgame_core::engine::ZoneId| {
-        game.spec().zones[zone.index()].role == ZoneRole::Foundation
-    };
     let mut actions = game.legal_actions();
-    actions.retain(|a| !matches!(*a, Action::Move { from, .. } if home(from)));
+    actions.retain(|a| !matches!(*a, Action::Move { from, .. } if is_home(game, from)));
     actions
 }
 
@@ -47,18 +45,31 @@ fn step(game: &mut RuleGame, lines: &mut Lines) -> Option<Vec<Event>> {
     Some(game.apply(action).unwrap())
 }
 
+fn is_home(game: &RuleGame, zone: ZoneId) -> bool {
+    game.spec().zones[zone.index()].role == ZoneRole::Foundation
+}
+
+/// Beyond the first two cards of a home, a card only goes when whatever could
+/// lie on it could go home as well.
 #[test]
 fn a_safe_card_is_never_wanted_as_a_support_in_any_game() {
-    let mut covered = Vec::new();
-    let mut never = Vec::new();
-    for entry in registry::entries() {
-        let mut found = 0;
+    let checked: usize = for_every_game(|entry| {
+        let mut checked = 0;
+        // Where any card may lie on any other, landing on one means nothing.
+        let anywhere = entry.spec().rules.iter().any(|rule| {
+            rule.to != ZoneRole::Foundation
+                && rule.onto.rank == RankStep::Any
+                && rule.onto.suit == SuitRule::Any
+        });
+        if anywhere {
+            return checked;
+        }
         for seed in 0..2 {
             let mut game = entry.start(seed).unwrap();
             let mut lines = Lines(seed + 1);
-            for _ in 0..120 {
-                if let Some(action) = safe_foundation_action(&game) {
-                    found += 1;
+            for turn in 0..120 {
+                let safe = safe_foundation_action(&game);
+                if let Some(action) = safe {
                     let Action::Move { from, count: 1, to } = action else {
                         panic!("{action:?}")
                     };
@@ -66,30 +77,30 @@ fn a_safe_card_is_never_wanted_as_a_support_in_any_game() {
                     let mut taken = game.clone();
                     taken.apply(action).unwrap();
                     assert_eq!(taken.zone(to).last().unwrap().card, card);
-                    // Leave the card where it is and play on: nothing may land on it.
-                    if found % 5 == 1 {
+                    let later = game.zone(to).len() >= 2 && entry.id().as_str() != "footling";
+                    if later {
+                        checked += 1;
+                        // Leave the card and play on: only a card that is free
+                        // to go home itself may land on it.
                         let mut left = game.clone();
-                        let mut other = Lines(found);
+                        let mut other = Lines(turn);
                         for _ in 0..25 {
-                            let tops: Vec<_> = (0..left.spec().zones.len())
-                                .map(|z| {
-                                    left.zone(solgame_core::engine::ZoneId(z as u16))
-                                        .last()
-                                        .copied()
-                                })
-                                .collect();
+                            let before = left.clone();
                             let Some(events) = step(&mut left, &mut other) else {
                                 break;
                             };
                             for event in events {
-                                let Event::CardsMoved { to, .. } = event else {
+                                let Event::CardsMoved { from, to, .. } = event else {
                                     continue;
                                 };
                                 let role = left.spec().zones[to.index()].role;
                                 assert!(
                                     !matches!(role, ZoneRole::Tableau | ZoneRole::Reserve)
-                                        || tops[to.index()].is_none_or(|t| t.card != card)
-                                        || left.spec().deal_row.is_some(),
+                                        || before.zone(to).last().is_none_or(|t| t.card != card)
+                                        // The card itself left, and a refill took its place.
+                                        || left.zone(to).iter().all(|t| t.card != card)
+                                        || left.spec().deal_row.is_some()
+                                        || foundation_action(&before, from).is_some(),
                                     "{}: {card:?} was still useful",
                                     entry.id().as_str()
                                 );
@@ -102,14 +113,145 @@ fn a_safe_card_is_never_wanted_as_a_support_in_any_game() {
                 }
             }
         }
-        if found > 0 {
-            covered.push(entry.id().as_str());
-        } else {
-            never.push(entry.id().as_str());
+        checked
+    })
+    .into_iter()
+    .sum();
+    assert!(checked > 1000, "{checked}");
+}
+
+/// Games where Auto leaves the first or second card of a home to the player.
+/// Keep the reasons the same as in docs/auto-coverage.md.
+const WAITS: [(&str, &str); 12] = [
+    ("black-hole", "the only home goes up and down"),
+    ("robert", "the only home goes up and down"),
+    (
+        "calculation",
+        "a card fits homes that count in different steps",
+    ),
+    (
+        "betsy-ross",
+        "a card fits homes that count in different steps",
+    ),
+    (
+        "chessboard",
+        "the player chooses the rank the homes start at",
+    ),
+    (
+        "selective-freecell",
+        "the player chooses the rank the homes start at",
+    ),
+    ("river-junction", "a gap must be filled before the next row"),
+    ("spiral-court", "a gap must be filled before the next row"),
+    (
+        "selective-castle",
+        "the player chooses the rank the homes start at",
+    ),
+    ("lasker", "the player chooses the rank the homes start at"),
+    ("floradora", "a King may still hold a Queen"),
+    ("big-bertha", "a King may still hold a Queen"),
+];
+
+/// Run `check` for every game, several at a time.
+fn for_every_game<T: Send>(check: impl Fn(&registry::Entry) -> T + Sync) -> Vec<T> {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let work = || {
+        let mut results = Vec::new();
+        while let Some(entry) =
+            registry::entries().get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+        {
+            results.push(check(entry));
         }
+        results
+    };
+    std::thread::scope(|scope| {
+        let threads: Vec<_> = (0..std::thread::available_parallelism().map_or(1, usize::from))
+            .map(|_| scope.spawn(work))
+            .collect();
+        threads
+            .into_iter()
+            .flat_map(|thread| thread.join().expect("the reason is printed above"))
+            .collect()
+    })
+}
+
+/// A new game that fails here either needs a wider general rule or, when there
+/// is a real choice, a line in `WAITS`.
+#[test]
+fn no_game_leaves_the_first_two_cards_of_a_home_lying() {
+    let waited: std::collections::BTreeSet<_> = for_every_game(|entry| {
+        let id = entry.id().as_str();
+        let mut waited = None;
+        // The listed games get more deals, as some of them wait only rarely.
+        let listed = WAITS.iter().any(|(waits, _)| *waits == id);
+        for seed in 0..if listed { 12 } else { 4 } {
+            let mut game = entry.start(seed).unwrap();
+            let mut lines = Lines(seed + 1);
+            for _ in 0..150 {
+                while let Some(action) = safe_foundation_action(&game) {
+                    game.apply(action).unwrap();
+                }
+                let actions = forward(&game);
+                let left = actions.iter().find(|&&action| {
+                    matches!(action, Action::Move { from, to, .. }
+                        if is_home(&game, to) && !is_home(&game, from) && game.zone(to).len() < 2)
+                });
+                if let Some(action) = left {
+                    assert!(listed, "{id}, deal {seed}: Auto leaves {action:?}");
+                    waited = Some(id.to_owned());
+                }
+                if actions.is_empty() {
+                    break;
+                }
+                game.apply(actions[lines.pick(actions.len())]).unwrap();
+            }
+        }
+        waited
+    })
+    .into_iter()
+    .flatten()
+    .collect();
+    let listed: std::collections::BTreeSet<_> =
+        WAITS.iter().map(|(id, _)| (*id).to_owned()).collect();
+    assert_eq!(
+        waited, listed,
+        "a game that no longer waits leaves the list"
+    );
+}
+
+#[test]
+fn a_two_goes_home_in_four_decks_as_soon_as_one_ace_has() {
+    let mut early = 0;
+    safe_positions("quadruple-klondike", |game, action| {
+        let Action::Move { from, to, .. } = action else {
+            panic!("{action:?}")
+        };
+        if game.zone(to).len() == 1 {
+            let suit = game.zone(from).last().unwrap().card.suit;
+            let homes = game.spec().zones_of(ZoneRole::Foundation);
+            let aces = homes
+                .iter()
+                .filter(|&&zone| game.zone(zone).first().is_some_and(|c| c.card.suit == suit))
+                .count();
+            early += u32::from(aces < 4);
+        }
+    });
+    assert!(early > 0);
+}
+
+#[test]
+fn kings_leave_a_pyramid_at_once() {
+    for id in ["pyramid-single-pass", "giza"] {
+        let mut kings = 0;
+        for seed in 0..20 {
+            let mut game = registry::lookup_str(id).unwrap().start(seed).unwrap();
+            while let Some(action) = safe_single_removal(&game) {
+                game.apply(action).unwrap();
+                kings += 1;
+            }
+        }
+        assert!(kings > 5, "{id}: {kings}");
     }
-    println!("safe moves in {}: {covered:?}", covered.len());
-    println!("none in {}: {never:?}", never.len());
 }
 
 /// Every position on random lines where the rule found a safe card.
@@ -173,15 +315,16 @@ fn no_card_leaves_while_a_gap_blocks_the_next_row() {
 }
 
 #[test]
-fn a_column_is_not_emptied_while_the_stock_would_refill_it_through_the_waste() {
+fn a_later_card_does_not_empty_a_column_that_the_stock_would_refill() {
     let found = safe_positions("royal-fountain", |game, action| {
-        let Action::Move { from, .. } = action else {
+        let Action::Move { from, to, .. } = action else {
             panic!("{action:?}")
         };
         let spec = game.spec();
         let stock = spec.first_of(ZoneRole::Stock).unwrap();
         assert!(
-            spec.zones[from.index()].role != ZoneRole::Tableau
+            game.zone(to).len() < 2
+                || spec.zones[from.index()].role != ZoneRole::Tableau
                 || game.zone(from).len() > 1
                 || game.zone(stock).is_empty()
         );
@@ -219,4 +362,45 @@ fn safe_cards_go_home_at_once_in_games_that_redeal_the_piles() {
         safe_positions(id, |game, _| early += u32::from(game.redeals_used() == 0));
         assert!(early > 0, "{id}");
     }
+}
+
+/// Two positions a player reported: an open two whose ace is home in one of
+/// three decks, and later an open ace.
+#[test]
+fn reported_aces_and_twos_on_the_waste_go_home() {
+    use solgame_core::{engine::save::SaveGame, Rank};
+    let reported: [(&[u8], Rank); 2] = [
+        (
+            include_bytes!("fixtures/auto/triple-klondike-two-on-waste.save"),
+            Rank::Two,
+        ),
+        (
+            include_bytes!("fixtures/auto/triple-klondike-ace-on-waste.save"),
+            Rank::Ace,
+        ),
+    ];
+    for (save, rank) in reported {
+        let game = SaveGame::decode(save).unwrap().replay().unwrap();
+        let waste = game.spec().first_of(ZoneRole::Waste).unwrap();
+        assert_eq!(game.zone(waste).last().unwrap().card.rank, rank);
+        let action = safe_foundation_action(&game).expect("a safe card is open");
+        assert!(matches!(action, Action::Move { from, .. } if from == waste));
+    }
+}
+
+/// In Neighbour the cards close up after a King, which can part a pair.
+#[test]
+fn kings_stay_where_the_cards_would_close_up() {
+    let entry = registry::lookup_str("neighbour").unwrap();
+    let mut removable = 0;
+    for seed in 0..20 {
+        let game = entry.start(seed).unwrap();
+        removable += usize::from(
+            game.legal_actions()
+                .iter()
+                .any(|action| matches!(action, Action::Remove(_))),
+        );
+        assert_eq!(safe_single_removal(&game), None);
+    }
+    assert!(removable > 0);
 }

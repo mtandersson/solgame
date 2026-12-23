@@ -3,8 +3,9 @@
 //! position and propose [`Action`]s; the caller applies them.
 
 use super::{
-    Action, ColourRule, DealRowWidth, DealStep, EmptyAccepts, Event, Game as _, GameSpec, Link,
-    MaxRun, MoveRule, RankStep, Redeals, RuleGame, SuitRule, WinRule, ZoneId, ZoneRole,
+    Action, ColourRule, DealRowWidth, DealStep, EmptyAccepts, Game as _, GameSpec, Link, MaxRun,
+    MoveRule, PairMatch, RankStep, Redeals, RuleGame, SingleRemoval, SuitRule, WinRule, ZoneId,
+    ZoneRole,
 };
 use crate::{Card, Rank, Suit};
 
@@ -21,49 +22,288 @@ pub fn foundation_action(game: &RuleGame, from: ZoneId) -> Option<Action> {
         .find(|&a| game.can_apply(a))
 }
 
-/// The place of `rank` in a home that starts at `base`, or `None` when homes
-/// built this way cannot hold a whole suit.
-fn home_position(step: RankStep, base: Rank, rank: Rank) -> Option<usize> {
-    let advance = match step {
-        RankStep::Ascending if base == Rank::Ace => 1,
-        RankStep::Descending if base == Rank::King => 12,
-        RankStep::AscendingWrap => 1,
-        RankStep::DescendingWrap => 12,
-        RankStep::Advance(by) => by.value(),
-        _ => return None,
-    };
+/// How far one card is from the next in a home, going round after the King, or
+/// `None` when a home built this way leaves the player a choice of what to play.
+fn home_advance(step: RankStep) -> Option<u8> {
+    match step {
+        RankStep::Ascending | RankStep::AscendingWrap => Some(1),
+        RankStep::Descending | RankStep::DescendingWrap => Some(12),
+        RankStep::Advance(by) => Some(by.value()),
+        _ => None,
+    }
+}
+
+/// The place of `rank` in a home that starts at `base`.
+fn home_position(advance: u8, base: Rank, rank: Rank) -> Option<usize> {
     let (base, rank) = (base.value() - 1, rank.value() - 1);
     (0..13)
         .find(|&i| (base + i * advance) % 13 == rank)
         .map(usize::from)
 }
 
-/// Whether the rules allow judging a single foundation move on its own: suited
-/// homes, one per suit and deck, that end up with every card, and nothing that
-/// removes, collects or rearranges cards behind the player's back.
-fn has_plain_homes(game: &RuleGame) -> bool {
-    use ZoneRole::Foundation;
-    let spec = game.spec();
-    let homes = spec.zones.iter().filter(|zone| zone.role == Foundation);
-    spec.win == WinRule::AllCardsIn(Foundation)
-        && spec.run_suits.is_none()
+/// Homes that all build one way: what a card must follow, and where that puts it.
+struct Homes<'a> {
+    game: &'a RuleGame,
+    zones: Vec<ZoneId>,
+    /// Suits that may take the same place in a home.
+    suited: bool,
+    advance: u8,
+    base: Rank,
+    /// Cards of one suit that find a place; a King may have a pile of its own.
+    length: usize,
+}
+
+impl<'a> Homes<'a> {
+    /// `None` when a card can go to homes that are built in different ways, or
+    /// when homes start at a rank nobody has chosen yet.
+    fn read(game: &'a RuleGame) -> Option<Self> {
+        let spec = game.spec();
+        let runs = spec
+            .run_suits
+            .as_ref()
+            .map_or(Suit::ALL.len() * usize::from(spec.decks), Vec::len);
+        let ordinary = |zone: &ZoneId| spec.zones[zone.index()].onto_override.is_none();
+        let zones: Vec<_> = spec.zones_of(ZoneRole::Foundation);
+        let grouped = zones.iter().try_fold(0, |sum, zone| {
+            let copies = spec.zones[zone.index()].rank_groups?;
+            Some(sum + usize::from(copies.get()))
+        });
+        if grouped == Some(runs) {
+            return Some(Self {
+                game,
+                zones,
+                suited: false,
+                advance: 1,
+                base: Rank::Ace,
+                length: 13,
+            });
+        }
+
+        let mut rules = spec
+            .rules
+            .iter()
+            .filter(|rule| rule.to == ZoneRole::Foundation)
+            .map(|rule| rule.onto);
+        let onto = rules.next()?;
+        if rules.any(|other| other != onto) {
+            return None;
+        }
+        let suited = match onto.suit {
+            SuitRule::Same => true,
+            SuitRule::Any if onto.colour == ColourRule::Any => false,
+            _ => return None,
+        };
+        let (zones, other): (Vec<_>, Vec<_>) = zones.into_iter().partition(ordinary);
+        let mut length = 13;
+        let mut base = None;
+        for &home in &zones {
+            let zone = &spec.zones[home.index()];
+            if zone.rank_groups.is_some() || zone.foundation_indicator.is_some() {
+                return None;
+            }
+            length = length.min(zone.capacity.map_or(13, usize::from));
+            let rank = start_of(game, home)?;
+            if base.replace(rank).is_some_and(|known| known != rank) {
+                return None;
+            }
+        }
+        let homes = Self {
+            game,
+            suited,
+            advance: home_advance(onto.rank)?,
+            base: base?,
+            length,
+            zones,
+        };
+        // A pile of its own may only take what the ordinary homes have no place for.
+        let apart = other.iter().all(|&home| {
+            let zone = &spec.zones[home.index()];
+            zone.onto_override
+                .is_some_and(|onto| onto.rank == RankStep::Equal)
+                && start_of(game, home).is_some_and(|rank| {
+                    homes
+                        .position(Card {
+                            rank,
+                            suit: Suit::Clubs,
+                        })
+                        .is_none()
+                })
+        });
+        (apart && homes.zones.len() == runs).then_some(homes)
+    }
+
+    fn position(&self, card: Card) -> Option<usize> {
+        home_position(self.advance, self.base, card.rank).filter(|&place| place < self.length)
+    }
+
+    /// Whether every card that can stand for `card` in a home is home.
+    fn all_home(&self, card: Card) -> bool {
+        let placed = self
+            .zones
+            .iter()
+            .flat_map(|&home| self.game.zone(home))
+            .filter(|placed| {
+                placed.card.rank == card.rank && (!self.suited || placed.card.suit == card.suit)
+            })
+            .count();
+        let spec = self.game.spec();
+        let counts = |suit: &Suit| !self.suited || *suit == card.suit;
+        placed
+            == match &spec.run_suits {
+                Some(runs) => runs.iter().filter(|&suit| counts(suit)).count(),
+                None => {
+                    Suit::ALL.iter().filter(|&suit| counts(suit)).count() * usize::from(spec.decks)
+                }
+            }
+    }
+
+    /// Whether `card` is of no use outside the homes: whatever could lie on it
+    /// is home, or would itself go home as soon as it is free and is of no use
+    /// either. `gone` are the cards this already counts as home.
+    fn is_spare(&self, card: Card, links: &[SupportLink], gone: &mut Vec<Card>) -> bool {
+        gone.push(card);
+        let spare = Suit::ALL
+            .into_iter()
+            .flat_map(|suit| Rank::ALL.map(|rank| Card { suit, rank }))
+            .all(|other| {
+                let mut holds = links.iter().filter(|link| link.onto.holds(other, card));
+                let Some(first) = holds.next() else {
+                    return true;
+                };
+                if gone.contains(&other) || self.all_home(other) {
+                    return true;
+                }
+                // A card that can bring loose cards along may not be free itself.
+                let buried = first.takes_any_group || holds.any(|link| link.takes_any_group);
+                let Some(place) = self.position(other) else {
+                    return false;
+                };
+                let ready = place == 0
+                    || Suit::ALL
+                        .into_iter()
+                        .flat_map(|suit| Rank::ALL.map(|rank| Card { suit, rank }))
+                        .filter(|below| {
+                            self.position(*below) == Some(place - 1)
+                                && (!self.suited || below.suit == other.suit)
+                        })
+                        .all(|below| gone.contains(&below) || self.all_home(below));
+                ready && !buried && self.is_spare(other, links, gone)
+            });
+        gone.pop();
+        spare
+    }
+}
+
+/// What may be put on a card outside the homes.
+struct SupportLink {
+    onto: Link,
+    /// The moved card may have cards on it in any order, as in Yukon.
+    takes_any_group: bool,
+}
+
+fn support_links(spec: &GameSpec) -> Vec<SupportLink> {
+    let from_rules = spec
+        .rules
+        .iter()
+        .filter(|rule| {
+            rule.to != ZoneRole::Foundation
+                && spec
+                    .zones
+                    .iter()
+                    .any(|zone| zone.role == rule.to && zone.capacity != Some(1))
+        })
+        .map(|rule| SupportLink {
+            onto: rule.onto,
+            takes_any_group: rule.max_run != MaxRun::One && rule.run.rank == RankStep::Any,
+        });
+    let from_zones = spec
+        .zones
+        .iter()
+        .filter(|zone| zone.role != ZoneRole::Foundation)
+        .filter_map(|zone| zone.onto_override)
+        .map(|onto| SupportLink {
+            onto,
+            takes_any_group: false,
+        });
+    from_rules
+        .chain(from_zones)
+        // Where any card may lie on any other, no single card is needed for it.
+        .filter(|link| {
+            !matches!(
+                link.onto,
+                Link {
+                    rank: RankStep::Any,
+                    colour: ColourRule::Any,
+                    suit: SuitRule::Any,
+                }
+            )
+        })
+        .collect()
+}
+
+/// Whether homes can be judged one card at a time: the deal is won by filling
+/// them, and nothing removes or rearranges cards behind the player's back.
+fn wins_by_homes(spec: &GameSpec) -> bool {
+    let filled = match spec.win {
+        WinRule::AllCardsIn(role) | WinRule::CountIn { role, .. } => role == ZoneRole::Foundation,
+        _ => false,
+    };
+    filled
         && spec.collect.is_none()
         && spec.pair.is_none()
         && spec.compaction.is_none()
         && spec.reach.is_none()
         && spec.clock.is_none()
-        && homes.clone().count() == Suit::ALL.len() * usize::from(spec.decks)
-        && homes.clone().all(|zone| {
-            zone.onto_override.is_none()
-                && zone.rank_groups.is_none()
-                && zone.foundation_indicator.is_none()
-                && zone.capacity.is_none_or(|most| most >= 13)
-        })
-        && spec
-            .rules
-            .iter()
-            .filter(|rule| rule.to == Foundation)
-            .all(|rule| rule.onto.suit == SuitRule::Same)
+}
+
+/// The rank a home starts at, unless the player is still to choose it.
+fn start_of(game: &RuleGame, home: ZoneId) -> Option<Rank> {
+    match game.zone(home).first() {
+        Some(bottom) => Some(bottom.card.rank),
+        None => game.vacancy(home)?.rank,
+    }
+}
+
+/// Whether `card` would be the first or second in the home `to`, or one of the
+/// first two ranks where a home takes several of each. Homes that count in steps
+/// of different sizes, as in Calculation, leave a choice even then.
+fn starts_a_home(game: &RuleGame, card: Card, to: ZoneId) -> bool {
+    let spec = game.spec();
+    let shared = spec
+        .rules
+        .iter()
+        .find(|rule| rule.to == ZoneRole::Foundation)
+        .map(|rule| rule.onto.rank);
+    // The size of the steps of a home that can ever take the card.
+    let size = |home: ZoneId| -> Option<Option<u8>> {
+        let zone = &spec.zones[home.index()];
+        if zone.rank_groups.is_some() {
+            return Some(Some(1));
+        }
+        let rank = zone.onto_override.map_or(shared, |link| Some(link.rank))?;
+        let base = start_of(game, home)?;
+        let advance = match rank {
+            RankStep::Equal => return (base == card.rank).then_some(None),
+            _ => match home_advance(rank) {
+                Some(advance) => advance,
+                None => return Some(None),
+            },
+        };
+        let place = home_position(advance, base, card.rank)?;
+        (place < zone.capacity.map_or(13, usize::from)).then_some(Some(advance.min(13 - advance)))
+    };
+    let Some(first) = size(to).flatten() else {
+        return false;
+    };
+    let one_way = spec
+        .zones_of(ZoneRole::Foundation)
+        .into_iter()
+        .filter_map(size)
+        .all(|other| other == Some(first));
+    let copies = spec.zones[to.index()]
+        .rank_groups
+        .map_or(1, |copies| usize::from(copies.get()));
+    one_way && start_of(game, to).is_some() && game.zone(to).len() < 2 * copies
 }
 
 /// Whether taking the last card of `from` would change what the stock or a
@@ -106,87 +346,36 @@ fn gap_wants_a_card(game: &RuleGame) -> bool {
 }
 
 /// A legal foundation move that takes nothing useful away from the player, at
-/// any point of the deal. The card is no longer of use anywhere else:
+/// any point of the deal.
 ///
-/// - Every card that the rules could ever let lie on it is home already, so it
-///   is not needed as a support. Where the rules let cards come back from the
-///   homes, the player can still take this one back too.
-/// - Every lower card of its suit is home, in all decks. The other copy of the
-///   card can then go home just as freely, whichever goes first.
+/// The first and second card of a home always go: nobody plans with a card that
+/// has nothing left to wait for. A later card goes when all of this holds:
+///
+/// - Whatever the rules could ever let lie on it is home, or would go home by
+///   itself once it is free. So the card is not needed as a support. Where the
+///   rules let cards come back from the homes, the player can still take this
+///   one back too.
 /// - Playing it does not change which cards the stock or a refill brings out
-///   later. A waste card is left alone while several cards are
-///   turned at a time and the waste can still be turned over, and every card
-///   while a gap has to be filled before the next row.
+///   later. A waste card is left alone while several cards are turned at a time
+///   and the waste can still be turned over.
+///
+/// No card goes while a gap has to be filled before the next row.
 ///
 /// In games that gather the piles and deal them again, such as Cruel, every card
 /// that leaves changes the next redeal. The card still goes: the player expects
 /// it to, and a search of 200 Cruel deals found none that this made unwinnable.
 ///
-/// It may turn up the card below, as the same move does by hand. Games whose
-/// homes work differently (see `has_plain_homes`) get no answer. Looks at
-/// waste, cell, reserve and tableau tops, in that order.
+/// It may turn up the card below, as the same move does by hand. Looks at waste,
+/// cell, reserve and tableau tops, in that order.
 pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
     use ZoneRole::{Cell, Foundation, Reserve, Tableau, Waste};
-    if game.is_won() || !has_plain_homes(game) || gap_wants_a_card(game) {
-        return None;
-    }
     let spec = game.spec();
-    let homes = spec.zones_of(Foundation);
-    // All homes start at one rank; until it is known, nothing is safe.
-    let mut base = None;
-    for &home in &homes {
-        let rank = match game.zone(home).first() {
-            Some(bottom) => bottom.card.rank,
-            None => game.vacancy(home)?.rank?,
-        };
-        if base.replace(rank).is_some_and(|other| other != rank) {
-            return None;
-        }
-    }
-    let base = base?;
-    let mut steps = spec
-        .rules
-        .iter()
-        .filter(|rule| rule.to == Foundation)
-        .map(|rule| rule.onto.rank);
-    let step = steps.next()?;
-    if steps.any(|other| other != step) {
+    if game.is_won() || !wins_by_homes(spec) || gap_wants_a_card(game) {
         return None;
     }
-
-    let decks = usize::from(spec.decks);
-    let all_home = |card: Card| {
-        homes
-            .iter()
-            .flat_map(|&home| game.zone(home))
-            .filter(|placed| placed.card == card)
-            .count()
-            == decks
-    };
-    // Links that decide what may be put on a card outside the homes.
-    let links: Vec<Link> = spec
-        .rules
-        .iter()
-        .filter(|rule| {
-            rule.to != Foundation
-                && spec
-                    .zones
-                    .iter()
-                    .any(|zone| zone.role == rule.to && zone.capacity != Some(1))
-        })
-        .map(|rule| rule.onto)
-        .chain(
-            spec.zones
-                .iter()
-                .filter(|zone| zone.role != Foundation)
-                .filter_map(|zone| zone.onto_override),
-        )
-        .collect();
-    let deck = || {
-        Suit::ALL
-            .into_iter()
-            .flat_map(|suit| Rank::ALL.map(|rank| Card { suit, rank }))
-    };
+    let targets = spec.zones_of(Foundation);
+    let homes = Homes::read(game);
+    let links = support_links(spec);
     let turns_over = spec.stock.is_some_and(|stock| {
         stock.draw > 1
             && match stock.redeals {
@@ -197,28 +386,54 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
 
     [Waste, Cell, Reserve, Tableau]
         .into_iter()
-        .filter(|&role| !(role == Waste && turns_over))
-        .flat_map(|role| spec.zones_of(role))
-        .find_map(|from| {
-            let card = game.zone(from).last().filter(|top| top.face_up)?.card;
-            let place = home_position(step, base, card.rank)?;
-            let lower = |other: &Card| {
-                other.suit == card.suit
-                    && home_position(step, base, other.rank).is_some_and(|i| i < place)
-            };
-            let settled = deck().filter(lower).all(all_home)
-                && deck()
-                    .filter(|&other| links.iter().any(|link| link.holds(other, card)))
-                    .all(all_home);
-            if !settled || emptying_matters(game, from) {
-                return None;
-            }
-            homes
-                .iter()
-                .filter(|&&home| game.zone(home).len() == place)
-                .map(|&to| Action::Move { from, count: 1, to })
-                .find(|&action| game.can_apply(action))
+        .flat_map(|role| {
+            spec.zones_of(role)
+                .into_iter()
+                .map(move |zone| (role, zone))
         })
+        .find_map(|(role, from)| {
+            let card = game.zone(from).last().filter(|top| top.face_up)?.card;
+            let mut plays = targets.iter().filter_map(|&to| {
+                let action = Action::Move { from, count: 1, to };
+                game.can_apply(action).then_some((action, to))
+            });
+            let first = plays.next()?;
+            if let Some((action, _)) = std::iter::once(first)
+                .chain(plays)
+                .find(|&(_, to)| starts_a_home(game, card, to))
+            {
+                return Some(action);
+            }
+            let safe = !(role == Waste && turns_over)
+                && !emptying_matters(game, from)
+                && homes
+                    .as_ref()
+                    .is_some_and(|homes| homes.is_spare(card, &links, &mut Vec::new()));
+            safe.then_some(first.0)
+        })
+}
+
+/// Remove a card that is only ever removed alone, such as a King in Pyramid.
+///
+/// Where the cards close up afterwards, as in Neighbour, taking it changes which
+/// cards touch, so the player chooses when.
+pub fn safe_single_removal(game: &RuleGame) -> Option<Action> {
+    if game.spec().compaction.is_some() {
+        return None;
+    }
+    let pair = game.spec().pair.as_ref()?;
+    let SingleRemoval::Rank(rank) = pair.single else {
+        return None;
+    };
+    // Every other rank is at least one, so a full sum leaves nothing to add.
+    if game.is_won() || pair.matching != PairMatch::Sum(rank.value()) {
+        return None;
+    }
+    pair.from
+        .iter()
+        .flat_map(|&role| game.spec().zones_of(role))
+        .map(Action::Remove)
+        .find(|&action| game.can_apply(action))
 }
 
 /// Trefoil's all-open, one-deck, irrevocable suited homes with finite shuffled fans.
@@ -476,89 +691,82 @@ pub fn target_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     None
 }
 
-/// A complete collection-only finish for visible, stockless suited-run games.
-/// At each step take the first legal shift that immediately completes a run.
-/// Non-progressing candidates are undone on the probe; never follow them or
-/// backtrack from a chosen action. Return nothing unless the entire line wins.
+/// A complete finish for visible, stockless games that sweep finished runs away.
+/// Each step joins cards that belong together in a run and parts none, starting
+/// with a step that finishes a run when there is one. Never backtracks: returns
+/// nothing unless the entire line wins.
 pub fn collection_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
+    use ZoneRole::{Cell, Foundation, Reserve, Tableau};
     let spec = game.spec();
     let collect = spec.collect.as_ref()?;
     if game.is_won()
-        || collect.from != ZoneRole::Tableau
-        || collect.to != ZoneRole::Foundation
+        || collect.from != Tableau
+        || collect.to != Foundation
         || collect.len != 13
-        || collect.link.rank != RankStep::Descending
-        || collect.link.suit != SuitRule::Same
-        || collect.link.colour == ColourRule::Alternating
-        || spec.win != WinRule::AllCardsIn(ZoneRole::Foundation)
-        || spec.rules.is_empty()
-        || !spec
+        || !matches!(
+            collect.link.rank,
+            RankStep::Descending | RankStep::DescendingWrap
+        )
+        || spec.win != WinRule::AllCardsIn(Foundation)
+        || spec
             .rules
             .iter()
-            .all(|rule| rule.from == ZoneRole::Tableau && rule.to == ZoneRole::Tableau)
+            .any(|rule| rule.to == Foundation || rule.from == Foundation)
         || spec.pair.is_some()
         || spec.refill.is_some()
         || spec.compaction.is_some()
         || spec.clock.is_some()
+        || game.view().zones.iter().any(|zone| {
+            (zone.role == ZoneRole::Stock && !zone.cards.is_empty())
+                || zone.cards.iter().any(|card| !card.face_up)
+        })
     {
         return None;
     }
-
-    if game.view().zones.iter().any(|zone| {
-        (zone.role == ZoneRole::Stock && !zone.cards.is_empty())
-            || zone.cards.iter().any(|card| !card.face_up)
-    }) {
-        return None;
-    }
-    let tableau = spec.zones_of(ZoneRole::Tableau);
-    let completed = spec.zones_of(ZoneRole::Foundation);
-    let count = |state: &RuleGame, zones: &[ZoneId]| {
-        zones
+    let (tableau, completed) = (spec.zones_of(Tableau), spec.zones_of(Foundation));
+    let done = |state: &RuleGame| -> usize {
+        let cards: usize = completed.iter().map(|&zone| state.zone(zone).len()).sum();
+        cards / usize::from(collect.len)
+    };
+    let joined = |state: &RuleGame| -> usize {
+        let within: usize = tableau
             .iter()
-            .map(|&zone| state.zone(zone).len())
-            .sum::<usize>()
+            .flat_map(|&zone| state.zone(zone).windows(2))
+            .filter(|pair| collect.link.holds(pair[1].card, pair[0].card))
+            .count();
+        within + done(state) * usize::from(collect.len - 1)
     };
 
     let mut sim = game.clone();
     let mut plan = Vec::new();
-    for _ in 0..count(&sim, &tableau) / usize::from(collect.len) {
-        let before_tableau = count(&sim, &tableau);
-        let before_completed = count(&sim, &completed);
+    // Every step joins at least two cards, so there cannot be more steps than cards.
+    for _ in 0..usize::from(spec.decks) * 52 {
+        let (before, finished) = (joined(&sim), done(&sim));
         let mut next = None;
         for action in sim.legal_actions() {
-            if !matches!(
-                action,
-                Action::Move { from, to, .. }
-                    if tableau.contains(&from) && tableau.contains(&to)
-            ) {
+            let Action::Move { from, to, .. } = action else {
+                continue;
+            };
+            let source = spec.zones[from.index()].role;
+            if !matches!(source, Tableau | Cell | Reserve) || !tableau.contains(&to) {
                 continue;
             }
-            let events = sim.apply(action).ok()?;
-            let swept: usize = events
-                .iter()
-                .filter_map(|event| match *event {
-                    Event::RunCompleted { from, to, count }
-                        if count == collect.len
-                            && tableau.contains(&from)
-                            && completed.contains(&to) =>
-                    {
-                        Some(usize::from(count))
-                    }
-                    _ => None,
-                })
-                .sum();
-            if swept > 0
-                && count(&sim, &tableau).checked_add(swept) == Some(before_tableau)
-                && before_completed.checked_add(swept) == Some(count(&sim, &completed))
-            {
-                next = Some(action);
-                break;
-            }
+            sim.apply(action).ok()?;
+            let (joins, finishes) = (joined(&sim) > before, done(&sim) > finished);
             if !sim.undo() {
                 return None;
             }
+            if finishes {
+                next = Some(action);
+                break;
+            }
+            if joins && next.is_none() {
+                next = Some(action);
+            }
         }
-        plan.push(next?);
+        let next = next?;
+        sim.apply(next).ok()?;
+        plan.push(next);
         if sim.is_won() {
             return Some(plan);
         }

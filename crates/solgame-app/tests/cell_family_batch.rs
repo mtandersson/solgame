@@ -348,15 +348,13 @@ fn headquarters_does_not_turn_an_empty_column_into_another_holding_fan() -> std:
 }
 
 #[test]
-fn clink_legal_home_move_is_not_promoted_by_the_suited_safety_shortcut() -> std::io::Result<()> {
+fn clink_sends_a_two_to_a_home_of_any_suit() -> std::io::Result<()> {
     use solgame_core::engine::assist;
     let mut t = GenericTable::new(CLINK, 23)?;
     let columns = role(&t, ZoneRole::Tableau);
     let homes = role(&t, ZoneRole::Foundation);
     let cells = role(&t, ZoneRole::Cell);
     transfer(&mut t, columns[1], 1, homes[0]);
-    // Both black suits are already represented at home, so the ordinary
-    // suit-count shortcut would call this red Two safe for a suited game.
     let candidate = action(cells[0], 1, homes[1]);
     assert_eq!(
         t.game.zone(cells[0])[0].card,
@@ -374,6 +372,6 @@ fn clink_legal_home_move_is_not_promoted_by_the_suited_safety_shortcut() -> std:
             .iter()
             .any(|&home| t.game.zone(home).iter().any(|c| c.card.suit == suit)));
     }
-    assert_eq!(assist::safe_foundation_action(&t.game), None);
+    assert_eq!(assist::safe_foundation_action(&t.game), Some(candidate));
     Ok(())
 }

@@ -304,19 +304,20 @@ fn alaska_ascending_packet_flips_a_card_and_wins_through_the_shared_board() -> s
 }
 
 #[test]
-fn alaska_does_not_auto_play_a_legal_ace_before_a_proven_finish() -> std::io::Result<()> {
+fn alaska_sends_an_ace_home_at_once_and_a_selection_pauses_the_finish() -> std::io::Result<()> {
     use solgame_core::engine::assist;
     let mut table = GenericTable::new(ALASKA, 0)?;
     let columns = table.game.spec().zones_of(ZoneRole::Tableau);
     let mut destinations = columns.clone();
     destinations.extend(table.game.spec().zones_of(ZoneRole::Foundation));
     assert!(assist::foundation_action(&table.game, columns[3]).is_some());
-    let before = table.game.clone();
-    table.toggle_autoplay();
-    table.advance_autoplay(0., false);
-    assert_eq!(table.game, before);
-    // Without a proven finish Auto waits (still On); it does not pause itself.
-    assert!(table.autoplay_enabled() && table.autoplay);
+    let mut opening = GenericTable::new(ALASKA, 0)?;
+    opening.toggle_autoplay();
+    opening.advance_autoplay(0., false);
+    assert_eq!(opening.game.move_count(), 1);
+    let homes = opening.game.spec().zones_of(ZoneRole::Foundation);
+    assert!(homes.iter().any(|&home| opening.game.zone(home).len() == 1));
+    assert!(opening.autoplay_enabled() && opening.autoplay);
 
     for &(from, to, count) in &WIN[..WIN.len() - 1] {
         table

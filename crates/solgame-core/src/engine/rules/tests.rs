@@ -1180,3 +1180,59 @@ fn a_finish_is_offered_only_with_every_card_up_and_the_stock_empty() {
     stocked.state.zones[stock.index()].push(card);
     assert_eq!(finish(&stocked), None);
 }
+
+/// One run in three parts, and every other card home: each game that sweeps
+/// finished runs away is played out from there, also with a card set aside.
+#[test]
+fn auto_finishes_every_game_that_collects_runs() {
+    let mut finished = 0;
+    for entry in crate::engine::registry::entries() {
+        let mut game = entry.start(0).unwrap();
+        let Some(collect) = game.spec.collect else {
+            continue;
+        };
+        let mut deck: Vec<_> = game
+            .state
+            .zones
+            .iter_mut()
+            .flat_map(|pile| pile.drain(..))
+            .map(|card| CardState {
+                face_up: true,
+                ..card
+            })
+            .collect();
+        let mut run: Vec<CardState> = Vec::new();
+        for rank in Rank::ALL.into_iter().rev() {
+            let at = deck
+                .iter()
+                .position(|card| {
+                    card.card.rank == rank
+                        && run
+                            .last()
+                            .is_none_or(|below| collect.link.holds(card.card, below.card))
+                })
+                .unwrap();
+            run.push(deck.swap_remove(at));
+        }
+        let homes = game.spec.zones_of(ZoneRole::Foundation);
+        for (home, cards) in homes.iter().zip(deck.chunks(13)) {
+            game.state.zones[home.index()] = cards.to_vec();
+        }
+        let columns = game.spec.zones_of(ZoneRole::Tableau);
+        let aside = [ZoneRole::Cell, ZoneRole::Reserve]
+            .into_iter()
+            .find_map(|role| game.spec.first_of(role));
+        if let Some(aside) = aside {
+            game.state.zones[aside.index()] = run.split_off(12);
+        }
+        game.state.zones[columns[2].index()] = run.split_off(9);
+        game.state.zones[columns[1].index()] = run.split_off(5);
+        game.state.zones[columns[0].index()] = run;
+        let plan = crate::engine::assist::collection_finish_plan(&game);
+        let id = entry.id().as_str();
+        let steps = 2 + usize::from(aside.is_some());
+        assert_eq!(plan.map(|plan| plan.len()), Some(steps), "{id}");
+        finished += 1;
+    }
+    assert!(finished >= 30, "{finished}");
+}

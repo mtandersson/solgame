@@ -281,14 +281,11 @@ fn shared_auto_waits_for_a_complete_simon_finish_and_respects_cadence() -> std::
             let mut expected = before;
             for (i, action) in plan.into_iter().enumerate() {
                 let t = now + (i * 3) as f64;
-                let events = expected.apply(action).unwrap();
-                assert!(events
-                    .iter()
-                    .any(|e| matches!(e, Event::RunCompleted { .. })));
+                expected.apply(action).unwrap();
                 table.advance_autoplay(t, false);
                 assert_eq!(table.game, expected);
                 table.advance_autoplay(t, false);
-                assert_eq!(table.game, expected, "no same-frame second collection");
+                assert_eq!(table.game, expected, "no second move in one frame");
             }
             assert!(table.game.is_won());
             assert_eq!(table.observe_win().unwrap().deal.seed, 1);

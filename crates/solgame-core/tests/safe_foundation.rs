@@ -188,3 +188,35 @@ fn a_column_is_not_emptied_while_the_stock_would_refill_it_through_the_waste() {
     });
     assert!(found > 0);
 }
+
+#[test]
+fn safe_cards_go_home_at_once_in_games_that_redeal_the_piles() {
+    // The opening of this deal has the two and three of diamonds in reach.
+    let mut game = registry::lookup_str("cruel")
+        .unwrap()
+        .start(1_798_008_634)
+        .unwrap();
+    let mut sent = Vec::new();
+    while let Some(action) = safe_foundation_action(&game) {
+        let Action::Move { from, .. } = action else {
+            panic!("{action:?}")
+        };
+        sent.push(game.zone(from).last().unwrap().card);
+        game.apply(action).unwrap();
+    }
+    let diamonds = [solgame_core::Rank::Two, solgame_core::Rank::Three].map(|rank| {
+        let suit = solgame_core::Suit::Diamonds;
+        solgame_core::Card { suit, rank }
+    });
+    assert!(sent.starts_with(&diamonds), "{sent:?}");
+    for id in [
+        "trefoil",
+        "la-belle-lucie",
+        "super-flower-garden",
+        "three-shuffles-and-a-draw",
+    ] {
+        let mut early = 0;
+        safe_positions(id, |game, _| early += u32::from(game.redeals_used() == 0));
+        assert!(early > 0, "{id}");
+    }
+}

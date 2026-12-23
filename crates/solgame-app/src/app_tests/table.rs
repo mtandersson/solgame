@@ -65,7 +65,7 @@ fn even_a_face_up_destination_keeps_its_face_out_of_the_opening_overlay() {
 
 #[cfg(test)]
 #[test]
-fn trefoil_f7_arms_the_shared_auto_controller_without_guessing() {
+fn trefoil_f7_sends_safe_cards_home_and_never_redeals() {
     assert_eq!(chrome::Tool::Auto.code(), KeyCode::F7);
     let pressed = |key| key == KeyCode::F7;
     assert!(!shared_auto_key(pressed, 1, true));
@@ -83,10 +83,15 @@ fn trefoil_f7_arms_the_shared_auto_controller_without_guessing() {
     }
     table.advance_autoplay(1., false);
     assert!(table.autoplay_enabled());
-    assert_eq!(table.game.move_count(), 1);
+    assert_eq!(table.game.move_count(), 2, "a safe card went home");
+    for second in 2..54 {
+        table.advance_autoplay(f64::from(second), false);
+    }
+    assert!(table.game.move_count() < 52);
+    assert_eq!(table.game.redeals_used(), 0);
     assert_eq!(
         table.message,
-        "Waiting for a complete finish. Redeals are manual."
+        "No safe foundation moves. Redeals are manual."
     );
 }
 

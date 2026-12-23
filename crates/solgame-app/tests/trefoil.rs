@@ -283,11 +283,9 @@ fn trefoil_seed_zero_wins_in_the_shared_controller_after_redeal_and_checkpoint(
                 early.advance_autoplay(now, false);
             }
             assert!(early.autoplay_enabled() && early.autoplay);
-            assert_eq!(early.game, table.game);
-            assert_eq!(
-                early.message,
-                "Waiting for a complete finish. Redeals are manual."
-            );
+            // Safe cards go home before the redeals are spent.
+            assert!(early.game.move_count() > table.game.move_count());
+            assert_eq!(early.game.redeals_used(), 0);
         }
         if turn == WIN.len() - 18 {
             // The old complete-line proof still works even before the last redeal.

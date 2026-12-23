@@ -26,15 +26,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pr
     rules: RuleText {
         summary: "Beleaguered Castle with two cells.",
         layout: "The first four columns hold seven open cards each and the other four hold six. The two cells start empty.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "Use the cells to reach the Aces, then empty them again.",
-        objective: "Build four suited foundations from Ace through King.",
-        moves: &[
-            "Build columns down one rank at a time, whatever the suits.",
-            "An empty column takes any card. Runs move in one step when the empty cells and columns could carry them card by card.",
-            "Each cell holds one card of any kind.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two cells", "eight columns", "open information"],

@@ -31,16 +31,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tu
     rules: RuleText {
         summary: "Seven columns, seven cells, and suited runs of any length move freely.",
         layout: "All 52 cards lie open in seven columns: eight cards in the first, fourth and seventh, seven in the others. The seven cells start empty.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "Join suited runs whenever you can. Moving one costs no cells.",
-        objective: "Build four suited foundations from Ace through King.",
-        moves: &[
-            "Build columns down one rank at a time in the same suit.",
-            "Carry an ordered run of one suit as one, however long it is and however few cells are empty.",
-            "Only a King, or a run it leads, starts an empty column.",
-            "Each cell holds one card of any kind.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Easy,
     tags: &["same suit", "free runs", "seven cells"],

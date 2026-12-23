@@ -39,16 +39,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         rules: RuleText {
             summary: "Single cards only, and gaps for Kings alone.",
             layout: "Twelve columns hold four open cards each. The other 56 cards are the stock.",
-            stock:
-                "Draw one card at a time to the waste and play its top card. There is no redeal.",
             tip: "A long run can only be taken apart card by card. Build it where it can stay.",
-            objective: "Build eight suited foundations from Ace through King, two in each suit.",
-            moves: &[
-                "Build columns down one rank at a time in the same suit.",
-                "Move single cards only, never a run.",
-                "Only a King starts an empty column.",
-                "Play top cards and the top of the waste to the foundations. Cards stay there.",
-            ],
+            ..RuleText::FROM_SPEC
         },
         difficulty: Difficulty::Hard,
         tags: &["two decks", "kings only", "single cards"],

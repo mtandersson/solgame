@@ -132,14 +132,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, br
     rules: RuleText {
         summary: "Build four mixed-suit foundations using the tops of three separate waste piles.",
         layout: "Eight columns start with three open cards each. Kings sit at the bottom of their own column.",
-        stock: "Deal one card onto each waste pile from left to right, even before playing other moves. The final card goes to the first pile; no redeal.",
         tip: "Each waste has its own playable top. Check all three before covering useful cards with another draw.",
-        objective: "Move all 52 cards to four Ace-to-King foundations. Suits need not match.",
-        moves: &[
-            "Move one exposed card from a column or a waste pile.",
-            "Columns build down by one rank, and foundations build up by one; ignore suits in both cases.",
-            "Cleared columns are closed permanently. Stock is the only way to add to a waste pile.",
-        ],
+        objective: "Build four foundations up from Ace to King, whatever the suits.",
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["three wastes", "any suit", "single cards", "no redeal"],

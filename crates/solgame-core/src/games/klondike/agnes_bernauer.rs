@@ -44,13 +44,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ag
         stock: "Deal one open card onto every reserve: two full rows and a last row of two. No redeal.",
         tip: "Every new row buries the reserves. Play what you can from them before you deal.",
         objective: "Build four suited foundations up from the dealt rank, going from King to Ace, until each holds 13 cards.",
-        moves: &[
-            "Build columns down one rank at a time in alternating colours. A King goes on an Ace.",
-            "Move any ordered run from one column to another.",
-            "The top card of each reserve can go to a column or a foundation. Nothing can be put back on a reserve.",
-            "An empty column takes only a card one rank below the first cards of the foundations, or a run it leads.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Easy,
     tags: &["dealt base rank", "open", "reserves", "stock rows"],

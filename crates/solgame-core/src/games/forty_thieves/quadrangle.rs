@@ -52,15 +52,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, qu
     rules: RuleText {
         summary: "Corona where the first card dealt decides how the foundations begin.",
         layout: "One card starts the first foundation, and its rank starts them all. Twelve columns hold three open cards each. The other 67 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. There is no redeal.",
         tip: "Find the seven other starting cards before you plan anything else.",
         objective: "Build eight suited foundations up from the starting rank, two in each suit. The Ace follows the King.",
-        moves: &[
-            "Build columns down one rank at a time in the same suit.",
-            "Move single cards only, never a run.",
-            "An empty column takes the top of the waste at once, or of the stock if there is no waste. When both have run out, any single card fits.",
-            "Play top cards and the top of the waste to the foundations. Cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "shared base rank", "automatic refill"],

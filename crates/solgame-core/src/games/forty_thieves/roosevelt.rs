@@ -35,15 +35,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ro
     rules: RuleText {
         summary: "Two decks on seven columns, one card at a time.",
         layout: "Seven columns hold four open cards each. The other 76 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. There is no redeal.",
         tip: "Most of the cards pass through the waste. Hold a column open for the ones you need.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            "Build columns down in alternating colours.",
-            "Cards move one at a time. A run moves in one step when empty columns could carry it card by card.",
-            "An empty column takes any single card.",
-            "Play top cards and the top of the waste to the foundations. Cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "seven columns", "single cards"],

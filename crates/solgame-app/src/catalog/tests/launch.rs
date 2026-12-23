@@ -157,7 +157,7 @@ fn classic_stock_variants_search_preview_and_launch_from_opening_picker() {
         let preview = picker.preview.unwrap();
         assert!(crate::active_rules(preview, Mode::Standard)
             .objective
-            .contains("104"));
+            .contains("eight foundations"));
         assert!(picker.preview_input(false, true));
         let chosen = picker.start().unwrap();
         assert_eq!(chosen, preview);

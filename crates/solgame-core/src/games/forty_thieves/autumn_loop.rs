@@ -39,15 +39,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, au
     rules: RuleText {
         summary: "Build down (King on Ace allowed) by alternating colour. Move single cards.",
         layout: "2 holding cells. Deal across ten columns (3, 4, 5, 4, 3, 3, 4, 5, 4, 3 cards). Expose up to 2 per column.",
-        stock: "Deal 14 stock cards in rows of ten, left to right. Fill gaps before dealing.",
         tip: "Keep a cell available to fill a gap. The last row lands on four columns.",
-        objective: "Build four suited foundations from Ace up to King.",
-        moves: &[
-            "Build down (King on Ace allowed) by alternating colour.",
-            "Move single cards. Any card can lead into a space.",
-            "Park a column card in each free cell.",
-            "Build foundations by suit from Ace up to King.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["holding cells", "by alternating colour", "single card", "deal rows"],

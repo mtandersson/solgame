@@ -37,18 +37,23 @@ pub fn napoleons_square() -> Arc<GameSpec> {
     game
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, napoleons_square, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(12)), ..DesktopProfile::DEFAULT },
-    family: Family::FortyThieves,
-    rules: RuleText {
-        summary: "Build down with suited runs and build up suited foundations.",
-        layout: "Twelve columns of four open cards; 56 cards in the stock.",
-        stock: "Draw one card at a time; the waste cannot be turned over.",
-        tip: "Keep suited sequences together to move several cards in one turn.",
-        objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
-        moves: &["Place a single card or descending suited run on the next higher card of that suit, or in an empty column.", "Only the top waste card can be played. Foundation cards stay where they are."],
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    napoleons_square,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Columns(Strip::WideStock(12)),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Build down with suited runs and build up suited foundations.",
+            layout: "Twelve columns of four open cards; 56 cards in the stock.",
+            tip: "Keep suited sequences together to move several cards in one turn.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "draw one", "foundation building"],
+        navigation: Navigation::Piles,
     },
-    difficulty: Difficulty::Moderate,
-    tags: &["two decks", "draw one", "foundation building"],
-    navigation: Navigation::Piles,
-});
+);

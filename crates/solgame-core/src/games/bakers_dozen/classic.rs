@@ -109,14 +109,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ba
     rules: RuleText {
         summary: "Build four suited foundations from thirteen columns with no spare cells.",
         layout: "Each column begins with four open cards. Kings sit at the bottom of their own column.",
-        stock: "The whole deck is on the table from the start. There is no stock or redeal.",
         tip: "Look at the cards already visible under a column before covering its top card.",
-        objective: "Move all 52 cards to their suited Ace-to-King foundations.",
-        moves: &[
-            "Only the exposed top card of a column can move.",
-            "Build a column downward by one rank, regardless of suit. An empty column cannot be refilled.",
-            "Place Aces on the foundations and build each up in suit through King.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["thirteen columns", "open tableau", "singles", "no stock"],

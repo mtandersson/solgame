@@ -39,15 +39,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ri
     rules: RuleText {
         summary: "Build up or down regardless of suit. Move single cards.",
         layout: "1 holding cell. Deal across ten columns (1, 1, 2, 2, 3, 3, 2, 2, 1, 1 cards). Expose up to 2 per column.",
-        stock: "Deal 34 stock cards in rows of ten, left to right. Fill gaps before dealing.",
         tip: "Use either neighbour of a rank to keep every column occupied before dealing.",
-        objective: "Build four suited foundations from King down to Ace.",
-        moves: &[
-            "Build up or down regardless of suit.",
-            "Move single cards. Any card can lead into a space.",
-            "Park a column card in each free cell.",
-            "Build foundations by suit from King down to Ace.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["holding cells", "regardless of suit", "single card", "deal rows"],

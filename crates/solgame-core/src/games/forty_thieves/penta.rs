@@ -62,7 +62,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pe
     rules: RuleText {
         summary: "Half of the table builds up from Five and the other half builds down.",
         layout: "Six columns hold one open card each. The other 98 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. There is no redeal.",
         tip: "A Five can start either kind of foundation. Pick the side that needs it more.",
         objective: "Build four foundations up from Five to Four and four down from Five to Six, whatever the suits.",
         moves: &[
@@ -72,6 +71,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pe
             "An empty column takes any single card.",
             "Play top cards and the top of the waste to the foundations. Cards stay there.",
         ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "building up and down", "any suit"],

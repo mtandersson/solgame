@@ -30,26 +30,23 @@ pub fn cast_out_nines() -> Arc<GameSpec> {
     .build(IDENTITY)
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cast_out_nines, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    cast_out_nines,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Seven columns, and foundations that begin with Nines.",
+            layout: "Seven columns hold one open card each. The other 97 cards are the stock.",
+            tip: "Eights go home last. Put them at the bottom of a column if you can.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Hard,
+        tags: &["two decks", "nines first", "seven columns"],
+        navigation: Navigation::Piles,
     },
-    family: Family::FortyThieves,
-    rules: RuleText {
-        summary: "Seven columns, and foundations that begin with Nines.",
-        layout: "Seven columns hold one open card each. The other 97 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. There is no redeal.",
-        tip: "Eights go home last. Put them at the bottom of a column if you can.",
-        objective: "Build eight suited foundations up from Nine to Eight, two in each suit. The Ace follows the King.",
-        moves: &[
-            "Build columns down one rank at a time in the same suit.",
-            "Cards move one at a time. A run moves in one step when empty columns could carry it card by card.",
-            "An empty column takes any single card.",
-            "Play top cards and the top of the waste to the foundations. Cards stay there.",
-        ],
-    },
-    difficulty: Difficulty::Hard,
-    tags: &["two decks", "nines first", "seven columns"],
-    navigation: Navigation::Piles,
-});
+);

@@ -69,14 +69,10 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         rules: RuleText {
             summary: "Build down with single cards and send the Kings to their own home.",
             layout: "Six columns of six open cards; 68 cards in the stock.",
-            stock: "Draw one card at a time; the waste cannot be turned over.",
             tip: "Clear a column to make space for a difficult top card.",
             objective:
                 "Build eight suited Ace-to-Queen foundations and place all eight Kings together.",
-            moves: &[
-                "Move one card onto the next higher rank in any suit, or into an empty column.",
-                "Only the top waste card can be played. Foundation cards stay where they are.",
-            ],
+            ..RuleText::FROM_SPEC
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "draw one", "foundation building"],

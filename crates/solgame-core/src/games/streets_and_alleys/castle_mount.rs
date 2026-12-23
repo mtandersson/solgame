@@ -33,15 +33,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     rules: RuleText {
         summary: "Beleaguered Castle with three decks and twelve deep columns.",
         layout: "The twelve Aces start the foundations. The other cards form twelve columns of twelve, all open.",
-        stock: "Every card is dealt face up at the start; there is no stock.",
         tip: "Kings only move to empty columns, so start with a column that has none in the way.",
-        objective: "Move all 156 cards home: twelve foundations from Ace to King, three in each suit.",
-        moves: &[
-            "Build columns downward regardless of suit.",
-            "Move several cards together only when they form a run in one suit.",
-            "Any card or run in suit can fill an empty column.",
-            "Build the foundations up in suit. Cards at home stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["three decks", "open tableau", "movable runs"],

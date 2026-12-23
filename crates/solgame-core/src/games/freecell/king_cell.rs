@@ -52,14 +52,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ki
     rules: RuleText {
         summary: "Build down regardless of suit and colour, keeping cells free for longer runs.",
         layout: "Eight exposed columns hold 7, 7, 7, 7, 6, 6, 6 and 6 cards. Four cells and four homes start empty.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "Keep cells empty when you need to move several cards together.",
-        objective: "Move all 52 cards to the four suited Ace-to-King foundations.",
-        moves: &[
-            "Build down one rank at a time in any suits or colours. A run can move up to one card plus one per empty cell.",
-            "Only a King or a legal King-led run can fill a vacancy. Empty columns do not add to run capacity.",
-            "Each cell holds one card and each home builds up in suit from Ace. A foundation top can return to a legal column or cell.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["packed runs", "foundation building"],

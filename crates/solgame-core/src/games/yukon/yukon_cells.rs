@@ -4,7 +4,7 @@ use super::builders::{checked, renamed, single_card_feed, ANY};
 use crate::engine::klondike;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, FOUNDATIONS,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{EmptyAccepts, GameSpec, Layout, MaxRun, MoveRule, ZoneRole, ZoneSpec};
 use crate::Rank;
@@ -46,14 +46,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, yu
     rules: RuleText {
         summary: "Give a trapped top card a temporary home in one of two cells.",
         layout: "The seven columns use the regular Yukon deal. The two cells and four foundations start empty.",
-        stock: "There is no stock or redeal.",
         tip: "Keep a cell free when you need to lift the top card to expose a useful tail.",
-        objective: FOUNDATIONS,
-        moves: &[
-            "Each cell holds one card. A card from a cell can go to a column, an empty cell or a foundation.",
-            "A face-up tail can move between columns even if unsorted. Match down a rank in the opposite colour or lead a gap with a King.",
-            "A free cell does not limit the size of a face-up tail. Home cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["Yukon", "two cells", "open suffix"],

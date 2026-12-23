@@ -310,7 +310,7 @@ fn build(id: &str) -> Option<Entry> {
     metadata.other_names = &[];
     metadata.desktop.board = shared_board(metadata.desktop.board, &spec);
     // What the game leaves to its rules follows the changed ones.
-    metadata.rules = match rule_text::complete(metadata.written, &spec) {
+    metadata.rules = match rule_text::complete(metadata.written, &spec, metadata.family) {
         Some(rules) => rules_text(rules, metadata.written, &spec, changes, &described),
         None => rules_text(metadata.rules, metadata.rules, &spec, changes, &described),
     };

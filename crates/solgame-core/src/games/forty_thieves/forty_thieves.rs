@@ -20,15 +20,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     rules: RuleText {
         summary: "Make room in ten columns and build eight foundations with two decks.",
         layout: "Deal four face-up cards to each of ten columns and leave the other 64 in the stock.",
-        stock: "Turn one card onto the waste at a time; only its top card is playable and there are no redeals.",
         tip: "Keep a column open so you can rearrange blocked cards one at a time.",
-        objective: "Move all 104 cards to the foundations.",
-        moves: &[
-            "Each column begins with four exposed cards.",
-            "Move one card at a time, building downward in suit. Any card fits a gap.",
-            "Draw one card to the waste. You cannot recycle the stock.",
-            "Start each foundation with an Ace and build upward in that suit.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "same suit", "single card", "one pass"],

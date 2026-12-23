@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::variant_builders::single_use_reserves;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText, FOUNDATIONS,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::{ColourRule, DealStep, GameSpec, ZoneRole};
 
@@ -26,14 +26,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st
     rules: RuleText {
         summary: "Build down on the tableau with a reserve that can only be used once.",
         layout: "Six columns of six cards, alternating face down and face up, plus sixteen open single-card reserves.",
-        stock: "All cards start on the board; there is no stock.",
         tip: "Use a reserve card only when it creates a useful destination or goes home.",
-        objective: FOUNDATIONS,
-        moves: &[
-            "Move a card or packed descending alternating-colour run onto the next higher card of the opposite colour. Turn newly exposed cards up.",
-            "Any otherwise movable card or run can fill a vacant column; no card can return to a reserve spot.",
-            "Build up in suit from Ace. A foundation top can return to a legal column.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["one-way reserve", "foundation building"],

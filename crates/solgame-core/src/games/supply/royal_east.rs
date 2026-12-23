@@ -55,13 +55,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ro
     rules: RuleText {
         summary: "Use a cross of five piles and read the dealt rank on the homes.",
         layout: "The first card dealt sets the shared starting rank. Five tableau piles and the waste each start with one card.",
-        stock: "Draw one card to the waste at a time. There is no redeal.",
         tip: "An empty pile can hold any card. Save it when you need to get around a blocked rank.",
-        objective: "Build all 52 cards home in four suited rank cycles.",
-        moves: &[
-            "Move one card at a time downward by rank in any suit. King may be played on Ace.",
-            "Build the foundations upward in their own suits from the shared starting rank. Ace can follow King.",
-        ],
+        objective: "Build four suited foundations up from the rank of the dealt home card, with the Ace after the King.",
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["cross layout", "shared base", "rank wrap"],

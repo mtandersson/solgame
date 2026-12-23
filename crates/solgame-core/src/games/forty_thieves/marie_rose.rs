@@ -22,23 +22,23 @@ pub fn marie_rose() -> Arc<GameSpec> {
     finish(spec)
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, marie_rose, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
-    family: Family::FortyThieves,
-    rules: RuleText {
-        summary: "Sixty Thieves, except that whole runs in suit can move.",
-        layout: "Twelve columns of five open cards. The other 96 cards form the stock.",
-        stock: "Turn one card at a time onto the waste. There is no redeal.",
-        tip: "Join short runs whenever you can, since a joined run still moves as one.",
-        objective: "Move all 156 cards home: twelve foundations from Ace to King, three in each suit.",
-        moves: &[
-            "Build columns downward in the same suit, moving any ordered part of a run.",
-            "Any card or run can fill an empty column.",
-            "Only the top card of the waste can be played.",
-            "Start a foundation with any Ace and build it up in that suit. Cards at home stay there.",
-        ],
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    marie_rose,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Grid(Grid::Large),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Sixty Thieves, except that whole runs in suit can move.",
+            layout: "Twelve columns of five open cards. The other 96 cards form the stock.",
+            tip: "Join short runs whenever you can, since a joined run still moves as one.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["three decks", "same suit", "draw one", "no redeal"],
+        navigation: Navigation::Piles,
     },
-    difficulty: Difficulty::Moderate,
-    tags: &["three decks", "same suit", "draw one", "no redeal"],
-    navigation: Navigation::Piles,
-});
+);

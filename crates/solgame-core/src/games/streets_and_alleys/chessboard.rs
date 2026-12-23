@@ -32,16 +32,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ch
     rules: RuleText {
         summary: "Choose the first foundation rank and build round the ends of the ranks.",
         layout: "Ten fully exposed columns start with six cards in each of the first two and five in each of the others. All four foundations are empty.",
-        stock: "All 52 cards are in the columns. There is no stock or redeal.",
         tip: "Pick a common foundation start that is within reach in several suits.",
-        objective: "Build four suited 13-card foundations, all starting at the same chosen rank.",
-        moves: &[
-            "Build up or down by one rank in the same suit. Ace and King are neighbours in either direction.",
-            "Any available single card can fill an empty column.",
-            "Drag a linked stack if there is a separate empty column to park each top card.",
-            "The first card sent home sets the start for every suit. Build each home up in suit, wrapping from King to Ace.",
-            "Foundation cards cannot return to the columns.",
-        ],
+        objective: "Build four suited foundations up from the rank of the first card you send home, with the Ace after the King.",
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "open tableau", "single card"],

@@ -28,26 +28,23 @@ pub fn rows_of_four() -> Arc<GameSpec> {
     waste_fills_gaps(table.spec(IDENTITY))
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, rows_of_four, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    rows_of_four,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Diplomat with two redeals, but gaps are filled only from the waste.",
+            layout: "Eight columns hold four open cards each. The other 72 cards are the stock.",
+            tip: "An empty column is no help for moving runs. Use it to dig through the waste.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "two redeals", "gaps from the waste"],
+        navigation: Navigation::Piles,
     },
-    family: Family::FortyThieves,
-    rules: RuleText {
-        summary: "Diplomat with two redeals, but gaps are filled only from the waste.",
-        layout: "Eight columns hold four open cards each. The other 72 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. The waste can be turned over twice.",
-        tip: "An empty column is no help for moving runs. Use it to dig through the waste.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            "Build columns down one rank at a time, whatever the suits.",
-            "Move single cards only, never a run.",
-            "Only the top of the waste fills an empty column, when you choose to place it.",
-            "Play top cards and the top of the waste to the foundations. Cards stay there.",
-        ],
-    },
-    difficulty: Difficulty::Moderate,
-    tags: &["two decks", "two redeals", "gaps from the waste"],
-    navigation: Navigation::Piles,
-});
+);

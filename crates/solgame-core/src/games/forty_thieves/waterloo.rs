@@ -36,15 +36,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wa
     rules: RuleText {
         summary: "Six single cards against a stock of 98.",
         layout: "Six columns hold one open card each. The other 98 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. There is no redeal.",
         tip: "Start long columns with high cards. A low card at the bottom blocks its column at once.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            "Build columns down one rank at a time, whatever the suits.",
-            "Move an ordered run of one suit as one.",
-            "An empty column takes any single card or movable run.",
-            "Play top cards and the top of the waste to the foundations. Cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "six columns", "suited runs"],

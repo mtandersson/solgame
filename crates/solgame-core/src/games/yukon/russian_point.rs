@@ -4,7 +4,7 @@ use super::builders::{checked, opening, renamed};
 use crate::engine::klondike;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, FOUNDATIONS,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{DealRowRule, DealRowWidth, DealStep, GameSpec, Layout, ZoneRole, ZoneSpec};
 
@@ -43,14 +43,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ru
     rules: RuleText {
         summary: "Open a pointed layout by mixing same-suit tail moves with four stock rounds.",
         layout: "Seven columns start at heights 1, 3, 5, 7, 5, 3 and 1. Only each column's top card is face up. The stock holds the other 27 cards.",
-        stock: "Deal one card face up per column, including gaps. The last row contains only six cards. There is no redeal.",
         tip: "Try moving useful tails before a fresh row covers them.",
-        objective: FOUNDATIONS,
-        moves: &[
-            "Move any face-up tail onto a card exactly one rank higher of the same suit.",
-            "Only a King-led tail can fill a gap in an ordinary move. A stock row may deal into gaps.",
-            "Only a top card can go home. Home cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["Yukon", "suited building", "partial last row"],

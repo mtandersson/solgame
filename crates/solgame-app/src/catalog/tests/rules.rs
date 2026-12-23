@@ -118,13 +118,13 @@ fn previews_cover_each_variant_and_its_distinctive_rule() {
         ),
         (
             Variant::from_favorite_key("yukon").unwrap(),
-            "opposite colour",
+            "in whatever order they lie",
         ),
         (
             Variant::from_favorite_key("russian").unwrap(),
-            "lower in the same suit",
+            "down in the same suit",
         ),
-        (crate::spider_spec("bakers"), "build down in one suit"),
+        (crate::spider_spec("bakers"), "down in the same suit"),
         (crate::spider_spec("eight-off"), "four of eight reserve"),
         (
             crate::spider_spec("seahaven-towers"),

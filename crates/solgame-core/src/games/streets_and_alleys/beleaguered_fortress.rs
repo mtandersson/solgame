@@ -43,15 +43,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, be
     rules: RuleText {
         summary: "Eight short columns and a reserve of twelve open cards.",
         layout: "Eight columns hold five open cards each. The other twelve cards form the open reserve.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "A reserve card can wait. Bring it out when it joins two runs or goes home.",
-        objective: "Build four suited foundations from Ace through King.",
-        moves: &[
-            "Build columns up or down one rank at a time in the same suit.",
-            "An empty column takes any card. Runs move in one step when the empty columns could carry them card by card.",
-            "Reserve cards go to a column or home. Nothing is placed in the reserve.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["open reserve", "same suit", "up or down"],

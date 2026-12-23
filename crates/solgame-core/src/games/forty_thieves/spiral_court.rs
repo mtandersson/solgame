@@ -39,15 +39,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sp
     rules: RuleText {
         summary: "Build down (King on Ace allowed) in suit. Move ordered runs.",
         layout: "3 holding cells. Deal across ten columns (2, 2, 2, 3, 3, 3, 3, 2, 2, 2 cards). All face up.",
-        stock: "Deal 28 stock cards in rows of ten, left to right. Fill gaps before dealing.",
         tip: "Move a suited run through an Ace and onto a King to free space for a row.",
-        objective: "Build four suited foundations from Ace up to King.",
-        moves: &[
-            "Build down (King on Ace allowed) in suit.",
-            "Move ordered runs. Any card can lead into a space.",
-            "Park a column card in each free cell.",
-            "Build foundations by suit from Ace up to King.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["holding cells", "in suit", "runs", "deal rows"],

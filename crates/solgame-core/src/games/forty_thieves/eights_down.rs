@@ -50,15 +50,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ei
     rules: RuleText {
         summary: "Everything runs the other way: foundations down and columns up.",
         layout: "The eight Eights start the foundations. Six columns hold one open card each, and the other 90 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. The waste can be turned over once.",
         tip: "Low cards make the best bases here, because columns are built up.",
-        objective: "Build eight suited foundations down from Eight to Nine, two in each suit. The King follows the Ace.",
-        moves: &[
-            "Build columns up one rank at a time in the same suit.",
-            "Move an ordered run of one suit as one.",
-            "An empty column takes any single card or movable run.",
-            "Play top cards and the top of the waste to the foundations. Cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "eights dealt", "building up"],

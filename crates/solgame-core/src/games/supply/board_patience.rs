@@ -50,14 +50,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bo
     rules: RuleText {
         summary: "Build up or down by alternating colour; all homes start on the opening rank.",
         layout: "The first card is dealt to its suited home. The first column holds six open cards; nine more hold five each.",
-        stock: "All cards start on the table; there is no stock.",
         tip: "Look for moves between King and Ace in either direction.",
-        objective: "Move all 52 cards to the four suited foundations.",
-        moves: &[
-            "Move one card to the next higher or lower rank of the opposite colour, wrapping between King and Ace.",
-            "Any single playable card fills a vacancy, including from a foundation.",
-            "An empty home accepts its own suit at the opening rank, even if all homes are empty. Then build up in suit, wrapping from King to Ace.",
-        ],
+        objective: "Build four suited foundations up from the opening rank, with the Ace after the King.",
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["open tableau", "wrapping ranks", "seeded foundation"],

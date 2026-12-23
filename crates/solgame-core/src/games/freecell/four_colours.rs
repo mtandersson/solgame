@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::cell_builders::{cell, common, finish, homes, routes, UP_SUITED};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText, FOUNDATIONS,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::*;
 use crate::Rank;
@@ -39,14 +39,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     rules: RuleText {
         summary: "Start with the suits separated, then build across colours.",
         layout: "Each suit begins in its own open column of thirteen cards. Three other columns and four suit-marked cells start empty.",
-        stock: "There is no stock or redeal.",
         tip: "An empty column can take a full legal tail; use cells to hold individual cards in their own suit.",
-        objective: FOUNDATIONS,
-        moves: &[
-            "Build columns down in alternating colours, even on a column that started with only one suit.",
-            "Move any correctly ordered tail; empty cells do not limit how many cards you can move.",
-            "A cell holds one card and accepts only its marked suit.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["suit opening", "suit cells", "no transport limit"],

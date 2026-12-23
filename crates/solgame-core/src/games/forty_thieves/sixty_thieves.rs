@@ -22,16 +22,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
     rules: RuleText {
         summary: "Forty Thieves with a third deck and two more columns.",
         layout: "Twelve columns of five open cards. The other 96 cards form the stock.",
-        stock: "Turn one card at a time onto the waste. There is no redeal.",
         tip: "An empty column is worth more than a tidy one. Clear one before the waste grows deep.",
-        objective: "Move all 156 cards home: twelve foundations from Ace to King, three in each suit.",
-        moves: &[
-            "Build columns downward in the same suit, one card at a time.",
-            "Any available card can fill an empty column.",
-            "A run in suit can move together when there are enough empty columns to carry it card by card.",
-            "Only the top card of the waste can be played.",
-            "Start a foundation with any Ace and build it up in that suit. Cards at home stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["three decks", "same suit", "draw one", "no redeal"],

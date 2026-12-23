@@ -42,16 +42,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ev
     rules: RuleText {
         summary: "Build up in suit. Move single cards.",
         layout: "3 holding cells. Deal across ten columns (1, 2, 3, 4, 3, 2, 1, 4, 3, 2 cards). Expose up to 2 per column.",
-        stock: "Stock fills gaps automatically. Draw 2 at a time from 27 cards. No redeals.",
         tip: "Use the cells to uncover Kings and save the last open column for low cards.",
-        objective: "Build four suited foundations from King down to Ace.",
-        moves: &[
-            "Build up in suit.",
-            "Move single cards. Any card can lead into a space.",
-            "With no cards in the stock, an ordered suited group may move through enough spare spaces.",
-            "Stock fills gaps first. Park a column or waste card in a cell.",
-            "Build foundations by suit from King down to Ace.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["holding cells", "in suit", "single card", "draw 2"],

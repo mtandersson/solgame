@@ -49,13 +49,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ei
     rules: RuleText {
         summary: "Build down from the waste only; tableau tops may go to foundations.",
         layout: "Eight columns and the waste start with one open card each; 95 are left in the stock.",
-        stock: "Draw one card at a time; the waste can be recycled once.",
         tip: "Avoid burying a useful card under a waste card that will not soon go home.",
-        objective: "Build eight suited foundations from Ace through King.",
-        moves: &[
-            "Play the top waste card onto the next higher tableau card of the opposite colour or into any vacancy.",
-            "Move top cards from the tableau or waste to suited foundations. No moves between columns or back from foundations.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "draw one", "one redeal", "waste only"],

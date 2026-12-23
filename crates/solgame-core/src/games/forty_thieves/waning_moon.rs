@@ -37,15 +37,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wa
     rules: RuleText {
         summary: "Forty Thieves spread over thirteen columns.",
         layout: "Thirteen columns hold four open cards each. The other 52 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. There is no redeal.",
         tip: "With this many columns, one of them soon runs empty. Save it for a card that blocks others.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            "Build columns down one rank at a time in the same suit.",
-            "Cards move one at a time. A run moves in one step when empty columns could carry it card by card.",
-            "An empty column takes any single card.",
-            "Play top cards and the top of the waste to the foundations. Cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "thirteen columns", "single cards"],

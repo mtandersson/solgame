@@ -41,16 +41,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
     rules: RuleText {
         summary: "Five columns, one deck and as many redeals as you want.",
         layout: "Five columns hold five cards each. Every second card is hidden, and the last one is open. The other 27 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. You can turn the waste over as often as you like.",
         tip: "With five columns there is little room. Bring low cards home as soon as they show.",
-        objective: "Build four suited foundations from Ace through King.",
-        moves: &[
-            "Build columns down one rank at a time in the same suit.",
-            "Move an ordered run of one suit as one.",
-            "Only a King, or a run it leads, starts an empty column.",
-            "Turn up any hidden card you uncover.",
-            "Play top cards and the top of the waste to the foundations. Cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["one deck", "alternating faces", "unlimited redeals"],

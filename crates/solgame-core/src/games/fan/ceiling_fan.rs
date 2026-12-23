@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::builders::playable_fan;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText, FOUNDATIONS,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::GameSpec;
 
@@ -20,14 +20,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ce
     rules: RuleText {
         summary: "Build four suited foundations from the exposed fans.",
         layout: "Seventeen open fans of three cards plus a final one-card fan. Foundations start empty.",
-        stock: "All cards start on the board; there is no stock or redeal.",
         tip: "Save a vacant fan for a King.",
-        objective: FOUNDATIONS,
-        moves: &[
-            "Move a single card onto the next higher rank of the opposite colour.",
-            "Only a King or a legal King-led run may fill a vacant fan.",
-            "Build up in suit from Ace. A foundation top can return to a legal fan.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "foundation building"],

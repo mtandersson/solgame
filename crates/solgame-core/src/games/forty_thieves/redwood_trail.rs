@@ -40,15 +40,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, re
     rules: RuleText {
         summary: "Build down by matching colour. Move single cards.",
         layout: "3 holding cells. Deal across ten columns (2, 2, 2, 4, 4, 4, 4, 2, 2, 2 cards). Expose up to 1 per column.",
-        stock: "Draw 2 at a time from 24 cards. Two redeals.",
         tip: "Empty cells matter most late in the deal when several columns have closed.",
-        objective: "Build four suited foundations from Ace up to King.",
-        moves: &[
-            "Build down by matching colour.",
-            "Move single cards. Empty columns stay closed.",
-            "Park a column or waste card in a free cell. Draw 2 at a time from 24 cards. Two redeals.",
-            "Build foundations by suit from Ace up to King.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["holding cells", "by matching colour", "single card", "draw 2"],

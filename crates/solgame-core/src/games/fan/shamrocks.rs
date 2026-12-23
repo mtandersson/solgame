@@ -36,14 +36,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sh
     rules: RuleText {
         summary: "Build four foundations while working within a three-card limit on each fan.",
         layout: "Seventeen fans start with three open cards, and one with a single card. Kings start at the bottom of their fan.",
-        stock: "There is no stock and no redeal.",
         tip: "Keep enough nonempty fans to rearrange cards, since an emptied fan is gone for good.",
-        objective: "Move all 52 cards onto four suited Ace-to-King foundations.",
-        moves: &[
-            "Only the top card of a fan can move.",
-            "Add a card one rank higher or lower to a nonempty fan of fewer than three cards. Suit does not matter, and Ace and King do not connect.",
-            "Build each foundation up in suit from Ace.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "three card cap", "open tableau", "no redeal"],

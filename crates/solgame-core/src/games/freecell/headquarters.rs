@@ -38,14 +38,13 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, he
     rules: RuleText {
         summary: "Park whole alternating runs in six holding fans.",
         layout: "Two decks start open in eight columns of thirteen. Six holding fans and eight foundations are empty.",
-        stock: "There is no stock or redeal.",
         tip: "Keep a spare holding fan: an empty tableau column cannot be refilled by a move.",
-        objective: "Build all 104 cards home in eight suited Ace-to-King piles.",
         moves: &[
             "Move descending, alternating-colour tails between occupied tableau columns.",
             "An empty holding fan accepts an entire valid tail. An occupied one cannot receive cards.",
             "Pick a card depth in a holding fan to move that card and all cards above it. Only the top card can go home.",
         ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "multi-card cells", "closed gaps"],

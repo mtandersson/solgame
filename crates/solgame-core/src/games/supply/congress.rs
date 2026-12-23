@@ -76,14 +76,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, co
     rules: RuleText {
         summary: "Keep eight single-card starts moving as the supply repairs gaps.",
         layout: "Two decks deal one card to each tableau pile and one to the waste. Eight suited foundations start empty.",
-        stock: "Draw one card to the waste. There is no redeal.",
         tip: "The next refill takes the waste top before touching the stock.",
-        objective: "Build all 104 cards home in eight suited Ace-to-King piles.",
-        moves: &[
-            "Move one card at a time down by rank in any suit.",
-            "When a tableau pile empties, fill it automatically from waste, or from the stock if the waste is empty.",
-            "You cannot use a gap to park a card; a card placed in a foundation stays there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "priority refill", "single moves"],

@@ -17,6 +17,7 @@ pub fn simple_pairs() -> Arc<GameSpec> {
         |index| (index % 3, index / 3),
         PairMatch::EqualRank,
         SingleRemoval::Never,
+        52,
     )
 }
 

@@ -966,6 +966,13 @@ impl RuleGame {
             out.push(Action::Draw);
         }
         if let Some(rule) = self.spec.group_rule() {
+            out.extend(
+                self.spec
+                    .zones_of(ZoneRole::Tableau)
+                    .into_iter()
+                    .filter(|&zone| self.check_remove(&[zone]).is_ok())
+                    .map(Action::Remove),
+            );
             self.group_actions(rule, &mut out);
         } else if self.spec.pair.is_some() {
             let n = self.spec.zones.len() as u16;

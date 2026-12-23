@@ -511,8 +511,16 @@ impl GenericTable {
     }
 
     pub fn group_ready(&self) -> bool {
-        GroupSlots::new(&self.group)
-            .is_some_and(|group| self.game.can_apply(Action::RemoveGroup(group)))
+        self.group_action()
+            .is_some_and(|action| self.game.can_apply(action))
+    }
+
+    /// Removes the selected cards; some games also take a card by itself.
+    fn group_action(&self) -> Option<Action> {
+        match self.group[..] {
+            [one] => Some(Action::Remove(one)),
+            _ => GroupSlots::new(&self.group).map(Action::RemoveGroup),
+        }
     }
 
     /// This is deliberately separate from selecting a card, for mouse and keyboard.
@@ -522,11 +530,7 @@ impl GenericTable {
         }
         self.stop_autoplay();
         self.stop_finish();
-        if self.group_ready()
-            && self.apply(Action::RemoveGroup(
-                GroupSlots::new(&self.group).expect("checked"),
-            ))
-        {
+        if self.group_action().is_some_and(|action| self.apply(action)) {
             self.message = "Group removed.";
         } else {
             crate::feedback::rejected();

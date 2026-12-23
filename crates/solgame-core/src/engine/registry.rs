@@ -710,6 +710,20 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::freecell::simon_says::DEFINITION,
     crate::games::yukon::yukon_kings::DEFINITION,
     crate::games::spider::chelicera::DEFINITION,
+    crate::games::pairing::tens_out::DEFINITION,
+    crate::games::pairing::double_fourteens::DEFINITION,
+    crate::games::pairing::juvenile::DEFINITION,
+    crate::games::pairing::eighteens::DEFINITION,
+    crate::games::pairing::beehive::DEFINITION,
+    crate::games::pairing::gay_gordons::DEFINITION,
+    crate::games::pairing::nines::DEFINITION,
+    crate::games::pairing::block_ten::DEFINITION,
+    crate::games::pairing::suits_up::DEFINITION,
+    crate::games::pairing::suit_elevens::DEFINITION,
+    crate::games::pairing::neptune::DEFINITION,
+    crate::games::pairing::shuffle::DEFINITION,
+    crate::games::pairing::friday::DEFINITION,
+    crate::games::pairing::criss_cross::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1507,6 +1521,20 @@ mod tests {
             crate::games::freecell::simon_says::simon_says(),
             crate::games::yukon::yukon_kings::yukon_kings(),
             crate::games::spider::chelicera::chelicera(),
+            crate::games::pairing::tens_out::tens_out(),
+            crate::games::pairing::double_fourteens::double_fourteens(),
+            crate::games::pairing::juvenile::juvenile(),
+            crate::games::pairing::eighteens::eighteens(),
+            crate::games::pairing::beehive::beehive(),
+            crate::games::pairing::gay_gordons::gay_gordons(),
+            crate::games::pairing::nines::nines(),
+            crate::games::pairing::block_ten::block_ten(),
+            crate::games::pairing::suits_up::suits_up(),
+            crate::games::pairing::suit_elevens::suit_elevens(),
+            crate::games::pairing::neptune::neptune(),
+            crate::games::pairing::shuffle::shuffle(),
+            crate::games::pairing::friday::friday(),
+            crate::games::pairing::criss_cross::criss_cross(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

@@ -251,10 +251,11 @@ pub(crate) fn render_generic(
         .first_of(ZoneRole::Stock)
         .and_then(|zone| b.slot(zone))
         .unwrap_or_else(|| Rect::new(view.x + (view.w - CW) / 2., TOP, CW, CH));
-    let feed = game
-        .spec()
-        .refill
-        .filter(|rule| rule.from == ZoneRole::Stock && rule.to == ZoneRole::Reserve);
+    let feed = game.spec().refill.filter(|rule| {
+        rule.from == ZoneRole::Stock
+            && rule.to == ZoneRole::Reserve
+            && game.spec().zones_of(rule.to).len() == 1
+    });
     board_render::draw_cards(
         game,
         &b,

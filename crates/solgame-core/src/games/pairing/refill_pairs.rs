@@ -8,12 +8,14 @@ use crate::engine::{
     WinRule, ZoneRole, ZoneSpec,
 };
 
+/// The game is won when `to_remove` of the 52 cards are gone.
 pub(super) fn refill_pairs(
     identity: BuiltinIdentity,
     slots: u8,
     grid: impl Fn(u8) -> (u8, u8),
     matching: PairMatch,
     single: SingleRemoval,
+    to_remove: u16,
 ) -> Arc<GameSpec> {
     let mut zones = (0..slots)
         .map(|column| {
@@ -78,7 +80,13 @@ pub(super) fn refill_pairs(
         clock: None,
         gather: None,
         flip_exposed: false,
-        win: WinRule::AllCardsIn(ZoneRole::Discard),
+        win: match to_remove {
+            52 => WinRule::AllCardsIn(ZoneRole::Discard),
+            count => WinRule::CountIn {
+                role: ZoneRole::Discard,
+                count,
+            },
+        },
     };
     spec.validate().expect("built-in spec is valid");
     Arc::new(spec)

@@ -185,6 +185,10 @@ fn every_catalog_game_resumes_exactly_and_replays_with_a_fresh_attempt() -> std:
     for &game in crate::variant::VARIANTS.iter() {
         let profile = game.spec_game();
         launch_deal(&mut table, profile, 5);
+        // A deal of a small grid, such as Suit Elevens, can have no moves at all.
+        if table.game.legal_actions().is_empty() {
+            launch_deal(&mut table, profile, 6);
+        }
         let opening = table.game.clone();
         assert_eq!(opening.spec().id, game.spec().id);
         let mut snapshot = current_save(&table).unwrap();

@@ -245,7 +245,7 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
         }
     }
     for ZoneId(zone) in removed {
-        piles.slots[usize::from(zone)] = columns.at(across as f32 + beside - 1., y);
+        piles.slots[usize::from(zone)] = columns.at(places - 1., y);
     }
     piles
 }

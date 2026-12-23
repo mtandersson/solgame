@@ -1188,7 +1188,7 @@ fn auto_finishes_every_game_that_collects_runs() {
     let mut finished = 0;
     for entry in crate::engine::registry::entries() {
         let mut game = entry.start(0).unwrap();
-        let Some(collect) = game.spec.collect else {
+        let Some(collect) = game.spec.collect.filter(|collect| collect.len == 13) else {
             continue;
         };
         let mut deck: Vec<_> = game
@@ -1235,4 +1235,35 @@ fn auto_finishes_every_game_that_collects_runs() {
         finished += 1;
     }
     assert!(finished >= 30, "{finished}");
+}
+
+/// Beehive with one rank left, spread over two columns and the reserve.
+#[test]
+fn auto_gathers_the_last_cards_of_a_rank() {
+    let mut game = crate::engine::registry::lookup_str("beehive")
+        .unwrap()
+        .start(0)
+        .unwrap();
+    let mut deck: Vec<_> = game
+        .state
+        .zones
+        .iter_mut()
+        .flat_map(|pile| pile.drain(..))
+        .map(|card| CardState {
+            face_up: true,
+            ..card
+        })
+        .collect();
+    deck.sort_by_key(|card| card.card.rank.value());
+    let homes = game.spec.zones_of(ZoneRole::Foundation);
+    for (home, cards) in homes.iter().zip(deck[..48].chunks(4)) {
+        game.state.zones[home.index()] = cards.to_vec();
+    }
+    let columns = game.spec.zones_of(ZoneRole::Tableau);
+    let reserve = game.spec.first_of(ZoneRole::Reserve).unwrap();
+    game.state.zones[columns[0].index()] = deck[48..50].to_vec();
+    game.state.zones[columns[3].index()] = vec![deck[50]];
+    game.state.zones[reserve.index()] = vec![deck[51]];
+    let plan = crate::engine::assist::collection_finish_plan(&game).unwrap();
+    assert_eq!(plan.len(), 2);
 }

@@ -14,11 +14,23 @@ impl PairMatch {
             Self::EitherSum(one, other) => {
                 [one, other].contains(&(a.rank.value() + b.rank.value()))
             }
-            Self::SumOrHighPair(sum) => {
-                a.rank.value() + b.rank.value() == sum || a.rank == b.rank && a.rank.value() >= sum
+            Self::SumOrHighPair { sum, from } => {
+                a.rank.value() + b.rank.value() == sum
+                    || a.rank == b.rank && a.rank.value() >= from.value()
             }
+            Self::ElevenOrCourt => match (a.rank, b.rank) {
+                (Rank::Jack, Rank::Jack)
+                | (Rank::Queen, Rank::King)
+                | (Rank::King, Rank::Queen) => true,
+                (a, b) => a.value() + b.value() == 11,
+            },
             Self::EqualRank => a.rank == b.rank,
             Self::Near => a.rank.value().abs_diff(b.rank.value()) <= 1,
+            Self::Next { round } => {
+                let apart = a.rank.value().abs_diff(b.rank.value());
+                apart == 1 || round && apart == 12
+            }
+            Self::SameSuit => a.suit == b.suit,
             Self::SameSuitNonAce => a.suit == b.suit && a.rank != Rank::Ace && b.rank != Rank::Ace,
         }
     }
@@ -99,26 +111,26 @@ impl RuleGame {
 
     /// The group picker may only consult the current visible slot.
     pub fn can_pick_group(&self, zone: ZoneId) -> bool {
-        self.spec.group_rule().is_some() && self.group_rank(zone).is_some()
+        self.spec.group_rule().is_some() && self.group_card(zone).is_some()
     }
 
-    fn group_rank(&self, zone: ZoneId) -> Option<Rank> {
+    fn group_card(&self, zone: ZoneId) -> Option<Card> {
         if self.role(zone) != Some(ZoneRole::Tableau)
             || !self.zone(zone).last().is_some_and(|card| card.face_up)
         {
             return None;
         }
-        self.playable_top(zone).map(|card| card.rank)
+        self.playable_top(zone)
     }
 
     pub(super) fn check_group(&self, slots: GroupSlots) -> Result<(), IllegalMove> {
         let rule = self.spec.group_rule().ok_or(IllegalMove::NoRule)?;
-        let ranks: Option<Vec<_>> = slots
+        let cards: Option<Vec<_>> = slots
             .as_slice()
             .iter()
-            .map(|&zone| self.group_rank(zone))
+            .map(|&zone| self.group_card(zone))
             .collect();
-        if rule.accepts(&ranks.ok_or(IllegalMove::NotPlayable)?) {
+        if rule.accepts(&cards.ok_or(IllegalMove::NotPlayable)?) {
             Ok(())
         } else {
             Err(IllegalMove::DoesNotFit)
@@ -128,22 +140,22 @@ impl RuleGame {
     pub(super) fn group_actions(&self, rule: GroupRule, out: &mut Vec<Action>) {
         fn visit(
             rule: GroupRule,
-            cards: &[(ZoneId, Rank)],
+            visible: &[(ZoneId, Card)],
             zones: &mut Vec<ZoneId>,
-            ranks: &mut Vec<Rank>,
+            cards: &mut Vec<Card>,
             out: &mut Vec<Action>,
         ) {
-            if rule.accepts(ranks) {
+            if rule.accepts(cards) {
                 out.push(Action::RemoveGroup(
                     GroupSlots::new(zones).expect("ordered legal group"),
                 ));
             }
-            if rule.can_extend(ranks) {
-                for (i, &(zone, rank)) in cards.iter().enumerate() {
+            if rule.can_extend(cards) {
+                for (i, &(zone, card)) in visible.iter().enumerate() {
                     zones.push(zone);
-                    ranks.push(rank);
-                    visit(rule, &cards[i + 1..], zones, ranks, out);
-                    ranks.pop();
+                    cards.push(card);
+                    visit(rule, &visible[i + 1..], zones, cards, out);
+                    cards.pop();
                     zones.pop();
                 }
             }
@@ -152,7 +164,7 @@ impl RuleGame {
             .spec
             .zones_of(ZoneRole::Tableau)
             .into_iter()
-            .filter_map(|zone| Some((zone, self.group_rank(zone)?)))
+            .filter_map(|zone| Some((zone, self.group_card(zone)?)))
             .collect();
         visit(rule, &visible, &mut Vec::new(), &mut Vec::new(), out);
     }

@@ -164,6 +164,7 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "simon-says",
             "yukon-kings",
             "chelicera",
+            "beehive",
         ]
     );
     for id in [

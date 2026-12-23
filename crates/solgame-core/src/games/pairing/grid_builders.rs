@@ -13,6 +13,7 @@ pub(super) fn group_grid(
     slots: u8,
     width: u8,
     rule: GroupRule,
+    single: SingleRemoval,
 ) -> Arc<GameSpec> {
     let mut spec = grid(
         identity,
@@ -20,7 +21,7 @@ pub(super) fn group_grid(
         width,
         PairMatch::Group(rule),
         PairReach::Any,
-        SingleRemoval::Never,
+        single,
     );
     spec.refill = Some(RefillRule {
         count: 1,

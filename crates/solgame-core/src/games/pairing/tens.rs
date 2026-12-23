@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{GameSpec, GroupRule, SpecialGroup};
+use crate::engine::{GameSpec, GroupRule, SingleRemoval, SpecialGroup};
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("tens", "Tens", None);
@@ -21,8 +21,11 @@ pub fn tens() -> Arc<GameSpec> {
             highest_numeric: Rank::Nine,
             numeric_min: 2,
             numeric_max: 2,
+            with_court: false,
             special: SpecialGroup::SameRankFour(Rank::Ten),
+            one_suit: false,
         },
+        SingleRemoval::Never,
     )
 }
 
@@ -35,12 +38,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, te
     rules: RuleText {
         summary: "Remove pairs adding to ten or a quartet of the same high rank.",
         layout: "Thirteen open cards start on the grid, with thirty-nine in stock.",
-        tip: "Click a card or press Space on it to toggle its selection. Press Esc to clear all marks.",
-        moves: &[
-            "Select two cards ranked Ace through Nine adding to ten.",
-            "For tens and court cards, choose all four of one rank. Mixed ranks cannot form a quartet.",
-            "Click the discard pile or press Enter to remove the selected group together.",
-        ],
+        tip: "High cards leave only four at a time, so clear low cards to bring the rest of a rank into view.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,

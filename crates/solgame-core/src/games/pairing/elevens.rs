@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{GameSpec, GroupRule, SpecialGroup};
+use crate::engine::{GameSpec, GroupRule, SingleRemoval, SpecialGroup};
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("elevens", "Elevens", None);
@@ -21,8 +21,11 @@ pub fn elevens() -> Arc<GameSpec> {
             highest_numeric: Rank::Ten,
             numeric_min: 2,
             numeric_max: 2,
-            special: SpecialGroup::DistinctThree([Rank::Jack, Rank::Queen, Rank::King]),
+            with_court: false,
+            special: SpecialGroup::OneOfEach(&[Rank::Jack, Rank::Queen, Rank::King]),
+            one_suit: false,
         },
+        SingleRemoval::Never,
     )
 }
 
@@ -35,12 +38,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, el
     rules: RuleText {
         summary: "Remove pairs adding to eleven or a Jack, Queen and King together.",
         layout: "Nine open cards begin in a three-by-three grid, with forty-three in stock.",
-        tip: "Click a card or press Space on it to toggle its selection. Press Esc to clear all marks.",
-        moves: &[
-            "Select two number cards adding to eleven. Ace counts as one; the largest number card is ten.",
-            "Instead choose one Jack, one Queen and one King of any suits.",
-            "Click the discard pile or press Enter to remove the selected group together.",
-        ],
+        tip: "Jacks, Queens and Kings leave only three at a time. Take a set early, before they fill the grid.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,

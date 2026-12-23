@@ -10,6 +10,7 @@ use crate::{
 use macroquad::prelude::*;
 use solgame_app::{
     own_rules::{self, Named, MAX_NAME},
+    platform,
     spec_game::SpecGame,
 };
 use solgame_core::engine::{
@@ -66,11 +67,27 @@ fn change(path: &Path, old: Option<SpecGame>, new: Option<Named>) -> io::Result<
     Ok(list)
 }
 
-const PANEL: Rect = Rect::new(180., 56., 640., 566.);
-const NAME: Rect = Rect::new(430., 142., 360., 32.);
-const DELETE: Rect = Rect::new(210., 568., 150., 36.);
-const CANCEL: Rect = Rect::new(476., 568., 140., 36.);
-const SAVE: Rect = Rect::new(630., 568., 160., 36.);
+const PANEL: Rect = Rect::new(180., 40., 640., 598.);
+const NAME: Rect = Rect::new(430., 124., 360., 32.);
+const DELETE: Rect = button_at(0);
+const COPY: Rect = button_at(1);
+const PASTE: Rect = button_at(2);
+const CANCEL: Rect = button_at(3);
+const SAVE: Rect = button_at(4);
+
+const fn button_at(place: usize) -> Rect {
+    Rect::new(204. + place as f32 * 120., 588., 112., 34.)
+}
+
+/// Games of different kinds that a new game may start from.
+const STARTS: [&str; 6] = [
+    "klondike-draw1",
+    "freecell",
+    "forty-thieves",
+    "yukon",
+    "easthaven",
+    "spider-4suit",
+];
 
 fn frame() -> ModalFrame {
     ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
@@ -78,6 +95,7 @@ fn frame() -> ModalFrame {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Row {
+    Start,
     Name,
     Draw,
     Redeals,
@@ -92,6 +110,7 @@ enum Row {
 impl Row {
     const fn label(self) -> &'static str {
         match self {
+            Self::Start => "Start from",
             Self::Name => "Name",
             Self::Draw => "Cards drawn at a time",
             Self::Redeals => "Times through again",
@@ -134,6 +153,10 @@ pub(super) struct Editor {
     focus: usize,
     deleting: bool,
     failed: bool,
+    /// What came of copying or pasting rules.
+    note: Option<String>,
+    /// The browser has yet to hand over the clipboard.
+    pasting: bool,
 }
 
 pub(super) enum Outcome {
@@ -156,7 +179,42 @@ impl Editor {
             .map(|(base, _)| base)
             .or_else(|| registry::lookup_str(id))?;
         let rules = HouseRules::in_force(id)?;
-        let rows: Vec<_> = [
+        if rules.is_empty() {
+            return None;
+        }
+        let Variant::Spec(game) = variant;
+        let original = own_rules::find(game);
+        let mut editor = Self {
+            base,
+            original,
+            name: original.map_or_else(String::new, |named| named.name.to_owned()),
+            rules,
+            rows: Vec::new(),
+            focus: 0,
+            deleting: false,
+            failed: false,
+            note: None,
+            pasting: false,
+        };
+        editor.list_rows();
+        // The first rule, after the rows that every game has.
+        let rule = |row: &Row| !matches!(row, Row::Start | Row::Name);
+        editor.focus = editor.rows.iter().position(rule).unwrap_or(0);
+        Some(editor)
+    }
+
+    /// For a game made from scratch, beginning with what it starts from.
+    pub(super) fn new_game() -> Option<Self> {
+        let mut editor = Self::open(Variant::from_registry_id(STARTS[0])?)?;
+        editor.focus = 0;
+        Some(editor)
+    }
+
+    fn list_rows(&mut self) {
+        let rules = self.rules;
+        self.rows = [
+            // Saved rules stay the rules of their game.
+            self.original.is_none().then_some(Row::Start),
             Some(Row::Name),
             rules.draw.map(|_| Row::Draw),
             rules.redeals.map(|_| Row::Redeals),
@@ -170,21 +228,54 @@ impl Editor {
         .into_iter()
         .flatten()
         .collect();
-        if rows.len() == 1 {
-            return None;
+        self.focus = self.focus.min(self.rows.len() - 1);
+    }
+
+    /// Begin again from the next game in [`STARTS`].
+    fn start_from(&mut self, forward: bool) {
+        let id = self.base.id().as_str();
+        let count = STARTS.len();
+        let next = match (STARTS.iter().position(|&start| start == id), forward) {
+            (Some(at), true) => (at + 1) % count,
+            (Some(at), false) => (at + count - 1) % count,
+            (None, true) => 0,
+            (None, false) => count - 1,
+        };
+        if let Some(entry) = registry::lookup_str(STARTS[next]) {
+            self.base = entry;
+            self.rules = HouseRules::of(entry.spec());
+            self.list_rows();
         }
-        let Variant::Spec(game) = variant;
-        let original = own_rules::find(game);
-        Some(Self {
-            base,
-            original,
-            name: original.map_or_else(String::new, |named| named.name.to_owned()),
-            rules,
-            rows,
-            focus: 1,
-            deleting: false,
-            failed: false,
-        })
+    }
+
+    fn copy(&mut self) {
+        self.note = Some(match self.verdict() {
+            Verdict::Ready(game, name) => {
+                crate::clipboard::Copied::Rules.copy(&own_rules::share(game, &name))
+            }
+            Verdict::Refused(why) => why,
+        });
+    }
+
+    /// Take over rules from another player. They are saved only when asked to.
+    fn paste(&mut self, text: Option<&str>) {
+        let Some(text) = text else {
+            self.note = Some("Could not read text from the clipboard.".into());
+            return;
+        };
+        let found = own_rules::received(text);
+        let opened = found.and_then(|(game, name)| Some((Self::open(Variant::Spec(game))?, name)));
+        let Some((mut editor, name)) = opened else {
+            self.note = Some("The clipboard has no Solgame rules. Copy them first.".into());
+            return;
+        };
+        if editor.original.is_none() {
+            editor.name = name;
+        }
+        // Say why if the rules cannot be saved as they are.
+        editor.note = matches!(editor.verdict(), Verdict::Ready(..))
+            .then(|| "Pasted. Save to keep these rules.".into());
+        *self = editor;
     }
 
     fn verdict(&self) -> Verdict {
@@ -230,6 +321,7 @@ impl Editor {
         let spec = self.base.spec();
         match row {
             Row::Name => (),
+            Row::Start => self.start_from(forward),
             Row::Draw => {
                 let choices: Vec<_> = (1..=house_rules::max_draw(spec)).collect();
                 turn(&mut self.rules.draw, &choices, forward);
@@ -270,11 +362,13 @@ impl Editor {
         }
         self.failed = false;
         self.deleting = false;
+        self.note = None;
     }
 
     fn value(&self, row: Row) -> String {
         let number = |n: Option<u8>| n.map_or_else(String::new, |n| n.to_string());
         match row {
+            Row::Start => self.base.metadata().name.into(),
             Row::Name => self.name.clone(),
             Row::Draw => number(self.rules.draw),
             Row::Columns => number(self.rules.columns),
@@ -314,6 +408,8 @@ impl Editor {
 
     fn save(&mut self, path: Option<&Path>) -> Outcome {
         let Verdict::Ready(game, name) = self.verdict() else {
+            // The reason shows where the note was.
+            self.note = None;
             return Outcome::Open;
         };
         let named = Named::new(game, &name).expect("validated own rules");
@@ -366,6 +462,7 @@ impl Editor {
         if backspace || !typed.is_empty() {
             self.failed = false;
             self.deleting = false;
+            self.note = None;
         }
     }
 
@@ -382,6 +479,28 @@ impl Editor {
         if is_key_pressed(Enter) || is_key_pressed(KpEnter) {
             return self.save(path.as_deref());
         }
+        crate::clipboard::settle(&mut self.note);
+        let hit = |button: Rect| click && button.contains(mouse);
+        let control = [LeftControl, RightControl, LeftSuper, RightSuper]
+            .into_iter()
+            .any(is_key_down);
+        if hit(COPY) || (control && is_key_pressed(C)) {
+            self.copy();
+            return Outcome::Open;
+        }
+        if hit(PASTE) || (control && is_key_pressed(V)) {
+            platform::paste();
+            self.pasting = true;
+        }
+        if self.pasting {
+            if let Some(text) = platform::pasted() {
+                self.pasting = false;
+                self.paste(text.as_deref());
+                return Outcome::Open;
+            }
+        }
+        // Some systems also report the letter of a shortcut as typed.
+        let typed = if control { "" } else { typed };
         let back = is_key_down(LeftShift) || is_key_down(RightShift);
         let count = self.rows.len();
         if is_key_pressed(Down) || (is_key_pressed(Tab) && !back) {
@@ -432,9 +551,9 @@ impl Editor {
             Some(_) => "Change your own rules",
             None => "Your own rules",
         };
-        strong(heading, 210., 94., 24., ink);
+        strong(heading, 210., 80., 24., ink);
         let based = format!("Based on {}", self.base.metadata().name);
-        words(&based, 210., 120., 16., muted);
+        words(&based, 210., 106., 16., muted);
         for (index, &setting) in self.rows.iter().enumerate() {
             let r = row(index);
             let baseline = r.y + 23.;
@@ -481,6 +600,8 @@ impl Editor {
                 "Delete these rules? Finished games stay in your history.".to_owned(),
                 true,
             )
+        } else if let Some(note) = &self.note {
+            (note.clone(), false)
         } else {
             match &verdict {
                 Verdict::Refused(why) => (why.clone(), false),
@@ -499,11 +620,11 @@ impl Editor {
         } else {
             muted
         };
-        words(&status, 210., 522., 16., colour);
+        words(&status, 210., 544., 16., colour);
         words(
-            "Up and Down: choose a rule    Left and Right: change it",
+            "Up and Down: choose a rule    Left and Right: change it    Ctrl+C, Ctrl+V: share",
             210.,
-            546.,
+            568.,
             15.,
             muted,
         );
@@ -513,11 +634,13 @@ impl Editor {
             } else {
                 "Delete (Del)"
             };
-            dialog_style::button(DELETE, label, 16., false, false, mouse);
+            dialog_style::button(DELETE, label, 15., false, false, mouse);
         }
-        dialog_style::button(CANCEL, "Cancel (Esc)", 16., false, false, mouse);
+        dialog_style::button(COPY, "Copy rules", 15., false, false, mouse);
+        dialog_style::button(PASTE, "Paste rules", 15., false, false, mouse);
+        dialog_style::button(CANCEL, "Cancel (Esc)", 15., false, false, mouse);
         let ready = matches!(verdict, Verdict::Ready(..));
-        dialog_style::button(SAVE, "Save (Enter)", 16., ready, false, mouse);
+        dialog_style::button(SAVE, "Save (Enter)", 15., ready, false, mouse);
     }
 }
 
@@ -569,6 +692,7 @@ mod tests {
         assert_eq!(
             cells.rows,
             [
+                Row::Start,
                 Row::Name,
                 Row::Empty,
                 Row::Build,
@@ -580,7 +704,7 @@ mod tests {
         );
 
         let mut editor = Editor::open(Variant::DRAW_ONE).unwrap();
-        assert_eq!(editor.rows.len(), 9);
+        assert_eq!(editor.rows.len(), 10);
         assert_eq!(refused(&editor), "Change at least one rule to save.");
         editor.step(Row::Draw, true);
         let Verdict::Ready(game, name) = editor.verdict() else {
@@ -605,7 +729,7 @@ mod tests {
         );
         editor.step(Row::Decks, true);
         assert!(matches!(editor.verdict(), Verdict::Ready(..)));
-        editor.focus = 0;
+        editor.focus = 1;
         editor.type_text(&"å".repeat(MAX_NAME + 5), false);
         assert_eq!(editor.name.chars().count(), MAX_NAME);
         editor.type_text("", true);
@@ -613,12 +737,39 @@ mod tests {
     }
 
     #[test]
+    fn a_new_game_can_start_from_every_kind_and_be_shared() {
+        let mut editor = Editor::new_game().unwrap();
+        for start in STARTS {
+            assert_eq!(editor.base.id().as_str(), start);
+            assert_eq!(editor.rows[editor.focus], Row::Start);
+            assert!(editor.rows.len() > 3, "{start}");
+            editor.step(Row::Start, true);
+        }
+        editor.step(Row::Start, true);
+        editor.step(Row::Cells, true);
+        let Verdict::Ready(game, _) = editor.verdict() else {
+            panic!("FreeCell with five cells is new");
+        };
+        let text = own_rules::share(game, "Five");
+
+        let mut other = Editor::new_game().unwrap();
+        other.paste(Some("no rules"));
+        assert_eq!(other.base.id().as_str(), STARTS[0]);
+        other.paste(Some(&text));
+        assert_eq!((other.name.as_str(), other.rules), ("Five", editor.rules));
+        assert!(matches!(other.verdict(), Verdict::Ready(same, _) if same == game));
+    }
+
+    #[test]
     fn the_dialog_fits_every_window() {
         crate::viewport::assert_modal_fits(
             |client| ModalFrame::at(client, PANEL.size(), PANEL.h, PANEL.point()),
-            &[PANEL, SAVE, CANCEL, DELETE, row(0), row(8)],
+            &[PANEL, SAVE, CANCEL, DELETE, row(0), row(9)],
         );
-        assert!(row(8).bottom() < 505. && !DELETE.overlaps(&CANCEL) && !CANCEL.overlaps(&SAVE));
+        assert!(row(9).bottom() < 528. && SAVE.right() < PANEL.right() - 10.);
+        for pair in [DELETE, COPY, PASTE, CANCEL, SAVE].windows(2) {
+            assert!(!pair[0].overlaps(&pair[1]));
+        }
         assert!(!row(0).overlaps(&row(1)));
     }
 }

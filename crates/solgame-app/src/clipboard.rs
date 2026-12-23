@@ -12,10 +12,11 @@ mod native;
 pub enum Copied {
     Deal,
     GameState,
+    Rules,
 }
 
 impl Copied {
-    const ALL: [Self; 2] = [Self::Deal, Self::GameState];
+    const ALL: [Self; 3] = [Self::Deal, Self::GameState, Self::Rules];
 
     /// Start copying and return the message to show.
     #[cfg(target_arch = "wasm32")]
@@ -38,6 +39,9 @@ impl Copied {
             (Self::GameState, None) => "Copying the game state…",
             (Self::GameState, Some(true)) => "Game state copied to clipboard.",
             (Self::GameState, Some(false)) => "Could not copy the game state.",
+            (Self::Rules, None) => "Copying the rules…",
+            (Self::Rules, Some(true)) => "Rules copied. Another player can paste them here.",
+            (Self::Rules, Some(false)) => "Could not copy the rules.",
         }
     }
 }

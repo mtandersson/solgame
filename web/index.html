@@ -25,7 +25,7 @@ const prefersDark = matchMedia('(prefers-color-scheme: dark)');
 "use strict";
 const status = document.getElementById("status");
 const notice = document.getElementById("notice");
-let started = false, broken = false, restarting = false, picked = null, picker = null, closing = 0, copied = 0, audio = null, database = null;
+let started = false, broken = false, restarting = false, picked = null, pasted = null, picker = null, closing = 0, copied = 0, audio = null, database = null;
 
 function fail(text) {
     if (broken) return;
@@ -298,6 +298,15 @@ miniquad_add_plugin({
                 if (!navigator.clipboard) { copied = 2; return; }
                 navigator.clipboard.writeText(text).then(() => { copied = 1; }, () => { copied = 2; });
             },
+            solgame_paste() {
+                pasted = null;
+                const take = text => { pasted = new TextEncoder().encode(text.slice(0, 65536)); };
+                if (!navigator.clipboard?.readText) { pasted = false; return; }
+                navigator.clipboard.readText().then(take, () => { pasted = false; });
+            },
+            // -1 while the browser decides, -2 when refused.
+            solgame_pasted_len: () => pasted === null ? -1 : pasted ? pasted.length : -2,
+            solgame_pasted_read(content) { memory(content, pasted.length).set(pasted); },
             solgame_play(pointer, length, rate) {
                 try {
                     audio ??= new AudioContext();

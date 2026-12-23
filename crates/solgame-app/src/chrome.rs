@@ -67,6 +67,7 @@ pub fn header() {
     note_shown(Tool::Demo);
     note_shown(Tool::Daily);
     note_shown(Tool::Series);
+    note_shown(Tool::OwnGame);
     note_shown(Tool::Notes);
     note_shown(Tool::Backup);
     let (can_mark, can_return) = BOOKMARK.get();
@@ -670,6 +671,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::Demo
         | Tool::Daily
         | Tool::Series
+        | Tool::OwnGame
         | Tool::Exit => {} // Menu only; no toolbar hit target.
         Tool::Help => {
             draw_circle_lines(cx, cy, 9., 2., c);

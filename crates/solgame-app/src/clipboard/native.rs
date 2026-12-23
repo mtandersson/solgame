@@ -15,6 +15,7 @@ pub fn copy(what: Copied, text: &str) -> String {
     let name = match what {
         Copied::Deal => "Deal",
         Copied::GameState => "Game state",
+        Copied::Rules => "Rules",
     };
     fallback(name, text, user_config("copied.txt"))
 }

@@ -210,6 +210,11 @@ also take another number of columns, free cells and decks. They get a name, a pl
 statistics of their own. F8 on your own rules changes or deletes them; finished
 games stay in the history. Games without these settings do not offer them.
 
+**Game > Make your own game** (W) opens the same dialog for a new game: choose
+what to start from, such as Klondike, FreeCell or Spider, and then each rule in
+turn. **Copy rules** (Ctrl+C) puts the rules on the clipboard as text, and
+**Paste rules** (Ctrl+V) takes over rules that another player sent you.
+
 On a fresh deal or replay, cards glide individually into place, including the
 initial waste card in Golf. A click during the brief animation
 settles the board without selecting or dragging a card; click again to play.

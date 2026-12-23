@@ -338,3 +338,64 @@ fn focus_starts_on_the_first_column_and_announces_like_other_boards() {
     table.change_depth(-1);
     assert_eq!(table.focus, spot(&table, 0, 2));
 }
+
+/// Every game whose run moves stand for single moves through free cells shows
+/// those single moves, on small and large tables.
+#[test]
+fn every_free_cell_game_shows_a_run_card_by_card() {
+    use solgame_core::engine::{registry, MaxRun};
+    let mut shown = Vec::new();
+    for entry in registry::entries() {
+        let through_cells = entry.spec().rules.iter().any(|rule| {
+            (rule.from, rule.to) == (ZoneRole::Tableau, ZoneRole::Tableau)
+                && matches!(rule.max_run, MaxRun::FreeCells | MaxRun::FreeCellsOnly)
+        });
+        if !through_cells {
+            continue;
+        }
+        let id = entry.id().as_str();
+        let found = (1..200).find_map(|seed| {
+            let mut table = GenericTable::new(id, seed).unwrap();
+            for step in 0..90_usize {
+                let actions = table.game.legal_actions();
+                let run = actions.iter().find(|action| {
+                    let columns = |zone: &ZoneId| {
+                        table.game.spec().zones[zone.index()].role == ZoneRole::Tableau
+                    };
+                    matches!(action, Action::Move { from, count: 2.., to }
+                        if columns(from) && columns(to))
+                });
+                if let Some(&run) = run {
+                    return Some((table, run));
+                }
+                let next =
+                    actions.get((seed as usize * 31 + step * step * 7) % actions.len().max(1))?;
+                table.execute(*next).unwrap();
+            }
+            None
+        });
+        let Some((mut table, run)) = found else {
+            // Runs that only empty columns can carry are rare in random play.
+            assert!(
+                entry.spec().zones_of(ZoneRole::Cell).is_empty(),
+                "{id}: no run to move"
+            );
+            continue;
+        };
+        table.set_supermove_speed(1.);
+        table.execute(run).unwrap();
+        let frame = table.supermove_frame();
+        assert!(frame.is_some(), "{id}: {run:?} moved as one");
+        table.advance_supermove(5., false);
+        assert!(table.supermove_frame().is_none());
+        shown.push(id);
+    }
+    for id in [
+        "freecell",
+        "triple-freecell",
+        "chinese-freecell",
+        "double-freecell",
+    ] {
+        assert!(shown.contains(&id), "{id} is not among {shown:?}");
+    }
+}

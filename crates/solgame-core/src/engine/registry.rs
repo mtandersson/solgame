@@ -156,8 +156,6 @@ pub struct DesktopProfile {
     /// Auto plays safe cards home one at a time, and a double or right click
     /// sends a card home unless the player turned that off.
     pub safe_home: bool,
-    /// A run moved in one step is shown card by card through the free places.
-    pub staged_runs: bool,
 }
 
 impl DesktopProfile {
@@ -167,7 +165,6 @@ impl DesktopProfile {
         focus: FocusPolicy::Automatic,
         fan_all: false,
         safe_home: false,
-        staged_runs: false,
     };
 }
 

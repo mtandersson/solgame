@@ -16,7 +16,7 @@ pub fn freecell() -> Arc<GameSpec> {
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, freecell, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::Cells), safe_home: true, staged_runs: true, ..DesktopProfile::DEFAULT },
+    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::Cells), safe_home: true, ..DesktopProfile::DEFAULT },
     family: Family::FreeCell,
     rules: RuleText {
         summary: "All cards are visible. Use four temporary cells to open up moves.",

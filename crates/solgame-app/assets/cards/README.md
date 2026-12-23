@@ -33,6 +33,10 @@ editable project, typeface files or runtime downloads.
 
 ## English Pattern and Wikimedia Commons backs
 
+The original Wikimedia SVGs live in `artwork/english-pattern/` at the repository root.
+Run `scripts/build-english-pattern.sh` to regenerate the three PNG atlases.
+Only the PNGs are bundled with the game.
+
 Both sources are available under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 - [English pattern playing cards deck PLUS CC0](https://commons.wikimedia.org/wiki/File:English_pattern_playing_cards_deck_PLUS_CC0.svg)

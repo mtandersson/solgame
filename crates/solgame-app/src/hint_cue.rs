@@ -101,7 +101,8 @@ pub(crate) fn visible_indices(
                 continue;
             }
             let w = r.w * 0.22 + 7.;
-            let h = (r.h * 0.25).min(height) + 7.;
+            let corner = solgame_app::board::index_strip(r.size()).unwrap_or(0.);
+            let h = corner.max(r.h * 0.25).min(height) + 7.;
             indices.push(turned(Rect::new(r.x - 7., r.y - 7., w + 7., h + 7.)));
             if i + 1 == cards.len() || board.whole_faces() {
                 indices.push(turned(Rect::new(

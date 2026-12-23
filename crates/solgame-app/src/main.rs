@@ -77,7 +77,7 @@ use app_tests::{column_spot, spider_spec};
 use appearance::{Appearance, InputStyle};
 use appearance_panel::{FacePicker, FacePickerAction, Panel};
 use art::{
-    card_back_themed, card_turning, centered, draw_flights, face_band, face_themed, focus_frame,
+    card_back_themed, card_turning, centered, covered_face, draw_flights, face_themed, focus_frame,
     frame, plate, rgb, words,
 };
 use catalog::{Catalog, CatalogAction};
@@ -1257,6 +1257,10 @@ async fn main() {
         viewport::limit_for(monitor.pixels_per_mm(screen_dpi_scale()));
         let client = vec2(screen_width(), screen_height());
         let viewport = Viewport::new(client, vec2(W, H));
+        solgame_app::board::set_index_strip(
+            art::index_share(look.face),
+            client.x / viewport::projected().w,
+        );
         set_camera(&viewport.camera());
         let (mx, my) = mouse_position();
         let cursor = vec2(mx, my);

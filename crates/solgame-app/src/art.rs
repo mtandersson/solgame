@@ -607,6 +607,54 @@ pub fn face_band(r: Rect, card: Card, theme: FaceTheme) {
     );
 }
 
+/// How much of a card's height shows its corner rank and suit, with a little
+/// paper below them.
+pub fn index_share(theme: FaceTheme) -> f32 {
+    const MARGIN: f32 = 0.02;
+    let drawn = if theme == FaceTheme::LargeIndex {
+        38.2 / 134.
+    } else {
+        32.4 / 134.
+    };
+    let printed = illustrated::corner_share(theme);
+    // Our own index is painted over the deck's, which may reach further down.
+    let share = printed.map_or(drawn, |printed| {
+        if own_index() {
+            printed.max(drawn)
+        } else {
+            printed
+        }
+    });
+    share + MARGIN
+}
+
+/// A face-up card of which only the strip above the next card shows: its own
+/// face if the strip holds the corner rank and suit, otherwise a label.
+pub fn covered_face(r: Rect, shown: f32, card: Card, theme: FaceTheme) {
+    if solgame_app::board::index_strip(r.size()).is_some_and(|needed| shown >= needed - 0.1) {
+        face_themed(r, card, theme);
+    } else {
+        face_band(Rect::new(r.x, r.y, r.w, shown), card, theme);
+    }
+}
+
+/// Draw face-up cards that travel together: one that lies partly under the next
+/// looks as it does in a column.
+pub fn stacked_faces(cards: &[(Card, Rect)], theme: FaceTheme) {
+    for (i, &(card, r)) in cards.iter().enumerate() {
+        match cards.get(i + 1).and_then(|&(_, next)| strip_above(r, next)) {
+            Some(shown) => covered_face(r, shown, card, theme),
+            None => face_themed(r, card, theme),
+        }
+    }
+}
+
+/// How much of a card shows above the next one, if that lies straight below it.
+fn strip_above(r: Rect, next: Rect) -> Option<f32> {
+    let down = next.y - r.y;
+    ((next.x - r.x).abs() < 1. && down > 0. && down < r.h).then_some(down)
+}
+
 /// Draw text rotated half a turn about its baseline origin `(x, y)`.
 fn strong_upside_down(text: &str, x: f32, y: f32, size: f32, color: Color) {
     before_text(text, size, true);
@@ -873,11 +921,19 @@ pub fn card_turning(
 /// Draw the cards on their way between piles, above the board.
 pub fn draw_flights(theme: FaceTheme) {
     let back = crate::card_flight::with(|f| f.back());
-    for flown in crate::card_flight::with(|f| f.finish()) {
+    let flying = crate::card_flight::with(|f| f.finish());
+    for (i, flown) in flying.iter().enumerate() {
         let r = flown.rect;
+        let above = flying
+            .get(i + 1)
+            .filter(|next| flown.angle == 0. && next.angle == 0. && next.turn.is_none())
+            .and_then(|next| strip_above(r, next.rect));
         turned(r, flown.angle, || match flown.turn {
             Some(phase) => card_turning(r, phase, flown.card, flown.face_up, theme, back),
-            None if flown.face_up => face_themed(r, flown.card, theme),
+            None if flown.face_up => match above {
+                Some(shown) => covered_face(r, shown, flown.card, theme),
+                None => face_themed(r, flown.card, theme),
+            },
             None => card_back_themed(r, back),
         });
     }
@@ -925,6 +981,26 @@ mod tests {
         assert!(!flip_shape(0.49).1 && flip_shape(0.5).1);
         let (end, face) = flip_shape(1.0);
         assert!((end - 1.0).abs() < 1e-5 && face);
+    }
+
+    #[test]
+    fn a_card_is_covered_only_by_one_straight_below_it() {
+        let card = Rect::new(100., 100., 80., 100.);
+        assert_eq!(strip_above(card, card.offset(vec2(0., 30.))), Some(30.));
+        for apart in [vec2(0., 0.), vec2(0., 120.), vec2(20., 30.), vec2(0., -30.)] {
+            assert_eq!(strip_above(card, card.offset(apart)), None);
+        }
+    }
+
+    #[test]
+    fn every_deck_keeps_its_corner_above_the_middle_of_the_card() {
+        for theme in FaceTheme::ALL {
+            let share = index_share(theme);
+            assert!((0.2..0.5).contains(&share), "{theme:?}: {share}");
+            if let Some(area) = illustrated::index_area(theme) {
+                assert!(share > area.bottom(), "{theme:?}");
+            }
+        }
     }
 
     #[test]

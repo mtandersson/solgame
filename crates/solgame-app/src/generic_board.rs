@@ -7,6 +7,7 @@
 use crate::board::{BoardLayout, TableauView, Zone};
 use crate::desktop;
 use crate::dial::{self, Dial};
+use crate::large_board;
 use crate::table_motion::SweptRun;
 use macroquad::prelude::{Rect, Vec2};
 use solgame_core::engine::{
@@ -37,6 +38,9 @@ struct Free {
     cell_fan_height: Option<f32>,
     /// Turned piles that fan along their own axis (Clock).
     dial: Option<Dial>,
+    /// How far down each pile may reach on a three- or four-deck table, which
+    /// has sized itself to the window already.
+    floors: Option<Vec<f32>>,
 }
 
 const CARD: (f32, f32) = (86., 108.);
@@ -48,6 +52,22 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         return None;
     };
     let spec = game.spec();
+    if grid == Grid::Large {
+        let (x, width) = crate::board::visible_span();
+        let bottom = crate::board::TABLEAU_BOTTOM + crate::board::extra_height();
+        let area = Rect::new(x, large_board::TOP, width, bottom - large_board::TOP);
+        let piles = large_board::arrange(spec, area);
+        return Some(Free {
+            slots: piles.slots,
+            order: (0..spec.zones.len()).map(|i| ZoneId(i as u16)).collect(),
+            step: (0., 0.),
+            fan_all: false,
+            fan_height: None,
+            cell_fan_height: None,
+            dial: None,
+            floors: Some(piles.floors),
+        });
+    }
     let place = |f: &dyn Fn(usize, ZoneRole, (u8, u8)) -> (f32, f32)| -> Vec<Rect> {
         spec.zones
             .iter()
@@ -69,6 +89,7 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         )
     });
     let (slots, step) = match grid {
+        Grid::Large => unreachable!("arranged above"),
         Grid::CentralTarget => (
             place(&|_, role, (column, row)| {
                 let column = f32::from(column);
@@ -246,6 +267,7 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         step,
         fan_all,
         dial,
+        floors: None,
         cell_fan_height: matches!(grid, Grid::LayeredCells).then_some(145.),
         fan_height: match grid {
             Grid::Fans(_) => Some(190.),
@@ -354,6 +376,8 @@ struct WasteFan {
 impl WasteFan {
     /// Share of a card's width that shows the rank and suit in its corner.
     const ACROSS: f32 = 0.25;
+    /// Narrow cards have a larger label, which needs this much for a Ten.
+    const NARROW_ACROSS: f32 = 30.;
     const DOWN: f32 = 25.;
     /// How far a fan that runs down starts above the waste slot.
     const LIFT: f32 = 19.;
@@ -363,7 +387,11 @@ impl WasteFan {
     /// `others` are the slots of all other piles, `right` the edge of the table.
     fn fit(zone: ZoneId, draw: u8, slot: Rect, others: &[Rect], right: f32) -> Self {
         let covered = f32::from(draw.max(2) - 1);
-        let across = slot.w * Self::ACROSS;
+        let across = if slot.w <= crate::board::NARROW_CARD {
+            Self::NARROW_ACROSS
+        } else {
+            slot.w * Self::ACROSS
+        };
         let beside = others
             .iter()
             .filter(|o| o.x > slot.x && o.y < slot.bottom() && o.bottom() > slot.y)
@@ -553,6 +581,7 @@ impl GenericBoard {
     pub fn shows_empty(&self, game: &RuleGame, zone: ZoneId) -> bool {
         let spec = &game.spec().zones[zone.index()];
         self.free.is_none()
+            || self.is_large()
             || matches!(
                 spec.role,
                 ZoneRole::Stock | ZoneRole::Waste | ZoneRole::Foundation | ZoneRole::Reserve
@@ -637,6 +666,7 @@ impl GenericBoard {
                     fan_height: None,
                     cell_fan_height: None,
                     dial: None,
+                    floors: None,
                 })
                 .or_else(|| free_layout(game, profile)),
             layout,
@@ -682,6 +712,11 @@ impl GenericBoard {
         self.free.is_some()
     }
 
+    /// Whether this is a three- or four-deck table with columns to match.
+    pub fn is_large(&self) -> bool {
+        self.free.as_ref().is_some_and(|free| free.floors.is_some())
+    }
+
     /// How far the zone's cards are turned, in radians clockwise, each around
     /// the centre of its rectangle. Zero on every table but Clock's ring.
     pub fn angle(&self, zone: ZoneId) -> f32 {
@@ -713,6 +748,13 @@ impl GenericBoard {
             let cards = game.zone(zone);
             if let Some(dial) = &free.dial {
                 return dial.cards(zone.index(), cards.iter().map(|card| card.face_up));
+            }
+            if let Some(floors) = &free.floors {
+                let faces = cards.iter().map(|card| card.face_up);
+                if self.fanned(game, zone) {
+                    return large_board::fan(base, floors[zone.index()], faces);
+                }
+                return vec![base; cards.len()];
             }
             // Squeeze a long fan before the next row or the board bottom.
             let bottom = crate::board::TABLEAU_BOTTOM + crate::board::extra_height();
@@ -1110,6 +1152,7 @@ mod tests {
             fan_height: Some(170.),
             cell_fan_height: None,
             dial: None,
+            floors: None,
         };
         let game = generic("brunswick", 9);
         let spec = game.spec();
@@ -1127,6 +1170,7 @@ mod tests {
                 slots: free.slots.clone(),
                 order: free.order.clone(),
                 dial: None,
+                floors: None,
                 ..free
             });
             let end = board.card_rects(&game, zone).last().unwrap().y;

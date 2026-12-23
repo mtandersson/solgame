@@ -42,6 +42,24 @@ pub fn cards_fill_table() -> bool {
     CARDS_FILL_TABLE.get()
 }
 
+/// Widest card, in board units, whose ordinary corner index is too small to read
+/// at the default window size.
+pub const NARROW_CARD: f32 = 64.;
+
+thread_local! {
+    static NARROW_CARDS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the table being shown may have cards too narrow for ordinary faces
+/// (the three- and four-deck games).
+pub fn set_narrow_cards(narrow: bool) {
+    NARROW_CARDS.set(narrow);
+}
+
+pub fn narrow_cards() -> bool {
+    NARROW_CARDS.get()
+}
+
 /// Tell the layouts which horizontal span of board space is on screen. Wider
 /// than the nominal board, the piles spread apart (up to a limit) and stay centred.
 pub fn set_visible_span(x: f32, width: f32) {
@@ -584,7 +602,9 @@ impl BoardLayout {
             .collect()
     }
 
-    fn overlap_steps(self, visible: usize, hidden: usize, room: f32) -> (f32, f32) {
+    /// How far apart the face-up and face-down cards of a stack lie when its
+    /// top card may start at most `room` below its first.
+    pub(crate) fn overlap_steps(self, visible: usize, hidden: usize, room: f32) -> (f32, f32) {
         let spacing = crate::card_spacing::factor();
         let fits = |spacing: f32| (visible as f32 * 25. + hidden as f32 * 13.) * spacing <= room;
         // Roomy only spends spare room: a stack that no longer fits is laid out

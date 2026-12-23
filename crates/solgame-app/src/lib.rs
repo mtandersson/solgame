@@ -15,6 +15,7 @@ pub mod generic_board;
 pub mod generic_table;
 pub mod history;
 pub mod host;
+mod large_board;
 pub mod own_rules;
 pub mod platform;
 pub mod pyramid_board;

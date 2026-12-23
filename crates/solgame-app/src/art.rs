@@ -558,6 +558,11 @@ pub fn face_band(r: Rect, card: Card, theme: FaceTheme) {
     let ink = face_ink(card.suit, theme);
     let label = rank_label(card.rank.value());
     let x = r.x + 6.;
+    // A Ten is too wide for the narrowest cards at full size.
+    let room = r.w - 9.;
+    let wanted = text_width_bold(label, font) + 2. * radius + 3.;
+    let shrink = (room / wanted).min(1.);
+    let (font, radius) = ((font * shrink).floor().max(1.), radius * shrink);
     strong(label, x, r.y + baseline, font, ink);
     let width = text_width_bold(label, font);
     pip(
@@ -584,6 +589,19 @@ fn strong_upside_down(text: &str, x: f32, y: f32, size: f32, color: Color) {
     });
 }
 
+/// The face of a card on a table with very many columns: the label its covered
+/// neighbours show, at the same place and size, above one large pip.
+fn narrow_face(r: Rect, card: Card, theme: FaceTheme) {
+    const LABEL: f32 = 22.;
+    plate(Rect::new(r.x, r.y + 1., r.w, r.h), 4., rgb(theme.plate().0));
+    plate(r, 4., rgb(theme.plate().1));
+    let label = LABEL.min(r.h * 0.4);
+    face_band(Rect::new(r.x, r.y, r.w, label), card, theme);
+    let ink = face_ink(card.suit, theme);
+    let y = r.y + label + (r.h - label) * 0.46;
+    pip(card.suit, r.center().x, y, r.w * 0.24, ink);
+}
+
 pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
     if r.w <= 0. || r.h <= 0. {
         return;
@@ -591,6 +609,9 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
     let contrast = crate::view_options::current().contrast;
     if contrast {
         draw_rectangle_lines(r.x - 1., r.y - 1., r.w + 2., r.h + 2., 5., WHITE);
+    }
+    if r.w <= solgame_app::board::NARROW_CARD && solgame_app::board::narrow_cards() {
+        return narrow_face(r, c, theme);
     }
     let illustrated = illustrated::draw(r, c, theme);
     if illustrated && !(contrast || crate::appearance::four_colour_suits()) {

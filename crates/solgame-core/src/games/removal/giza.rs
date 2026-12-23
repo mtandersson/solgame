@@ -66,6 +66,7 @@ pub fn giza() -> Arc<GameSpec> {
         reach: None,
         clock: None,
         gather: None,
+        rotations: None,
         win: WinRule::AllCardsIn(ZoneRole::Discard),
     };
     spec.validate().expect("built-in Giza rules are valid");

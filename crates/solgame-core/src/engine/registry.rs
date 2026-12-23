@@ -126,6 +126,8 @@ pub enum Grid {
     PackedRows,
     Dial,
     Peaks,
+    /// Sixteen or so columns in an arc that opens upwards, around the foundations.
+    Crescent,
     /// Pyramids of any size, also upside down or side by side.
     Pyramids,
 }
@@ -773,6 +775,8 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::terrace::double_signora::DEFINITION,
     crate::games::terrace::wood::DEFINITION,
     crate::games::terrace::balcony::DEFINITION,
+    crate::games::fan::crescent::DEFINITION,
+    crate::games::fan::crescent_four::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1633,6 +1637,8 @@ mod tests {
             crate::games::terrace::double_signora::double_signora(),
             crate::games::terrace::wood::wood(),
             crate::games::terrace::balcony::balcony(),
+            crate::games::fan::crescent::crescent(),
+            crate::games::fan::crescent_four::crescent_four(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

@@ -21,6 +21,8 @@ const ARTICLES: &[(&str, &str)] = &[
     ("citadel", "Citadel_(solitaire)"),
     ("clock", "Clock_(card_game)"),
     ("congress", "Congress_(card_game)"),
+    ("crescent", "Crescent_(solitaire)"),
+    ("crescent-four", "Crescent_(solitaire)"),
     ("cruel", "Cruel_(solitaire)"),
     ("diplomat", "Diplomat_(card_game)"),
     ("doublets", "Doublets_(solitaire)"),

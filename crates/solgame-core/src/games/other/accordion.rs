@@ -64,6 +64,7 @@ pub fn accordion() -> Arc<GameSpec> {
         }),
         clock: None,
         gather: None,
+        rotations: None,
         win: WinRule::OnePile(ZoneRole::Tableau),
     };
     spec.validate().expect("built-in spec is valid");

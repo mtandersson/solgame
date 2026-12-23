@@ -1197,6 +1197,17 @@ fn stock(spec: &GameSpec) -> Option<String> {
     if spec.gather.is_some() {
         return None;
     }
+    if let Some(times) = spec.rotations {
+        return Some(format!(
+            "There is no stock. {}, whenever you like, you can turn the columns (D): the bottom \
+             card of every column moves to its top, and the other cards keep their order.",
+            match times {
+                1 => "Once".to_owned(),
+                2 => "Twice".to_owned(),
+                times => format!("{} times", capital(&number(times.into()))),
+            }
+        ));
+    }
     if spec.first_of(Stock).is_none() {
         return Some("All cards are dealt at the start; there is no stock.".into());
     }

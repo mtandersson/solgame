@@ -56,6 +56,7 @@ pub(super) fn common(identity: BuiltinIdentity, decks: u8, columns: u8) -> GameS
         reach: None,
         clock: None,
         gather: None,
+        rotations: None,
         flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     }

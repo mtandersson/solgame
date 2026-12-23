@@ -116,6 +116,7 @@ pub(super) fn build_garden(identity: BuiltinIdentity, tableau_runs: bool) -> Arc
         reach: None,
         clock: None,
         gather: None,
+        rotations: None,
         flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };

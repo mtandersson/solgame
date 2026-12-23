@@ -90,6 +90,7 @@ fn plain(spec: &GameSpec) -> bool {
         && spec.zones_of(Reserve).len() <= 4
         && between(spec).is_some()
         && spec.gather.is_none()
+        && spec.rotations.is_none()
         && spec.run_suits.is_none()
         && spec
             .zones

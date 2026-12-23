@@ -61,6 +61,9 @@ pub fn caption(game: &RuleGame, action: Action) -> String {
         Action::Redeal if spec.gather.is_some() => {
             "The cards on the table are gathered and dealt again.".into()
         }
+        Action::Redeal if spec.rotations.is_some() => {
+            "Nothing more can be done here, so every bottom card comes to the top.".into()
+        }
         Action::Redeal => {
             "Nothing more can be done here, so the loose cards are dealt again.".into()
         }

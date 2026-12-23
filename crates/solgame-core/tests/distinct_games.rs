@@ -54,7 +54,7 @@ fn fingerprint(entry: &registry::Entry) -> String {
         spec.pair,
         spec.refill,
         spec.compaction,
-        spec.gather,
+        (&spec.gather, spec.rotations),
     )
 }
 

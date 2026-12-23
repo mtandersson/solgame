@@ -65,6 +65,7 @@ pub fn links() -> Arc<GameSpec> {
         reach: None,
         clock: None,
         gather: None,
+        rotations: None,
         flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Discard),
     };

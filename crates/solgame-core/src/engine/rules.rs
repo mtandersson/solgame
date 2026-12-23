@@ -1199,8 +1199,10 @@ impl Game for RuleGame {
             .spec
             .ordered_fans()
             .is_some_and(|batch| self.ordered_fans_change(usize::from(batch)))
-            || (self.spec.gather.is_some() && self.check_redeal().is_ok())
+            || ((self.spec.gather.is_some() || self.spec.rotations.is_some())
+                && self.check_redeal().is_ok())
             || (out.is_empty()
+                && self.spec.rotations.is_none()
                 && self
                     .spec
                     .manual_redeal_limit()
@@ -1264,6 +1266,8 @@ impl Game for RuleGame {
             Action::Redeal => {
                 if let Some(rule) = self.spec.gather.clone() {
                     self.redeal_gathered(&rule);
+                } else if self.spec.rotations.is_some() {
+                    self.rotate_columns();
                 } else if let Some(batch) = self.spec.ordered_fans() {
                     self.redeal_ordered_fans(usize::from(batch));
                 } else if let Some((batch, _)) = self.spec.shuffled_fans() {

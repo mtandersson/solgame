@@ -1271,6 +1271,9 @@ impl GenericTable {
             match action {
                 Action::DealRow => "Stock row dealt.",
                 Action::Fill => "Grid filled.",
+                Action::Redeal if self.game.spec().rotations.is_some() => {
+                    "The bottom cards are on top."
+                }
                 Action::Redeal => "Loose cards redealt.",
                 _ => "Stock played.",
             }
@@ -1281,10 +1284,17 @@ impl GenericTable {
                 Action::Redeal
                     if self.game.spec().manual_redeal_limit() == Some(self.game.redeals_used()) =>
                 {
-                    "No redeals left."
+                    if self.game.spec().rotations.is_some() {
+                        "No turns left."
+                    } else {
+                        "No redeals left."
+                    }
                 }
                 Action::Redeal if self.game.spec().has_unlimited_redeal() => {
                     "Redeal would leave the fans unchanged."
+                }
+                Action::Redeal if self.game.spec().rotations.is_some() => {
+                    "No pile has a card to bring up."
                 }
                 Action::Redeal => "Play the available moves before redealing.",
                 _ if self.vegas_stock_exhausted() => "All Vegas stock passes used.",

@@ -100,6 +100,7 @@ pub(super) fn grid(
         reach: None,
         clock: None,
         gather: None,
+        rotations: None,
         flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Discard),
     }

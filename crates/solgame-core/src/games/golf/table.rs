@@ -130,6 +130,7 @@ impl Table {
             reach: None,
             clock: None,
             gather: None,
+            rotations: None,
             flip_exposed: false,
             win: if role == Waste {
                 WinRule::ZonesEmpty(Tableau)

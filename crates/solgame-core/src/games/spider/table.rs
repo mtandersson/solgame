@@ -234,6 +234,7 @@ impl Table {
             reach: None,
             clock: None,
             gather: None,
+            rotations: None,
             win: match self.finish {
                 Finish::Columns(link) => WinRule::SortedColumns(link),
                 _ => WinRule::AllCardsIn(Foundation),

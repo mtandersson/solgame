@@ -46,18 +46,25 @@ pub fn cards_fill_table() -> bool {
 /// at the default window size.
 pub const NARROW_CARD: f32 = 64.;
 
+/// The same limit in screen pixels: a corner index is about 12 pixels high here.
+const NARROW_CARD_PIXELS: f32 = 75.;
+
 thread_local! {
-    static NARROW_CARDS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static NARROW_LIMIT: std::cell::Cell<f32> = const { std::cell::Cell::new(0.) };
 }
 
-/// Whether the table being shown may have cards too narrow for ordinary faces
-/// (the three- and four-deck games).
-pub fn set_narrow_cards(narrow: bool) {
-    NARROW_CARDS.set(narrow);
+/// Tell the faces how many screen pixels a board unit takes, if the table being
+/// shown may have cards too narrow for ordinary faces (the three- and four-deck
+/// games). In a large window even their cards are large enough.
+pub fn set_narrow_cards(pixels_per_unit: Option<f32>) {
+    NARROW_LIMIT.set(pixels_per_unit.map_or(0., |scale| {
+        NARROW_CARD.min(NARROW_CARD_PIXELS / scale.max(0.01))
+    }));
 }
 
-pub fn narrow_cards() -> bool {
-    NARROW_CARDS.get()
+/// Whether a card this wide needs the face with the large label.
+pub fn is_narrow_card(width: f32) -> bool {
+    width <= NARROW_LIMIT.get()
 }
 
 /// Tell the layouts which horizontal span of board space is on screen. Wider
@@ -715,6 +722,17 @@ mod tests {
             ys,
             [board.row, board.row + 13., board.row + 26., board.row + 51.]
         );
+    }
+
+    #[test]
+    fn only_cards_that_are_small_on_the_screen_get_the_large_label() {
+        // Quadruple Klondike's waste in a small and in a large window.
+        set_narrow_cards(Some(1.17));
+        assert!(is_narrow_card(56.) && !is_narrow_card(66.));
+        set_narrow_cards(Some(2.06));
+        assert!(!is_narrow_card(56.));
+        set_narrow_cards(None);
+        assert!(!is_narrow_card(30.));
     }
 
     #[test]

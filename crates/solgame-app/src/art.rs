@@ -292,8 +292,13 @@ impl FaceTheme {
         match self {
             Self::Classic => (0x9b998d, 0xfffbef),
             Self::LargeIndex => (0x343b3c, 0xffffff),
-            Self::Illustrated => (0x8c8c8c, 0xfefefe),
-            _ => (0x8c8c8c, 0xffffff),
+            Self::Traditional => (0x8c8c8c, 0xffffff),
+            // Sampled from the pictures, so a covered card matches its neighbours.
+            Self::Illustrated => (0x8d8d8d, 0xfefefe),
+            Self::Woodcut => (0xc0af8d, 0xf6f3ec),
+            Self::Ornamental => (0xa8ab8e, 0xecf1d1),
+            Self::RetroPixel => (0x323840, 0xffffff),
+            Self::Cartoon => (0xb4b5b6, 0xf3f4f5),
         }
     }
 }
@@ -494,9 +499,23 @@ const PIPS: [&[(u8, f32)]; 10] = [
         (2, 1.),
     ],
 ];
+/// Ink for text and symbols drawn by us. The bright reds of some decks are hard
+/// to read as text, so picture decks get a darker one here.
 pub(crate) fn face_ink(suit: Suit, theme: FaceTheme) -> Color {
+    let theme = if illustrated::has(theme) {
+        FaceTheme::Traditional
+    } else {
+        theme
+    };
     suit_ink(suit, theme, crate::appearance::four_colour_suits())
 }
+
+/// Whether picture decks get our corner index instead of their printed one.
+fn own_index() -> bool {
+    crate::view_options::current().contrast || crate::appearance::four_colour_suits()
+}
+
+/// The deck's own ink, or the four suit colours.
 fn suit_ink(suit: Suit, theme: FaceTheme, four: bool) -> Color {
     if four {
         // Hue as well as shape: green clubs and blue diamonds, dark enough to stay readable.
@@ -512,8 +531,16 @@ fn suit_ink(suit: Suit, theme: FaceTheme, four: bool) -> Color {
         (false, FaceTheme::LargeIndex) => 0x111820,
         (true, FaceTheme::Classic) => 0xa22d3d,
         (false, FaceTheme::Classic) => 0x243b3d,
-        (true, _) => 0xc0262d,
-        (false, _) => 0x1a1a1a,
+        (true, FaceTheme::Traditional) => 0xc0262d,
+        (false, FaceTheme::Traditional) => 0x1a1a1a,
+        (true, FaceTheme::Illustrated) => 0xff3333,
+        (false, FaceTheme::Illustrated) => 0x333333,
+        (true, FaceTheme::Woodcut) => 0xa62b22,
+        (false, FaceTheme::Woodcut) => 0x23262b,
+        (true, FaceTheme::RetroPixel) => 0xb32029,
+        (false, FaceTheme::RetroPixel) => 0x111f1f,
+        (true, FaceTheme::Ornamental | FaceTheme::Cartoon) => 0xff0000,
+        (false, FaceTheme::Ornamental | FaceTheme::Cartoon) => 0x000000,
     })
 }
 
@@ -555,7 +582,13 @@ pub fn face_band(r: Rect, card: Card, theme: FaceTheme) {
         2.8,
         rgb(theme.plate().1),
     );
-    let ink = face_ink(card.suit, theme);
+    let ink = if own_index() {
+        face_ink(card.suit, theme)
+    } else if illustrated::label(r, card, theme) {
+        return;
+    } else {
+        suit_ink(card.suit, theme, false)
+    };
     let label = rank_label(card.rank.value());
     let x = r.x + 6.;
     // A Ten is too wide for the narrowest cards at full size.
@@ -590,7 +623,8 @@ fn strong_upside_down(text: &str, x: f32, y: f32, size: f32, color: Color) {
 }
 
 /// The face of a card on a table with very many columns: the label its covered
-/// neighbours show, at the same place and size, above one large pip.
+/// neighbours show, at the same place and size, above one large pip. Only for the
+/// themes drawn in code; the others show their pictures at every size.
 fn narrow_face(r: Rect, card: Card, theme: FaceTheme) {
     const LABEL: f32 = 22.;
     plate(Rect::new(r.x, r.y + 1., r.w, r.h), 4., rgb(theme.plate().0));
@@ -610,11 +644,13 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
     if contrast {
         draw_rectangle_lines(r.x - 1., r.y - 1., r.w + 2., r.h + 2., 5., WHITE);
     }
-    if r.w <= solgame_app::board::NARROW_CARD && solgame_app::board::narrow_cards() {
+    // A picture deck keeps its pictures, so that the whole table looks alike,
+    // unless the player asked for a clearer index than it has.
+    if solgame_app::board::is_narrow_card(r.w) && (own_index() || !illustrated::has(theme)) {
         return narrow_face(r, c, theme);
     }
     let illustrated = illustrated::draw(r, c, theme);
-    if illustrated && !(contrast || crate::appearance::four_colour_suits()) {
+    if illustrated && !own_index() {
         return;
     }
     // Everything is laid out on a 96 x 134 reference card and scaled to `r`.
@@ -623,11 +659,17 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
     let large = theme == FaceTheme::LargeIndex;
     if illustrated {
         // Keep the original centre illustration and replace both baked-in indices.
+        let mut cover = Rect::new(u, v, 20. * u, 35. * v);
+        if let Some(area) = illustrated::index_area(theme) {
+            let printed = Rect::new(area.x * r.w, area.y * r.h, area.w * r.w, area.h * r.h);
+            cover = cover.combine_with(printed);
+        }
         for (x, y) in [
-            (r.x + u, r.y + v),
-            (r.right() - 21. * u, r.bottom() - 36. * v),
+            (r.x + cover.x, r.y + cover.y),
+            (r.right() - cover.right(), r.bottom() - cover.bottom()),
         ] {
-            plate(Rect::new(x, y, 20. * u, 35. * v), 3. * u, WHITE);
+            let paper = rgb(theme.plate().1);
+            plate(Rect::new(x, y, cover.w, cover.h), 3. * u, paper);
         }
     } else {
         plate(

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::table::{columns_then_cells, Table};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText, ALTERNATE,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::GameSpec;
 
@@ -28,15 +28,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ba
     rules: RuleText {
         summary: "Ten uneven columns, only two cells, and gaps for Kings alone.",
         layout: "All 52 cards lie open in ten columns: one to eight cards, then two more columns of eight. The two cells start empty.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "A cleared column is of no use until a King is free to go there. Free the Kings first.",
-        objective: "Build four suited foundations from Ace through King.",
-        moves: &[
-            ALTERNATE,
-            "Only a King, or a run it leads, starts an empty column. A run may hold one card more than there are empty cells.",
-            "Each cell holds one card of any kind.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two cells", "kings only", "uneven columns"],

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::classic::bakers_dozen;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, FOUNDATIONS,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{EmptyAccepts, GameId, GameSpec, ZoneRole};
 use crate::Rank;
@@ -44,14 +44,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         rules: RuleText {
             summary: "Build down by rank and reserve vacancies for Kings.",
             layout: "Thirteen open columns of four cards, dealt without rearranging Kings.",
-            stock: "All cards start on the table; there is no stock.",
             tip: "An empty column gives an exposed King somewhere to go.",
-            objective: FOUNDATIONS,
-            moves: &[
-                "Move one card onto a card exactly one rank higher, regardless of suit or colour.",
-                "Only a King fills an empty column.",
-                "Build up in suit from Ace. A foundation top can return to a legal column.",
-            ],
+            ..RuleText::FROM_SPEC
         },
         difficulty: Difficulty::Moderate,
         tags: &["open tableau", "one card at a time"],

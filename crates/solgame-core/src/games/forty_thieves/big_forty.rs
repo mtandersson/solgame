@@ -36,15 +36,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bi
     rules: RuleText {
         summary: "Forty of the 52 cards are on the table, and the other twelve come round again and again.",
         layout: "Ten columns hold four open cards each. The other 12 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. You can turn the waste over as often as you like.",
         tip: "All depends on the first empty column. Give up a tidy run for it if you must.",
-        objective: "Build four suited foundations from Ace through King.",
-        moves: &[
-            "Build columns down one rank at a time in the same suit.",
-            "Move an ordered run of one suit as one.",
-            "An empty column takes any single card or movable run.",
-            "Play top cards and the top of the waste to the foundations. Cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["one deck", "suited runs", "unlimited redeals"],

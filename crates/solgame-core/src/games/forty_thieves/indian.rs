@@ -68,14 +68,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, in
     rules: RuleText {
         summary: "Build down across different suits and clear the hidden cards.",
         layout: "Ten columns start with a hidden card under two open cards. One open card starts in the waste.",
-        stock: "Draw one card at a time. The 73 stock cards get one pass.",
         tip: "A card of the same colour can fit, provided its suit is different.",
-        objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
-        moves: &[
-            "Move one top card onto the next higher rank of a different suit or into a vacancy.",
-            "Turn newly exposed cards up. Only the top waste card can move.",
-            "Start each suited foundation with an Ace. A foundation top can return to a legal column or move to the other foundation of its suit if it fits.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundation building", "single cards"],

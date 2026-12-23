@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::builders::build;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, FOUNDATIONS,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{GameId, GameSpec, Redeals};
 use crate::KlondikeLayout;
@@ -28,15 +28,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, yu
     rules: RuleText {
         summary: "Move whole groups of exposed cards without putting them in order first.",
         layout: "The first column starts with one open card. The remaining six have one through six hidden cards and five open cards each.",
-        stock: "There is no stock or waste; all cards start in the columns.",
         tip: "Use the loose group rule to reach buried cards, even when the moved cards are not in sequence.",
-        objective: FOUNDATIONS,
-        moves: &[
-            "Lift any face-up card with every card covering it, even if they are unordered.",
-            "Only the leading card has to fit: one rank lower and the opposite colour.",
-            "A King must lead a move into an empty column. Reveal any card you uncover.",
-            "You may bring a foundation’s top card back down if it fits a column.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "unordered groups", "no stock"],

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::builders::open_castle;
 use crate::engine::registry::{
     BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText, FOUNDATIONS,
+    RuleText,
 };
 use crate::engine::{GameSpec, RankStep, SuitRule};
 
@@ -26,15 +26,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st
     rules: RuleText {
         summary: "Build down by rank and move only one exposed card at a time.",
         layout: "Eight columns hold all 52 cards face up: seven in each of the first four, six in each of the last four. The four foundations start empty.",
-        stock: "There is no stock, waste or redeal.",
         tip: "Free a column when you can; its empty space can hold any exposed card.",
-        objective: FOUNDATIONS,
-        moves: &[
-            "An ordinary move takes the top card. Drag a linked stack if spare columns can hold the separate steps.",
-            "Build columns down one rank at a time, regardless of suit or colour.",
-            "Any exposed card can fill an empty column.",
-            "Start a foundation with an ace, then build up in the same suit. Cards cannot move back from foundations.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["foundations", "single card", "open tableau", "no stock"],

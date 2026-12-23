@@ -40,15 +40,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, hi
     rules: RuleText {
         summary: "Build up regardless of suit. Move single cards.",
         layout: "Deal across ten columns (7, 6, 5, 4, 3, 2, 3, 4, 5, 6 cards). Expose up to 1 per column.",
-        stock: "Draw 1 at a time from 59 cards. One redeal.",
         tip: "Expose the long columns first and keep low cards ready for a new climb.",
-        objective: "Build eight suited foundations from King down to Ace.",
-        moves: &[
-            "Build up regardless of suit.",
-            "Move single cards. Any card can lead into a space.",
-            "Draw 1 at a time from 59 cards. One redeal.",
-            "Build foundations by suit from King down to Ace.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "regardless of suit", "single card", "draw 1"],

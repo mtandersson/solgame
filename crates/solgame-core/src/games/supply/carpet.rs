@@ -5,7 +5,7 @@ use super::builders::{
 };
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText, FOUNDATIONS,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::{EmptyAccepts, GameSpec, Link, RankStep, ZoneRole};
 use crate::Rank;
@@ -53,13 +53,12 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     rules: RuleText {
         summary: "Use twenty single-card pockets to uncover cards for the foundations.",
         layout: "Four Aces start at home, twenty open cards make a four-by-five carpet, and the waste starts with one card.",
-        stock: "Draw one card to the waste. There is no redeal.",
         tip: "A hole stays open until you choose to repair it with the waste card.",
-        objective: FOUNDATIONS,
         moves: &[
             "Play a reserve card or the waste top to its suited foundation.",
             "Put the waste top in any empty reserve position. There is no building, no reserve-to-reserve move and no automatic refill.",
         ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["reserve grid", "single cards", "manual refill"],

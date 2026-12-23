@@ -26,26 +26,23 @@ pub fn lower_48() -> Arc<GameSpec> {
     .build(IDENTITY)
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lower_48, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
-        ..DesktopProfile::DEFAULT
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    lower_48,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 400 }),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Forty and Eight in alternating colours.",
+            layout: "Eight columns hold five open cards each. The other 64 cards are the stock.",
+            tip: "Use the first pass to open a column and the second to finish the foundations.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "one redeal", "single cards"],
+        navigation: Navigation::Piles,
     },
-    family: Family::FortyThieves,
-    rules: RuleText {
-        summary: "Forty and Eight in alternating colours.",
-        layout: "Eight columns hold five open cards each. The other 64 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. The waste can be turned over once.",
-        tip: "Use the first pass to open a column and the second to finish the foundations.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            "Build columns down in alternating colours.",
-            "Cards move one at a time. A run moves in one step when empty columns could carry it card by card.",
-            "An empty column takes any single card.",
-            "Play top cards and the top of the waste to the foundations. Cards stay there.",
-        ],
-    },
-    difficulty: Difficulty::Moderate,
-    tags: &["two decks", "one redeal", "single cards"],
-    navigation: Navigation::Piles,
-});
+);

@@ -41,15 +41,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cr
     rules: RuleText {
         summary: "Build up or down regardless of suit. Move ordered runs.",
         layout: "2 holding cells. Deal across ten columns (5, 4, 3, 2, 1, 2, 3, 4, 5, 6 cards). Expose up to 2 per column.",
-        stock: "Draw 3 at a time from 17 cards. No redeals.",
         tip: "Turn a run back toward a King to make it easier to reach the foundations.",
-        objective: "Build four suited foundations from King down to Ace.",
-        moves: &[
-            "Build up or down regardless of suit.",
-            "Move ordered runs. Aces lead into spaces.",
-            "Park a column or waste card in a free cell. Draw 3 at a time from 17 cards. No redeals.",
-            "Build foundations by suit from King down to Ace.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["holding cells", "regardless of suit", "runs", "draw 3"],

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, FOUNDATIONS,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{
     ColourRule, DealStep, EmptyAccepts, GameId, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
@@ -136,15 +136,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, au
     rules: RuleText {
         summary: "Move open packets even when the cards inside them are out of sequence.",
         layout: "Seven columns start with four open cards each. The 24 remaining cards form the stock; the waste and foundations start empty.",
-        stock: "Draw one card onto the waste at a time. Only its top card is playable, and the stock is not recycled.",
         tip: "Keep an empty column for a King, and think twice before burying a useful waste card.",
-        objective: FOUNDATIONS,
-        moves: &[
-            "Move a face-up tableau card together with every card covering it. The packet does not need to be ordered or in one suit.",
-            "The first card in the packet must be one rank below the destination card and match its suit.",
-            "Only a King or a packet led by a King can fill an empty column.",
-            "Move a single top card from the tableau or waste to a matching foundation. Cards do not return from foundations.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["foundations", "unordered groups", "same suit", "one pass"],

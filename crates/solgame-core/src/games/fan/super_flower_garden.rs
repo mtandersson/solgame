@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::builders::classic_reshuffle_fan;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText, FOUNDATIONS,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::{GameSpec, SuitRule};
 
@@ -26,11 +26,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, su
         layout: "Seventeen fans have three face-up cards and the last fan has one. The four suited foundations start empty.",
         stock: "When no card move remains, use Redeal (D). You can reshuffle the remaining fan cards twice.",
         tip: "Use the flexibility of mixed suits to free a card whose own foundation is ready.",
-        objective: FOUNDATIONS,
-        moves: &[
-            "Move only the top card of a fan. Build down by one rank, regardless of suit.",
-            "Empty fans cannot receive cards. Cards put into suited Ace-to-King foundations stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "mixed suits", "two redeals"],

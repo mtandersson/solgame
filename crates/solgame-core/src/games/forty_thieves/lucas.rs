@@ -24,22 +24,24 @@ pub fn lucas() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, lucas, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(13)), ..DesktopProfile::DEFAULT },
-    family: Family::FortyThieves,
-    rules: RuleText {
-        summary: "Build down on the tableau in the same suit and build suited foundations.",
-        layout: "Thirteen columns of three open cards; all eight Aces start at home.",
-        stock: "Draw one card at a time; the waste can be turned over once.",
-        tip: "The extra pass lets you revisit waste cards you could not place on the first pass.",
-        objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
-        moves: &[
-            "Move a single card or a suited descending run onto a card one rank higher of the same suit.",
-            "An empty column accepts any single card or legal run.",
-            "Only the top waste card can be played. Cards at home stay there.",
-        ],
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    lucas,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Columns(Strip::WideStock(13)),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Build down on the tableau in the same suit and build suited foundations.",
+            layout: "Thirteen columns of three open cards; all eight Aces start at home.",
+            tip:
+                "The extra pass lets you revisit waste cards you could not place on the first pass.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "draw one", "foundation building"],
+        navigation: Navigation::Piles,
     },
-    difficulty: Difficulty::Moderate,
-    tags: &["two decks", "draw one", "foundation building"],
-    navigation: Navigation::Piles,
-});
+);

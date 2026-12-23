@@ -44,15 +44,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ch
     rules: RuleText {
         summary: "Two decks without clubs, built down on any other suit.",
         layout: "The spades, hearts and diamonds of two decks lie open in eleven columns: eight cards in the first and seven in each of the others. The four cells start empty.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "Four of the six next cards fit on any card. Choose the one that opens a King.",
         objective: "Build six suited foundations from Ace through King, two in each of the three suits.",
-        moves: &[
-            "Build down one rank at a time on a card of another suit.",
-            "Only a King, or a run it leads, starts an empty column. A run may hold one card more than there are empty cells.",
-            "Each cell holds one card of any kind.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["three suits", "kings only", "78 cards"],

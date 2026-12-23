@@ -55,16 +55,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cl
     rules: RuleText {
         summary: "A pyramid where every second card is hidden.",
         layout: "Thirteen columns hold one to seven cards and then six down to one. From the last card up, every second card is hidden. The other 55 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. There is no redeal.",
         tip: "Clear the columns at both ends first. They hold only one or two cards.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            "Build columns down one rank at a time in the same suit.",
-            "Cards move one at a time. A run moves in one step when empty columns could carry it card by card.",
-            "An empty column takes any single card.",
-            "Turn up any hidden card you uncover.",
-            "Play top cards and the top of the waste to the foundations. Cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "pyramid", "thirteen columns"],

@@ -39,16 +39,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         rules: RuleText {
             summary: "One deck, ten columns and a stock of only twelve cards.",
             layout: "Ten columns hold four open cards each. The other 12 cards are the stock.",
-            stock:
-                "Draw one card at a time to the waste and play its top card. There is no redeal.",
             tip: "Look for a column whose cards can all find a place, and clear that one first.",
-            objective: "Build four suited foundations from Ace through King.",
-            moves: &[
-                "Build columns down one rank at a time in the same suit.",
-                "Move an ordered run of one suit as one.",
-                "An empty column takes any single card or movable run.",
-                "Play top cards and the top of the waste to the foundations. Cards stay there.",
-            ],
+            ..RuleText::FROM_SPEC
         },
         difficulty: Difficulty::Hard,
         tags: &["one deck", "suited runs", "single pass"],

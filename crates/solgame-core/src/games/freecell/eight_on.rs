@@ -38,15 +38,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ei
     rules: RuleText {
         summary: "Eight Off with every cell taken and the Aces at the bottom.",
         layout: "The first four columns hold six open cards with an Ace at the bottom, the other four hold five. The last eight cards fill all eight cells.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "With no free cell, your first moves must come from cards that already fit in suit.",
-        objective: "Build four suited foundations from Ace through King.",
-        moves: &[
-            "Build columns down one rank at a time in the same suit.",
-            "Only a King, or a run it leads, starts an empty column. A run may hold one card more than there are empty cells.",
-            "Each cell holds one card of any kind.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["same suit", "filled cells", "buried aces"],

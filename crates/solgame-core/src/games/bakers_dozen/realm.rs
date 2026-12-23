@@ -58,14 +58,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, re
     rules: RuleText {
         summary: "Build in both directions and send cards to either end of each suit.",
         layout: "Four open columns of seven cards followed by four open columns of six.",
-        stock: "All cards start on the table; there is no stock.",
         tip: "A middle rank can fit either home as the two ends of its suit approach.",
         objective: "Move all 52 cards to the eight suited foundations, four rising from Ace and four falling from King.",
-        moves: &[
-            "Move one card onto an adjacent rank of the opposite colour, up or down. Ace and King do not touch.",
-            "A vacant column cannot be refilled.",
-            "The first four foundations start at Ace and build up in suit. The last four start at King and build down in suit. Foundation cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["open tableau", "two foundation directions"],

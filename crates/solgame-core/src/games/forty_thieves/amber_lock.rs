@@ -41,15 +41,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, am
     rules: RuleText {
         summary: "Build down (King on Ace allowed) by matching colour. Move ordered runs.",
         layout: "1 holding cell. Deal across ten columns (4, 1, 4, 1, 4, 1, 4, 1, 4, 1 cards). Expose up to 1 per column.",
-        stock: "Draw 1 at a time from 27 cards. One redeal.",
         tip: "Keep the single cell open until a King is ready to unlock a column.",
-        objective: "Build four suited foundations from Ace up to King.",
-        moves: &[
-            "Build down (King on Ace allowed) by matching colour.",
-            "Move ordered runs. Kings lead into spaces.",
-            "Park a column or waste card in a free cell. Draw 1 at a time from 27 cards. One redeal.",
-            "Build foundations by suit from Ace up to King.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["holding cells", "by matching colour", "runs", "draw 1"],

@@ -35,14 +35,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sc
     rules: RuleText {
         summary: "Build down by rank in the fans and switch colours as you build up at home.",
         layout: "Seventeen fans have three face-up cards and the last fan has one; all four foundations start empty.",
-        stock: "There is no stock or redeal.",
         tip: "Look one card deeper in a fan before taking a card home so you keep useful ranks in play.",
-        objective: "Fill the four alternating-colour foundations from Ace through King.",
-        moves: &[
-            "Move a single top card onto a card exactly one rank higher, of any suit.",
-            "Only an Ace can start an empty foundation. Each subsequent card needs the next higher rank in the opposite colour.",
-            "Empty fans stay empty. Cards cannot leave foundations.",
-        ],
+        objective: "Build four foundations up from Ace to King in alternating colours.",
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "alternating homes", "single card"],

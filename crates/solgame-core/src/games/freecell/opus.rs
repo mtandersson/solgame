@@ -39,16 +39,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, op
     rules: RuleText {
         summary: "Penguin with two cells fewer.",
         layout: "The first card dealt lies at the bottom of the first column. The other three cards of its rank start their homes. The remaining 48 cards fill seven open columns of seven, and the five cells start empty.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "Five cells go fast. Fill them only with cards that a column or home will take soon.",
         objective: "Build four suited foundations up from the rank of the first card, going from King to Ace, until each holds 13 cards.",
-        moves: &[
-            "Build columns down one rank at a time in the same suit. A King may lie on an Ace.",
-            "Carry an ordered run of one suit as one, however long it is and however few cells are empty.",
-            "An empty column takes only a card one rank below the first cards of the homes, or a run it leads.",
-            "Each cell holds one card of any kind.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["same suit", "free runs", "five cells"],

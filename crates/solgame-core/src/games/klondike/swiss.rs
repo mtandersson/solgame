@@ -40,15 +40,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sw
     rules: RuleText {
         summary: "Klondike with a mountain of nine columns, where the Ace is the highest card.",
         layout: "Nine columns hold one, two, three, four, five, four, three, two and one card, with only the last card of each open. The other 27 cards form the stock.",
-        stock: "Turn one card at a time onto the waste. There is no redeal.",
         tip: "The Twos start the foundations, so dig for them first. An Ace is only worth playing to a gap, since it goes home last.",
-        objective: "Build four suited foundations from Two up to King and then Ace.",
-        moves: &[
-            "Build columns down one rank at a time in alternating colours. A King goes on an Ace, but an Ace never goes on a Two.",
-            "Move any ordered run from one column to another.",
-            "Only an Ace, or a run it leads, can go to an empty column.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["aces high", "draw one", "no redeal"],

@@ -40,15 +40,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st
     rules: RuleText {
         summary: "Build down by matching colour. Move ordered runs.",
         layout: "4 holding cells. Deal across ten columns (3, 3, 3, 3, 3, 3, 3, 3, 3, 3 cards). Expose up to 2 per column.",
-        stock: "Deal 22 stock cards in rows of ten, left to right. Gaps allowed.",
         tip: "Keep a King ready or wait for the next row to seed a bare column.",
-        objective: "Build four suited foundations from Ace up to King.",
-        moves: &[
-            "Build down by matching colour.",
-            "Move ordered runs. Kings lead into spaces.",
-            "Park a column card in each free cell.",
-            "Build foundations by suit from Ace up to King.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["holding cells", "by matching colour", "runs", "deal rows"],

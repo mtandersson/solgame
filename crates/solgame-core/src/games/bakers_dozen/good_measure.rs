@@ -51,15 +51,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, go
     rules: RuleText {
         summary: "Baker’s Dozen with ten columns of five.",
         layout: "Two Aces start the foundations. Ten columns hold five open cards each, with every King moved to the bottom of its column.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "An empty column stays empty, so clear one only when its cards are of more use elsewhere.",
-        objective: "Build four suited foundations from Ace through King.",
-        moves: &[
-            "Build columns down one rank at a time, whatever the suits.",
-            "Move single cards only, never a run.",
-            "Empty columns are not filled.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["ten columns", "kings at the bottom", "single cards"],

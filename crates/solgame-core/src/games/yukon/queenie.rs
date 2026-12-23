@@ -4,7 +4,7 @@ use super::builders::{checked, opening, renamed};
 use crate::engine::klondike;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, FOUNDATIONS,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{DealRowRule, DealRowWidth, DealStep, GameSpec, Layout, ZoneRole, ZoneSpec};
 
@@ -40,14 +40,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, qu
     rules: RuleText {
         summary: "Move Yukon tails and decide when to deal another stock row.",
         layout: "The seven columns start fully open at heights one through seven. The other 24 cards form the stock.",
-        stock: "Deal a card face up to every column, even empty ones. The fourth row has only three cards. There is no redeal.",
         tip: "Look past the top card when choosing a tail; the whole visible tail can travel.",
-        objective: FOUNDATIONS,
-        moves: &[
-            "The bottom card of a moved tail must be one rank below the target and of the opposite colour.",
-            "Only a King-led tail fills a vacancy in an ordinary move.",
-            "Only the top card can go to a foundation; foundation cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["Yukon", "mixed exposed tails"],

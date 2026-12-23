@@ -66,16 +66,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bi
     rules: RuleText {
         summary: "Every suit is built from both ends at once.",
         layout: "Four Aces start the foundations. Four columns hold three open cards each and nine hold four. Four more foundations wait for the Kings.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "Free the Kings early. Each one opens a second way home for its suit.",
         objective: "Build every suit up from its Ace and down from its King until they meet.",
-        moves: &[
-            "Build columns up or down one rank at a time in the same suit.",
-            "Move single cards only, never a run.",
-            "Empty columns are not filled.",
-            "A King that comes free starts a foundation of its own, built down in suit. The two foundations of a suit meet at any rank.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two way homes", "same suit", "thirteen columns"],

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::builders::playable_fan;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText, FOUNDATIONS,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::{
     ColourRule, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep, SuitRule,
@@ -60,22 +60,24 @@ pub fn free_fan() -> Arc<GameSpec> {
     game
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, free_fan, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 155 }), ..DesktopProfile::DEFAULT },
-    family: Family::Fans,
-    rules: RuleText {
-        summary: "Build four suited foundations from the exposed fans.",
-        layout: "Seventeen open fans of three cards, one final single card, and two empty cells.",
-        stock: "All cards start on the board; there is no stock or redeal.",
-        tip: "Save a vacant fan for a King.",
-        objective: FOUNDATIONS,
-        moves: &[
-            "Build down in suit. Move one card plus one per empty cell as a suited run; vacant fans do not add capacity.",
-            "Only a King or a legal King-led run may fill a vacant fan.",
-            "Build up in suit from Ace. A foundation top can return to a legal fan.",
-        ],
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    free_fan,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 155 }),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::Fans,
+        rules: RuleText {
+            summary: "Build four suited foundations from the exposed fans.",
+            layout:
+                "Seventeen open fans of three cards, one final single card, and two empty cells.",
+            tip: "Save a vacant fan for a King.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["fans", "foundation building"],
+        navigation: Navigation::Piles,
     },
-    difficulty: Difficulty::Moderate,
-    tags: &["fans", "foundation building"],
-    navigation: Navigation::Piles,
-});
+);

@@ -35,7 +35,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, be
     rules: RuleText {
         summary: "Build in both directions in shallow suited fans; the dealt home card sets your starting rank.",
         layout: "Fifteen fans have three face-up cards and the last three have two. The last dealt card goes in its suit's foundation.",
-        stock: "There is no stock or redeal.",
         tip: "The three short starting fans are your only reusable gaps. Save one for a blocked suit.",
         objective: "Move all 52 cards home by building up in each suit for one full rank cycle.",
         moves: &[
@@ -44,6 +43,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, be
             "Drag a linked stack if each top card can park in its own empty short fan and the destination has room.",
             "Each empty home starts at the same rank as the dealt home card. The suited sequence wraps from King to Ace.",
         ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "three-card capacity", "dealt base"],

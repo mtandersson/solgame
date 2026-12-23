@@ -39,15 +39,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     rules: RuleText {
         summary: "A gentle one-deck patience with twelve columns that never stay empty.",
         layout: "The four Aces start the foundations. Twelve columns hold one open card each, and the other 36 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. There is no redeal.",
         tip: "A gap brings the next card into play, so clear single cards whenever you can.",
-        objective: "Build four suited foundations from Ace through King.",
-        moves: &[
-            "Build columns down one rank at a time in the same suit.",
-            "Move single cards only, never a run.",
-            "An empty column takes the top of the waste at once, or of the stock if there is no waste. When both have run out, any single card fits.",
-            "Play top cards and the top of the waste to the foundations. Cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Easy,
     tags: &["one deck", "aces dealt", "automatic refill"],

@@ -21,26 +21,24 @@ pub fn bastion() -> Arc<GameSpec> {
     .build(IDENTITY)
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bastion, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
-        ..DesktopProfile::DEFAULT
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    bastion,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::Castles,
+        rules: RuleText {
+            summary: "Fortress with two cells that start full.",
+            layout:
+                "Ten columns hold five open cards each, and the last two cards fill the two cells.",
+            tip: "Empty the two cells first. They are worth more than any single move.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two cells", "same suit", "up or down"],
+        navigation: Navigation::Piles,
     },
-    family: Family::Castles,
-    rules: RuleText {
-        summary: "Fortress with two cells that start full.",
-        layout: "Ten columns hold five open cards each, and the last two cards fill the two cells.",
-        stock: "All cards are dealt; there is no stock.",
-        tip: "Empty the two cells first. They are worth more than any single move.",
-        objective: "Build four suited foundations from Ace through King.",
-        moves: &[
-            "Build columns up or down one rank at a time in the same suit.",
-            "An empty column takes any card. Runs move in one step when the empty cells and columns could carry them card by card.",
-            "Each cell holds one card of any kind.",
-            "Cards stay on the foundations once played there.",
-        ],
-    },
-    difficulty: Difficulty::Moderate,
-    tags: &["two cells", "same suit", "up or down"],
-    navigation: Navigation::Piles,
-});
+);

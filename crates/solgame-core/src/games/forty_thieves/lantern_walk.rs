@@ -40,15 +40,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, la
     rules: RuleText {
         summary: "Build down (King on Ace allowed) by alternating colour. Move ordered runs.",
         layout: "1 holding cell. Deal across ten columns (1, 2, 3, 4, 5, 5, 4, 3, 2, 1 cards). Expose up to 1 per column.",
-        stock: "Draw 3 at a time from 22 cards. One redeal.",
         tip: "Park a waste card in the cell to change which cards surface on the second pass.",
-        objective: "Build four suited foundations from Ace up to King.",
-        moves: &[
-            "Build down (King on Ace allowed) by alternating colour.",
-            "Move ordered runs. Any card can lead into a space.",
-            "Park a column or waste card in a free cell. Draw 3 at a time from 22 cards. One redeal.",
-            "Build foundations by suit from Ace up to King.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["holding cells", "by alternating colour", "runs", "draw 3"],

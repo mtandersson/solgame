@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::builders::classic_reshuffle_fan;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText, FOUNDATIONS,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::{GameSpec, SuitRule};
 
@@ -29,12 +29,12 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, th
         layout: "Seventeen fans have three face-up cards and the last fan starts with one. All four foundations start empty.",
         stock: "When no ordinary move remains, use Redeal (D) to shuffle the fan cards. You can redeal twice.",
         tip: "Save your one draw for a buried card that opens several plays. A redeal does not restore it.",
-        objective: FOUNDATIONS,
         moves: &[
             "Move one top card at a time. Build down by one rank in the same suit. Empty fans cannot take cards.",
             "Once per game, select any buried face-up card, then select a legal destination in another fan or a foundation. The covering cards stay put.",
             "Build each foundation up from Ace to King in its own suit. Foundation cards cannot return to fans.",
         ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "two redeals", "buried-card draw"],

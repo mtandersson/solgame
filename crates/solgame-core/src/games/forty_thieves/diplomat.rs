@@ -24,22 +24,24 @@ pub fn diplomat() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, diplomat, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::EightCompact), ..DesktopProfile::DEFAULT },
-    family: Family::FortyThieves,
-    rules: RuleText {
-        summary: "Build down on the tableau of any suit or colour and build suited foundations.",
-        layout: "Eight columns of four open cards.",
-        stock: "Draw one card at a time; the waste cannot be turned over.",
-        tip: "Save a vacant column for a card that blocks a foundation play.",
-        objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
-        moves: &[
-            "Move one exposed card at a time; the destination card must be one rank higher and of any suit or colour.",
-            "An empty column accepts any exposed single card.",
-            "Only the top waste card can be played. Cards at home stay there.",
-        ],
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    diplomat,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Columns(Strip::EightCompact),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary:
+                "Build down on the tableau of any suit or colour and build suited foundations.",
+            layout: "Eight columns of four open cards.",
+            tip: "Save a vacant column for a card that blocks a foundation play.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "draw one", "foundation building"],
+        navigation: Navigation::Piles,
     },
-    difficulty: Difficulty::Moderate,
-    tags: &["two decks", "draw one", "foundation building"],
-    navigation: Navigation::Piles,
-});
+);

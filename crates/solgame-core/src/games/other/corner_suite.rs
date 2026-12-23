@@ -113,14 +113,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, co
     rules: RuleText {
         summary: "Build nine columns from an entirely undealt deck.",
         layout: "Nine columns and four foundations start empty. All 52 cards begin face down in the stock.",
-        stock: "Draw one to the waste each turn. The waste cannot be recycled.",
         tip: "A gap gives the waste a new home, but you cannot move a tableau card into it.",
-        objective: "Build four foundations in suit from Ace through King.",
-        moves: &[
-            "Play one top card at a time. On a column, play exactly one rank lower, in any suit or colour.",
-            "Only the top waste card can occupy a vacant column.",
-            "Start a foundation with an Ace and follow it with the next rank in the same suit.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Easy,
     tags: &["empty tableau", "single cards", "draw one", "no redeal"],

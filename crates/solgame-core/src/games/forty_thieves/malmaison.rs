@@ -24,23 +24,23 @@ pub fn malmaison() -> Arc<GameSpec> {
     finish(spec)
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, malmaison, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::Large), ..DesktopProfile::DEFAULT },
-    family: Family::FortyThieves,
-    rules: RuleText {
-        summary: "Eighty Thieves, except that whole runs in suit can move.",
-        layout: "Ten columns of eight open cards. The other 128 cards form the stock.",
-        stock: "Turn one card at a time onto the waste. There is no redeal.",
-        tip: "Pick one deep column to dig out and build runs elsewhere while you do.",
-        objective: "Move all 208 cards home: sixteen foundations from Ace to King, four in each suit.",
-        moves: &[
-            "Build columns downward in the same suit, moving any ordered part of a run.",
-            "Any card or run can fill an empty column.",
-            "Only the top card of the waste can be played.",
-            "Start a foundation with any Ace and build it up in that suit. Cards at home stay there.",
-        ],
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    malmaison,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Grid(Grid::Large),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Eighty Thieves, except that whole runs in suit can move.",
+            layout: "Ten columns of eight open cards. The other 128 cards form the stock.",
+            tip: "Pick one deep column to dig out and build runs elsewhere while you do.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Hard,
+        tags: &["four decks", "same suit", "draw one", "no redeal"],
+        navigation: Navigation::Piles,
     },
-    difficulty: Difficulty::Hard,
-    tags: &["four decks", "same suit", "draw one", "no redeal"],
-    navigation: Navigation::Piles,
-});
+);

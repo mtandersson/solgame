@@ -35,14 +35,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cr
     rules: RuleText {
         summary: "Build down in suit, and redeal the twelve fans without changing the order of the cards.",
         layout: "The Aces start at home, and the other cards form twelve open fans of four.",
-        stock: "Redeal (D) whenever it would change the fans. There is no shuffle, draw pile or limit on redeals.",
+        stock: "Redeal (D) whenever it would change the fans: they are picked up from left to right, each from its top card, and laid out again in fans of four. There is no shuffle and no limit on redeals.",
         tip: "Removing a top card changes how the next redeal breaks the remaining cards into groups of four.",
-        objective: "Move all 52 cards to the four suited Ace-to-King foundations.",
-        moves: &[
-            "Move one top card onto a card exactly one rank higher of the same suit.",
-            "Empty fans cannot be filled by a move.",
-            "A redeal reads each fan from the top, working left to right, then repartitions that sequence into fans of four.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "open tableau", "aces home", "ordered redeal"],

@@ -29,17 +29,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, te
     rules: RuleText {
         summary: "Ten short columns that hide most in the middle.",
         layout: "Ten columns of five cards. The outer two are open, and each column nearer the middle hides one card more, up to four. The two cells hold the last two cards.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "The cells start full. Find a place for one of their cards first.",
-        objective: "Build four suited foundations from Ace through King.",
-        moves: &[
-            "Move any open card with every card on top of it, in whatever order they lie.",
-            "The card you lift must be one rank lower than the card it lands on, and of the same suit.",
-            "Only a King, alone or with the cards on top of it, starts an empty column.",
-            "Each cell holds one card. Put any top card in an empty cell.",
-            "A hidden card turns up as soon as it is uncovered.",
-            "Send single top cards home, from Ace to King in suit. Cards at home stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["ten columns", "same suit", "filled cells"],

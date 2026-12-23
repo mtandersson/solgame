@@ -27,16 +27,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     rules: RuleText {
         summary: "Russian Solitaire with three decks: lift any open card with everything on it.",
         layout: "Every one of the thirteen columns ends in six open cards. Below them lie no hidden cards in the first column, one in the second and so on up to twelve in the last.",
-        stock: "Every card is dealt at the start; there is no stock.",
         tip: "Each card has only three possible parents, so look for all of them before you bury one.",
-        objective: "Move all 156 cards home: twelve foundations from Ace to King, three in each suit.",
-        moves: &[
-            "Move any open card together with all cards covering it, in whatever order they lie.",
-            "The card you lift must be one rank lower than the card it lands on and of the same suit.",
-            "Only a King, alone or with the cards covering it, can fill an empty column.",
-            "Start a foundation with any Ace and build it up in that suit. Cards at home stay there.",
-            "A hidden card turns face up as soon as it is uncovered.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["three decks", "unordered groups", "same suit", "no stock"],

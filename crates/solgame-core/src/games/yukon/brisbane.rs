@@ -4,7 +4,7 @@ use super::builders::{checked, renamed};
 use crate::engine::klondike;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, FOUNDATIONS,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{ColourRule, DealStep, GameSpec, ZoneRole};
 
@@ -40,14 +40,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, br
     rules: RuleText {
         summary: "Move any exposed tail onto the next higher rank.",
         layout: "Seven columns start with 5, 6, 7, 7, 8, 9 and 10 cards. Five are open in the first three columns and four in each of the others.",
-        stock: "The whole deck is on the table; there is no stock or redeal.",
         tip: "Look past the top card when choosing a tail; the whole visible tail can travel.",
-        objective: FOUNDATIONS,
-        moves: &[
-            "The bottom card of a moved tail must be one rank below the target, regardless of suit and colour.",
-            "Only a King-led tail fills a vacancy in an ordinary move.",
-            "Only the top card can go to a foundation; foundation cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["Yukon", "mixed exposed tails"],

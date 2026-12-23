@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText, ALTERNATE,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::{EmptyAccepts, GameSpec, MaxRun};
 use crate::games::freecell::table::Table;
@@ -33,15 +33,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
             summary: "Canister with single cards, where only Kings may fill a gap.",
             layout:
                 "The first four columns hold seven open cards each and the other four hold six.",
-            stock: "All cards are dealt; there is no stock.",
             tip: "Few moves are open at the start. Look at what each one uncovers.",
-            objective: "Build four suited foundations from Ace through King.",
-            moves: &[
-                ALTERNATE,
-                "Move single cards only, never a run.",
-                "Only a King fills an empty column.",
-                "Cards stay on the foundations once played there.",
-            ],
+            ..RuleText::FROM_SPEC
         },
         difficulty: Difficulty::Hard,
         tags: &["open information", "kings only", "single cards"],

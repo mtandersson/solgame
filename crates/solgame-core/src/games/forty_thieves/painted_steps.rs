@@ -40,15 +40,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pa
     rules: RuleText {
         summary: "Build down by matching colour. Move ordered runs.",
         layout: "Deal across ten columns (1, 2, 3, 4, 5, 6, 7, 6, 5, 4 cards). Expose up to 2 per column.",
-        stock: "Draw 3 at a time from 61 cards. Two redeals.",
         tip: "Uncover the seventh card before spending your last open column.",
-        objective: "Build eight suited foundations from Ace up to King.",
-        moves: &[
-            "Build down by matching colour.",
-            "Move ordered runs. Any card can lead into a space.",
-            "Draw 3 at a time from 61 cards. Two redeals.",
-            "Build foundations by suit from Ace up to King.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "by matching colour", "runs", "draw 3"],

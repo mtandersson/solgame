@@ -4,7 +4,7 @@ use super::builders::{checked, renamed};
 use crate::engine::klondike;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, FOUNDATIONS,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{ColourRule, GameSpec, Link, RankStep, SuitRule, ZoneRole};
 
@@ -34,14 +34,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mo
     rules: RuleText {
         summary: "Carry exposed tails as in Yukon, but build on a different suit.",
         layout: "Seven columns start with 1, 6, 7, 8, 9, 10 and 11 cards. The first is open; the other columns show five cards each.",
-        stock: "The whole deck is on the table; there is no stock or redeal.",
         tip: "Same-colour cards of different suits can connect. Use that extra freedom to expose a hidden card.",
-        objective: FOUNDATIONS,
-        moves: &[
-            "A face-up tail can travel intact even when its own cards are out of sequence.",
-            "The first card in the tail must be one rank below the destination and of a different suit. Only a King can fill an empty column.",
-            "Only a top card can go to a foundation. Cards sent there stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["yukon family", "different suits", "mixed tails"],

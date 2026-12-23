@@ -30,14 +30,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ma
     rules: RuleText {
         summary: "Build down on the tableau of the opposite colour and build suited foundations.",
         layout: "Nine columns of four open cards.",
-        stock: "Draw one card at a time; the waste cannot be turned over.",
         tip: "Spare columns let you move a linked stack when every card could make the trip separately.",
-        objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
-        moves: &[
-            "Move one exposed card at a time; the destination card must be one rank higher and of the opposite colour.",
-            "An empty column accepts any exposed single card.",
-            "Only the top waste card can be played. Cards at home stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "draw one", "foundation building"],

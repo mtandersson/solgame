@@ -23,6 +23,7 @@ mod context_menu;
 mod daily;
 mod deal_motion;
 mod deal_picker;
+mod demo;
 mod dialog_style;
 mod drop_targets;
 mod empty_pile;
@@ -1015,17 +1016,21 @@ fn catalog_for_table(active: &GenericTable) -> CatalogVariant {
 }
 
 fn launch_deal(table: &mut GenericTable, game: SpecGame, seed: u64) {
+    *table = new_table(game, seed, table.next_scoring());
+}
+
+fn new_table(game: SpecGame, seed: u64, scoring: solgame_core::scoring::Mode) -> GenericTable {
     use solgame_core::engine::klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3};
-    let scoring = table.next_scoring();
     let id = game.id();
     let classic = |draw| GenericTable::classic(draw, seed, scoring);
-    *table = match id {
+    let mut table = match id {
         KLONDIKE_DRAW1 => classic(DrawProfile::One),
         KLONDIKE_DRAW3 => classic(DrawProfile::Three),
         _ => GenericTable::new(id, seed),
     }
     .expect("the game is registered");
     table.set_next_scoring(scoring);
+    table
 }
 
 fn exit_requested() -> bool {
@@ -1239,6 +1244,7 @@ async fn main() {
     let mut manual_pause = pause::Pause::default();
     let mut peek: Option<card_peek::Peek> = None;
     let mut practice: Option<practice::Practice> = None;
+    let mut demo: Option<demo::Demo> = None;
     let mut overview = card_overview::Overview::default();
     let mut play_panel: Option<PlayOverlay> = None;
     let mut daily_launch = None;
@@ -1284,6 +1290,7 @@ async fn main() {
         let pending_checkpoint = dialogs.pending().map(|d| d.command);
         let pause = manual_pause.frozen(
             practice.is_some()
+                || demo.is_some()
                 || overview.open()
                 || play_panel.is_some()
                 || peek.is_some()
@@ -1402,6 +1409,13 @@ async fn main() {
         let (mx, my) = mouse_position();
         let cursor = vec2(mx, my);
         let mouse = viewport.pointer(cursor);
+        if let Some(running) = &mut demo {
+            if running.frame(look, mouse, window.focused, reduced_motion) {
+                demo = None;
+            }
+            next_frame().await;
+            continue;
+        }
         let victory_busy = deal_ui.cascade.active();
         win_dialog::set_celebrating(victory_busy);
         if pause || is_key_pressed(KeyCode::Escape) {
@@ -1596,7 +1610,9 @@ async fn main() {
             && stuck.is_none()
             && look_open.is_none();
         if menu.tool == Some(chrome::Tool::Practice)
-            || (may_interrupt && !menu.pauses_auto && practice::shortcut())
+            || (may_interrupt
+                && !menu.pauses_auto
+                && practice::shortcut(chrome::Tool::Practice.code()))
         {
             draw_board!();
             if may_interrupt && !card_flight::with(|f| f.active()) {
@@ -1606,6 +1622,26 @@ async fn main() {
                 practice = Some(practice::Practice::new());
             } else {
                 chrome::message("Can't start practice right now.");
+            }
+            present().await;
+            continue;
+        }
+        if menu.tool == Some(chrome::Tool::Demo)
+            || (may_interrupt && !menu.pauses_auto && practice::shortcut(chrome::Tool::Demo.code()))
+        {
+            draw_board!();
+            // A stuck deal is a good time to see how the game is played.
+            if !pause && !victory_busy && !deal_motion.active() && look_open.is_none() {
+                generic_down = None;
+                held::take();
+                clicks = table_input::Clicks::default();
+                let (game, scoring) = (active_variant.spec_game(), table.next_scoring());
+                demo = Some(demo::Demo::new(
+                    active_variant.title().into(),
+                    move |seed| new_table(game, seed, scoring),
+                ));
+            } else {
+                chrome::message("Can't start the demo right now.");
             }
             present().await;
             continue;

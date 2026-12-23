@@ -24,15 +24,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     rules: RuleText {
         summary: "FreeCell with three decks, 13 columns and 10 free cells.",
         layout: "Thirteen columns of twelve open cards. Ten free cells and twelve foundations start empty.",
-        stock: "Every card is dealt face up at the start; there is no stock.",
         tip: "Cells fill up fast in a long game. Plan how each card leaves its cell before you park it there.",
-        objective: "Move all 156 cards home: twelve foundations from Ace to King, three in each suit.",
-        moves: &[
-            "Build columns downward in alternating colors.",
-            "A free cell holds one card. Any card can fill an empty column.",
-            "Empty cells and columns let you move a run of several cards in one go.",
-            "Start a foundation with any Ace and build it up in that suit. Cards at home stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["three decks", "open information", "ten cells"],

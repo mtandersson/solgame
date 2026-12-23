@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::builders::build_with_layout;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText, ALTERNATE, FOUNDATIONS,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::GameSpec;
 use crate::freecell::Profile;
@@ -24,14 +24,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, se
     rules: RuleText {
         summary: "Play with seven columns and four temporary cells.",
         layout: "Deal eight cards to each of the first three columns and seven to each of the remaining four. All are face up; four cells start empty.",
-        stock: "All 52 cards are dealt at the start; there is no stock or waste.",
         tip: "Keep spaces available so you can carry longer sequences.",
-        objective: FOUNDATIONS,
-        moves: &[
-            ALTERNATE,
-            "Each free cell holds a single card. Any card may fill an empty column.",
-            "Move a sequence only if you have enough empty cells and spare columns.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "open information", "temporary cells"],

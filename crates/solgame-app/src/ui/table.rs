@@ -4,7 +4,7 @@ pub(crate) mod board;
 pub(crate) mod pyramid;
 pub(crate) mod spider;
 
-use crate::{art, drop_targets, hint_cue};
+use crate::{art, hint_cue, hint_paint};
 use macroquad::prelude::Rect;
 use solgame_app::{dial, generic_board::GenericBoard};
 use solgame_core::engine::{Action as EngineAction, RuleGame, ZoneId, ZoneRole};
@@ -24,20 +24,31 @@ pub(crate) fn draw_hint(
         }
         _ => 0.,
     };
-    let mut spots = Vec::with_capacity(rects.len());
-    for (index, &rect) in rects.iter().enumerate() {
-        art::turned(rect, angle(index), || drop_targets::mark(rect));
-        spots.push(dial::bounds(rect, angle(index)));
+    let moves = matches!(
+        hint,
+        EngineAction::Move { .. } | EngineAction::CompoundMove { .. }
+    );
+    let marks: Vec<(Rect, f32)> = match rects.split_last() {
+        // A run is marked as one stack.
+        Some((&target, run)) if moves && run.len() > 1 && angle(0) == 0. => {
+            let stack = run.iter().copied().reduce(|a, b| a.combine_with(b));
+            stack.into_iter().chain([target]).map(|r| (r, 0.)).collect()
+        }
+        _ => (0..rects.len()).map(|i| (rects[i], angle(i))).collect(),
+    };
+    for (rect, angle) in marks {
+        art::turned(rect, angle, || hint_paint::mark(rect));
     }
-    let indices = match hint {
-        EngineAction::Move { .. } => hint_cue::visible_indices(game, layout, waste),
-        _ => Vec::new(),
+    let spots: Vec<Rect> = (0..rects.len())
+        .map(|i| dial::bounds(rects[i], angle(i)))
+        .collect();
+    let indices = if moves {
+        hint_cue::visible_indices(game, layout, waste)
+    } else {
+        Vec::new()
     };
     hint_cue::draw(
-        matches!(
-            hint,
-            EngineAction::Move { .. } | EngineAction::ExtractBuried { .. }
-        ),
+        moves || matches!(hint, EngineAction::ExtractBuried { .. }),
         matches!(hint, EngineAction::Pair(..)),
         &spots,
         &indices,

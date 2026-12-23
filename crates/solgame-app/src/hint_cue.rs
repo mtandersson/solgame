@@ -1,23 +1,13 @@
 //! Static, paint-only directional cues for the ranked hint overlay.
+use crate::hint_paint;
 use macroquad::prelude::*;
 
-const GREEN: Color = Color::new(0.35, 1.0, 0.39, 1.0);
-
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 enum Cue {
-    Arrow {
-        tail: Vec2,
-        tip: Vec2,
-    },
-    Transfer {
-        tail: Vec2,
-        tip: Vec2,
-    },
-    Routed {
-        tail: Vec2,
-        tip: Vec2,
-        via: [Vec2; 2],
-    },
+    /// A short arrow at a card to press.
+    Pointer(Vec2, Vec2),
+    /// The way from one card to another.
+    Transfer(Vec<Vec2>),
     Pair(Vec2, Vec2),
 }
 
@@ -28,33 +18,22 @@ fn center(r: Rect) -> Vec2 {
 fn pointer(rect: Rect) -> Cue {
     // Point at the middle of the right edge, clear of the card's indexed corners.
     let tip = vec2(rect.x + rect.w + 1.0, center(rect).y);
-    Cue::Arrow {
-        tail: tip + vec2(30.0, 0.0),
-        tip,
-    }
+    Cue::Pointer(tip + vec2(40.0, 0.0), tip)
 }
 
-// Measure clearance against visible card indices on the actual resized board.
-fn blocked(tail: Vec2, tip: Vec2, index: Rect) -> bool {
+/// Points along a bow from `tail` to `tip` that is `bend` high in the middle, to
+/// the left of the way there.
+fn bow(tail: Vec2, tip: Vec2, bend: f32) -> Vec<Vec2> {
     let line = tip - tail;
-    let mut lo = 0.0_f32;
-    let mut hi = 1.0_f32;
-    for (start, delta, min, max) in [
-        (tail.x, line.x, index.x, index.right()),
-        (tail.y, line.y, index.y, index.bottom()),
-    ] {
-        if delta.abs() < f32::EPSILON {
-            if !(min..=max).contains(&start) {
-                return false;
-            }
-        } else {
-            let a = (min - start) / delta;
-            let b = (max - start) / delta;
-            lo = lo.max(a.min(b));
-            hi = hi.min(a.max(b));
-        }
-    }
-    lo <= hi
+    // Closer together than an index is wide.
+    let parts = (line.length() / 8.).clamp(32., 400.) as u16;
+    let control = (tail + tip) / 2. + vec2(line.y, -line.x).normalize_or_zero() * bend * 2.;
+    (0..=parts)
+        .map(|i| {
+            let t = f32::from(i) / f32::from(parts);
+            tail.lerp(control, t).lerp(control.lerp(tip, t), t)
+        })
+        .collect()
 }
 
 pub(crate) fn visible_indices(
@@ -129,57 +108,51 @@ fn transfer(spots: &[Rect], indices: &[Rect]) -> Cue {
             tail.y = source.y + exposed * 0.5;
         }
     }
-    let tip = center(target);
-    if tail == tip {
+    let middle = center(target);
+    if tail == middle {
         return pointer(target);
     }
-    // Try central anchors first. Only move within the exposed part of each card.
-    let mut best = Cue::Transfer { tail, tip };
-    let mut least = usize::MAX;
-    let direction = tip - tail;
-    for offset in [0., -0.2, 0.2, -0.32, 0.32] {
-        let start = tail + vec2(0., offset * (tail.y - source.y) * 2.);
-        let end = tip + vec2(0., offset * target.h);
-        if (end - start).dot(direction) <= 0. {
-            continue;
-        }
-        let hits = indices.iter().filter(|&&r| blocked(start, end, r)).count();
-        if hits < least {
-            best = Cue::Transfer {
-                tail: start,
-                tip: end,
-            };
-            least = hits;
-            if hits == 0 {
-                break;
-            }
-        }
-    }
-    if least > 0 && (tail.x - tip.x).abs() > 12. {
-        // A tall stack can block every straight route. Join the centres
-        // through the nearest clear horizontal lane between visible ranks.
-        let mut lanes = indices
+    // Stop short of the middle, so that the face stays readable.
+    let way = tail - middle;
+    let tip = middle + way.normalize() * (target.w * 0.22).min(way.length() * 0.25);
+    // Bows that open downwards look natural; the others are for avoiding what
+    // is printed on the cards between, and the toolbar.
+    let up = if tip.x < tail.x { -1. } else { 1. };
+    let floor = solgame_app::board::TABLEAU_BOTTOM + solgame_app::board::extra_height();
+    let (left, span) = solgame_app::board::visible_span();
+    let table = |p: &&Vec2| {
+        (crate::chrome::HEADER + 6.0..=floor).contains(&p.y)
+            && (left + 4.0..=left + span - 4.0).contains(&p.x)
+    };
+    let length = tail.distance(tip);
+    let mut best = (usize::MAX, Vec::new());
+    // The last ones reach round a tall stack.
+    for (share, highest) in [
+        (0.13_f32, 70.),
+        (-0.13, 70.),
+        (0.22, 70.),
+        (-0.22, 70.),
+        (0.06, 70.),
+        (-0.06, 70.),
+        (0.4, 140.),
+        (-0.4, 140.),
+    ] {
+        let bend = (share * length).clamp(-highest, highest);
+        let points = bow(tail, tip, bend * up);
+        let covered = points
             .iter()
-            .flat_map(|r| [r.y - 2., r.bottom() + 2.])
-            .filter(|&y| {
-                (80.0..=solgame_app::board::TABLEAU_BOTTOM).contains(&y)
-                    && (y - tip.y).abs() >= 30.
-                    && (y - tail.y).abs() >= 10.
-            })
-            .collect::<Vec<_>>();
-        let distance = |y: f32| (y - tail.y).abs() + (y - tip.y).abs();
-        lanes.sort_by(|&a, &b| distance(a).total_cmp(&distance(b)));
-        lanes.dedup();
-        for y in lanes {
-            let via = [vec2(tail.x, y), vec2(tip.x, y)];
-            if !indices.iter().any(|&r| {
-                blocked(tail, via[0], r) || blocked(via[0], via[1], r) || blocked(via[1], tip, r)
-            }) {
-                return Cue::Routed { tail, tip, via };
-            }
+            .filter(|&&p| indices.iter().any(|index| index.contains(p)))
+            .count();
+        let outside = points.len() - points.iter().filter(table).count();
+        let cost = covered + 5 * outside;
+        if cost < best.0 {
+            best = (cost, points);
+        }
+        if cost == 0 {
+            break;
         }
     }
-    best
+    Cue::Transfer(best.1)
 }
 
 fn pair(a: Rect, b: Rect) -> Cue {
@@ -204,52 +177,11 @@ pub(crate) fn draw(move_to: bool, is_pair: bool, spots: &[Rect], indices: &[Rect
 
 fn draw_cue(cue: Cue) {
     match cue {
-        Cue::Arrow { tail, tip } | Cue::Transfer { tail, tip } | Cue::Routed { tail, tip, .. } => {
-            let last = match cue {
-                Cue::Routed { via, .. } => via[1],
-                _ => tail,
-            };
-            let scale = if !matches!(cue, Cue::Arrow { .. }) {
-                (last.distance(tip) / 34.).min(1.)
-            } else {
-                1.
-            };
-            let dir = (tip - last).normalize();
-            let normal = vec2(-dir.y, dir.x);
-            for (color, width, length, wing) in [
-                (WHITE, 13., 23., 14.),
-                (BLACK, 9., 20., 11.),
-                (GREEN, 5., 16., 8.),
-            ] {
-                let (width, length, wing) = (width * scale, length * scale, wing * scale);
-                if let Cue::Routed { via: [a, b], .. } = cue {
-                    draw_line(tail.x, tail.y, a.x, a.y, width, color);
-                    draw_line(a.x, a.y, b.x, b.y, width, color);
-                    for p in [a, b] {
-                        draw_circle(p.x, p.y, width / 2., color);
-                    }
-                }
-                draw_line(last.x, last.y, tip.x, tip.y, width, color);
-                let base = tip - dir * length;
-                draw_triangle(
-                    tip + dir * (width * 0.35),
-                    base + normal * wing,
-                    base - normal * wing,
-                    color,
-                );
-            }
-            if !matches!(cue, Cue::Arrow { .. }) {
-                for (radius, color) in [(9., WHITE), (7., BLACK), (4., GREEN)] {
-                    draw_circle(tail.x, tail.y, radius * scale, color);
-                }
-            }
-        }
+        Cue::Pointer(tail, tip) => hint_paint::arrow(&[tail, tip]),
+        Cue::Transfer(points) => hint_paint::arrow(&points),
         Cue::Pair(a, b) => {
-            for p in [a, b] {
-                for (radius, color) in [(12., WHITE), (10., BLACK), (7., GREEN)] {
-                    draw_poly(p.x, p.y, 4, radius, 0.0, color);
-                }
-            }
+            hint_paint::peer(a);
+            hint_paint::peer(b);
         }
     }
 }
@@ -258,85 +190,84 @@ fn draw_cue(cue: Cue) {
 mod tests {
     use super::*;
 
+    fn way(spots: &[Rect], indices: &[Rect]) -> Vec<Vec2> {
+        match transfer(spots, indices) {
+            Cue::Transfer(points) => points,
+            other => panic!("{other:?}"),
+        }
+    }
+
     #[test]
-    fn shaft_connects_both_cards_across_an_intervening_column() {
-        for scale in [0.6, 1., 2.] {
-            let card = |x| Rect::new(x * scale, 20. * scale, 80. * scale, 110. * scale);
-            let (left, middle, right) = (card(0.), card(100.), card(200.));
-            for (source, target) in [(left, right), (right, left)] {
-                let Cue::Transfer { tail, tip } = transfer(&[source, target], &[]) else {
-                    panic!()
-                };
-                assert_eq!((tail, tip), (center(source), center(target)));
-                assert!(middle.contains((tail + tip) * 0.5));
-                assert!(!middle.contains(tail) && !middle.contains(tip));
+    fn a_bow_runs_from_one_card_to_the_other_in_every_direction() {
+        let a = Rect::new(400., 250., 80., 110.);
+        for (x, y) in [
+            (700., 250.),
+            (100., 250.),
+            (400., 420.),
+            (400., 90.),
+            (482., 250.),
+            (430., 280.),
+            (120., 450.),
+        ] {
+            let b = Rect::new(x, y, 80., 110.);
+            let points = way(&[a, b], &[]);
+            assert_eq!(points[0], center(a));
+            assert!(b.contains(points[points.len() - 1]), "{b:?}");
+            let middle = (points[0] + points[points.len() - 1]) / 2.;
+            let bend = points[points.len() / 2] - middle;
+            assert!(bend.length() > 0.5, "{b:?} is straight");
+            assert!(x == 400. || bend.y < 0., "{b:?} bows downwards");
+        }
+        assert_eq!(transfer(&[a, a], &[]), pointer(a));
+    }
+
+    #[test]
+    fn a_bow_takes_the_side_where_no_index_is_covered() {
+        let a = Rect::new(100., 250., 80., 110.);
+        let b = Rect::new(500., 250., 80., 110.);
+        let above = Rect::new(250., 200., 150., 90.);
+        assert!(way(&[a, b], &[]).iter().any(|&p| above.contains(p)));
+        let points = way(&[a, b], &[above]);
+        assert!(!points.iter().any(|&p| above.contains(p)));
+    }
+
+    #[test]
+    fn a_bow_reaches_round_a_tall_stack() {
+        let a = Rect::new(100., 150., 80., 110.);
+        let b = Rect::new(400., 150., 80., 110.);
+        let ranks: Vec<_> = (0..8)
+            .map(|i| Rect::new(230., 140. + i as f32 * 18., 26., 24.))
+            .collect();
+        let points = way(&[a, b], &ranks);
+        assert!(!points.iter().any(|&p| ranks.iter().any(|r| r.contains(p))));
+    }
+
+    #[test]
+    fn a_bow_along_the_edge_of_the_table_stays_in_the_window() {
+        for x in [6., 942.] {
+            let a = Rect::new(x, 500., 52., 66.);
+            let b = Rect::new(x, 90., 52., 66.);
+            for spots in [[a, b], [b, a]] {
+                let points = way(&spots, &[]);
+                assert!(points.iter().all(|p| (0.0..=1000.).contains(&p.x)));
             }
         }
     }
 
     #[test]
-    fn straight_shaft_can_clear_a_middle_rank_without_leaving_either_card() {
-        let a = Rect::new(0., 0., 80., 110.);
-        let b = Rect::new(200., 0., 80., 110.);
-        let rank = Rect::new(100., 50., 24., 16.);
-        assert!(blocked(center(a), center(b), rank));
-        let Cue::Transfer { tail, tip } = transfer(&[a, b], &[rank]) else {
-            panic!()
-        };
-        assert!(a.contains(tail) && b.contains(tip));
-        assert!(!blocked(tail, tip, rank));
-    }
-
-    #[test]
-    fn nearby_overlapping_and_empty_slots_keep_both_anchors() {
-        let a = Rect::new(0., 0., 80., 110.);
-        for b in [
-            Rect::new(82., 0., 80., 110.),
-            Rect::new(40., 300., 80., 110.),
-        ] {
-            assert_eq!(
-                transfer(&[a, b], &[]),
-                Cue::Transfer {
-                    tail: center(a),
-                    tip: center(b)
-                }
-            );
-        }
-        let lower = Rect::new(0., 16., 80., 110.);
-        let Cue::Transfer { tail, tip } = transfer(&[a, lower], &[]) else {
-            panic!()
-        };
-        assert!(a.contains(tail) && !lower.contains(tail));
-        assert_eq!(tip, center(lower));
-        assert_eq!(transfer(&[a, a], &[]), pointer(a));
-    }
-
-    #[test]
-    fn continuous_route_avoids_a_tall_intervening_stack() {
-        let a = Rect::new(0., 150., 80., 110.);
-        let b = Rect::new(200., 150., 80., 110.);
-        let ranks: Vec<_> = (0..8)
-            .map(|i| Rect::new(100., 140. + i as f32 * 18., 26., 24.))
-            .collect();
-        let Cue::Routed { tail, via, tip } = transfer(&[a, b], &ranks) else {
-            panic!()
-        };
-        assert_eq!((tail, tip), (center(a), center(b)));
-        for segment in [tail, via[0], via[1], tip].windows(2) {
-            assert!(!ranks.iter().any(|&r| blocked(segment[0], segment[1], r)));
-        }
+    fn a_bow_between_the_top_piles_stays_below_the_toolbar() {
+        let a = Rect::new(20., 84., 80., 110.);
+        let b = Rect::new(900., 84., 80., 110.);
+        let points = way(&[a, b], &[]);
+        assert!(points.iter().all(|p| p.y > crate::chrome::HEADER));
     }
 
     #[test]
     fn overlapping_run_starts_on_its_first_exposed_band() {
         let card = |y| Rect::new(20., y, 80., 110.);
         let target = Rect::new(320., 200., 80., 110.);
-        let Cue::Transfer { tail, tip } = transfer(&[card(60.), card(78.), card(96.), target], &[])
-        else {
-            panic!()
-        };
-        assert_eq!(tail, vec2(60., 69.));
-        assert_eq!(tip, center(target));
+        let points = way(&[card(60.), card(78.), card(96.), target], &[]);
+        assert_eq!(points[0], vec2(60., 69.));
     }
 
     #[test]
@@ -361,13 +292,11 @@ mod tests {
                 hint,
             );
             let indices = visible_indices(&game, solgame_app::board::BoardLayout::KLONDIKE, None);
-            let Cue::Transfer { tail, tip } = transfer(&spots, &indices) else {
-                panic!()
-            };
+            let points = way(&spots, &indices);
+            let (tail, tip) = (points[0], points[points.len() - 1]);
             let board = GenericBoard::new(&game, solgame_app::board::BoardLayout::KLONDIKE);
             assert_eq!(board.hit(&game, tail).unwrap().zone, from);
             assert_eq!(board.hit(&game, tip).unwrap().zone, to);
-            assert!(!indices.iter().any(|&r| blocked(tail, tip, r)));
         }
         set_visible_span(0., 1000.);
     }
@@ -377,7 +306,7 @@ mod tests {
         let a = Rect::new(10., 10., 60., 80.);
         let b = Rect::new(130., 10., 60., 80.);
         assert_eq!(pair(a, b), Cue::Pair(vec2(62., 18.), vec2(182., 18.)));
-        let Cue::Arrow { tail, tip } = pointer(a) else {
+        let Cue::Pointer(tail, tip) = pointer(a) else {
             panic!("expected pointer")
         };
         assert_eq!(tip.y, center(a).y);

@@ -30,6 +30,7 @@ mod foundation_motion;
 mod held;
 mod help_map;
 mod hint_cue;
+mod hint_paint;
 mod history_replay;
 mod motion_speed;
 mod notes;

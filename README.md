@@ -595,6 +595,8 @@ Use **View** to toggle high contrast (**Ctrl+K**) or zoom from 100% to
 200% in 25% steps (**Ctrl+=**, **Ctrl+-**, **Ctrl+0** to reset). Pan with
 **Ctrl+arrow keys** or drag with the middle mouse button. The camera scales
 cards and controls together. Zoom and contrast persist between launches.
+**Zoom per game** (**0**) lets every game remember its own zoom; reset then
+affects only the game on the table.
 
 In **Appearance**, choose four-colour suits for green clubs and blue
 diamonds. Illustrated decks keep the original court art and show the suit

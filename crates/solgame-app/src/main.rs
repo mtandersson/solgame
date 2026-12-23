@@ -1329,6 +1329,7 @@ async fn main() {
             }
         }
         let active_variant = catalog_for_table(&table);
+        view_options::follow(active_variant.favorite_key());
         // Per-patience Auto memory (#506): note only a change the player made on
         // the same patience, never what a table merely started with.
         let auto_now = table.autoplay_enabled();
@@ -1971,9 +1972,18 @@ async fn main() {
                 | chrome::Tool::Contrast
                 | chrome::Tool::ZoomIn
                 | chrome::Tool::ZoomOut
-                | chrome::Tool::ZoomReset),
+                | chrome::Tool::ZoomReset
+                | chrome::Tool::ZoomPerGame),
             ) => {
                 view_options::toggle(tool);
+                if tool == chrome::Tool::ZoomPerGame {
+                    let per_game = view_options::current().zoom_per_game;
+                    checkpoint_status = Some(if per_game {
+                        "Each game remembers its own zoom.".into()
+                    } else {
+                        "All games have the same zoom.".into()
+                    });
+                }
                 draw_board!();
                 present().await;
                 continue;

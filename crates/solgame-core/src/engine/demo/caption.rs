@@ -75,12 +75,18 @@ pub fn caption(game: &RuleGame, action: Action) -> String {
                 Some(PairMatch::EitherSum(low, high)) => {
                     format!("two cards that add up to {low} or {high}")
                 }
-                Some(PairMatch::SumOrHighPair(total)) => {
+                Some(PairMatch::SumOrHighPair { sum: total, .. }) => {
                     format!("two cards that add up to {total}, or two equal high cards")
+                }
+                Some(PairMatch::ElevenOrCourt) => {
+                    "two cards that add up to 11, two Jacks, or a Queen and a King".into()
                 }
                 Some(PairMatch::EqualRank) => "two cards of the same rank".into(),
                 Some(PairMatch::Near) => "two cards of the same or the next rank".into(),
-                Some(PairMatch::SameSuitNonAce) => "two cards of one suit".into(),
+                Some(PairMatch::Next { .. }) => "two cards of neighbouring ranks".into(),
+                Some(PairMatch::SameSuit | PairMatch::SameSuitNonAce) => {
+                    "two cards of one suit".into()
+                }
                 _ => "two cards that match".into(),
             };
             format!("Remove {why}: {} and {}.", top(a), top(b))

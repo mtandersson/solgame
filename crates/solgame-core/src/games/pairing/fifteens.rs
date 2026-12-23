@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{GameSpec, GroupRule, SpecialGroup};
+use crate::engine::{GameSpec, GroupRule, SingleRemoval, SpecialGroup};
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("fifteens", "Fifteens", None);
@@ -21,29 +21,32 @@ pub fn fifteens() -> Arc<GameSpec> {
             highest_numeric: Rank::Nine,
             numeric_min: 2,
             numeric_max: 9,
+            with_court: false,
             special: SpecialGroup::SameRankFour(Rank::Ten),
+            one_suit: false,
         },
+        SingleRemoval::Never,
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fifteens, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
-        ..DesktopProfile::DEFAULT
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    fifteens,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::Pyramid,
+        rules: RuleText {
+            summary:
+                "Remove number-card groups adding to fifteen or a quartet of equal high cards.",
+            layout: "Sixteen open cards start in a four-by-four grid, with thirty-six in stock.",
+            tip: "Spare the small cards when you can. They complete the most groups.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["group selection", "arithmetic", "automatic refill"],
+        navigation: Navigation::Piles,
     },
-    family: Family::Pyramid,
-    rules: RuleText {
-        summary: "Remove number-card groups adding to fifteen or a quartet of equal high cards.",
-        layout: "Sixteen open cards start in a four-by-four grid, with thirty-six in stock.",
-        tip: "Click a card or press Space on it to toggle its selection. Press Esc to clear all marks.",
-        moves: &[
-            "Choose any two to nine Ace-through-Nine cards adding to fifteen.",
-            "Tens and court cards belong only in four-card sets of a single rank.",
-            "Click the discard pile or press Enter to remove the selected group together.",
-        ],
-        ..RuleText::FROM_SPEC
-    },
-    difficulty: Difficulty::Moderate,
-    tags: &["group selection", "arithmetic", "automatic refill"],
-    navigation: Navigation::Piles,
-});
+);

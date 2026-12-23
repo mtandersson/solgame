@@ -87,8 +87,10 @@ fn gesture(table: &mut GenericTable, action: Action) {
                 .zones
                 .iter()
                 .position(|zone| zone.role == ZoneRole::Discard);
-            // Discard-target games (Aces Up) need a second press on the discard.
-            if let Some(d) = discard.filter(|_| table.selected.is_some()) {
+            // Discard-target games (Aces Up) and groups (Nines) need a second press on the discard.
+            if let Some(d) =
+                discard.filter(|_| table.selected.is_some() || !table.group_selection().is_empty())
+            {
                 let s = spot(table, ZoneId(d as u16), 0);
                 table.activate(s);
             }

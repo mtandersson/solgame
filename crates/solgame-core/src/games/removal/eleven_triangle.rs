@@ -6,6 +6,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{GameSpec, PairMatch};
+use crate::Rank;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("eleven-triangle", "Eleven Triangle", None);
 
@@ -13,7 +14,10 @@ pub fn eleven_triangle() -> Arc<GameSpec> {
     finish(pairing(
         IDENTITY,
         1,
-        PairMatch::SumOrHighPair(11),
+        PairMatch::SumOrHighPair {
+            sum: 11,
+            from: Rank::Jack,
+        },
         Supply::Wastes(2),
         |zones| add_triangle(zones, 7),
     ))

@@ -385,6 +385,23 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     zones[id.index()].push(card);
                 }
             }
+            DealStep::SwapMiddleOfRank { role, rank, with } => {
+                let supply = spec.first_of(*with).expect("validated").index();
+                for id in spec.zones_of(*role) {
+                    let at: Vec<_> = (0..zones[id.index()].len())
+                        .filter(|&at| zones[id.index()][at].card.rank == *rank)
+                        .collect();
+                    for &middle in at.iter().skip(1).rev().skip(1).rev() {
+                        let Some(other) = zones[supply].iter().rposition(|c| c.card.rank != *rank)
+                        else {
+                            break;
+                        };
+                        let spare = zones[supply][other].card;
+                        zones[supply][other].card = zones[id.index()][middle].card;
+                        zones[id.index()][middle].card = spare;
+                    }
+                }
+            }
             DealStep::StableRankFirst { role, rank } => {
                 for id in spec.zones_of(*role) {
                     zones[id.index()].sort_by_key(|card| card.card.rank != *rank);

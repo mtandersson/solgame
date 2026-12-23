@@ -18,6 +18,7 @@ pub fn thirteens() -> Arc<GameSpec> {
         |index| (index, 1),
         PairMatch::Sum(13),
         SingleRemoval::Rank(Rank::King),
+        52,
     )
 }
 

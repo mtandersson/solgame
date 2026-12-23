@@ -8,8 +8,9 @@ use std::fmt::Write as _;
 use super::registry::{Family, RuleText};
 use super::{
     CollectRule, ColourRule, CompactionTrigger, DealRowRule, DealRowWidth, EmptyAccepts, GameSpec,
-    Link, MaxRun, MoveRule, PairMatch, PairReach, PairRule, RankAdvance, RankStep, Redeals,
-    RefillRule, RuleGame, SingleRemoval, SuitRule, WinRule, ZoneId, ZoneRole,
+    GroupRule, Link, MaxRun, MoveRule, PairMatch, PairReach, PairRule, RankAdvance, RankStep,
+    Redeals, RefillRule, RuleGame, SingleRemoval, SpecialGroup, SuitRule, WinRule, ZoneId,
+    ZoneRole,
 };
 use crate::Rank;
 
@@ -66,6 +67,10 @@ fn objective(spec: &GameSpec) -> Option<String> {
         return match spec.win {
             WinRule::AllCardsIn(role) if role == pair.to => {
                 Some(format!("Remove all {} cards.", cards(spec)?))
+            }
+            WinRule::CountIn { role, count } if role == pair.to => {
+                let left = cards(spec)?.checked_sub(count.into())?;
+                Some(format!("Remove all but {} cards.", number(left)))
             }
             _ if cleared => Some("Clear the whole pyramid.".into()),
             _ => None,
@@ -203,6 +208,11 @@ fn from_any_card(spec: &GameSpec) -> Option<String> {
 /// finished runs off the columns.
 fn finished_run(spec: &GameSpec, collect: &CollectRule) -> Option<&'static str> {
     let one_suit = with_one_suit(spec).is_some();
+    let fours = (collect.from, collect.to, collect.len) == (Tableau, Foundation, 4);
+    if fours && collect.link.rank == RankStep::Equal {
+        let any = (collect.link.colour, collect.link.suit) == (ColourRule::Any, SuitRule::Any);
+        return any.then_some("sets of four cards of the same rank");
+    }
     if (collect.from, collect.to, collect.len) != (Tableau, Foundation, 13) {
         return None;
     }
@@ -385,6 +395,60 @@ fn uncovered(spec: &GameSpec) -> Option<String> {
     Some(text)
 }
 
+/// Cards that are selected first and then leave together.
+fn removing_groups(group: GroupRule) -> Vec<String> {
+    let suited = if group.one_suit { " of one suit" } else { "" };
+    let few = usize::from(group.numeric_min);
+    let many = usize::from(group.numeric_max);
+    let count = if few == many {
+        number(few)
+    } else {
+        format!("{} to {}", number(few), number(many))
+    };
+    let highest = name(group.highest_numeric);
+    let mut lines = vec![if group.with_court {
+        let courts: Vec<_> = NAMES[usize::from(group.highest_numeric.value())..].to_vec();
+        format!(
+            "Select {count} cards{suited} from Ace to {highest} that differ in rank and add up to \
+             {}, and one {} to go with them. Ace counts as 1.",
+            group.total,
+            list(&courts, "or")
+        )
+    } else {
+        format!(
+            "Select {count} cards{suited} from Ace to {highest} that add up to {}. Ace counts as 1.",
+            group.total
+        )
+    }];
+    match group.special {
+        SpecialGroup::Never => {}
+        SpecialGroup::OneOfEach(ranks) => {
+            let cards: Vec<_> = ranks.iter().map(|&rank| with_article(rank)).collect();
+            let cards: Vec<_> = cards.iter().map(String::as_str).collect();
+            let suits = if group.one_suit {
+                "of one suit"
+            } else {
+                "of any suits"
+            };
+            lines.push(format!(
+                "{}, {suits}, also leave together.",
+                capital(&list(&cards, "and"))
+            ));
+        }
+        SpecialGroup::SameRankFour(from) => {
+            let ranks: Vec<_> = (from.value()..=13)
+                .map(|value| format!("four {}s", NAMES[usize::from(value) - 1]))
+                .collect();
+            let ranks: Vec<_> = ranks.iter().map(String::as_str).collect();
+            lines.push(format!(
+                "{} also leave together.",
+                capital(&list(&ranks, "or"))
+            ));
+        }
+    }
+    lines
+}
+
 /// Games that remove cards in pairs.
 fn removing_pairs(spec: &GameSpec, pair: &PairRule) -> Option<Vec<String>> {
     let sources = [Pyramid, Tableau, Reserve, Waste, Stock];
@@ -428,8 +492,27 @@ fn removing_pairs(spec: &GameSpec, pair: &PairRule) -> Option<Vec<String>> {
             "Remove {two} whose ranks add up to {low} or {high}. {}.",
             values(low.max(high))
         ),
-        PairMatch::SumOrHighPair(11) => format!(
-            "Remove {two} whose ranks add up to 11, or two Jacks, two Queens or two Kings. {}.",
+        PairMatch::SumOrHighPair { sum, from } => {
+            let equal: Vec<_> = (from.value()..=13)
+                .map(|value| format!("two {}s", NAMES[usize::from(value) - 1]))
+                .collect();
+            let equal: Vec<_> = equal.iter().map(String::as_str).collect();
+            let mut text = format!(
+                "Remove {two} whose ranks add up to {sum}, or {}. {}.",
+                list(&equal, "or"),
+                values(sum)
+            );
+            for value in sum..from.value() {
+                let _ = write!(
+                    text,
+                    " {}s are never removed.",
+                    NAMES[usize::from(value) - 1]
+                );
+            }
+            text
+        }
+        PairMatch::ElevenOrCourt => format!(
+            "Remove {two} whose ranks add up to 11, two Jacks, or a Queen and a King. {}.",
             values(11)
         ),
         PairMatch::EqualRank => format!("Remove {two} of the same rank, whatever the suits."),
@@ -437,10 +520,27 @@ fn removing_pairs(spec: &GameSpec, pair: &PairRule) -> Option<Vec<String>> {
             "Remove {two} of the same rank or of neighbouring ranks. King and Ace are not \
              neighbours."
         ),
+        PairMatch::Next { round } => format!(
+            "Remove {two} of neighbouring ranks, whatever the suits. King and Ace are {}neighbours.",
+            if round { "" } else { "not " }
+        ),
+        PairMatch::SameSuit => format!("Remove {two} of the same suit, whatever the ranks."),
         PairMatch::SameSuitNonAce => {
             format!("Remove {two} of the same suit. Aces are never removed.")
         }
-        _ => return None,
+        PairMatch::Group(group) => {
+            let mut lines = removing_groups(group);
+            if let SingleRemoval::Rank(rank) = pair.single {
+                lines.push(format!("{} leaves by itself.", capital(&with_article(rank))));
+            }
+            lines.push(
+                "Click the discard pile or press Enter to remove the cards you selected. Esc \
+                 clears the selection."
+                    .into(),
+            );
+            return Some(lines);
+        }
+        PairMatch::Never => return None,
     }];
     match pair.single {
         SingleRemoval::Never => {}
@@ -478,14 +578,15 @@ fn removing_pairs(spec: &GameSpec, pair: &PairRule) -> Option<Vec<String>> {
                 "The top cards of the side piles can be paired too, also with each other.".into(),
             ),
             Reserve => {
-                if spec
+                let single = spec
                     .zones
                     .iter()
-                    .any(|zone| zone.role == Reserve && zone.capacity != Some(1))
-                {
-                    return None;
-                }
-                lines.push("The cards in the reserve can be paired too.".into());
+                    .all(|zone| zone.role != Reserve || zone.capacity == Some(1));
+                lines.push(match (single, several) {
+                    (true, _) => "The cards in the reserve can be paired too.".into(),
+                    (false, false) => "The top card of the reserve can be paired too.".into(),
+                    (false, true) => return None,
+                });
             }
             Waste if several => lines.push(
                 "The top cards of the wastes can be paired too, also with each other.".into(),
@@ -505,11 +606,16 @@ fn removing_pairs(spec: &GameSpec, pair: &PairRule) -> Option<Vec<String>> {
     let columns = &spec.zones[spec.first_of(pair.from[0])?.index()];
     if columns.role == Tableau
         && columns.capacity.is_none()
-        && spec.refill.is_none()
-        && spec.deal_row.is_none()
+        && spec.refill.is_none_or(|refill| refill.to != Tableau)
         && spec.compaction.is_none()
     {
-        lines.push("Empty columns stay empty.".into());
+        lines.push(match spec.deal_row {
+            None => "Empty columns stay empty.".into(),
+            Some(row) if row.to == Tableau => {
+                "Empty columns stay empty until the next deal.".into()
+            }
+            Some(_) => return None,
+        });
     }
     Some(lines)
 }
@@ -617,6 +723,9 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
         }
         lines.push(
             match finished_run(spec, &collect)? {
+                "sets of four cards of the same rank" => {
+                    "Four cards of the same rank on top of each other go to the foundations by themselves."
+                }
                 "runs from King down to Ace" => {
                     "A full run from King to Ace goes to the foundations by itself."
                 }
@@ -659,6 +768,9 @@ pub(super) fn columns(spec: &GameSpec) -> Vec<String> {
 }
 
 fn building(onto: Link, one_suit: bool) -> Option<String> {
+    if (onto.rank, onto.colour, onto.suit) == (RankStep::Equal, ColourRule::Any, SuitRule::Any) {
+        return Some("Build columns with cards of the same rank.".into());
+    }
     let (direction, round) = match onto.rank {
         RankStep::Descending => ("down", ""),
         RankStep::DescendingWrap => ("down", " A King goes on an Ace."),
@@ -718,7 +830,10 @@ fn runs(rule: &MoveRule) -> Option<String> {
              it card by card."
                 .into()
         }
-        _ if ordered.is_empty() => return None,
+        MaxRun::Unlimited if rule.run == rule.onto && rule.run.rank == RankStep::Equal => {
+            "Cards of the same rank move together, all of them or only some.".into()
+        }
+        _ if ordered.is_empty() || rule.run.rank == RankStep::Equal => return None,
         MaxRun::Unlimited if rule.run == rule.onto => {
             "An ordered run moves as one, whole or only the end of it.".into()
         }
@@ -998,6 +1113,14 @@ fn stock(spec: &GameSpec) -> Option<String> {
             }
             Some(_) => return None,
         }
+        // Games that build say in their moves how empty columns fill up.
+        if let Some(refill) = spec.refill.filter(|_| spec.pair.is_some()) {
+            if (refill.from, refill.to, refill.fallback, refill.count) != (Stock, Tableau, None, 1)
+            {
+                return None;
+            }
+            text.push_str(" The stock also fills every gap on the table at once.");
+        }
         // In Golf the waste is where cards go, and none leave it.
         if spec.rules.iter().any(|rule| rule.from == Waste) {
             text.push_str(" Only its top card can be played.");
@@ -1135,6 +1258,16 @@ fn filling_gaps(spec: &GameSpec) -> Option<String> {
                 "The stock fills every {gap} at once and is never drawn by hand. When it runs \
                  out, {gap}s stay empty."
             ))
+        }
+        (Some(refill), None)
+            if (refill.from, refill.to, refill.fallback, refill.count)
+                == (Stock, Reserve, None, 1) =>
+        {
+            Some(
+                "The stock fills every gap in the reserve at once and is never drawn by hand. \
+                 When it runs out, gaps stay empty."
+                    .into(),
+            )
         }
         (None, Some(rule)) if rule.to == Tableau => Some(match rule.trigger {
             CompactionTrigger::AfterRemoval => {
@@ -1382,5 +1515,19 @@ mod tests {
         assert!(rules("tournament").moves[1].contains("the next four cards"));
         // The hand-written text tells how the columns are gathered.
         assert!(rules("seven-by-seven").stock.contains("deal them again"));
+    }
+
+    #[test]
+    fn groups_say_what_leaves_together_and_alone() {
+        let moves = |id: &str| registry::lookup_str(id).unwrap().metadata().rules.moves;
+        assert!(
+            moves("suit-elevens")[0].starts_with("Select two cards of one suit from Ace to Ten")
+        );
+        assert!(moves("suit-elevens")[1].contains("of one suit"));
+        assert!(moves("nines").contains(&"A Nine leaves by itself."));
+        assert!(moves("eighteens")[0].contains("one Jack, Queen or King"));
+        assert!(moves("tens")[1].starts_with("Four Tens, four Jacks"));
+        assert!(moves("block-ten")[0].ends_with("Tens are never removed."));
+        assert!(!moves("tens-out")[0].contains("never"));
     }
 }

@@ -4,8 +4,8 @@
 
 use super::{
     Action, ColourRule, DealRowWidth, DealStep, EmptyAccepts, Game as _, GameSpec, Link, MaxRun,
-    MoveRule, PairMatch, RankStep, Redeals, RuleGame, SingleRemoval, SuitRule, WinRule, ZoneId,
-    ZoneRole,
+    MoveRule, PairMatch, RankStep, Redeals, RuleGame, SingleRemoval, SpecialGroup, SuitRule,
+    WinRule, ZoneId, ZoneRole,
 };
 use crate::{Card, Rank, Suit};
 
@@ -449,7 +449,18 @@ pub fn safe_single_removal(game: &RuleGame) -> Option<Action> {
         return None;
     };
     // Every other rank is at least one, so a full sum leaves nothing to add.
-    if game.is_won() || pair.matching != PairMatch::Sum(rank.value()) {
+    let alone = match pair.matching {
+        PairMatch::Sum(total) => total == rank.value(),
+        // In Eighteens the Twos to Tens are exactly enough for the court cards,
+        // so an Ace in a group would leave some of them behind.
+        PairMatch::Group(rule) if rule.with_court => rank == Rank::Ace && rule.total == 18,
+        PairMatch::Group(rule) => {
+            rule.total == rank.value()
+                && matches!(rule.special, SpecialGroup::OneOfEach(ranks) if !ranks.contains(&rank))
+        }
+        _ => false,
+    };
+    if game.is_won() || !alone {
         return None;
     }
     pair.from
@@ -737,7 +748,7 @@ pub fn proven_finish(game: &RuleGame) -> Option<Vec<Action>> {
 pub fn collection_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     use ZoneRole::{Cell, Foundation, Reserve, Tableau};
     let spec = game.spec();
-    // A sweep must take whole suits home and leave nothing else to do there.
+    // A sweep must take whole suits, or all cards of a rank, home and leave nothing else to do there.
     let (link, len) = match (&spec.win, &spec.collect) {
         (WinRule::SortedColumns(link), None) => (link, 13),
         (WinRule::AllCardsIn(Foundation), Some(collect))
@@ -748,8 +759,10 @@ pub fn collection_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
         _ => return None,
     };
     if game.is_won()
-        || len != 13
-        || !matches!(link.rank, RankStep::Descending | RankStep::DescendingWrap)
+        || !matches!(
+            (len, link.rank),
+            (13, RankStep::Descending | RankStep::DescendingWrap) | (4, RankStep::Equal)
+        )
         || spec
             .rules
             .iter()

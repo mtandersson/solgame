@@ -1,19 +1,34 @@
 //! Patiences that remove pairs or groups of cards.
 
 pub(crate) mod aces_square;
+pub(crate) mod beehive;
+pub(crate) mod block_ten;
+pub(crate) mod criss_cross;
+pub(crate) mod double_fourteens;
 pub(crate) mod doublets;
+pub(crate) mod eighteens;
 pub(crate) mod elevens;
 pub(crate) mod fifteens;
 pub(crate) mod fourteen_out;
+pub(crate) mod friday;
+pub(crate) mod gay_gordons;
 mod grid_builders;
+pub(crate) mod juvenile;
 pub(crate) mod monte_carlo;
 pub(crate) mod neighbour;
+pub(crate) mod neptune;
 pub(crate) mod nestor;
+pub(crate) mod nines;
+mod open_fourteens;
 pub(crate) mod patient_pairs;
 mod refill_pairs;
+pub(crate) mod shuffle;
 pub(crate) mod simple_carlo;
 pub(crate) mod simple_pairs;
+pub(crate) mod suit_elevens;
+pub(crate) mod suits_up;
 pub(crate) mod tens;
+pub(crate) mod tens_out;
 pub(crate) mod thirteens;
 mod top_pairs;
 pub(crate) mod triple_fourteens;

@@ -397,6 +397,14 @@ pub enum DealStep {
     /// Move matching cards to the bottom of every already-dealt pile of the role,
     /// preserving order among matches and among all other cards.
     StableRankFirst { role: ZoneRole, rank: Rank },
+    /// In every dealt pile of the role that holds more than two cards of this rank,
+    /// swap all but the lowest and the highest of them for cards of other ranks from
+    /// the pile `with`, its top card first.
+    SwapMiddleOfRank {
+        role: ZoneRole,
+        rank: Rank,
+        with: ZoneRole,
+    },
     /// All remaining cards, in deck order, to the first zone of the role.
     Rest { role: ZoneRole, face_up: bool },
 }
@@ -463,11 +471,21 @@ pub enum PairMatch {
     Sum(u8),
     /// Ranks that add up to either total.
     EitherSum(u8, u8),
-    /// Ranks that add up to the total, or two equal ranks at least that high.
-    SumOrHighPair(u8),
+    /// Ranks that add up to the total, or two equal ranks from this one up.
+    SumOrHighPair {
+        sum: u8,
+        from: Rank,
+    },
+    /// Ranks that add up to eleven, two Jacks, or a Queen and a King.
+    ElevenOrCourt,
     EqualRank,
     /// Equal ranks or neighbours. Ace and King are not neighbours.
     Near,
+    /// Neighbours only; King and Ace are neighbours if it goes `round`.
+    Next {
+        round: bool,
+    },
+    SameSuit,
     SameSuitNonAce,
     /// Multi-selection only: the Pair action is not accepted.
     Group(GroupRule),
@@ -479,13 +497,19 @@ pub struct GroupRule {
     pub highest_numeric: Rank,
     pub numeric_min: u8,
     pub numeric_max: u8,
+    /// The number cards differ in rank, and one card above `highest_numeric`
+    /// goes with them without counting towards the total.
+    pub with_court: bool,
     pub special: SpecialGroup,
+    /// Whether every group must be of one suit.
+    pub one_suit: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpecialGroup {
-    /// Exactly one card of each of these ranks, in any suit.
-    DistinctThree([Rank; 3]),
+    Never,
+    /// Exactly one card of each of these ranks.
+    OneOfEach(&'static [Rank]),
     /// Exactly four cards of one rank, at or above the given rank.
     SameRankFour(Rank),
 }
@@ -981,14 +1005,15 @@ impl GameSpec {
             if pair.from.as_slice() != [ZoneRole::Tableau]
                 || pair.to != ZoneRole::Discard
                 || pair.reach != PairReach::Any
-                || pair.single != SingleRemoval::Never
+                || matches!(pair.single, SingleRemoval::Dominated { .. })
                 || tableau.is_empty()
                 || tableau.len() > 16
                 || tableau
                     .iter()
                     .any(|zone| self.zones[zone.index()].capacity != Some(1))
                 || !(2..=group.numeric_max).contains(&group.numeric_min)
-                || usize::from(group.numeric_max) > super::MAX_GROUP_SLOTS
+                || usize::from(group.numeric_max) + usize::from(group.with_court)
+                    > super::MAX_GROUP_SLOTS
                 || self.compaction.is_some()
             {
                 return err("group removal needs a bounded, single-card tableau");
@@ -1179,9 +1204,16 @@ impl GameSpec {
                 | DealStep::OpenBySuit { role: r }
                 | DealStep::RankToColourPiles { role: r, .. }
                 | DealStep::StableRankFirst { role: r, .. }
+                | DealStep::SwapMiddleOfRank { role: r, .. }
                 | DealStep::Rest { role: r, .. } => *r,
             };
-            if self.first_of(role).is_none() {
+            let swaps = match step {
+                DealStep::SwapMiddleOfRank { with, .. } => Some(*with),
+                _ => None,
+            };
+            if self.first_of(role).is_none()
+                || swaps.is_some_and(|with| with == role || self.first_of(with).is_none())
+            {
                 return err("deal step names a role with no zone");
             }
         }

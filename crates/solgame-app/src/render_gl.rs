@@ -14,6 +14,7 @@ pub(super) fn prepare_upload() {
 
 #[expect(unsafe_code)]
 pub(super) fn transformed(matrix: Mat4, draw: impl FnOnce()) {
+    crate::art::see_turn(&matrix);
     // SAFETY: on the render thread, release the exclusive context reference
     // at the end of the statement, before draw can re-enter Macroquad.
     unsafe { get_internal_gl() }

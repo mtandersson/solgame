@@ -5,6 +5,8 @@ use solgame_core::{Card, Suit};
 mod backs;
 mod illustrated;
 mod patterns;
+mod svg;
+pub(crate) use svg::{begin_frame as begin_card_frame, see_turn};
 
 pub fn rgb(n: u32) -> Color {
     Color::from_rgba((n >> 16) as u8, (n >> 8) as u8, n as u8, 255)
@@ -487,6 +489,7 @@ pub fn card_back_themed(r: Rect, theme: BackTheme) {
     if u <= 0. {
         return;
     }
+    svg::see_card(r);
     if crate::view_options::current().contrast {
         plate(r, 6. * u, WHITE);
         plate(
@@ -743,6 +746,7 @@ fn band_metrics(height: f32, large: bool) -> (f32, f32, f32) {
 
 /// Render only the part of a face-up tableau card which is still exposed.
 pub fn face_band(r: Rect, card: Card, theme: FaceTheme) {
+    svg::see_card(r);
     let large = theme == FaceTheme::LargeIndex;
     let (font, baseline, radius) = band_metrics(r.h, large);
     if font < 1. {
@@ -870,6 +874,7 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
     if r.w <= 0. || r.h <= 0. {
         return;
     }
+    svg::see_card(r);
     let contrast = crate::view_options::current().contrast;
     if contrast {
         draw_rectangle_lines(r.x - 1., r.y - 1., r.w + 2., r.h + 2., 5., WHITE);

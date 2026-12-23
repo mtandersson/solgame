@@ -77,7 +77,6 @@ impl RuleGame {
     }
 
     pub(super) fn redeal_gathered(&mut self, rule: &GatherRule) {
-        self.state.redeals_used += 1;
         let columns = self.spec.zones_of(ZoneRole::Tableau);
         let cells = if rule.cells {
             self.spec.zones_of(ZoneRole::Cell)
@@ -87,6 +86,11 @@ impl RuleGame {
         let mut gathered = Vec::new();
         for &pile in cells.iter().chain(&columns) {
             gathered.append(&mut self.state.zones[pile.index()]);
+        }
+        if rule.shuffled {
+            self.shuffle_redeal(&mut gathered);
+        } else {
+            self.state.redeals_used += 1;
         }
         let mut targets = Vec::new();
         match rule.order {

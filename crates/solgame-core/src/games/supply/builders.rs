@@ -148,3 +148,17 @@ pub(super) const fn stock_rest() -> DealStep {
         face_up: false,
     }
 }
+
+/// Foundations that take any suit: four Aces for each deck.
+pub(super) fn any_suit_homes(spec: &mut GameSpec) {
+    for home in &mut spec.zones {
+        if home.role == ZoneRole::Foundation {
+            home.fixed_suit = None;
+        }
+    }
+    for rule in &mut spec.rules {
+        if rule.to == ZoneRole::Foundation {
+            rule.onto.suit = SuitRule::Any;
+        }
+    }
+}

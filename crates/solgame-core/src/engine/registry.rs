@@ -751,6 +751,20 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::milligan::little_giant::DEFINITION,
     crate::games::milligan::milligan_cell::DEFINITION,
     crate::games::yukon::milligan_yukon::DEFINITION,
+    crate::games::supply::lady_betty::DEFINITION,
+    crate::games::supply::alternate::DEFINITION,
+    crate::games::supply::fly::DEFINITION,
+    crate::games::supply::frog::DEFINITION,
+    crate::games::supply::colorado::DEFINITION,
+    crate::games::supply::acquaintance::DEFINITION,
+    crate::games::supply::assembly::DEFINITION,
+    crate::games::supply::blockade::DEFINITION,
+    crate::games::supply::barricade_a::DEFINITION,
+    crate::games::supply::barricade_b::DEFINITION,
+    crate::games::supply::little_billie::DEFINITION,
+    crate::games::supply::buffalo_bill::DEFINITION,
+    crate::games::supply::corners::DEFINITION,
+    crate::games::supply::czarina::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1589,6 +1603,20 @@ mod tests {
             crate::games::milligan::little_giant::little_giant(),
             crate::games::milligan::milligan_cell::milligan_cell(),
             crate::games::yukon::milligan_yukon::milligan_yukon(),
+            crate::games::supply::lady_betty::lady_betty(),
+            crate::games::supply::alternate::alternate(),
+            crate::games::supply::fly::fly(),
+            crate::games::supply::frog::frog(),
+            crate::games::supply::colorado::colorado(),
+            crate::games::supply::acquaintance::acquaintance(),
+            crate::games::supply::assembly::assembly(),
+            crate::games::supply::blockade::blockade(),
+            crate::games::supply::barricade_a::barricade_a(),
+            crate::games::supply::barricade_b::barricade_b(),
+            crate::games::supply::little_billie::little_billie(),
+            crate::games::supply::buffalo_bill::buffalo_bill(),
+            crate::games::supply::corners::corners(),
+            crate::games::supply::czarina::czarina(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

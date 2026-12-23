@@ -22,6 +22,8 @@ pub(super) fn complete(written: RuleText, spec: &GameSpec, family: Family) -> Op
     let named = |text: String| -> &'static str {
         if family == Family::Fans || written.layout.contains("fans of") {
             text.replace("column", "fan").leak()
+        } else if written.layout.contains("heaps") {
+            text.replace("column", "heap").leak()
         } else {
             text.leak()
         }
@@ -677,6 +679,9 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
         ];
         match spec.refill {
             Some(refill) => lines.push(refilled(refill, None)?),
+            None if spec.deal_row.is_some_and(|row| row.to == Tableau) => {
+                lines.push("Empty columns stay empty until the next deal.".into());
+            }
             None if spec.deal_row.is_some() => return None,
             None => {}
         }
@@ -700,7 +705,15 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
     {
         return None;
     }
-    let mut lines = vec![building(build.onto, with_one_suit(spec).is_some())?];
+    let free = (build.onto.rank, build.onto.colour, build.onto.suit)
+        == (RankStep::Any, ColourRule::Any, SuitRule::Any);
+    let mut lines = vec![match build.onto.rank {
+        RankStep::Any if free && between.is_none() => {
+            "The card on the waste can go on any column, whatever its rank and suit.".into()
+        }
+        RankStep::Never if between.is_none() => "Nothing can be built on the columns.".into(),
+        _ => building(build.onto, with_one_suit(spec).is_some())?,
+    }];
     lines.push(match between {
         Some(rule) => runs(rule)?,
         None => "Cards never move between columns.".into(),
@@ -865,7 +878,13 @@ fn empty_columns(spec: &GameSpec, between: &MoveRule) -> Option<String> {
         .iter()
         .filter(|rule| rule.to == Tableau)
         .all(|rule| rule.empty == between.empty);
-    let rule = if same {
+    // Where columns only take cards from other piles, those must be named.
+    let outside = between.empty == EmptyAccepts::Any
+        && !spec
+            .rules
+            .iter()
+            .any(|rule| (rule.from, rule.to) == (Tableau, Tableau));
+    let rule = if same && !outside {
         match between.empty {
             EmptyAccepts::Any if any_order(between) => {
                 "any open card, with all the cards on top of it, can fill an empty column."
@@ -918,7 +937,7 @@ fn empty_columns(spec: &GameSpec, between: &MoveRule) -> Option<String> {
             list(&from, "or")
         )
     };
-    let Some(refill) = spec.refill else {
+    let Some(refill) = spec.refill.filter(|refill| refill.to != Waste) else {
         return Some(capital(&rule));
     };
     if refill.count != 1 {
@@ -1007,6 +1026,14 @@ fn side_piles(spec: &GameSpec) -> Option<Vec<String>> {
         } else {
             "until it fits on a foundation"
         };
+        let homeward = role == Reserve && into.is_empty() && zones.len() == 1;
+        if building && !leaves(Tableau) && leaves(Foundation) && homeward {
+            lines.push(
+                "The top card of the reserve can only go to a foundation. Nothing goes back there."
+                    .into(),
+            );
+            continue;
+        }
         if (building && !leaves(Tableau))
             || (!leaves(Foundation) && spec.collect.is_none() && !sorting)
         {
@@ -1170,11 +1197,6 @@ fn stock(spec: &GameSpec) -> Option<String> {
             None => {}
             Some(1) if policy.draw == 1 => {
                 text.push_str(" The waste holds one card: play it before you turn the next.");
-                if policy.redeals == Redeals::Limited(0) {
-                    text.push_str(" There is no redeal.");
-                    return Some(text);
-                }
-                return None;
             }
             Some(_) => return None,
         }
@@ -1187,7 +1209,9 @@ fn stock(spec: &GameSpec) -> Option<String> {
             text.push_str(" The stock also fills every gap on the table at once.");
         }
         // In Golf the waste is where cards go, and none leave it.
-        if spec.rules.iter().any(|rule| rule.from == Waste) {
+        if waste.capacity == Some(1) {
+            // Said above.
+        } else if spec.rules.iter().any(|rule| rule.from == Waste) {
             text.push_str(" Only its top card can be played.");
         } else if spec.pair.is_some() && policy.draw > 1 {
             text.push_str(" Only its top card can be paired.");
@@ -1224,6 +1248,16 @@ fn stock(spec: &GameSpec) -> Option<String> {
         return several_each(spec, row);
     }
     let row = spec.deal_row?;
+    if let Some(refill) = spec.refill {
+        let plain = (refill.from, refill.to, refill.fallback) == (Stock, Tableau, None)
+            && (row.to, row.width, row.require_no_empty)
+                == (Tableau, DealRowWidth::AllowFinalPartial, false);
+        return plain.then(|| {
+            "Deal one open card onto each column. The stock also fills empty columns, so the last \
+             row may be short. There is no redeal."
+                .into()
+        });
+    }
     let targets = spec.zones_of(row.to).len();
     let cards = opening(spec)?.zone(spec.first_of(Stock)?).len();
     let mut text = match (row.to, row.width) {
@@ -1314,6 +1348,15 @@ fn filling_gaps(spec: &GameSpec) -> Option<String> {
         return None;
     }
     if spec.pair.is_none() {
+        if let Some(refill) = spec.refill.filter(|refill| refill.to == Waste) {
+            let waste = &spec.zones[spec.first_of(Waste)?.index()];
+            let plain = (refill.from, refill.fallback, refill.count) == (Stock, None, 1);
+            return (plain && waste.capacity == Some(1)).then(|| {
+                "The next card turns up on the waste as soon as you have played the last one. \
+                 There is no redeal."
+                    .into()
+            });
+        }
         let refill = spec
             .refill
             .filter(|refill| (refill.from, refill.to) == (Stock, Tableau))?;

@@ -54,12 +54,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, au
     rules: RuleText {
         summary: "Choose homes for top cards before each new row covers them.",
         layout: "Four Aces start in the foundations. Each of four tableau piles starts with one open card.",
-        stock: "Deal four more cards at a time, one to each tableau including gaps. There are eleven rows and no redeal.",
         tip: "Choose which available home gets the next rank. Suits do not matter there.",
-        moves: &[
-            "Only the top card of a tableau pile can move to a foundation.",
-            "Foundations build up by rank even when suits differ. Cards cannot move between, or back to, tableau piles.",
-        ],
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,

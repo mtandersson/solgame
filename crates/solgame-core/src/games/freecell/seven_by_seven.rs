@@ -37,6 +37,7 @@ pub fn seven_by_seven() -> Arc<GameSpec> {
         heights: vec![7; 7],
         order: GatherOrder::Rows,
         cells: true,
+        shuffled: false,
     });
     finish(spec)
 }

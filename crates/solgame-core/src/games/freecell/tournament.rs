@@ -30,6 +30,7 @@ pub fn tournament() -> Arc<GameSpec> {
         heights: vec![4; 6],
         order: GatherOrder::Columns,
         cells: false,
+        shuffled: false,
     });
     finish(spec)
 }

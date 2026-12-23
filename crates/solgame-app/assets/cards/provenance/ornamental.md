@@ -2,7 +2,9 @@
 
 52 Ace–King faces, no jokers or card backs. Original artwork by Nicu Buculei,
 released into the public domain by the author and available under CC0 1.0.
-The source SVGs are unmodified; the output PNGs are format conversions.
+The source SVGs are unmodified; the output PNGs are format conversions, except
+that the letter and web address inside the large pip of the Ace of Spades are
+filled with black.
 
 - Author's license statement and original deck catalogue:
   https://nicubunu.ro/graphics:playingcards

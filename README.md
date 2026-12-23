@@ -235,6 +235,15 @@ cancels the request. Solgame keeps the original records in a unique
 `reset-backup-*` directory under the native history folder. Backups remain
 available after later writes and are excluded from statistics.
 
+### Demo
+
+**Help > Demo of this game** (E) plays the current game by itself on a separate
+deal. A caption names the rule behind each move. Space pauses, the right arrow
+takes one step, S changes the speed, N deals again and Esc stops. Solgame looks
+ahead for a deal and moves that show the game well; if it finds no win, the
+demo ends where it got stuck and says so. Your own deal, clock, statistics and
+saves are not touched.
+
 ### Series
 
 **Game > Series** (Ctrl+.) plays up to ten games in a row with one combined

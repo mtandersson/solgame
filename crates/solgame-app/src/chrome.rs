@@ -64,6 +64,7 @@ pub fn header() {
     note_shown(Tool::Pause);
     note_shown(Tool::Overview);
     note_shown(Tool::Practice);
+    note_shown(Tool::Demo);
     note_shown(Tool::Daily);
     note_shown(Tool::Series);
     note_shown(Tool::Notes);
@@ -666,6 +667,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::Piles
         | Tool::Overview
         | Tool::Practice
+        | Tool::Demo
         | Tool::Daily
         | Tool::Series
         | Tool::Exit => {} // Menu only; no toolbar hit target.

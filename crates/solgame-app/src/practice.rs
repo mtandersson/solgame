@@ -15,8 +15,9 @@ use solgame_app::{
 };
 use solgame_core::engine::{assist, registry, Action, CardState, Game as _, RuleGame, ZoneRole};
 
-pub fn shortcut() -> bool {
-    is_key_pressed(KeyCode::B)
+/// Whether a letter was pressed on its own, as the menus show it.
+pub fn shortcut(key: KeyCode) -> bool {
+    is_key_pressed(key)
         && ![
             KeyCode::LeftControl,
             KeyCode::RightControl,

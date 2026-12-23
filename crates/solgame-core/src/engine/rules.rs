@@ -48,6 +48,11 @@ pub struct RuleGame {
 }
 
 impl RuleGame {
+    /// Drop the undo history, for a search that never goes back.
+    pub(super) fn forget_history(&mut self) {
+        self.history = crate::History::new();
+    }
+
     pub fn new(spec: Arc<GameSpec>, seed: u64) -> Result<Self, SpecError> {
         spec.validate()?;
         let mut zones = deal(&spec, seed)?;

@@ -3,40 +3,38 @@
 
 use std::sync::Arc;
 
-use super::builders::{validated, ANY_COLOUR_SUIT};
+pub(in crate::games) use super::builders::validated;
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::{Rank, Suit};
 
 use ZoneRole::{Foundation, Stock, Tableau, Waste};
 
-pub(super) const ALTERNATING: Link = Link {
+pub(in crate::games) const ALTERNATING: Link = Link {
     rank: RankStep::Descending,
     colour: ColourRule::Alternating,
     suit: SuitRule::Any,
 };
-pub(super) const SAME_COLOUR: Link = Link {
+pub(in crate::games) const SAME_COLOUR: Link = Link {
     colour: ColourRule::Same,
     ..ALTERNATING
 };
-pub(super) const ANY_SUIT: Link = Link {
+pub(in crate::games) const ANY_SUIT: Link = Link {
     colour: ColourRule::Any,
     ..ALTERNATING
 };
-pub(super) const SAME_SUIT: Link = Link {
+pub(in crate::games) const SAME_SUIT: Link = Link {
     suit: SuitRule::Same,
     ..ANY_SUIT
 };
-pub(super) const OTHER_SUIT: Link = Link {
+pub(in crate::games) const OTHER_SUIT: Link = Link {
     suit: SuitRule::Different,
     ..ANY_SUIT
 };
-/// Any exposed card moves, with everything on top of it.
-pub(super) const LOOSE: Link = ANY_COLOUR_SUIT;
-pub(super) const KINGS_ONLY: EmptyAccepts = EmptyAccepts::Rank(Rank::King);
+pub(in crate::games) const KINGS_ONLY: EmptyAccepts = EmptyAccepts::Rank(Rank::King);
 
 #[derive(Clone, Copy)]
-pub(super) enum Feed {
+pub(in crate::games) enum Feed {
     /// The whole deck is on the table.
     Nothing,
     /// Cards go to one waste, `draw` at a time.
@@ -47,23 +45,23 @@ pub(super) enum Feed {
     Rows,
 }
 
-pub(super) struct Table {
-    pub(super) decks: u8,
-    pub(super) columns: u8,
+pub(in crate::games) struct Table {
+    pub(in crate::games) decks: u8,
+    pub(in crate::games) columns: u8,
     /// How the columns are dealt; what is left becomes the stock.
-    pub(super) opening: Vec<DealStep>,
+    pub(in crate::games) opening: Vec<DealStep>,
     /// What a card may be built on.
-    pub(super) onto: Link,
+    pub(in crate::games) onto: Link,
     /// Which exposed cards move together.
-    pub(super) run: Link,
-    pub(super) max_run: MaxRun,
-    pub(super) empty: EmptyAccepts,
-    pub(super) feed: Feed,
+    pub(in crate::games) run: Link,
+    pub(in crate::games) max_run: MaxRun,
+    pub(in crate::games) empty: EmptyAccepts,
+    pub(in crate::games) feed: Feed,
 }
 
 impl Table {
     /// Alternating colours, whole runs, and only Kings in vacant columns.
-    pub(super) fn new(decks: u8, columns: u8, feed: Feed) -> Self {
+    pub(in crate::games) fn new(decks: u8, columns: u8, feed: Feed) -> Self {
         Self {
             decks,
             columns,
@@ -76,7 +74,7 @@ impl Table {
         }
     }
 
-    pub(super) fn spec(self, identity: BuiltinIdentity) -> GameSpec {
+    pub(in crate::games) fn spec(self, identity: BuiltinIdentity) -> GameSpec {
         let mut zones = Vec::new();
         let wastes = match self.feed {
             Feed::Nothing | Feed::Rows => 0,
@@ -191,13 +189,13 @@ impl Table {
         }
     }
 
-    pub(super) fn build(self, identity: BuiltinIdentity) -> Arc<GameSpec> {
+    pub(in crate::games) fn build(self, identity: BuiltinIdentity) -> Arc<GameSpec> {
         validated(self.spec(identity))
     }
 }
 
 /// `columns` equal columns, the last `open` cards of each face up.
-pub(super) fn equal(columns: u8, height: u8, open: u8) -> Vec<DealStep> {
+pub(in crate::games) fn equal(columns: u8, height: u8, open: u8) -> Vec<DealStep> {
     vec![DealStep::Heights {
         role: Tableau,
         heights: vec![height; columns.into()],
@@ -205,6 +203,6 @@ pub(super) fn equal(columns: u8, height: u8, open: u8) -> Vec<DealStep> {
     }]
 }
 
-pub(super) fn open_staircase() -> Vec<DealStep> {
+pub(in crate::games) fn open_staircase() -> Vec<DealStep> {
     vec![DealStep::OpenStaircase(Tableau)]
 }

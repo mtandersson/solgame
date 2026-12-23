@@ -1,4 +1,5 @@
-//! Openings, building rules and stocks of the Klondike relatives added in #868,
+//! Openings, building rules and stocks of the Klondike relatives added in #868
+//! and the Forty Thieves relatives added in #871,
 //! checked against rules written out here rather than against the specs.
 use solgame_core::engine::{
     registry, save::SaveGame, Action, CardState, Event, Game as _, Redeals, RuleGame, ZoneId,
@@ -49,7 +50,8 @@ enum Stock {
     Waste(u8, Redeals),
     /// Full rows and the size of the last one.
     Rows(usize, usize),
-    ThreeWastes,
+    /// Cards that each of three wastes ends up with.
+    ThreeWastes([usize; 3]),
 }
 
 struct Case {
@@ -120,7 +122,7 @@ fn cases() -> Vec<Case> {
             Rows(8, 4),
         ),
         case(
-            "old-carlton",
+            "lexington-harp",
             stairs(8),
             Alternating,
             Loose,
@@ -191,7 +193,7 @@ fn cases() -> Vec<Case> {
             Alternating,
             alternating,
             false,
-            ThreeWastes,
+            ThreeWastes([8; 3]),
         ),
         case(
             "steve",
@@ -266,6 +268,162 @@ fn cases() -> Vec<Case> {
             true,
             Rows(3, 2),
         ),
+        case(
+            "number-ten",
+            vec![(4, 2); 10],
+            Alternating,
+            alternating,
+            true,
+            once,
+        ),
+        case(
+            "little-forty",
+            vec![(4, 4); 10],
+            AnySuit,
+            Run(AnySuit),
+            true,
+            Waste(3, Limited(2)),
+        ),
+        case(
+            "big-forty",
+            vec![(4, 4); 10],
+            Suit,
+            Run(Suit),
+            true,
+            Waste(1, Unlimited),
+        ),
+        case("ali-baba", vec![(4, 4); 10], Suit, Run(Suit), true, once),
+        case(
+            "cassim",
+            vec![(4, 4); 7],
+            Suit,
+            Run(Suit),
+            true,
+            Waste(1, Unlimited),
+        ),
+        case(
+            "roosevelt",
+            vec![(4, 4); 7],
+            Alternating,
+            Single,
+            true,
+            once,
+        ),
+        case("san-juan-hill", vec![(4, 4); 10], Suit, Single, true, once),
+        case("waning-moon", vec![(4, 4); 13], Suit, Single, true, once),
+        case("lucas-leaps", vec![(4, 4); 13], Suit, Run(Suit), true, once),
+        case(
+            "thirty-nine-steps",
+            vec![(3, 3); 13],
+            Suit,
+            Single,
+            true,
+            once,
+        ),
+        case(
+            "eclipse",
+            vec![(4, 4); 13],
+            Suit,
+            Run(Suit),
+            true,
+            Rows(4, 0),
+        ),
+        case("waxing-moon", vec![(4, 4); 12], Suit, Single, false, once),
+        case(
+            "thieves-of-egypt",
+            [1, 3, 5, 7, 9, 10, 8, 6, 4, 2].map(|n| (n, n)).into(),
+            Alternating,
+            alternating,
+            false,
+            once,
+        ),
+        case(
+            "cleopatra",
+            [1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1]
+                .map(|n| (n, 1))
+                .into(),
+            Suit,
+            Single,
+            true,
+            once,
+        ),
+        case(
+            "red-and-black",
+            vec![(1, 1); 8],
+            Alternating,
+            alternating,
+            true,
+            once,
+        ),
+        case(
+            "three-pirates",
+            vec![(4, 4); 10],
+            Suit,
+            Single,
+            true,
+            ThreeWastes([22, 21, 21]),
+        ),
+        case(
+            "mamy-susan",
+            vec![(4, 4); 10],
+            Alternating,
+            Single,
+            true,
+            once,
+        ),
+        case(
+            "little-napoleon",
+            vec![(4, 1); 8],
+            AnySuit,
+            Run(Suit),
+            true,
+            once,
+        ),
+        case("mcclellan", vec![(4, 1); 8], Suit, Run(Suit), true, once),
+        case("waterloo", vec![(1, 1); 6], AnySuit, Run(Suit), true, once),
+        case(
+            "double-rail",
+            vec![(1, 1); 5],
+            AnySuit,
+            Run(AnySuit),
+            true,
+            once,
+        ),
+        case("forty-nine", vec![(7, 7); 7], AnySuit, Single, true, once),
+        case(
+            "lower-48",
+            vec![(5, 5); 8],
+            Alternating,
+            Single,
+            true,
+            Waste(1, Limited(1)),
+        ),
+        case("midshipman", vec![(4, 2); 9], OtherSuit, Single, true, once),
+        case(
+            "unlimited",
+            vec![(7, 1); 7],
+            Suit,
+            Run(Suit),
+            false,
+            Waste(1, Unlimited),
+        ),
+        case(
+            "single-interchange",
+            vec![(5, 1); 5],
+            Suit,
+            Run(Suit),
+            false,
+            Waste(1, Unlimited),
+        ),
+        case(
+            "elba",
+            vec![(5, 1); 10],
+            Alternating,
+            alternating,
+            false,
+            Rows(5, 4),
+        ),
+        case("robie", vec![(0, 0); 10], Suit, Single, true, once),
     ]
 }
 
@@ -291,10 +449,12 @@ fn openings_match_the_written_rules() {
             let cards = game.zone(column);
             assert_eq!(cards.len(), height, "{}", case.id);
             for (i, card) in cards.iter().enumerate() {
-                let up = if case.id == "athena" {
-                    i % 2 == 1
-                } else {
-                    i + open >= height
+                let up = match case.id {
+                    // Hidden and open cards take turns.
+                    "athena" | "unlimited" | "single-interchange" | "cleopatra" => {
+                        (height - i) % 2 == 1
+                    }
+                    _ => i + open >= height,
                 };
                 assert_eq!(card.face_up, up, "{}: card {i} of {height}", case.id);
             }
@@ -308,10 +468,16 @@ fn openings_match_the_written_rules() {
         let dealt_home = match case.id {
             "lanes" => 4,
             "agnes-sorel" => 1,
+            "san-juan-hill" | "red-and-black" => 8,
             _ => 0,
         };
         assert_eq!(homes.iter().sum::<usize>(), dealt_home, "{}", case.id);
-        let table: usize = case.columns.iter().map(|c| c.0).sum();
+        let reserve = match case.id {
+            "mamy-susan" => 5,
+            _ => 0,
+        };
+        assert_eq!(cards_in(&game, ZoneRole::Reserve), reserve, "{}", case.id);
+        let table = reserve + case.columns.iter().map(|c| c.0).sum::<usize>();
         assert_eq!(
             cards_in(&game, ZoneRole::Stock),
             52 * decks - table - dealt_home,
@@ -372,12 +538,18 @@ fn check_columns(case: &Case, game: &RuleGame) -> (usize, usize) {
 fn column_moves_follow_the_written_rules_during_play() {
     for case in cases() {
         let (mut singles, mut runs) = (0, 0);
-        for seed in 0..12_u64 {
+        // Runs are rare on five columns built in suit.
+        let deals = if case.id == "single-interchange" {
+            80
+        } else {
+            12
+        };
+        for seed in 0..deals {
             let mut game = start(case.id, seed);
             let mut save = SaveGame::new(game.deal_id());
             let opening = game.clone();
             let total = 52 * usize::from(game.spec().decks);
-            let mut pick = seed + 1;
+            let mut pick: u64 = seed + 1;
             for _ in 0..60 {
                 let seen = check_columns(&case, &game);
                 singles += seen.0;
@@ -431,11 +603,12 @@ fn stocks_deal_and_recycle_as_written() {
                 assert_eq!(stock, 0, "{}", case.id);
                 assert!(!game.can_apply(Action::DealRow) && !game.can_apply(Action::Draw));
             }
-            Stock::ThreeWastes => {
-                for round in 1..=8 {
+            Stock::ThreeWastes(ends) => {
+                let wastes = zones(&game, ZoneRole::Waste);
+                for round in 1..=ends[0] {
                     game.apply(Action::DealRow).unwrap();
-                    for waste in zones(&game, ZoneRole::Waste) {
-                        assert_eq!(game.zone(waste).len(), round);
+                    for (&waste, &end) in wastes.iter().zip(&ends) {
+                        assert_eq!(game.zone(waste).len(), round.min(end));
                         assert!(game.zone(waste).last().unwrap().face_up);
                     }
                 }
@@ -578,4 +751,72 @@ fn batsford_again_keeps_three_kings() {
         }
     }
     assert!(stored);
+}
+
+#[test]
+fn red_and_black_builds_its_homes_in_alternating_colours() {
+    let (mut same_suit, mut other_suit) = (false, false);
+    for seed in 0..32 {
+        let mut game = start("red-and-black", seed);
+        let homes = zones(&game, ZoneRole::Foundation);
+        assert!(homes
+            .iter()
+            .all(|&home| game.zone(home)[0].card.rank.value() == 1));
+        loop {
+            let waste = zones(&game, ZoneRole::Waste)[0];
+            let sources = zones(&game, ZoneRole::Tableau).into_iter().chain([waste]);
+            let mut next = None;
+            for from in sources {
+                let Some(card) = game.zone(from).last().map(|card| card.card) else {
+                    continue;
+                };
+                for &to in &homes {
+                    let top = game.zone(to).last().unwrap().card;
+                    let fits = Build::Alternating.fits(top, card, false);
+                    let action = Action::Move { from, to, count: 1 };
+                    assert_eq!(game.can_apply(action), fits);
+                    if fits {
+                        same_suit |= game.zone(to)[0].card.suit == card.suit;
+                        other_suit |= game.zone(to)[0].card.suit != card.suit;
+                        next = Some(action);
+                    }
+                }
+            }
+            let next = next.unwrap_or(Action::Draw);
+            if !game.can_apply(next) {
+                break;
+            }
+            game.apply(next).unwrap();
+        }
+    }
+    assert!(same_suit && other_suit);
+}
+
+#[test]
+fn mamy_susan_opens_one_reserve_card_after_another() {
+    let mut taken = 0;
+    for seed in 0..32 {
+        let mut game = start("mamy-susan", seed);
+        let reserve = zones(&game, ZoneRole::Reserve)[0];
+        while let Some(action) = game
+            .legal_actions()
+            .into_iter()
+            .find(|action| matches!(action, Action::Move { from, .. } if *from == reserve))
+        {
+            game.apply(action).unwrap();
+            taken += 1;
+            let cards = game.zone(reserve);
+            let open = cards.iter().filter(|card| card.face_up).count();
+            assert_eq!(open, usize::from(!cards.is_empty()));
+            assert!(cards.last().is_none_or(|card| card.face_up));
+        }
+        for from in zones(&game, ZoneRole::Tableau) {
+            assert!(!game.can_apply(Action::Move {
+                from,
+                to: reserve,
+                count: 1
+            }));
+        }
+    }
+    assert!(taken > 0);
 }

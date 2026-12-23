@@ -41,7 +41,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         desktop: DesktopProfile::DEFAULT,
         family: Family::FortyThieves,
         rules: RuleText {
-            summary: "Build down in suit. Move ordered runs.",
+            summary: "Also called Josephine. Build down in suit and move ordered runs.",
             layout: "Deal across ten columns (4, 4, 4, 4, 4, 4, 4, 4, 4, 4 cards). All face up.",
             stock: "Draw 1 at a time from 64 cards. No redeals.",
             tip: "Save a space to separate two runs of different suits.",

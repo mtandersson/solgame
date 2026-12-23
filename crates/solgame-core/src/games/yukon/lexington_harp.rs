@@ -18,7 +18,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, le
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
     family: Family::Yukon,
     rules: RuleText {
-        summary: "Move exposed tails and add more cards a row at a time.",
+        summary: "Also called Old Carlton. Move exposed tails and add more cards a row at a time.",
         layout: "8 columns have one through 8 cards, with only their top cards open. The stock has 68 cards.",
         stock: "Deal one open card to each column, even vacant ones. The final row deals 4 cards from the left. No redeal.",
         tip: "Use vacancies to uncover more cards before dealing another row.",

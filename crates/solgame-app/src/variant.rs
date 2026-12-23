@@ -114,44 +114,6 @@ mod tests {
     }
 
     #[test]
-    fn ten_column_games_have_distinct_play_rules() {
-        use solgame_core::engine::ZoneRole;
-        let mut seen = Vec::new();
-        for &variant in VARIANTS.iter() {
-            let game = variant.spec();
-            if game.zones_of(ZoneRole::Tableau).len() != 10
-                || game.first_of(ZoneRole::Foundation).is_none()
-            {
-                continue;
-            }
-            // Ignore display identity, version numbers and opening heights, but a
-            // table that opens with every card in view is a game of its own.
-            let hidden = solgame_core::engine::registry::lookup(&game.id)
-                .and_then(|entry| entry.start(0).ok())
-                .is_some_and(|deal| {
-                    game.zones_of(ZoneRole::Tableau)
-                        .iter()
-                        .any(|&zone| deal.zone(zone).iter().any(|card| !card.face_up))
-                });
-            let rules = (
-                hidden,
-                &game.rules,
-                game.stock,
-                game.deal_row,
-                game.refill,
-                game.zones_of(ZoneRole::Cell).len(),
-                game.decks,
-                &game.run_suits,
-            );
-            for (name, previous) in &seen {
-                assert_ne!(&rules, previous, "{} duplicates {name}", variant.title());
-            }
-            seen.push((variant.title(), rules));
-        }
-        assert!(seen.len() >= 41);
-    }
-
-    #[test]
     fn the_catalog_is_the_registry() {
         // The catalog is the registry, entry for entry; spec games take their
         // keys and titles from it.

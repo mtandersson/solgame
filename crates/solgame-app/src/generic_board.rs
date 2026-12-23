@@ -376,6 +376,8 @@ struct WasteFan {
 impl WasteFan {
     /// Share of a card's width that shows the rank and suit in its corner.
     const ACROSS: f32 = 0.25;
+    /// What that corner needs on cards a little narrower than usual.
+    const LEAST_ACROSS: f32 = 21.;
     /// Narrow cards have a larger label, which needs this much for a Ten.
     const NARROW_ACROSS: f32 = 30.;
     const DOWN: f32 = 25.;
@@ -390,7 +392,7 @@ impl WasteFan {
         let across = if slot.w <= crate::board::NARROW_CARD {
             Self::NARROW_ACROSS
         } else {
-            slot.w * Self::ACROSS
+            (slot.w * Self::ACROSS).max(Self::LEAST_ACROSS)
         };
         let beside = others
             .iter()

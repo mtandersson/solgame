@@ -37,7 +37,6 @@ pub use crate::games::klondike::lanes::{lanes, LANES};
 pub use crate::games::klondike::morehead::{morehead, MOREHEAD};
 pub use crate::games::klondike::motley::{motley, MOTLEY};
 pub use crate::games::klondike::needle::{needle, NEEDLE};
-pub use crate::games::klondike::old_carlton::{old_carlton, OLD_CARLTON};
 pub use crate::games::klondike::pantagruel::{pantagruel, PANTAGRUEL};
 pub use crate::games::klondike::pas_seul::{pas_seul, PAS_SEUL};
 pub use crate::games::klondike::pitchfork::{pitchfork, PITCHFORK};

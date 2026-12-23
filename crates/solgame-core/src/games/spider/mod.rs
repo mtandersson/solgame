@@ -12,6 +12,7 @@ pub(crate) mod beetle;
 pub(crate) mod big_spider;
 pub(crate) mod black_widow;
 mod builders;
+pub(crate) mod chelicera;
 pub(crate) mod chinese_spider;
 pub(crate) mod double_scorpion;
 pub(crate) mod fair_maids;

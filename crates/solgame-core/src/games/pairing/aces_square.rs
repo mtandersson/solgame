@@ -20,6 +20,7 @@ pub fn aces_square() -> Arc<GameSpec> {
         SingleRemoval::Never,
     );
     spec.refill = Some(RefillRule {
+        count: 1,
         from: ZoneRole::Stock,
         to: ZoneRole::Tableau,
         fallback: None,

@@ -36,6 +36,8 @@ pub(in crate::games) enum Finish {
     Runs(Link),
     /// One card at a time, from Ace to King in suit.
     Singles,
+    /// Not at all: the deal is won when every column is empty or one whole run.
+    Columns(Link),
 }
 
 pub(in crate::games) struct Table {
@@ -62,6 +64,7 @@ pub(in crate::games) const ROWS: DealRowRule = DealRowRule {
     to: Tableau,
     require_no_empty: false,
     width: DealRowWidth::AllowFinalPartial,
+    per_pile: 1,
 };
 
 impl Table {
@@ -100,10 +103,18 @@ impl Table {
     }
 
     pub(in crate::games) fn build(self, identity: BuiltinIdentity) -> Arc<GameSpec> {
-        let suits = self
+        checked(self.spec(identity))
+    }
+
+    /// The unvalidated spec, for games with one more rule of their own.
+    pub(in crate::games) fn spec(self, identity: BuiltinIdentity) -> GameSpec {
+        let mut suits = self
             .run_suits
             .clone()
             .unwrap_or_else(|| Suit::ALL.repeat(usize::from(self.decks)));
+        if matches!(self.finish, Finish::Columns(_)) {
+            suits.clear();
+        }
         let mut zones = Vec::new();
         let mut top = 0;
         let mut pile = |name: &str, i: usize, role| {
@@ -119,7 +130,7 @@ impl Table {
         zones.extend(suits.iter().enumerate().map(|(i, &suit)| {
             let home = pile("foundation", i, Foundation).capacity(13);
             match self.finish {
-                Finish::Runs(_) => home,
+                Finish::Runs(_) | Finish::Columns(_) => home,
                 Finish::Singles => home.fixed_suit(suit),
             }
         }));
@@ -189,6 +200,7 @@ impl Table {
                 len: 13,
                 link,
             }),
+            Finish::Columns(_) => None,
             Finish::Singles => {
                 let up = Link {
                     rank: RankStep::Ascending,
@@ -202,7 +214,7 @@ impl Table {
                 None
             }
         };
-        let spec = GameSpec {
+        GameSpec {
             id: GameId::new(identity.key),
             title: identity.title.into(),
             rules_revision: 1,
@@ -222,9 +234,15 @@ impl Table {
             reach: None,
             clock: None,
             gather: None,
-            win: WinRule::AllCardsIn(Foundation),
-        };
-        spec.validate().expect("built-in Spider relative is valid");
-        Arc::new(spec)
+            win: match self.finish {
+                Finish::Columns(link) => WinRule::SortedColumns(link),
+                _ => WinRule::AllCardsIn(Foundation),
+            },
+        }
     }
+}
+
+pub(in crate::games) fn checked(spec: GameSpec) -> Arc<GameSpec> {
+    spec.validate().expect("built-in Spider relative is valid");
+    Arc::new(spec)
 }

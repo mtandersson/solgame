@@ -90,6 +90,7 @@ pub fn sir_tommy() -> Arc<GameSpec> {
         pair: None,
         compaction: None,
         refill: Some(RefillRule {
+            count: 1,
             from: ZoneRole::Stock,
             to: ZoneRole::Reserve,
             fallback: None,

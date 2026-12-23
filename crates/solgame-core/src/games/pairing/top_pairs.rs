@@ -66,6 +66,7 @@ pub(super) fn top_pairs(
                 face_up: false,
             });
             spec.refill = Some(RefillRule {
+                count: 1,
                 from: Stock,
                 to: Tableau,
                 fallback: None,

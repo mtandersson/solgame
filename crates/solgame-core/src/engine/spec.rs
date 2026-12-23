@@ -373,6 +373,10 @@ pub enum DealStep {
         card: Card,
         face_up: bool,
     },
+    /// One open card to each zone of the role, at least one of them of a listed
+    /// rank: if chance gives none, the next such card in the deck takes the place
+    /// of the first card dealt.
+    OneEachWithRank { role: ZoneRole, ranks: Vec<Rank> },
     /// One matching open card of each listed rank to successive zones of the role, from the first.
     /// The rest of the shuffled deck keeps its order.
     RanksToPiles { role: ZoneRole, ranks: Vec<Rank> },
@@ -429,6 +433,8 @@ pub struct DealRowRule {
     /// Refuse an ordinary row while any of its target zones is empty.
     pub require_no_empty: bool,
     pub width: DealRowWidth,
+    /// How many cards each zone gets before the next one's turn.
+    pub per_pile: u8,
 }
 
 /// Move a finished run (`len` cards, each `link`-ed on the one below, all face up)
@@ -525,10 +531,11 @@ pub enum CompactionTrigger {
     AfterRemoval,
 }
 
-/// After every move, an empty zone of role `to` takes the top card of the first
-/// nonempty zone of role `from`, face up.
+/// After every move, an empty zone of role `to` takes the top `count` cards of the
+/// first nonempty zone of role `from`, face up, or as many as it has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RefillRule {
+    pub count: u8,
     pub from: ZoneRole,
     pub to: ZoneRole,
     /// Optional supply used only after all preferred source piles are empty.
@@ -586,6 +593,9 @@ pub enum WinRule {
     AllFaceUp,
     /// Exactly one zone of this role holds cards (all of them).
     OnePile(ZoneRole),
+    /// Every tableau zone is empty or holds one run from King down to Ace, linked
+    /// like this, and nothing lies anywhere else.
+    SortedColumns(Link),
     /// Four 13-slot rows each hold a suited Two through King and a final gap.
     SuitedGapRows { redeals: u8 },
 }
@@ -891,6 +901,9 @@ impl GameSpec {
             return err("manual last-card reveal needs a reserve");
         }
         if let Some(rule) = self.refill {
+            if rule.count == 0 {
+                return err("a refill needs a positive count");
+            }
             if rule.fallback.is_some_and(|role| {
                 role == rule.from || role == rule.to || self.first_of(role).is_none()
             }) {
@@ -907,6 +920,15 @@ impl GameSpec {
             }
         }
         if let Some(row) = self.deal_row {
+            if row.per_pile == 0
+                || (row.per_pile > 1
+                    && matches!(
+                        row.width,
+                        DealRowWidth::OccupiedOnly | DealRowWidth::DivertFinalPartial { .. }
+                    ))
+            {
+                return err("a deal-row rule needs a positive count, and one card per pile for a special row");
+            }
             if self.first_of(ZoneRole::Stock).is_none() {
                 return err("a deal-row rule needs a stock zone");
             }
@@ -1011,7 +1033,7 @@ impl GameSpec {
         if let Some(gather) = &self.gather {
             if gather.redeals == 0
                 || gather.heights.len() != self.zones_of(ZoneRole::Tableau).len()
-                || gather.cells != self.first_of(ZoneRole::Cell).is_some()
+                || (gather.cells && self.first_of(ZoneRole::Cell).is_none())
                 || self.zones_of(ZoneRole::Stock).len() != 1
                 || self.stock.is_some()
                 || self.compaction.is_some()
@@ -1147,6 +1169,7 @@ impl GameSpec {
                 | DealStep::RoundRobin { role: r, .. }
                 | DealStep::RoundRobinWithFoundationPromotions { role: r }
                 | DealStep::SpecificCard { role: r, .. }
+                | DealStep::OneEachWithRank { role: r, .. }
                 | DealStep::RanksToPiles { role: r, .. }
                 | DealStep::RankToSuitPiles { role: r, .. }
                 | DealStep::MatesOfNextCardToSuitPiles { role: r }

@@ -121,6 +121,7 @@ impl Table {
                 to: Tableau,
                 require_no_empty: false,
                 width: DealRowWidth::AllowFinalPartial,
+                per_pile: 1,
             }),
             collect: None,
             pair: None,

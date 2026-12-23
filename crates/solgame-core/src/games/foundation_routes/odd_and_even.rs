@@ -67,6 +67,7 @@ pub fn odd_and_even() -> Arc<GameSpec> {
         ),
     ]);
     spec.refill = Some(RefillRule {
+        count: 1,
         from: ZoneRole::Waste,
         to: ZoneRole::Reserve,
         fallback: Some(ZoneRole::Stock),

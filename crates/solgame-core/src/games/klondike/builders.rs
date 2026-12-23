@@ -127,6 +127,7 @@ pub(crate) fn build(
             to: ZoneRole::Tableau,
             require_no_empty: false,
             width: EASTHAVEN_ROW_WIDTH,
+            per_pile: 1,
         }),
         collect: None,
         pair: None,

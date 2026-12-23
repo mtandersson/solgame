@@ -264,6 +264,17 @@ fn start_of(game: &RuleGame, home: ZoneId) -> Option<Rank> {
     }
 }
 
+/// How many cards of `rank` are not in a home.
+fn ranks_out(game: &RuleGame, rank: Rank) -> usize {
+    let spec = game.spec();
+    let zones = spec.zones.iter().enumerate();
+    zones
+        .filter(|(_, zone)| zone.role != ZoneRole::Foundation)
+        .flat_map(|(index, _)| game.zone(ZoneId(index as u16)))
+        .filter(|state| state.card.rank == rank)
+        .count()
+}
+
 /// Whether `card` would be the first or second in the home `to`, or one of the
 /// first two ranks where a home takes several of each. Homes that count in steps
 /// of different sizes, as in Calculation, leave a choice even then.
@@ -359,6 +370,9 @@ fn gap_wants_a_card(game: &RuleGame) -> bool {
 ///   later. A waste card is left alone while several cards are turned at a time
 ///   and the waste can still be turned over.
 ///
+/// Where homes of any suit were started by the deal, as in Stalactites, equal
+/// cards compete for few places. There only the last card of a rank goes.
+///
 /// No card goes while a gap has to be filled before the next row.
 ///
 /// In games that gather the piles and deal them again, such as Cruel, every card
@@ -376,6 +390,12 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
     let targets = spec.zones_of(Foundation);
     let homes = Homes::read(game);
     let links = support_links(spec);
+    let competing = spec.rules.iter().any(|rule| {
+        rule.to == Foundation
+            && rule.onto.suit == SuitRule::Any
+            && rule.onto.colour == ColourRule::Any
+            && rule.empty == EmptyAccepts::None
+    });
     let turns_over = spec.stock.is_some_and(|stock| {
         stock.draw > 1
             && match stock.redeals {
@@ -393,6 +413,9 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
         })
         .find_map(|(role, from)| {
             let card = game.zone(from).last().filter(|top| top.face_up)?.card;
+            if competing && ranks_out(game, card.rank) > 1 {
+                return None;
+            }
             let mut plays = targets.iter().filter_map(|&to| {
                 let action = Action::Move { from, count: 1, to };
                 game.can_apply(action).then_some((action, to))
@@ -691,29 +714,47 @@ pub fn target_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     None
 }
 
-/// A complete finish for visible, stockless games that sweep finished runs away.
+/// The whole way to a win, by the planner that fits the goal of the game.
+pub fn proven_finish(game: &RuleGame) -> Option<Vec<Action>> {
+    let spec = game.spec();
+    if spec.first_of(ZoneRole::Foundation).is_some() {
+        finish_plan(game).or_else(|| collection_finish_plan(game))
+    } else if spec.pair.is_some() {
+        removal_finish_plan(game)
+    } else {
+        target_finish_plan(game)
+            .or_else(|| collection_finish_plan(game))
+            .or_else(|| pile_merge_finish_plan(game))
+            .or_else(|| gap_finish_plan(game))
+    }
+}
+
+/// A complete finish for visible, stockless games that sweep finished runs away
+/// or are won when every column holds one.
 /// Each step joins cards that belong together in a run and parts none, starting
 /// with a step that finishes a run when there is one. Never backtracks: returns
 /// nothing unless the entire line wins.
 pub fn collection_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     use ZoneRole::{Cell, Foundation, Reserve, Tableau};
     let spec = game.spec();
-    let collect = spec.collect.as_ref()?;
+    // A sweep must take whole suits home and leave nothing else to do there.
+    let (link, len) = match (&spec.win, &spec.collect) {
+        (WinRule::SortedColumns(link), None) => (link, 13),
+        (WinRule::AllCardsIn(Foundation), Some(collect))
+            if collect.from == Tableau && collect.to == Foundation && spec.refill.is_none() =>
+        {
+            (&collect.link, collect.len)
+        }
+        _ => return None,
+    };
     if game.is_won()
-        || collect.from != Tableau
-        || collect.to != Foundation
-        || collect.len != 13
-        || !matches!(
-            collect.link.rank,
-            RankStep::Descending | RankStep::DescendingWrap
-        )
-        || spec.win != WinRule::AllCardsIn(Foundation)
+        || len != 13
+        || !matches!(link.rank, RankStep::Descending | RankStep::DescendingWrap)
         || spec
             .rules
             .iter()
             .any(|rule| rule.to == Foundation || rule.from == Foundation)
         || spec.pair.is_some()
-        || spec.refill.is_some()
         || spec.compaction.is_some()
         || spec.clock.is_some()
         || game.view().zones.iter().any(|zone| {
@@ -726,15 +767,27 @@ pub fn collection_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     let (tableau, completed) = (spec.zones_of(Tableau), spec.zones_of(Foundation));
     let done = |state: &RuleGame| -> usize {
         let cards: usize = completed.iter().map(|&zone| state.zone(zone).len()).sum();
-        cards / usize::from(collect.len)
+        cards / usize::from(len)
     };
+    let sorted = matches!(spec.win, WinRule::SortedColumns(_));
     let joined = |state: &RuleGame| -> usize {
+        // A finished column stands on its King, so putting one there counts too.
+        let kings = tableau
+            .iter()
+            .filter(|&&zone| {
+                sorted
+                    && state
+                        .zone(zone)
+                        .first()
+                        .is_some_and(|state| state.card.rank == Rank::King)
+            })
+            .count();
         let within: usize = tableau
             .iter()
             .flat_map(|&zone| state.zone(zone).windows(2))
-            .filter(|pair| collect.link.holds(pair[1].card, pair[0].card))
+            .filter(|pair| link.holds(pair[1].card, pair[0].card))
             .count();
-        within + done(state) * usize::from(collect.len - 1)
+        within + kings + done(state) * usize::from(len - 1)
     };
 
     let mut sim = game.clone();

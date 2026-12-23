@@ -40,6 +40,9 @@ fn classify(spec: &GameSpec) -> ProofRoute {
             ProofRoute::NoRoute
         };
     }
+    if matches!(spec.win, WinRule::SortedColumns(_)) {
+        return ProofRoute::Collection;
+    }
     if let Some(pair) = &spec.pair {
         return if pair.to == Discard && spec.first_of(Discard).is_some() {
             ProofRoute::Removal
@@ -157,6 +160,10 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "three-blind-mice",
             "farmers-wife",
             "how-they-run",
+            "spidercells",
+            "simon-says",
+            "yukon-kings",
+            "chelicera",
         ]
     );
     for id in [

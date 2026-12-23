@@ -459,7 +459,7 @@ fn stock(spec: &GameSpec) -> Option<String> {
         }
         return Some(text);
     }
-    let row = spec.deal_row?;
+    let row = spec.deal_row.filter(|row| row.per_pile == 1)?;
     let targets = spec.zones_of(row.to).len();
     let cards = opening(spec)?.zone(spec.first_of(Stock)?).len();
     let mut text = match (row.to, row.width) {

@@ -64,6 +64,7 @@ pub fn eagle_wing() -> Arc<GameSpec> {
         redeals: Redeals::Limited(2),
     });
     spec.refill = Some(RefillRule {
+        count: 1,
         from: Reserve,
         to: Tableau,
         fallback: None,

@@ -82,6 +82,7 @@ pub fn aces_and_kings() -> Arc<GameSpec> {
         ));
     }
     spec.refill = Some(RefillRule {
+        count: 1,
         from: ZoneRole::Stock,
         to: ZoneRole::Tableau,
         fallback: None,

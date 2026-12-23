@@ -702,6 +702,16 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::klondike::usk::DEFINITION,
     crate::games::klondike::swiss::DEFINITION,
     crate::games::klondike::bureau::DEFINITION,
+    crate::games::freecell::cicely::DEFINITION,
+    crate::games::freecell::tournament::DEFINITION,
+    crate::games::klondike::kingsdown_eights::DEFINITION,
+    crate::games::freecell::seven_by_seven::DEFINITION,
+    crate::games::freecell::stalactites::DEFINITION,
+    crate::games::freecell::stalactites_by_twos::DEFINITION,
+    crate::games::freecell::spidercells::DEFINITION,
+    crate::games::freecell::simon_says::DEFINITION,
+    crate::games::yukon::yukon_kings::DEFINITION,
+    crate::games::spider::chelicera::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1489,6 +1499,16 @@ mod tests {
             crate::games::klondike::usk::usk(),
             crate::games::klondike::swiss::swiss(),
             crate::games::klondike::bureau::bureau(),
+            crate::games::freecell::cicely::cicely(),
+            crate::games::freecell::tournament::tournament(),
+            crate::games::klondike::kingsdown_eights::kingsdown_eights(),
+            crate::games::freecell::seven_by_seven::seven_by_seven(),
+            crate::games::freecell::stalactites::stalactites(),
+            crate::games::freecell::stalactites_by_twos::stalactites_by_twos(),
+            crate::games::freecell::spidercells::spidercells(),
+            crate::games::freecell::simon_says::simon_says(),
+            crate::games::yukon::yukon_kings::yukon_kings(),
+            crate::games::spider::chelicera::chelicera(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

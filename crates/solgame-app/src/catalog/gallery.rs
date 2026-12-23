@@ -230,9 +230,11 @@ pub(super) fn families() -> Vec<Family> {
     list.sort_by_key(|f| (*f == Family::Other, family_name(*f)));
     list
 }
-/// Names and searches compare without case and apostrophes.
+/// Names and searches compare without case, accents and apostrophes.
 pub(super) fn plain(text: &str) -> String {
-    text.to_ascii_lowercase().replace(['’', '\''], "")
+    text.to_lowercase()
+        .replace(['’', '\''], "")
+        .replace('é', "e")
 }
 
 /// How a game is found by the words of a `plain` query.

@@ -1068,18 +1068,7 @@ impl GenericTable {
                 && zone.cards.iter().all(|card| card.face_up)
         });
         let action = visible
-            .then(|| {
-                if self.game.spec().first_of(ZoneRole::Foundation).is_some() {
-                    assist::finish_plan(&self.game)
-                        .or_else(|| assist::collection_finish_plan(&self.game))
-                } else if self.game.spec().pair.is_some() {
-                    assist::removal_finish_plan(&self.game)
-                } else {
-                    assist::target_finish_plan(&self.game)
-                        .or_else(|| assist::pile_merge_finish_plan(&self.game))
-                        .or_else(|| assist::gap_finish_plan(&self.game))
-                }
-            })
+            .then(|| assist::proven_finish(&self.game))
             .flatten()
             .and_then(|plan| plan.first().copied())
             .or_else(|| assist::final_fan_home_action(&self.game))

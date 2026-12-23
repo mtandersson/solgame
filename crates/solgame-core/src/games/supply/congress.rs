@@ -60,6 +60,7 @@ pub fn congress() -> Arc<GameSpec> {
         EmptyAccepts::Rank(Rank::Ace),
     ));
     spec.refill = Some(RefillRule {
+        count: 1,
         from: Waste,
         to: Tableau,
         fallback: Some(Stock),

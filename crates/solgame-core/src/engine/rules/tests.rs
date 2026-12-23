@@ -1133,7 +1133,13 @@ fn vacancy_names_the_suit_and_rank_a_home_takes() {
             .unwrap();
         game.vacancy(game.spec().zones_of(ZoneRole::Foundation)[index])
     };
-    let known = |rank, suit| Some(Vacancy { rank, suit });
+    let known = |rank, suit| {
+        Some(Vacancy {
+            rank,
+            or: None,
+            suit,
+        })
+    };
     assert_eq!(
         home("double-yukon", 7),
         known(Some(Rank::Ace), Some(Suit::Spades))

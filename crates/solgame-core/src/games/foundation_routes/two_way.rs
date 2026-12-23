@@ -1,0 +1,214 @@
+//! Tables whose foundations come in several kinds, such as half of them going up
+//! and half going down.
+
+use std::sync::Arc;
+
+use super::builders::{finish, home, link, one, stock_game};
+use crate::engine::registry::BuiltinIdentity;
+use crate::engine::*;
+use crate::{Card, Rank, Suit};
+
+use ZoneRole::{Foundation, Reserve, Stock, Tableau, Waste};
+
+/// Every second rank, going round after the King.
+pub(super) const BY_TWO: RankStep = RankStep::Advance(RankAdvance::Two);
+/// Nothing lies on another card, but any card may go to an empty pile.
+pub(super) const GAPS_ONLY: Link = Link {
+    rank: RankStep::Never,
+    colour: ColourRule::Any,
+    suit: SuitRule::Any,
+};
+
+/// Foundations that start and build alike: `per_suit` for each suit in turn.
+pub(super) struct Kind {
+    pub(super) first: Rank,
+    pub(super) step: RankStep,
+    /// How many cards each of them takes.
+    pub(super) cards: u8,
+    pub(super) suits: Vec<Suit>,
+    /// Whether the first cards are dealt there.
+    pub(super) dealt: bool,
+}
+
+pub(super) fn kind(per_suit: usize, first: Rank, step: RankStep, cards: u8) -> Kind {
+    Kind {
+        first,
+        step,
+        cards,
+        suits: Suit::ALL.repeat(per_suit),
+        dealt: true,
+    }
+}
+
+impl Kind {
+    pub(super) fn empty(mut self) -> Self {
+        self.dealt = false;
+        self
+    }
+
+    pub(super) fn only(mut self, suits: [Suit; 2]) -> Self {
+        self.suits = suits.to_vec();
+        self
+    }
+}
+
+/// Half the homes up from the Ace, half down from the King, one of each per suit.
+pub(super) fn up_and_down() -> [Kind; 2] {
+    [
+        kind(1, Rank::Ace, RankStep::Ascending, 13),
+        kind(1, Rank::King, RankStep::Descending, 13),
+    ]
+}
+
+/// Where the cards that are not on the table wait.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Supply {
+    /// Everything is dealt at the start.
+    None,
+    /// One card at a time to a waste that can be turned over this many times.
+    Waste(u8),
+    /// A row onto the columns.
+    Rows,
+}
+
+/// The foundations and the supply. Columns, reserves and `finished` follow.
+pub(super) fn table(
+    identity: BuiltinIdentity,
+    decks: u8,
+    supply: Supply,
+    kinds: impl IntoIterator<Item = Kind>,
+) -> GameSpec {
+    let redeals = match supply {
+        Supply::Waste(redeals) => redeals,
+        _ => 0,
+    };
+    let mut spec = stock_game(identity, decks, redeals);
+    match supply {
+        Supply::None => spec.zones.clear(),
+        Supply::Waste(_) => {}
+        Supply::Rows => spec.zones.truncate(1),
+    }
+    if !matches!(supply, Supply::Waste(_)) {
+        spec.stock = None;
+    }
+    if supply == Supply::Rows {
+        spec.deal_row = Some(DealRowRule {
+            to: Tableau,
+            require_no_empty: false,
+            width: DealRowWidth::AllowFinalPartial,
+            per_pile: 1,
+        });
+    }
+    replace_homes(&mut spec, kinds);
+    spec
+}
+
+/// Give the game these foundations in suit, dealing the first cards of some.
+pub(super) fn replace_homes(spec: &mut GameSpec, kinds: impl IntoIterator<Item = Kind>) {
+    spec.zones.retain(|zone| zone.role != Foundation);
+    let mut count = 0;
+    for kind in kinds {
+        for suit in kind.suits {
+            spec.zones.push(
+                home(
+                    count,
+                    kind.first,
+                    link(kind.step, SuitRule::Same),
+                    kind.cards,
+                    (count as u8 + 3, 0),
+                )
+                .fixed_suit(suit),
+            );
+            if kind.dealt {
+                spec.deal.push(DealStep::SpecificCard {
+                    role: Foundation,
+                    card: Card {
+                        rank: kind.first,
+                        suit,
+                    },
+                    face_up: true,
+                });
+            }
+            count += 1;
+        }
+    }
+}
+
+/// `count` columns in rows, each dealt `cards` cards of which `open` are face up.
+pub(super) fn columns(spec: &mut GameSpec, count: u8, per_row: u8, cards: u8, open: u8) {
+    spec.zones.extend((0..count).map(|i| {
+        ZoneSpec::new(
+            format!("tableau{}", i + 1),
+            Tableau,
+            Layout::FanDown,
+            (i % per_row, 1 + i / per_row),
+        )
+    }));
+    spec.deal.push(DealStep::Heights {
+        role: Tableau,
+        heights: vec![cards; usize::from(count)],
+        face_up_tail: open,
+    });
+    spec.flip_exposed |= open < cards;
+}
+
+/// Reserves of `cards` cards each. Nothing ever goes there.
+pub(super) fn reserves(spec: &mut GameSpec, count: u8, cards: u8, open: u8) {
+    spec.zones.extend((0..count).map(|i| {
+        ZoneSpec::new(
+            format!("reserve{}", i + 1),
+            Reserve,
+            Layout::FanDown,
+            (i, 1),
+        )
+    }));
+    spec.deal.push(DealStep::Heights {
+        role: Reserve,
+        heights: vec![cards; usize::from(count)],
+        face_up_tail: open,
+    });
+    spec.flip_exposed |= open < cards;
+}
+
+/// Columns hold no more than `most` cards.
+pub(super) fn at_most(spec: &mut GameSpec, most: u8) {
+    for zone in &mut spec.zones {
+        if zone.role == Tableau {
+            zone.capacity = Some(most);
+        }
+    }
+}
+
+/// Single cards from `source` onto the columns.
+pub(super) fn onto_columns(source: ZoneRole, onto: Link, empty: EmptyAccepts) -> MoveRule {
+    MoveRule {
+        empty,
+        ..one(source, Tableau, onto)
+    }
+}
+
+/// An empty column takes the next card at once.
+pub(super) const fn filled_from(from: ZoneRole, fallback: Option<ZoneRole>) -> Option<RefillRule> {
+    Some(RefillRule {
+        count: 1,
+        from,
+        to: Tableau,
+        fallback,
+    })
+}
+
+/// Let the top cards of all piles go home, and put the rest of the deck in the stock.
+pub(super) fn finished(mut spec: GameSpec) -> Arc<GameSpec> {
+    for source in [Tableau, Reserve, Waste] {
+        if spec.first_of(source).is_some() {
+            spec.rules.push(one(source, Foundation, GAPS_ONLY));
+        }
+    }
+    if spec.first_of(Stock).is_some() && spec.gather.is_none() {
+        spec.deal.push(DealStep::Rest {
+            role: Stock,
+            face_up: false,
+        });
+    }
+    finish(spec)
+}

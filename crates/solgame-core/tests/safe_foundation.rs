@@ -122,7 +122,7 @@ fn a_safe_card_is_never_wanted_as_a_support_in_any_game() {
 
 /// Games where Auto leaves the first or second card of a home to the player.
 /// Keep the reasons the same as in docs/auto-coverage.md.
-const WAITS: [(&str, &str); 22] = [
+const WAITS: [(&str, &str); 23] = [
     ("stalactites", "equal cards compete for homes of any suit"),
     (
         "stalactites-by-twos",
@@ -140,6 +140,10 @@ const WAITS: [(&str, &str); 22] = [
     ),
     (
         "betsy-ross",
+        "a card fits homes that count in different steps",
+    ),
+    (
+        "royal-rendezvous",
         "a card fits homes that count in different steps",
     ),
     (

@@ -96,6 +96,10 @@ fn vacancy_phrase(vacancy: Vacancy) -> Option<String> {
     let rank = |rank| rank_name(rank).to_lowercase();
     match (vacancy.rank, vacancy.suit) {
         (Some(r), Some(suit)) => Some(format!("the {} of {}", rank(r), suit_name(suit))),
+        (Some(r), None) if vacancy.or.is_some() => {
+            let other = vacancy.or.map(rank)?;
+            Some(format!("any {} or {other}", rank(r)))
+        }
         (Some(r), None) => Some(format!("any {}", rank(r))),
         (None, Some(suit)) => Some(format!("any of the {}", suit_name(suit))),
         (None, None) => None,

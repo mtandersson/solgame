@@ -24,10 +24,15 @@ pub fn draw(slot: Rect, vacancy: Vacancy) {
     let (u, v) = (slot.w / 96., slot.h / 134.);
     let (cx, cy) = (slot.x + slot.w / 2., slot.y + slot.h / 2.);
     if let Some(rank) = vacancy.rank {
-        let label = rank_label(rank.value());
+        let mut label = rank_label(rank.value()).to_owned();
         let size = 20. * u;
-        let x = slot.x + 13. * u - text_width_bold(label, size) / 2.;
-        strong(label, x, slot.y + 22. * v, size, ink);
+        let mut x = slot.x + 13. * u - text_width_bold(&label, size) / 2.;
+        if let Some(other) = vacancy.or {
+            // The first of the two stays where a single one would be.
+            label = format!("{label}/{}", rank_label(other.value()));
+            x = x.max(slot.x + 6. * u);
+        }
+        strong(&label, x, slot.y + 22. * v, size, ink);
     }
     match vacancy.suit {
         Some(suit) => {

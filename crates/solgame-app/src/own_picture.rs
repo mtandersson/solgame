@@ -6,7 +6,7 @@ use crate::{
     art::{plate, rgb},
 };
 use image::{imageops::FilterType, DynamicImage, Rgb, RgbImage, RgbaImage};
-use macroquad::{miniquad, prelude::*};
+use macroquad::prelude::*;
 use resvg::{tiny_skia, usvg};
 use solgame_app::files as fs;
 use std::io::Read as _;
@@ -344,7 +344,9 @@ impl Drawing {
         resvg::render(&self.0, place, &mut pixels.as_mut());
         let rgb = pixels
             .data()
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .flat_map(|p| [p[0], p[1], p[2]]);
         RgbImage::from_raw(w, h, rgb.collect()).ok_or(Error::Damaged)
     }
@@ -475,9 +477,7 @@ pub struct Picture {
 }
 
 fn upload(pixels: &RgbaImage) -> Texture2D {
-    // See `art::before_text`: a deleted texture must not count as bound.
-    draw_rectangle(0., 0., 1., 1., Color::new(0., 0., 0., 0.));
-    unsafe { get_internal_gl() }.flush();
+    crate::render_gl::prepare_upload();
     // Both sides are at most `TABLE_SIDE`.
     let (width, height) = (pixels.width() as u16, pixels.height() as u16);
     let texture = Texture2D::from_rgba8(width, height, pixels);
@@ -496,14 +496,7 @@ impl Picture {
             Place::Table => upload(&DynamicImage::from(ready.pixels).into_rgba8()),
             Place::Back => {
                 let texture = upload(&card(&ready.pixels));
-                let id = texture.raw_miniquad_id();
-                let gl = unsafe { get_internal_gl() }.quad_context;
-                gl.texture_generate_mipmaps(id);
-                gl.texture_set_min_filter(
-                    id,
-                    miniquad::FilterMode::Linear,
-                    miniquad::MipmapFilterMode::Linear,
-                );
+                crate::render_gl::enable_mipmaps(&texture);
                 texture
             }
         };

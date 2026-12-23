@@ -45,6 +45,7 @@ mod pile_help;
 mod piles;
 mod practice;
 mod recent_games;
+mod render_gl;
 mod rules_help;
 mod run_clear;
 mod series;

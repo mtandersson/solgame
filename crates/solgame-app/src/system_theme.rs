@@ -134,6 +134,7 @@ mod polled {
     }
 
     #[cfg(target_os = "windows")]
+    #[expect(unsafe_code)]
     fn ask() -> Option<bool> {
         use windows_sys::{
             w,

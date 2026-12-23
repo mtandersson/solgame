@@ -242,9 +242,9 @@ fn compare(game: &RuleGame, written: &Written) {
             };
             let movable = together && run.iter().all(|card| card.face_up);
             let lead = run[0].card;
-            for to in 0..spec.zones.len() {
+            for (to, destination) in spec.zones.iter().enumerate() {
                 let target = game.zone(ZoneId(to as u16));
-                let fits = match (role, spec.zones[to].role) {
+                let fits = match (role, destination.role) {
                     (Tableau | Waste | Reserve | Cell, Tableau) => {
                         let room = match written.carries {
                             _ if role != Tableau => 1,
@@ -265,7 +265,7 @@ fn compare(game: &RuleGame, written: &Written) {
                         let down = two_way && place >= 4;
                         let start = if down { Rank::King } else { base };
                         count == 1
-                            && spec.zones[to].fixed_suit.is_none_or(|s| s == lead.suit)
+                            && destination.fixed_suit.is_none_or(|s| s == lead.suit)
                             && target.len() < 13
                             && match target.last() {
                                 None => lead.rank == start,

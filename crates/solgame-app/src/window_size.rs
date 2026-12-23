@@ -248,6 +248,7 @@ fn intersect(bounds: (i32, i32, i32, i32), area: Option<&[u32]>) -> (i32, i32) {
 }
 
 #[cfg(target_os = "windows")]
+#[expect(unsafe_code)]
 fn work_area() -> Option<(i32, i32)> {
     use windows_sys::Win32::{
         Foundation::RECT,

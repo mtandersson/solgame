@@ -91,9 +91,7 @@ fn before_text(text: &str, size: f32, bold: bool) {
     let added =
         GLYPHS.with(|glyphs| std::mem::take(&mut glyphs.borrow_mut()[usize::from(bold)].added));
     if added {
-        // An invisible shape, which uses Macroquad's plain white texture.
-        draw_rectangle(0., 0., 1., 1., Color::new(0., 0., 0., 0.));
-        unsafe { get_internal_gl() }.flush();
+        crate::render_gl::prepare_upload();
     }
 }
 
@@ -974,10 +972,7 @@ fn squeezed(r: Rect, scale: f32, draw: impl FnOnce()) {
     let matrix = Mat4::from_translation(vec3(cx, 0., 0.))
         * Mat4::from_scale(vec3(scale, 1., 1.))
         * Mat4::from_translation(vec3(-cx, 0., 0.));
-    let gl = unsafe { get_internal_gl() };
-    gl.quad_gl.push_model_matrix(matrix);
-    draw();
-    unsafe { get_internal_gl() }.quad_gl.pop_model_matrix();
+    crate::render_gl::transformed(matrix, draw);
 }
 
 /// Draw `draw` turned by `angle` radians around the centre of `r`.
@@ -989,11 +984,7 @@ pub fn turned(r: Rect, angle: f32, draw: impl FnOnce()) {
     let matrix = Mat4::from_translation(center)
         * Mat4::from_rotation_z(angle)
         * Mat4::from_translation(-center);
-    unsafe { get_internal_gl() }
-        .quad_gl
-        .push_model_matrix(matrix);
-    draw();
-    unsafe { get_internal_gl() }.quad_gl.pop_model_matrix();
+    crate::render_gl::transformed(matrix, draw);
 }
 
 /// Horizontal scale of a card turning over: 1 -> 0 -> 1 as `phase` runs 0..1,

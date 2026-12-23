@@ -103,41 +103,47 @@ mod web {
     };
 
     #[link(wasm_import_module = "env")]
-    extern "C" {
-        fn solgame_monotonic_ms() -> f64;
-        fn solgame_wall_ms() -> f64;
-        fn solgame_random() -> u32;
+    // SAFETY: web/index.html supplies these exact imports. Scalar-only calls
+    // have no memory preconditions. Pointer imports remain unsafe and private.
+    #[expect(unsafe_code)]
+    unsafe extern "C" {
+        safe fn solgame_monotonic_ms() -> f64;
+        safe fn solgame_wall_ms() -> f64;
+        safe fn solgame_random() -> u32;
         fn solgame_copy(text: *const u8, len: usize);
         /// 0 while the browser decides, 1 when copied, 2 when refused.
-        fn solgame_copied() -> u32;
-        fn solgame_paste();
+        safe fn solgame_copied() -> u32;
+        safe fn solgame_paste();
         /// The size of the text, -1 while the browser decides, -2 when refused.
-        fn solgame_pasted_len() -> f64;
-        fn solgame_pasted_read(text: *mut u8);
+        safe fn solgame_pasted_len() -> f64;
+        fn solgame_pasted_read(text: *mut u8, len: usize);
         fn solgame_play(pcm: *const u8, len: usize, rate: u32);
-        fn solgame_fullscreen() -> u32;
-        fn solgame_prefers_dark() -> u32;
-        fn solgame_closing(loses: u32);
+        safe fn solgame_fullscreen() -> u32;
+        safe fn solgame_prefers_dark() -> u32;
+        safe fn solgame_closing(loses: u32);
         // Files the page read from browser storage before it started the program.
-        fn solgame_saved_count() -> usize;
-        fn solgame_saved_path_len(index: usize) -> usize;
-        fn solgame_saved_len(index: usize) -> usize;
+        safe fn solgame_saved_count() -> usize;
+        safe fn solgame_saved_path_len(index: usize) -> usize;
+        safe fn solgame_saved_len(index: usize) -> usize;
         /// Fill both buffers and return the time of the last change.
-        fn solgame_saved_read(index: usize, path: *mut u8, bytes: *mut u8) -> f64;
+        fn solgame_saved_read(
+            index: usize,
+            path: *mut u8,
+            bytes: *mut u8,
+            path_len: usize,
+            len: usize,
+        ) -> f64;
         fn solgame_keep(path: *const u8, path_len: usize, bytes: *const u8, len: usize, ms: f64);
         fn solgame_forget(path: *const u8, path_len: usize);
-        fn solgame_keeps_files() -> u32;
-        fn solgame_restart();
+        safe fn solgame_keeps_files() -> u32;
+        safe fn solgame_restart();
         fn solgame_wikipedia(page: *const u8, len: usize) -> u32;
         fn solgame_download(name: *const u8, name_len: usize, bytes: *const u8, len: usize);
         fn solgame_pick(accept: *const u8, len: usize);
         /// The size of the file the player picked, or -1; reading it takes it.
-        fn solgame_picked_len() -> f64;
-        fn solgame_picked_read(bytes: *mut u8);
+        safe fn solgame_picked_len() -> f64;
+        fn solgame_picked_read(bytes: *mut u8, len: usize);
     }
-
-    // SAFETY (every call below): the page defines these functions before it
-    // starts the program, and uses passed memory only during the call.
 
     /// `std::time::Instant` panics here because the target has no clock.
     #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -145,7 +151,7 @@ mod web {
 
     impl Instant {
         pub fn now() -> Self {
-            Self(millis(unsafe { solgame_monotonic_ms() }))
+            Self(millis(solgame_monotonic_ms()))
         }
         pub fn elapsed(self) -> Duration {
             Self::now().saturating_duration_since(self)
@@ -172,28 +178,30 @@ mod web {
     }
 
     pub fn wall_clock() -> SystemTime {
-        UNIX_EPOCH + millis(unsafe { solgame_wall_ms() })
+        UNIX_EPOCH + millis(solgame_wall_ms())
     }
 
     /// There are no processes, so each page load draws a random number.
     pub fn process_id() -> u32 {
         static ID: OnceLock<u32> = OnceLock::new();
-        *ID.get_or_init(|| unsafe { solgame_random() })
+        *ID.get_or_init(|| solgame_random())
     }
 
     /// `RandomState` is the same on every visit here.
     pub fn random() -> u64 {
-        let half = || u64::from(unsafe { solgame_random() });
+        let half = || u64::from(solgame_random());
         half() << 32 | half()
     }
 
+    #[expect(unsafe_code)]
     pub fn copy(text: &str) {
+        // SAFETY: the page decodes this live slice before starting clipboard work.
         unsafe { solgame_copy(text.as_ptr(), text.len()) };
     }
 
     /// Whether the last copy worked; `None` until the browser has answered.
     pub fn copied() -> Option<bool> {
-        match unsafe { solgame_copied() } {
+        match solgame_copied() {
             0 => None,
             answer => Some(answer == 1),
         }
@@ -201,47 +209,58 @@ mod web {
 
     /// Ask for the text on the clipboard; [`pasted`] gives it.
     pub fn paste() {
-        unsafe { solgame_paste() };
+        solgame_paste();
     }
 
     /// The answer to [`paste`], or `None` while the browser asks the player.
     /// Without an answer inside, the text could not be read.
+    #[expect(unsafe_code)]
     pub fn pasted() -> Option<Option<String>> {
-        let len = unsafe { solgame_pasted_len() };
+        let len = solgame_pasted_len();
         if len == -1. {
             return None;
         }
         Some((len >= 0.).then(|| {
             let mut text = vec![0; len as usize];
-            // SAFETY: the page fills exactly the length it just reported.
-            unsafe { solgame_pasted_read(text.as_mut_ptr()) };
+            // SAFETY: the page checks the exclusive buffer length before copying synchronously.
+            unsafe { solgame_pasted_read(text.as_mut_ptr(), text.len()) };
             String::from_utf8_lossy(&text).into_owned()
         }))
     }
 
     /// Play signed 16-bit little-endian mono samples.
+    #[expect(unsafe_code)]
     pub fn play(pcm: &[u8], rate: u32) {
+        // SAFETY: the page reads the slice into its own audio buffer before returning.
         unsafe { solgame_play(pcm.as_ptr(), pcm.len(), rate) };
     }
 
     /// Escape leaves fullscreen without telling the program.
     pub fn fullscreen() -> bool {
-        unsafe { solgame_fullscreen() != 0 }
+        solgame_fullscreen() != 0
     }
 
     pub fn prefers_dark() -> bool {
-        unsafe { solgame_prefers_dark() != 0 }
+        solgame_prefers_dark() != 0
     }
 
     /// Every file kept by an earlier visit: path, content and time of change.
+    #[expect(unsafe_code)]
     pub fn saved_files() -> Vec<(String, Vec<u8>, SystemTime)> {
-        (0..unsafe { solgame_saved_count() })
+        (0..solgame_saved_count())
             .filter_map(|index| {
-                let mut path = vec![0; unsafe { solgame_saved_path_len(index) }];
-                let mut bytes = vec![0; unsafe { solgame_saved_len(index) }];
-                // SAFETY: the page fills exactly the lengths it just reported.
-                let ms =
-                    unsafe { solgame_saved_read(index, path.as_mut_ptr(), bytes.as_mut_ptr()) };
+                let mut path = vec![0; solgame_saved_path_len(index)];
+                let mut bytes = vec![0; solgame_saved_len(index)];
+                // SAFETY: both buffers are exclusively borrowed and the page checks their lengths before writing.
+                let ms = unsafe {
+                    solgame_saved_read(
+                        index,
+                        path.as_mut_ptr(),
+                        bytes.as_mut_ptr(),
+                        path.len(),
+                        bytes.len(),
+                    )
+                };
                 Some((
                     String::from_utf8(path).ok()?,
                     bytes,
@@ -253,30 +272,36 @@ mod web {
 
     /// Keep a file for later visits. The page stores everything that changed in
     /// one frame together.
+    #[expect(unsafe_code)]
     pub fn keep_file(path: &str, bytes: &[u8], modified: SystemTime) {
         let ms = modified
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs_f64()
             * 1000.;
+        // SAFETY: the page decodes the path and copies the bytes before storing them.
         unsafe {
             solgame_keep(path.as_ptr(), path.len(), bytes.as_ptr(), bytes.len(), ms);
         }
     }
 
+    #[expect(unsafe_code)]
     pub fn forget_file(path: &str) {
+        // SAFETY: the page decodes the path during the borrow.
         unsafe { solgame_forget(path.as_ptr(), path.len()) };
     }
 
     /// Whether files written now are there at the next visit.
     pub fn keeps_files() -> bool {
-        unsafe { solgame_keeps_files() != 0 }
+        solgame_keeps_files() != 0
     }
 
+    #[expect(unsafe_code)]
     pub fn open_wikipedia(
         page: &'static str,
         failed: std::sync::Arc<std::sync::atomic::AtomicBool>,
     ) {
+        // SAFETY: the page decodes the static title using its byte length.
         if unsafe { solgame_wikipedia(page.as_ptr(), page.len()) } == 0 {
             failed.store(true, std::sync::atomic::Ordering::Relaxed);
         }
@@ -284,31 +309,36 @@ mod web {
 
     /// Load the page again once every changed file is stored.
     pub fn restart() {
-        unsafe { solgame_restart() };
+        solgame_restart();
     }
 
+    #[expect(unsafe_code)]
     pub fn download(name: &str, bytes: &[u8]) {
+        // SAFETY: the page decodes the name and copies the file before returning.
         unsafe { solgame_download(name.as_ptr(), name.len(), bytes.as_ptr(), bytes.len()) };
     }
 
     /// Let the player choose a file; `picked` returns it once.
+    #[expect(unsafe_code)]
     pub fn pick(accept: &str) {
+        // SAFETY: the page decodes the filter before starting the file picker.
         unsafe { solgame_pick(accept.as_ptr(), accept.len()) };
     }
 
+    #[expect(unsafe_code)]
     pub fn picked() -> Option<Vec<u8>> {
-        let len = unsafe { solgame_picked_len() };
+        let len = solgame_picked_len();
         (len >= 0.).then(|| {
             let mut bytes = vec![0; len as usize];
-            // SAFETY: the page fills exactly the length it just reported.
-            unsafe { solgame_picked_read(bytes.as_mut_ptr()) };
+            // SAFETY: the page checks the exclusive buffer length before copying synchronously.
+            unsafe { solgame_picked_read(bytes.as_mut_ptr(), bytes.len()) };
             bytes
         })
     }
 
     /// Let the page ask before closing when something would be lost.
     pub fn closing(closing: super::Closing) {
-        unsafe { solgame_closing(closing as u32) };
+        solgame_closing(closing as u32);
     }
 }
 

@@ -26,6 +26,13 @@ mod native {
         std::process::id()
     }
 
+    pub fn random() -> u64 {
+        use std::hash::{BuildHasher as _, Hasher as _};
+        std::collections::hash_map::RandomState::new()
+            .build_hasher()
+            .finish()
+    }
+
     pub fn copy(text: &str) {
         macroquad::miniquad::window::clipboard_set(text);
     }
@@ -132,6 +139,12 @@ mod web {
     pub fn process_id() -> u32 {
         static ID: OnceLock<u32> = OnceLock::new();
         *ID.get_or_init(|| unsafe { solgame_random() })
+    }
+
+    /// `RandomState` is the same on every visit here.
+    pub fn random() -> u64 {
+        let half = || u64::from(unsafe { solgame_random() });
+        half() << 32 | half()
     }
 
     pub fn copy(text: &str) {

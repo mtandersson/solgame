@@ -43,13 +43,37 @@ pub fn next_title(variant: Variant, next_mode: Mode) -> &'static str {
     title(variant, next_mode)
 }
 
+/// New deals get a number of at most nine digits, short enough to read and type.
+const RANDOM_DEALS: u64 = 999_999_999;
+
+/// The number of a new deal, never `current` (#863).
+pub fn random_deal(current: Option<u64>) -> u64 {
+    // Tests play known deals: the source is replaced by a count.
+    let random = if cfg!(test) {
+        current.unwrap_or(0)
+    } else {
+        solgame_app::platform::random()
+    };
+    deal_from(random, current)
+}
+
+fn deal_from(random: u64, current: Option<u64>) -> u64 {
+    let deal = random % RANDOM_DEALS + 1;
+    if current == Some(deal) {
+        deal % RANDOM_DEALS + 1
+    } else {
+        deal
+    }
+}
+
 pub enum Outcome {
     Waiting,
     Cancel,
     Start(u64),
 }
 pub struct Picker {
-    current: u64,
+    /// What F2 deals; kept, so that a second press confirms the same deal.
+    random: u64,
     text: String,
     replace: bool,
     invalid: bool,
@@ -58,7 +82,7 @@ pub struct Picker {
 impl Picker {
     pub fn new(current: u64) -> Self {
         Self {
-            current,
+            random: random_deal(Some(current)),
             text: current.to_string(),
             replace: true,
             invalid: false,
@@ -87,7 +111,7 @@ impl Picker {
     }
     fn submit(&mut self, random: bool, confirm: bool) -> Outcome {
         let seed = if random {
-            self.current.wrapping_add(1)
+            self.random
         } else if let Some(n) = self.pending {
             n
         } else if let Some(n) = self
@@ -222,13 +246,27 @@ mod tests {
         }
     }
     #[test]
-    fn edits_disarm_confirmation_and_random_matches_new() {
+    fn edits_disarm_confirmation_and_random_confirms_the_same_deal() {
         let mut p = Picker::new(u64::MAX);
         assert_eq!(p.text, u64::MAX.to_string());
         assert!(matches!(p.submit(false, true), Outcome::Waiting));
         p.edit(Some('7'));
         assert!(matches!(p.submit(false, true), Outcome::Waiting));
         assert!(matches!(p.submit(false, true), Outcome::Start(7)));
-        assert!(matches!(p.submit(true, false), Outcome::Start(0)));
+        let random = p.random;
+        assert!(matches!(p.submit(true, true), Outcome::Waiting));
+        assert_eq!(p.text, random.to_string());
+        assert!(matches!(p.submit(true, true), Outcome::Start(n) if n == random));
+    }
+    #[test]
+    fn a_random_deal_is_short_and_differs_from_the_one_on_the_table() {
+        for random in [0, 41, RANDOM_DEALS - 1, RANDOM_DEALS, u64::MAX] {
+            let deal = deal_from(random, None);
+            assert!((1..=RANDOM_DEALS).contains(&deal));
+            let other = deal_from(random, Some(deal));
+            assert!((1..=RANDOM_DEALS).contains(&other) && other != deal);
+        }
+        use solgame_app::platform::random;
+        assert_ne!(random(), random());
     }
 }

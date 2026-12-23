@@ -267,7 +267,7 @@ Timing starts on the first move and pauses at the starting position, when the wi
 
 Use **Ctrl+G** or **Game → Select deal** to enter a decimal number from
 0 through 18446744073709551615. Enter starts the deal after confirmation,
-Esc cancels, and F2 uses the same next deal as New. **Ctrl+C** or
+Esc cancels, and F2 picks a random deal, as New does. **Ctrl+C** or
 **Game → Copy deal** copies the game title and number to the clipboard.
 
 ### Copy the game state

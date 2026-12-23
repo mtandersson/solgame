@@ -1,6 +1,5 @@
 use solgame_app::generic_board::GenericBoard;
 use solgame_app::generic_table::{GenericTable, Spot as GenericSpot};
-use solgame_app::platform;
 use solgame_core::engine::{
     Action as EngineAction, Game as _, Outcome as GenericOutcome, RuleGame, ZoneId, ZoneRole,
 };
@@ -717,10 +716,12 @@ fn replace_deal(active: &mut GenericTable, action: Action) {
     } else {
         active.next_scoring()
     };
-    let seed = active
-        .game
-        .seed()
-        .wrapping_add(u64::from(action != Action::Restart));
+    let current = active.game.seed();
+    let seed = if action == Action::Restart {
+        current
+    } else {
+        deal_picker::random_deal(Some(current))
+    };
     let auto = active.autoplay_enabled();
     *active = active
         .deal_again(seed, draw, mode)
@@ -775,10 +776,7 @@ fn start_seed() -> u64 {
             }
         }
     }
-    platform::wall_clock()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs()
+    deal_picker::random_deal(None)
 }
 /// The patience on the board, from whichever table is active.
 /// Give a fresh deal the Auto choice the player's policy asks for (#506).
@@ -792,7 +790,7 @@ fn apply_auto_policy(table: &mut GenericTable, session_auto: &mut bool) {
 }
 
 fn replace_catalog_deal(table: &mut GenericTable, variant: CatalogVariant) {
-    let seed = table.game.seed().wrapping_add(1);
+    let seed = deal_picker::random_deal(Some(table.game.seed()));
     launch_deal(table, variant.spec_game(), seed);
 }
 
@@ -1138,7 +1136,8 @@ async fn main() {
                 view_options::current().autosave,
             );
             let note = play_panel.as_ref().is_some_and(PlayOverlay::unsaved);
-            platform::closing(if note { platform::Closing::Loses } else { deal });
+            use solgame_app::platform::{closing, Closing};
+            closing(if note { Closing::Loses } else { deal });
         }
         macroquad::input::utils::repeat_all_miniquad_input(&mut window, subscriber);
         // Consume once each frame, including frames dispatched to another
@@ -2461,7 +2460,7 @@ async fn main() {
                 let scoring = table.next_scoring();
                 table = GenericTable::new(
                     solgame_core::engine::freecell::FREECELL,
-                    table.game.seed().wrapping_add(1),
+                    deal_picker::random_deal(Some(table.game.seed())),
                 )
                 .expect("FreeCell is a registered game");
                 table.set_next_scoring(scoring);

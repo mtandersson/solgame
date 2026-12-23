@@ -267,6 +267,9 @@ pub enum FaceTheme {
     Ornamental,
     RetroPixel,
     Cartoon,
+    /// A set that the player added, by its place; not in `ALL`, since there may
+    /// be none.
+    Own(u8),
 }
 impl FaceTheme {
     pub const ALL: [Self; 8] = [
@@ -290,6 +293,10 @@ impl FaceTheme {
             Self::Ornamental => ("ornamental", "Ornamental"),
             Self::RetroPixel => ("retro-pixel", "Retro Pixel"),
             Self::Cartoon => ("cartoon", "Cartoon"),
+            Self::Own(0) => ("own-1", "Your cards 1"),
+            Self::Own(1) => ("own-2", "Your cards 2"),
+            Self::Own(2) => ("own-3", "Your cards 3"),
+            Self::Own(_) => ("own-4", "Your cards 4"),
         }
     }
 
@@ -301,18 +308,31 @@ impl FaceTheme {
     }
 
     pub fn from_key(key: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|theme| theme.key() == key)
+        let own = (0..crate::own_faces::PLACES as u8).map(Self::Own);
+        Self::ALL
+            .into_iter()
+            .chain(own)
+            .find(|theme| theme.key() == key)
     }
 
-    pub fn index(self) -> usize {
-        Self::ALL
-            .iter()
-            .position(|&theme| theme == self)
-            .expect("all themes enumerated")
+    /// The built-in faces, then the sets that the player added.
+    pub fn choices() -> Vec<Self> {
+        let own = crate::own_faces::places().into_iter().map(Self::Own);
+        Self::ALL.into_iter().chain(own).collect()
+    }
+
+    /// What it is called on screen.
+    pub fn name(self) -> String {
+        match self {
+            Self::Own(place) => crate::own_faces::name(place),
+            _ => self.label().to_owned(),
+        }
     }
 
     pub fn next(self) -> Self {
-        Self::ALL[(self.index() + 1) % Self::ALL.len()]
+        let choices = Self::choices();
+        let now = choices.iter().position(|&theme| theme == self);
+        choices[now.map_or(0, |now| (now + 1) % choices.len())]
     }
 
     /// (edge, paper) colours of the procedural plate and condensed fan band.
@@ -320,7 +340,7 @@ impl FaceTheme {
         match self {
             Self::Classic => (0x9b998d, 0xfffbef),
             Self::LargeIndex => (0x343b3c, 0xffffff),
-            Self::Traditional => (0x8c8c8c, 0xffffff),
+            Self::Traditional | Self::Own(_) => (0x8c8c8c, 0xffffff),
             // Sampled from the pictures, so a covered card matches its neighbours.
             Self::Illustrated => (0x8d8d8d, 0xfefefe),
             Self::Woodcut => (0xc0af8d, 0xf6f3ec),
@@ -637,8 +657,8 @@ fn suit_ink(suit: Suit, theme: FaceTheme, four: bool) -> Color {
         (false, FaceTheme::LargeIndex) => 0x111820,
         (true, FaceTheme::Classic) => 0xa22d3d,
         (false, FaceTheme::Classic) => 0x243b3d,
-        (true, FaceTheme::Traditional) => 0xc0262d,
-        (false, FaceTheme::Traditional) => 0x1a1a1a,
+        (true, FaceTheme::Traditional | FaceTheme::Own(_)) => 0xc0262d,
+        (false, FaceTheme::Traditional | FaceTheme::Own(_)) => 0x1a1a1a,
         (true, FaceTheme::Illustrated) => 0xff3333,
         (false, FaceTheme::Illustrated) => 0x333333,
         (true, FaceTheme::Woodcut) => 0xa62b22,
@@ -713,6 +733,9 @@ pub fn face_band(r: Rect, card: Card, theme: FaceTheme) {
     );
 }
 
+/// Where the corner suit of the usual drawn faces ends, as a share of the card.
+pub(crate) const DRAWN_CORNER: f32 = 32.4 / 134.;
+
 /// How much of a card's height shows its corner rank and suit, with a little
 /// paper below them.
 pub fn index_share(theme: FaceTheme) -> f32 {
@@ -720,7 +743,7 @@ pub fn index_share(theme: FaceTheme) -> f32 {
     let drawn = if theme == FaceTheme::LargeIndex {
         38.2 / 134.
     } else {
-        32.4 / 134.
+        DRAWN_CORNER
     };
     let printed = illustrated::corner_share(theme);
     // Our own index is painted over the deck's, which may reach further down.
@@ -1111,7 +1134,7 @@ mod tests {
     #[test]
     fn cycling_visits_every_face_and_back_in_order() {
         for (i, face) in FaceTheme::ALL.into_iter().enumerate() {
-            assert_eq!(face.next().index(), (i + 1) % FaceTheme::ALL.len());
+            assert_eq!(face.next(), FaceTheme::ALL[(i + 1) % FaceTheme::ALL.len()]);
         }
         for (i, back) in BackTheme::ALL.into_iter().enumerate() {
             assert_eq!(back.index(), i);

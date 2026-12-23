@@ -238,7 +238,7 @@ fn on_paper(picture: &DynamicImage) -> RgbImage {
     })
 }
 
-fn is_svg(bytes: &[u8]) -> bool {
+pub fn is_svg(bytes: &[u8]) -> bool {
     // SVGZ is packed with gzip. Nothing else here is.
     let head = &bytes[..bytes.len().min(64 * 1024)];
     bytes.starts_with(&GZIP) || String::from_utf8_lossy(head).contains("<svg")
@@ -335,12 +335,16 @@ impl Drawing {
 
     /// Cover `w` x `h` pixels, cropping what does not fit.
     fn paint(&self, w: u32, h: u32) -> Result<RgbImage, Error> {
+        let scale = vec2(w as f32, h as f32) / self.size();
+        self.paint_scaled(w, h, Vec2::splat(scale.max_element()))
+    }
+
+    fn paint_scaled(&self, w: u32, h: u32, scale: Vec2) -> Result<RgbImage, Error> {
         let mut pixels = tiny_skia::Pixmap::new(w, h).ok_or(Error::TooLarge)?;
         pixels.fill(tiny_skia::Color::WHITE);
         let area = vec2(w as f32, h as f32);
-        let scale = (area / self.size()).max_element();
         let corner = (area - self.size() * scale) / 2.;
-        let place = tiny_skia::Transform::from_row(scale, 0., 0., scale, corner.x, corner.y);
+        let place = tiny_skia::Transform::from_row(scale.x, 0., 0., scale.y, corner.x, corner.y);
         resvg::render(&self.0, place, &mut pixels.as_mut());
         let rgb = pixels
             .data()
@@ -443,27 +447,78 @@ fn fitting_shade(picture: &RgbImage) -> u8 {
         .unwrap_or(60)
 }
 
+/// How far a point of a 96 x 134 card lies inside a rounded frame.
+fn inside(p: Vec2, margin: f32, radius: f32) -> f32 {
+    let half = vec2(48., 67.) - margin;
+    let out = (p - vec2(48., 67.)).abs() - (half - radius);
+    radius - out.max(Vec2::ZERO).length() - out.max_element().min(0.)
+}
+
+/// `picture` inside a frame of one colour, see-through outside the round corners.
+fn framed(picture: &RgbImage, frame: f32, margin: f32, radius: f32) -> RgbaImage {
+    let size = vec2(picture.width() as f32, picture.height() as f32);
+    let pixel = 96. / size.x;
+    RgbaImage::from_fn(picture.width(), picture.height(), |x, y| {
+        let p = (vec2(x as f32, y as f32) + 0.5) / size * vec2(96., 134.);
+        let part = |distance: f32| (distance / pixel + 0.5).clamp(0., 1.);
+        let paper = part(inside(p, 0., 5.5));
+        let ink = part(inside(p, margin, radius));
+        let [r, g, b] = picture
+            .get_pixel(x, y)
+            .0
+            .map(|c| (f32::from(c) * ink + frame * (1. - ink)) as u8);
+        image::Rgba([r, g, b, (255. * paper) as u8])
+    })
+}
+
 /// The back as a card: a white edge, round corners, see-through outside them.
 fn card(picture: &RgbImage) -> RgbaImage {
     let side = BACK_TEXTURE;
     let art = image::imageops::resize(picture, side, side, FilterType::Triangle);
-    // How far a point of the card lies inside a rounded frame, in card units.
-    let inside = |p: Vec2, margin: f32, radius: f32| {
-        let half = vec2(48., 67.) - margin;
-        let out = (p - vec2(48., 67.)).abs() - (half - radius);
-        radius - out.max(Vec2::ZERO).length() - out.max_element().min(0.)
+    framed(&art, 250., 4., 3.)
+}
+
+/// A face as a card: a thin grey edge and round corners.
+pub fn card_shape(face: &RgbImage) -> RgbaImage {
+    framed(face, 140., 0.8, 4.9)
+}
+
+/// The size at which a picture shows whole on a card. One that has nearly the
+/// shape of a card is stretched to it.
+fn whole_on_card(size: Vec2, w: u32, h: u32) -> (u32, u32) {
+    let card = vec2(w as f32, h as f32);
+    let ratio = card / size;
+    if (0.85..1.18).contains(&(ratio.x / ratio.y)) {
+        return (w, h);
+    }
+    let shown = (size * ratio.min_element()).round().clamp(Vec2::ONE, card);
+    (shown.x as u32, shown.y as u32)
+}
+
+/// A picture of a card face, whole, on white paper of `w` x `h` pixels.
+pub fn painted_card(bytes: &[u8], w: u32, h: u32) -> Result<RgbImage, Error> {
+    let picture = if is_svg(bytes) {
+        let drawing = Drawing::read(bytes)?;
+        let (w, h) = whole_on_card(drawing.size(), w, h);
+        let scale = vec2(w as f32, h as f32) / drawing.size();
+        drawing.paint_scaled(w, h, scale)?
+    } else {
+        let picture = on_paper(&decode(bytes)?);
+        let size = vec2(picture.width() as f32, picture.height() as f32);
+        let (w, h) = whole_on_card(size, w, h);
+        if picture.dimensions() == (w, h) {
+            picture
+        } else {
+            image::imageops::resize(&picture, w, h, FilterType::Triangle)
+        }
     };
-    let pixel = 96. / side as f32;
-    RgbaImage::from_fn(side, side, |x, y| {
-        let p = (vec2(x as f32, y as f32) + 0.5) / side as f32 * vec2(96., 134.);
-        let part = |distance: f32| (distance / pixel + 0.5).clamp(0., 1.);
-        let (paper, ink) = (part(inside(p, 0., 5.5)), part(inside(p, 4., 3.)));
-        let [r, g, b] = art
-            .get_pixel(x, y)
-            .0
-            .map(|c| (f32::from(c) * ink + 250. * (1. - ink)) as u8);
-        image::Rgba([r, g, b, (255. * paper) as u8])
-    })
+    if picture.dimensions() == (w, h) {
+        return Ok(picture);
+    }
+    let mut paper = RgbImage::from_pixel(w, h, Rgb([255; 3]));
+    let (x, y) = ((w - picture.width()) / 2, (h - picture.height()) / 2);
+    image::imageops::replace(&mut paper, &picture, x.into(), y.into());
+    Ok(paper)
 }
 
 /// A picture that is ready to draw.
@@ -476,7 +531,7 @@ pub struct Picture {
     pub shade: u8,
 }
 
-fn upload(pixels: &RgbaImage) -> Texture2D {
+pub fn upload(pixels: &RgbaImage) -> Texture2D {
     crate::render_gl::prepare_upload();
     // Both sides are at most `TABLE_SIDE`.
     let (width, height) = (pixels.width() as u16, pixels.height() as u16);

@@ -250,7 +250,7 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         ),
         Grid::FiveAcross => (
             place(&|_, _, (column, row)| {
-                (217. + f32::from(column) * 120., 96. + f32::from(row) * 128.)
+                (243. + f32::from(column) * 107., 96. + f32::from(row) * 128.)
             }),
             (0., 22.),
         ),
@@ -304,14 +304,23 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
 
 /// Widest card a grid grows to, in board units.
 const MAX_CARD_WIDTH: f32 = 100.;
-/// How far rows with fans, rows without, and columns move apart.
+/// How far rows with fans and rows without move apart.
 const MAX_FAN_STRETCH: f32 = 1.3;
 const MAX_ROW_STRETCH: f32 = 1.25;
-const MAX_COLUMN_STRETCH: f32 = 1.25;
 /// Face-down cards of a fan show this much when there is room for it.
 const HIDDEN_STEP: f32 = 13.;
 
 impl Free {
+    /// The distance between two neighbours in the row that is packed closest.
+    fn pitch(&self) -> f32 {
+        let slots = self.slots.iter();
+        slots
+            .flat_map(|a| self.slots.iter().map(move |b| (a, b)))
+            .filter(|(a, b)| a.y == b.y && b.x > a.x)
+            .map(|(a, b)| b.x - a.x)
+            .fold(f32::MAX, f32::min)
+    }
+
     /// Spend the room beyond the nominal board (#800): first on looser fans and
     /// rows, then on larger cards up to a limit. The layout is centred across
     /// the table and otherwise unchanged at nominal size.
@@ -340,7 +349,8 @@ impl Free {
         } else {
             let pitches = (bounds.w - width) * cards;
             let room = (span - 40. - width * cards) / pitches.max(1.);
-            (span / 1000.).min(MAX_COLUMN_STRETCH).min(room).max(1.)
+            let apart = crate::board::MAX_PITCH * width / self.pitch();
+            (span / 1000.).min(apart).min(room).max(1.)
         };
         // Tables without fans do not grow downwards during play, so what is
         // still left goes above them too.

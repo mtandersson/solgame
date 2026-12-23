@@ -4,7 +4,7 @@
 //! The rows follow from the piles a game has, so a new large game needs no
 //! geometry of its own. Cards are as wide as the window lets the columns be.
 
-use crate::board::{BoardLayout, NARROW_CARD};
+use crate::board::{BoardLayout, MAX_PITCH, NARROW_CARD};
 use macroquad::prelude::Rect;
 use solgame_core::engine::{GameSpec, Layout, ZoneId, ZoneRole};
 
@@ -17,8 +17,6 @@ const FILL: f32 = 0.91;
 /// Widest card on a table of the nominal height, and at all.
 const CARD_WIDTH: f32 = 86.;
 const MAX_CARD_WIDTH: f32 = 100.;
-/// Columns with few neighbours still stay together.
-const MAX_PITCH: f32 = 1.45;
 const MARGIN: f32 = 20.;
 /// Height kept free for the covered cards of a long column: eighteen, each
 /// showing enough of itself to be read.

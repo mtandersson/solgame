@@ -22,6 +22,9 @@ pub fn acquaintance() -> Arc<GameSpec> {
         order: GatherOrder::Rows,
         cells: false,
         shuffled: false,
+        with_stock: false,
+        hidden: false,
+        first: None,
     });
     spec.validate()
         .expect("built-in Acquaintance rules are valid");

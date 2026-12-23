@@ -19,7 +19,10 @@ pub fn cruel() -> Arc<GameSpec> {
             empty: EmptyAccepts::None,
             capacity: None,
             opening_bottom: None,
-            redeal: Some(DealStep::OrderedFans { batch: 4 }),
+            redeal: Some(DealStep::OrderedFans {
+                batch: 4,
+                top_first: true,
+            }),
             opening: FanOpening::AcesHome,
             homes: FanHomes::Suited,
         },

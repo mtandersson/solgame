@@ -6,7 +6,8 @@ use solgame_core::engine::{Action, Game as _, IllegalMove, RuleGame, ZoneRole};
 pub enum StockDisplay {
     /// There are physical cards here. Preserve the existing card back.
     Cards,
-    /// The cards are still there, but the next row is blocked by the position.
+    /// The cards are still there, with a note: why the next row is blocked, or
+    /// that a press gathers all cards for a redeal.
     Blocked(&'static str),
     Ready(&'static str),
     Waiting(&'static str),
@@ -34,6 +35,11 @@ impl StockDisplay {
                         Self::Blocked("No row")
                     }
                     _ => Self::Cards,
+                }
+            } else if spec.gather.as_ref().is_some_and(|rule| rule.with_stock) {
+                match game.check(Action::Redeal) {
+                    Ok(()) => Self::Blocked("Redeal (D)"),
+                    Err(_) => Self::Blocked("No redeals"),
                 }
             } else {
                 Self::Cards

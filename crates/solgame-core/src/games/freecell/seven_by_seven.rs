@@ -38,6 +38,9 @@ pub fn seven_by_seven() -> Arc<GameSpec> {
         order: GatherOrder::Rows,
         cells: true,
         shuffled: false,
+        with_stock: false,
+        hidden: false,
+        first: None,
     });
     finish(spec)
 }

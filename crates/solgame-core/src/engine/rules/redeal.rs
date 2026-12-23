@@ -1,6 +1,6 @@
 //! Validation and execution of manual redeals for gap rows and fans.
 
-use super::super::spec::{GatherOrder, GatherRule};
+use super::super::spec::{DealStep, GatherOrder, GatherRule};
 use super::opening::shuffle;
 use super::{CardState, IllegalMove, RuleGame, ZoneRole};
 
@@ -25,9 +25,9 @@ impl RuleGame {
                 Err(IllegalMove::NotPlayable)
             };
         }
-        if self.spec.gather.is_some() {
+        if let Some(rule) = &self.spec.gather {
             let stock = self.spec.first_of(ZoneRole::Stock).expect("validated");
-            return if self.zone(stock).is_empty() {
+            return if rule.with_stock || self.zone(stock).is_empty() {
                 Ok(())
             } else {
                 Err(IllegalMove::NotPlayable)
@@ -95,6 +95,10 @@ impl RuleGame {
         for &pile in cells.iter().chain(&columns) {
             gathered.append(&mut self.state.zones[pile.index()]);
         }
+        let stock = self.spec.first_of(ZoneRole::Stock).expect("validated");
+        if rule.with_stock {
+            gathered.append(&mut self.state.zones[stock.index()]);
+        }
         if rule.shuffled {
             self.shuffle_redeal(&mut gathered);
         } else {
@@ -120,8 +124,18 @@ impl RuleGame {
             card.face_up = true;
             self.state.zones[target.index()].push(card);
         }
+        for column in columns {
+            let pile = &mut self.state.zones[column.index()];
+            if let Some(rank) = rule.first {
+                pile.sort_by_key(|card| card.card.rank != rank);
+            }
+            if rule.hidden {
+                for card in pile.iter_mut().rev().skip(1) {
+                    card.face_up = false;
+                }
+            }
+        }
         // The next card dealt from a stock is its last one.
-        let stock = self.spec.first_of(ZoneRole::Stock).expect("validated");
         self.state.zones[stock.index()].extend(cards.rev().map(|card| CardState {
             face_up: false,
             ..card
@@ -155,15 +169,32 @@ impl RuleGame {
     }
 
     pub(super) fn redeal_ordered_fans(&mut self, batch: usize) {
+        let top_first = self.spec.deal.iter().any(|step| {
+            matches!(
+                step,
+                DealStep::OrderedFans {
+                    top_first: true,
+                    ..
+                }
+            )
+        });
         let fans = self.spec.zones_of(ZoneRole::Tableau);
         let mut loose = Vec::new();
         for &fan in &fans {
-            loose.extend(self.state.zones[fan.index()].drain(..).rev());
+            let pile = &mut self.state.zones[fan.index()];
+            if top_first {
+                pile.reverse();
+            }
+            loose.append(pile);
         }
-        // The global stream and batch order are top-first, but stored piles
+        // The global stream and batch order are as gathered, but stored piles
         // are bottom-first. This deliberately does not touch the finite counter.
         for (fan, cards) in fans.into_iter().zip(loose.chunks(batch)) {
-            self.state.zones[fan.index()].extend(cards.iter().rev().copied());
+            let pile = &mut self.state.zones[fan.index()];
+            pile.extend_from_slice(cards);
+            if top_first {
+                pile.reverse();
+            }
         }
     }
 }

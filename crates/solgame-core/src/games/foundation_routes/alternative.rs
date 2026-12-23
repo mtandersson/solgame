@@ -42,6 +42,9 @@ pub fn alternative() -> Arc<GameSpec> {
         order: GatherOrder::Columns,
         cells: false,
         shuffled: true,
+        with_stock: false,
+        hidden: false,
+        first: None,
     });
     finished(spec)
 }

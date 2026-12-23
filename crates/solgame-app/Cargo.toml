@@ -16,7 +16,7 @@ solgame-core = { path = "../solgame-core" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rustbus = "0.19"
-x11rb = { version = "0.13", features = ["randr", "res"] }
+x11rb = { version = "0.14", features = ["randr", "res"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging"] }

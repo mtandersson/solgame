@@ -34,16 +34,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ci
     rules: RuleText {
         summary: "Two decks, eight cells, and homes that build both up and down.",
         layout: "Each of the eight cells starts with one card, and eight open columns hold four cards each. The other 64 cards are the stock.",
-        stock: "Deal four open cards onto each column, one column after the other. The stock lasts for two such deals, and there is no redeal.",
         tip: "A long run in suit goes home from either end. Before you deal, use the runs you have: the new cards bury them.",
-        objective: "Build four suited foundations from Ace up to King and four from King down to Ace.",
-        moves: &[
-            "Build columns up or down one rank at a time in the same suit, and change direction as you like. King and Ace are not neighbours.",
-            "Move one card at a time.",
-            "Empty columns take no card until the next deal.",
-            "Each cell holds one card of any kind.",
-            "Where the two foundations of a suit meet, the top card of one can go to the other. Otherwise cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "stock", "up and down", "eight cells"],

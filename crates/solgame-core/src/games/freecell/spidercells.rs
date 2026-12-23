@@ -34,15 +34,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sp
     rules: RuleText {
         summary: "FreeCell without foundations: sort the whole deck on the columns.",
         layout: "All 52 cards lie open in eight columns: four of seven cards and four of six. The four cells start empty.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "Every King has to end up at the head of a column. Low cards never leave the table, so put them where they are not in the way.",
-        objective: "Sort the cards into four columns, each from King down to Ace in alternating colours.",
-        moves: &[
-            "Build columns down one rank at a time in alternating colours.",
-            "Move any ordered run from one column to another, however long it is.",
-            "An empty column takes any card or run.",
-            "Each cell holds one card of any kind.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["no foundations", "free runs", "four cells"],

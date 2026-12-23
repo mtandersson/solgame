@@ -7,9 +7,9 @@ use std::fmt::Write as _;
 
 use super::registry::{Family, RuleText};
 use super::{
-    CollectRule, ColourRule, CompactionTrigger, DealRowWidth, EmptyAccepts, GameSpec, Link, MaxRun,
-    MoveRule, PairMatch, PairReach, PairRule, RankStep, Redeals, RuleGame, SingleRemoval, SuitRule,
-    WinRule, ZoneId, ZoneRole,
+    CollectRule, ColourRule, CompactionTrigger, DealRowRule, DealRowWidth, EmptyAccepts, GameSpec,
+    Link, MaxRun, MoveRule, PairMatch, PairReach, PairRule, RankAdvance, RankStep, Redeals,
+    RefillRule, RuleGame, SingleRemoval, SuitRule, WinRule, ZoneId, ZoneRole,
 };
 use crate::Rank;
 
@@ -100,7 +100,103 @@ fn objective(spec: &GameSpec) -> Option<String> {
             _ => return None,
         });
     }
-    foundations(spec)
+    if let WinRule::SortedColumns(link) = spec.win {
+        let run = match (link.rank, link.colour, link.suit) {
+            (RankStep::Descending, ColourRule::Any, SuitRule::Same) => "in one suit",
+            (RankStep::Descending, ColourRule::Alternating, SuitRule::Any) => {
+                "in alternating colours"
+            }
+            _ => return None,
+        };
+        let columns = number(cards(spec)? / 13);
+        return Some(format!(
+            "Sort the cards into {columns} columns, each from King down to Ace {run}."
+        ));
+    }
+    both_ways(spec)
+        .or_else(|| from_any_card(spec))
+        .or_else(|| foundations(spec))
+}
+
+/// Homes that build up from the Ace and as many that build down from the King.
+fn both_ways(spec: &GameSpec) -> Option<String> {
+    let homes = spec.zones_of(Foundation);
+    let way = |link: Link, first| match (link, first) {
+        (link, EmptyAccepts::Rank(Rank::Ace)) if link.rank == RankStep::Ascending => Some(true),
+        (link, EmptyAccepts::Rank(Rank::King)) if link.rank == RankStep::Descending => Some(false),
+        _ => None,
+    };
+    let into: Vec<_> = spec
+        .rules
+        .iter()
+        .filter(|rule| rule.to == Foundation)
+        .collect();
+    let mut up = 0;
+    for &home in &homes {
+        let home = &spec.zones[home.index()];
+        let mut ways = into.iter().map(|rule| {
+            let onto = home.onto_override.unwrap_or(rule.onto);
+            let suited = (onto.colour, onto.suit) == (ColourRule::Any, SuitRule::Same);
+            way(onto, home.empty_override.unwrap_or(rule.empty)).filter(|_| suited)
+        });
+        let first = ways.next()??;
+        if ways.any(|way| way != Some(first))
+            || home.capacity != Some(13)
+            || home.rank_groups.is_some()
+            || home.foundation_indicator.is_some()
+        {
+            return None;
+        }
+        up += usize::from(first);
+    }
+    let all = spec.win == WinRule::AllCardsIn(Foundation)
+        && spec.run_suits.is_none()
+        && homes.len() == 8
+        && up == 4;
+    all.then(|| {
+        "Build four foundations up from Ace to King and four down from King to Ace. Each suit has \
+         one of each kind."
+            .into()
+    })
+}
+
+/// Homes that each go round all ranks from the card dealt there, in any suit.
+fn from_any_card(spec: &GameSpec) -> Option<String> {
+    let homes = spec.zones_of(Foundation);
+    let mut into = spec.rules.iter().filter(|rule| rule.to == Foundation);
+    let first = into.next()?;
+    let game = opening(spec)?;
+    let alike = into.all(|rule| (rule.onto, rule.empty) == (first.onto, first.empty))
+        && homes.iter().all(|&home| {
+            let zone = &spec.zones[home.index()];
+            game.zone(home).len() == 1
+                && zone.capacity == Some(13)
+                && zone.empty_override.is_none()
+                && zone.onto_override.is_none()
+                && zone.fixed_suit.is_none()
+                && zone.rank_groups.is_none()
+                && zone.foundation_indicator.is_none()
+        });
+    if !alike
+        || first.empty != EmptyAccepts::None
+        || spec.win != WinRule::AllCardsIn(Foundation)
+        || (first.onto.colour, first.onto.suit) != (ColourRule::Any, SuitRule::Any)
+    {
+        return None;
+    }
+    let (step, round) = match first.onto.rank {
+        RankStep::AscendingWrap => ("", "The Ace comes after the King."),
+        RankStep::Advance(RankAdvance::Two) => (
+            ", two ranks at a time",
+            "An Ace comes after a Queen, and a Two after a King.",
+        ),
+        _ => return None,
+    };
+    Some(format!(
+        "Build {} foundations of thirteen cards up from the card dealt on each{step}, whatever the \
+         suits. {round}",
+        number(homes.len())
+    ))
 }
 
 /// "runs from King down to Ace, each in a single suit", for games that take
@@ -453,7 +549,10 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
     };
     // Help promises that an open card plays to the columns and the foundations.
     for from in [Tableau, Waste] {
-        if spec.first_of(from).is_some() && spec.collect.is_none() {
+        if spec.first_of(from).is_some()
+            && spec.collect.is_none()
+            && !matches!(spec.win, WinRule::SortedColumns(_))
+        {
             rule(from, Foundation)?;
         }
     }
@@ -464,6 +563,24 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
         return None;
     }
     let between = rule(Tableau, Tableau);
+    let sorting = matches!(spec.win, WinRule::SortedColumns(_));
+    if !spec.rules.iter().any(|rule| rule.to == Tableau) {
+        let mut lines = vec![
+            "Only the top card of a column can be played. Nothing can be put on the columns."
+                .into(),
+        ];
+        match spec.refill {
+            Some(refill) => lines.push(refilled(refill, None)?),
+            None if spec.deal_row.is_some() => return None,
+            None => {}
+        }
+        lines.extend(side_piles(spec)?);
+        lines.push(leaving_home(spec)?);
+        if hides_cards(spec)? {
+            lines.push("A hidden card turns up as soon as nothing lies on it.".into());
+        }
+        return Some(lines);
+    }
     // Without moves between columns, the waste still builds on them.
     let build = between.or_else(|| rule(Waste, Tableau))?;
     if spec.first_of(Waste).is_some() {
@@ -515,8 +632,10 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
             }
             .into(),
         );
-    } else {
+    } else if !sorting {
         lines.push(leaving_home(spec)?);
+    } else if spec.first_of(Foundation).is_some() {
+        return None;
     }
     if hides_cards(spec)? {
         lines.push("A hidden card turns up as soon as nothing lies on it.".into());
@@ -643,6 +762,9 @@ fn empty_columns(spec: &GameSpec, between: &MoveRule) -> Option<String> {
             ),
             EmptyAccepts::Any if several => "any card or run can fill an empty column.".to_owned(),
             EmptyAccepts::Any => "any card can fill an empty column.".to_owned(),
+            EmptyAccepts::None if spec.deal_row.is_some_and(|row| row.to == Tableau) => {
+                "empty columns stay empty until the next deal.".to_owned()
+            }
             EmptyAccepts::None => "empty columns stay empty.".to_owned(),
             EmptyAccepts::Rank(rank) => {
                 let rank = with_article(rank);
@@ -684,7 +806,10 @@ fn empty_columns(spec: &GameSpec, between: &MoveRule) -> Option<String> {
     let Some(refill) = spec.refill else {
         return Some(capital(&rule));
     };
-    if refill.to != Tableau || refill.count != 1 {
+    if refill.count != 1 {
+        return refilled(refill, Some(&rule));
+    }
+    if refill.to != Tableau {
         return None;
     }
     let source = |role| match role {
@@ -704,6 +829,22 @@ fn empty_columns(spec: &GameSpec, between: &MoveRule) -> Option<String> {
             format!("An empty column is filled at once from {first}. When {first} is empty, {rule}")
         }
     })
+}
+
+/// Columns that take several cards at once from the stock; `then` is the rule
+/// for empty columns once it has run out.
+fn refilled(refill: RefillRule, then: Option<&str>) -> Option<String> {
+    if (refill.from, refill.to, refill.fallback) != (Stock, Tableau, None) || refill.count < 2 {
+        return None;
+    }
+    let count = number(refill.count.into());
+    let then = match then {
+        Some(rule) => format!(" When the stock is empty, {rule}"),
+        None => " When the stock is empty, empty columns stay empty.".to_owned(),
+    };
+    Some(format!(
+        "An empty column gets the next {count} cards of the stock at once.{then}"
+    ))
 }
 
 /// Cells and reserves: what they hold and where it comes from.
@@ -739,7 +880,16 @@ fn side_piles(spec: &GameSpec) -> Option<Vec<String>> {
                 .iter()
                 .any(|rule| (rule.from, rule.to) == (role, to))
         };
-        if !leaves(Tableau) || (!leaves(Foundation) && spec.collect.is_none()) {
+        let sorting = matches!(spec.win, WinRule::SortedColumns(_));
+        let building = spec.rules.iter().any(|rule| rule.to == Tableau);
+        let until = if building {
+            "until it fits somewhere else"
+        } else {
+            "until it fits on a foundation"
+        };
+        if (building && !leaves(Tableau))
+            || (!leaves(Foundation) && spec.collect.is_none() && !sorting)
+        {
             return None;
         }
         if into.is_empty() {
@@ -764,15 +914,14 @@ fn side_piles(spec: &GameSpec) -> Option<Vec<String>> {
         }
         lines.push(match (role, first.capacity?, into[0].empty) {
             (Cell, 1, EmptyAccepts::Any) if zones.len() == 1 && !suited => {
-                format!("The cell holds any one card from {from}, until it fits somewhere else.")
+                format!("The cell holds any one card from {from}, {until}.")
             }
             (Cell, 1, EmptyAccepts::Any) if suited => format!(
-                "Each of the {} cells holds one card of its own suit from {from}, until it fits \
-                 somewhere else.",
+                "Each of the {} cells holds one card of its own suit from {from}, {until}.",
                 number(zones.len())
             ),
             (Cell, 1, EmptyAccepts::Any) => format!(
-                "Each of the {} cells holds any one card from {from}, until it fits somewhere else.",
+                "Each of the {} cells holds any one card from {from}, {until}.",
                 number(zones.len())
             ),
             (Reserve, most, EmptyAccepts::Any)
@@ -785,7 +934,8 @@ fn side_piles(spec: &GameSpec) -> Option<Vec<String>> {
                 )
             }
             (Reserve, most, EmptyAccepts::Rank(rank))
-                if zones.len() == 1 && into.iter().all(|rule| rule.onto.rank == RankStep::Equal) =>
+                if zones.len() == 1
+                    && into.iter().all(|rule| rule.onto.rank == RankStep::Equal) =>
             {
                 format!(
                     "The reserve holds up to {} {}s, placed one at a time from {from}. Only the \
@@ -821,6 +971,9 @@ fn leaving_home(spec: &GameSpec) -> Option<String> {
 }
 
 fn stock(spec: &GameSpec) -> Option<String> {
+    if spec.gather.is_some() {
+        return None;
+    }
     if spec.first_of(Stock).is_none() {
         return Some("All cards are dealt at the start; there is no stock.".into());
     }
@@ -867,7 +1020,10 @@ fn stock(spec: &GameSpec) -> Option<String> {
     if let Some(gaps) = filling_gaps(spec) {
         return Some(gaps);
     }
-    let row = spec.deal_row.filter(|row| row.per_pile == 1)?;
+    if let Some(row) = spec.deal_row.filter(|row| row.per_pile > 1) {
+        return several_each(spec, row);
+    }
+    let row = spec.deal_row?;
     let targets = spec.zones_of(row.to).len();
     let cards = opening(spec)?.zone(spec.first_of(Stock)?).len();
     let mut text = match (row.to, row.width) {
@@ -922,6 +1078,30 @@ fn stock(spec: &GameSpec) -> Option<String> {
     Some(text)
 }
 
+/// A stock that deals several cards to each pile in turn.
+fn several_each(spec: &GameSpec, row: DealRowRule) -> Option<String> {
+    let each = usize::from(row.per_pile);
+    let deal = each * spec.zones_of(row.to).len();
+    let cards = opening(spec)?.zone(spec.first_of(Stock)?).len();
+    let what = match row.to {
+        Tableau => "column",
+        Reserve => "reserve",
+        _ => return None,
+    };
+    if spec.gather.is_some() || row.require_no_empty || !cards.is_multiple_of(deal) {
+        return None;
+    }
+    let lasts = match cards / deal {
+        1 => "once".to_owned(),
+        deals => format!("for {} such deals", number(deals)),
+    };
+    Some(format!(
+        "Deal {} open cards onto each {what}, one {what} after the other. The stock lasts {lasts}, \
+         and there is no redeal.",
+        number(each)
+    ))
+}
+
 /// A stock that is never drawn by hand and only fills the gaps on the table.
 fn filling_gaps(spec: &GameSpec) -> Option<String> {
     let by_hand = spec.stock.is_some() || spec.deal_row.is_some();
@@ -930,8 +1110,20 @@ fn filling_gaps(spec: &GameSpec) -> Option<String> {
         .iter()
         .filter(|zone| zone.role == Tableau)
         .all(|zone| zone.capacity == Some(1));
-    if by_hand || spec.pair.is_none() {
+    if by_hand {
         return None;
+    }
+    if spec.pair.is_none() {
+        let refill = spec
+            .refill
+            .filter(|refill| (refill.from, refill.to) == (Stock, Tableau))?;
+        return Some(match refill.count {
+            1 => "The stock is never dealt by hand. It only fills empty columns.".into(),
+            count => format!(
+                "The stock is never dealt by hand. It only fills empty columns, {} cards at a time.",
+                number(count.into())
+            ),
+        });
     }
     match (spec.refill, spec.compaction) {
         (Some(refill), None)
@@ -1173,5 +1365,22 @@ mod tests {
             .rules
             .stock
             .contains("play it before you turn the next"));
+    }
+
+    #[test]
+    fn deals_and_refills_of_several_cards_say_how_many() {
+        let rules = |id| registry::lookup_str(id).unwrap().metadata().rules;
+        assert_eq!(
+            rules("cicely").stock,
+            "Deal four open cards onto each column, one column after the other. The stock lasts \
+             for two such deals, and there is no redeal."
+        );
+        assert_eq!(
+            rules("chelicera").stock,
+            "The stock is never dealt by hand. It only fills empty columns, three cards at a time."
+        );
+        assert!(rules("tournament").moves[1].contains("the next four cards"));
+        // The hand-written text tells how the columns are gathered.
+        assert!(rules("seven-by-seven").stock.contains("deal them again"));
     }
 }

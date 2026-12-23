@@ -52,14 +52,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, se
         layout: "Seven open columns hold seven cards each. The last three cards start in the three cells.",
         stock: "There is no stock. Twice, whenever you like, you may gather the cards and deal them again: first those in the cells, then the columns from left to right, each from its bottom card up. They are dealt without a shuffle, one row at a time, with the last cards in the cells.",
         tip: "Save the redeals until you are really stuck. They break up the runs you have built, but bring the bottom cards of the columns into new places.",
-        objective: "Build four suited foundations from Ace to King.",
-        moves: &[
-            "Build columns up or down one rank at a time in the same suit, and change direction as you like. King and Ace are not neighbours.",
-            "Move one card at a time, or a run as long as the empty cells and columns could carry card by card.",
-            "An empty column takes any card.",
-            "Each cell holds one card of any kind.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["same suit", "up and down", "three cells", "two redeals"],

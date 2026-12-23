@@ -232,6 +232,8 @@ impl Dialog {
             .as_ref()
             .ok_or_else(|| std::io::Error::other("No user data directory"))
             .and_then(|folders| folders.backup(self.table.as_ref()));
+        // Only the desktop branch can fail.
+        #[cfg_attr(target_arch = "wasm32", allow(clippy::bind_instead_of_map))]
         let saved = made.and_then(|backup| {
             let (date, bytes) = (day(backup.made()), backup.encode());
             #[cfg(target_arch = "wasm32")]

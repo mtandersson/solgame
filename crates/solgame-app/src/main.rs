@@ -39,6 +39,7 @@ mod history_replay;
 mod look_picker;
 mod motion_speed;
 mod notes;
+mod options_demo;
 mod own_faces;
 mod own_picture;
 mod palette;
@@ -1214,6 +1215,8 @@ async fn main() {
     let mut panel = None;
     let mut appearance_focus = 0usize;
     let mut options_page = appearance_panel::Page::default();
+    // Whether the keyboard was used last, and where the pointer was then.
+    let mut options_keys = (true, Vec2::ZERO);
     let mut look_open: Option<LookPicker> = None;
     let mut picture_open: Option<picture_dialog::Dialog> = None;
     let mut faces_open: Option<faces_dialog::Dialog> = None;
@@ -2272,6 +2275,7 @@ async fn main() {
             original = look;
             appearance_focus = appearance_panel::THEME;
             options_page = appearance_panel::Page::default();
+            options_keys = (true, appearance_panel::cursor());
         }
         let mut commit_options =
             panel == Some(Panel::Appearance) && next_panel.is_none() && !escape;
@@ -2346,12 +2350,17 @@ async fn main() {
                 let click = modal_pressed
                     .then(|| appearance_panel::target(options_page, &look))
                     .flatten();
+                if !keys_pressed.is_empty() {
+                    options_keys = (true, appearance_panel::cursor());
+                } else if modal_pressed || appearance_panel::cursor() != options_keys.1 {
+                    options_keys.0 = false;
+                }
                 let back = pressed(Left)
                     || pressed(Up)
                     || (pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift)));
                 let sideways = pressed(Left) || pressed(Right);
                 if let Some(index) = [F2, F3, F4, M].into_iter().position(pressed) {
-                    options_page = Page::Look;
+                    options_page = Page::of(index);
                     appearance_focus = index;
                     preview_choice(&mut look, index, false);
                 } else if control && pressed(Tab) || sideways && appearance_focus == PAGES {
@@ -2449,7 +2458,13 @@ async fn main() {
                     } else if let Some(picker) = look_open {
                         picker.draw(look);
                     } else {
-                        appearance_panel::draw(look, options_page, appearance_focus);
+                        appearance_panel::draw(
+                            look,
+                            options_page,
+                            appearance_focus,
+                            options_keys.0,
+                            cli_reduced_motion || look.reduced_motion,
+                        );
                     }
                 }
                 None => {}

@@ -72,7 +72,7 @@ fn document(
     output
 }
 
-fn wrap(text: &str, width: f32, measure: impl Fn(&str) -> f32) -> Vec<String> {
+pub fn wrap(text: &str, width: f32, measure: impl Fn(&str) -> f32) -> Vec<String> {
     wrap_rows(text, |_| width, measure)
 }
 

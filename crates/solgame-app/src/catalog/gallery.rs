@@ -268,9 +268,16 @@ pub(super) fn match_indices(
         .collect()
 }
 
-/// Whether the game's own title has every word of a `plain` query.
-pub(super) fn titled(game: Variant, query: &str) -> bool {
-    find(game.title(), &[], query).is_some()
+/// How well a game fits a `plain` query, best first: by its whole title, by
+/// words of its title, or only by another name.
+pub(super) fn closeness(game: Variant, query: &str) -> u8 {
+    if plain(game.title()) == query.trim() {
+        0
+    } else if find(game.title(), &[], query).is_some() {
+        1
+    } else {
+        2
+    }
 }
 
 /// A game's title, with the other name that the search found it by.

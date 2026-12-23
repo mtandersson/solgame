@@ -847,6 +847,43 @@ struct SwitchOutcome {
     resumed: bool,
 }
 
+/// Per-deal UI and history state shared by the catalog and series entry points.
+#[derive(Default)]
+struct DealSwitchUi {
+    open_attempt: Option<(AttemptId, Option<Win>)>,
+    confirm: Option<Action>,
+    cascade: victory::PileCascade,
+    history_save_failed: bool,
+    next_auto: f64,
+}
+
+impl DealSwitchUi {
+    fn finish_switch(
+        &mut self,
+        switched: SwitchOutcome,
+        table: &mut GenericTable,
+        deal_motion: &mut DealMotion,
+        session_auto: bool,
+        reduced_motion: bool,
+        now: f64,
+    ) {
+        // A stored outgoing attempt was not abandoned. Otherwise leave it for
+        // the next frame to compare with the newly installed attempt.
+        if switched.saved {
+            self.open_attempt = None;
+        }
+        // Keep the player's Auto setting, but never arm Auto or replay the
+        // opening deal animation on a resumed board.
+        table.inherit_autoplay(session_auto, !switched.resumed);
+        deal_motion.begin(reduced_motion || switched.resumed);
+        card_flight::with(|f| f.reset());
+        self.confirm = None;
+        self.cascade = victory::PileCascade::default();
+        self.history_save_failed = false;
+        self.next_auto = now + 0.22;
+    }
+}
+
 /// Switch to `variant`. A different game keeps the deal in progress in its own
 /// slot and resumes the target game's slot when one exists; choosing the game
 /// already on the table starts a fresh deal as before.
@@ -930,6 +967,7 @@ fn open_series_deal(
     play: series_dialog::Play,
     history: &std::io::Result<History>,
     unrecorded_win: bool,
+    store_for: &dyn Fn(&str) -> std::io::Result<Store>,
 ) -> Result<Option<SwitchOutcome>, String> {
     let deal = table.progress().deal;
     let same_game = deal.variant == solgame_app::history::Variant::Spec(play.game);
@@ -938,7 +976,7 @@ fn open_series_deal(
     }
     let mut outcome = SwitchOutcome::default();
     if view_options::current().autosave {
-        let slot = |id: &str| Store::for_game(id).map_err(|error| error.to_string());
+        let slot = |id: &str| store_for(id).map_err(|error| error.to_string());
         let unfinished =
             table.game.outcome() == GenericOutcome::Playing && table.attempt_state().1.is_some();
         if unfinished && !same_game && !play.given_up {
@@ -1161,7 +1199,7 @@ async fn main() {
     let mut catalog = None::<Catalog>;
     let cli_reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
     let mut reduced_motion = cli_reduced_motion;
-    let mut cascade = victory::PileCascade::default();
+    let mut deal_ui = DealSwitchUi::default();
     let mut deal_motion = DealMotion::default();
     let mut deal_pointer = DealPointer::default();
     let mut foundation_motion = FoundationMotion::default();
@@ -1192,11 +1230,7 @@ async fn main() {
     let mut history_summary = None;
     let mut stats = statistics::Statistics::default();
     let mut history_selection = history_replay::Selection::default();
-    let mut history_save_failed = false;
-    let mut open_attempt = None;
     let mut vegas_total = None::<(AttemptId, Option<i64>)>;
-    let mut confirm = None;
-    let mut next_auto = 0.;
     let mut session_auto = look.auto_move;
     table.inherit_autoplay(session_auto, !quiet_resume);
     if !quiet_resume {
@@ -1266,7 +1300,7 @@ async fn main() {
                 || panel.is_some()
                 || catalog.is_some()
                 || recent.is_some()
-                || confirm.is_some()
+                || deal_ui.confirm.is_some()
                 || switching,
         );
         let stuck = (table.game.outcome() == GenericOutcome::Stuck).then(|| table.progress());
@@ -1299,7 +1333,7 @@ async fn main() {
         let played = table.counts_as_played();
         let (id, record) = table.attempt_state();
         let state = Some((id, record.filter(|_| played)));
-        if let Some(record) = abandoned_on_replacement(open_attempt, state) {
+        if let Some(record) = abandoned_on_replacement(deal_ui.open_attempt, state) {
             if let Ok(history) = &history {
                 if let Err(error) = history.record_abandoned(record) {
                     eprintln!("Could not save abandoned deal: {error}");
@@ -1314,7 +1348,8 @@ async fn main() {
                     let ended = if previous == game && !was_won && rules.is_won() {
                         Some(id)
                     } else {
-                        open_attempt
+                        deal_ui
+                            .open_attempt
                             .map(|(old, _)| old)
                             .filter(|old| rules.move_count() == 0 && *old != id)
                     };
@@ -1336,12 +1371,12 @@ async fn main() {
         }
         // A fresh deal under a non-default Auto policy (#506). Deals that were
         // resumed with moves keep what they saved.
-        if let (Some((id, _)), Some((old, _))) = (state, open_attempt) {
+        if let (Some((id, _)), Some((old, _))) = (state, deal_ui.open_attempt) {
             if id != old && table.game.move_count() == 0 {
                 apply_auto_policy(&mut table, &mut session_auto);
             }
         }
-        open_attempt = state;
+        deal_ui.open_attempt = state;
         if history_summary.is_some() {
             vegas_total = None; // Statistics are open and may be reset.
         }
@@ -1382,7 +1417,7 @@ async fn main() {
             next_frame().await;
             continue;
         }
-        let victory_busy = cascade.active();
+        let victory_busy = deal_ui.cascade.active();
         win_dialog::set_celebrating(victory_busy);
         if pause || is_key_pressed(KeyCode::Escape) {
             hints.clear();
@@ -1399,7 +1434,7 @@ async fn main() {
         // Render the live table behind a modal without dispatching board input.
         macro_rules! draw_board {
             () => {{
-                render_generic(&table, keys, confirm, look, DealMotion::default());
+                render_generic(&table, keys, deal_ui.confirm, look, DealMotion::default());
             }};
         }
         // The scratch board has deliberately different hitboxes. Any pointer
@@ -1504,19 +1539,19 @@ async fn main() {
                         };
                     if sure {
                         play_panel = None;
-                        match open_series_deal(&mut table, play, &history, unrecorded_win) {
+                        match open_series_deal(&mut table, play, &history, unrecorded_win, &|id| {
+                            Store::for_game(id)
+                        }) {
                             Ok(None) => {}
                             Ok(Some(switched)) => {
-                                if switched.saved {
-                                    open_attempt = None;
-                                }
-                                table.inherit_autoplay(session_auto, !switched.resumed);
-                                deal_motion.begin(reduced_motion || switched.resumed);
-                                card_flight::with(|f| f.reset());
-                                confirm = None;
-                                cascade = victory::PileCascade::default();
-                                history_save_failed = false;
-                                next_auto = get_time() + 0.22;
+                                deal_ui.finish_switch(
+                                    switched,
+                                    &mut table,
+                                    &mut deal_motion,
+                                    session_auto,
+                                    reduced_motion,
+                                    get_time(),
+                                );
                             }
                             Err(error) => {
                                 eprintln!("Series: {error}");
@@ -1541,12 +1576,14 @@ async fn main() {
             let skip = raw_press || is_key_pressed(KeyCode::Escape);
             win_dialog::set_celebrating(victory_busy);
             if victory_busy {
-                cascade.advance(get_frame_time(), skip || reduced_motion);
+                deal_ui
+                    .cascade
+                    .advance(get_frame_time(), skip || reduced_motion);
             } else {
                 win_dialog::input(raw_press);
             }
             draw_board!();
-            for (card, r) in cascade.cards() {
+            for (card, r) in deal_ui.cascade.cards() {
                 face_themed(r, card, look.face);
             }
             present().await;
@@ -1561,7 +1598,7 @@ async fn main() {
         let menu = chrome::menu_input(
             mouse,
             raw_press,
-            (!pause || confirm.is_some())
+            (!pause || deal_ui.confirm.is_some())
                 && !victory_busy
                 && look_open.is_none()
                 && panel != Some(Panel::Help),
@@ -1717,10 +1754,10 @@ async fn main() {
                         table.stop_finish();
                         table.inherit_autoplay(session_auto, false);
                     }
-                    cascade = victory::PileCascade::default();
+                    deal_ui.cascade = victory::PileCascade::default();
                     deal_motion = DealMotion::default();
                     foundation_motion.clear();
-                    history_save_failed = false;
+                    deal_ui.history_save_failed = false;
                     generic_down = None;
                     held::take();
                     hints.clear();
@@ -1963,11 +2000,11 @@ async fn main() {
         // A won deal needs no second press: pre-arm the confirmation, then click once.
         let win_tool = match win_choice {
             Some(win_dialog::Choice::New) => {
-                confirm = Some(Action::New);
+                deal_ui.confirm = Some(Action::New);
                 Some(chrome::Tool::New)
             }
             Some(win_dialog::Choice::Replay) => {
-                confirm = Some(Action::Restart);
+                deal_ui.confirm = Some(Action::Restart);
                 Some(chrome::Tool::Replay)
             }
             Some(win_dialog::Choice::Statistics) => Some(chrome::Tool::History),
@@ -1994,7 +2031,7 @@ async fn main() {
                     && catalog.is_none()
                     && recent.is_none()
                     && pending_checkpoint.is_none()
-                    && confirm.is_none()
+                    && deal_ui.confirm.is_none()
                     && !switching
                     && !deal_motion.active()
                     && !victory_busy
@@ -2037,7 +2074,7 @@ async fn main() {
             || catalog.is_some()
             || recent.is_some()
             || pending_checkpoint.is_some()
-            || confirm.is_some()
+            || deal_ui.confirm.is_some()
             || switching
             || victory_busy;
         clicks.update(
@@ -2113,7 +2150,7 @@ async fn main() {
             && catalog.is_none()
             && pending_checkpoint.is_none()
             && recent.is_none()
-            && confirm.is_none()
+            && deal_ui.confirm.is_none()
             && !switching
             && !victory_busy;
         let question =
@@ -2242,8 +2279,8 @@ async fn main() {
             look.publish();
             generic_down = None;
             panel = next_panel;
-            next_auto = get_time() + 0.22;
-            render_generic(&table, keys, confirm, look, DealMotion::default());
+            deal_ui.next_auto = get_time() + 0.22;
+            render_generic(&table, keys, deal_ui.confirm, look, DealMotion::default());
             let variant = catalog_for_table(&table);
             match panel {
                 Some(Panel::Help) => help.draw(variant, table.scoring_mode(), cursor, help_frame),
@@ -2273,7 +2310,7 @@ async fn main() {
             && !switching
             && recent.is_none()
             && (pending_checkpoint.is_some()
-                || (checkpoint_key.is_some() && confirm.is_none() && !victory_busy))
+                || (checkpoint_key.is_some() && deal_ui.confirm.is_none() && !victory_busy))
         {
             generic_down = None;
             if checkpoint_cancelled {
@@ -2296,9 +2333,9 @@ async fn main() {
                                 PreparedCheckpoint::load(store, &history, unrecorded_win)?
                                     .install(&mut table);
                                 table.inherit_autoplay(session_auto, false);
-                                cascade = victory::PileCascade::default();
+                                deal_ui.cascade = victory::PileCascade::default();
                                 deal_motion = DealMotion::default();
-                                history_save_failed = false;
+                                deal_ui.history_save_failed = false;
                             }
                         }
                         Ok(())
@@ -2319,13 +2356,13 @@ async fn main() {
                     }.to_owned());
                 }
             }
-            render_generic(&table, keys, confirm, look, DealMotion::default());
+            render_generic(&table, keys, deal_ui.confirm, look, DealMotion::default());
             if let Some(request) = dialogs.pending() {
                 checkpoint_dialog(request.command);
             } else if let Some(status) = &checkpoint_status {
                 checkpoint_message(status);
             }
-            next_auto = get_time() + 0.22;
+            deal_ui.next_auto = get_time() + 0.22;
             present().await;
             continue;
         }
@@ -2345,7 +2382,7 @@ async fn main() {
             match picker.input(frame, cursor, modal_pressed, &history) {
                 CatalogAction::Close => {
                     catalog = None;
-                    next_auto = get_time() + 0.22;
+                    deal_ui.next_auto = get_time() + 0.22;
                 }
                 CatalogAction::KeepOpen => {}
                 CatalogAction::Replace(variant) => {
@@ -2372,22 +2409,18 @@ async fn main() {
                             continue;
                         }
                     };
-                    if switched.saved {
-                        // The attempt moved to a save slot; it was not abandoned.
-                        open_attempt = None;
-                    }
-                    // Resuming preserves the setting without arming Auto.
-                    table.inherit_autoplay(session_auto, !switched.resumed);
-                    deal_motion.begin(reduced_motion || switched.resumed);
-                    card_flight::with(|f| f.reset());
-                    confirm = None;
-                    cascade = victory::PileCascade::default();
-                    history_save_failed = false;
-                    next_auto = get_time() + 0.22;
+                    deal_ui.finish_switch(
+                        switched,
+                        &mut table,
+                        &mut deal_motion,
+                        session_auto,
+                        reduced_motion,
+                        get_time(),
+                    );
                     catalog = None;
                 }
             }
-            render_generic(&table, keys, confirm, look, deal_motion);
+            render_generic(&table, keys, deal_ui.confirm, look, deal_motion);
             if let Some(picker) = &mut catalog {
                 picker.draw(frame, cursor);
             }
@@ -2398,13 +2431,13 @@ async fn main() {
             && catalog_key
             && recent.is_none()
             && pending_checkpoint.is_none()
-            && confirm.is_none()
+            && deal_ui.confirm.is_none()
             && !switching
             && !is_key_pressed(KeyCode::Escape)
         {
             let mode = active_variant;
             generic_down = None;
-            render_generic(&table, keys, confirm, look, DealMotion::default());
+            render_generic(&table, keys, deal_ui.confirm, look, DealMotion::default());
             while get_char_pressed().is_some() {}
             let mut picker = Catalog::new(match mode {
                 CatalogVariant::DRAW_ONE | CatalogVariant::DRAW_THREE => {
@@ -2413,7 +2446,7 @@ async fn main() {
                 other => other,
             });
             picker.load_slots(table.next_scoring());
-            if matches!(open_attempt, Some((_, Some(_)))) {
+            if matches!(deal_ui.open_attempt, Some((_, Some(_)))) {
                 picker.mark_live(active_variant);
             }
             picker.recall(&history);
@@ -2446,7 +2479,7 @@ async fn main() {
             || recent.is_some()
             || (history_key
                 && !escape
-                && confirm.is_none()
+                && deal_ui.confirm.is_none()
                 && (!victory_busy || is_key_pressed(chrome::Tool::History.code())))
         {
             generic_down = None;
@@ -2479,7 +2512,7 @@ async fn main() {
                 recent = None;
                 history_summary = None;
                 history_selection = history_replay::Selection::default();
-                next_auto = get_time() + 0.22;
+                deal_ui.next_auto = get_time() + 0.22;
             } else if recent.is_none() {
                 stats.open(active_variant.history_variant());
                 history_summary = Some(load_totals(&history, &mut stats));
@@ -2602,15 +2635,15 @@ async fn main() {
                 table.inherit_autoplay(session_auto, true);
                 deal_motion.begin(reduced_motion);
                 card_flight::with(|f| f.reset());
-                confirm = None;
-                cascade = victory::PileCascade::default();
-                history_save_failed = false;
-                next_auto = get_time() + 0.22;
+                deal_ui.confirm = None;
+                deal_ui.cascade = victory::PileCascade::default();
+                deal_ui.history_save_failed = false;
+                deal_ui.next_auto = get_time() + 0.22;
                 recent = None;
                 history_summary = None;
                 history_selection = history_replay::Selection::default();
             }
-            render_generic(&table, keys, confirm, look, deal_motion);
+            render_generic(&table, keys, deal_ui.confirm, look, deal_motion);
             if deal_input {
                 if let Some(dialog) = &picker {
                     dialog.draw(deal_picker::next_title(
@@ -2642,7 +2675,7 @@ async fn main() {
             && !is_key_pressed(KeyCode::Escape)
             && mode_key
         {
-            confirm = None;
+            deal_ui.confirm = None;
             generic_down = None;
             if switching || !look.confirm_abandon {
                 let scoring = table.next_scoring();
@@ -2653,10 +2686,10 @@ async fn main() {
                 .expect("FreeCell is a registered game");
                 table.set_next_scoring(scoring);
                 table.inherit_autoplay(session_auto, true);
-                cascade = victory::PileCascade::default();
-                history_save_failed = false;
+                deal_ui.cascade = victory::PileCascade::default();
+                deal_ui.history_save_failed = false;
                 switching = false;
-                next_auto = get_time() + 0.22;
+                deal_ui.next_auto = get_time() + 0.22;
                 deal_motion.begin(reduced_motion);
                 card_flight::with(|f| f.reset());
                 present().await;
@@ -2668,7 +2701,7 @@ async fn main() {
             if is_key_pressed(KeyCode::Escape) {
                 switching = false;
             }
-            render_generic(&table, keys, confirm, look, DealMotion::default());
+            render_generic(&table, keys, deal_ui.confirm, look, DealMotion::default());
             if switching {
                 chrome::message("Start a new FreeCell deal? Press F9 again or Esc to cancel.");
             }
@@ -2699,15 +2732,15 @@ async fn main() {
             active: &mut table,
             look: &mut look,
             keys: &mut keys,
-            confirm: &mut confirm,
+            confirm: &mut deal_ui.confirm,
             generic_down: &mut generic_down,
             clicks: &mut clicks,
             deal_motion: &mut deal_motion,
             foundation_motion: &mut foundation_motion,
-            next_auto: &mut next_auto,
+            next_auto: &mut deal_ui.next_auto,
             session_auto: &mut session_auto,
-            cascade: &mut cascade,
-            history_save_failed: &mut history_save_failed,
+            cascade: &mut deal_ui.cascade,
+            history_save_failed: &mut deal_ui.history_save_failed,
             unrecorded_win: &mut unrecorded_win,
         };
         let before = board.dispatch(&input, prev_held);

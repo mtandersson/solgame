@@ -1,5 +1,65 @@
 use super::*;
 
+#[test]
+fn catalog_and_series_share_the_post_switch_reset() -> std::io::Result<()> {
+    let dir = std::env::temp_dir().join(format!("solgame-switch-ui-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let history = Ok(History::new(dir.join("history")));
+    let slot = |id: &str| Store::in_dir(&dir.join("saves"), id);
+    let mut table = GenericTable::new("klondike-draw1", 5)?;
+    table.draw();
+    let mut ui = DealSwitchUi {
+        open_attempt: Some(table.attempt_state()),
+        confirm: Some(Action::New),
+        history_save_failed: true,
+        ..Default::default()
+    };
+    let mut motion = DealMotion::default();
+
+    // Catalog: save the outgoing attempt, then animate and arm Auto on the new deal.
+    let switched = switch_game_with_autosave(
+        &mut table,
+        spider_spec("freecell"),
+        &history,
+        false,
+        &slot,
+        true,
+    )
+    .map_err(std::io::Error::other)?;
+    ui.finish_switch(switched, &mut table, &mut motion, true, false, 0.);
+    assert!(table.autoplay_enabled() && table.autoplay);
+    assert_eq!(motion.active(), motion_speed::animated());
+    assert!(ui.open_attempt.is_none() && ui.confirm.is_none() && !ui.history_save_failed);
+    assert_eq!(ui.next_auto, 0.22);
+
+    // Series: resume the very same Klondike attempt; do not animate or arm Auto.
+    let previous = Some(table.attempt_state());
+    ui.open_attempt = previous;
+    ui.confirm = Some(Action::Restart);
+    ui.history_save_failed = true;
+    let play = series_dialog::Play {
+        game: CatalogVariant::DRAW_ONE.spec_game(),
+        seed: 5,
+        given_up: false,
+    };
+    let switched = open_series_deal(&mut table, play, &history, false, &slot)
+        .map_err(std::io::Error::other)?
+        .expect("series should switch from FreeCell to the stored deal");
+    assert!(switched.resumed && !switched.saved);
+    ui.finish_switch(switched, &mut table, &mut motion, true, false, 1.);
+    assert_eq!(table.game.seed(), 5);
+    assert!(table.autoplay_enabled() && !table.autoplay && !motion.active());
+    assert_eq!(ui.open_attempt, previous);
+    assert!(ui.confirm.is_none() && !ui.history_save_failed);
+    assert_eq!(ui.next_auto, 1.22);
+
+    // Opening the same series deal again is a no-op, not another reset.
+    assert!(open_series_deal(&mut table, play, &history, false, &slot)
+        .map_err(std::io::Error::other)?
+        .is_none());
+    std::fs::remove_dir_all(dir)
+}
+
 #[cfg(test)]
 #[test]
 fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std::io::Result<()> {

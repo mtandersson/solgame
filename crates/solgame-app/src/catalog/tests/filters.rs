@@ -120,8 +120,10 @@ fn decks_and_difficulty_combine_with_group_search_status_and_favorites() {
     assert!(two_decks > 0 && two_decks < spiders);
     picker.difficulty = Some(Difficulty::Hard);
     picker.rebuild();
-    assert_eq!(ids(&picker), ["spider-2suit", "spider-4suit"]);
-    assert_eq!(picker.status_count(PlayStatus::Unplayed), Some(2));
+    let hard = ids(&picker);
+    assert!(hard.len() < two_decks);
+    assert!(hard.starts_with(&["spider-2suit", "spider-4suit"]));
+    assert_eq!(picker.status_count(PlayStatus::Unplayed), Some(hard.len()));
     picker.query = "four".into();
     picker.rebuild();
     assert_eq!(ids(&picker), ["spider-4suit"]);

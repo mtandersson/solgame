@@ -1,0 +1,229 @@
+//! One recipe for the Spider, Scorpion and Yukon relatives that differ only in
+//! size, build rules, vacancies and how cards go home.
+
+use std::sync::Arc;
+
+use crate::engine::registry::BuiltinIdentity;
+use crate::engine::*;
+use crate::{Rank, Suit};
+
+use ZoneRole::{Cell, Foundation, Reserve, Stock, Tableau};
+
+/// Any open card moves, with everything on top of it.
+pub(in crate::games) const LOOSE: Link = Link {
+    rank: RankStep::Any,
+    colour: ColourRule::Any,
+    suit: SuitRule::Any,
+};
+pub(in crate::games) const ANY_SUIT: Link = Link {
+    rank: RankStep::Descending,
+    ..LOOSE
+};
+pub(in crate::games) const SAME_SUIT: Link = Link {
+    suit: SuitRule::Same,
+    ..ANY_SUIT
+};
+pub(in crate::games) const ALTERNATING: Link = Link {
+    colour: ColourRule::Alternating,
+    ..ANY_SUIT
+};
+pub(in crate::games) const KINGS_ONLY: EmptyAccepts = EmptyAccepts::Rank(Rank::King);
+
+/// How cards reach the foundations.
+#[derive(Clone, Copy)]
+pub(in crate::games) enum Finish {
+    /// Only complete runs from King to Ace, on their own, linked like this.
+    Runs(Link),
+    /// One card at a time, from Ace to King in suit.
+    Singles,
+}
+
+pub(in crate::games) struct Table {
+    /// The suits of the deck, or `None` for whole decks.
+    pub(in crate::games) run_suits: Option<Vec<Suit>>,
+    pub(in crate::games) decks: u8,
+    /// Cards in each column, and how many of them are open.
+    pub(in crate::games) columns: Vec<(u8, u8)>,
+    /// What a card may be built on.
+    pub(in crate::games) onto: Link,
+    /// Which open cards move together.
+    pub(in crate::games) run: Link,
+    pub(in crate::games) empty: EmptyAccepts,
+    pub(in crate::games) finish: Finish,
+    /// How the stock deals its rows, if the columns leave a stock.
+    pub(in crate::games) rows: Option<DealRowRule>,
+    pub(in crate::games) cells: u8,
+    /// Single open cards beside the columns. They leave but never return.
+    pub(in crate::games) reserves: u8,
+}
+
+/// A row that reaches every column, vacant ones too; the last may be short.
+pub(in crate::games) const ROWS: DealRowRule = DealRowRule {
+    to: Tableau,
+    require_no_empty: false,
+    width: DealRowWidth::AllowFinalPartial,
+};
+
+impl Table {
+    /// Spider rules: any suit takes a card, one suit moves, full runs go home.
+    pub(in crate::games) fn spider(decks: u8, columns: Vec<(u8, u8)>) -> Self {
+        Self {
+            run_suits: None,
+            decks,
+            columns,
+            onto: ANY_SUIT,
+            run: SAME_SUIT,
+            empty: EmptyAccepts::Any,
+            finish: Finish::Runs(SAME_SUIT),
+            rows: None,
+            cells: 0,
+            reserves: 0,
+        }
+    }
+
+    /// Scorpion rules: build in suit, move any open tail, Kings start columns.
+    pub(in crate::games) fn scorpion(decks: u8, columns: Vec<(u8, u8)>) -> Self {
+        Self {
+            onto: SAME_SUIT,
+            run: LOOSE,
+            empty: KINGS_ONLY,
+            ..Self::spider(decks, columns)
+        }
+    }
+
+    /// Russian rules: Scorpion with single cards going home.
+    pub(in crate::games) fn russian(decks: u8, columns: Vec<(u8, u8)>) -> Self {
+        Self {
+            finish: Finish::Singles,
+            ..Self::scorpion(decks, columns)
+        }
+    }
+
+    pub(in crate::games) fn build(self, identity: BuiltinIdentity) -> Arc<GameSpec> {
+        let suits = self
+            .run_suits
+            .clone()
+            .unwrap_or_else(|| Suit::ALL.repeat(usize::from(self.decks)));
+        let mut zones = Vec::new();
+        let mut top = 0;
+        let mut pile = |name: &str, i: usize, role| {
+            let zone = ZoneSpec::new(format!("{name}{}", i + 1), role, Layout::Pile, (top, 0));
+            top += 1;
+            zone
+        };
+        if self.rows.is_some() {
+            zones.push(pile("stock", 0, Stock));
+        }
+        zones.extend((0..self.cells).map(|i| pile("cell", i.into(), Cell).capacity(1)));
+        zones.extend((0..self.reserves).map(|i| pile("reserve", i.into(), Reserve).capacity(1)));
+        zones.extend(suits.iter().enumerate().map(|(i, &suit)| {
+            let home = pile("foundation", i, Foundation).capacity(13);
+            match self.finish {
+                Finish::Runs(_) => home,
+                Finish::Singles => home.fixed_suit(suit),
+            }
+        }));
+        zones.extend((0..self.columns.len()).map(|i| {
+            ZoneSpec::new(
+                format!("tableau{}", i + 1),
+                Tableau,
+                Layout::FanDown,
+                (i as u8, 1),
+            )
+        }));
+
+        let mut deal = vec![DealStep::OpenTails {
+            role: Tableau,
+            columns: self.columns,
+        }];
+        deal.extend(
+            [(self.cells, Cell), (self.reserves, Reserve)]
+                .into_iter()
+                .filter(|&(piles, _)| piles > 0)
+                .map(|(_, role)| DealStep::RoundRobin {
+                    role,
+                    face_up: true,
+                }),
+        );
+        if self.rows.is_some() {
+            deal.push(DealStep::Rest {
+                role: Stock,
+                face_up: false,
+            });
+        }
+
+        let to_column = |from, max_run| MoveRule {
+            from,
+            to: Tableau,
+            max_run,
+            run: self.run,
+            onto: self.onto,
+            empty: self.empty,
+        };
+        let single = |from, to, onto, empty| MoveRule {
+            from,
+            to,
+            max_run: MaxRun::One,
+            run: LOOSE,
+            onto,
+            empty,
+        };
+        let mut rules = vec![to_column(Tableau, MaxRun::Unlimited)];
+        let mut sources = vec![Tableau];
+        if self.cells > 0 {
+            sources.push(Cell);
+            rules.push(single(Tableau, Cell, LOOSE, EmptyAccepts::Any));
+        }
+        if self.reserves > 0 {
+            sources.push(Reserve);
+        }
+        rules.extend(
+            sources[1..]
+                .iter()
+                .map(|&from| to_column(from, MaxRun::One)),
+        );
+        let collect = match self.finish {
+            Finish::Runs(link) => Some(CollectRule {
+                from: Tableau,
+                to: Foundation,
+                len: 13,
+                link,
+            }),
+            Finish::Singles => {
+                let up = Link {
+                    rank: RankStep::Ascending,
+                    ..SAME_SUIT
+                };
+                rules.extend(
+                    sources
+                        .iter()
+                        .map(|&from| single(from, Foundation, up, EmptyAccepts::Rank(Rank::Ace))),
+                );
+                None
+            }
+        };
+        let spec = GameSpec {
+            id: GameId::new(identity.key),
+            title: identity.title.into(),
+            rules_revision: 1,
+            shuffle_revision: 1,
+            decks: self.decks,
+            run_suits: self.run_suits,
+            zones,
+            deal,
+            rules,
+            stock: None,
+            deal_row: self.rows,
+            collect,
+            pair: None,
+            flip_exposed: true,
+            compaction: None,
+            refill: None,
+            reach: None,
+            clock: None,
+            win: WinRule::AllCardsIn(Foundation),
+        };
+        spec.validate().expect("built-in Spider relative is valid");
+        Arc::new(spec)
+    }
+}

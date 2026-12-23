@@ -7,21 +7,40 @@ use crate::engine::spider::{SpiderProfile, SpideretteSuits, SPIDER_4SUIT_SHUFFLE
 use crate::engine::GameSpec;
 use crate::Suit;
 
+pub(crate) mod applegate;
+pub(crate) mod beetle;
 pub(crate) mod big_spider;
 pub(crate) mod black_widow;
 mod builders;
+pub(crate) mod chinese_spider;
+pub(crate) mod double_scorpion;
+pub(crate) mod fair_maids;
+pub(crate) mod farmers_wife;
 pub(crate) mod four_suit;
+pub(crate) mod freds_spider;
 pub(crate) mod grounds_for_a_divorce;
+pub(crate) mod how_they_run;
 pub(crate) mod huge_spider;
+pub(crate) mod incompatibility;
+pub(crate) mod lily;
+pub(crate) mod mrs_mop;
 pub(crate) mod one_suit;
 pub(crate) mod relaxed_spider;
 pub(crate) mod scorpion;
+pub(crate) mod scorpion_head;
+pub(crate) mod scorpion_tail;
+pub(crate) mod simon_jester;
 pub(crate) mod simple_simon;
 pub(crate) mod spider_three_deck;
 pub(crate) mod spiderette;
+pub(crate) mod spidike;
+pub(in crate::games) mod table;
 pub(crate) mod tarantula;
+pub(crate) mod three_blind_mice;
+pub(crate) mod trillium;
 pub(crate) mod triple_scorpion;
 pub(crate) mod two_suit;
+pub(crate) mod wasp;
 pub(crate) mod will_o_the_wisp;
 
 /// Compatibility factory for the two original generic profiles.

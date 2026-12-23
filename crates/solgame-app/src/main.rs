@@ -44,6 +44,8 @@ mod practice;
 mod recent_games;
 mod rules_help;
 mod run_clear;
+mod series;
+mod series_dialog;
 mod shortcut_help;
 mod sound;
 mod spacing_setting;
@@ -672,7 +674,8 @@ fn save_win(history: &std::io::Result<History>, win: Win, reduced_motion: bool) 
         eprintln!("Could not save local game history: {error}");
     }
     win_dialog::set_celebrating(!reduced_motion);
-    win_dialog::open(win, before, ok, recorded);
+    let series = series::note_win(&win);
+    win_dialog::open(win, before, ok, recorded, series);
     ok
 }
 
@@ -899,6 +902,76 @@ fn switch_game_with_autosave(
     Ok(outcome)
 }
 
+/// Whether starting `play` would throw away a deal that the player has begun.
+fn loses_a_deal(table: &GenericTable, play: series_dialog::Play) -> bool {
+    let deal = table.progress().deal;
+    let begun = table.game.outcome() == GenericOutcome::Playing && table.counts_as_played();
+    let wanted = solgame_app::history::Variant::Spec(play.game);
+    if begun && deal.variant == wanted && deal.seed == play.seed {
+        return false;
+    }
+    let autosave = view_options::current().autosave;
+    let replaced = begun && !play.given_up && (deal.variant == wanted || !autosave);
+    let target = autosave::id(CatalogVariant::Spec(play.game), table.next_scoring());
+    let slot = Store::for_game(target).map_err(|error| error.to_string());
+    let saved = slot.and_then(|slot| autosave::read(&slot, target));
+    let other = |save: &solgame_core::engine::save::SaveGame| {
+        // The deal on the table may also lie in its slot since the last start.
+        save.deal.seed != play.seed && !autosave::holds(save, table.attempt_state().0)
+    };
+    replaced || autosave && saved.is_ok_and(|save| save.as_ref().is_some_and(other))
+}
+
+/// Put a deal of a series on the table and keep the one that lies there, unless
+/// it was given up. `None` if the deal is already being played.
+fn open_series_deal(
+    table: &mut GenericTable,
+    play: series_dialog::Play,
+    history: &std::io::Result<History>,
+    unrecorded_win: bool,
+) -> Result<Option<SwitchOutcome>, String> {
+    let deal = table.progress().deal;
+    let same_game = deal.variant == solgame_app::history::Variant::Spec(play.game);
+    if same_game && deal.seed == play.seed && !table.game.is_won() && !play.given_up {
+        return Ok(None);
+    }
+    let mut outcome = SwitchOutcome::default();
+    if view_options::current().autosave {
+        let slot = |id: &str| Store::for_game(id).map_err(|error| error.to_string());
+        let unfinished =
+            table.game.outcome() == GenericOutcome::Playing && table.attempt_state().1.is_some();
+        if unfinished && !same_game && !play.given_up {
+            let save = current_save(table)?;
+            autosave::keep(&slot(save.deal.game.as_str())?, &save)?;
+            outcome.saved = true;
+        }
+        if play.given_up {
+            // It may lie in its slot since the last start.
+            let own = current_save(table)?.deal.game;
+            let ended = table.attempt_state().0;
+            autosave::discard_attempt(&slot(own.as_str())?, own.as_str(), ended)?;
+        }
+        let target = autosave::id(CatalogVariant::Spec(play.game), table.next_scoring());
+        let store = slot(target)?;
+        let waiting = autosave::read(&store, target).unwrap_or_else(|error| {
+            eprintln!("Unreadable save: {error}");
+            None
+        });
+        if waiting.is_some_and(|save| save.deal.seed == play.seed) {
+            if let Some(saved) = autosave::take(&store, target, history, unrecorded_win)? {
+                saved.install(table);
+                outcome.resumed = true;
+                return Ok(Some(outcome));
+            }
+        }
+        if let Err(error) = autosave::discard(&store, target) {
+            eprintln!("Unreadable save preserved: {error}");
+        }
+    }
+    launch_deal(table, play.game, play.seed);
+    Ok(Some(outcome))
+}
+
 fn catalog_for_table(active: &GenericTable) -> CatalogVariant {
     CatalogVariant::from_history(active.variant()).expect("generic game has a catalog identity")
 }
@@ -1043,6 +1116,7 @@ async fn main() {
     spacing_setting::load();
     catalog::load_own_rules();
     auto_policy::load();
+    series::load();
     prevent_quit();
     let mut look = Appearance::load();
     statistics::begin_session();
@@ -1407,11 +1481,41 @@ async fn main() {
                     }
                     play_panel = None;
                 }
+                play_overlay::Outcome::Series(play) => {
+                    let sure = !loses_a_deal(&table, play)
+                        || match open {
+                            PlayOverlay::Series(dialog) => dialog.confirm(),
+                            _ => false,
+                        };
+                    if sure {
+                        play_panel = None;
+                        match open_series_deal(&mut table, play, &history, unrecorded_win) {
+                            Ok(None) => {}
+                            Ok(Some(switched)) => {
+                                if switched.saved {
+                                    open_attempt = None;
+                                }
+                                table.inherit_autoplay(session_auto, !switched.resumed);
+                                deal_motion.begin(reduced_motion || switched.resumed);
+                                card_flight::with(|f| f.reset());
+                                confirm = None;
+                                cascade = victory::PileCascade::default();
+                                history_save_failed = false;
+                                next_auto = get_time() + 0.22;
+                            }
+                            Err(error) => {
+                                eprintln!("Series: {error}");
+                                checkpoint_status =
+                                    Some("Could not save this deal, so it was kept.".into());
+                            }
+                        }
+                    }
+                }
             }
             generic_down = None;
             held::take();
             draw_board!();
-            if let Some(open) = &play_panel {
+            if let Some(open) = &mut play_panel {
                 open.draw();
             }
             present().await;
@@ -1643,6 +1747,26 @@ async fn main() {
             present().await;
             continue;
         }
+        if menu.tool == Some(chrome::Tool::Series) {
+            // A stuck deal may be given up here.
+            if !pause && !victory_busy && !deal_motion.active() && look_open.is_none() {
+                let record = table.attempt_state().1.filter(|_| table.counts_as_played());
+                play_panel = Some(PlayOverlay::Series(Box::new(series_dialog::Dialog::open(
+                    active_variant,
+                    table.progress().deal,
+                    record,
+                    table.next_scoring(),
+                ))));
+                generic_down = None;
+                held::take();
+                hints.clear();
+            } else {
+                chrome::message("Can't open the series right now.");
+            }
+            draw_board!();
+            present().await;
+            continue;
+        }
         if menu.tool == Some(chrome::Tool::Backup) {
             if may_interrupt {
                 let playing = table.game.outcome() == GenericOutcome::Playing
@@ -1810,6 +1934,10 @@ async fn main() {
                 Some(chrome::Tool::Replay)
             }
             Some(win_dialog::Choice::Statistics) => Some(chrome::Tool::History),
+            Some(win_dialog::Choice::Series) => {
+                chrome::invoke(chrome::Tool::Series);
+                None
+            }
             _ => None,
         };
         let exit = if left_pressed

@@ -736,7 +736,9 @@ fn compact_draw(c: &Catalog, notice: Option<&str>) {
     button(control(BACK), "Back", false, false);
     button(
         control(START),
-        if c.armed {
+        if c.picking {
+            "Add to series (Enter)"
+        } else if c.armed {
             "Confirm (Enter)"
         } else {
             "Open game (Enter)"
@@ -904,7 +906,9 @@ pub(super) fn draw(c: &Catalog, notice: Option<&str>) {
     );
     button(
         START,
-        if c.armed {
+        if c.picking {
+            "Add to series (Enter)"
+        } else if c.armed {
             "Confirm (Enter)"
         } else {
             "Open game (Enter)"

@@ -2,7 +2,7 @@
 //! notes and the daily patience calendar. One is open at a time, and it takes
 //! all input until the frame after it closes.
 
-use crate::{backup_dialog, context_menu, daily, notes, piles};
+use crate::{backup_dialog, context_menu, daily, notes, piles, series_dialog};
 use crate::{context_menu::ContextMenu, daily::Daily, notes::Notes, piles::Piles};
 use macroquad::prelude::Vec2;
 
@@ -12,6 +12,7 @@ pub(crate) enum PlayOverlay {
     Notes(Notes),
     Daily(Daily),
     Backup(Box<backup_dialog::Dialog>),
+    Series(Box<series_dialog::Dialog>),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -20,6 +21,8 @@ pub(crate) enum Outcome {
     Close,
     /// Close, and start the daily patience of this day.
     Play(daily::Day),
+    /// Put this deal of a series on the table, and close.
+    Series(series_dialog::Play),
     /// Close Solgame and start it again.
     Restart,
 }
@@ -34,23 +37,29 @@ impl PlayOverlay {
             Self::Notes(notes) => notes.input(pressed).into(),
             Self::Daily(daily) => daily.input(pressed).into(),
             Self::Backup(backup) => backup.input(pressed).into(),
+            Self::Series(series) => series.input(pressed).into(),
         }
     }
 
-    pub(crate) fn draw(&self) {
+    pub(crate) fn draw(&mut self) {
         match self {
             Self::Menu(menu) => menu.draw(),
             Self::Piles(piles) => piles.draw(),
             Self::Notes(notes) => notes.draw(),
             Self::Daily(daily) => daily.draw(),
             Self::Backup(backup) => backup.draw(),
+            Self::Series(series) => series.draw(),
         }
     }
 
     /// Whether closing the page now would lose typed text.
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn unsaved(&self) -> bool {
-        matches!(self, Self::Notes(notes) if notes.unsaved())
+        match self {
+            Self::Notes(notes) => notes.unsaved(),
+            Self::Series(series) => series.unsaved(),
+            _ => false,
+        }
     }
 }
 
@@ -74,6 +83,16 @@ impl From<backup_dialog::Outcome> for Outcome {
             backup_dialog::Outcome::Open => Self::Open,
             backup_dialog::Outcome::Close => Self::Close,
             backup_dialog::Outcome::Restart => Self::Restart,
+        }
+    }
+}
+
+impl From<series_dialog::Outcome> for Outcome {
+    fn from(outcome: series_dialog::Outcome) -> Self {
+        match outcome {
+            series_dialog::Outcome::Open => Self::Open,
+            series_dialog::Outcome::Close => Self::Close,
+            series_dialog::Outcome::Play(play) => Self::Series(play),
         }
     }
 }

@@ -50,11 +50,12 @@ const SETTINGS: [&str; 6] = [
     "card-spacing.conf",
 ];
 /// Lists that are added together, and the first line each must have.
-const LISTS: [(&str, &str); 4] = [
+const LISTS: [(&str, &str); 5] = [
     ("favorites.conf", "solgame-favorites-v1"),
     ("own-rules.conf", "solgame-own-rules-v1"),
     ("daily.conf", "solgame-daily-v1"),
     ("recent-games.conf", "solgame-recent-v1"),
+    ("series.conf", "solgame-series-v1"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

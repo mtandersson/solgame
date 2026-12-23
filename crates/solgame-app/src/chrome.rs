@@ -65,6 +65,7 @@ pub fn header() {
     note_shown(Tool::Overview);
     note_shown(Tool::Practice);
     note_shown(Tool::Daily);
+    note_shown(Tool::Series);
     note_shown(Tool::Notes);
     note_shown(Tool::Backup);
     let (can_mark, can_return) = BOOKMARK.get();
@@ -666,6 +667,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::Overview
         | Tool::Practice
         | Tool::Daily
+        | Tool::Series
         | Tool::Exit => {} // Menu only; no toolbar hit target.
         Tool::Help => {
             draw_circle_lines(cx, cy, 9., 2., c);
@@ -789,7 +791,10 @@ pub fn status(
                 (true, false) => 0.32,
                 _ => 0.44,
             },
-            format!("{title} · Deal #{}", progress.deal.seed),
+            crate::series::caption(progress.deal).map_or_else(
+                || format!("{title} · Deal #{}", progress.deal.seed),
+                |place| format!("{title} · {place} · Deal #{}", progress.deal.seed),
+            ),
         ),
         (0.16, format!("Moves {}", progress.moves)),
         (

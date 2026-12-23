@@ -306,6 +306,19 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                 card.face_up = true;
                 zones[target.index()].push(card);
             }
+            DealStep::MatesOfNextCardToSuitPiles { role } => {
+                let next = deck.last().map(|state| state.card).ok_or_else(|| {
+                    SpecError(format!("{}: no next card to match in rank", spec.id))
+                })?;
+                for zone in spec.zones_of(*role) {
+                    let suit = spec.zones[zone.index()].fixed_suit.expect("validated");
+                    if suit != next.suit {
+                        let state =
+                            extract_opening_card(spec, &mut deck, Card { suit, ..next }, true)?;
+                        zones[zone.index()].push(state);
+                    }
+                }
+            }
             DealStep::RankToUnsuitedPiles { role, rank } => {
                 for (zone, suit) in spec.zones_of(*role).into_iter().zip(Suit::ALL) {
                     let state =

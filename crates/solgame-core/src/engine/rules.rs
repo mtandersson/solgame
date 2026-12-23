@@ -629,6 +629,8 @@ impl RuleGame {
                         Some(self.shared_foundation_base().map_or(any, only))
                     }
                     EmptyAccepts::InitialFoundationBase => self.initial_foundation_base().map(only),
+                    EmptyAccepts::BelowFoundationBase => self.below_foundation_base().map(only),
+                    EmptyAccepts::RankInNewColour(rank) => Some(only(rank)),
                     EmptyAccepts::Any => Some(any),
                     EmptyAccepts::None => None,
                 }
@@ -649,6 +651,12 @@ impl RuleGame {
             .iter()
             .find_map(|&home| self.zone(home).first())
             .map(|first| first.card.rank)
+    }
+
+    /// The rank that ends every foundation, once their first rank is known.
+    fn below_foundation_base(&self) -> Option<Rank> {
+        self.shared_foundation_base()
+            .map(|base| Rank::ALL[(usize::from(base.value()) + 11) % 13])
     }
 
     fn check_landing(
@@ -703,6 +711,18 @@ impl RuleGame {
                     .is_none_or(|rank| rank == base.rank),
                 EmptyAccepts::InitialFoundationBase => {
                     self.initial_foundation_base() == Some(base.rank)
+                }
+                EmptyAccepts::BelowFoundationBase => {
+                    self.below_foundation_base() == Some(base.rank)
+                }
+                EmptyAccepts::RankInNewColour(rank) => {
+                    base.rank == rank
+                        && self
+                            .spec
+                            .zones_of(dest_spec.role)
+                            .iter()
+                            .filter_map(|&pile| self.zone(pile).first())
+                            .all(|first| first.card.suit.is_red() != base.suit.is_red())
                 }
                 EmptyAccepts::Any => true,
                 EmptyAccepts::None => false,

@@ -70,7 +70,7 @@ fails when Auto leaves the first or second card of a home lying, except here:
 | Black Hole, Robert, All in a Row | The only home goes up and down, so each card is a choice. |
 | Binary Star, Eliminator, Ants | The homes go up and down, so each card is a choice. |
 | Calculation, Betsy Ross | The homes count in different steps, and a card fits several. |
-| Chessboard, Lasker, Selective Castle, Selective FreeCell | You choose the rank the homes start at. |
+| Chessboard, Lasker, Selective Castle, Selective FreeCell, Signora, Double Signora, Colonel, Roman | You choose the rank the homes start at. |
 | Stalactites, both ways of building | Homes take any suit, so cards of one rank compete for few places. Only the last card of a rank goes. |
 | River Junction, Spiral Court | A gap must be filled before the next row, and any card may be the one you want there. |
 | Floradora, Big Bertha | Only the Kings, which may still hold a Queen. |

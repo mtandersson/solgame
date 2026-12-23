@@ -344,7 +344,9 @@ impl Drawing {
         resvg::render(&self.0, place, &mut pixels.as_mut());
         let rgb = pixels
             .data()
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .flat_map(|p| [p[0], p[1], p[2]]);
         RgbImage::from_raw(w, h, rgb.collect()).ok_or(Error::Damaged)
     }

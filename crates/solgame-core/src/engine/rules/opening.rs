@@ -215,6 +215,46 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     });
                 }
             }
+            DealStep::PileWithRankHome {
+                role,
+                count,
+                rank,
+                home,
+            } => {
+                let pile = spec.first_of(*role).expect("validated").index();
+                let mut homes = spec
+                    .zones_of(*home)
+                    .into_iter()
+                    .filter(|zone| zones[zone.index()].is_empty())
+                    .collect::<Vec<_>>()
+                    .into_iter();
+                let mut left = *count;
+                let mut sent = false;
+                while left > 0 {
+                    let Some(card) = deck.pop() else {
+                        return Err(SpecError(format!("{}: too few cards", spec.id)));
+                    };
+                    let to = if card.card.rank == *rank {
+                        homes.next().map(|zone| zone.index())
+                    } else {
+                        None
+                    };
+                    sent |= to.is_some();
+                    left -= u8::from(to.is_none());
+                    zones[to.unwrap_or(pile)].push(CardState {
+                        face_up: true,
+                        ..card
+                    });
+                }
+                let next = deck.iter().rposition(|card| card.card.rank == *rank);
+                if let (false, Some(home), Some(next)) = (sent, homes.next(), next) {
+                    let card = deck.remove(next);
+                    zones[home.index()].push(CardState {
+                        face_up: true,
+                        ..card
+                    });
+                }
+            }
             DealStep::ShuffledFans { batch, .. } | DealStep::OrderedFans { batch } => {
                 let fans = spec.zones_of(ZoneRole::Tableau);
                 if deck.len() > fans.len() * usize::from(*batch)

@@ -409,6 +409,15 @@ pub enum DealStep {
     /// rank: if chance gives none, the next such card in the deck takes the place
     /// of the first card dealt.
     OneEachWithRank { role: ZoneRole, ranks: Vec<Rank> },
+    /// `count` open cards to the first zone of the role, in between sending every
+    /// card of `rank` that turns up to an empty zone of `home`. If none does, the
+    /// next one in the deck goes there.
+    PileWithRankHome {
+        role: ZoneRole,
+        count: u8,
+        rank: Rank,
+        home: ZoneRole,
+    },
     /// One matching open card of each listed rank to successive zones of the role, from the first.
     /// The rest of the shuffled deck keeps its order.
     RanksToPiles { role: ZoneRole, ranks: Vec<Rank> },
@@ -627,6 +636,8 @@ pub struct GatherRule {
     pub order: GatherOrder,
     /// Cards in cells are gathered first, and every cell gets one card last.
     pub cells: bool,
+    /// Shuffle what was gathered. Without this the order is kept.
+    pub shuffled: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1234,6 +1245,7 @@ impl GameSpec {
                 | DealStep::SpecificCard { role: r, .. }
                 | DealStep::OneEachWithRank { role: r, .. }
                 | DealStep::RanksToPiles { role: r, .. }
+                | DealStep::PileWithRankHome { role: r, .. }
                 | DealStep::RankToSuitPiles { role: r, .. }
                 | DealStep::MatesOfNextCardToSuitPiles { role: r }
                 | DealStep::LastCardToSuitPile { role: r }
@@ -1245,12 +1257,13 @@ impl GameSpec {
                 | DealStep::SwapMiddleOfRank { role: r, .. }
                 | DealStep::Rest { role: r, .. } => *r,
             };
-            let swaps = match step {
+            let other = match step {
                 DealStep::SwapMiddleOfRank { with, .. } => Some(*with),
+                DealStep::PileWithRankHome { home, .. } => Some(*home),
                 _ => None,
             };
             if self.first_of(role).is_none()
-                || swaps.is_some_and(|with| with == role || self.first_of(with).is_none())
+                || other.is_some_and(|with| with == role || self.first_of(with).is_none())
             {
                 return err("deal step names a role with no zone");
             }

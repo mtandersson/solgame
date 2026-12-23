@@ -33,6 +33,7 @@ pub fn usk() -> Arc<GameSpec> {
         heights,
         order: GatherOrder::Rows,
         cells: false,
+        shuffled: false,
     });
     validated(spec)
 }

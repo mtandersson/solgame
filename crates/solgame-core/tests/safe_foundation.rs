@@ -195,6 +195,80 @@ fn for_every_game<T: Send>(check: impl Fn(&registry::Entry) -> T + Sync) -> Vec<
     })
 }
 
+/// Whether the card would go to a home that goes down, in a game where others go
+/// up, while a card one rank lower is still out and columns build down: a King
+/// may hold a Queen.
+fn may_hold_the_next_rank_down(game: &RuleGame, action: Action) -> bool {
+    let Action::Move { from, to, .. } = action else {
+        return false;
+    };
+    let spec = game.spec();
+    let goes_down = spec.zones[to.index()]
+        .onto_override
+        .is_some_and(|link| matches!(link.rank, RankStep::Descending | RankStep::DescendingWrap));
+    let builds_down = spec.rules.iter().any(|rule| {
+        rule.to == ZoneRole::Tableau
+            && matches!(
+                rule.onto.rank,
+                RankStep::Descending
+                    | RankStep::DescendingWrap
+                    | RankStep::Adjacent
+                    | RankStep::AdjacentWrap
+            )
+    });
+    let rank = game.zone(from).last().unwrap().card.rank.value();
+    let lower_is_out = (0..spec.zones.len())
+        .map(|index| ZoneId(index as u16))
+        .filter(|&zone| !is_home(game, zone))
+        .flat_map(|zone| game.zone(zone))
+        .any(|other| other.card.rank.value() + 1 == rank);
+    let others_go_up = spec.zones.iter().any(|zone| {
+        zone.onto_override
+            .is_some_and(|link| matches!(link.rank, RankStep::Ascending | RankStep::AscendingWrap))
+            || (zone.role == ZoneRole::Foundation && zone.onto_override.is_none())
+    });
+    goes_down && others_go_up && builds_down && lower_is_out
+}
+
+/// A King that starts a home going down is still a place for a Queen.
+#[test]
+fn a_king_stays_while_a_queen_could_be_laid_on_it() {
+    for id in ["gilbert", "box-kite", "bisley"] {
+        let entry = registry::lookup_str(id).unwrap();
+        let (mut stayed, mut went) = (0, 0);
+        for seed in 0..60 {
+            let mut game = entry.start(seed).unwrap();
+            let mut lines = Lines(seed + 1);
+            for _ in 0..200 {
+                let actions = forward(&game);
+                let safe = safe_foundation_action(&game);
+                for &action in &actions {
+                    let Action::Move { from, to, .. } = action else {
+                        continue;
+                    };
+                    if !is_home(&game, to) || is_home(&game, from) {
+                        continue;
+                    }
+                    let holds = |other: &Action| {
+                        matches!(*other, Action::Move { from: lower, to: onto, .. }
+                            if onto == from && !is_home(&game, lower))
+                    };
+                    if may_hold_the_next_rank_down(&game, action) && actions.iter().any(holds) {
+                        assert_ne!(safe, Some(action), "{id}, deal {seed}");
+                        stayed += 1;
+                    } else if safe == Some(action) {
+                        went += 1;
+                    }
+                }
+                if step(&mut game, &mut lines).is_none() {
+                    break;
+                }
+            }
+        }
+        assert!(stayed > 0 && went > 0, "{id}: {stayed} stayed, {went} went");
+    }
+}
+
 /// A new game that fails here either needs a wider general rule or, when there
 /// is a real choice, a line in `WAITS`.
 #[test]
@@ -215,6 +289,7 @@ fn no_game_leaves_the_first_two_cards_of_a_home_lying() {
                 let left = actions.iter().find(|&&action| {
                     matches!(action, Action::Move { from, to, .. }
                         if is_home(&game, to) && !is_home(&game, from) && game.zone(to).len() < 2)
+                        && !may_hold_the_next_rank_down(&game, action)
                 });
                 if let Some(action) = left {
                     assert!(listed, "{id}, deal {seed}: Auto leaves {action:?}");

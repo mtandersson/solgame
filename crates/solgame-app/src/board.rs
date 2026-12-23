@@ -62,9 +62,48 @@ pub fn set_narrow_cards(pixels_per_unit: Option<f32>) {
     }));
 }
 
+/// The distance between open cards at which each shows its corner, if a stack of
+/// covered cards fits in `room` that way. Compact spacing keeps the labels, and
+/// Roomy spends what is left.
+pub(crate) fn corner_step(visible: usize, hidden: usize, room: f32, card: Vec2) -> Option<f32> {
+    /// Backs close up to this before the faces give way to labels.
+    const LEAST_BACK: f32 = 8.;
+    let spacing = crate::card_spacing::factor();
+    let step = index_strip(card).filter(|_| spacing >= 1.)?;
+    let most = (room - hidden as f32 * LEAST_BACK) / visible.max(1) as f32;
+    (visible > 0 && step <= most).then(|| (step * spacing).min(most))
+}
+
 /// Whether a card this wide needs the face with the large label.
 pub fn is_narrow_card(width: f32) -> bool {
     width <= NARROW_LIMIT.get()
+}
+
+thread_local! {
+    static INDEX_STRIP: std::cell::Cell<Option<(f32, f32)>> = const { std::cell::Cell::new(None) };
+}
+
+/// Tell the layouts which share of a card's height the deck in play needs to
+/// show its corner rank and suit, and how many screen pixels a board unit takes.
+pub fn set_index_strip(share: f32, pixels_per_unit: f32) {
+    INDEX_STRIP.set(Some((
+        share,
+        NARROW_CARD_PIXELS / pixels_per_unit.max(0.01),
+    )));
+}
+
+#[cfg(test)]
+pub(crate) fn clear_index_strip() {
+    INDEX_STRIP.set(None);
+}
+
+/// How much of a covered card must show for its own face to be readable. None
+/// if the corner is too small for that at any spacing.
+pub fn index_strip(card: Vec2) -> Option<f32> {
+    INDEX_STRIP
+        .get()
+        .filter(|&(_, narrowest)| card.x > narrowest)
+        .map(|(share, _)| card.y * share)
 }
 
 /// Tell the layouts which horizontal span of board space is on screen. Wider
@@ -88,16 +127,21 @@ pub fn extra_height() -> f32 {
 }
 
 /// Run `f` as if the window showed exactly the nominal board, for diagrams of a
-/// table that must not depend on the window they are drawn in.
+/// table that must not depend on the window or the deck they are drawn with.
 pub fn at_nominal_size<T>(f: impl FnOnce() -> T) -> T {
-    struct Restore((f32, f32), f32);
+    struct Restore((f32, f32), f32, Option<(f32, f32)>);
     impl Drop for Restore {
         fn drop(&mut self) {
             SPAN.set(self.0);
             EXTRA_HEIGHT.set(self.1);
+            INDEX_STRIP.set(self.2);
         }
     }
-    let _restore = Restore(SPAN.replace((0., BOARD_WIDTH)), EXTRA_HEIGHT.replace(0.));
+    let _restore = Restore(
+        SPAN.replace((0., BOARD_WIDTH)),
+        EXTRA_HEIGHT.replace(0.),
+        INDEX_STRIP.take(),
+    );
     f()
 }
 
@@ -582,6 +626,16 @@ impl BoardLayout {
     }
 
     pub fn column(self, view: &impl TableauView, column: usize) -> Vec<Rect> {
+        self.spaced_column(view, column, true)
+    }
+
+    /// The cards of a column, which may lie further apart to show their corners.
+    pub(crate) fn spaced_column(
+        self,
+        view: &impl TableauView,
+        column: usize,
+        corners: bool,
+    ) -> Vec<Rect> {
         if column >= self.columns || column >= view.column_count() {
             return Vec::new();
         }
@@ -591,7 +645,9 @@ impl BoardLayout {
         let hidden = covered - visible;
         let last_y = self.bottom + extra_height() - self.card_height;
         let room = last_y - self.row;
-        let (open_step, hidden_step) = self.overlap_steps(visible, hidden, room);
+        let card = Vec2::new(self.card_width, self.card_height);
+        let (open_step, hidden_step) =
+            self.overlap_steps(visible, hidden, room, corners.then_some(card));
         let mut y = self.row;
         view.face_up(column)
             .map(|face_up| {
@@ -610,8 +666,27 @@ impl BoardLayout {
     }
 
     /// How far apart the face-up and face-down cards of a stack lie when its
-    /// top card may start at most `room` below its first.
-    pub(crate) fn overlap_steps(self, visible: usize, hidden: usize, room: f32) -> (f32, f32) {
+    /// top card may start at most `room` below its first. Covered cards show
+    /// their own corner if a card size is given and the whole stack has room for
+    /// that; otherwise they lie closer, with labels.
+    pub(crate) fn overlap_steps(
+        self,
+        visible: usize,
+        hidden: usize,
+        room: f32,
+        card: Option<Vec2>,
+    ) -> (f32, f32) {
+        let (open, back) = self.label_steps(visible, hidden, room);
+        match card.and_then(|card| corner_step(visible, hidden, room, card)) {
+            Some(corner) if corner > open => {
+                let left = room - visible as f32 * corner;
+                (corner, back.min(left / hidden.max(1) as f32))
+            }
+            _ => (open, back),
+        }
+    }
+
+    fn label_steps(self, visible: usize, hidden: usize, room: f32) -> (f32, f32) {
         let spacing = crate::card_spacing::factor();
         let fits = |spacing: f32| (visible as f32 * 25. + hidden as f32 * 13.) * spacing <= room;
         // Roomy only spends spare room: a stack that no longer fits is laid out
@@ -890,5 +965,46 @@ mod tests {
             let room = l.bottom - l.row - l.card_height;
             assert!(room >= 7. * 25., "{name} stack room {room}");
         }
+    }
+
+    #[test]
+    fn covered_cards_show_their_corner_while_the_stack_has_room() {
+        const FACES: [bool; 14] = [true; 14];
+        let step = |cards: usize| {
+            let rects = BoardLayout::KLONDIKE.column(&Sample(&FACES[..cards]), 0);
+            rects[1].y - rects[0].y
+        };
+        let labels: Vec<f32> = (2..=14).map(step).collect();
+        set_index_strip(0.45, 2.);
+        let card = BoardLayout::KLONDIKE.card_rect(0, 0.).size();
+        let corner = index_strip(card).unwrap();
+        let steps: Vec<f32> = (2..=14).map(step).collect();
+        assert!((steps[0] - corner).abs() < 0.01);
+        let turn = steps.iter().position(|&s| s < corner - 0.01).unwrap();
+        assert!((2..12).contains(&turn), "{turn}");
+        assert_eq!(steps[turn..], labels[turn..], "then labels, as without");
+        at_nominal_size(|| assert_eq!(step(3), labels[1], "a diagram ignores the deck"));
+        assert!((step(3) - corner).abs() < 0.01);
+        // A corner too small to read is no use, however much of it shows.
+        set_index_strip(0.45, 0.5);
+        assert_eq!(step(3), labels[1]);
+        clear_index_strip();
+    }
+
+    #[test]
+    fn roomy_spacing_also_loosens_cards_that_show_their_corner() {
+        use crate::card_spacing::{set, Spacing};
+        let step = |spacing| {
+            set(spacing);
+            let rects = BoardLayout::KLONDIKE.column(&Sample(&[true; 2]), 0);
+            set(Spacing::Standard);
+            rects[1].y - rects[0].y
+        };
+        let labels = step(Spacing::Compact);
+        set_index_strip(0.3, 2.);
+        let standard = step(Spacing::Standard);
+        assert!((step(Spacing::Roomy) - 1.3 * standard).abs() < 0.01);
+        assert_eq!(step(Spacing::Compact), labels, "Compact keeps the labels");
+        clear_index_strip();
     }
 }

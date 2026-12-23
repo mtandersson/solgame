@@ -2,7 +2,7 @@
 //! offset kept, above the board, and hidden from the pile they came from.
 //! Presentation only; the move itself is still made by the table on release.
 use crate::appearance::Appearance;
-use crate::art::face_themed;
+use crate::art::stacked_faces;
 use macroquad::prelude::*;
 use solgame_core::engine::ZoneId;
 use solgame_core::Card;
@@ -106,9 +106,7 @@ pub fn zone_shown(zone: ZoneId, len: usize) -> usize {
 /// Draw the held cards on top of the board.
 pub fn draw(look: Appearance) {
     if let Some(held) = current() {
-        for (card, rect) in held.rects() {
-            face_themed(rect, card, look.face);
-        }
+        stacked_faces(&held.rects(), look.face);
     }
 }
 

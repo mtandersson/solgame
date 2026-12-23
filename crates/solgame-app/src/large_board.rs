@@ -216,12 +216,22 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
 
 /// The cards of a column from `slot` down to `floor`, closest where they are
 /// face down, with the player's card spacing.
-pub fn fan(slot: Rect, floor: f32, faces: impl ExactSizeIterator<Item = bool>) -> Vec<Rect> {
+pub fn fan(
+    slot: Rect,
+    floor: f32,
+    faces: impl ExactSizeIterator<Item = bool>,
+    corners: bool,
+) -> Vec<Rect> {
     let faces: Vec<bool> = faces.collect();
     let covered = &faces[..faces.len().saturating_sub(1)];
     let open = covered.iter().filter(|&&up| up).count();
     let room = (floor - slot.bottom()).max(0.);
-    let (face, back) = BoardLayout::KLONDIKE.overlap_steps(open, covered.len() - open, room);
+    let (face, back) = BoardLayout::KLONDIKE.overlap_steps(
+        open,
+        covered.len() - open,
+        room,
+        corners.then_some(slot.size()),
+    );
     let mut y = slot.y;
     faces
         .iter()
@@ -313,7 +323,7 @@ mod tests {
                 if slots.iter().any(|slot| slot.y != slots[0].y) {
                     continue; // Two rows of short columns.
                 }
-                let cards = fan(slots[0], 631., std::iter::repeat_n(true, 19));
+                let cards = fan(slots[0], 631., std::iter::repeat_n(true, 19), true);
                 let step = cards[1].y - cards[0].y;
                 assert!(step >= 12., "{}: {step}", entry.id());
             }
@@ -375,10 +385,10 @@ mod tests {
     fn a_very_long_column_is_squeezed_but_never_leaves_its_row() {
         let slot = Rect::new(20., 150., 55., 69.);
         let faces: Vec<bool> = (0..40).map(|i| i >= 15).collect();
-        let cards = fan(slot, 631., faces.into_iter());
+        let cards = fan(slot, 631., faces.into_iter(), true);
         assert_eq!(cards.len(), 40);
         assert!(cards.windows(2).all(|pair| pair[1].y > pair[0].y));
         assert!(cards.last().unwrap().bottom() <= 631.01);
-        assert!(fan(slot, 631., std::iter::empty()).is_empty());
+        assert!(fan(slot, 631., std::iter::empty(), true).is_empty());
     }
 }

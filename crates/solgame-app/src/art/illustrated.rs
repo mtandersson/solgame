@@ -150,6 +150,13 @@ pub(super) fn index_area(theme: FaceTheme) -> Option<Rect> {
     ))
 }
 
+/// The share of the card above the bottom of its corner suit.
+pub(super) fn corner_share(theme: FaceTheme) -> Option<f32> {
+    let area = deck(theme)?.area;
+    let bottom = index_parts(theme).map_or(36., |[_, suit]| suit.bottom());
+    Some((bottom - area.y) / area.h)
+}
+
 /// A rank with nothing else printed close to its corner suit symbol.
 fn clear_suit(theme: FaceTheme) -> Rank {
     match theme {

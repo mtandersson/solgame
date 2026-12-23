@@ -361,6 +361,52 @@ pub struct GenericBoard {
     /// How the waste shows the cards of the last draw, in games that turn
     /// several stock cards at a time.
     waste_fan: Option<WasteFan>,
+    /// The distances between cards that every tableau column keeps, and whether
+    /// all columns have room to show the corners of their cards.
+    steps: Steps,
+    corners: bool,
+}
+
+/// How far the next card of a column lies below an open and a face-down one.
+#[derive(Clone, Copy)]
+struct Steps {
+    open: f32,
+    back: f32,
+}
+
+impl Steps {
+    const WIDEST: Self = Self {
+        open: f32::MAX,
+        back: f32::MAX,
+    };
+
+    /// The closest distances of these and a column's cards.
+    fn closest(self, cards: &[Rect], faces: impl Iterator<Item = bool>) -> Self {
+        cards.windows(2).zip(faces).fold(self, |steps, (pair, up)| {
+            let step = pair[1].y - pair[0].y;
+            if up {
+                Self {
+                    open: steps.open.min(step),
+                    ..steps
+                }
+            } else {
+                Self {
+                    back: steps.back.min(step),
+                    ..steps
+                }
+            }
+        })
+    }
+
+    fn lay_out(self, cards: &mut [Rect], faces: impl Iterator<Item = bool>) {
+        let Some(mut y) = cards.first().map(|card| card.y) else {
+            return;
+        };
+        for (card, up) in cards.iter_mut().zip(faces) {
+            card.y = y;
+            y += if up { self.open } else { self.back };
+        }
+    }
 }
 
 /// The cards of one draw, laid side by side where the table has room to the
@@ -541,13 +587,19 @@ impl GenericBoard {
         let Some(column) = self.tableau.iter().position(|&zone| zone == run.from) else {
             return Vec::new();
         };
-        let faces = run
+        let faces: Vec<bool> = run
             .below
             .iter()
             .copied()
             .chain(std::iter::repeat_n(true, run.cards.len()))
             .collect();
-        let rects = self.layout.column(&Sweeping { column, faces }, column);
+        let sweeping = Sweeping {
+            column,
+            faces: faces.clone(),
+        };
+        let mut rects = self.layout.spaced_column(&sweeping, column, self.corners);
+        let steps = self.steps.closest(&rects, faces.iter().copied());
+        steps.lay_out(&mut rects, faces.into_iter());
         run.cards
             .iter()
             .copied()
@@ -659,6 +711,8 @@ impl GenericBoard {
         let mut board = Self {
             profile,
             waste_fan: None,
+            steps: Steps::WIDEST,
+            corners: true,
             free: crate::pyramid_board::layout(spec)
                 .map(|(slots, order)| Free {
                     slots,
@@ -676,7 +730,32 @@ impl GenericBoard {
             tableau,
         };
         board.waste_fan = board.fit_waste_fan(game);
+        board.share_steps(&[game]);
         board
+    }
+
+    /// Give all columns the distances of the fullest one in any of `games`, all
+    /// positions of the game on this board.
+    pub fn share_steps(&mut self, games: &[&RuleGame]) {
+        if self.whole_faces() {
+            return;
+        }
+        for corners in [true, false] {
+            self.corners = corners;
+            let mut steps = Steps::WIDEST;
+            for game in games {
+                for &zone in self.tableau.iter().filter(|&&z| self.fanned(game, z)) {
+                    let faces = game.zone(zone).iter().map(|card| card.face_up);
+                    steps = steps.closest(&self.own_rects(game, zone), faces);
+                }
+            }
+            self.steps = steps;
+            let card = self.tableau.first().and_then(|&zone| self.slot(zone));
+            let strip = card.and_then(|slot| crate::board::index_strip(slot.size()));
+            if strip.is_none_or(|strip| steps.open >= strip - 0.1) {
+                break;
+            }
+        }
     }
 
     fn fit_waste_fan(&self, game: &RuleGame) -> Option<WasteFan> {
@@ -745,6 +824,19 @@ impl GenericBoard {
     }
 
     fn pile_rects(&self, game: &RuleGame, zone: ZoneId) -> Vec<Rect> {
+        let mut rects = self.own_rects(game, zone);
+        let column = game.spec().zones[zone.index()].role == ZoneRole::Tableau;
+        if column && !self.whole_faces() && self.fanned(game, zone) {
+            let faces = || game.zone(zone).iter().map(|card| card.face_up);
+            // The game may have moved on since this board was made.
+            let steps = self.steps.closest(&rects, faces());
+            steps.lay_out(&mut rects, faces());
+        }
+        rects
+    }
+
+    /// A pile spaced as if it were the only one on the table.
+    fn own_rects(&self, game: &RuleGame, zone: ZoneId) -> Vec<Rect> {
         if let Some(free) = &self.free {
             let base = free.slots[zone.index()];
             let cards = game.zone(zone);
@@ -754,7 +846,7 @@ impl GenericBoard {
             if let Some(floors) = &free.floors {
                 let faces = cards.iter().map(|card| card.face_up);
                 if self.fanned(game, zone) {
-                    return large_board::fan(base, floors[zone.index()], faces);
+                    return large_board::fan(base, floors[zone.index()], faces, self.corners);
                 }
                 return vec![base; cards.len()];
             }
@@ -780,11 +872,27 @@ impl GenericBoard {
                 let left = room - faces as f32 * free.step.1 * spacing;
                 hidden = (left / backs as f32).min(HIDDEN_STEP * spacing).max(hidden);
             }
+            let mut open = free.step.1 * spacing;
+            if fanned && open > 0. && self.corners {
+                // Not every table says how tall its fans may be.
+                let next = free
+                    .slots
+                    .iter()
+                    .filter(|o| o.y > base.y && o.x < base.right() && o.right() > base.x)
+                    .map(|o| o.y - 4.)
+                    .fold(f32::MAX, f32::min);
+                let room = room.min(next - base.bottom());
+                if let Some(corner) = crate::board::corner_step(faces, backs, room, base.size()) {
+                    open = open.max(corner);
+                    let left = room - faces as f32 * open;
+                    hidden = hidden.min(left.max(0.) / backs.max(1) as f32);
+                }
+            }
             let steps: Vec<f32> = cards
                 .iter()
                 .map(|card| match (fanned, card.face_up) {
                     (false, _) => 0.,
-                    (true, true) => free.step.1 * spacing,
+                    (true, true) => open,
                     (true, false) => hidden,
                 })
                 .collect();
@@ -805,12 +913,13 @@ impl GenericBoard {
                 .collect();
         }
         match self.zones.get(zone.index()).copied().flatten() {
-            Some(Zone::Column(column)) => self.layout.column(
+            Some(Zone::Column(column)) => self.layout.spaced_column(
                 &Columns {
                     game,
                     ids: &self.tableau,
                 },
                 column,
+                self.corners,
             ),
             Some(other) => {
                 let slot = self.layout.slot(other).expect("mapped zones have slots");
@@ -871,13 +980,16 @@ impl GenericBoard {
                 })
                 .map(|zone| Hit { zone, index: 0 });
         }
-        let columns = Columns {
-            game,
-            ids: &self.tableau,
-        };
-        if let Some((column, index)) = self.layout.hit_tableau(&columns, point) {
-            let zone = self.tableau[column];
-            if allows_input(zone) {
+        for &zone in &self.tableau {
+            let rects = self.card_rects(game, zone);
+            let index = if rects.is_empty() {
+                self.slot(zone)
+                    .filter(|slot| slot.contains(point))
+                    .map(|_| 0)
+            } else {
+                rects.iter().rposition(|rect| rect.contains(point))
+            };
+            if let Some(index) = index.filter(|_| allows_input(zone)) {
                 return Some(Hit { zone, index });
             }
         }
@@ -1415,5 +1527,122 @@ mod tests {
         let removed = game.spec().first_of(ZoneRole::Discard).unwrap();
         assert!(board.slot(removed).is_none());
         assert!(board.card_rects(&game, removed).is_empty());
+    }
+
+    /// Showing the cards' own corners may use spare room only: whatever the deck
+    /// needs, no pile reaches further than the table lets it.
+    #[test]
+    fn decks_with_tall_corners_only_spend_spare_room() {
+        let bottoms = |game: &RuleGame| -> Vec<Vec<Rect>> {
+            let board = GenericBoard::for_game(game);
+            (0..game.spec().zones.len())
+                .map(|i| board.card_rects(game, ZoneId(i as u16)))
+                .collect()
+        };
+        let mut wider = 0;
+        for extra in [0., 300.] {
+            crate::board::set_extra_height(extra);
+            for entry in registry::entries() {
+                let id = entry.id();
+                let mut game = entry.start(5).unwrap();
+                for step in 0..25 {
+                    let labels = bottoms(&game);
+                    for share in [0.24, 0.46] {
+                        crate::board::set_index_strip(share, 2.);
+                        let corners = bottoms(&game);
+                        crate::board::clear_index_strip();
+                        for (i, (new, old)) in corners.iter().zip(&labels).enumerate() {
+                            let (Some(end), Some(first)) = (new.last(), new.first()) else {
+                                continue;
+                            };
+                            let floor = crate::board::TABLEAU_BOTTOM + extra;
+                            let limit = floor.max(old.last().unwrap().bottom());
+                            assert!(end.bottom() <= limit + 0.1, "{id}: pile {i} at {end:?}");
+                            let taller = end.y > old.last().unwrap().y + 0.1;
+                            let covers = |other: &Rect| {
+                                let pile = first.combine_with(*end);
+                                pile.intersect(*other)
+                                    .is_some_and(|r| r.w > 0.5 && r.h > 0.5)
+                            };
+                            let before = first.combine_with(*old.last().unwrap());
+                            for (j, other) in labels.iter().enumerate() {
+                                let Some(other) = other.first().filter(|_| i != j && taller) else {
+                                    continue;
+                                };
+                                let already = before
+                                    .intersect(*other)
+                                    .is_some_and(|r| r.w > 0.5 && r.h > 0.5);
+                                assert!(already || !covers(other), "{id}: pile {i} covers {j}");
+                            }
+                            wider += usize::from(taller);
+                        }
+                    }
+                    let actions = game.legal_actions();
+                    let Some(&action) = actions.get((step * 7) % actions.len().max(1)) else {
+                        break;
+                    };
+                    game.apply(action).unwrap();
+                }
+            }
+        }
+        crate::board::set_extra_height(0.);
+        assert!(wider > 1000, "only {wider} piles used the room");
+    }
+
+    #[test]
+    fn a_table_that_shows_labels_is_spaced_as_if_corners_did_not_exist() {
+        let mut tables = 0;
+        for id in ["klondike-draw1", "yukon", "triple-klondike", "freecell"] {
+            let mut game = generic(id, 4);
+            for step in 0..60 {
+                let columns = |game: &RuleGame| -> Vec<Vec<Rect>> {
+                    let board = GenericBoard::for_game(game);
+                    let zones = game.spec().zones_of(ZoneRole::Tableau);
+                    zones.iter().map(|&z| board.card_rects(game, z)).collect()
+                };
+                let labels = columns(&game);
+                crate::board::set_index_strip(0.45, 2.);
+                let shows_labels = !GenericBoard::for_game(&game).corners;
+                let corners = columns(&game);
+                crate::board::clear_index_strip();
+                if shows_labels {
+                    tables += 1;
+                    assert_eq!(corners, labels, "{id}");
+                }
+                let actions = game.legal_actions();
+                let Some(&action) = actions.get((step * 11) % actions.len().max(1)) else {
+                    break;
+                };
+                game.apply(action).unwrap();
+            }
+        }
+        assert!(tables > 20, "{tables}");
+    }
+
+    #[test]
+    fn all_columns_of_a_table_keep_the_same_distances() {
+        for entry in registry::entries() {
+            let mut game = entry.start(9).unwrap();
+            for step in 0..20 {
+                let board = GenericBoard::for_game(&game);
+                if board.whole_faces() {
+                    break;
+                }
+                let mut seen: [Option<f32>; 2] = [None; 2];
+                for zone in game.spec().zones_of(ZoneRole::Tableau) {
+                    let rects = board.card_rects(&game, zone);
+                    for (pair, card) in rects.windows(2).zip(game.zone(zone)) {
+                        let step = pair[1].y - pair[0].y;
+                        let first = *seen[usize::from(card.face_up)].get_or_insert(step);
+                        assert!((first - step).abs() < 0.01, "{}", entry.id());
+                    }
+                }
+                let actions = game.legal_actions();
+                let Some(&action) = actions.get((step * 5) % actions.len().max(1)) else {
+                    break;
+                };
+                game.apply(action).unwrap();
+            }
+        }
     }
 }

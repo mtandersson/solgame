@@ -8,7 +8,7 @@ use crate::empty_pile;
 use crate::held;
 use crate::ui::table::board::{draw_dealing, empty};
 use crate::{
-    art, card_back_themed, card_flight, card_turning, face_band, face_themed, focus_frame,
+    art, card_back_themed, card_flight, card_turning, covered_face, face_themed, focus_frame,
     paint_dealt, rgb, Appearance, DealMotion,
 };
 use macroquad::prelude::{draw_line, draw_rectangle, Color, Rect, WHITE};
@@ -503,7 +503,7 @@ pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
                     paint.look.back,
                 ),
                 (_, false, _) => card_back_themed(rect, paint.look.back),
-                (_, true, Some(band)) => face_band(band, state.card, paint.look.face),
+                (_, true, Some(band)) => covered_face(rect, band.h, state.card, paint.look.face),
                 (_, true, None) => face_themed(rect, state.card, paint.look.face),
             });
             if state.face_up && (paint.dimmed)(zone, index) {

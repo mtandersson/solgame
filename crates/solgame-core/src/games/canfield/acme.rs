@@ -6,6 +6,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{ColourRule, GameSpec, Link, MaxRun, RankStep, Redeals, StockPolicy, SuitRule};
+use crate::Rank;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("acme", "Acme", None);
 pub const ACME: &str = IDENTITY.key;
@@ -22,7 +23,7 @@ pub fn acme() -> Arc<GameSpec> {
                 suit: SuitRule::Same,
             },
             run: MaxRun::One,
-            homes: HomeOpening::Aces,
+            homes: HomeOpening::Dealt(Rank::Ace),
             stock: StockPolicy {
                 draw: 1,
                 redeals: Redeals::Limited(1),

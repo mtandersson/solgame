@@ -1,38 +1,18 @@
 use std::sync::Arc;
 
+use super::builders::{finish, with_decks};
 use super::classic::canfield;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{DealStep, GameSpec, ZoneRole};
-use crate::games::large::{enlarge, finish, REST};
+use crate::engine::GameSpec;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("quadruple-canfield", "Quadruple Canfield", None);
 
 pub fn quadruple_canfield() -> Arc<GameSpec> {
-    let mut spec = enlarge(canfield(), IDENTITY, 4, 8);
-    let mut first_home = vec![0; 16];
-    first_home[0] = 1;
-    spec.deal = vec![
-        DealStep::Heights {
-            role: ZoneRole::Reserve,
-            heights: vec![39],
-            face_up_tail: 1,
-        },
-        DealStep::Heights {
-            role: ZoneRole::Foundation,
-            heights: first_home,
-            face_up_tail: 1,
-        },
-        DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        },
-        REST,
-    ];
-    finish(spec)
+    finish(with_decks(canfield(), IDENTITY, 4, 8, 39))
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, quadruple_canfield, CatalogDetails {

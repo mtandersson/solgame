@@ -1129,6 +1129,18 @@ fn stock(spec: &GameSpec) -> Option<String> {
         }
         text.push(' ');
         match policy.redeals {
+            Redeals::OneFewerEachPass => {
+                let _ = write!(
+                    text,
+                    "Each time the stock runs out, turn the waste over and draw one card fewer at \
+                     a time: {}. After that there is no redeal.",
+                    (1..policy.draw)
+                        .rev()
+                        .map(|draw| number(draw.into()).to_string())
+                        .collect::<Vec<_>>()
+                        .join(", then ")
+                );
+            }
             Redeals::Unlimited => text.push_str("Turn the waste over whenever the stock runs out."),
             Redeals::Limited(0) => text.push_str("There is no redeal."),
             Redeals::Limited(1) => text.push_str("The waste can be turned over once."),

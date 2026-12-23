@@ -317,13 +317,36 @@ pub struct MoveRule {
 pub enum Redeals {
     Unlimited,
     Limited(u8),
+    /// Every pass turns one card fewer at a time than the pass before, and the
+    /// pass that turns single cards is the last.
+    OneFewerEachPass,
 }
 
 /// Stock-to-waste policy. Drawing from an empty stock recycles the waste.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StockPolicy {
+    /// Cards turned at a time in the first pass.
     pub draw: u8,
     pub redeals: Redeals,
+}
+
+impl StockPolicy {
+    /// How often the waste can be turned over; `None` when there is no limit.
+    pub fn redeal_limit(&self) -> Option<u8> {
+        match self.redeals {
+            Redeals::Unlimited => None,
+            Redeals::Limited(limit) => Some(limit),
+            Redeals::OneFewerEachPass => Some(self.draw.saturating_sub(1)),
+        }
+    }
+
+    /// Cards turned at a time after this many redeals.
+    pub fn draw_after(&self, redeals: u8) -> u8 {
+        match self.redeals {
+            Redeals::OneFewerEachPass => self.draw.saturating_sub(redeals).max(1),
+            _ => self.draw,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

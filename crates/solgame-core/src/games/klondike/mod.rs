@@ -84,6 +84,7 @@ pub fn klondike(draw: u8) -> Arc<GameSpec> {
     )
 }
 pub(crate) mod big_bertha;
+pub(crate) mod gold_rush;
 pub(crate) mod muse;
 pub(crate) mod queen_victoria;
 pub(crate) mod trevi_garden;

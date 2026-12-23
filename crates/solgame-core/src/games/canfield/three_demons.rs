@@ -1,36 +1,18 @@
 use std::sync::Arc;
 
+use super::builders::{finish, with_decks};
 use super::classic::canfield;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{DealStep, EmptyAccepts, GameSpec, ZoneRole};
-use crate::games::large::{empty_columns_take, enlarge, finish, REST};
+use crate::engine::{EmptyAccepts, GameSpec};
+use crate::games::large::empty_columns_take;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("three-demons", "Three Demons", None);
 
 pub fn three_demons() -> Arc<GameSpec> {
-    let mut spec = enlarge(canfield(), IDENTITY, 3, 9);
-    let mut first_home = vec![0; 12];
-    first_home[0] = 1;
-    spec.deal = vec![
-        DealStep::Heights {
-            role: ZoneRole::Reserve,
-            heights: vec![48],
-            face_up_tail: 1,
-        },
-        DealStep::Heights {
-            role: ZoneRole::Foundation,
-            heights: first_home,
-            face_up_tail: 1,
-        },
-        DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        },
-        REST,
-    ];
+    let mut spec = with_decks(canfield(), IDENTITY, 3, 9, 48);
     empty_columns_take(&mut spec, EmptyAccepts::BelowFoundationBase);
     finish(spec)
 }

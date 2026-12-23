@@ -105,6 +105,7 @@ pub(crate) mod sun_vault;
 pub(crate) mod sunrise_ridge;
 pub(crate) mod switchback;
 pub(crate) mod thieves_of_egypt;
+pub(crate) mod thieves_rush;
 pub(crate) mod thirty_nine_steps;
 pub(crate) mod three_keys;
 pub(crate) mod three_pirates;

@@ -4,8 +4,8 @@
 
 use super::{
     Action, ColourRule, DealRowWidth, DealStep, EmptyAccepts, Game as _, GameSpec, Link, MaxRun,
-    MoveRule, PairMatch, RankStep, Redeals, RuleGame, SingleRemoval, SpecialGroup, SuitRule,
-    WinRule, ZoneId, ZoneRole,
+    MoveRule, PairMatch, RankStep, RuleGame, SingleRemoval, SpecialGroup, SuitRule, WinRule,
+    ZoneId, ZoneRole,
 };
 use crate::{Card, Rank, Suit};
 
@@ -398,10 +398,9 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
     });
     let turns_over = spec.stock.is_some_and(|stock| {
         stock.draw > 1
-            && match stock.redeals {
-                Redeals::Unlimited => true,
-                Redeals::Limited(limit) => game.redeals_used() < limit,
-            }
+            && stock
+                .redeal_limit()
+                .is_none_or(|limit| game.redeals_used() < limit)
     });
 
     [Waste, Cell, Reserve, Tableau]

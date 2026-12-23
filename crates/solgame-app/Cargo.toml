@@ -13,7 +13,7 @@ path = "src/main.rs"
 [dependencies]
 macroquad = { version = "0.4", default-features = false }
 # The version Macroquad uses, so that it is built once.
-image = { version = "0.24", default-features = false, features = ["bmp", "jpeg", "png"] }
+image = { version = "0.25", default-features = false, features = ["bmp", "jpeg", "png"] }
 flate2 = "1"
 image-webp = "0.2"
 resvg = { version = "0.51", default-features = false, features = ["raster-images", "text"] }

@@ -431,19 +431,19 @@ fn history_replay_launches_exact_historical_profile_seed_and_fresh_attempt() {
 
 #[cfg(test)]
 #[test]
-fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
-    let mut table = GenericTable::new("klondike-draw3", u64::MAX).unwrap();
+fn every_catalog_choice_deals_anew_and_selects_exact_variant() {
+    let mut table = GenericTable::new("klondike-draw3", 0).unwrap();
     table.draw();
     let original = table.save().unwrap();
     replace_catalog_deal(&mut table, spider_spec("spider-1suit"));
-    assert_eq!(table.game.seed(), 0);
-    replace_catalog_deal(&mut table, spider_spec("freecell"));
     assert_eq!(table.game.seed(), 1);
-    replace_catalog_deal(&mut table, CatalogVariant::DRAW_ONE);
+    replace_catalog_deal(&mut table, spider_spec("freecell"));
     assert_eq!(table.game.seed(), 2);
+    replace_catalog_deal(&mut table, CatalogVariant::DRAW_ONE);
+    assert_eq!(table.game.seed(), 3);
     assert_eq!(table.klondike_draw(), Some(DrawProfile::One));
     replace_catalog_deal(&mut table, CatalogVariant::DRAW_THREE);
-    assert_eq!(table.game.seed(), 3);
+    assert_eq!(table.game.seed(), 4);
     assert_eq!(table.klondike_draw(), Some(DrawProfile::Three));
     let new_attempt = table.save().unwrap();
     assert_ne!(original.attempt, new_attempt.attempt);
@@ -453,15 +453,15 @@ fn catalog_seed_follows_current_attempt_and_selects_exact_variant() {
         &mut table,
         CatalogVariant::from_favorite_key("pyramid").expect("the old Pyramid key still resolves"),
     );
-    assert_eq!(table.game.seed(), 4);
-    replace_catalog_deal(&mut table, spider_spec("spider-1suit"));
     assert_eq!(table.game.seed(), 5);
+    replace_catalog_deal(&mut table, spider_spec("spider-1suit"));
+    assert_eq!(table.game.seed(), 6);
     replace_catalog_deal(
         &mut table,
         CatalogVariant::from_favorite_key("golf").expect("the old Golf key still resolves"),
     );
-    assert_eq!(table.game.seed(), 6);
+    assert_eq!(table.game.seed(), 7);
     replace_catalog_deal(&mut table, CatalogVariant::DRAW_ONE);
     assert_eq!(table.klondike_draw(), Some(DrawProfile::One));
-    assert_eq!(table.game.seed(), 7);
+    assert_eq!(table.game.seed(), 8);
 }

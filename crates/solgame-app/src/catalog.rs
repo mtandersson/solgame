@@ -5,7 +5,6 @@ use crate::variant::{Variant, VARIANTS};
 use macroquad::prelude::*;
 use solgame_app::history::{History, Variant as NativeVariant};
 use std::collections::HashSet;
-use std::hash::{BuildHasher, Hasher};
 use std::io;
 
 mod favorites_store;
@@ -693,10 +692,7 @@ impl Catalog {
                 .map_err(|error| io::Error::new(error.kind(), error.to_string()))
                 .and_then(History::winning_variants);
             let random = macroquad::rand::RandGenerator::new();
-            let seed = std::collections::hash_map::RandomState::new()
-                .build_hasher()
-                .finish();
-            random.srand(seed);
+            random.srand(solgame_app::platform::random());
             self.arm_surprise(wins, || random.rand());
             return CatalogAction::KeepOpen;
         }

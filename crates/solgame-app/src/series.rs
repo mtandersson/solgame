@@ -23,16 +23,19 @@ pub const MAX_SERIES: usize = 10;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum How {
     Won,
+    /// Won after the hidden cards were shown, which gives no points.
+    Helped,
     GivenUp,
     Skipped,
 }
 
 impl How {
-    const ALL: [Self; 3] = [Self::Won, Self::GivenUp, Self::Skipped];
+    const ALL: [Self; 4] = [Self::Won, Self::Helped, Self::GivenUp, Self::Skipped];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Won => "Won",
+            Self::Helped => "Won with help",
             Self::GivenUp => "Given up",
             Self::Skipped => "Skipped",
         }
@@ -40,6 +43,7 @@ impl How {
     fn key(self) -> &'static str {
         match self {
             Self::Won => "won",
+            Self::Helped => "helped",
             Self::GivenUp => "left",
             Self::Skipped => "skipped",
         }
@@ -57,7 +61,9 @@ pub struct End {
 
 impl End {
     fn of(how: How, record: &Win) -> Self {
-        let counts = record.score.filter(|score| score.ranks(how == How::Won));
+        let counts = record
+            .score
+            .filter(|score| how != How::Helped && score.ranks(how == How::Won));
         Self {
             how,
             elapsed_ms: record.elapsed_ms,
@@ -124,14 +130,15 @@ impl Series {
     }
 
     /// Note how the current game ended, if `record` is a deal of it.
-    fn win(&mut self, record: &Win) -> bool {
+    fn win(&mut self, record: &Win, helped: bool) -> bool {
         let Some(next) = self.next() else {
             return false;
         };
         let leg = &mut self.legs[next];
         let found = leg.is(record.deal);
         if found {
-            leg.end = Some(End::of(How::Won, record));
+            let how = if helped { How::Helped } else { How::Won };
+            leg.end = Some(End::of(how, record));
         }
         found
     }
@@ -288,7 +295,7 @@ pub fn change(edit: impl FnOnce(&mut Vec<Series>)) -> io::Result<()> {
 }
 
 /// Note a win in the series whose turn it was, if any.
-pub fn note_win(win: &Win) -> bool {
+pub fn note_win(win: &Win, helped: bool) -> bool {
     let waiting = |series: &Series| {
         series
             .next()
@@ -298,7 +305,7 @@ pub fn note_win(win: &Win) -> bool {
         return false;
     }
     let mut noted = false;
-    let saved = change(|list| noted = list.iter_mut().any(|series| series.win(win)));
+    let saved = change(|list| noted = list.iter_mut().any(|series| series.win(win, helped)));
     if let Err(error) = saved {
         eprintln!("Could not save the series: {error}");
     }
@@ -360,9 +367,9 @@ mod tests {
         let mut first = table(series.legs[0]).won(50);
         first.score = Some(RecordedScore::Standard(120));
         // A deal that is not next does not count.
-        assert!(!series.win(&table(series.legs[1]).won(3)));
-        assert!(series.win(&first));
-        assert!(!series.win(&first), "a win counts once");
+        assert!(!series.win(&table(series.legs[1]).won(3), false));
+        assert!(series.win(&first, false));
+        assert!(!series.win(&first, false), "a win counts once");
         let left = table(series.legs[1]).progress(12);
         series.leave(Some(&left));
         assert_eq!(series.next(), Some(2));
@@ -382,7 +389,7 @@ mod tests {
     #[test]
     fn a_series_is_the_same_after_saving_and_unknown_lines_stay() {
         let mut played = series();
-        played.win(&table(played.legs[0]).won(50));
+        played.win(&table(played.legs[0]).won(50), true);
         played.leave(None);
         let line = played.encode();
         let text = format!("{HEADER}\n{line}\nLater|unheard-of 4\n");

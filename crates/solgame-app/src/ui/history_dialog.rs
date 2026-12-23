@@ -155,7 +155,7 @@ pub(crate) fn history_body(
                     let outcome = statistics.outcomes.get(index).copied();
                     let score = match outcome {
                         Some(outcome) if scores.is_some() => outcome.label().to_owned(),
-                        Some(Outcome::Lost | Outcome::Abandoned) => {
+                        Some(Outcome::Lost | Outcome::Abandoned | Outcome::Helped) => {
                             let ended = outcome.map(Outcome::label).unwrap_or_default();
                             win.score
                                 .map_or(ended.into(), |s| format!("{ended} · {}", s.points()))

@@ -94,6 +94,9 @@ fn over_time(log: &[&Entry], span: Span, now: SystemTime) -> Vec<Bar> {
     bars
 }
 
+/// Helped deals count in no statistics.
+const ENDINGS: [Outcome; 3] = [Outcome::Won, Outcome::Lost, Outcome::Abandoned];
+
 pub fn draw(log: &[&Entry], span: Span, now: SystemTime) {
     let [ink, muted, accent] = [palette().ink, palette().muted, palette().accent].map(rgb);
     if log.is_empty() {
@@ -120,9 +123,9 @@ pub fn draw(log: &[&Entry], span: Span, now: SystemTime) {
     dialog_style::rule(LEFT, BASELINE, RIGHT - LEFT);
 
     words("How the deals ended", LEFT, 430., 18., accent);
-    let counts = Outcome::ALL.map(|how| log.iter().filter(|entry| entry.outcome == how).count());
+    let counts = ENDINGS.map(|how| log.iter().filter(|entry| entry.outcome == how).count());
     let most = counts.into_iter().max().unwrap_or(0).max(1);
-    for (i, (how, count)) in Outcome::ALL.into_iter().zip(counts).enumerate() {
+    for (i, (how, count)) in ENDINGS.into_iter().zip(counts).enumerate() {
         let y = 444. + 27. * i as f32;
         words(how.label(), LEFT, y + 14., 16., ink);
         let width = 640. * count as f32 / most as f32;

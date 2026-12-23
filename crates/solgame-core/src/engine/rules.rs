@@ -130,6 +130,18 @@ impl RuleGame {
     pub fn zone(&self, id: ZoneId) -> &[CardState] {
         self.state.zones.get(id.index()).map_or(&[], Vec::as_slice)
     }
+    /// The same board with every card face up, for showing hidden cards. It is
+    /// only for looking at: never play on it or ask it for a hint.
+    pub fn with_open_cards(&self) -> Self {
+        let mut open = self.clone();
+        for card in open.state.zones.iter_mut().flatten() {
+            card.face_up = true;
+        }
+        open
+    }
+    pub fn has_hidden_cards(&self) -> bool {
+        self.state.zones.iter().flatten().any(|card| !card.face_up)
+    }
     pub fn redeals_used(&self) -> u8 {
         self.state.redeals_used
     }

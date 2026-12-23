@@ -172,6 +172,9 @@ impl Summary {
     pub fn of<'a>(log: impl IntoIterator<Item = &'a Entry>) -> Self {
         let mut summary = Self::default();
         for entry in log {
+            if entry.outcome == Outcome::Helped {
+                continue;
+            }
             let won = entry.outcome == Outcome::Won;
             let date = entry.recorded.filter(|_| won);
             summary.count(entry.deal, won, entry.outcome == Outcome::Lost, date);
@@ -298,16 +301,26 @@ pub enum Outcome {
     Won,
     Lost,
     Abandoned,
+    /// The hidden cards were shown (#898), so it counts in no statistics.
+    Helped,
 }
 
 impl Outcome {
-    pub const ALL: [Outcome; 3] = [Outcome::Won, Outcome::Lost, Outcome::Abandoned];
+    pub const ALL: [Outcome; 4] = [
+        Outcome::Won,
+        Outcome::Lost,
+        Outcome::Abandoned,
+        Outcome::Helped,
+    ];
+    /// The ways that have a folder of records. A helped deal is in one of them too.
+    const RECORDED: [Outcome; 3] = [Outcome::Won, Outcome::Lost, Outcome::Abandoned];
 
     pub const fn label(self) -> &'static str {
         match self {
             Outcome::Won => "Won",
             Outcome::Lost => "Lost",
             Outcome::Abandoned => "Abandoned",
+            Outcome::Helped => "Helped",
         }
     }
 }
@@ -424,6 +437,21 @@ impl Attempt {
     }
 }
 
+/// The deals whose hidden cards have been shown, and when.
+#[derive(Default)]
+pub struct Helped(Vec<(Win, Option<SystemTime>)>);
+
+impl Helped {
+    /// Whether help was used in this attempt, or in another one at the same
+    /// deal before this one `ended`. `None` is now.
+    pub fn covers(&self, record: &Win, ended: Option<SystemTime>) -> bool {
+        self.0.iter().any(|(helped, shown)| {
+            helped.attempt == record.attempt
+                || helped.deal == record.deal && ended.is_none_or(|ended| *shown <= Some(ended))
+        })
+    }
+}
+
 fn changed(path: &std::path::Path) -> Option<SystemTime> {
     fs::symlink_metadata(path).ok()?.modified().ok()
 }
@@ -470,11 +498,14 @@ impl History {
     /// and need not be read; a malformed or disappearing win fails closed.
     pub fn winning_variants(&self) -> io::Result<std::collections::HashSet<Variant>> {
         let mut variants = std::collections::HashSet::new();
+        let helped = self.helped()?;
         for id in self.list_ids()? {
             let win = self
                 .get(id)?
                 .ok_or_else(|| io::Error::other("Local wins changed while reading history"))?;
-            variants.insert(win.deal.variant);
+            if !helped.covers(&win, self.win_date(id)) {
+                variants.insert(win.deal.variant);
+            }
         }
         Ok(variants)
     }
@@ -490,9 +521,10 @@ impl History {
     pub fn log(&self) -> io::Result<Vec<Entry>> {
         let mut log = Vec::new();
         let mut counted = std::collections::HashSet::new();
+        let helped = self.helped()?;
         // A later win supersedes a loss, and leaving a stuck board is not
         // abandonment. A saved deal that was resumed and won is only a win.
-        for outcome in Outcome::ALL {
+        for outcome in Outcome::RECORDED {
             let (dir, magic) = self.folder(outcome);
             for id in Self::outcome_ids(&dir)? {
                 if !counted.insert(id.key()) {
@@ -502,10 +534,15 @@ impl History {
                 let deal = read_record(&path, id, magic)?.ok_or_else(|| {
                     io::Error::other("Local history changed while reading totals")
                 })?;
+                let recorded = changed(&path);
                 log.push(Entry {
+                    outcome: if helped.covers(&deal, recorded) {
+                        Outcome::Helped
+                    } else {
+                        outcome
+                    },
                     deal,
-                    outcome,
-                    recorded: changed(&path),
+                    recorded,
                 });
             }
         }
@@ -521,11 +558,30 @@ impl History {
             Outcome::Won => (self.dir.clone(), WIN_MAGIC),
             Outcome::Lost => (self.dir.join("lost"), LOST_MAGIC),
             Outcome::Abandoned => (self.abandoned_dir(), ABANDON_MAGIC),
+            Outcome::Helped => (self.dir.join("helped"), HELPED_MAGIC),
         }
     }
 
     fn abandoned_dir(&self) -> PathBuf {
         self.dir.join("abandoned")
+    }
+
+    /// Note that the hidden cards of a deal were shown, before they are.
+    pub fn record_helped(&self, mut record: Win) -> io::Result<bool> {
+        record.score = None;
+        let (dir, magic) = self.folder(Outcome::Helped);
+        write_record(&dir, record, magic)
+    }
+
+    pub fn helped(&self) -> io::Result<Helped> {
+        let (dir, magic) = self.folder(Outcome::Helped);
+        let mut helped = Vec::new();
+        for id in Self::outcome_ids(&dir)? {
+            let path = dir.join(id.key());
+            let shown = changed(&path);
+            helped.extend(read_record(&path, id, magic)?.map(|record| (record, shown)));
+        }
+        Ok(Helped(helped))
     }
 
     pub fn record_lost(&self, record: Win) -> io::Result<bool> {
@@ -623,14 +679,28 @@ impl History {
     /// first, optionally only one outcome. Read-only: no record is rewritten.
     pub fn attempts(&self, only: Option<Outcome>) -> io::Result<Vec<(Win, Outcome)>> {
         let mut found = Vec::new();
-        for outcome in Outcome::ALL {
-            if only.is_some_and(|wanted| wanted != outcome) {
+        let helped = self.helped()?;
+        let mut listed = std::collections::HashSet::new();
+        for outcome in Outcome::RECORDED {
+            if only.is_some_and(|wanted| wanted != outcome && wanted != Outcome::Helped) {
                 continue;
             }
             let (dir, magic) = self.folder(outcome);
             for id in Self::outcome_ids(&dir)? {
-                if let Some(record) = read_record(&dir.join(id.key()), id, magic)? {
-                    found.push((record, outcome));
+                let path = dir.join(id.key());
+                if let Some(record) = read_record(&path, id, magic)? {
+                    let outcome = if helped.covers(&record, changed(&path)) {
+                        // Once each, by its best ending.
+                        if !listed.insert(id.key()) {
+                            continue;
+                        }
+                        Outcome::Helped
+                    } else {
+                        outcome
+                    };
+                    if only.is_none_or(|wanted| wanted == outcome) {
+                        found.push((record, outcome));
+                    }
                 }
             }
         }
@@ -647,7 +717,7 @@ impl History {
         let mut counted = std::collections::HashSet::new();
         let mut ranked = Vec::new();
         // A win supersedes a loss, and both supersede leaving the deal.
-        for outcome in Outcome::ALL {
+        for outcome in Outcome::RECORDED {
             for (record, _) in self.attempts(Some(outcome))? {
                 if record.deal.variant != variant || !counted.insert(record.attempt.key()) {
                     continue;
@@ -676,10 +746,16 @@ impl History {
     pub fn vegas_total(&self, except: AttemptId) -> io::Result<i64> {
         let mut counted = std::collections::HashSet::from([except.key()]);
         let mut total = 0;
-        // A win supersedes a loss, and both supersede leaving the deal.
+        // A win supersedes a loss, and both supersede leaving the deal. Help
+        // cannot earn money, nor save the player from losing it.
         for outcome in Outcome::ALL {
             for (record, _) in self.attempts(Some(outcome))? {
                 if let Some(RecordedScore::Vegas(points)) = record.score {
+                    let points = if outcome == Outcome::Helped {
+                        points.min(0)
+                    } else {
+                        points
+                    };
                     if counted.insert(record.attempt.key()) {
                         total += points;
                     }
@@ -692,8 +768,12 @@ impl History {
     pub fn recent(&self) -> io::Result<Vec<Win>> {
         self.wins(RECENT_LIMIT)
     }
+    /// Every win without help.
     pub fn all_wins(&self) -> io::Result<Vec<Win>> {
-        self.wins(MAX_DIRECTORY_ENTRIES)
+        let helped = self.helped()?;
+        let mut wins = self.wins(MAX_DIRECTORY_ENTRIES)?;
+        wins.retain(|win| !helped.covers(win, self.win_date(win.attempt)));
+        Ok(wins)
     }
     /// Newest native wins first. Fail rather than report a misleading partial
     /// order if an unusually large directory exceeds the scan budget.
@@ -719,6 +799,7 @@ impl History {
 const WIN_MAGIC: &str = "SOLGAME-WIN-1";
 const LOST_MAGIC: &str = "SOLGAME-LOST-1";
 const ABANDON_MAGIC: &str = "SOLGAME-ABANDON-1";
+const HELPED_MAGIC: &str = "SOLGAME-HELPED-1";
 
 fn read_record(path: &std::path::Path, id: AttemptId, magic: &str) -> io::Result<Option<Win>> {
     let meta = match fs::symlink_metadata(path) {
@@ -745,6 +826,7 @@ pub(crate) fn parse_record(folder: &str, name: &str, bytes: &[u8]) -> Option<Win
         "" => WIN_MAGIC,
         "lost" => LOST_MAGIC,
         "abandoned" => ABANDON_MAGIC,
+        "helped" => HELPED_MAGIC,
         _ => return None,
     };
     if bytes.len() as u64 > MAX_RECORD_BYTES {
@@ -806,7 +888,7 @@ fn write_record(dir: &std::path::Path, win: Win, magic: &str) -> io::Result<bool
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
             match read_record(&dest, win.attempt, magic)? {
                 // Abandonment is first-wins; a win must match exactly.
-                Some(_) if magic == ABANDON_MAGIC || magic == LOST_MAGIC => Ok(false),
+                Some(_) if magic != WIN_MAGIC => Ok(false),
                 Some(existing) if existing == win => Ok(false),
                 _ => Err(error),
             }
@@ -1054,7 +1136,7 @@ mod tests {
         assert!(all
             .windows(2)
             .all(|w| w[0].0.attempt.started() >= w[1].0.attempt.started()));
-        for outcome in Outcome::ALL {
+        for outcome in Outcome::RECORDED {
             let only = history.attempts(Some(outcome))?;
             assert_eq!(only.len(), 1);
             assert_eq!(only[0].1, outcome);
@@ -1436,6 +1518,44 @@ mod tests {
         ] {
             assert!(history.record_abandoned(wrong).is_err());
         }
+        fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn a_helped_deal_is_listed_but_counts_nowhere() -> io::Result<()> {
+        let dir = std::env::temp_dir().join(format!("solgame-helped-{}", AttemptId::new().key()));
+        let history = History::new(dir.clone());
+        let mut alone = Attempt::start(deal());
+        history.record(alone.won(90))?;
+
+        // File times are only so exact.
+        let wait = || std::thread::sleep(Duration::from_millis(30));
+        wait();
+        let mut earlier = Attempt::start(deal());
+        let mut open = Attempt::start(deal());
+        assert!(history.record_helped(open.progress(12))?);
+        assert!(!history.record_helped(open.progress(15))?);
+        // Nothing to list until the deal has ended.
+        assert_eq!(history.attempts(None)?.len(), 1);
+        history.record_lost(open.progress(18))?;
+        let win = open.won(20);
+        history.record(win)?;
+        // Another go at the same deal, now that its cards are known.
+        history.record(earlier.won(10))?;
+        let mut other = deal();
+        other.seed += 1;
+        history.record(Attempt::start(other).won(80))?;
+
+        let total = history.summary()?.total;
+        assert_eq!((total.wins, total.played()), (2, 2));
+        assert_eq!((total.best_streak, total.fewest_moves), (2, Some(80)));
+        assert_eq!(history.all_wins()?.len(), 2);
+        let helped = history.attempts(Some(Outcome::Helped))?;
+        assert_eq!(helped.len(), 2);
+        assert_eq!(helped[0], (win, Outcome::Helped));
+        assert_eq!(history.attempts(None)?.len(), 4);
+        assert_eq!(history.attempts(Some(Outcome::Won))?.len(), 2);
+        assert!(history.helped()?.covers(&win, None));
         fs::remove_dir_all(dir)
     }
 

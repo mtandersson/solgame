@@ -640,6 +640,7 @@ impl RuleGame {
             .filter(|_| self.is_open(zone))?;
         let any = Vacancy {
             rank: None,
+            or: None,
             suit: home.fixed_suit,
         };
         let only = |rank| Vacancy {
@@ -658,6 +659,10 @@ impl RuleGame {
             } else {
                 match home.empty_override.unwrap_or(rule.empty) {
                     EmptyAccepts::Rank(rank) => Some(only(rank)),
+                    EmptyAccepts::EitherRank(rank, other) => Some(Vacancy {
+                        or: Some(other),
+                        ..only(rank)
+                    }),
                     EmptyAccepts::FoundationBase => self.foundation_base().map(only),
                     EmptyAccepts::SharedFoundationBase => {
                         Some(self.shared_foundation_base().map_or(any, only))
@@ -740,6 +745,7 @@ impl RuleGame {
             }
             None => match dest_spec.empty_override.unwrap_or(rule.empty) {
                 EmptyAccepts::Rank(r) => base.rank == r,
+                EmptyAccepts::EitherRank(r, other) => base.rank == r || base.rank == other,
                 EmptyAccepts::FoundationBase => {
                     self.foundation_base().is_some_and(|r| base.rank == r)
                 }

@@ -191,6 +191,10 @@ pub enum RankStep {
     DescendingAceHigh,
     /// As `Ascending`, and an ace lies on a king.
     AscendingWrap,
+    /// The placed card is two ranks below the card it lands on.
+    DescendingByTwo,
+    /// As `DescendingByTwo`, and a Queen lies on an Ace, a King on a Two.
+    DescendingByTwoWrap,
     /// Advance by the declared number of ranks, wrapping after King.
     Advance(RankAdvance),
     /// The ranks are equal, regardless of suit.
@@ -236,6 +240,8 @@ impl Link {
             RankStep::DescendingWrap => u + 1 == l || (u == 13 && l == 1),
             RankStep::DescendingAceHigh => (u > 1 && u + 1 == l) || (u == 13 && l == 1),
             RankStep::AscendingWrap => u == l + 1 || (u == 1 && l == 13),
+            RankStep::DescendingByTwo => u + 2 == l,
+            RankStep::DescendingByTwoWrap => u + 2 == l || u == l + 11,
             RankStep::Advance(step) => u == (l - 1 + step.value()) % 13 + 1,
             RankStep::Equal => u == l,
             RankStep::SameRankOrSuit => u == l || upper.suit == lower.suit,
@@ -259,6 +265,8 @@ impl Link {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EmptyAccepts {
     Rank(Rank),
+    /// One of two ranks.
+    EitherRank(Rank, Rank),
     /// The rank of the bottom card of the first foundation (Canfield's base card).
     FoundationBase,
     /// Choose any opening rank when all homes are empty, then share it across their suits.
@@ -279,12 +287,14 @@ pub enum EmptyAccepts {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Vacancy {
     pub rank: Option<Rank>,
+    /// A second rank that will do as well as `rank`.
+    pub or: Option<Rank>,
     pub suit: Option<Suit>,
 }
 
 impl Vacancy {
     pub fn accepts(self, card: Card) -> bool {
-        self.rank.is_none_or(|rank| rank == card.rank)
+        (self.rank.is_none_or(|rank| rank == card.rank) || self.or == Some(card.rank))
             && self.suit.is_none_or(|suit| suit == card.suit)
     }
 }

@@ -28,6 +28,7 @@ fn home_advance(step: RankStep) -> Option<u8> {
     match step {
         RankStep::Ascending | RankStep::AscendingWrap => Some(1),
         RankStep::Descending | RankStep::DescendingWrap => Some(12),
+        RankStep::DescendingByTwo | RankStep::DescendingByTwoWrap => Some(11),
         RankStep::Advance(by) => Some(by.value()),
         _ => None,
     }

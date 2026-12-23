@@ -12,7 +12,7 @@ use super::{
     Redeals, RefillRule, RuleGame, SingleRemoval, SpecialGroup, SuitRule, WinRule, ZoneId,
     ZoneRole,
 };
-use crate::Rank;
+use crate::{Rank, Suit};
 
 use ZoneRole::{Cell, Foundation, Pyramid, Reserve, Stock, Tableau, Waste};
 
@@ -123,6 +123,118 @@ fn objective(spec: &GameSpec) -> Option<String> {
     both_ways(spec)
         .or_else(|| from_any_card(spec))
         .or_else(|| foundations(spec))
+        .or_else(|| mixed_homes(spec))
+}
+
+/// Homes of several kinds, each kind with a start and a way of its own.
+fn mixed_homes(spec: &GameSpec) -> Option<String> {
+    let game = opening(spec)?;
+    let into: Vec<_> = spec
+        .rules
+        .iter()
+        .filter(|rule| rule.to == Foundation && rule.from != Foundation)
+        .collect();
+    let mut kinds: Vec<(Link, Rank, usize, Vec<Option<Suit>>)> = Vec::new();
+    for id in spec.zones_of(Foundation) {
+        let home = &spec.zones[id.index()];
+        if home.rank_groups.is_some() || home.foundation_indicator.is_some() {
+            return None;
+        }
+        let onto = home.onto_override?;
+        let first = match (game.zone(id).first(), home.empty_override) {
+            (Some(card), _) => card.card.rank,
+            (None, Some(EmptyAccepts::Rank(rank))) => rank,
+            _ => return None,
+        };
+        let most = usize::from(home.capacity?);
+        match kinds.last_mut() {
+            Some((link, rank, cards, suits)) if (*link, *rank, *cards) == (onto, first, most) => {
+                suits.push(home.fixed_suit);
+            }
+            _ => kinds.push((onto, first, most, vec![home.fixed_suit])),
+        }
+    }
+    let held: usize = kinds
+        .iter()
+        .map(|(_, _, most, homes)| most * homes.len())
+        .sum();
+    if into.is_empty() || spec.win != WinRule::AllCardsIn(Foundation) || held != cards(spec)? {
+        return None;
+    }
+    let one_suit = kinds[0].0.suit == SuitRule::Same;
+    let (mut built, mut alone, mut round) = (Vec::new(), None, None);
+    for (link, first, most, suits) in &kinds {
+        let plain = match link.suit {
+            // As many homes for every suit.
+            SuitRule::Same => suits
+                .chunks(4)
+                .all(|four| four.iter().copied().eq(Suit::ALL.map(Some))),
+            _ => suits.iter().all(Option::is_none),
+        };
+        if !plain || link.colour != ColourRule::Any || (link.suit == SuitRule::Same) != one_suit {
+            return None;
+        }
+        let homes = number(suits.len());
+        if *most == 1 {
+            let text = format!(" The other {homes} take one {} each.", name(*first));
+            if alone.replace(text).is_some() {
+                return None;
+            }
+            continue;
+        }
+        let (way, step, note) = match link.rank {
+            RankStep::Ascending => ("up", 1, None),
+            RankStep::Descending => ("down", 12, None),
+            RankStep::AscendingWrap => ("up", 1, Some(" The Ace comes after the King.")),
+            RankStep::DescendingWrap => ("down", 12, Some(" The King comes after the Ace.")),
+            RankStep::DescendingByTwo => ("down two ranks at a time", 11, None),
+            RankStep::Advance(RankAdvance::Two) => (
+                "up two ranks at a time",
+                2,
+                Some(" An Ace comes after a Queen, and a Two after a King."),
+            ),
+            _ => return None,
+        };
+        let last = (usize::from(first.value()) - 1 + step * (most - 1)) % 13;
+        // The ranks on the way there, to see whether they go round the corner.
+        let way_there: Vec<_> = (0..*most)
+            .map(|i| (usize::from(first.value()) - 1 + step * i) % 13)
+            .collect();
+        let turns = way_there
+            .windows(2)
+            .any(|two| (two[1] < two[0]) == way.starts_with("up"));
+        if turns {
+            let note = note?;
+            let one_by_one = |note: &str| !note.contains("Two");
+            let note = match round {
+                Some(other) if other == note => note,
+                Some(other) if one_by_one(other) && one_by_one(note) => {
+                    " King and Ace are neighbours."
+                }
+                Some(_) => return None,
+                None => note,
+            };
+            round = Some(note);
+        }
+        let foundations = if built.is_empty() { " foundations" } else { "" };
+        built.push(format!(
+            "{homes}{foundations} {way} from {} to {}",
+            name(*first),
+            NAMES[last]
+        ));
+    }
+    let built: Vec<_> = built.iter().map(String::as_str).collect();
+    Some(format!(
+        "Build {}, {}.{}{}",
+        list(&built, "and"),
+        if one_suit {
+            "all in suit"
+        } else {
+            "whatever the suits"
+        },
+        round.unwrap_or_default(),
+        alone.unwrap_or_default()
+    ))
 }
 
 /// Homes that build up from the Ace and as many that build down from the King.
@@ -631,8 +743,9 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
     if let Some(target) = target(spec) {
         return playing_on_a_target(spec, target);
     }
-    let first_column = &spec.zones[spec.first_of(Tableau)?.index()];
-    let capacity = first_column.capacity;
+    let capacity = spec
+        .first_of(Tableau)
+        .and_then(|column| spec.zones[column.index()].capacity);
     let special_columns = spec.zones.iter().any(|zone| {
         zone.role == Tableau
             && (zone.empty_override.is_some()
@@ -673,17 +786,33 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
     let between = rule(Tableau, Tableau);
     let sorting = matches!(spec.win, WinRule::SortedColumns(_));
     if !spec.rules.iter().any(|rule| rule.to == Tableau) {
+        if spec.first_of(Tableau).is_none() {
+            // Nothing but a waste to play from.
+            let plain = spec
+                .rules
+                .iter()
+                .all(|rule| (rule.from, rule.to) == (Waste, Foundation));
+            return (plain && spec.first_of(Waste).is_some()).then(|| {
+                vec![
+                    "There are no columns. A card can only go from the waste to a foundation."
+                        .into(),
+                ]
+            });
+        }
         let mut lines = vec![
             "Only the top card of a column can be played. Nothing can be put on the columns."
                 .into(),
         ];
         match spec.refill {
+            Some(refill) if refill.count == 1 => lines.push(refilled_singly(spec, refill, None)?),
             Some(refill) => lines.push(refilled(refill, None)?),
+            None if spec.deal_row.is_none() => {
+                lines.push("Empty columns stay empty.".into());
+            }
             None if spec.deal_row.is_some_and(|row| row.to == Tableau) => {
                 lines.push("Empty columns stay empty until the next deal.".into());
             }
-            None if spec.deal_row.is_some() => return None,
-            None => {}
+            None => return None,
         }
         lines.extend(side_piles(spec)?);
         lines.push(leaving_home(spec)?);
@@ -711,14 +840,18 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
         RankStep::Any if free && between.is_none() => {
             "The card on the waste can go on any column, whatever its rank and suit.".into()
         }
-        RankStep::Never if between.is_none() => "Nothing can be built on the columns.".into(),
+        RankStep::Never => "Nothing can be built on the columns.".into(),
         _ => building(build.onto, with_one_suit(spec).is_some())?,
     }];
     lines.push(match between {
+        Some(rule) if rule.onto.rank == RankStep::Never => {
+            "Cards in the columns can only go to a foundation or to an empty column.".into()
+        }
         Some(rule) => runs(rule)?,
         None => "Cards never move between columns.".into(),
     });
-    if let Some(most) = capacity {
+    // A column that nothing can be built on needs no other limit.
+    if let Some(most) = capacity.filter(|_| build.onto.rank != RankStep::Never) {
         lines.push(format!(
             "A column holds at most {} cards.",
             number(most.into())
@@ -799,6 +932,11 @@ fn building(onto: Link, one_suit: bool) -> Option<String> {
         RankStep::Ascending => ("up", ""),
         RankStep::AscendingWrap => ("up", " An Ace goes on a King."),
         RankStep::Adjacent => ("up or down", ""),
+        RankStep::DescendingByTwo => ("down two ranks at a time", ""),
+        RankStep::DescendingByTwoWrap => (
+            "down two ranks at a time",
+            " A Queen goes on an Ace, and a King on a Two.",
+        ),
         RankStep::AdjacentWrap => ("up or down", " King and Ace are neighbours."),
         _ => return None,
     };
@@ -914,6 +1052,11 @@ fn empty_columns(spec: &GameSpec, between: &MoveRule) -> Option<String> {
                 };
                 format!("only {rank}{run} can fill an empty column.")
             }
+            EmptyAccepts::EitherRank(rank, other) if !several => format!(
+                "only {} or {} can fill an empty column.",
+                with_article(rank),
+                with_article(other)
+            ),
             EmptyAccepts::BelowFoundationBase => {
                 let run = if several {
                     ", or a run headed by one,"
@@ -951,6 +1094,16 @@ fn empty_columns(spec: &GameSpec, between: &MoveRule) -> Option<String> {
     if refill.to != Tableau {
         return None;
     }
+    refilled_singly(spec, refill, Some(&rule))
+}
+
+/// Columns that get one card as soon as they are empty; `then` is the rule for
+/// empty columns once there is nothing left to fill them with.
+fn refilled_singly(spec: &GameSpec, refill: RefillRule, then: Option<&str>) -> Option<String> {
+    if refill.to != Tableau || refill.count != 1 {
+        return None;
+    }
+    let rule = then.unwrap_or("it stays empty.");
     let source = |role| match role {
         Stock => Some("the stock"),
         role => pile(spec, role),
@@ -1031,10 +1184,17 @@ fn side_piles(spec: &GameSpec) -> Option<Vec<String>> {
         } else {
             "until it fits on a foundation"
         };
-        let fills_gaps = spec
+        // Where no column is built on, every card only fills gaps and the
+        // sentences about the columns say so.
+        let columns_build = spec
             .rules
             .iter()
-            .any(|rule| rule.to == Tableau && rule.from == role && only_fills_gaps(rule));
+            .any(|rule| rule.to == Tableau && rule.onto.rank != RankStep::Never);
+        let fills_gaps = columns_build
+            && spec
+                .rules
+                .iter()
+                .any(|rule| rule.to == Tableau && rule.from == role && only_fills_gaps(rule));
         if role == Reserve && building && into.is_empty() && (fills_gaps || !leaves(Tableau)) {
             if zones.len() != 1 || !leaves(Foundation) {
                 return None;
@@ -1159,7 +1319,19 @@ fn leaving_home(spec: &GameSpec) -> Option<String> {
     let mut to = Vec::new();
     for rule in spec.rules.iter().filter(|rule| rule.from == Foundation) {
         match rule.to {
+            Tableau if rule.onto.rank == RankStep::Never => to.insert(0, "to an empty column"),
             Tableau => to.insert(0, "back to a column where it fits"),
+            Foundation
+                if spec.zones.iter().any(|zone| zone.role == Foundation)
+                    && spec.zones.iter().all(|zone| {
+                        zone.role != Foundation
+                            || zone
+                                .onto_override
+                                .is_some_and(|onto| onto.suit == SuitRule::Any)
+                    }) =>
+            {
+                to.push("to another foundation where it fits");
+            }
             Foundation => to.push("to another foundation of its suit"),
             Cell if spec.zones_of(Cell).len() > 1 => to.push("to an empty cell"),
             Cell => to.push("to the cell"),

@@ -175,7 +175,13 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
             }
         }
     } else if !homes.is_empty() || !supply.is_empty() {
-        for lines in [1, 2] {
+        // Without columns there is room for a line for each kind of twelve homes.
+        let most = if rows.is_empty() && homes.len() == 12 {
+            3
+        } else {
+            2
+        };
+        for lines in [1, most] {
             // Narrow cards need more room beside the waste to show one draw.
             for narrow in [false, true] {
                 let fan = waste_fan(spec, narrow);
@@ -361,8 +367,8 @@ mod tests {
                 let board = GenericBoard::for_game(&entry.start(3).unwrap());
                 let columns = entry.spec().zones_of(ZoneRole::Tableau);
                 let slots: Vec<Rect> = columns.iter().map(|&z| board.slot(z).unwrap()).collect();
-                if slots.iter().any(|slot| slot.y != slots[0].y) {
-                    continue; // Two rows of short columns.
+                if slots.is_empty() || slots.iter().any(|slot| slot.y != slots[0].y) {
+                    continue; // No columns, or two rows of short ones.
                 }
                 let cards = fan(slots[0], 631., std::iter::repeat_n(true, 19), true);
                 let step = cards[1].y - cards[0].y;

@@ -14,7 +14,7 @@ fn takes_back(entry: &registry::Entry) -> bool {
 
 /// The Klondike relatives where the sources agree that cards stay up, or where
 /// nobody describes taking them back.
-const STAY: [&str; 12] = [
+const STAY: [&str; 13] = [
     "agnes-bernauer",
     "bureau",
     "swiss",
@@ -27,6 +27,7 @@ const STAY: [&str; 12] = [
     "little-milligan",
     "little-giant",
     "milligan-cell",
+    "gilbert",
 ];
 
 #[test]
@@ -80,7 +81,12 @@ fn the_rule_text_says_whether_cards_come_back() {
 }
 
 /// Their temporary slots take cards from other foundations, which the text says.
-const SLOTS: [&str; 3] = ["aces-and-kings", "racing-aces", "double-aces-and-kings"];
+const SLOTS: [&str; 4] = [
+    "aces-and-kings",
+    "racing-aces",
+    "double-aces-and-kings",
+    "acey-and-kingsley",
+];
 
 /// Play cards home where possible, otherwise anything, until one can come back.
 fn first_return(id: &str) -> (RuleGame, Action) {

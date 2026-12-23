@@ -189,7 +189,14 @@ fn empty(game: &RuleGame, to: ZoneId) -> String {
     let any = place.empty_override.or(rules.next().map(|rule| rule.empty));
     match (place.role, game.vacancy(to)) {
         (ZoneRole::Tableau, Some(vacancy)) => match vacancy.rank {
-            Some(rank) => format!("An empty column takes only {}s. ", name(rank.value())),
+            Some(rank) => match vacancy.or {
+                Some(other) => format!(
+                    "An empty column takes only {}s and {}s. ",
+                    name(rank.value()),
+                    name(other.value())
+                ),
+                None => format!("An empty column takes only {}s. ", name(rank.value())),
+            },
             None if any == Some(EmptyAccepts::Any) => "An empty column takes any card. ".into(),
             None => "The column is empty. ".into(),
         },
@@ -203,6 +210,7 @@ fn building(link: Link) -> Option<String> {
         RankStep::Descending | RankStep::DescendingWrap | RankStep::DescendingAceHigh => "down",
         RankStep::Ascending | RankStep::AscendingWrap => "up",
         RankStep::Adjacent | RankStep::AdjacentWrap => "up or down",
+        RankStep::DescendingByTwo | RankStep::DescendingByTwoWrap => "down two ranks at a time",
         RankStep::Advance(step) => {
             let step = step.value();
             return Some(match step {

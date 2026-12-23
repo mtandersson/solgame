@@ -282,13 +282,14 @@ impl Statistics {
         self.high_scores = self.game().or(self.current).filter(|_| show);
     }
 
-    /// All, then wins, losses and abandoned deals, then back to all.
+    /// All, then wins, losses, abandoned and helped deals, then back to all.
     pub fn cycle_filter(&mut self) {
         self.filter = match self.filter {
             None => Some(Outcome::Won),
             Some(Outcome::Won) => Some(Outcome::Lost),
             Some(Outcome::Lost) => Some(Outcome::Abandoned),
-            Some(Outcome::Abandoned) => None,
+            Some(Outcome::Abandoned) => Some(Outcome::Helped),
+            Some(Outcome::Helped) => None,
         };
     }
 
@@ -451,6 +452,7 @@ impl Statistics {
             let log: Vec<_> = self
                 .log
                 .iter()
+                .filter(|entry| entry.outcome != Outcome::Helped)
                 .filter(|entry| game.is_none_or(|game| entry.deal.deal.variant == game))
                 .collect();
             charts::draw(&log, self.span, wall_clock());

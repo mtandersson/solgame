@@ -30,6 +30,7 @@ struct State {
     first_win: bool,
     saved: bool,
     series: bool,
+    helped: bool,
 }
 
 thread_local! {
@@ -81,22 +82,36 @@ fn bests(win: &Win, before: &WinStats) -> (bool, bool, bool) {
     )
 }
 
-/// Open the panel for a fresh win. `before` is the game's stats ahead of this win.
-pub fn open(win: Win, before: Option<WinStats>, saved: bool, recorded: bool, series: bool) {
-    let (best_time, best_moves, first_win) = before
-        .as_ref()
-        .filter(|_| recorded)
-        .map_or((false, false, false), |b| bests(&win, b));
+/// What saving a win told about it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Saved {
+    /// The game's stats ahead of this win.
+    pub before: Option<WinStats>,
+    pub saved: bool,
+    /// False when the history already held this attempt.
+    pub recorded: bool,
+    pub series: bool,
+    /// Its hidden cards were shown.
+    pub helped: bool,
+}
+
+/// Open the panel for a fresh win.
+pub fn open(win: Win, how: Saved) {
+    let (best_time, best_moves, first_win) = how
+        .before
+        .filter(|_| how.recorded && !how.helped)
+        .map_or((false, false, false), |b| bests(&win, &b));
     STATE.with(|s| {
         *s.borrow_mut() = Some(State {
             win,
             focus: 0,
-            recorded,
+            recorded: how.recorded,
             best_time,
             best_moves,
             first_win,
-            saved,
-            series,
+            saved: how.saved,
+            series: how.series,
+            helped: how.helped,
         });
     });
 }
@@ -242,6 +257,8 @@ fn paint(mouse: Vec2) {
                 "Could not save local history. The deal is unchanged.",
                 rgb(dialog_style::red(palette())),
             ))
+        } else if state.helped {
+            Some(("Won with hidden cards shown, so it is not counted.", accent))
         } else if !state.recorded {
             None
         } else if state.first_win {

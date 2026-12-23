@@ -598,6 +598,11 @@ cards and controls together. Zoom and contrast persist between launches.
 **Zoom per game** (**0**) lets every game remember its own zoom; reset then
 affects only the game on the table.
 
+**Options > Show hidden cards** lets you hold **S** to see every face-down card on
+the table, and the next card of the stock. Such a deal is listed as *Helped* in
+Statistics. It does not count towards wins, streaks, records or the daily
+patience, and neither does playing the same deal again.
+
 In **Appearance**, choose four-colour suits for green clubs and blue
 diamonds. Illustrated decks keep the original court art and show the suit
 colour in both corner indices. Keyboard focus is dashed, selection has a

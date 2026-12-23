@@ -54,6 +54,7 @@ pub fn header() {
         Tool::ZoomOut,
         Tool::ZoomReset,
         Tool::ZoomPerGame,
+        Tool::Reveal,
         Tool::Exit,
     ] {
         note_shown(tool);
@@ -202,6 +203,8 @@ fn item_label(tool: Tool) -> &'static str {
             _ => "Reset zoom (100%)",
         },
         Tool::ZoomPerGame if crate::view_options::current().zoom_per_game => "Zoom per game: On",
+        Tool::Reveal if crate::view_options::current().reveal => "Show hidden cards: On",
+        Tool::Reveal => "Show hidden cards: Off",
         Tool::Sound => crate::sound::label(false),
         Tool::Autosave => {
             if crate::view_options::current().autosave {
@@ -236,15 +239,17 @@ pub struct MenuInput {
 }
 
 /// The Vegas points of every finished deal, shown next to a Vegas score.
-pub fn set_vegas_total(others: Option<i64>) {
+/// It comes with whether this deal had help, which cannot earn money.
+pub fn set_vegas_total(others: Option<(i64, bool)>) {
     VEGAS_TOTAL.set(others);
 }
 
 /// In Vegas the running total over all deals follows the deal's own score.
-fn score_text(score: RecordedScore, others: Option<i64>) -> String {
+fn score_text(score: RecordedScore, others: Option<(i64, bool)>) -> String {
     match (score, others) {
-        (RecordedScore::Vegas(points), Some(others)) => {
-            format!("{} · Total {}", score.label(), others + points)
+        (RecordedScore::Vegas(points), Some((others, helped))) => {
+            let counted = if helped { points.min(0) } else { points };
+            format!("{} · Total {}", score.label(), others + counted)
         }
         _ => score.label(),
     }
@@ -495,6 +500,7 @@ pub fn draw_menu(mouse: Vec2) {
                 (Tool::Fullscreen, view.fullscreen),
                 (Tool::Contrast, view.contrast),
                 (Tool::ZoomPerGame, view.zoom_per_game),
+                (Tool::Reveal, view.reveal),
                 (Tool::Autosave, view.autosave),
                 (Tool::Auto, m.auto),
                 (Tool::Sound, crate::sound::enabled()),
@@ -660,6 +666,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::ZoomOut
         | Tool::ZoomReset
         | Tool::ZoomPerGame
+        | Tool::Reveal
         | Tool::About
         | Tool::Pause
         | Tool::Speed
@@ -774,7 +781,7 @@ pub fn clock(ms: u64) -> String {
 
 thread_local! {
     /// Where `status` last drew the game and deal; empty while the bar is hidden.
-    static VEGAS_TOTAL: std::cell::Cell<Option<i64>> = const { std::cell::Cell::new(None) };
+    static VEGAS_TOTAL: std::cell::Cell<Option<(i64, bool)>> = const { std::cell::Cell::new(None) };
     static IDENTITY: std::cell::Cell<Option<Rect>> = const { std::cell::Cell::new(None) };
 }
 
@@ -878,10 +885,16 @@ mod tests {
     #[test]
     fn only_a_vegas_score_shows_the_running_total() {
         let vegas = RecordedScore::Vegas(-42);
-        assert_eq!(score_text(vegas, Some(-52)), "Vegas -42 · Total -94");
+        assert_eq!(
+            score_text(vegas, Some((-52, true))),
+            "Vegas -42 · Total -94"
+        );
         assert_eq!(score_text(vegas, None), "Vegas -42");
+        let ahead = RecordedScore::Vegas(8);
+        assert_eq!(score_text(ahead, Some((-52, false))), "Vegas 8 · Total -44");
+        assert_eq!(score_text(ahead, Some((-52, true))), "Vegas 8 · Total -52");
         let standard = RecordedScore::Standard(15);
-        assert_eq!(score_text(standard, Some(-52)), "Standard 15");
+        assert_eq!(score_text(standard, Some((-52, false))), "Standard 15");
     }
 
     #[test]

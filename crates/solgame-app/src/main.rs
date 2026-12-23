@@ -662,6 +662,18 @@ fn abandoned_on_replacement(
     record
 }
 
+/// Whether help was used in the deal being played. If that cannot be read the
+/// deal is not praised for something it may not have done.
+fn is_helped(history: &std::io::Result<History>, deal: &Win) -> bool {
+    history.as_ref().is_ok_and(|store| match store.helped() {
+        Ok(helped) => helped.covers(deal, None),
+        Err(error) => {
+            eprintln!("Could not read which deals were helped: {error}");
+            true
+        }
+    })
+}
+
 fn save_win(history: &std::io::Result<History>, win: Win, reduced_motion: bool) -> bool {
     let before = history
         .as_ref()
@@ -678,8 +690,15 @@ fn save_win(history: &std::io::Result<History>, win: Win, reduced_motion: bool) 
         eprintln!("Could not save local game history: {error}");
     }
     win_dialog::set_celebrating(!reduced_motion);
-    let series = series::note_win(&win);
-    win_dialog::open(win, before, ok, recorded, series);
+    let helped = is_helped(history, &win);
+    let how = win_dialog::Saved {
+        before,
+        saved: ok,
+        recorded,
+        series: series::note_win(&win, helped),
+        helped,
+    };
+    win_dialog::open(win, how);
     ok
 }
 
@@ -1242,7 +1261,8 @@ async fn main() {
     let mut history_summary = None;
     let mut stats = statistics::Statistics::default();
     let mut history_selection = history_replay::Selection::default();
-    let mut vegas_total = None::<(AttemptId, Option<i64>)>;
+    let mut open_cards = None::<(AttemptId, RuleGame)>;
+    let mut vegas_total = None::<(AttemptId, Option<i64>, bool)>;
     let mut session_auto = look.auto_move;
     table.inherit_autoplay(session_auto, !quiet_resume);
     if !quiet_resume {
@@ -1394,11 +1414,13 @@ async fn main() {
             vegas_total = None; // Statistics are open and may be reset.
         }
         if matches!(table.progress().score, Some(RecordedScore::Vegas(_))) {
-            if vegas_total.is_none_or(|(deal, _)| deal != id) {
+            if vegas_total.is_none_or(|(deal, ..)| deal != id) {
                 let others = history.as_ref().ok().and_then(|h| h.vegas_total(id).ok());
-                vegas_total = Some((id, others));
+                vegas_total = Some((id, others, is_helped(&history, &table.progress())));
             }
-            chrome::set_vegas_total(vegas_total.and_then(|(_, others)| others));
+            chrome::set_vegas_total(
+                vegas_total.and_then(|(_, others, helped)| Some((others?, helped))),
+            );
         }
         if let Some(example) = &mut practice {
             if example.frame(look, window.focused) {
@@ -1656,6 +1678,65 @@ async fn main() {
                 ));
             } else {
                 chrome::message("Can't start the demo right now.");
+            }
+            present().await;
+            continue;
+        }
+        // The hidden cards, while S is held (#898). The deal is marked first, so
+        // that closing the window cannot undo it. Hints and Auto never see them.
+        let ctrl = is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl);
+        let wants_open = is_key_down(KeyCode::S)
+            && !ctrl
+            && may_interrupt
+            && !menu.consumed
+            && !menu.pauses_auto
+            && !raw_hold
+            && !raw_release;
+        if !wants_open {
+            open_cards = None;
+        } else if open_cards.is_some() || is_key_pressed(KeyCode::S) {
+            let record = table.progress();
+            let message = if !view_options::current().reveal {
+                "Turn on Show hidden cards in the Options menu first."
+            } else if !table.game.has_hidden_cards() {
+                "There are no hidden cards on the table."
+            } else {
+                let marked = |id| open_cards.as_ref().is_some_and(|(open, _)| *open == id);
+                if !marked(record.attempt) {
+                    let store = history.as_ref().map_err(ToString::to_string);
+                    let noted = store
+                        .and_then(|store| store.record_helped(record).map_err(|e| e.to_string()));
+                    open_cards = match noted {
+                        Ok(_) => {
+                            vegas_total = None;
+                            Some((record.attempt, table.game.with_open_cards()))
+                        }
+                        Err(error) => {
+                            eprintln!("Could not mark the deal as helped: {error}");
+                            None
+                        }
+                    };
+                }
+                if open_cards.is_some() {
+                    "Hidden cards shown. This deal does not count in statistics."
+                } else {
+                    "Could not mark this deal as helped, so its cards stay hidden."
+                }
+            };
+            generic_down = None;
+            held::take();
+            clicks = table_input::Clicks::default();
+            if let Some((_, open)) = &mut open_cards {
+                std::mem::swap(&mut table.game, open);
+            }
+            draw_board!();
+            if let Some((_, open)) = &mut open_cards {
+                std::mem::swap(&mut table.game, open);
+            }
+            if open_cards.is_some() {
+                chrome::message(message);
+            } else {
+                checkpoint_status = Some(message.into());
             }
             present().await;
             continue;
@@ -1973,7 +2054,8 @@ async fn main() {
                 | chrome::Tool::ZoomIn
                 | chrome::Tool::ZoomOut
                 | chrome::Tool::ZoomReset
-                | chrome::Tool::ZoomPerGame),
+                | chrome::Tool::ZoomPerGame
+                | chrome::Tool::Reveal),
             ) => {
                 view_options::toggle(tool);
                 if tool == chrome::Tool::ZoomPerGame {

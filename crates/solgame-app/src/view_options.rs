@@ -16,6 +16,8 @@ pub struct View {
     /// Each game remembers its own zoom (#899).
     pub zoom_per_game: bool,
     pub contrast: bool,
+    /// Hidden cards may be shown, which marks the deal as helped (#898).
+    pub reveal: bool,
     pub toolbar: bool,
     pub status: bool,
     pub fullscreen: bool,
@@ -27,6 +29,7 @@ impl Default for View {
             zoom: 100,
             zoom_per_game: false,
             contrast: false,
+            reveal: false,
             toolbar: true,
             status: true,
             fullscreen: false,
@@ -111,6 +114,7 @@ impl View {
             zoom: 100,
             zoom_per_game: has("zoom-per-game=true"),
             contrast: has("contrast=true"),
+            reveal: has("reveal=true"),
             toolbar: !has("toolbar=false"),
             status: !has("status=false"),
             fullscreen: has("fullscreen=true"),
@@ -118,11 +122,12 @@ impl View {
     }
     fn encode(self) -> String {
         format!(
-            "toolbar={}\nstatus={}\nfullscreen={}\ncontrast={}\nzoom-per-game={}\nautosave={}\n",
+            "toolbar={}\nstatus={}\nfullscreen={}\ncontrast={}\nreveal={}\nzoom-per-game={}\nautosave={}\n",
             self.toolbar,
             self.status,
             self.fullscreen,
             self.contrast,
+            self.reveal,
             self.zoom_per_game,
             self.autosave
         )
@@ -183,6 +188,7 @@ pub fn toggle(tool: Tool) {
     let mut view = current();
     match tool {
         Tool::Autosave => view.autosave = !view.autosave,
+        Tool::Reveal => view.reveal = !view.reveal,
         Tool::Contrast => view.contrast = !view.contrast,
         Tool::ZoomIn => view.zoom = (view.zoom + 25).min(200),
         Tool::ZoomOut => view.zoom = view.zoom.saturating_sub(25).max(100),
@@ -214,6 +220,7 @@ fn view_options_round_trip() {
         let v = View {
             autosave: bits & 1 != 0,
             contrast: bits & 1 != 0,
+            reveal: bits & 4 != 0,
             zoom: 100,
             zoom_per_game: bits & 2 != 0,
             toolbar: bits & 1 != 0,

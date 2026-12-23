@@ -48,6 +48,8 @@ pub enum Command {
     ZoomReset,
     /// Whether each game remembers its own zoom (#899).
     ZoomPerGame,
+    /// Whether hidden cards are shown while S is held (#898).
+    Reveal,
     /// Menu only: freezes the clock, Auto and gestures until resumed.
     Pause,
     /// Menu only: cycles the animation speed.
@@ -131,6 +133,7 @@ impl Command {
             Self::ZoomOut => ("Zoom out", KeyCode::Minus, true),
             Self::ZoomReset => ("Reset zoom", KeyCode::Key0, true),
             Self::ZoomPerGame => ("Zoom per game", KeyCode::Key0, false),
+            Self::Reveal => ("Show hidden cards", KeyCode::S, false),
             Self::Contrast => ("High contrast", KeyCode::K, true),
             Self::Pause => ("Pause", KeyCode::P, false),
             Self::Speed => ("Animation speed", KeyCode::J, true),
@@ -163,6 +166,7 @@ impl Command {
         match key {
             KeyCode::Equal => "Ctrl++".into(),
             KeyCode::Minus => "Ctrl+-".into(),
+            KeyCode::S if !ctrl => "Hold S".into(),
             KeyCode::Key0 if ctrl => "Ctrl+0".into(),
             KeyCode::Key0 => "0".into(),
             KeyCode::Comma => "Ctrl+,".into(),
@@ -234,6 +238,7 @@ pub const MENUS: [(&str, &[Command]); 5] = [
             Command::Spacing,
             Command::AutoStart,
             Command::Autosave,
+            Command::Reveal,
         ],
     ),
     (

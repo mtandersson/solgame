@@ -203,6 +203,18 @@ fn games_are_found_by_their_other_names() {
 }
 
 #[test]
+fn a_whole_title_comes_before_titles_with_the_same_words() {
+    let mut picker = Catalog::new(Variant::DRAW_ONE);
+    for query in ["seven by", "Seven by Seven"] {
+        picker.query = query.into();
+        picker.rebuild();
+    }
+    assert!(picker.matches.len() > 1);
+    assert_eq!(VARIANTS[picker.matches[0]].title(), "Seven by Seven");
+    assert_eq!(picker.selected, picker.matches[0]);
+}
+
+#[test]
 fn other_names_are_real_names_that_no_other_game_has_as_its_title() {
     for game in VARIANTS.iter() {
         for other in game.metadata().other_names {

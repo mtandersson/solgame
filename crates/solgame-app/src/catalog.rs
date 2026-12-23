@@ -437,9 +437,12 @@ impl Catalog {
             }),
         }
         // Titles come first, so that Enter opens the game that was typed.
-        let by_title = |i: &usize| gallery::titled(self.games[*i], &query);
-        self.matches.sort_by_key(|i| !by_title(i));
-        let better = self.matches.first().is_some_and(by_title) && !by_title(&self.selected);
+        let closeness = |i: &usize| gallery::closeness(self.games[*i], &query);
+        self.matches.sort_by_key(closeness);
+        let better = self
+            .matches
+            .first()
+            .is_some_and(|first| closeness(first) < closeness(&self.selected));
         if better || !self.matches.contains(&self.selected) {
             self.selected = self.matches.first().copied().unwrap_or(0);
         }

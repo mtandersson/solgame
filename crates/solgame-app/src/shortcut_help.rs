@@ -20,6 +20,10 @@ const PEEK: (&str, &str) = (
     "Ctrl+Right-click / V",
     "Inspect a partly covered face-up card · arrows browse · Esc closes",
 );
+const FITS: (&str, &str) = (
+    "Hold on a pile",
+    "Light up open cards that fit · yellow now, blue once free",
+);
 const HINT_SHORTCUT: (&str, &str) = ("H", "Show a hint; press again for the next move");
 const FOUNDATION_SHORTCUT: (&str, &str) = (
     "Q / Right-click",
@@ -138,6 +142,7 @@ pub const PYRAMID_COMMON: &[(&str, &str)] = &[
     ),
     ("H", "Show the next legal move hint"),
     PEEK,
+    FITS,
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     (
@@ -169,6 +174,7 @@ const GOLF_COMMON: &[(&str, &str)] = &[
     ),
     ("H", "Show the next legal move hint"),
     PEEK,
+    FITS,
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     (
@@ -198,6 +204,7 @@ pub const COMMON: &[(&str, &str)] = &[
     ("Enter / Space", "Select or move a card or sequence"),
     ("H", "Show the next legal move hint"),
     PEEK,
+    FITS,
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     (
@@ -234,6 +241,7 @@ pub const PAIR_ROWS_COMMON: &[(&str, &str)] = &[
     ("Enter / Space", "Select or remove cards, or use the stock"),
     ("H", "Show the next legal move hint"),
     PEEK,
+    FITS,
     ("U / Ctrl+Z", "Undo the last move"),
     ("Ctrl+Y / Ctrl+Shift+Z", "Redo the last undone move"),
     (
@@ -303,9 +311,9 @@ mod tests {
             assert!(common.iter().any(|(key, _)| *key == "F11 / F12"));
             assert!(common.contains(&SHORTCUTS_HELP));
             assert!(common.iter().any(|(key, _)| *key == "F5"));
-            // Nineteen rows at the renderer's 22 px spacing end at y537,
+            // Twenty rows at the renderer's 22 px spacing end at y559,
             // safely above the Help body bottom at y582.
-            assert!(common.len() + variant.specific().len() <= 19);
+            assert!(common.len() + variant.specific().len() <= 20);
             assert!(common.iter().any(|(key, _)| *key == "H"));
             assert_eq!(
                 variant.specific().contains(&FOUNDATION_SHORTCUT),

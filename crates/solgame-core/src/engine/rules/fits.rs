@@ -1,0 +1,227 @@
+//! Which open cards belong on a pile, also those that other cards still cover.
+
+use super::super::spec::{MaxRun, PairReach};
+use super::{Action, Game as _, RuleGame, ZoneId, ZoneRole};
+use crate::Card;
+
+/// An open card that the rules let onto the pile asked about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Fit {
+    pub zone: ZoneId,
+    pub index: usize,
+    /// Whether it can go there now, with the cards that lie on it.
+    pub now: bool,
+}
+
+impl RuleGame {
+    /// Whether the rules ever let a card onto `to` by hand.
+    pub fn takes_cards(&self, to: ZoneId) -> bool {
+        let Some(role) = self.role(to) else {
+            return false;
+        };
+        self.spec.clock.is_none()
+            && (self.spec.gap_redeals().is_some() && role == ZoneRole::Tableau
+                || self.spec.rules.iter().any(|rule| rule.to == role)
+                || self
+                    .spec
+                    .pair
+                    .as_ref()
+                    .is_some_and(|pair| pair.from.contains(&role)))
+    }
+
+    /// Every open card in the other piles that fits on `to`, or that pairs with
+    /// the card on top of it. Where any card at all may go, or where distance
+    /// decides, only those that can go now.
+    pub fn fitting(&self, to: ZoneId) -> Vec<Fit> {
+        if !self.takes_cards(to) {
+            return Vec::new();
+        }
+        let takes_anything = self.zone(to).is_empty()
+            && self
+                .vacancy(to)
+                .is_some_and(|vacancy| vacancy.rank.is_none() && vacancy.suit.is_none());
+        let near_only = self.spec.reach.is_some()
+            || self
+                .spec
+                .pair
+                .as_ref()
+                .is_some_and(|pair| pair.reach != PairReach::Any);
+        let only_now = takes_anything || near_only;
+        (0..self.spec.zones.len())
+            .map(|zone| ZoneId(zone as u16))
+            .filter(|&zone| zone != to)
+            .flat_map(|zone| {
+                self.zone(zone)
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, card)| card.face_up)
+                    .map(move |(index, card)| (zone, index, card.card))
+            })
+            .filter_map(|(zone, index, card)| {
+                let now = self.goes_now(zone, index, to);
+                (now || !only_now && self.would_fit(zone, index, card, to)).then_some(Fit {
+                    zone,
+                    index,
+                    now,
+                })
+            })
+            .collect()
+    }
+
+    fn goes_now(&self, from: ZoneId, index: usize, to: ZoneId) -> bool {
+        let count = self.zone(from).len() - index;
+        let whole_pile = self.moves_whole_piles(from, to);
+        // A whole pile is known by its top card.
+        let count = match (whole_pile, count) {
+            (true, 1) => self.zone(from).len(),
+            (true, _) => return false,
+            (false, count) => count,
+        };
+        let Ok(count) = u8::try_from(count) else {
+            return false;
+        };
+        self.can_apply(Action::Move { from, count, to })
+            || self.can_apply(Action::CompoundMove { from, count, to })
+            || count == 1 && self.can_apply(Action::Pair(from, to))
+            || u16::try_from(index)
+                .is_ok_and(|index| self.can_apply(Action::ExtractBuried { from, index, to }))
+    }
+
+    fn moves_whole_piles(&self, from: ZoneId, to: ZoneId) -> bool {
+        self.role(from)
+            .zip(self.role(to))
+            .and_then(|(from, to)| self.rule_for(from, to))
+            .is_some_and(|rule| rule.max_run == MaxRun::WholePile)
+    }
+
+    /// Whether `card` alone would fit if nothing lay on it.
+    fn would_fit(&self, from: ZoneId, index: usize, card: Card, to: ZoneId) -> bool {
+        let (Some(from_role), Some(to_role)) = (self.role(from), self.role(to)) else {
+            return false;
+        };
+        if let Some(pair) = &self.spec.pair {
+            if pair.from.contains(&from_role) && pair.from.contains(&to_role) {
+                return self
+                    .zone(to)
+                    .last()
+                    .is_some_and(|top| top.face_up && pair.matching.holds(card, top.card));
+            }
+        }
+        if self.moves_whole_piles(from, to) && index + 1 != self.zone(from).len() {
+            return false;
+        }
+        self.rule_for(from_role, to_role)
+            .is_some_and(|rule| self.check_landing(from, card, 1, to, rule).is_ok())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::registry;
+    use super::*;
+
+    /// Random play in every game: whatever can go now is listed as such, nothing
+    /// else is, and no face-down card is ever given away.
+    #[test]
+    fn the_list_agrees_with_the_legal_moves_of_every_game() {
+        for entry in registry::entries() {
+            let mut game = entry.start(3).unwrap();
+            let mut pick = 7;
+            for _ in 0..25 {
+                let actions = game.legal_actions();
+                for to in (0..game.spec().zones.len()).map(|zone| ZoneId(zone as u16)) {
+                    let fits = game.fitting(to);
+                    for fit in &fits {
+                        assert!(game.zone(fit.zone)[fit.index].face_up);
+                        assert_ne!(fit.zone, to);
+                    }
+                    if game.spec().clock.is_some() {
+                        continue;
+                    }
+                    for action in &actions {
+                        let from = match *action {
+                            Action::Move { from, to: end, .. } if end == to => from,
+                            Action::Pair(a, b) if b == to => a,
+                            Action::Pair(a, b) if a == to => b,
+                            _ => continue,
+                        };
+                        // Rows of gaps list the bare card the gap asks for.
+                        assert!(
+                            fits.iter().any(|fit| fit.now && fit.zone == from),
+                            "{}: {action:?}",
+                            entry.id().as_str()
+                        );
+                    }
+                }
+                if actions.is_empty() {
+                    break;
+                }
+                pick = (pick * 7919 + 13) % 1_000_003;
+                game.apply(actions[pick % actions.len()]).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn covered_cards_fit_but_not_yet() {
+        let mut covered = 0;
+        for seed in 0..20 {
+            let game = registry::lookup_str("freecell")
+                .unwrap()
+                .start(seed)
+                .unwrap();
+            for to in game.spec().zones_of(ZoneRole::Tableau) {
+                let top = game.zone(to).last().unwrap().card;
+                let fits = game.fitting(to);
+                // Both cards one lower in the other colour, unless in this column.
+                let own = game
+                    .zone(to)
+                    .iter()
+                    .filter(|c| {
+                        c.card.rank.value() + 1 == top.rank.value()
+                            && c.card.suit.is_red() != top.suit.is_red()
+                    })
+                    .count();
+                let expected = if top.rank == crate::Rank::Ace {
+                    0
+                } else {
+                    2 - own
+                };
+                assert_eq!(fits.len(), expected, "deal {seed}: {top:?}");
+                covered += fits.iter().filter(|fit| !fit.now).count();
+            }
+            // Any card may go to a cell, so only those that can go now light up.
+            let cell = game.spec().first_of(ZoneRole::Cell).unwrap();
+            let fits = game.fitting(cell);
+            assert!(fits.len() == 8 && fits.iter().all(|fit| fit.now));
+        }
+        assert!(covered > 100);
+    }
+
+    #[test]
+    fn a_pair_is_shown_even_while_it_is_covered() {
+        let game = registry::lookup_str("pyramid-single-pass")
+            .unwrap()
+            .start(1)
+            .unwrap();
+        let mut covered = 0;
+        for to in (0..game.spec().zones.len()).map(|zone| ZoneId(zone as u16)) {
+            for fit in game.fitting(to) {
+                let [a, b] = [to, fit.zone].map(|zone| game.zone(zone).last().unwrap().card);
+                assert_eq!(a.rank.value() + b.rank.value(), 13);
+                covered += usize::from(!fit.now);
+            }
+        }
+        assert!(covered > 0);
+    }
+
+    #[test]
+    fn cards_too_far_away_to_pair_are_not_shown() {
+        for id in ["aces-square", "monte-carlo", "neighbour"] {
+            let game = registry::lookup_str(id).unwrap().start(1).unwrap();
+            for to in (0..game.spec().zones.len()).map(|zone| ZoneId(zone as u16)) {
+                assert!(game.fitting(to).iter().all(|fit| fit.now), "{id}");
+            }
+        }
+    }
+}

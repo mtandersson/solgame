@@ -3,9 +3,9 @@
 //! A paint may itself advance visual effects; never run it for a consumed modal frame.
 use super::{
     animate_table, button_rect, card_flight, checkpoint_message, chrome, command, cycle_appearance,
-    drag_held, draw_flights, draw_foundation_motion, generic_held, generic_hit, generic_layout,
-    generic_release_is_click, held, klondike_family, motion_speed, redo_pressed, release,
-    render_generic, run_clear, save_win, shared_auto_key, shared_click, shared_keys,
+    drag_held, draw_flights, draw_foundation_motion, fit_cues, generic_held, generic_hit,
+    generic_layout, generic_release_is_click, held, klondike_family, motion_speed, redo_pressed,
+    release, render_generic, run_clear, save_win, shared_auto_key, shared_click, shared_keys,
     shared_right_click, table_input, victory, Action, Appearance, DealMotion, FoundationMotion,
     GenericOutcome, GenericSpot, GenericTable, Gesture, Hints, History, InputStyle, Win, BTNS,
     RULES_BUTTON,
@@ -41,7 +41,10 @@ pub(super) struct BoardInput {
     pub(super) left_down: bool,
     pub(super) left_released: bool,
     pub(super) interrupted: bool,
+    /// A right press that nothing else wants.
     pub(super) right_allowed: bool,
+    pub(super) right_down: bool,
+    pub(super) right_released: bool,
     pub(super) request_hint: bool,
     pub(super) reduced_motion: bool,
     pub(super) menu_pauses_auto: bool,
@@ -162,14 +165,19 @@ impl BoardFrame<'_> {
             );
             if !effect.apply_focus_visibility(self.keys) {
                 if input.right_allowed {
-                    if shared_right_click(self.active, input.mouse, *self.look) {
-                        *self.keys = false;
-                    }
+                    let plays = self.look.input != InputStyle::Drag;
+                    fit_cues::set(generic_hit(self.active, input.mouse).map(|spot| {
+                        fit_cues::Press::right(spot.zone, input.mouse, get_time(), plays)
+                    }));
                 } else if input.left_pressed {
                     *self.keys = false;
                     self.active.stop_finish();
                     *self.generic_down =
                         generic_hit(self.active, input.mouse).map(|spot| (spot, input.mouse));
+                    fit_cues::set(
+                        self.generic_down
+                            .map(|(spot, at)| fit_cues::Press::left(spot.zone, at, get_time())),
+                    );
                 }
             }
             // Not chained to the press: a quick click can land both in one frame.
@@ -197,6 +205,7 @@ impl BoardFrame<'_> {
                 }
             }
         }
+        self.end_fit_cues(input, action.is_some());
         if input.left_released {
             // A release swallowed by a command or Escape ends the press too.
             *self.generic_down = None;
@@ -219,6 +228,34 @@ impl BoardFrame<'_> {
             was_holding,
             undo,
             action,
+        }
+    }
+    /// The cards that fit stay lit while the button is down and the pointer still.
+    /// A right button released before they were lit was a click.
+    fn end_fit_cues(&mut self, input: &BoardInput, command: bool) {
+        let Some(press) = fit_cues::press() else {
+            return;
+        };
+        let stopped = command
+            || input.key_count != 0
+            || self.confirm.is_some()
+            || (input.raw_press && press.is_right());
+        let (down, released) = if press.is_right() {
+            (input.right_down, input.right_released)
+        } else {
+            (input.left_down, input.left_released)
+        };
+        if !stopped
+            && released
+            && press.plays
+            && !press.shows(get_time())
+            && shared_right_click(self.active, press.at, *self.look)
+        {
+            *self.keys = false;
+        }
+        let dragged = !press.is_right() && press.moved(input.mouse);
+        if stopped || released || !down || dragged {
+            fit_cues::set(None);
         }
     }
     pub(super) fn tick(
@@ -251,6 +288,7 @@ impl BoardFrame<'_> {
                 || input.left_pressed
                 || before.was_holding
                 || self.generic_down.is_some()
+                || fit_cues::press().is_some()
                 || self.deal_motion.active()
                 || input.request_hint
                 || self.confirm.is_some(),

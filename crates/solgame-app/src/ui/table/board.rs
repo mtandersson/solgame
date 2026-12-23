@@ -382,6 +382,7 @@ pub(crate) fn render_generic(
         if look.drop_hints {
             drop_targets::shared(active, &b);
         }
+        crate::fit_cues::draw(active, &b);
         held::draw(look);
     }
     if active.uses_group_selection() {
@@ -420,6 +421,8 @@ pub(crate) fn render_generic(
         "Dealing… Click to skip, or use the keyboard to play.".into()
     } else if active.game.outcome() == GenericOutcome::Won {
         format!("You won! {}", active.announcement())
+    } else if let Some(fits) = crate::fit_cues::message(active) {
+        fits
     } else if active.is_finishing() {
         format!(
             "Finishing: {} left. Esc or click to stop.",

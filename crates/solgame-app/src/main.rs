@@ -26,6 +26,7 @@ mod deal_picker;
 mod dialog_style;
 mod drop_targets;
 mod empty_pile;
+mod fit_cues;
 mod foundation_motion;
 mod held;
 mod help_map;
@@ -1861,21 +1862,20 @@ async fn main() {
                 || !keys_pressed.is_empty()
                 || deal_motion.active(),
         );
-        let right_allowed = look.input != InputStyle::Drag
-            && right_click_allowed(
-                right_pressed
-                    && !is_key_down(KeyCode::LeftControl)
-                    && !is_key_down(KeyCode::RightControl),
-                overlay,
-                raw_press
-                    || raw_hold
-                    || raw_release
-                    || middle_or_wheel
-                    || prev_held.is_some()
-                    || generic_down.is_some()
-                    || !keys_pressed.is_empty(),
-                deal_motion.active(),
-            );
+        let right_allowed = right_click_allowed(
+            right_pressed
+                && !is_key_down(KeyCode::LeftControl)
+                && !is_key_down(KeyCode::RightControl),
+            overlay,
+            raw_press
+                || raw_hold
+                || raw_release
+                || middle_or_wheel
+                || prev_held.is_some()
+                || generic_down.is_some()
+                || !keys_pressed.is_empty(),
+            deal_motion.active(),
+        );
 
         // Preserve the pre-interruption motion state and physical input even
         // when an overlay or another shortcut consumes it before the board.
@@ -2514,6 +2514,8 @@ async fn main() {
             left_released,
             interrupted,
             right_allowed,
+            right_down: is_mouse_button_down(MouseButton::Right),
+            right_released: is_mouse_button_released(MouseButton::Right),
             request_hint,
             reduced_motion,
             menu_pauses_auto: menu.pauses_auto,

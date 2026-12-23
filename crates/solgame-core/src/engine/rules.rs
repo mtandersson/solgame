@@ -1,6 +1,7 @@
 //! The generic engine: interprets a [`GameSpec`] over zones of cards.
 
 mod compound;
+mod fits;
 mod opening;
 mod redeal;
 mod removal;
@@ -8,6 +9,7 @@ mod stock;
 
 use std::sync::Arc;
 
+pub use fits::Fit;
 use opening::deal;
 
 #[cfg(test)]

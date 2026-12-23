@@ -122,6 +122,9 @@ on the spade two. This priority preserves the existing foundation shortcut.
 For a run, click its first exposed band. The first legal tableau column wins.
 With both options off, the board and undo history should stay unchanged.
 
+A right press held longer than a click plays nothing. It lights up the open cards
+that fit on the pile, until the button is released.
+
 ## Double-click destinations
 
 Repeat the seed 36 test with two left clicks and the separate Double-click

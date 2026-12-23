@@ -14,6 +14,7 @@ pub fn smokey() -> Arc<GameSpec> {
     Table {
         onto: SAME_COLOUR,
         run: SAME_SUIT,
+        takeback: true,
         ..Table::new(
             1,
             7,
@@ -40,7 +41,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sm
             "Move several cards together only if they are an ordered run of one suit.",
             KINGS,
             "Turn up any hidden card you uncover.",
-            "Cards stay on the foundations once played there.",
+            "You can bring the top card of a foundation back if it fits a column.",
         ],
     },
     difficulty: Difficulty::Moderate,

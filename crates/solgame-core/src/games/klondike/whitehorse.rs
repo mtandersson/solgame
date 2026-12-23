@@ -17,6 +17,7 @@ pub fn whitehorse() -> Arc<GameSpec> {
             role: ZoneRole::Tableau,
             face_up: true,
         }],
+        takeback: true,
         ..Table::new(
             1,
             7,
@@ -49,7 +50,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wh
             "A vacant column takes the top waste card at once, or the next stock card if the waste is empty.",
             "When both are gone, only a King or a run led by one can fill a gap.",
             "Carry an ordered open run as one.",
-            "Cards stay on the foundations once played there.",
+            "You can bring the top card of a foundation back if it fits a column.",
         ],
     },
     difficulty: Difficulty::Easy,

@@ -768,19 +768,6 @@ fn agnes_sorel_starts_every_home_on_the_dealt_rank_and_wraps() {
 }
 
 #[test]
-fn irmgard_alone_takes_cards_back_from_the_foundations() {
-    for case in cases() {
-        let takes_back = registry::lookup_str(case.id)
-            .unwrap()
-            .spec()
-            .rules
-            .iter()
-            .any(|rule| rule.from == ZoneRole::Foundation);
-        assert_eq!(takes_back, case.id == "irmgard", "{}", case.id);
-    }
-}
-
-#[test]
 fn batsford_again_keeps_three_kings() {
     let game = start("batsford-again", 0);
     let reserve = zones(&game, ZoneRole::Reserve);

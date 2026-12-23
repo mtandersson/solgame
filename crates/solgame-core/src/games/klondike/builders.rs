@@ -115,7 +115,7 @@ pub(crate) fn build(
         rules: [
             Some(to_tableau(ZoneRole::Tableau)),
             layout.has_waste().then(|| to_tableau(ZoneRole::Waste)),
-            (!layout.is_whitehead()).then(|| to_tableau(ZoneRole::Foundation)),
+            Some(to_tableau(ZoneRole::Foundation)),
             Some(to_foundation(ZoneRole::Tableau)),
             layout.has_waste().then(|| to_foundation(ZoneRole::Waste)),
         ]
@@ -175,6 +175,21 @@ pub(crate) fn tableau_rules(spec: &mut GameSpec) -> impl Iterator<Item = &mut Mo
     spec.rules
         .iter_mut()
         .filter(|rule| rule.to == ZoneRole::Tableau)
+}
+
+/// Lets the top card of a foundation return to a column, one card at a time and
+/// where the building rules of the columns accept it.
+pub(super) fn allow_takeback(spec: &mut GameSpec) {
+    let build = *spec
+        .rules
+        .iter()
+        .find(|rule| (rule.from, rule.to) == (ZoneRole::Tableau, ZoneRole::Tableau))
+        .expect("columns are built");
+    spec.rules.push(MoveRule {
+        from: ZoneRole::Foundation,
+        max_run: MaxRun::One,
+        ..build
+    });
 }
 
 pub(super) fn keep_six_columns(spec: &mut GameSpec) {

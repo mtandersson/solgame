@@ -80,6 +80,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ba
             "Build columns downward in alternating colours; a correctly packed exposed run can move together. Only a King can head an empty column.",
             "Store up to three single Kings from tableau or waste in the reserve. Only its top King is playable, to a column or foundation.",
             "Start a foundation with an Ace and follow it with the next rank in the same suit.",
+            "You can bring the top card of a foundation back if it fits a column.",
         ],
     },
     difficulty: Difficulty::Hard,

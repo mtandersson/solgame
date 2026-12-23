@@ -13,6 +13,7 @@ pub const HARP: &str = IDENTITY.key;
 pub fn harp() -> Arc<GameSpec> {
     Table {
         max_run: MaxRun::One,
+        takeback: true,
         ..Table::new(
             2,
             9,
@@ -39,7 +40,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ha
             KINGS,
             "Move single cards only, never a run.",
             "Turn up any hidden card you uncover.",
-            "Cards stay on the foundations once played there.",
+            "You can bring the top card of a foundation back if it fits a column.",
         ],
     },
     difficulty: Difficulty::Hard,

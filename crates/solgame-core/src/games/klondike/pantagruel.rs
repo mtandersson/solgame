@@ -13,6 +13,7 @@ pub const PANTAGRUEL: &str = IDENTITY.key;
 pub fn pantagruel() -> Arc<GameSpec> {
     Table {
         empty: EmptyAccepts::Any,
+        takeback: true,
         ..Table::new(
             2,
             9,
@@ -38,7 +39,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pa
             ALTERNATE,
             "An empty column takes any single card or movable run.",
             "Turn up any hidden card you uncover.",
-            "Cards stay on the foundations once played there.",
+            "You can bring the top card of a foundation back if it fits a column.",
         ],
     },
     difficulty: Difficulty::Moderate,

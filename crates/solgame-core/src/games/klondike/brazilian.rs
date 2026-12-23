@@ -11,7 +11,11 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("brazilian", "Brazilian",
 pub const BRAZILIAN: &str = IDENTITY.key;
 
 pub fn brazilian() -> Arc<GameSpec> {
-    Table::new(2, 10, Feed::Rows).build(IDENTITY)
+    Table {
+        takeback: true,
+        ..Table::new(2, 10, Feed::Rows)
+    }
+    .build(IDENTITY)
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, brazilian, CatalogDetails {
@@ -28,7 +32,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, br
             KINGS,
             "Carry an ordered open run as one.",
             "Turn up any hidden card you uncover.",
-            "Cards stay on the foundations once played there.",
+            "You can bring the top card of a foundation back if it fits a column.",
         ],
     },
     difficulty: Difficulty::Hard,

@@ -34,7 +34,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wh
             "Build downward within one colour. Ordinary group moves take only same-suit descending groups.",
             "Move a mixed-suit run of one colour if spare columns let you move its same-suit packets separately.",
             "An empty column accepts any exposed card or movable group.",
-            "Cards cannot be taken back from the foundations.",
+            "You can bring the top card of a foundation back if it fits a column.",
         ],
     },
     difficulty: Difficulty::Moderate,

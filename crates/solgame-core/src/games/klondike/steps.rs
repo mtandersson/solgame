@@ -31,6 +31,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st
             "Carry an exposed descending run in alternating colours, or play the top card of the waste.",
             "Any exposed card or valid run may fill a vacant column.",
             "Start an empty foundation with any Ace, then build up in that suit.",
+            "You can bring the top card of a foundation back if it fits a column.",
         ],
     },
     difficulty: Difficulty::Moderate,

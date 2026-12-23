@@ -15,6 +15,7 @@ pub fn double_easthaven() -> Arc<GameSpec> {
     Table {
         empty: EmptyAccepts::Any,
         opening: equal(8, 3, 1),
+        takeback: true,
         ..Table::new(2, 8, Feed::Rows)
     }
     .build(IDENTITY)
@@ -34,7 +35,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
             "An empty column takes any single card or movable run.",
             "Carry an ordered open run as one.",
             "Turn up any hidden card you uncover.",
-            "Cards stay on the foundations once played there.",
+            "You can bring the top card of a foundation back if it fits a column.",
         ],
     },
     difficulty: Difficulty::Hard,

@@ -1,31 +1,22 @@
 use std::sync::Arc;
 
-use super::builders::validated;
-use super::table::{equal, Feed, Table, ALTERNATING, KINGS_ONLY};
+use super::table::{equal, Feed, Table};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText, ALTERNATE, KINGS,
 };
-use crate::engine::{GameSpec, MaxRun, MoveRule, ZoneRole};
+use crate::engine::GameSpec;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("irmgard", "Irmgard", None);
 pub const IRMGARD: &str = IDENTITY.key;
 
 pub fn irmgard() -> Arc<GameSpec> {
-    let table = Table {
+    Table {
         opening: equal(9, 3, 1),
+        takeback: true,
         ..Table::new(2, 9, Feed::Rows)
-    };
-    let mut spec = table.spec(IDENTITY);
-    spec.rules.push(MoveRule {
-        from: ZoneRole::Foundation,
-        to: ZoneRole::Tableau,
-        max_run: MaxRun::One,
-        run: ALTERNATING,
-        onto: ALTERNATING,
-        empty: KINGS_ONLY,
-    });
-    validated(spec)
+    }
+    .build(IDENTITY)
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, irmgard, CatalogDetails {

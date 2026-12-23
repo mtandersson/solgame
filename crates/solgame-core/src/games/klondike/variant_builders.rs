@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use super::builders::{single_pass, tableau_rules, validated, ANY_COLOUR_SUIT};
+use super::builders::{allow_takeback, single_pass, tableau_rules, validated, ANY_COLOUR_SUIT};
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::Rank;
@@ -70,7 +70,7 @@ pub(super) fn two_deck_staircase(
         ]
     })
     .collect();
-    let spec = GameSpec {
+    let mut spec = GameSpec {
         id: GameId::new(identity.key),
         title: identity.title.into(),
         rules_revision: 1,
@@ -100,8 +100,8 @@ pub(super) fn two_deck_staircase(
         flip_exposed: true,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
+    allow_takeback(&mut spec);
+    validated(spec)
 }
 
 pub(super) fn suited_staircase(
@@ -115,7 +115,6 @@ pub(super) fn suited_staircase(
         draw: 1,
         redeals: Redeals::Unlimited,
     });
-    spec.rules.retain(|rule| rule.from != ZoneRole::Foundation);
     let link = Link {
         rank: RankStep::Descending,
         colour: ColourRule::Any,

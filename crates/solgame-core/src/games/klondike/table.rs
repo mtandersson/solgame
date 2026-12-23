@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use super::builders::allow_takeback;
 pub(in crate::games) use super::builders::validated;
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
@@ -62,6 +63,8 @@ pub(in crate::games) struct Table {
     /// A vacant column takes the top of the waste at once, or of the stock when
     /// there is no waste. `empty` applies only when both have run out.
     pub(in crate::games) refill: bool,
+    /// The top card of a foundation may return to a column that takes it.
+    pub(in crate::games) takeback: bool,
 }
 
 impl Table {
@@ -78,6 +81,7 @@ impl Table {
             feed,
             base: Rank::Ace,
             refill: false,
+            takeback: false,
         }
     }
 
@@ -170,7 +174,7 @@ impl Table {
             require_no_empty: false,
             width: DealRowWidth::AllowFinalPartial,
         };
-        GameSpec {
+        let mut spec = GameSpec {
             id: GameId::new(identity.key),
             title: identity.title.into(),
             rules_revision: 1,
@@ -201,7 +205,11 @@ impl Table {
             clock: None,
             flip_exposed: true,
             win: WinRule::AllCardsIn(Foundation),
+        };
+        if self.takeback {
+            allow_takeback(&mut spec);
         }
+        spec
     }
 
     pub(in crate::games) fn build(self, identity: BuiltinIdentity) -> Arc<GameSpec> {

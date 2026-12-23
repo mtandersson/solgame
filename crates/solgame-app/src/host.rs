@@ -67,6 +67,8 @@ pub enum Command {
     ReturnToMark,
     /// Menu and status bar only: the whole position as text (#798).
     CopyState,
+    /// Menu only: everything the player keeps, to and from a file (#892).
+    Backup,
 }
 
 impl Command {
@@ -134,6 +136,7 @@ impl Command {
             Self::Mark => ("Mark position", KeyCode::D, true),
             Self::ReturnToMark => ("Return to mark", KeyCode::U, true),
             Self::CopyState => ("Copy game state", KeyCode::O, true),
+            Self::Backup => ("Back up and restore…", KeyCode::Comma, true),
             Self::Exit => ("Exit", KeyCode::Q, true),
         }
     }
@@ -149,6 +152,7 @@ impl Command {
             KeyCode::Equal => "Ctrl++".into(),
             KeyCode::Minus => "Ctrl+-".into(),
             KeyCode::Key0 => "Ctrl+0".into(),
+            KeyCode::Comma => "Ctrl+,".into(),
             _ => format!("{}{:?}", if ctrl { "Ctrl+" } else { "" }, key),
         }
     }
@@ -171,6 +175,7 @@ pub const MENUS: [(&str, &[Command]); 5] = [
             Command::Change,
             Command::Save,
             Command::Resume,
+            Command::Backup,
             #[cfg(not(target_arch = "wasm32"))]
             Command::Exit,
         ],

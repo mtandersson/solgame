@@ -2,6 +2,7 @@
 pub mod announcer;
 #[doc(hidden)]
 pub mod auto_pacing;
+pub mod backup;
 pub mod board;
 pub mod card_spacing;
 mod desktop;

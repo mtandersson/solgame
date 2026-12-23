@@ -11,6 +11,7 @@ mod appearance_panel;
 mod art;
 mod auto_policy;
 mod autosave;
+mod backup_dialog;
 mod board_render;
 mod card_flight;
 mod card_overview;
@@ -903,6 +904,7 @@ async fn choose_opening_game(
     look: Appearance,
     history: &std::io::Result<History>,
     resume_failed: bool,
+    imported: Option<&str>,
 ) -> Option<(Option<PreparedCheckpoint>, Option<CatalogVariant>)> {
     // Without a deal to resume (zero moves, finished, or resume disabled) the
     // picker still opens on the patience played last, not on Klondike.
@@ -975,9 +977,11 @@ async fn choose_opening_game(
                 CatalogAction::KeepOpen => chooser.draw_with_notice(
                     frame,
                     cursor,
-                    resume_failed.then_some(
-                        "Could not resume the last deal. Its saved file was left untouched.",
-                    ),
+                    resume_failed
+                        .then_some(
+                            "Could not resume the last deal. Its saved file was left untouched.",
+                        )
+                        .or(imported),
                 ),
             }
         } else {
@@ -1001,6 +1005,11 @@ async fn choose_opening_game(
 async fn main() {
     #[cfg(target_arch = "wasm32")]
     solgame_app::files::load();
+    // Before any setting, record or saved deal is read.
+    let imported = solgame_app::backup::Folders::for_user()
+        .ok()
+        .and_then(|folders| folders.apply_staged())
+        .map(backup_dialog::report);
     art::load_fonts();
     view_options::load();
     let monitor = window_size::Monitor::watch(APP_ID);
@@ -1027,7 +1036,9 @@ async fn main() {
                 if let Err(error) = result {
                     eprintln!("Could not restore the last game: {error}");
                 }
-                let Some(choice) = choose_opening_game(look, &history, failed).await else {
+                let Some(choice) =
+                    choose_opening_game(look, &history, failed, imported.as_deref()).await
+                else {
                     return;
                 };
                 choice
@@ -1067,7 +1078,8 @@ async fn main() {
     let mut appearance_focus = 0usize;
     let mut face_picker: Option<FacePicker> = None;
     let mut help = HelpOverlay::default();
-    let mut checkpoint_status = None::<String>;
+    let mut checkpoint_status = imported;
+    let mut restart = false;
     let mut unrecorded_win = false;
     let mut recent = None;
     let mut history_summary = None;
@@ -1109,7 +1121,11 @@ async fn main() {
     #[cfg(target_arch = "wasm32")]
     let mut table_file = autosave::TableFile::for_user();
     loop {
-        if exit_requested() {
+        if restart && cfg!(target_arch = "wasm32") {
+            restart = false;
+            solgame_app::platform::restart();
+        }
+        if restart || exit_requested() {
             break;
         }
         clipboard::settle(&mut checkpoint_status);
@@ -1347,6 +1363,10 @@ async fn main() {
             match open.input(mouse, raw_press) {
                 play_overlay::Outcome::Open => {}
                 play_overlay::Outcome::Close => play_panel = None,
+                play_overlay::Outcome::Restart => {
+                    play_panel = None;
+                    restart = true;
+                }
                 play_overlay::Outcome::Play(day) => {
                     let (variant, seed) = daily::challenge(day);
                     daily_launch = Some((variant.spec_game(), seed, None));
@@ -1586,6 +1606,24 @@ async fn main() {
                 hints.clear();
             } else {
                 chrome::message("Can't open the daily patience right now.");
+            }
+            draw_board!();
+            present().await;
+            continue;
+        }
+        if menu.tool == Some(chrome::Tool::Backup) {
+            if may_interrupt {
+                let playing = table.game.outcome() == GenericOutcome::Playing
+                    && table.attempt_state().1.is_some();
+                play_panel = Some(PlayOverlay::Backup(Box::new(backup_dialog::Dialog::open(
+                    playing.then(|| current_save(&table)),
+                    view_options::current().autosave,
+                ))));
+                generic_down = None;
+                held::take();
+                hints.clear();
+            } else {
+                chrome::message("Can't back up right now.");
             }
             draw_board!();
             present().await;
@@ -2699,5 +2737,8 @@ async fn main() {
         } else if let Err(e) = autosave::retire_readable_last() {
             eprintln!("Could not retire the previous startup record: {e}");
         }
+    }
+    if restart {
+        solgame_app::platform::restart();
     }
 }

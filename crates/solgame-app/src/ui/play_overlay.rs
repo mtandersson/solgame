@@ -2,7 +2,7 @@
 //! notes and the daily patience calendar. One is open at a time, and it takes
 //! all input until the frame after it closes.
 
-use crate::{context_menu, daily, notes, piles};
+use crate::{backup_dialog, context_menu, daily, notes, piles};
 use crate::{context_menu::ContextMenu, daily::Daily, notes::Notes, piles::Piles};
 use macroquad::prelude::Vec2;
 
@@ -11,6 +11,7 @@ pub(crate) enum PlayOverlay {
     Piles(Piles),
     Notes(Notes),
     Daily(Daily),
+    Backup(Box<backup_dialog::Dialog>),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -19,6 +20,8 @@ pub(crate) enum Outcome {
     Close,
     /// Close, and start the daily patience of this day.
     Play(daily::Day),
+    /// Close Solgame and start it again.
+    Restart,
 }
 
 impl PlayOverlay {
@@ -30,6 +33,7 @@ impl PlayOverlay {
             Self::Piles(piles) => piles.input(pressed).into(),
             Self::Notes(notes) => notes.input(pressed).into(),
             Self::Daily(daily) => daily.input(pressed).into(),
+            Self::Backup(backup) => backup.input(pressed).into(),
         }
     }
 
@@ -39,6 +43,7 @@ impl PlayOverlay {
             Self::Piles(piles) => piles.draw(),
             Self::Notes(notes) => notes.draw(),
             Self::Daily(daily) => daily.draw(),
+            Self::Backup(backup) => backup.draw(),
         }
     }
 
@@ -62,6 +67,16 @@ macro_rules! open_or_close {
     )*};
 }
 open_or_close!(context_menu, piles, notes);
+
+impl From<backup_dialog::Outcome> for Outcome {
+    fn from(outcome: backup_dialog::Outcome) -> Self {
+        match outcome {
+            backup_dialog::Outcome::Open => Self::Open,
+            backup_dialog::Outcome::Close => Self::Close,
+            backup_dialog::Outcome::Restart => Self::Restart,
+        }
+    }
+}
 
 impl From<daily::Outcome> for Outcome {
     fn from(outcome: daily::Outcome) -> Self {

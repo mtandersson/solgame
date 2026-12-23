@@ -24,7 +24,7 @@ button { font: inherit; padding: 2px 10px; cursor: pointer; }
 "use strict";
 const status = document.getElementById("status");
 const notice = document.getElementById("notice");
-let started = false, broken = false, closing = 0, copied = 0, audio = null, database = null;
+let started = false, broken = false, restarting = false, picked = null, picker = null, closing = 0, copied = 0, audio = null, database = null;
 
 function fail(text) {
     if (broken) return;
@@ -42,7 +42,7 @@ window.alert = message => console.warn(message);
 window.addEventListener("error", stopped);
 // 1: a deal that is safe if this browser saves. 2: something that is not saved.
 window.addEventListener("beforeunload", event => {
-    if (!broken && (closing === 2 || closing === 1 && !database)) event.preventDefault();
+    if (!broken && !restarting && (closing === 2 || closing === 1 && !database)) event.preventDefault();
 });
 notice.querySelector("button").addEventListener("click", () => {
     notice.hidden = true;
@@ -84,7 +84,7 @@ for (const type of ["keydown", "keyup"]) {
 // F1 to F10 and the arrows. Ctrl+T, Ctrl+W and Ctrl+N cannot be taken over.
 const ctrlKeys = new Set(["KeyA", "KeyB", "KeyC", "KeyD", "KeyE", "KeyF", "KeyG", "KeyH", "KeyI",
     "KeyJ", "KeyK", "KeyL", "KeyM", "KeyO", "KeyP", "KeyR", "KeyS", "KeyU", "KeyV", "KeyX", "KeyY", "KeyZ",
-    "Equal", "Minus", "Digit0", "Enter"]);
+    "Equal", "Minus", "Comma", "Digit0", "Enter"]);
 const altKeys = new Set(["KeyG", "KeyE", "KeyV", "KeyO", "KeyH"]);
 function ownKey(event) {
     if (event.metaKey) return false;
@@ -207,6 +207,40 @@ async function onlyCopy() {
     await claim({ steal: true });
 }
 
+// A transaction waits for the earlier ones, so this runs once all is stored.
+function restart() {
+    setTimeout(() => {
+        if (!database) return;
+        const transaction = database.transaction(STORE);
+        transaction.objectStore(STORE).count();
+        transaction.oncomplete = () => {
+            if (!database) return;
+            restarting = true;
+            location.reload();
+        };
+    });
+}
+function pick(accept) {
+    // Kept, or the browser may drop it while the player is still choosing.
+    const input = picker = document.createElement("input");
+    input.type = "file";
+    input.accept = accept;
+    input.addEventListener("change", async () => {
+        const file = input.files[0];
+        // Solgame refuses larger files; an empty one is refused as well.
+        if (file) picked = file.size > 64 * 1024 * 1024 ? new Uint8Array() : new Uint8Array(await file.arrayBuffer());
+        canvas.focus();
+    });
+    input.click();
+}
+function download(name, bytes) {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
 const memory = (pointer, length) => new Uint8Array(wasm_memory.buffer, pointer, length);
 miniquad_add_plugin({
     register_plugin(imports) {
@@ -231,6 +265,17 @@ miniquad_add_plugin({
             },
             solgame_forget(path, pathLength) {
                 change(new TextDecoder().decode(memory(path, pathLength)), null);
+            },
+            solgame_keeps_files: () => database ? 1 : 0,
+            solgame_restart: restart,
+            solgame_download(name, nameLength, content, length) {
+                download(new TextDecoder().decode(memory(name, nameLength)), memory(content, length).slice());
+            },
+            solgame_pick(accept, length) { pick(new TextDecoder().decode(memory(accept, length))); },
+            solgame_picked_len: () => picked ? picked.length : -1,
+            solgame_picked_read(content) {
+                memory(content, picked.length).set(picked);
+                picked = null;
             },
             solgame_copy(pointer, length) {
                 const text = new TextDecoder().decode(memory(pointer, length));

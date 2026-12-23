@@ -232,6 +232,21 @@ cancels the request. Solgame keeps the original records in a unique
 `reset-backup-*` directory under the native history folder. Backups remain
 available after later writes and are excluded from statistics.
 
+### Back up, restore or move to another computer
+
+**Game > Back up and restore** (Ctrl+,) saves statistics, settings, favourites,
+notes, own rules and unfinished deals to one `.solgame` file in your downloads
+folder. The same dialog lists the backups there and imports one; you can also
+drop a file on the window. It works in both directions between the desktop and
+the browser version.
+
+An import first shows what the file holds. Solgame then restarts and adds it:
+settings are replaced, and favourites, own rules and statistics are added
+together without counting a deal twice. Where both have a note or different
+unfinished deals of a game, the ones already here stay. A damaged file, or one
+from a newer Solgame, changes nothing. The settings from before the last import
+stay in the list.
+
 ### Play Klondike without graphics
 
 Run `cargo run --locked -p solgame-app --bin solgame-play -- --seed 5`.

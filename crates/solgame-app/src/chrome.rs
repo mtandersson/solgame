@@ -66,6 +66,7 @@ pub fn header() {
     note_shown(Tool::Practice);
     note_shown(Tool::Daily);
     note_shown(Tool::Notes);
+    note_shown(Tool::Backup);
     let (can_mark, can_return) = BOOKMARK.get();
     if can_mark {
         note_shown(Tool::Mark);
@@ -658,6 +659,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::Spacing
         | Tool::AutoStart
         | Tool::Notes
+        | Tool::Backup
         | Tool::Mark
         | Tool::ReturnToMark
         | Tool::Piles

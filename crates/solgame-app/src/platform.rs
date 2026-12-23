@@ -33,6 +33,23 @@ mod native {
     pub fn copied() -> Option<bool> {
         Some(true)
     }
+
+    /// Whether files written now are there at the next start.
+    pub fn keeps_files() -> bool {
+        true
+    }
+
+    /// Start Solgame again as it was started. Call last, once all is saved.
+    pub fn restart() {
+        let again = std::env::current_exe().and_then(|program| {
+            std::process::Command::new(program)
+                .args(std::env::args_os().skip(1))
+                .spawn()
+        });
+        if let Err(error) = again {
+            eprintln!("Could not start Solgame again: {error}");
+        }
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -63,6 +80,13 @@ mod web {
         fn solgame_saved_read(index: usize, path: *mut u8, bytes: *mut u8) -> f64;
         fn solgame_keep(path: *const u8, path_len: usize, bytes: *const u8, len: usize, ms: f64);
         fn solgame_forget(path: *const u8, path_len: usize);
+        fn solgame_keeps_files() -> u32;
+        fn solgame_restart();
+        fn solgame_download(name: *const u8, name_len: usize, bytes: *const u8, len: usize);
+        fn solgame_pick(accept: *const u8, len: usize);
+        /// The size of the file the player picked, or -1; reading it takes it.
+        fn solgame_picked_len() -> f64;
+        fn solgame_picked_read(bytes: *mut u8);
     }
 
     // SAFETY (every call below): the page defines these functions before it
@@ -165,6 +189,35 @@ mod web {
 
     pub fn forget_file(path: &str) {
         unsafe { solgame_forget(path.as_ptr(), path.len()) };
+    }
+
+    /// Whether files written now are there at the next visit.
+    pub fn keeps_files() -> bool {
+        unsafe { solgame_keeps_files() != 0 }
+    }
+
+    /// Load the page again once every changed file is stored.
+    pub fn restart() {
+        unsafe { solgame_restart() };
+    }
+
+    pub fn download(name: &str, bytes: &[u8]) {
+        unsafe { solgame_download(name.as_ptr(), name.len(), bytes.as_ptr(), bytes.len()) };
+    }
+
+    /// Let the player choose a file; `picked` returns it once.
+    pub fn pick(accept: &str) {
+        unsafe { solgame_pick(accept.as_ptr(), accept.len()) };
+    }
+
+    pub fn picked() -> Option<Vec<u8>> {
+        let len = unsafe { solgame_picked_len() };
+        (len >= 0.).then(|| {
+            let mut bytes = vec![0; len as usize];
+            // SAFETY: the page fills exactly the length it just reported.
+            unsafe { solgame_picked_read(bytes.as_mut_ptr()) };
+            bytes
+        })
     }
 
     /// Let the page ask before closing when something would be lost.

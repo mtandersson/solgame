@@ -2,8 +2,8 @@
 //!
 //! Notes live only in the player's own config folder (`notes/<game>.txt` for
 //! every deal of a patience, `notes/<game>@<deal>.txt` for one deal). Nothing
-//! else reads them: they never change a deal, and no export, save file or
-//! history record includes them.
+//! else reads them, except a backup the player makes (#892): they never change a
+//! deal, and no save file or history record includes them.
 use crate::{
     appearance::{atomic_save, user_config},
     art::{plate, rgb, words},

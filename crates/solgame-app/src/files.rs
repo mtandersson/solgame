@@ -48,3 +48,28 @@ fn absolute_env(key: &str) -> Option<PathBuf> {
         .map(PathBuf::from)
         .filter(|path| path.is_absolute())
 }
+
+/// Write a whole file that was last changed at `modified`, which history shows
+/// as the date of a win. An earlier file stays if this fails.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn write_dated(
+    path: &std::path::Path,
+    bytes: &[u8],
+    modified: std::time::SystemTime,
+) -> std::io::Result<()> {
+    use std::io::Write as _;
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let scratch = path.with_file_name(format!(".{name}.{}.tmp", std::process::id()));
+    let result = File::create(&scratch)
+        .and_then(|mut file| {
+            file.write_all(bytes)?;
+            // A file system without times still keeps the content.
+            let _ = file.set_modified(modified);
+            file.sync_all()
+        })
+        .and_then(|()| rename(&scratch, path));
+    if result.is_err() {
+        let _ = remove_file(&scratch);
+    }
+    result
+}

@@ -236,6 +236,17 @@ pub fn write(path: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> io::Result<(
     Ok(())
 }
 
+/// Write a whole file that was last changed at `modified`.
+pub fn write_dated(path: &Path, contents: &[u8], modified: SystemTime) -> io::Result<()> {
+    write(path, contents)?;
+    let mut tree = tree();
+    if let Some(Node::File { modified: time, .. }) = tree.get_mut(path) {
+        *time = modified;
+    }
+    changed(&tree, path);
+    Ok(())
+}
+
 pub fn remove_file(path: impl AsRef<Path>) -> io::Result<()> {
     let path = path.as_ref();
     let mut tree = tree();
@@ -418,6 +429,16 @@ mod tests {
         assert_eq!(read(&path).unwrap(), b"old");
         assert_eq!(names(Path::new("/visit/solgame")), ["history"]);
         let modified = symlink_metadata(&path).unwrap().modified().unwrap();
+        assert_eq!(modified, SystemTime::UNIX_EPOCH);
+    }
+
+    #[test]
+    fn a_dated_file_keeps_its_date() {
+        let path = Path::new("/dated/x");
+        create_dir_all("/dated").unwrap();
+        write_dated(path, b"win", SystemTime::UNIX_EPOCH).unwrap();
+        assert_eq!(read(path).unwrap(), b"win");
+        let modified = symlink_metadata(path).unwrap().modified().unwrap();
         assert_eq!(modified, SystemTime::UNIX_EPOCH);
     }
 

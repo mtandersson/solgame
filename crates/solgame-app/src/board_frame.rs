@@ -58,6 +58,12 @@ pub(super) struct MoveFrame {
     action: Option<Action>,
 }
 
+/// Whether a release belongs to a press from before this frame. A quick click or
+/// a tap on a touchpad has both edges in one frame.
+fn ends_earlier_press(pressed: bool, released: bool) -> bool {
+    released && !pressed
+}
+
 impl BoardFrame<'_> {
     pub(super) fn dispatch(
         &mut self,
@@ -87,7 +93,7 @@ impl BoardFrame<'_> {
         let auto_toggle = !input.pause
             && !input.generic_auto_motion
             && !input.other_pointer_input
-            && !input.raw_release
+            && !ends_earlier_press(input.raw_press, input.raw_release)
             && !was_holding
             && self.generic_down.is_none()
             && (shared_auto_key(pressed, input.key_count, input.raw_press || input.raw_hold)
@@ -339,5 +345,17 @@ impl BoardFrame<'_> {
                 None,
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ends_earlier_press;
+
+    #[test]
+    fn a_click_within_one_frame_is_not_the_end_of_an_earlier_press() {
+        assert!(!ends_earlier_press(true, true));
+        assert!(ends_earlier_press(false, true));
+        assert!(!ends_earlier_press(true, false));
     }
 }

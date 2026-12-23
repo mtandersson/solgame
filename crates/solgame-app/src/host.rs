@@ -61,6 +61,8 @@ pub enum Command {
     Daily,
     /// Menu only: several games in a row (#890).
     Series,
+    /// Menu only: the library with the dialog for a new game (#896).
+    OwnGame,
     /// Menu only: cycles what Auto does on a new deal.
     AutoStart,
     /// Menu only: private notes on the patience or the deal.
@@ -136,6 +138,7 @@ impl Command {
             Self::Demo => ("Demo of this game", KeyCode::E, false),
             Self::Daily => ("Daily patience…", KeyCode::E, true),
             Self::Series => ("Series…", KeyCode::Period, true),
+            Self::OwnGame => ("Make your own game…", KeyCode::W, false),
             #[cfg(not(target_arch = "wasm32"))]
             Self::AutoStart => ("Auto on new deals", KeyCode::W, true),
             Self::Notes => ("Notes…", KeyCode::X, true),
@@ -174,6 +177,7 @@ pub const MENUS: [(&str, &[Command]); 5] = [
             Command::Replay,
             Command::Daily,
             Command::Series,
+            Command::OwnGame,
             Command::Notes,
             Command::Pause,
             Command::SelectDeal,

@@ -41,6 +41,15 @@ mod native {
         Some(true)
     }
 
+    /// Ask for the text on the clipboard; [`pasted`] gives it.
+    pub fn paste() {}
+
+    /// The answer to [`paste`], or `None` while it is on its way. Without an
+    /// answer inside, there is no text or it could not be read.
+    pub fn pasted() -> Option<Option<String>> {
+        Some(macroquad::miniquad::window::clipboard_get())
+    }
+
     /// Whether files written now are there at the next start.
     pub fn keeps_files() -> bool {
         true
@@ -101,6 +110,10 @@ mod web {
         fn solgame_copy(text: *const u8, len: usize);
         /// 0 while the browser decides, 1 when copied, 2 when refused.
         fn solgame_copied() -> u32;
+        fn solgame_paste();
+        /// The size of the text, -1 while the browser decides, -2 when refused.
+        fn solgame_pasted_len() -> f64;
+        fn solgame_pasted_read(text: *mut u8);
         fn solgame_play(pcm: *const u8, len: usize, rate: u32);
         fn solgame_fullscreen() -> u32;
         fn solgame_prefers_dark() -> u32;
@@ -184,6 +197,26 @@ mod web {
             0 => None,
             answer => Some(answer == 1),
         }
+    }
+
+    /// Ask for the text on the clipboard; [`pasted`] gives it.
+    pub fn paste() {
+        unsafe { solgame_paste() };
+    }
+
+    /// The answer to [`paste`], or `None` while the browser asks the player.
+    /// Without an answer inside, the text could not be read.
+    pub fn pasted() -> Option<Option<String>> {
+        let len = unsafe { solgame_pasted_len() };
+        if len == -1. {
+            return None;
+        }
+        Some((len >= 0.).then(|| {
+            let mut text = vec![0; len as usize];
+            // SAFETY: the page fills exactly the length it just reported.
+            unsafe { solgame_pasted_read(text.as_mut_ptr()) };
+            String::from_utf8_lossy(&text).into_owned()
+        }))
     }
 
     /// Play signed 16-bit little-endian mono samples.

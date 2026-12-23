@@ -2369,13 +2369,19 @@ async fn main() {
         if get_last_key_pressed().is_some() || left_pressed {
             checkpoint_status = None;
         }
-        let catalog_key = shortcut(
-            is_key_pressed(chrome::Tool::Games.code())
-                || (!klondike_family(&table.game) && is_key_pressed(chrome::Tool::Change.code())),
-            left_pressed,
-            mouse,
-            catalog::BUTTON,
-        );
+        let own_game = menu.tool == Some(chrome::Tool::OwnGame)
+            || (may_interrupt
+                && !menu.pauses_auto
+                && practice::shortcut(chrome::Tool::OwnGame.code()));
+        let catalog_key = own_game
+            || shortcut(
+                is_key_pressed(chrome::Tool::Games.code())
+                    || (!klondike_family(&table.game)
+                        && is_key_pressed(chrome::Tool::Change.code())),
+                left_pressed,
+                mouse,
+                catalog::BUTTON,
+            );
         if let Some(picker) = &mut catalog {
             let frame = catalog::Frame::new(vec2(screen_width(), screen_height()));
             let cursor = vec2(mx, my);
@@ -2450,6 +2456,9 @@ async fn main() {
                 picker.mark_live(active_variant);
             }
             picker.recall(&history);
+            if own_game {
+                picker.make_own_game();
+            }
             picker.draw(
                 catalog::Frame::new(vec2(screen_width(), screen_height())),
                 vec2(mx, my),

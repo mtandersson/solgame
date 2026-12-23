@@ -285,6 +285,11 @@ impl Catalog {
         }
     }
 
+    /// Open the dialog for a new game, whatever game is selected.
+    pub fn make_own_game(&mut self) {
+        self.editor = Editor::new_game();
+    }
+
     /// Give the open dialog this frame's input, if there is one.
     fn editor_input(&mut self, click: bool, typed: &str) -> bool {
         let Some(editor) = &mut self.editor else {

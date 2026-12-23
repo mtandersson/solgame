@@ -684,7 +684,7 @@ fn empty_columns(spec: &GameSpec, between: &MoveRule) -> Option<String> {
     let Some(refill) = spec.refill else {
         return Some(capital(&rule));
     };
-    if refill.to != Tableau {
+    if refill.to != Tableau || refill.count != 1 {
         return None;
     }
     let source = |role| match role {
@@ -935,7 +935,8 @@ fn filling_gaps(spec: &GameSpec) -> Option<String> {
     }
     match (spec.refill, spec.compaction) {
         (Some(refill), None)
-            if (refill.from, refill.to, refill.fallback) == (Stock, Tableau, None) =>
+            if refill.count == 1
+                && (refill.from, refill.to, refill.fallback) == (Stock, Tableau, None) =>
         {
             let gap = if single { "gap" } else { "empty column" };
             Some(format!(

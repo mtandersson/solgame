@@ -45,13 +45,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, to
         layout: "Each of the eight cells starts with one card, at least one of them an Ace or a King. Six open columns hold four cards each, and the other 72 cards are the stock.",
         stock: "Deal four open cards onto each column, one column after the other. When the stock is empty you may redeal, twice in all: the columns are picked up from left to right, each from its bottom card up, and dealt without a shuffle, four cards to a column. The rest becomes the new stock.",
         tip: "Keep some cells empty. Fill them with cards that you will soon be rid of, such as two that follow each other.",
-        objective: "Build four suited foundations from Ace up to King and four from King down to Ace.",
-        moves: &[
-            "The last card of each column and every card in a cell can go to a foundation.",
-            "The last card of a column can also go to an empty cell. Nothing can be put on the columns.",
-            "A column that empties gets four new cards from the stock at once, while there are any.",
-            "Where the two foundations of a suit meet, the top card of one can go to the other. Otherwise cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "stock", "no building", "eight cells", "two redeals"],

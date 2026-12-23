@@ -52,17 +52,23 @@ pub fn realm() -> Arc<GameSpec> {
     game
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, realm, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
-    family: Family::BakersDozen,
-    rules: RuleText {
-        summary: "Build in both directions and send cards to either end of each suit.",
-        layout: "Four open columns of seven cards followed by four open columns of six.",
-        tip: "A middle rank can fit either home as the two ends of its suit approach.",
-        objective: "Move all 52 cards to the eight suited foundations, four rising from Ace and four falling from King.",
-        ..RuleText::FROM_SPEC
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    realm,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::BakersDozen,
+        rules: RuleText {
+            summary: "Build in both directions and send cards to either end of each suit.",
+            layout: "Four open columns of seven cards followed by four open columns of six.",
+            tip: "A middle rank can fit either home as the two ends of its suit approach.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["open tableau", "two foundation directions"],
+        navigation: Navigation::Piles,
     },
-    difficulty: Difficulty::Moderate,
-    tags: &["open tableau", "two foundation directions"],
-    navigation: Navigation::Piles,
-});
+);

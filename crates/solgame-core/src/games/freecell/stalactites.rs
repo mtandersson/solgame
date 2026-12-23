@@ -40,7 +40,6 @@ pub(super) fn build(identity: BuiltinIdentity, step: RankStep) -> Arc<GameSpec> 
 }
 
 pub(super) const LAYOUT: &str = "Four cards of any rank start the four foundations. The other 48 cards lie open in eight columns of six, and the two cells start empty.";
-pub(super) const STOCK: &str = "All cards are dealt; there is no stock.";
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, stalactites, CatalogDetails {
     desktop: DesktopProfile {
@@ -51,15 +50,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st
     rules: RuleText {
         summary: "Four foundations in any suit, two cells, and nothing else to help you.",
         layout: LAYOUT,
-        stock: STOCK,
         tip: "Suits do not matter, so follow the ranks: look for columns where the cards already lie in the order that a foundation needs.",
-        objective: "Build each foundation up to 13 cards from the rank it starts on, whatever the suits.",
-        moves: &[
-            "Foundations go up one rank at a time, from King on to Ace.",
-            "Only the last card of a column can be played, to a foundation or an empty cell. Nothing can be put on the columns.",
-            "Each cell holds one card, and a card in a cell can only go to a foundation.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["any suit", "two cells", "no building"],

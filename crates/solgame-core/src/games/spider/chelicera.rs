@@ -40,14 +40,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ch
     rules: RuleText {
         summary: "Scorpion where the stock only comes to columns that you empty.",
         layout: "Seven open columns: four of four cards and three of seven. The other 15 cards are the stock.",
-        stock: "The stock cannot be dealt by hand. Each column that you empty gets its next three cards, face up, until it runs out after five times.",
         tip: "Empty the short columns early to bring out the stock, since a card in it may be the one that you are waiting for.",
-        objective: "Sort the cards into four columns, each from King down to Ace in one suit.",
-        moves: &[
-            "Build columns down one rank at a time in the same suit.",
-            "Move any card together with everything on top of it, in order or not.",
-            "Once the stock is empty, only a King, with whatever lies on it, can go to an empty column.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["no foundations", "loose groups", "stock fills gaps"],

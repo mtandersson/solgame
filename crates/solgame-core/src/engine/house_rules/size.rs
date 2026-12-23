@@ -91,7 +91,10 @@ fn plain(spec: &GameSpec) -> bool {
         && between(spec).is_some()
         && spec.gather.is_none()
         && spec.run_suits.is_none()
-        && spec.zones.iter().all(|zone| zone.blocked_by.is_empty())
+        && spec
+            .zones
+            .iter()
+            .all(|zone| zone.blocked_by.is_empty() && zone.opens_after.is_none())
         && opening(spec).is_some()
         && rule_text::complete(RuleText::FROM_SPEC, spec, super::registry::Family::Klondike)
             .is_some()

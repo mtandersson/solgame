@@ -111,6 +111,7 @@ impl RuleGame {
             return false;
         }
         self.rule_for(from_role, to_role)
+            .filter(|rule| rule.max_run != MaxRun::WholeRun || index == 0)
             .is_some_and(|rule| self.check_landing(from, card, 1, to, rule).is_ok())
     }
 }

@@ -12,6 +12,7 @@ pub(crate) mod dragon;
 pub(crate) mod griffon;
 pub(crate) mod hawaiian;
 pub(crate) mod lexington_harp;
+pub(crate) mod milligan_yukon;
 pub(crate) mod mississippi;
 pub(crate) mod moosehide;
 pub(crate) mod odessa;

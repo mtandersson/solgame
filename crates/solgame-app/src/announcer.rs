@@ -78,6 +78,7 @@ pub fn zone_phrase(game: &RuleGame, zone: ZoneId) -> String {
         ),
         ZoneRole::Waste => numbered("waste"),
         ZoneRole::Stock => numbered("stock"),
+        ZoneRole::Cell if z.opens_after.is_some() => "pocket".to_owned(),
         ZoneRole::Cell => numbered("free cell"),
         ZoneRole::Reserve => numbered("reserve"),
         ZoneRole::Discard => numbered("discard pile"),

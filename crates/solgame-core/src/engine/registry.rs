@@ -742,6 +742,15 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::canfield::storehouse::DEFINITION,
     crate::games::klondike::gold_rush::DEFINITION,
     crate::games::forty_thieves::thieves_rush::DEFINITION,
+    crate::games::milligan::miss_milligan::DEFINITION,
+    crate::games::milligan::imperial_guards::DEFINITION,
+    crate::games::milligan::giant::DEFINITION,
+    crate::games::milligan::millie::DEFINITION,
+    crate::games::milligan::titan::DEFINITION,
+    crate::games::milligan::little_milligan::DEFINITION,
+    crate::games::milligan::little_giant::DEFINITION,
+    crate::games::milligan::milligan_cell::DEFINITION,
+    crate::games::yukon::milligan_yukon::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1571,6 +1580,15 @@ mod tests {
             crate::games::canfield::storehouse::storehouse(),
             crate::games::klondike::gold_rush::gold_rush(),
             crate::games::forty_thieves::thieves_rush::thieves_rush(),
+            crate::games::milligan::miss_milligan::miss_milligan(),
+            crate::games::milligan::imperial_guards::imperial_guards(),
+            crate::games::milligan::giant::giant(),
+            crate::games::milligan::millie::millie(),
+            crate::games::milligan::titan::titan(),
+            crate::games::milligan::little_milligan::little_milligan(),
+            crate::games::milligan::little_giant::little_giant(),
+            crate::games::milligan::milligan_cell::milligan_cell(),
+            crate::games::yukon::milligan_yukon::milligan_yukon(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

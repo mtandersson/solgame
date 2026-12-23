@@ -371,6 +371,14 @@ impl GenericTable {
                 len
             }
             ZoneRole::Tableau => len.checked_sub(spot.index).filter(|&c| c > 0)?,
+            // Any card of the pocket picks up everything in it.
+            ZoneRole::Cell
+                if self.game.spec().zones[spot.zone.index()]
+                    .opens_after
+                    .is_some() =>
+            {
+                len
+            }
             ZoneRole::Cell if self.cell_has_depth(spot.zone) => {
                 len.checked_sub(spot.index).filter(|&c| c > 0)?
             }

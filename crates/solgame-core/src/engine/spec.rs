@@ -96,6 +96,8 @@ pub struct ZoneSpec {
     pub capacity: Option<u8>,
     /// Zones that cover this one: its cards are playable only once all of them are empty.
     pub blocked_by: Vec<ZoneId>,
+    /// A pocket: a cell that takes cards only once this stock has run out.
+    pub opens_after: Option<ZoneId>,
 }
 
 impl ZoneSpec {
@@ -113,10 +115,15 @@ impl ZoneSpec {
             manual_last_reveal: false,
             capacity: None,
             blocked_by: Vec::new(),
+            opens_after: None,
         }
     }
     pub fn blocked_by(mut self, zones: Vec<ZoneId>) -> Self {
         self.blocked_by = zones;
+        self
+    }
+    pub fn opens_after(mut self, stock: ZoneId) -> Self {
+        self.opens_after = Some(stock);
         self
     }
     pub fn capacity(mut self, capacity: u8) -> Self {
@@ -298,6 +305,8 @@ pub enum MaxRun {
     FreeCellsOnly,
     /// The whole pile moves at once, matched by its top card (Accordion).
     WholePile,
+    /// All cards of the pile at once, as one run matched by its first card.
+    WholeRun,
 }
 
 /// Moves from any zone of role `from` to any zone of role `to`.
@@ -845,6 +854,12 @@ impl GameSpec {
         for (i, z) in self.zones.iter().enumerate() {
             if self.zones[..i].iter().any(|o| o.name == z.name) {
                 return err("duplicate zone name");
+            }
+            if z.opens_after.is_some_and(|stock| {
+                z.role != ZoneRole::Cell
+                    || self.zones.get(stock.index()).map(|zone| zone.role) != Some(ZoneRole::Stock)
+            }) {
+                return err("only a cell can open, and only after a stock");
             }
             if let Some(copies) = z.rank_groups {
                 if z.role != ZoneRole::Foundation

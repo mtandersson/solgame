@@ -317,6 +317,13 @@ pub(crate) fn render_generic(
                     Some(match game.spec().zones[zone.index()].role {
                         // The "FREE CELLS" heading already names these.
                         ZoneRole::Cell if safe_home && titled => "",
+                        ZoneRole::Cell if game.spec().zones[zone.index()].opens_after.is_some() => {
+                            if game.is_open(zone) {
+                                "Pocket"
+                            } else {
+                                "Closed"
+                            }
+                        }
                         ZoneRole::Cell => "Cell",
                         // Board paint supplies the same stock status as native games.
                         ZoneRole::Stock => "",

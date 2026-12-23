@@ -267,6 +267,19 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
                 "The top card can be played.".to_owned()
             },
         ),
+        ZoneRole::Cell if spec.opens_after.is_some() => (
+            "Pocket",
+            "cards",
+            count,
+            if !game.is_open(zone) {
+                "Opens when the stock has run out."
+            } else if count == 0 {
+                "Holds one card or one run."
+            } else {
+                "Its cards leave together."
+            }
+            .to_owned(),
+        ),
         ZoneRole::Cell => (
             "Cell",
             "cards",
@@ -296,7 +309,12 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
     };
     // Say "covered" only while a covering pile still has cards.
     if spec.blocked_by.iter().any(|id| !game.zone(*id).is_empty()) {
-        rule = "Covered by other cards.".to_owned();
+        rule = if spec.role == ZoneRole::Foundation {
+            "Cards can go back when the stock has run out."
+        } else {
+            "Covered by other cards."
+        }
+        .to_owned();
     }
     Some(Guidance::new(name, count, units, &rule))
 }

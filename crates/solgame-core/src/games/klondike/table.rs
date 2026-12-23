@@ -57,6 +57,11 @@ pub(in crate::games) struct Table {
     pub(in crate::games) max_run: MaxRun,
     pub(in crate::games) empty: EmptyAccepts,
     pub(in crate::games) feed: Feed,
+    /// The rank every foundation starts on. Past the King comes the Ace.
+    pub(in crate::games) base: Rank,
+    /// A vacant column takes the top of the waste at once, or of the stock when
+    /// there is no waste. `empty` applies only when both have run out.
+    pub(in crate::games) refill: bool,
 }
 
 impl Table {
@@ -71,6 +76,8 @@ impl Table {
             max_run: MaxRun::Unlimited,
             empty: KINGS_ONLY,
             feed,
+            base: Rank::Ace,
+            refill: false,
         }
     }
 
@@ -141,10 +148,14 @@ impl Table {
                 max_run: MaxRun::One,
                 run: self.run,
                 onto: Link {
-                    rank: RankStep::Ascending,
+                    rank: if self.base == Rank::Ace {
+                        RankStep::Ascending
+                    } else {
+                        RankStep::AscendingWrap
+                    },
                     ..SAME_SUIT
                 },
-                empty: EmptyAccepts::Rank(Rank::Ace),
+                empty: EmptyAccepts::Rank(self.base),
             });
         }
         let mut deal = self.opening;
@@ -181,7 +192,11 @@ impl Table {
             collect: None,
             pair: None,
             compaction: None,
-            refill: None,
+            refill: self.refill.then_some(RefillRule {
+                from: Waste,
+                to: Tableau,
+                fallback: Some(Stock),
+            }),
             reach: None,
             clock: None,
             flip_exposed: true,
@@ -205,4 +220,32 @@ pub(in crate::games) fn equal(columns: u8, height: u8, open: u8) -> Vec<DealStep
 
 pub(in crate::games) fn open_staircase() -> Vec<DealStep> {
     vec![DealStep::OpenStaircase(Tableau)]
+}
+
+/// Every card of this rank starts a foundation, then `columns` are dealt.
+pub(in crate::games) fn homes_first(
+    rank: Rank,
+    decks: u8,
+    columns: Vec<DealStep>,
+) -> Vec<DealStep> {
+    let role = Foundation;
+    let homes = if decks == 1 {
+        DealStep::RankToSuitPiles { role, rank }
+    } else {
+        DealStep::RanksToPiles {
+            role,
+            ranks: vec![rank; 4 * usize::from(decks)],
+        }
+    };
+    std::iter::once(homes).chain(columns).collect()
+}
+
+/// Vacant columns take the top of the waste and nothing else.
+pub(in crate::games) fn waste_fills_gaps(mut spec: GameSpec) -> Arc<GameSpec> {
+    for rule in &mut spec.rules {
+        if (rule.from, rule.to) == (Waste, Tableau) {
+            rule.empty = EmptyAccepts::Any;
+        }
+    }
+    validated(spec)
 }

@@ -124,8 +124,17 @@ mod tests {
             {
                 continue;
             }
-            // Ignore display identity, version numbers and opening heights.
+            // Ignore display identity, version numbers and opening heights, but a
+            // table that opens with every card in view is a game of its own.
+            let hidden = solgame_core::engine::registry::lookup(&game.id)
+                .and_then(|entry| entry.start(0).ok())
+                .is_some_and(|deal| {
+                    game.zones_of(ZoneRole::Tableau)
+                        .iter()
+                        .any(|&zone| deal.zone(zone).iter().any(|card| !card.face_up))
+                });
             let rules = (
+                hidden,
                 &game.rules,
                 game.stock,
                 game.deal_row,

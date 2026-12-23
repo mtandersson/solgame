@@ -17,8 +17,9 @@ pub enum Zone {
 
 /// Width of the nominal board that the layout constants are written for.
 const BOARD_WIDTH: f32 = 1000.;
-/// Piles never spread beyond this multiple of their nominal pitch.
-const MAX_GAP_GROWTH: f32 = 1.6;
+/// In a wide window the piles spread until they are this many card widths apart,
+/// so a quarter of a card is left between them. The rest becomes margins.
+pub(crate) const MAX_PITCH: f32 = 1.25;
 /// Stacks never spread beyond this multiple of the chosen card spacing.
 const MAX_STEP_GROWTH: f32 = 1.4;
 
@@ -590,11 +591,8 @@ impl BoardLayout {
     }
 
     pub fn card_rect(self, column: usize, y: f32) -> Rect {
-        let (span_x, span_w) = SPAN.with(std::cell::Cell::get);
-        let spread = (self.columns.max(2) - 1) as f32;
-        let gap = (self.gap + (span_w - BOARD_WIDTH) / spread).min(self.gap * MAX_GAP_GROWTH);
-        // Centre the grown row: with no extra width this is exactly `left`.
-        let left = span_x + self.left + (span_w - BOARD_WIDTH - (gap - self.gap) * spread) / 2.;
+        let (left, growth) = self.spread();
+        let gap = self.gap + growth / (self.columns.max(2) - 1) as f32;
         Rect::new(
             left + column as f32 * gap,
             y,
@@ -603,22 +601,30 @@ impl BoardLayout {
         )
     }
 
+    /// Where the columns start in the visible span, and how much wider than on
+    /// the nominal board they are together.
+    fn spread(self) -> (f32, f32) {
+        let (span_x, span_w) = SPAN.with(std::cell::Cell::get);
+        let extra = span_w - BOARD_WIDTH;
+        let gaps = (self.columns.max(2) - 1) as f32;
+        let room = (self.card_width * MAX_PITCH - self.gap).max(0.) * gaps;
+        let growth = extra.min(room);
+        // Centre the grown row: with no extra width this is exactly `left`.
+        (span_x + self.left + (extra - growth) / 2., growth)
+    }
+
     pub fn slot(self, zone: Zone) -> Option<Rect> {
         if let Zone::Column(col) = zone {
             return (col < self.columns).then(|| self.card_rect(col, self.row));
         }
         let index = self.top_zones.iter().position(|&slot| slot == zone)?;
         if let Some(strip) = self.top_strip {
-            return Some(
-                Self {
-                    card_width: strip.width,
-                    card_height: strip.height,
-                    gap: strip.pitch,
-                    columns: self.top_zones.len(),
-                    ..self
-                }
-                .card_rect(index, self.top),
-            );
+            // It grows with the columns, so that it stays in line with them.
+            let (left, growth) = self.spread();
+            let most = self.top_zones.len().max(self.columns).max(2);
+            let pitch = strip.pitch + growth / (most - 1) as f32;
+            let x = left + index as f32 * pitch;
+            return Some(Rect::new(x, self.top, strip.width, strip.height));
         }
         // Klondike leaves space between waste and foundations for controls.
         let column = index + usize::from(self.columns == 7 && index >= 2);
@@ -772,6 +778,41 @@ mod tests {
     }
 
     #[test]
+    fn a_top_row_with_its_own_cards_stays_in_line_with_the_columns() {
+        for board in [
+            BoardLayout::EIGHT_OFF,
+            BoardLayout::DOUBLE_KLONDIKE,
+            BoardLayout::BATSFORD,
+            BoardLayout::CORNER_SUITE,
+            BoardLayout::FORTRESS,
+            BoardLayout::TWO_CELLS_SEVEN,
+        ] {
+            // The last pile of each row, or of the shorter one when it is the top row.
+            let last = board.top_zones().len() - 1;
+            let below = if last < board.columns {
+                last
+            } else {
+                board.columns - 1
+            };
+            let offsets = || {
+                let top = |i: usize| board.slot(board.top_zones()[i]).unwrap().x;
+                [
+                    top(0) - board.card_rect(0, 0.).x,
+                    top(last) - board.card_rect(below, 0.).x,
+                ]
+            };
+            let nominal = offsets();
+            for width in [1100., 1217., 1700.] {
+                set_visible_span((1000. - width) / 2., width);
+                for (wide, nominal) in offsets().iter().zip(nominal) {
+                    assert!((wide - nominal).abs() < 0.01, "{board:?}");
+                }
+            }
+            set_visible_span(0., 1000.);
+        }
+    }
+
+    #[test]
     fn wide_spans_spread_piles_symmetrically_and_reset() {
         let board = BoardLayout::KLONDIKE;
         let nominal = board.card_rect(0, 0.).x;
@@ -783,7 +824,7 @@ mod tests {
             "centred"
         );
         assert!(board.card_rect(1, 0.).x - first.x > board.gap);
-        assert!(board.card_rect(1, 0.).x - first.x <= board.gap * MAX_GAP_GROWTH + 0.01);
+        assert!(board.card_rect(1, 0.).x - first.x <= board.card_width * MAX_PITCH + 0.01);
         set_visible_span(0., 1000.);
         assert_eq!(board.card_rect(0, 0.).x, nominal);
     }

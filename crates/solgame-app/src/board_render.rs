@@ -400,7 +400,11 @@ fn lay_out(
 /// Every pile of the table. Stacked piles show their top card only.
 pub fn draw_cards(game: &RuleGame, board: &GenericBoard, paint: &Paint) {
     solgame_app::board::set_cards_fill_table(board.cards_fill_table());
-    solgame_app::board::set_narrow_cards(board.is_large());
+    solgame_app::board::set_narrow_cards(
+        board
+            .is_large()
+            .then(|| macroquad::window::screen_width() / crate::viewport::projected().w),
+    );
     let total = paint.deal_total;
     let stock = game.spec().first_of(ZoneRole::Stock);
     let stock_display = StockDisplay::for_game(game);

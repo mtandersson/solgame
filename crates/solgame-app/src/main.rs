@@ -1340,7 +1340,8 @@ async fn main() {
                     let ended = if previous == game && !was_won && rules.is_won() {
                         Some(id)
                     } else {
-                        deal_ui.open_attempt
+                        deal_ui
+                            .open_attempt
                             .map(|(old, _)| old)
                             .filter(|old| rules.move_count() == 0 && *old != id)
                     };
@@ -1560,7 +1561,9 @@ async fn main() {
             let skip = raw_press || is_key_pressed(KeyCode::Escape);
             win_dialog::set_celebrating(victory_busy);
             if victory_busy {
-                deal_ui.cascade.advance(get_frame_time(), skip || reduced_motion);
+                deal_ui
+                    .cascade
+                    .advance(get_frame_time(), skip || reduced_motion);
             } else {
                 win_dialog::input(raw_press);
             }

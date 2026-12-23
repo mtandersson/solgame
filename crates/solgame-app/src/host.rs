@@ -46,6 +46,8 @@ pub enum Command {
     ZoomIn,
     ZoomOut,
     ZoomReset,
+    /// Whether each game remembers its own zoom (#899).
+    ZoomPerGame,
     /// Menu only: freezes the clock, Auto and gestures until resumed.
     Pause,
     /// Menu only: cycles the animation speed.
@@ -128,6 +130,7 @@ impl Command {
             Self::ZoomIn => ("Zoom in", KeyCode::Equal, true),
             Self::ZoomOut => ("Zoom out", KeyCode::Minus, true),
             Self::ZoomReset => ("Reset zoom", KeyCode::Key0, true),
+            Self::ZoomPerGame => ("Zoom per game", KeyCode::Key0, false),
             Self::Contrast => ("High contrast", KeyCode::K, true),
             Self::Pause => ("Pause", KeyCode::P, false),
             Self::Speed => ("Animation speed", KeyCode::J, true),
@@ -160,7 +163,8 @@ impl Command {
         match key {
             KeyCode::Equal => "Ctrl++".into(),
             KeyCode::Minus => "Ctrl+-".into(),
-            KeyCode::Key0 => "Ctrl+0".into(),
+            KeyCode::Key0 if ctrl => "Ctrl+0".into(),
+            KeyCode::Key0 => "0".into(),
             KeyCode::Comma => "Ctrl+,".into(),
             KeyCode::Period => "Ctrl+.".into(),
             _ => format!("{}{:?}", if ctrl { "Ctrl+" } else { "" }, key),
@@ -217,6 +221,7 @@ pub const MENUS: [(&str, &[Command]); 5] = [
             Command::ZoomIn,
             Command::ZoomOut,
             Command::ZoomReset,
+            Command::ZoomPerGame,
         ],
     ),
     (

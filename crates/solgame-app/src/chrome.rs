@@ -53,6 +53,7 @@ pub fn header() {
         Tool::ZoomIn,
         Tool::ZoomOut,
         Tool::ZoomReset,
+        Tool::ZoomPerGame,
         Tool::Exit,
     ] {
         note_shown(tool);
@@ -200,6 +201,7 @@ fn item_label(tool: Tool) -> &'static str {
             200 => "Reset zoom (200%)",
             _ => "Reset zoom (100%)",
         },
+        Tool::ZoomPerGame if crate::view_options::current().zoom_per_game => "Zoom per game: On",
         Tool::Sound => crate::sound::label(false),
         Tool::Autosave => {
             if crate::view_options::current().autosave {
@@ -296,7 +298,7 @@ impl MenuState {
             }
             return true;
         }
-        if ctrl {
+        if ctrl || key == Key0 {
             let commands = Commands {
                 enabled: &self.shown,
                 toggles: &[],
@@ -492,6 +494,7 @@ pub fn draw_menu(mouse: Vec2) {
                 (Tool::Status, view.status),
                 (Tool::Fullscreen, view.fullscreen),
                 (Tool::Contrast, view.contrast),
+                (Tool::ZoomPerGame, view.zoom_per_game),
                 (Tool::Autosave, view.autosave),
                 (Tool::Auto, m.auto),
                 (Tool::Sound, crate::sound::enabled()),
@@ -656,6 +659,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::ZoomIn
         | Tool::ZoomOut
         | Tool::ZoomReset
+        | Tool::ZoomPerGame
         | Tool::About
         | Tool::Pause
         | Tool::Speed

@@ -255,11 +255,17 @@ pub enum EmptyAccepts {
     SharedFoundationBase,
     /// Keep the rank seeded into a home at the start, even if every home is later empty.
     InitialFoundationBase,
+    /// The rank just before the one the homes start on, going from Ace to King.
+    /// Nothing while no home has been started.
+    BelowFoundationBase,
+    /// This rank, in a colour that no other pile of the same role starts with.
+    RankInNewColour(Rank),
     Any,
     None,
 }
 
-/// The cards an empty pile takes: any that match every part given here.
+/// The cards an empty pile takes: any that match every part given here. A colour
+/// that [`EmptyAccepts::RankInNewColour`] asks for is not part of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Vacancy {
     pub rank: Option<Rank>,
@@ -364,7 +370,7 @@ pub enum DealStep {
         card: Card,
         face_up: bool,
     },
-    /// One matching open card of each listed rank to successive zones of the role.
+    /// One matching open card of each listed rank to successive zones of the role, from the first.
     /// The rest of the shuffled deck keeps its order.
     RanksToPiles { role: ZoneRole, ranks: Vec<Rank> },
     /// Deal one card of this rank to each fixed-suit zone of the role.
@@ -373,6 +379,8 @@ pub enum DealStep {
     LastCardToSuitPile { role: ZoneRole },
     /// Deal the next card straight into the target of its suit.
     FirstCardToSuitPile { role: ZoneRole },
+    /// Leave the next card in the deck and send the others of its rank to their homes.
+    MatesOfNextCardToSuitPiles { role: ZoneRole },
     /// Deal one card of each suit at the specified rank, without fixing target suits.
     RankToUnsuitedPiles { role: ZoneRole, rank: Rank },
     /// Distribute a standard deck by suit into the first four zones of this role.
@@ -991,15 +999,17 @@ impl GameSpec {
             if let DealStep::RanksToPiles { role, ranks } = step {
                 let targets = self.zones_of(*role);
                 if ranks.is_empty()
-                    || ranks.len() != targets.len()
+                    || ranks.len() > targets.len()
                     || targets
                         .iter()
                         .any(|id| self.zones[id.index()].fixed_suit.is_some())
                 {
-                    return err("rank-list opening needs one rank per unsuited target");
+                    return err("rank-list opening needs an unsuited target for each rank");
                 }
             }
-            if let DealStep::RankToSuitPiles { role, .. } = step {
+            if let DealStep::RankToSuitPiles { role, .. }
+            | DealStep::MatesOfNextCardToSuitPiles { role } = step
+            {
                 if self
                     .zones_of(*role)
                     .iter()
@@ -1092,6 +1102,7 @@ impl GameSpec {
                 | DealStep::SpecificCard { role: r, .. }
                 | DealStep::RanksToPiles { role: r, .. }
                 | DealStep::RankToSuitPiles { role: r, .. }
+                | DealStep::MatesOfNextCardToSuitPiles { role: r }
                 | DealStep::LastCardToSuitPile { role: r }
                 | DealStep::FirstCardToSuitPile { role: r }
                 | DealStep::RankToUnsuitedPiles { role: r, .. }

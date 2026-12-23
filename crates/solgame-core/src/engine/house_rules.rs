@@ -305,7 +305,14 @@ impl HouseRules {
             && own.together != Some(Together::Runs);
         Self {
             draw: self.draw.filter(|_| self.draw != own.draw),
-            redeals: self.redeals.filter(|_| self.redeals != own.redeals),
+            redeals: if self.draw == Some(1)
+                && self.redeals.or(own.redeals) == Some(Redeals::OneFewerEachPass)
+            {
+                // Single cards leave no further pass, which is no redeals.
+                Some(Redeals::Limited(0))
+            } else {
+                self.redeals.filter(|_| self.redeals != own.redeals)
+            },
             empty: self.empty.filter(|_| self.empty != own.empty),
             build: self.build.filter(|_| self.build != own.build),
             together: self
@@ -338,7 +345,11 @@ impl HouseRules {
         }
         if let Some(redeals) = self.redeals {
             if own.redeals.is_none()
-                || matches!(redeals, Redeals::Limited(limit) if limit > MAX_REDEALS)
+                || match redeals {
+                    Redeals::Unlimited => false,
+                    Redeals::Limited(limit) => limit > MAX_REDEALS,
+                    Redeals::OneFewerEachPass => true,
+                }
             {
                 return Err(HouseRuleError::Redeals);
             }
@@ -372,7 +383,8 @@ impl HouseRules {
         match self.redeals {
             Some(Redeals::Unlimited) => parts.push("ru".into()),
             Some(Redeals::Limited(limit)) => parts.push(format!("r{limit}")),
-            None => (),
+            // Never a change, only the rule of the game itself; see `check`.
+            Some(Redeals::OneFewerEachPass) | None => (),
         }
         match self.empty {
             Some(EmptyColumns::Any) => parts.push("ea".into()),
@@ -459,7 +471,7 @@ impl HouseRules {
             Some(Redeals::Limited(0)) => add("no redeals"),
             Some(Redeals::Limited(1)) => add("1 redeal"),
             Some(Redeals::Limited(limit)) => add(&format!("{limit} redeals")),
-            None => (),
+            Some(Redeals::OneFewerEachPass) | None => (),
         }
         match self.empty {
             Some(EmptyColumns::Any) => add("any card in empty columns"),
@@ -770,6 +782,9 @@ fn rules_text(
             match policy.redeals {
                 Redeals::Unlimited => {
                     text.push_str("Recycle the waste whenever the stock runs out.")
+                }
+                Redeals::OneFewerEachPass => {
+                    text.push_str("Each pass turns one card fewer at a time, down to one.")
                 }
                 Redeals::Limited(0) => text.push_str("The waste cannot be recycled."),
                 Redeals::Limited(1) => text.push_str("The waste can be recycled once."),

@@ -677,6 +677,7 @@ fn stocks_deal_and_recycle_as_written() {
                 let passes = match redeals {
                     Redeals::Limited(n) => usize::from(n) + 1,
                     Redeals::Unlimited => 5,
+                    Redeals::OneFewerEachPass => unreachable!("in canfield_relatives.rs"),
                 };
                 for pass in 0..passes {
                     for _ in 0..stock.div_ceil(draw.into()) {

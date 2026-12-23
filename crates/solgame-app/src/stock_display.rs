@@ -178,8 +178,8 @@ impl StockAmounts {
             return Self::default();
         }
         if let Some(policy) = spec.stock {
-            if let solgame_core::engine::Redeals::Limited(limit) = policy.redeals {
-                let draw = usize::from(policy.draw);
+            if let Some(limit) = policy.redeal_limit() {
+                let draw = usize::from(game.cards_per_draw());
                 if draw == 0 {
                     return Self::default();
                 }

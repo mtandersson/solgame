@@ -330,6 +330,12 @@ impl Editor {
                 let choices: Vec<_> = (0..=house_rules::MAX_REDEALS)
                     .map(Redeals::Limited)
                     .chain([Redeals::Unlimited])
+                    // Only for games that have it themselves.
+                    .chain(
+                        HouseRules::of(spec)
+                            .redeals
+                            .filter(|own| *own == Redeals::OneFewerEachPass),
+                    )
                     .collect();
                 turn(&mut self.rules.redeals, &choices, forward);
             }
@@ -378,6 +384,7 @@ impl Editor {
                 Some(Redeals::Limited(0)) => "No redeals".into(),
                 Some(Redeals::Limited(limit)) => limit.to_string(),
                 Some(Redeals::Unlimited) => "Unlimited".into(),
+                Some(Redeals::OneFewerEachPass) => "One card fewer each time".into(),
                 None => String::new(),
             },
             Row::Empty => match self.rules.empty {

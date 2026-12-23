@@ -3,9 +3,16 @@
 use std::cmp::Ordering;
 
 use super::super::spec::DealRowWidth;
-use super::{CardState, Event, Events, IllegalMove, Redeals, RuleGame, Snapshot, ZoneId, ZoneRole};
+use super::{CardState, Event, Events, IllegalMove, RuleGame, Snapshot, ZoneId, ZoneRole};
 
 impl RuleGame {
+    /// How many cards the next draw turns, unless the stock holds fewer.
+    pub fn cards_per_draw(&self) -> u8 {
+        self.spec
+            .stock
+            .map_or(1, |policy| policy.draw_after(self.state.redeals_used))
+    }
+
     /// How many waste cards are shown fanned: the cards of the newest stock draw
     /// that are still there (draw-three games), never an older draw's cards. One
     /// for draw-one games, and at most the whole waste.
@@ -14,7 +21,7 @@ impl RuleGame {
             return 0;
         };
         let len = self.state.zones[waste.index()].len();
-        let draw = self.spec.stock.map_or(1, |p| usize::from(p.draw));
+        let draw = usize::from(self.cards_per_draw());
         if draw <= 1 {
             return len.min(1);
         }
@@ -79,7 +86,7 @@ impl RuleGame {
             .spec
             .first_of(ZoneRole::Waste)
             .ok_or(IllegalMove::NoStock)?;
-        let draw = usize::from(policy.draw).min(self.zone(stock).len());
+        let draw = usize::from(self.cards_per_draw()).min(self.zone(stock).len());
         if draw > 0 {
             if self.spec.zones[waste.index()]
                 .capacity
@@ -92,14 +99,14 @@ impl RuleGame {
         if self.zone(waste).is_empty() {
             return Err(IllegalMove::Empty);
         }
-        match policy.redeals {
-            Redeals::Limited(n) if self.state.redeals_used >= n => Err(IllegalMove::NoRedeals),
+        match policy.redeal_limit() {
+            Some(limit) if self.state.redeals_used >= limit => Err(IllegalMove::NoRedeals),
             _ => Ok(()),
         }
     }
 
     pub(super) fn apply_checked_draw(&mut self, events: &mut Events) {
-        let policy = self.spec.stock.expect("checked");
+        let draw = usize::from(self.cards_per_draw());
         let stock = self.spec.first_of(ZoneRole::Stock).expect("checked");
         let waste = self.spec.first_of(ZoneRole::Waste).expect("checked");
         let zones = &mut self.state.zones;
@@ -116,7 +123,7 @@ impl RuleGame {
             self.state.redeals_used = self.state.redeals_used.saturating_add(1);
             events.push(Event::StockRecycled);
         } else {
-            let n = zones[stock.index()].len().min(policy.draw as usize);
+            let n = zones[stock.index()].len().min(draw);
             for _ in 0..n {
                 let mut c = zones[stock.index()].pop().expect("bounded by stock size");
                 c.face_up = true;

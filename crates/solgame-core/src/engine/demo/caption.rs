@@ -34,8 +34,8 @@ pub fn caption(game: &RuleGame, action: Action) -> String {
             if stock.is_some_and(|zone| game.zone(zone).is_empty()) {
                 return "The stock is empty, so the waste is turned over to be used again.".into();
             }
-            match spec.stock.map(|stock| stock.draw) {
-                Some(count) if count > 1 => {
+            match game.cards_per_draw() {
+                count if count > 1 => {
                     format!("Turn {count} cards from the stock. Only the top one can be played.")
                 }
                 _ => "Turn a card from the stock.".into(),

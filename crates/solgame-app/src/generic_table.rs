@@ -138,11 +138,10 @@ impl GenericTable {
         self.scoring.as_ref()?.get(self.game.move_count()).copied()
     }
 
-    /// The score that belongs to the game itself, such as cards left in Golf.
-    fn natural_score(&self) -> Option<RecordedScore> {
-        let kind = Natural::from_spec(self.game.spec())?;
-        let points = kind.points(&self.game.view(), self.game.move_count());
-        Some(RecordedScore::Natural(kind, points))
+    /// The score every game has, such as cards left in Golf or cards brought home.
+    fn natural_score(&self) -> RecordedScore {
+        let kind = Natural::of(self.game.spec());
+        RecordedScore::Natural(kind, kind.points(&self.game))
     }
 
     fn recorded_score(score: Option<Score>, elapsed_ms: u64) -> Option<RecordedScore> {
@@ -780,7 +779,7 @@ impl GenericTable {
             let (score, natural) = (self.score(), self.natural_score());
             self.attempt
                 .won_with_score(self.game.move_count() as u64, |elapsed_ms| {
-                    Self::recorded_score(score, elapsed_ms).or(natural)
+                    Self::recorded_score(score, elapsed_ms).or(Some(natural))
                 })
         })
     }
@@ -792,8 +791,8 @@ impl GenericTable {
 
     pub fn progress(&self) -> Win {
         let mut record = self.attempt.progress(self.game.move_count() as u64);
-        record.score =
-            Self::recorded_score(self.score(), record.elapsed_ms).or_else(|| self.natural_score());
+        record.score = Self::recorded_score(self.score(), record.elapsed_ms)
+            .or_else(|| Some(self.natural_score()));
         record
     }
 

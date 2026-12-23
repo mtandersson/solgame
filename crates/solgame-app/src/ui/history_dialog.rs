@@ -41,19 +41,25 @@ pub(crate) fn history_body(
     mouse: Vec2,
 ) {
     dialog_style::panel(HISTORY_PANEL);
-    let title = if summary.is_some() {
-        "Statistics"
-    } else {
-        "Past deals"
+    let scores = statistics.high_scores;
+    let title = match (summary, scores) {
+        (Some(_), _) => "Statistics",
+        (None, Some(_)) => "High scores",
+        (None, None) => "Past deals",
     };
     words(title, 183., 148., 36., rgb(palette().ink));
-    words("Local history only", 184., 178., 18., rgb(palette().muted));
+    let subtitle = match (summary, scores) {
+        (Some(Ok(summary)), _) => overall_line(summary.overall()),
+        (None, Some(game)) => game.title().to_owned(),
+        _ => "Local history only".to_owned(),
+    };
+    words(&subtitle, 184., 178., 18., rgb(palette().muted));
     shortcut_button(
         HISTORY_VIEW,
-        if summary.is_some() {
-            "Past deals (Tab)"
-        } else {
-            "Summary (Tab)"
+        match (summary, scores) {
+            (Some(_), _) => "Past deals (Tab)",
+            (None, None) => "High scores (Tab)",
+            (None, Some(_)) => "Summary (Tab)",
         },
         18.,
         mouse,
@@ -63,12 +69,18 @@ pub(crate) fn history_body(
         shortcut_button(HISTORY_CLOSE, "Close", 20., mouse);
         return;
     } else {
-        shortcut_button(HISTORY_FILTER, &statistics.filter_label(), 18., mouse);
-        shortcut_button(HISTORY_GAME, statistics.game_label(), 16., mouse);
+        if scores.is_none() {
+            shortcut_button(HISTORY_FILTER, &statistics.filter_label(), 18., mouse);
+            shortcut_button(HISTORY_GAME, statistics.game_label(), 16., mouse);
+        }
         match recent {
             Ok(wins) if wins.is_empty() => {
                 words(
-                    "No recorded deals here yet.",
+                    if scores.is_some() {
+                        "No scores here yet."
+                    } else {
+                        "No recorded deals here yet."
+                    },
                     184.,
                     240.,
                     24.,
@@ -76,12 +88,18 @@ pub(crate) fn history_body(
                 );
             }
             Ok(wins) => {
-                words("Game", 184., 220., 20., rgb(palette().accent));
+                let first = if scores.is_some() { "Score" } else { "Game" };
+                words(first, 184., 220., 20., rgb(palette().accent));
                 words("Deal", 370., 220., 20., rgb(palette().accent));
                 words("Time", 663., 220., 18., rgb(palette().accent));
                 words("Moves", 748., 220., 17., rgb(palette().accent));
                 words("Started (UTC)", 539., 220., 16., rgb(palette().accent));
-                words("Result / score", 812., 220., 16., rgb(palette().accent));
+                let last = if scores.is_some() {
+                    "Result"
+                } else {
+                    "Result / score"
+                };
+                words(last, 812., 220., 16., rgb(palette().accent));
                 let start = replay.start();
                 for (index, win) in wins
                     .iter()
@@ -102,7 +120,11 @@ pub(crate) fn history_body(
                         );
                     }
                     let y = rect.y + 23.;
-                    let name = win.deal.variant.title();
+                    let ranked = win
+                        .score
+                        .filter(|_| scores.is_some())
+                        .map(|score| format!("{}.  {}", index + 1, score.label()));
+                    let name = ranked.as_deref().unwrap_or(win.deal.variant.title());
                     let seconds = win.elapsed_ms / 1000;
                     let name = art::shortened(name, 18., 178.);
                     words(&name, 184., y, 18., rgb(palette().ink));
@@ -127,6 +149,7 @@ pub(crate) fn history_body(
                     words(&win.moves.to_string(), 748., y, 18., rgb(palette().ink));
                     let outcome = statistics.outcomes.get(index).copied();
                     let score = match outcome {
+                        Some(outcome) if scores.is_some() => outcome.label().to_owned(),
                         Some(Outcome::Lost | Outcome::Abandoned) => {
                             let ended = outcome.map(Outcome::label).unwrap_or_default();
                             win.score
@@ -194,4 +217,24 @@ pub(crate) fn history_body(
         "F5 or Esc: return to the deal"
     };
     words(status, 184., 552., 16., rgb(palette().muted));
+}
+
+fn overall_line((points, games): (i64, usize)) -> String {
+    let games = match games {
+        1 => "1 game".to_owned(),
+        n => format!("{n} games"),
+    };
+    format!("Overall score {points} · best scores of {games} added up")
+}
+
+#[test]
+fn the_overall_line_counts_games() {
+    assert_eq!(
+        overall_line((260, 1)),
+        "Overall score 260 · best scores of 1 game added up"
+    );
+    assert_eq!(
+        overall_line((0, 0)),
+        "Overall score 0 · best scores of 0 games added up"
+    );
 }

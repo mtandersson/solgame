@@ -674,6 +674,7 @@ impl Catalog {
             if let Some(variant) = self.preview {
                 self.preview_scroll.input(
                     crate::active_rules(variant, self.rules_mode),
+                    crate::ui::help_dialog::score_rule(variant, self.rules_mode),
                     rules_frame.body(),
                 );
             }

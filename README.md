@@ -117,12 +117,14 @@ without drawing from the stock or revealing hidden cards. **Q** moves the
 selected card to its foundation, and **D** plays the stock.
 
 The win panel shows time, moves and the score recorded for that deal when available.
-Spider starts at 500 points, minus one per move and plus 100 per finished run. Golf counts the cards left and Pyramid five points per cleared card. Klondike Vegas also shows the running total over all your finished Vegas deals; resetting the statistics for Klondike starts it over.
+Spider starts at 500 points, minus one per move and plus 100 per finished run. Golf counts the cards left and Pyramid five points per cleared card. Every other game gives five points per card brought home, whether that means placed on a foundation, removed or cleared from the board; the rules help says which. Klondike does the same unless you choose Standard or Vegas under Score in Options. Klondike Vegas also shows the running total over all your finished Vegas deals; resetting the statistics for Klondike starts it over.
 Pass `--reduced-motion` to skip win animations, or press Escape during a celebration.
 
 Press **F5** for your past deals stored locally: wins, losses and abandoned deals, newest start first, with a result column; **F** (or the Show button) filters by result and **G** limits the list to the game on the board. Replaying a deal
 starts a separate attempt; undoing and winning again keeps the first result.
 Replacing a deal after at least one move without winning records it once as **abandoned** (its own category, not a loss); quitting the app does not. The F5 summary (Tab) shows played, won, abandoned, current and best win streak, and quickest win per game; abandoning resets the streak.
+
+**Tab** moves on from past deals to the **high scores** of the game selected in the summary; Enter in the summary opens them directly. Each row shows the score, deal number, date, time and moves, and can be replayed. Equal scores are ordered by fewer moves, then time. Unfinished deals count too, except in Spider and Klondike Standard. The summary also shows an **overall score**: the best score in each built-in game added up. Golf adds five points per card cleared. Vegas points and your own rules are not part of it, and deals finished before a game had a score are not listed.
 
 Press **F6** twice to start a new deal using the other rule profile. Draw One and
 Draw Three records use the same local history format and are labeled separately.

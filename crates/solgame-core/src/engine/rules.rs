@@ -38,6 +38,8 @@ pub struct RuleGame {
     spec: Arc<GameSpec>,
     seed: u64,
     initial_foundation_base: Option<Rank>,
+    /// Cards (or piles) the deal starts with where the player must clear them.
+    opening_goal: usize,
     state: Snapshot,
     /// Full snapshots make undo atomic, including flips and recycling.
     history: crate::History<Snapshot>,
@@ -91,10 +93,11 @@ impl RuleGame {
         let active = spec
             .clock
             .and_then(|clock| spec.zones_of(clock.role).last().copied());
-        Ok(Self {
+        let mut game = Self {
             spec,
             seed,
             initial_foundation_base,
+            opening_goal: 0,
             state: Snapshot {
                 zones,
                 redeals_used: 0,
@@ -103,7 +106,9 @@ impl RuleGame {
                 waste_batches: Vec::new(),
             },
             history: crate::History::new(),
-        })
+        };
+        game.opening_goal = game.left_to_clear();
+        Ok(game)
     }
 
     pub fn spec(&self) -> &GameSpec {
@@ -189,6 +194,7 @@ impl RuleGame {
             spec: Arc::clone(&self.spec),
             seed: self.seed,
             initial_foundation_base: self.initial_foundation_base,
+            opening_goal: self.opening_goal,
             state: self.state.clone(),
             history: crate::History::new(),
         }
@@ -858,6 +864,7 @@ impl RuleGame {
             spec: self.spec.clone(),
             seed: self.seed,
             initial_foundation_base: self.initial_foundation_base,
+            opening_goal: self.opening_goal,
             state: self.state.clone(),
             history: crate::History::new(),
         };
@@ -979,6 +986,48 @@ impl RuleGame {
             }
         }
         out
+    }
+
+    fn cards_in(&self, role: ZoneRole) -> usize {
+        self.piles_of(role).map(Vec::len).sum()
+    }
+
+    fn piles_of(&self, role: ZoneRole) -> impl Iterator<Item = &Vec<CardState>> {
+        self.spec
+            .zones
+            .iter()
+            .zip(&self.state.zones)
+            .filter(move |(zone, _)| zone.role == role)
+            .map(|(_, cards)| cards)
+    }
+
+    /// What must still go in games won by clearing something away.
+    fn left_to_clear(&self) -> usize {
+        match self.spec.win {
+            WinRule::ZonesEmpty(role) => self.cards_in(role),
+            WinRule::OnePile(role) => self.piles_of(role).filter(|pile| !pile.is_empty()).count(),
+            _ => 0,
+        }
+    }
+
+    /// How many cards are where the win rule wants them: on the foundations,
+    /// removed, cleared from the board, face up or in their place in a row.
+    /// Where piles are gathered into one, each closed-up pile counts as a card.
+    pub fn cards_home(&self) -> usize {
+        match self.spec.win {
+            WinRule::AllCardsIn(role) | WinRule::CountIn { role, .. } => self.cards_in(role),
+            WinRule::ZonesEmpty(_) | WinRule::OnePile(_) => {
+                self.opening_goal.saturating_sub(self.left_to_clear())
+            }
+            WinRule::AllFaceUp => self
+                .state
+                .zones
+                .iter()
+                .flatten()
+                .filter(|card| card.face_up)
+                .count(),
+            WinRule::SuitedGapRows { .. } => (0..4).map(|row| self.gap_prefix(row)).sum(),
+        }
     }
 
     pub fn is_won(&self) -> bool {

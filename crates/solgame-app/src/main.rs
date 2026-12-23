@@ -402,6 +402,21 @@ const MODE_RECT: Rect = chrome::Tool::Change.rect();
 const HISTORY_RECT: Rect = chrome::Tool::History.rect();
 const HELP_RECT: Rect = chrome::Tool::Help.rect();
 
+/// The list beside the statistics: past deals, or one game's high scores.
+fn load_past_deals(
+    history: &std::io::Result<History>,
+    stats: &mut statistics::Statistics,
+) -> Result<Vec<Win>, String> {
+    let loaded = history
+        .as_ref()
+        .map_err(ToString::to_string)
+        .and_then(|store| stats.load(store));
+    if let Err(error) = &loaded {
+        eprintln!("Could not read local game history: {error}");
+    }
+    loaded
+}
+
 fn shortcut_button(rect: Rect, label: &str, size: f32, mouse: Vec2) {
     dialog_style::button(rect, label, size, false, false, mouse);
 }
@@ -2232,14 +2247,7 @@ async fn main() {
                         .map_err(ToString::to_string)
                         .and_then(|store| store.summary().map_err(|e| e.to_string())),
                 );
-                let loaded = history
-                    .as_ref()
-                    .map_err(ToString::to_string)
-                    .and_then(|store| stats.load(store));
-                if let Err(error) = &loaded {
-                    eprintln!("Could not read local game history: {error}");
-                }
-                recent = Some(loaded);
+                recent = Some(load_past_deals(&history, &mut stats));
             } else if !escape
                 && shortcut(
                     is_key_pressed(KeyCode::Tab),
@@ -2250,7 +2258,15 @@ async fn main() {
             {
                 history_selection.cancel();
                 stats.cancel();
-                history_summary = if history_summary.is_some() {
+                // Summary, then past deals, then high scores.
+                let was_summary = history_summary.is_some();
+                let leave_scores = !was_summary && stats.high_scores.is_some();
+                if !leave_scores {
+                    stats.show_high_scores(!was_summary);
+                    history_selection = history_replay::Selection::default();
+                    recent = Some(load_past_deals(&history, &mut stats));
+                }
+                history_summary = if !leave_scores {
                     None
                 } else {
                     let totals = history
@@ -2263,7 +2279,18 @@ async fn main() {
                     Some(totals)
                 };
             } else if matches!(history_summary, Some(Ok(_))) && !escape {
-                if let Ok(store) = &history {
+                if shortcut(
+                    is_key_pressed(KeyCode::Enter),
+                    left_pressed,
+                    history_mouse,
+                    statistics::SCORES,
+                ) {
+                    stats.cancel();
+                    stats.show_high_scores(true);
+                    history_selection = history_replay::Selection::default();
+                    recent = Some(load_past_deals(&history, &mut stats));
+                    history_summary = None;
+                } else if let Ok(store) = &history {
                     if stats.input(history_mouse, left_pressed, store) {
                         history_summary = Some(store.summary().map_err(|e| e.to_string()));
                         recent = Some(stats.load(store));
@@ -2271,24 +2298,29 @@ async fn main() {
                     }
                 }
             } else if history_summary.is_none() && !escape {
-                if shortcut(
-                    is_key_pressed(KeyCode::F),
-                    left_pressed,
-                    history_mouse,
-                    HISTORY_FILTER,
-                ) {
+                let past_deals = stats.high_scores.is_none();
+                if past_deals
+                    && shortcut(
+                        is_key_pressed(KeyCode::F),
+                        left_pressed,
+                        history_mouse,
+                        HISTORY_FILTER,
+                    )
+                {
                     if let Ok(store) = &history {
                         stats.cycle_filter();
                         history_selection = history_replay::Selection::default();
                         recent = Some(stats.load(store));
                     }
                 }
-                if shortcut(
-                    is_key_pressed(KeyCode::G),
-                    left_pressed,
-                    history_mouse,
-                    HISTORY_GAME,
-                ) {
+                if past_deals
+                    && shortcut(
+                        is_key_pressed(KeyCode::G),
+                        left_pressed,
+                        history_mouse,
+                        HISTORY_GAME,
+                    )
+                {
                     if let Ok(store) = &history {
                         stats.only_current = !stats.only_current;
                         history_selection = history_replay::Selection::default();

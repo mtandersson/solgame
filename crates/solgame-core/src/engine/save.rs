@@ -34,7 +34,9 @@ pub const SCHEMA: u16 = 1;
 /// Saving an unscored deal still emits byte-for-byte schema 1.
 const SCORED_SCHEMA: u16 = 2;
 const STANDARD_SCORE_TAG: u8 = 1;
-pub const MAX_ACTIONS: usize = 2048;
+/// Far more than any game needs, so that a damaged file cannot ask for much. A
+/// win with four decks takes some 500 moves without a detour or a wasted draw.
+pub const MAX_ACTIONS: usize = 8192;
 const MAX_ID: usize = 64;
 pub const MAX_ATTEMPT: usize = 32;
 const HEADER: usize = MAGIC.len() + 8;

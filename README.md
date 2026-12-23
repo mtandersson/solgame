@@ -125,7 +125,7 @@ cycles the volume through 25%, 50%, 75% and 100%. Both settings persist
 independently of reduced motion. Linux playback uses `aplay` from
 `alsa-utils`. See [sound sources](crates/solgame-app/assets/sounds/README.md).
 
-**Options → Appearance → Theme** changes table, card fronts, card backs and window
+**Options → Look → Theme** changes table, card fronts, card backs and window
 style in one go. Twelve themes are ready made, four of them for the seasons, and
 you can keep four looks of your own. Every theme has a light and a dark version.
 
@@ -359,10 +359,19 @@ Replay the winning fixture from the repository root with
 
 ### Options
 
-Open Options with **A**. Tab and Shift+Tab move between controls, arrows
-change the window style and Klondike default, and Space or Enter activates
-the focused control. OK saves the preview. Esc or Cancel restores the previous
-settings. Restore defaults is also a preview until you accept it.
+Open Options with **A**. It has three pages: **Look**, **Play** and **Mouse**. Every
+setting says below its name what it does. Ctrl+Tab changes the page, Tab and
+Shift+Tab move between controls, Left and Right change a setting, and Space or
+Enter activates the focused control. OK saves the preview. Esc or Cancel restores
+the previous settings. Restore defaults resets all pages, also as a preview until
+you accept it.
+
+**Theme** sets the table, card faces, card backs and window style in one go.
+**Window style** is only the look of menus, windows and buttons.
+
+On the **Mouse** page you choose what a right-click and a double-click on a card do.
+Each can send the card to its foundation and to another column. If both are on, the
+foundation comes first.
 
 **Light or dark** chooses the version of the window style and the table.
 *System* follows the setting of the desktop or the browser, also while Solgame
@@ -377,9 +386,9 @@ Hold a mouse button still on a pile to light up the open cards that fit there:
 solid yellow for those that can go now, dashed blue for those still covered.
 Nothing moves when a long right press is released.
 
-**Move safe cards to foundations** enables safe autoplay for the Klondike
+**Play safe cards for me** enables safe autoplay for the Klondike
 and FreeCell families. F7 overrides it for the session. Undo pauses it.
-Spider automatically collects completed runs. **Highlight legal drop targets**
+Spider automatically collects completed runs. **Show where a card fits**
 marks valid destinations while dragging in these three families. Golf and
 Pyramid use direct play and selection. Turning off abandonment confirmation
 skips the replacement prompt, while overwriting a manual save still asks.

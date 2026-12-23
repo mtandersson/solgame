@@ -364,55 +364,20 @@ fn cycle_appearance(look: &mut Appearance, index: usize) {
     preview_choice(look, index, false);
     persist_appearance(*look);
 }
-fn next_foundation(value: Option<bool>) -> Option<bool> {
-    match value {
-        None => Some(true),
-        Some(true) => Some(false),
-        Some(false) => None,
-    }
-}
 fn preview_choice(look: &mut Appearance, index: usize, back: bool) {
     match index {
         0 => look.table = look.table.next(),
         1 => look.face = look.face.next(),
         2 => look.back = look.back.next(),
-        3 => look.reduced_motion = !look.reduced_motion,
-        6 => look.show_stuck = !look.show_stuck,
-        5 => look.show_timer = !look.show_timer,
-        7 => look.auto_move = !look.auto_move,
-        8 => look.drop_hints = !look.drop_hints,
-        appearance_panel::INPUT => {
-            look.input = InputStyle::ALL[(look.input as usize + if back { 2 } else { 1 }) % 3]
-        }
-        appearance_panel::SINGLE => look.single = !look.single,
-        appearance_panel::FORCED_REVEALS => look.forced_reveals = !look.forced_reveals,
-        16 => look.right_foundation = next_foundation(look.right_foundation),
-        18 => look.double_foundation = next_foundation(look.double_foundation),
-        19 => look.double_tableau = !look.double_tableau,
-        17 => look.right_tableau = !look.right_tableau,
-        appearance_panel::STYLE => look.style = look.style.change(back),
-        appearance_panel::MODE => look.mode = look.mode.change(back),
-        10 => {
-            look.draw = if look.draw == DrawProfile::One {
-                DrawProfile::Three
-            } else {
-                DrawProfile::One
-            }
-        }
-        14 => look.four_colour = !look.four_colour,
-        appearance_panel::SCORING => {
-            let modes = appearance_panel::SCORE_MODES;
-            let current = appearance_panel::score_index(look.scoring);
-            look.scoring = modes[(current + if back { modes.len() - 1 } else { 1 }) % modes.len()];
-        }
         11 => {
             *look = Appearance {
                 own: look.own,
                 ..Appearance::default()
             }
         }
-        4 => look.confirm_abandon = !look.confirm_abandon,
-        _ => {}
+        _ => {
+            appearance_panel::step(look, index, back);
+        }
     }
 }
 
@@ -1248,6 +1213,7 @@ async fn main() {
     let mut picker = None::<deal_picker::Picker>;
     let mut panel = None;
     let mut appearance_focus = 0usize;
+    let mut options_page = appearance_panel::Page::default();
     let mut look_open: Option<LookPicker> = None;
     let mut picture_open: Option<picture_dialog::Dialog> = None;
     let mut faces_open: Option<faces_dialog::Dialog> = None;
@@ -2305,6 +2271,7 @@ async fn main() {
         if next_panel == Some(Panel::Appearance) && panel.is_none() {
             original = look;
             appearance_focus = appearance_panel::THEME;
+            options_page = appearance_panel::Page::default();
         }
         let mut commit_options =
             panel == Some(Panel::Appearance) && next_panel.is_none() && !escape;
@@ -2373,62 +2340,48 @@ async fn main() {
                     look_picker::Action::Cancel | look_picker::Action::Accept => look_open = None,
                 }
             } else if panel == Some(Panel::Appearance) && next_panel == panel {
+                use appearance_panel::{Page, Target, PAGES};
                 let pressed = is_key_pressed;
                 use KeyCode::*;
+                let click = modal_pressed
+                    .then(|| appearance_panel::target(options_page, &look))
+                    .flatten();
+                let back = pressed(Left)
+                    || pressed(Up)
+                    || (pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift)));
+                let sideways = pressed(Left) || pressed(Right);
                 if let Some(index) = [F2, F3, F4, M].into_iter().position(pressed) {
+                    options_page = Page::Look;
                     appearance_focus = index;
                     preview_choice(&mut look, index, false);
-                } else if (pressed(Left) || pressed(Right))
-                    && matches!(
-                        appearance_focus,
-                        appearance_panel::STYLE
-                            | appearance_panel::MODE
-                            | 10
-                            | 14
-                            | appearance_panel::SCORING
-                            | appearance_panel::INPUT
-                    )
-                {
-                    preview_choice(&mut look, appearance_focus, pressed(Left));
-                } else if pressed(Tab)
-                    || pressed(Left)
-                    || pressed(Right)
-                    || pressed(Up)
-                    || pressed(Down)
-                {
-                    let back = pressed(Left)
-                        || pressed(Up)
-                        || (pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift)));
-                    appearance_focus = appearance_panel::tab_step(appearance_focus, back);
-                } else if let Some((group, i)) =
-                    modal_pressed.then(appearance_panel::segment_at).flatten()
-                {
-                    appearance_focus = group;
-                    if group == appearance_panel::STYLE {
-                        look.style = palette::Style::ALL[i];
-                    } else if group == appearance_panel::MODE {
-                        look.mode = palette::Mode::ALL[i];
-                    } else if group == 14 {
-                        look.four_colour = i == 1;
-                    } else if group == appearance_panel::INPUT {
-                        look.input = InputStyle::ALL[i];
-                    } else if group == appearance_panel::SCORING {
-                        look.scoring = appearance_panel::SCORE_MODES[i];
-                    } else {
-                        look.draw = [DrawProfile::One, DrawProfile::Three][i];
-                    }
+                } else if control && pressed(Tab) || sideways && appearance_focus == PAGES {
+                    options_page = options_page.change(back);
+                    appearance_focus = PAGES;
+                } else if sideways && appearance_panel::step(&mut look, appearance_focus, back) {
+                    // The setting shows its next choice.
+                } else if pressed(Tab) || sideways || pressed(Up) || pressed(Down) {
+                    appearance_focus =
+                        appearance_panel::tab_step(options_page, appearance_focus, back);
+                } else if let Some(Target::Page(page)) = click {
+                    options_page = page;
+                    appearance_focus = PAGES;
+                } else if let Some(Target::Choice(id, choice)) = click {
+                    appearance_focus = id;
+                    appearance_panel::set(&mut look, id, choice);
                 } else if let Some(index) = if pressed(Enter) || pressed(Space) {
                     Some(appearance_focus)
                 } else if pressed(T) {
+                    options_page = Page::Look;
                     Some(appearance_panel::THEME)
-                } else if modal_pressed {
-                    appearance_panel::choice_at()
+                } else if let Some(Target::Control(index)) = click {
+                    Some(index)
                 } else {
                     None
                 } {
                     appearance_focus = index;
                     let mut pick = |kind| look_open = Some(LookPicker::new(kind, &look));
                     match index {
+                        PAGES => options_page = options_page.change(false),
                         appearance_panel::THEME => pick(PickerKind::Themes),
                         0 => pick(PickerKind::Tables),
                         1 => pick(PickerKind::Faces),
@@ -2496,7 +2449,7 @@ async fn main() {
                     } else if let Some(picker) = look_open {
                         picker.draw(look);
                     } else {
-                        appearance_panel::draw(look, appearance_focus);
+                        appearance_panel::draw(look, options_page, appearance_focus);
                     }
                 }
                 None => {}

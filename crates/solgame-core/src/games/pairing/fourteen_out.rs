@@ -87,4 +87,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     difficulty: Difficulty::Moderate,
     tags: &["pairs", "sum 14", "no stock", "all visible"],
     navigation: Navigation::Piles,
-});
+}).also_called(&["Fourteen Off", "Fourteen Puzzle", "Take Fourteen"]);

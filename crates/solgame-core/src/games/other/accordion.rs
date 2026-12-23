@@ -95,4 +95,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         tags: &["matching", "single pile", "no stock"],
         navigation: Navigation::Piles,
     },
-);
+).also_called(&["The Idle Year", "Tower of Babel", "Methuselah"]);

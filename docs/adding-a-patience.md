@@ -21,6 +21,8 @@ the desktop discovers non-native games automatically.
    each row. `Grid::Large` fits any three- or four-deck table: the app
    derives the rows and card sizes from the piles. Pair games can use `Activation::Pair` and
    `FocusPolicy::PairParticipants`. Pixel geometry lives in the app.
+   If players know exactly this game by other names, add
+   `.also_called(&[...])` to the definition; the library search finds them.
    The family is the group in the Game Library: choose the one where a player
    would look for the game, and keep `Other` for games that fit nowhere.
 4. Run the tests below. Open the picker, play the new game and check the

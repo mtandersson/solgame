@@ -94,4 +94,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, in
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "paired foundations", "stock rows"],
     navigation: Navigation::Piles,
-});
+}).also_called(&["Constitution"]);

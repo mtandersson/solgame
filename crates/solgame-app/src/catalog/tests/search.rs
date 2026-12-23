@@ -181,3 +181,53 @@ fn favorites_round_trip_without_overwriting_bad_data() -> std::io::Result<()> {
     })();
     result.and(std::fs::remove_dir_all(dir))
 }
+
+#[test]
+fn games_are_found_by_their_other_names() {
+    let mut picker = Catalog::new(Variant::DRAW_ONE);
+    for (query, title) in [
+        ("josephine", "Silk Road"),
+        ("old carlton", "Lexington Harp"),
+        ("Presidents cabinet", "Congress"),
+        ("midnight oil", "La Belle Lucie"),
+    ] {
+        picker.query = query.into();
+        picker.rebuild();
+        let found: Vec<_> = picker
+            .matches
+            .iter()
+            .map(|&i| VARIANTS[i].title())
+            .collect();
+        assert_eq!(found, [title], "{query}");
+    }
+}
+
+#[test]
+fn other_names_are_real_names_that_no_other_game_has_as_its_title() {
+    for game in VARIANTS.iter() {
+        for other in game.metadata().other_names {
+            assert_eq!(other.trim(), *other);
+            let titled = VARIANTS
+                .iter()
+                .find(|v| v.title().eq_ignore_ascii_case(other));
+            assert!(titled.is_none(), "{other} is a game of its own");
+        }
+    }
+}
+
+#[test]
+fn a_title_comes_before_another_name() {
+    let mut picker = Catalog::new(Variant::DRAW_ONE);
+    let at = |title| VARIANTS.iter().position(|v| v.title() == title).unwrap();
+    for (query, title, other) in [
+        ("carlton", "Carlton", "Lexington Harp"),
+        ("roosevelt", "Roosevelt", "Forty Thieves"),
+    ] {
+        picker.selected = at(other);
+        picker.query = query.into();
+        picker.rebuild();
+        assert_eq!(picker.selected, at(title), "{query}");
+        assert_eq!(picker.matches.first(), Some(&at(title)));
+        assert!(picker.matches.contains(&at(other)));
+    }
+}

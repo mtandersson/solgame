@@ -148,4 +148,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     difficulty: Difficulty::Moderate,
     tags: &["adjacent ranks", "single pass", "no wrapping", "peaks"],
     navigation: Navigation::ExposedCards,
-});
+}).also_called(&["Three Peaks", "Tri Towers", "Triple Peaks"]);

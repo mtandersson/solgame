@@ -124,4 +124,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
     difficulty: Difficulty::Hard,
     tags: &["parking", "mixed foundations", "one-pass feed"],
     navigation: Navigation::Piles,
-});
+}).also_called(&["Old Patience", "Try Again", "Numerica"]);

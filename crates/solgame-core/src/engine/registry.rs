@@ -172,6 +172,8 @@ impl DesktopProfile {
 pub struct Metadata {
     pub desktop: DesktopProfile,
     pub name: &'static str,
+    /// What else players call this game; the Game Library finds it by these too.
+    pub other_names: &'static [&'static str],
     pub family: Family,
     pub rules: RuleText,
     pub difficulty: Difficulty,
@@ -279,6 +281,7 @@ impl Definition {
             metadata: Metadata {
                 desktop: details.desktop,
                 name: identity.catalog_name(),
+                other_names: &[],
                 family: details.family,
                 rules: details.rules,
                 difficulty: details.difficulty,
@@ -286,6 +289,12 @@ impl Definition {
                 navigation: details.navigation,
             },
         }
+    }
+
+    /// Other names of exactly this game, not of its variants.
+    pub(crate) const fn also_called(mut self, names: &'static [&'static str]) -> Self {
+        self.metadata.other_names = names;
+        self
     }
 }
 

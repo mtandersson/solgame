@@ -217,23 +217,53 @@ pub(super) fn families() -> Vec<Family> {
     list.sort_by_key(|f| (*f == Family::Other, family_name(*f)));
     list
 }
-pub(super) fn match_indices<'a>(
-    entries: impl Iterator<Item = (usize, &'a str, bool)>,
+/// Names and searches compare without case and apostrophes.
+pub(super) fn plain(text: &str) -> String {
+    text.to_ascii_lowercase().replace(['’', '\''], "")
+}
+
+/// How a game is found by the words of a `plain` query.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Found {
+    ByTitle,
+    ByOtherName(&'static str),
+}
+
+fn find(title: &str, others: &'static [&'static str], query: &str) -> Option<Found> {
+    let title = plain(title);
+    let all_in = |name: &str| query.split_whitespace().all(|word| name.contains(word));
+    if all_in(&title) {
+        return Some(Found::ByTitle);
+    }
+    let other = others
+        .iter()
+        .find(|other| all_in(&format!("{title} {}", plain(other))));
+    other.map(|other| Found::ByOtherName(other))
+}
+
+pub(super) fn match_indices(
+    entries: impl Iterator<Item = (usize, Variant, bool)>,
     query: &str,
 ) -> Vec<usize> {
-    let tokens: Vec<_> = query.split_whitespace().collect();
     entries
-        .filter_map(|(id, name, enabled)| {
-            if !enabled {
-                return None;
-            }
-            if tokens.is_empty() {
-                return Some(id);
-            }
-            let name = name.to_ascii_lowercase().replace(['’', '\''], "");
-            tokens.iter().all(|word| name.contains(word)).then_some(id)
+        .filter(|&(_, game, enabled)| {
+            enabled && find(game.title(), game.metadata().other_names, query).is_some()
         })
+        .map(|(id, ..)| id)
         .collect()
+}
+
+/// Whether the game's own title has every word of a `plain` query.
+pub(super) fn titled(game: Variant, query: &str) -> bool {
+    find(game.title(), &[], query).is_some()
+}
+
+/// A game's title, with the other name that the search found it by.
+fn found_title(game: Variant, query: &str) -> String {
+    match find(game.title(), game.metadata().other_names, &plain(query)) {
+        Some(Found::ByOtherName(other)) => format!("{} ({other})", game.title()),
+        _ => game.title().into(),
+    }
 }
 fn label(t: &str, x: f32, y: f32, size: f32, max: f32, ink: u32) {
     words(&shortened(t, size, max), x, y, size, rgb(ink));
@@ -487,26 +517,41 @@ fn detail(c: &Catalog) {
         w,
         palette().muted,
     );
-    let mut line = String::new();
-    let mut y = 385.;
-    for word in v.details().split_whitespace() {
-        let next = if line.is_empty() {
-            word.into()
-        } else {
-            format!("{line} {word}")
-        };
-        if text_width(&next, 14.) > w && !line.is_empty() {
-            words(&line, x, y, 14., rgb(palette().muted));
-            line = word.into();
-            y += 16.;
-        } else {
-            line = next
+    let paragraph = |text: &str, mut y: f32, lines: usize| {
+        let mut line = String::new();
+        let mut left = lines;
+        for word in text.split_whitespace() {
+            let next = if line.is_empty() {
+                word.into()
+            } else {
+                format!("{line} {word}")
+            };
+            if left > 1 && text_width(&next, 14.) > w && !line.is_empty() {
+                words(&line, x, y, 14., rgb(palette().muted));
+                line = word.into();
+                y += 16.;
+                left -= 1;
+            } else {
+                line = next;
+            }
         }
-        if y >= 417. {
-            break;
+        label(&line, x, y, 14., w, palette().muted);
+    };
+    paragraph(v.details(), 385., 3);
+    if !m.other_names.is_empty() {
+        let names = format!("Also called {}.", m.other_names.join(", "));
+        // Under the last button, as far down as the line above the footer.
+        let above = if Editor::offered(v) {
+            OWN_RULES
+        } else {
+            RULES_BUTTON
+        };
+        let top = above.bottom() + 18.;
+        let room = 548. + l.extra.y - top;
+        if room >= 0. {
+            paragraph(&names, top, (room / 16.) as usize + 1);
         }
     }
-    label(&line, x, y, 14., w, palette().muted);
     button(
         STAR,
         if c.favorites[c.selected] {
@@ -585,7 +630,11 @@ fn compact_draw(c: &Catalog, notice: Option<&str>) {
         }
         diagram(v, Rect::new(r.x + 6., r.y + 5., 105., r.h - 10.));
         label(
-            &format!("{}{}", if c.saved[id] { "Saved · " } else { "" }, v.title()),
+            &format!(
+                "{}{}",
+                if c.saved[id] { "Saved · " } else { "" },
+                found_title(v, &c.query)
+            ),
             r.x + 122.,
             r.y + 40.,
             20.,
@@ -769,7 +818,11 @@ pub(super) fn draw(c: &Catalog, notice: Option<&str>) {
         }
         diagram(v, Rect::new(r.x + 6., r.y + 5., r.w - 12., r.h - 34.));
         label(
-            &format!("{}{}", if c.saved[id] { "Saved · " } else { "" }, v.title()),
+            &format!(
+                "{}{}",
+                if c.saved[id] { "Saved · " } else { "" },
+                found_title(v, &c.query)
+            ),
             r.x + 9.,
             r.bottom() - 10.,
             19.,
@@ -908,18 +961,21 @@ mod tests {
     }
 
     #[test]
-    fn large_library_search_respects_filter_and_all_terms() {
-        let names: Vec<_> = (0..1000)
-            .map(|i| format!("Game group {}: {i}", i % 8))
-            .collect();
-        let found = match_indices(
-            names
-                .iter()
-                .enumerate()
-                .map(|(i, n)| (i, n.as_str(), i % 8 == 6)),
-            "group game",
-        );
-        assert_eq!(found.len(), 125);
-        assert!(found.iter().all(|i| i % 8 == 6));
+    fn search_finds_every_word_in_the_title_or_in_one_other_name() {
+        let find = |query| find("Fan’s Garden", &["Old Bed", "New Patch"], query);
+        assert_eq!(find(""), Some(Found::ByTitle));
+        assert_eq!(find("garden fans"), Some(Found::ByTitle));
+        assert_eq!(find("patch"), Some(Found::ByOtherName("New Patch")));
+        assert_eq!(find("fans old"), Some(Found::ByOtherName("Old Bed")));
+        assert_eq!(find("old patch"), None, "two names do not add up");
+    }
+
+    #[test]
+    fn library_search_respects_the_filter() {
+        let games = || VARIANTS.iter().enumerate();
+        let all = match_indices(games().map(|(i, &v)| (i, v, true)), "klondike");
+        let some = match_indices(games().map(|(i, &v)| (i, v, i % 2 == 0)), "klondike");
+        assert!(some.len() < all.len());
+        assert!(some.iter().all(|i| i % 2 == 0 && all.contains(i)));
     }
 }

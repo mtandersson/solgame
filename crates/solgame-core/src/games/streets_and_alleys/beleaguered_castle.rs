@@ -38,4 +38,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, be
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "open tableau", "single card"],
     navigation: Navigation::Piles,
-});
+}).also_called(&["Laying Siege", "Sham Battle"]);

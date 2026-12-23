@@ -57,4 +57,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         tags: &["two decks", "in suit", "runs", "draw 1"],
         navigation: Navigation::Piles,
     },
-);
+)
+.also_called(&["Josephine"]);

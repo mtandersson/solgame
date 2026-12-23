@@ -88,4 +88,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, co
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "priority refill", "single moves"],
     navigation: Navigation::Piles,
-});
+}).also_called(&["President’s Cabinet"]);

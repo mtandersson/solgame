@@ -306,6 +306,7 @@ fn build(id: &str) -> Option<Entry> {
 
     let mut metadata = *base.metadata();
     metadata.name = leak(spec.title.clone());
+    metadata.other_names = &[];
     metadata.desktop.board = shared_board(metadata.desktop.board, &spec);
     metadata.rules = rules_text(metadata.rules, &spec, changes, &described);
     Some(Entry::derived(Arc::new(spec), metadata))
@@ -474,6 +475,11 @@ mod tests {
 
         let cells = registry::lookup_str("freecell--ek").unwrap().spec();
         assert_eq!(HouseRules::of(cells).empty, Some(EmptyColumns::Kings));
+        // Other names belong to the game with its usual rules.
+        let demon = registry::lookup_str("canfield").unwrap();
+        assert!(!demon.metadata().other_names.is_empty());
+        let own = rules(Some(2), None, None).apply("canfield").unwrap();
+        assert!(own.metadata().other_names.is_empty());
         // Vacant columns no longer help to carry a long run.
         assert!(cells
             .rules

@@ -34,4 +34,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, la
     difficulty: Difficulty::Moderate,
     tags: &["fans", "two redeals", "suited building"],
     navigation: Navigation::Piles,
-});
+}).also_called(&["Lovely Lucy", "Clover Leaves", "Alexander the Great", "Midnight Oil"]);

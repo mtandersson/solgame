@@ -30,6 +30,8 @@ impl PickerLayout {
                 Rect::new(25., 216., 948., 196.)
             } else if rect == PREV {
                 Rect::new(700., 421., 131., 47.)
+            } else if rect == SHOW_ALL {
+                Rect::new(480., 421., 211., 47.)
             } else if rect == NEXT {
                 Rect::new(842., 421., 131., 47.)
             } else if rect == STAR {
@@ -57,6 +59,7 @@ impl PickerLayout {
         } else if rect == START
             || rect == PREV
             || rect == NEXT
+            || rect == SHOW_ALL
             || (compact && (rect == STAR || rect == RULES_BUTTON || rect == OWN_RULES))
         {
             size.offset(self.lower_right())
@@ -119,6 +122,7 @@ impl PickerLayout {
     }
 }
 pub(super) const PREV: Rect = Rect::new(575., 525., 70., 24.);
+pub(super) const SHOW_ALL: Rect = Rect::new(397., 525., 170., 24.);
 pub(super) const NEXT: Rect = Rect::new(652., 525., 74., 24.);
 pub(super) const FILTER: Rect = Rect::new(209., 102., 325., 33.);
 pub(super) const DECKS: Rect = Rect::new(542., 62., 186., 33.);
@@ -157,8 +161,9 @@ impl Focus {
         Self::ORDER[(at + if back { count - 1 } else { 1 }) % count]
     }
 }
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Sort {
+    #[default]
     Catalog,
     Name,
     Family,
@@ -166,6 +171,14 @@ pub(super) enum Sort {
     Played,
 }
 impl Sort {
+    pub(super) const ALL: [Self; 5] = [
+        Self::Catalog,
+        Self::Name,
+        Self::Family,
+        Self::Recent,
+        Self::Played,
+    ];
+
     pub(super) fn next(self) -> Self {
         match self {
             Self::Catalog => Self::Name,
@@ -582,6 +595,43 @@ fn no_games(c: &Catalog) -> &'static str {
         "No matching games"
     }
 }
+/// What the player reads instead of games when nothing matches.
+fn draw_empty(c: &Catalog) {
+    let gallery = c.layout.control(GALLERY);
+    let at = |text: &str, y, size, color| words(text, gallery.x + 8., gallery.y + y, size, color);
+    at(no_games(c), 50., 21., rgb(palette().ink));
+    at(
+        "The search or a filter hides every game.",
+        78.,
+        16.,
+        rgb(palette().muted),
+    );
+}
+
+impl Catalog {
+    /// Clears the filters. It sits with the message when no game is left.
+    pub(super) fn show_all_button(&self) -> Rect {
+        if self.matches.is_empty() {
+            let gallery = self.layout.control(GALLERY);
+            Rect::new(gallery.x + 8., gallery.y + 96., 211., 47.)
+        } else {
+            self.layout.control(SHOW_ALL)
+        }
+    }
+
+    fn draw_show_all(&self) {
+        if self.narrowed() {
+            button(
+                self.layout,
+                self.show_all_button(),
+                "Show all (F9)",
+                true,
+                false,
+            );
+        }
+    }
+}
+
 fn compact_draw(c: &Catalog, notice: Option<&str>) {
     let l = c.layout;
     let top = l.upper_left();
@@ -650,9 +700,12 @@ fn compact_draw(c: &Catalog, notice: Option<&str>) {
             palette().muted,
         );
     }
+    if c.matches.is_empty() {
+        draw_empty(c);
+    }
     let n = c.matches.len();
     let range = if n == 0 {
-        no_games(c).into()
+        "0 games".into()
     } else {
         format!(
             "{}–{} of {n}",
@@ -665,9 +718,10 @@ fn compact_draw(c: &Catalog, notice: Option<&str>) {
         25. + foot.x,
         453. + foot.y,
         17.,
-        660.,
+        445.,
         palette().ink,
     );
+    c.draw_show_all();
     button(control(PREV), "Prev", false, false);
     button(control(NEXT), "Next", false, false);
     if n > 0 {
@@ -836,20 +890,7 @@ pub(super) fn draw(c: &Catalog, notice: Option<&str>) {
         }
     }
     if c.matches.is_empty() {
-        words(
-            no_games(c),
-            GALLERY.x + top.x + 8.,
-            GALLERY.y + top.y + 50.,
-            21.,
-            rgb(palette().ink),
-        );
-        words(
-            "Try another search or clear a filter.",
-            GALLERY.x + top.x + 8.,
-            GALLERY.y + top.y + 78.,
-            16.,
-            rgb(palette().muted),
-        );
+        draw_empty(c);
     }
     detail(c);
     let n = c.matches.len();
@@ -868,9 +909,10 @@ pub(super) fn draw(c: &Catalog, notice: Option<&str>) {
         GALLERY.x + foot.x,
         542. + foot.y,
         14.,
-        350.,
+        180.,
         palette().muted,
     );
+    c.draw_show_all();
     button(PREV, "◀ Prev", false, false);
     button(NEXT, "Next ▶", false, false);
     draw_line(

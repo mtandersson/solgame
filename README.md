@@ -199,6 +199,9 @@ The list on the left sorts the games into groups, with a selection **For
 beginners** near the top. **Decks**, **Difficulty** and the play status narrow
 down whatever group and search is chosen. Tab moves between them, the arrow keys
 change them, and the pager or mouse wheel shows more groups in a small window.
+The library remembers the group, the filters and the order between games and
+after a restart, but not the search. **Show all** (F9) clears the
+group, the filters and the search.
 
 Press **F8** in the catalog to save your own rules for the selected game: how
 many cards the stock turns, how often it may be dealt again and what an empty

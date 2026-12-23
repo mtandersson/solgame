@@ -22,15 +22,22 @@ pub(crate) fn empty(r: Rect, caption: Option<&str>) {
         plate(r, 5., WHITE);
         plate(Rect::new(r.x + 3., r.y + 3., r.w - 6., r.h - 6.), 3., BLACK);
     } else {
-        plate(r, 5., rgb(0x35685c));
+        let (outline, inside) = crate::table_theme::slot();
+        plate(r, 5., outline);
         plate(
             Rect::new(r.x + 1.5, r.y + 1.5, r.w - 3., r.h - 3.),
             4.,
-            rgb(0x214c41),
+            inside,
         );
     }
     if let Some(t) = caption {
-        centered(t, r.x + r.w / 2., r.y + r.h / 2. + 5., 17., rgb(0xa5bcaa));
+        centered(
+            t,
+            r.x + r.w / 2.,
+            r.y + r.h / 2. + 5.,
+            17.,
+            crate::table_theme::caption(),
+        );
     }
 }
 pub(crate) fn draw_foundation_motion(motion: &FoundationMotion, now: f64) {
@@ -119,7 +126,7 @@ pub(crate) fn klondike_captions(game: &RuleGame, b: &GenericBoard, amounts: Stoc
                 slot.x + CW / 2.,
                 slot.y + CH + 21.,
                 17.,
-                rgb(0xc3d4c2),
+                crate::table_theme::caption(),
             );
         }
     }
@@ -136,7 +143,7 @@ pub(crate) fn klondike_captions(game: &RuleGame, b: &GenericBoard, amounts: Stoc
             area.center().x,
             area.bottom() + 21.,
             15.,
-            rgb(0xc3d4c2),
+            crate::table_theme::caption(),
         );
     }
 }
@@ -204,7 +211,13 @@ pub(crate) fn render_generic(
             (homes.first(), "FOUNDATIONS"),
         ] {
             if let Some(rect) = zone.and_then(|&zone| b.slot(zone)) {
-                words(title, rect.x, rect.bottom() + 23., 17., rgb(0xc3d4c2));
+                words(
+                    title,
+                    rect.x,
+                    rect.bottom() + 23.,
+                    17.,
+                    crate::table_theme::caption(),
+                );
             }
         }
     } else if klondike {
@@ -215,7 +228,7 @@ pub(crate) fn render_generic(
                 rect.x,
                 rect.bottom() + 21.,
                 17.,
-                rgb(0xc3d4c2),
+                crate::table_theme::caption(),
             );
         }
     }
@@ -345,7 +358,13 @@ pub(crate) fn render_generic(
     if let Some(feed) = feed {
         for (role, label) in [(feed.from, "Stock"), (feed.to, "Next card")] {
             if let Some(area) = game.spec().first_of(role).and_then(|zone| b.slot(zone)) {
-                centered(label, area.center().x, area.y - 10., 17., rgb(0xc3d4c2));
+                centered(
+                    label,
+                    area.center().x,
+                    area.y - 10.,
+                    17.,
+                    crate::table_theme::caption(),
+                );
             }
         }
     }
@@ -381,7 +400,7 @@ pub(crate) fn render_generic(
                 slot.center().x,
                 slot.bottom() + 20.,
                 15.,
-                rgb(0xc3d4c2),
+                crate::table_theme::caption(),
             );
         }
     }

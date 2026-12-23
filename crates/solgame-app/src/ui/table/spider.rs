@@ -2,7 +2,7 @@
 //! the counter of completed runs that swept cards fly to.
 
 use crate::{
-    art::{rgb, text_width, words},
+    art::{text_width, words},
     board_render,
 };
 use macroquad::prelude::Rect;
@@ -36,7 +36,7 @@ pub(crate) fn render_counter(game: &RuleGame, board: &GenericBoard) {
                 &amount.caption(),
                 deck.bottom() + 20.,
                 17.,
-                rgb(0xc3d4c2),
+                crate::table_theme::caption(),
             );
         }
     }
@@ -46,6 +46,6 @@ pub(crate) fn render_counter(game: &RuleGame, board: &GenericBoard) {
         LABEL.0,
         LABEL.1,
         24.,
-        rgb(0xc3d4c2),
+        crate::table_theme::caption(),
     );
 }

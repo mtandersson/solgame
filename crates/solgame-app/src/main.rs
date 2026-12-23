@@ -47,6 +47,7 @@ mod sound;
 mod spacing_setting;
 mod state_report;
 mod statistics;
+mod system_theme;
 mod table_input;
 mod table_theme;
 mod ui;
@@ -373,7 +374,8 @@ fn preview_choice(look: &mut Appearance, index: usize, back: bool) {
         18 => look.double_foundation = next_foundation(look.double_foundation),
         19 => look.double_tableau = !look.double_tableau,
         17 => look.right_tableau = !look.right_tableau,
-        9 => look.style = look.style.change(back),
+        appearance_panel::STYLE => look.style = look.style.change(back),
+        appearance_panel::MODE => look.mode = look.mode.change(back),
         10 => {
             look.draw = if look.draw == DrawProfile::One {
                 DrawProfile::Three
@@ -1982,7 +1984,12 @@ async fn main() {
                 } else if (pressed(Left) || pressed(Right))
                     && matches!(
                         appearance_focus,
-                        9 | 10 | 14 | appearance_panel::SCORING | appearance_panel::INPUT
+                        appearance_panel::STYLE
+                            | appearance_panel::MODE
+                            | 10
+                            | 14
+                            | appearance_panel::SCORING
+                            | appearance_panel::INPUT
                     )
                 {
                     preview_choice(&mut look, appearance_focus, pressed(Left));
@@ -2000,8 +2007,10 @@ async fn main() {
                     modal_pressed.then(appearance_panel::segment_at).flatten()
                 {
                     appearance_focus = group;
-                    if group == 9 {
+                    if group == appearance_panel::STYLE {
                         look.style = palette::Style::ALL[i];
+                    } else if group == appearance_panel::MODE {
+                        look.mode = palette::Mode::ALL[i];
                     } else if group == 14 {
                         look.four_colour = i == 1;
                     } else if group == appearance_panel::INPUT {

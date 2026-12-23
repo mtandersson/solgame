@@ -3,7 +3,7 @@
 
 use super::{Appearance, InputStyle};
 use crate::art::{BackTheme, FaceTheme};
-use crate::palette::Style;
+use crate::palette::{Mode, Style};
 use crate::table_theme::TableTheme;
 use solgame_core::{scoring::Mode as ScoringMode, DrawProfile};
 
@@ -13,7 +13,9 @@ impl Appearance {
         for line in input.lines() {
             match line {
                 "style=Classic" => result.style = Style::Classic,
-                "style=Dark" => result.style = Style::Dark,
+                // Dark was a style of its own before every style had a dark version.
+                "style=Dark" | "mode=Dark" => result.mode = Mode::Dark,
+                "mode=Light" => result.mode = Mode::Light,
                 "draw=3" => result.draw = DrawProfile::Three,
                 "table=felt" => result.table = TableTheme::Felt,
                 "table=midnight" => result.table = TableTheme::Midnight,
@@ -79,10 +81,10 @@ impl Appearance {
         };
         let on = |v: bool| if v { "on" } else { "off" };
         format!(
-            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\nforced-reveals={}\nright-foundation={}\ndouble-foundation={}\ndouble-tableau={}\nright-tableau={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nklondike-score={}\nstyle={}\ndraw={}\nsuits={}\ninput={}\nsingle={}\n",
+            "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\nforced-reveals={}\nright-foundation={}\ndouble-foundation={}\ndouble-tableau={}\nright-tableau={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nklondike-score={}\nstyle={}\nmode={}\ndraw={}\nsuits={}\ninput={}\nsingle={}\n",
             on(self.auto_move),on(self.forced_reveals),
             self.right_foundation.map(on).unwrap_or("native"),self.double_foundation.map(on).unwrap_or("native"),on(self.double_tableau),on(self.right_tableau),on(self.drop_hints),
-            on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),match self.scoring { ScoringMode::None => "none", ScoringMode::Standard => "standard", ScoringMode::Vegas => "vegas" },self.style.name(),if self.draw==DrawProfile::Three{3}else{1},if self.four_colour{"four-colour"}else{"two-colour"},match self.input{InputStyle::Click=>"click",InputStyle::Both=>"both",InputStyle::Drag=>"drag"},on(self.single)
+            on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),match self.scoring { ScoringMode::None => "none", ScoringMode::Standard => "standard", ScoringMode::Vegas => "vegas" },self.style.name(),self.mode.name(),if self.draw==DrawProfile::Three{3}else{1},if self.four_colour{"four-colour"}else{"two-colour"},match self.input{InputStyle::Click=>"click",InputStyle::Both=>"both",InputStyle::Drag=>"drag"},on(self.single)
         )
     }
 }

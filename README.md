@@ -300,6 +300,11 @@ change the window style and Klondike default, and Space or Enter activates
 the focused control. OK saves the preview. Esc or Cancel restores the previous
 settings. Restore defaults is also a preview until you accept it.
 
+**Light or dark** chooses the version of the window style and the table.
+*System* follows the setting of the desktop or the browser, also while Solgame
+is open, and is light when there is no answer. On Linux the answer comes from
+the desktop's settings portal. High contrast wins over both versions.
+
 The draw default applies on startup and to the next new classic Klondike
 deal. The catalog preselects it when opened from classic Klondike. Selecting
 a specific catalog entry or replaying a deal keeps that deal's rules.

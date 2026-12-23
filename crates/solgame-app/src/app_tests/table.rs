@@ -289,8 +289,10 @@ fn option_preview_and_default_draw_leave_replay_and_current_deal_intact() {
     let mut table = GenericTable::new("klondike-draw1", 17).unwrap();
     let mut confirm = Some(Action::Restart);
     preview_choice(&mut look, 10, false);
-    preview_choice(&mut look, 9, true);
-    assert_eq!(look.style, palette::Style::Dark);
+    preview_choice(&mut look, appearance_panel::STYLE, true);
+    assert_eq!(look.style, palette::Style::Classic);
+    preview_choice(&mut look, appearance_panel::MODE, true);
+    assert_eq!(look.mode, palette::Mode::Dark);
     assert_eq!(look.draw, DrawProfile::Three);
     assert_eq!(appearance::default_draw(), DrawProfile::One);
     look.publish();

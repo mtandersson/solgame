@@ -23,6 +23,16 @@ pub fn limit_for(pixels_per_mm: f32) {
     LIMIT.set(UNIT_MM * pixels_per_mm);
 }
 
+thread_local! {
+    static MODAL: Cell<Option<f32>> = const { Cell::new(None) };
+}
+
+/// How many units the window is wide for what is being drawn: the board, or a
+/// dialog while `ModalFrame::paint` runs.
+pub fn units_across() -> f32 {
+    MODAL.get().unwrap_or_else(|| projected().w)
+}
+
 /// Currently visible world coordinates after magnification and panning.
 pub fn projected() -> Rect {
     PROJECTED.with(Cell::get)
@@ -204,7 +214,9 @@ impl ModalFrame {
     pub fn paint(self, draw: impl FnOnce()) {
         push_camera_state();
         set_camera(&self.camera());
+        let outer = MODAL.replace(Some(self.bounds.w));
         draw();
+        MODAL.set(outer);
         pop_camera_state();
     }
 

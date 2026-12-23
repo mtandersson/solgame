@@ -1340,6 +1340,7 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "resvg",
+ "roxmltree",
  "rustbus",
  "solgame-core",
  "windows-sys 0.101.0",

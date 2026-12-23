@@ -1103,6 +1103,7 @@ async fn choose_opening_game(
                 })
             });
         }
+        art::begin_card_frame();
         if exit_requested() {
             return None;
         }
@@ -1334,6 +1335,7 @@ async fn main() {
     #[cfg(target_arch = "wasm32")]
     let mut table_file = autosave::TableFile::for_user();
     loop {
+        art::begin_card_frame();
         if restart && cfg!(target_arch = "wasm32") {
             restart = false;
             solgame_app::platform::restart();

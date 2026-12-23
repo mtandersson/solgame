@@ -93,10 +93,7 @@ fn tint_suits(image: &mut Image, theme: FaceTheme, area: Rect) {
         let tint = Tint::new(theme, suit);
         for rank in Rank::ALL {
             let (_, card) = source(Card { suit, rank }, area);
-            let inked = suit_ink(image, card, theme, &tint, rank);
-            for (x, y) in inked {
-                tint.apply(&mut image.get_image_data_mut()[y * 1612 + x]);
-            }
+            tint.recolour(image.get_image_data_mut(), 1612, card, rank);
         }
     }
 }
@@ -106,60 +103,17 @@ fn pixels(r: Rect) -> impl Iterator<Item = (usize, usize)> {
     (r.y as usize..r.bottom() as usize).flat_map(move |y| (left..right).map(move |x| (x, y)))
 }
 
-/// The pixels of a card printed in the ink of its suit, by whole marks: those that
-/// do not run into the edge of a number card, or in a court card into the picture.
-fn suit_ink(
-    image: &Image,
-    card: Rect,
-    theme: FaceTheme,
-    tint: &Tint,
-    rank: Rank,
-) -> Vec<(usize, usize)> {
-    let grown = |r: Rect, by: f32| Rect::new(r.x - by, r.y - by, r.w + 2. * by, r.h + 2. * by);
-    let within = if rank.value() <= 10 {
-        vec![grown(card, -2.)]
-    } else if let Some([rank, suit]) = index_parts(theme) {
-        let area = deck(theme).map_or(card, |deck| deck.area);
-        let top = rank.combine_with(suit).offset(card.point() - area.point());
-        let turned = card.point() * 2. + card.size() - top.point() - top.size();
-        // The lower corner is not an exact half turn in every deck.
-        [top.point(), turned]
-            .map(|start| grown(Rect::new(start.x, start.y, top.w, top.h), 3.))
-            .to_vec()
-    } else {
-        Vec::new()
-    };
-    let data = image.get_image_data();
-    let mut open: std::collections::BTreeSet<_> = pixels(card)
-        .filter(|&(x, y)| tint.is_printed(data[y * 1612 + x]))
-        .collect();
-    let mut found = Vec::new();
-    while let Some(start) = open.pop_first() {
-        let mut mark = vec![start];
-        let mut next = 0;
-        while let Some(&(x, y)) = mark.get(next) {
-            next += 1;
-            for beside in pixels(Rect::new(x as f32 - 1., y as f32 - 1., 3., 3.)) {
-                if open.remove(&beside) {
-                    mark.push(beside);
-                }
-            }
-        }
-        let inside = |r: &Rect| {
-            mark.iter()
-                .all(|&(x, y)| r.contains(vec2(x as f32 + 0.5, y as f32 + 0.5)))
-        };
-        // A frame in another red only looks like thin ink where it fades out.
-        let solid = |&(x, y): &(usize, usize)| tint.share_of_paper(data[y * 1612 + x]) < 0.3;
-        if mark.iter().any(solid) && within.iter().any(inside) {
-            found.append(&mut mark);
-        }
-    }
-    found
+/// A card drawn at another size than in the atlas gets the same colours.
+pub(super) fn tint_drawing(image: &mut Image, card: Card, theme: FaceTheme) {
+    let (width, height) = (image.width(), image.height());
+    let whole = Rect::new(0., 0., width as f32, height as f32);
+    let data = image.get_image_data_mut();
+    Tint::new(theme, card.suit).recolour(data, width, whole, card.rank);
 }
 
 /// How to give the ink of one suit in a deck its colour of four.
 struct Tint {
+    theme: FaceTheme,
     ink: [f32; 3],
     paper: [f32; 3],
     printed: [f32; 3],
@@ -169,6 +123,7 @@ impl Tint {
     fn new(theme: FaceTheme, suit: Suit) -> Self {
         let parts = |c: Color| [c.r, c.g, c.b].map(|part| part * 255.);
         Self {
+            theme,
             ink: parts(super::suit_ink(suit, theme, true)),
             paper: parts(super::rgb(theme.plate().1)),
             printed: parts(super::suit_ink(suit, theme, false)),
@@ -190,6 +145,66 @@ impl Tint {
             && mix.zip(pixel).all(|((ink, white), part)| {
                 (ink + (white - ink) * paper - f32::from(part)).abs() < 40.
             })
+    }
+
+    /// Colour what the card in `card` prints in the ink of its suit, by whole marks:
+    /// those that do not run into the edge of a number card, or in a court card into
+    /// the picture. `data` has `width` pixels to a line.
+    fn recolour(&self, data: &mut [[u8; 4]], width: usize, card: Rect, rank: Rank) {
+        let Some(deck) = deck(self.theme) else {
+            return;
+        };
+        let scale = card.size() / deck.area.size();
+        let grown = |r: Rect, by: f32| {
+            let by = by * scale;
+            Rect::new(r.x - by.x, r.y - by.y, r.w + 2. * by.x, r.h + 2. * by.y)
+        };
+        let within = if rank.value() <= 10 {
+            vec![grown(card, -2.)]
+        } else if let Some([rank, suit]) = index_parts(self.theme) {
+            let corner = rank.combine_with(suit);
+            let size = corner.size() * scale;
+            let top = card.point() + (corner.point() - deck.area.point()) * scale;
+            let turned = card.point() * 2. + card.size() - top - size;
+            // The lower corner is not an exact half turn in every deck.
+            [top, turned]
+                .map(|start| grown(Rect::new(start.x, start.y, size.x, size.y), 3.))
+                .to_vec()
+        } else {
+            return;
+        };
+        let mut open = vec![false; data.len()];
+        for (x, y) in pixels(card) {
+            open[y * width + x] = self.is_printed(data[y * width + x]);
+        }
+        for (x, y) in pixels(card) {
+            if !std::mem::take(&mut open[y * width + x]) {
+                continue;
+            }
+            let mut mark = vec![(x, y)];
+            let mut next = 0;
+            while let Some(&(x, y)) = mark.get(next) {
+                next += 1;
+                for y in y.saturating_sub(1)..(y + 2).min(data.len() / width) {
+                    for x in x.saturating_sub(1)..(x + 2).min(width) {
+                        if std::mem::take(&mut open[y * width + x]) {
+                            mark.push((x, y));
+                        }
+                    }
+                }
+            }
+            let inside = |r: &Rect| {
+                mark.iter()
+                    .all(|&(x, y)| r.contains(vec2(x as f32 + 0.5, y as f32 + 0.5)))
+            };
+            // A frame in another red only looks like thin ink where it fades out.
+            let solid = |&(x, y): &(usize, usize)| self.share_of_paper(data[y * width + x]) < 0.3;
+            if mark.iter().any(solid) && within.iter().any(inside) {
+                for (x, y) in mark {
+                    self.apply(&mut data[y * width + x]);
+                }
+            }
+        }
     }
 
     fn apply(&self, pixel: &mut [u8; 4]) {
@@ -346,6 +361,9 @@ fn with_textures(theme: FaceTheme, paint: impl FnOnce(&[Texture2D; 2])) -> bool 
 pub(super) fn draw(r: Rect, card: Card, theme: FaceTheme) -> bool {
     if let FaceTheme::Own(place) = theme {
         return own_faces::draw(r, card, place);
+    }
+    if theme == FaceTheme::English && super::svg::draw_face(r, card) {
+        return true;
     }
     let Some(deck) = deck(theme) else {
         return false;

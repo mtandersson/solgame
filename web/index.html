@@ -270,6 +270,18 @@ miniquad_add_plugin({
             },
             solgame_keeps_files: () => database ? 1 : 0,
             solgame_restart: restart,
+            solgame_wikipedia(page, length) {
+                const title = new TextDecoder().decode(memory(page, length));
+                // Opening with noopener directly also returns null on success.
+                const tab = window.open("about:blank", "_blank");
+                if (!tab) return 0;
+                tab.opener = null;
+                const link = tab.document.createElement("a");
+                link.rel = "noreferrer";
+                link.href = "https://en.wikipedia.org/wiki/" + title;
+                link.click();
+                return 1;
+            },
             solgame_download(name, nameLength, content, length) {
                 download(new TextDecoder().decode(memory(name, nameLength)), memory(content, length).slice());
             },

@@ -74,6 +74,7 @@ mod variant;
 mod victory;
 mod view_options;
 mod viewport;
+mod wikipedia;
 mod win_dialog;
 mod window_size;
 

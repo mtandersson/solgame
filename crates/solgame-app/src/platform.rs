@@ -46,6 +46,31 @@ mod native {
         true
     }
 
+    pub fn open_wikipedia(
+        page: &'static str,
+        failed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    ) {
+        std::thread::spawn(move || {
+            let opener = if cfg!(windows) {
+                "rundll32.exe"
+            } else if cfg!(target_os = "macos") {
+                "open"
+            } else {
+                "xdg-open"
+            };
+            let mut command = std::process::Command::new(opener);
+            if cfg!(windows) {
+                command.arg("url.dll,FileProtocolHandler");
+            }
+            let result = command
+                .arg(format!("https://en.wikipedia.org/wiki/{page}"))
+                .status();
+            if !result.is_ok_and(|status| status.success()) {
+                failed.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+        });
+    }
+
     /// Start Solgame again as it was started. Call last, once all is saved.
     pub fn restart() {
         let again = std::env::current_exe().and_then(|program| {
@@ -90,6 +115,7 @@ mod web {
         fn solgame_forget(path: *const u8, path_len: usize);
         fn solgame_keeps_files() -> u32;
         fn solgame_restart();
+        fn solgame_wikipedia(page: *const u8, len: usize) -> u32;
         fn solgame_download(name: *const u8, name_len: usize, bytes: *const u8, len: usize);
         fn solgame_pick(accept: *const u8, len: usize);
         /// The size of the file the player picked, or -1; reading it takes it.
@@ -212,6 +238,15 @@ mod web {
     /// Whether files written now are there at the next visit.
     pub fn keeps_files() -> bool {
         unsafe { solgame_keeps_files() != 0 }
+    }
+
+    pub fn open_wikipedia(
+        page: &'static str,
+        failed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    ) {
+        if unsafe { solgame_wikipedia(page.as_ptr(), page.len()) } == 0 {
+            failed.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
     }
 
     /// Load the page again once every changed file is stored.

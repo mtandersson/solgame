@@ -10,6 +10,7 @@ const ROW: f32 = 24.;
 
 #[derive(Default)]
 pub struct RulesScroll {
+    pub(crate) wikipedia_failed: std::sync::Arc<std::sync::atomic::AtomicBool>,
     start: usize,
     help: bool,
     map: Option<crate::help_map::Map>,
@@ -233,6 +234,7 @@ impl RulesScroll {
 
     pub fn for_help(variant: crate::variant::Variant) -> Self {
         Self {
+            wikipedia_failed: Default::default(),
             start: 0,
             help: true,
             map: crate::help_map::Map::opening(variant),

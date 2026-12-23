@@ -194,6 +194,27 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     }
                 }
             }
+            DealStep::OneEachWithRank { role, ranks } => {
+                let ids = spec.zones_of(*role);
+                let wanted = |state: &CardState| ranks.contains(&state.card.rank);
+                let Some(first) = deck.len().checked_sub(ids.len()) else {
+                    return Err(SpecError(format!("{}: too few cards", spec.id)));
+                };
+                if !deck[first..].iter().any(wanted) {
+                    let Some(next) = deck[..first].iter().rposition(wanted) else {
+                        return Err(SpecError(format!("{}: no card of these ranks", spec.id)));
+                    };
+                    let top = deck.len() - 1;
+                    deck.swap(next, top);
+                }
+                for id in ids {
+                    let card = deck.pop().expect("counted");
+                    zones[id.index()].push(CardState {
+                        face_up: true,
+                        ..card
+                    });
+                }
+            }
             DealStep::ShuffledFans { batch, .. } | DealStep::OrderedFans { batch } => {
                 let fans = spec.zones_of(ZoneRole::Tableau);
                 if deck.len() > fans.len() * usize::from(*batch)

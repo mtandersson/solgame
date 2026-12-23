@@ -40,6 +40,7 @@ pub fn auld_lang_syne() -> Arc<GameSpec> {
         to: Tableau,
         require_no_empty: false,
         width: DealRowWidth::Full,
+        per_pile: 1,
     });
     checked(spec)
 }

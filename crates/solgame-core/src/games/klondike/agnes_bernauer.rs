@@ -18,12 +18,13 @@ pub fn agnes_bernauer() -> Arc<GameSpec> {
     let first_home = DealStep::FirstCardToSuitPile {
         role: ZoneRole::Foundation,
     };
+    let reserves = Feed::Reserves { count: 7, cards: 1 };
     let mut spec = Table {
         opening: [vec![first_home], open_staircase()].concat(),
         onto: down,
         run: down,
         empty: EmptyAccepts::BelowFoundationBase,
-        ..Table::new(1, 7, Feed::Reserves(7))
+        ..Table::new(1, 7, reserves)
     }
     .spec(IDENTITY);
     for rule in &mut spec.rules {

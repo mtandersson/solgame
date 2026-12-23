@@ -44,8 +44,8 @@ pub(in crate::games) enum Feed {
     Wastes(u8),
     /// One open card to each column; the last row may be short.
     Rows,
-    /// One open card to each of this many reserves, which start with one card.
-    Reserves(u8),
+    /// This many open cards to each reserve, at the start and with every row.
+    Reserves { count: u8, cards: u8 },
 }
 
 pub(in crate::games) struct Table {
@@ -90,7 +90,7 @@ impl Table {
     pub(in crate::games) fn spec(self, identity: BuiltinIdentity) -> GameSpec {
         let mut zones = Vec::new();
         let wastes = match self.feed {
-            Feed::Nothing | Feed::Rows | Feed::Reserves(_) => 0,
+            Feed::Nothing | Feed::Rows | Feed::Reserves { .. } => 0,
             Feed::Waste { .. } => 1,
             Feed::Wastes(count) => count,
         };
@@ -134,9 +134,9 @@ impl Table {
             )
         }));
 
-        let reserves = match self.feed {
-            Feed::Reserves(count) => count,
-            _ => 0,
+        let (reserves, per_pile) = match self.feed {
+            Feed::Reserves { count, cards } => (count, cards),
+            _ => (0, 1),
         };
         zones.extend((0..reserves).map(|i| {
             ZoneSpec::new(
@@ -183,8 +183,9 @@ impl Table {
         }
         let mut deal = self.opening;
         if reserves > 0 {
-            deal.push(DealStep::OneEach {
+            deal.push(DealStep::BatchEach {
                 role: Reserve,
+                count: per_pile,
                 face_up: true,
             });
         }
@@ -198,6 +199,7 @@ impl Table {
             to,
             require_no_empty: false,
             width: DealRowWidth::AllowFinalPartial,
+            per_pile,
         };
         let mut spec = GameSpec {
             id: GameId::new(identity.key),
@@ -216,13 +218,14 @@ impl Table {
             deal_row: match self.feed {
                 Feed::Rows => Some(row(Tableau)),
                 Feed::Wastes(_) => Some(row(Waste)),
-                Feed::Reserves(_) => Some(row(Reserve)),
+                Feed::Reserves { .. } => Some(row(Reserve)),
                 _ => None,
             },
             collect: None,
             pair: None,
             compaction: None,
             refill: self.refill.then_some(RefillRule {
+                count: 1,
                 from: Waste,
                 to: Tableau,
                 fallback: Some(Stock),

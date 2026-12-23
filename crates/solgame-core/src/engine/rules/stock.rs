@@ -162,13 +162,18 @@ impl RuleGame {
         }
         let count = rule
             .width
-            .count(remaining, targets.len())
+            .count(remaining, targets.len() * usize::from(rule.per_pile))
             .ok_or(IllegalMove::Empty)?;
         if rule.require_no_empty && targets.iter().any(|&t| self.zone(t).is_empty()) {
             return Err(IllegalMove::BlockedByEmptyZone);
         }
-        targets.truncate(count);
-        Ok((stock, targets))
+        let each = usize::from(rule.per_pile);
+        let mut dealt: Vec<_> = targets
+            .into_iter()
+            .flat_map(|zone| std::iter::repeat_n(zone, each))
+            .collect();
+        dealt.truncate(count);
+        Ok((stock, dealt))
     }
 
     pub(super) fn apply_checked_deal_row(&mut self, events: &mut Events) {

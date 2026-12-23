@@ -30,6 +30,7 @@ pub fn queenie() -> Arc<GameSpec> {
         to: ZoneRole::Tableau,
         require_no_empty: false,
         width: DealRowWidth::AllowFinalPartial,
+        per_pile: 1,
     });
     checked(spec)
 }

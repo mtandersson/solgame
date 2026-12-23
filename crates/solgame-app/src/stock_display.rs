@@ -137,7 +137,9 @@ impl StockAmounts {
         };
         let cards = game.zone(stock).len();
         let used = game.redeals_used();
-        if let Some(limit) = spec.manual_redeal_limit() {
+        // While there are rows to deal, they come before a redeal.
+        let rows_first = spec.deal_row.is_some() && cards > 0;
+        if let Some(limit) = spec.manual_redeal_limit().filter(|_| !rows_first) {
             return Self {
                 current: Some(StockAmount::Redeals(usize::from(
                     limit.saturating_sub(used),
@@ -150,6 +152,7 @@ impl StockAmounts {
             if width == 0 {
                 return Self::default();
             }
+            let width = width * usize::from(row.per_pile);
             use solgame_core::engine::DealRowWidth;
             let extra = match row.width {
                 DealRowWidth::Full => false,

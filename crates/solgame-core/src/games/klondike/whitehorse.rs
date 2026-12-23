@@ -29,6 +29,7 @@ pub fn whitehorse() -> Arc<GameSpec> {
     };
     let mut spec = table.spec(IDENTITY);
     spec.refill = Some(RefillRule {
+        count: 1,
         from: ZoneRole::Waste,
         to: ZoneRole::Tableau,
         fallback: Some(ZoneRole::Stock),

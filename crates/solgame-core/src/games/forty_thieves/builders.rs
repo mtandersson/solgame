@@ -127,6 +127,7 @@ pub(crate) fn build_table(id: &str, title: &str, table: TableRules) -> Arc<GameS
                 to: ZoneRole::Tableau,
                 require_no_empty: fill_gaps_first,
                 width: DealRowWidth::AllowFinalPartial,
+                per_pile: 1,
             });
         }
     }
@@ -375,6 +376,7 @@ pub(super) fn packed_stock_rows(
         to: Tableau,
         require_no_empty: false,
         width: DealRowWidth::Full,
+        per_pile: 1,
     });
     spec.flip_exposed = true;
     spec.zones.retain(|zone| zone.role != ZoneRole::Waste);
@@ -441,6 +443,7 @@ pub(super) fn refill_table(
 ) -> Arc<GameSpec> {
     let mut spec = build_table(identity.key, identity.title, table);
     Arc::make_mut(&mut spec).refill = Some(RefillRule {
+        count: 1,
         from: source,
         to: ZoneRole::Tableau,
         fallback: None,

@@ -65,6 +65,7 @@ pub fn aces_up() -> Arc<GameSpec> {
             to: ZoneRole::Tableau,
             require_no_empty: false,
             width: DealRowWidth::Full,
+            per_pile: 1,
         }),
         collect: None,
         pair: Some(PairRule {

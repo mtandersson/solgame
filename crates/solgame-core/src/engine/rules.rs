@@ -18,8 +18,8 @@ use super::model::{Action, CardState, Event, Events, Game, IllegalMove, Outcome,
 #[cfg(test)]
 use super::spec::SuitRule;
 use super::spec::{
-    ClockRule, DealId, EmptyAccepts, GameSpec, MaxRun, MoveRule, PairMatch, Redeals, SpecError,
-    Vacancy, WinRule, ZoneId, ZoneRole,
+    ClockRule, DealId, EmptyAccepts, GameSpec, Link, MaxRun, MoveRule, PairMatch, Redeals,
+    SpecError, Vacancy, WinRule, ZoneId, ZoneRole,
 };
 use crate::{Card, Rank, Suit};
 
@@ -832,10 +832,14 @@ impl RuleGame {
             else {
                 return;
             };
-            let mut card = self.state.zones[from.index()].pop().expect("nonempty");
-            card.face_up = true;
-            self.state.zones[to.index()].push(card);
-            events.push(Event::CardsMoved { from, to, count: 1 });
+            for _ in 0..rule.count {
+                let Some(mut card) = self.state.zones[from.index()].pop() else {
+                    break;
+                };
+                card.face_up = true;
+                self.state.zones[to.index()].push(card);
+                events.push(Event::CardsMoved { from, to, count: 1 });
+            }
             // Refilling reveals the dealt card, never the next draw.
             let source = &self.spec.zones[from.index()];
             if source.role != ZoneRole::Stock && !source.manual_last_reveal {
@@ -1054,6 +1058,11 @@ impl RuleGame {
                 .filter(|card| card.face_up)
                 .count(),
             WinRule::SuitedGapRows { .. } => (0..4).map(|row| self.gap_prefix(row)).sum(),
+            WinRule::SortedColumns(link) => self
+                .piles_of(ZoneRole::Tableau)
+                .filter(|pile| is_whole_run(pile, link))
+                .map(Vec::len)
+                .sum(),
         }
     }
 
@@ -1069,6 +1078,9 @@ impl RuleGame {
                 self.gap_prefix(row) == 12 && self.state.zones[row * 13 + 12].is_empty()
             }),
             WinRule::AllFaceUp => self.state.zones.iter().flatten().all(|c| c.face_up),
+            WinRule::SortedColumns(_) => {
+                self.cards_home() == self.state.zones.iter().map(Vec::len).sum()
+            }
             WinRule::OnePile(role) => {
                 let filled = self
                     .spec
@@ -1103,6 +1115,16 @@ impl RuleGame {
             }
         }
     }
+}
+
+/// Whether a pile is exactly one open run from King down to Ace.
+fn is_whole_run(pile: &[CardState], link: Link) -> bool {
+    pile.len() == Rank::ALL.len()
+        && pile[0].card.rank == Rank::King
+        && pile.iter().all(|card| card.face_up)
+        && pile
+            .windows(2)
+            .all(|pair| link.holds(pair[1].card, pair[0].card))
 }
 
 impl Game for RuleGame {

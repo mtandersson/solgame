@@ -143,6 +143,7 @@ pub(super) fn build(identity: BuiltinIdentity, profile: Profile) -> Arc<GameSpec
         flip_exposed: true,
         compaction: None,
         refill: Some(RefillRule {
+            count: 1,
             from: ZoneRole::Reserve,
             to: ZoneRole::Tableau,
             fallback: None,

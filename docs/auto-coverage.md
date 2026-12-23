@@ -18,7 +18,7 @@ finish; the games added since are not in its counts. During play it also sends
 | Shared exhausted-fan route | 1 | Trefoil uses the complete foundation finish first. After both manual reshuffles, a legal exposed suited single can also go home safely on its own. |
 | Shared removal route | 17 | Prove a complete visible, empty-stock finish using singles, pairs, or groups of cards, as allowed by the variant. |
 | Shared target route | 3 | Golf, Golf Rush, and non-wrapping TriPeaks: prove a complete visible, empty-stock finish using moves to one target. |
-| Shared collection route | 30 | Prove a complete visible, empty-stock finish of runs that leave when they are whole, by moves that each join cards belonging together. Runs may be in suit or alternate in colour, and cards may come from cells and reserves. |
+| Shared collection route | 34 | Prove a complete visible, empty-stock finish of runs that leave when they are whole or stay as the finished columns, by moves that each join cards belonging together. Runs may be in suit or alternate in colour, and cards may come from cells and reserves. |
 | Shared pile-merge route | 1 | Accordion: prove a complete visible finish via whole-pile merges without losing cards. |
 | Shared gap-grid route | 1 | Gaps: prove a complete visible finish by extending suited rows without undoing completed prefixes or redealing. |
 | Shared, no safe route | 2 | Clock is played through turn by turn (see below). Trusty Twelve has no default action that avoids exposing a hidden card. |
@@ -71,6 +71,7 @@ fails when Auto leaves the first or second card of a home lying, except here:
 | Binary Star, Eliminator, Ants | The homes go up and down, so each card is a choice. |
 | Calculation, Betsy Ross | The homes count in different steps, and a card fits several. |
 | Chessboard, Lasker, Selective Castle, Selective FreeCell | You choose the rank the homes start at. |
+| Stalactites, both ways of building | Homes take any suit, so cards of one rank compete for few places. Only the last card of a rank goes. |
 | River Junction, Spiral Court | A gap must be filled before the next row, and any card may be the one you want there. |
 | Floradora, Big Bertha | Only the Kings, which may still hold a Queen. |
 

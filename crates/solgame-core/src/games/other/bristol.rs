@@ -108,6 +108,7 @@ pub fn bristol() -> Arc<GameSpec> {
             to: ZoneRole::Waste,
             require_no_empty: false,
             width: DealRowWidth::AllowFinalPartial,
+            per_pile: 1,
         }),
         collect: None,
         pair: None,

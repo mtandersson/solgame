@@ -32,6 +32,7 @@ pub fn grounds_for_a_divorce() -> Arc<GameSpec> {
         to: ZoneRole::Tableau,
         require_no_empty: false,
         width: DealRowWidth::OccupiedOnly,
+        per_pile: 1,
     });
     finish_variant(spec)
 }

@@ -232,6 +232,7 @@ impl Natural {
                 }
                 WinRule::ZonesEmpty(_) => "Each card cleared from the board earns 5 points.",
                 WinRule::AllFaceUp => "Each card turned face up earns 5 points.",
+                WinRule::SortedColumns(_) => "Each finished column of thirteen cards earns 65 points.",
                 WinRule::OnePile(_) => "Each pile moved onto another earns 5 points.",
                 WinRule::SuitedGapRows { .. } => {
                     "Each card in its right place, in suit from the 2 at the left of a row, earns 5 points."

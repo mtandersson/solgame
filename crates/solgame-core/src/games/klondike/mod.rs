@@ -37,6 +37,7 @@ pub(crate) mod haystack;
 pub(crate) mod inquisitor;
 pub(crate) mod irmgard;
 pub(crate) mod king_albert;
+pub(crate) mod kingsdown_eights;
 pub(crate) mod lady_jane;
 pub(crate) mod lanes;
 pub(crate) mod morehead;

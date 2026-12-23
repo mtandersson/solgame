@@ -83,6 +83,7 @@ pub fn scorpion() -> Arc<GameSpec> {
             to: ZoneRole::Tableau,
             require_no_empty: false,
             width: DealRowWidth::AllowFinalPartial,
+            per_pile: 1,
         }),
         collect: Some(CollectRule {
             from: ZoneRole::Tableau,

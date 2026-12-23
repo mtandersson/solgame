@@ -69,6 +69,7 @@ pub fn trusty_twelve() -> Arc<GameSpec> {
         pair: None,
         compaction: None,
         refill: Some(RefillRule {
+            count: 1,
             from: ZoneRole::Stock,
             to: ZoneRole::Tableau,
             fallback: None,

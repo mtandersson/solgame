@@ -94,8 +94,8 @@ fn red_and_button_text_are_readable_in_every_style() {
         (a.max(b) + 0.05) / (a.min(b) + 0.05)
     };
     for p in Style::ALL
-        .map(Style::colors)
         .into_iter()
+        .flat_map(|style| [false, true].map(|dark| style.colors(dark)))
         .chain([HIGH_CONTRAST])
     {
         assert!(ratio(red(p), p.surface) >= 4.5);

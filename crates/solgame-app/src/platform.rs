@@ -78,6 +78,7 @@ mod web {
         fn solgame_copied() -> u32;
         fn solgame_play(pcm: *const u8, len: usize, rate: u32);
         fn solgame_fullscreen() -> u32;
+        fn solgame_prefers_dark() -> u32;
         fn solgame_closing(loses: u32);
         // Files the page read from browser storage before it started the program.
         fn solgame_saved_count() -> usize;
@@ -167,6 +168,10 @@ mod web {
     /// Escape leaves fullscreen without telling the program.
     pub fn fullscreen() -> bool {
         unsafe { solgame_fullscreen() != 0 }
+    }
+
+    pub fn prefers_dark() -> bool {
+        unsafe { solgame_prefers_dark() != 0 }
     }
 
     /// Every file kept by an earlier visit: path, content and time of change.

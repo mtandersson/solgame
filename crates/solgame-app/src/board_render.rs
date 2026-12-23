@@ -124,7 +124,7 @@ pub fn empty_stock(slot: Rect, display: StockDisplay, amounts: StockAmounts) {
             let ink = if contrast || ready {
                 WHITE
             } else {
-                rgb(0xc9d8d1)
+                crate::table_theme::caption()
             };
             stock_caption(slot, label, action_y, action_size, ink);
             stock_caption(slot, number, number_y, number_size, ink);
@@ -150,7 +150,7 @@ pub fn empty_stock(slot: Rect, display: StockDisplay, amounts: StockAmounts) {
         } else if ready {
             rgb(0xe4f6ed)
         } else {
-            rgb(0xc9d8d1)
+            crate::table_theme::caption()
         },
     );
     if let Some(quantity) = quantity {
@@ -159,7 +159,11 @@ pub fn empty_stock(slot: Rect, display: StockDisplay, amounts: StockAmounts) {
             &quantity,
             center.y + 13.,
             15.,
-            if contrast { WHITE } else { rgb(0xc9d8d1) },
+            if contrast {
+                WHITE
+            } else {
+                crate::table_theme::caption()
+            },
         );
     }
 }

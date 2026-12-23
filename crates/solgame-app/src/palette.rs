@@ -3,9 +3,38 @@ use std::cell::Cell;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Style {
     #[default]
-    Light,
+    Modern,
     Classic,
+}
+
+/// Whether window and table use their light or their dark version.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Mode {
+    /// As the operating system or the browser asks, and light if it does not say.
+    #[default]
+    System,
+    Light,
     Dark,
+}
+impl Mode {
+    pub const ALL: [Self; 3] = [Self::System, Self::Light, Self::Dark];
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::System => "System",
+            Self::Light => "Light",
+            Self::Dark => "Dark",
+        }
+    }
+    pub fn change(self, back: bool) -> Self {
+        Self::ALL[(self as usize + if back { Self::ALL.len() - 1 } else { 1 }) % Self::ALL.len()]
+    }
+    fn is_dark(self, system: impl FnOnce() -> Option<bool>) -> bool {
+        match self {
+            Self::System => system().unwrap_or(false),
+            Self::Light => false,
+            Self::Dark => true,
+        }
+    }
 }
 #[derive(Clone, Copy)]
 pub struct Palette {
@@ -19,20 +48,19 @@ pub struct Palette {
     pub button: u32,
 }
 impl Style {
-    pub const ALL: [Self; 3] = [Self::Light, Self::Classic, Self::Dark];
+    pub const ALL: [Self; 2] = [Self::Modern, Self::Classic];
     pub fn name(self) -> &'static str {
         match self {
-            Self::Light => "Light",
+            Self::Modern => "Modern",
             Self::Classic => "Classic",
-            Self::Dark => "Dark",
         }
     }
     pub fn change(self, back: bool) -> Self {
         Self::ALL[(self as usize + if back { Self::ALL.len() - 1 } else { 1 }) % Self::ALL.len()]
     }
-    pub fn colors(self) -> Palette {
-        match self {
-            Self::Light => Palette {
+    pub fn colors(self, dark: bool) -> Palette {
+        match (self, dark) {
+            (Self::Modern, false) => Palette {
                 surface: 0xf8fafc,
                 bar: 0xe6edf4,
                 ink: 0x172637,
@@ -42,17 +70,7 @@ impl Style {
                 selected: 0xcadff6,
                 button: 0x185297,
             },
-            Self::Classic => Palette {
-                surface: 0xf9f4e4,
-                bar: 0xeee7d2,
-                ink: 0x19352c,
-                muted: 0x475343,
-                border: 0xabaf96,
-                accent: 0x124b39,
-                selected: 0xd9e4c6,
-                button: 0x215643,
-            },
-            Self::Dark => Palette {
+            (Self::Modern, true) => Palette {
                 surface: 0x19232e,
                 bar: 0x222f3b,
                 ink: 0xf2f6fa,
@@ -62,13 +80,40 @@ impl Style {
                 selected: 0x35485a,
                 button: 0x295a83,
             },
+            (Self::Classic, false) => Palette {
+                surface: 0xf9f4e4,
+                bar: 0xeee7d2,
+                ink: 0x19352c,
+                muted: 0x475343,
+                border: 0xabaf96,
+                accent: 0x124b39,
+                selected: 0xd9e4c6,
+                button: 0x215643,
+            },
+            (Self::Classic, true) => Palette {
+                surface: 0x1d2620,
+                bar: 0x28332b,
+                ink: 0xf6f2e3,
+                muted: 0xcccfb9,
+                border: 0x74826f,
+                accent: 0xf0d08a,
+                selected: 0x3b4e3e,
+                button: 0x2b6a50,
+            },
         }
     }
-    pub fn publish(self) {
-        STYLE.set(self);
-    }
 }
-thread_local! {static STYLE:Cell<Style>=const{Cell::new(Style::Light)};}
+thread_local! {
+    static CHOSEN: Cell<(Style, Mode)> = const { Cell::new((Style::Modern, Mode::System)) };
+}
+pub fn publish(style: Style, mode: Mode) {
+    CHOSEN.set((style, mode));
+}
+/// Whether the window and the table are dark now. The system may change its mind
+/// at any time, so ask again for every frame.
+pub fn dark() -> bool {
+    CHOSEN.get().1.is_dark(crate::system_theme::dark)
+}
 /// Black and white chrome with a yellow accent, used whenever the high contrast
 /// setting is on; every text pair is at least 7:1.
 pub const HIGH_CONTRAST: Palette = Palette {
@@ -85,7 +130,16 @@ pub fn palette() -> Palette {
     if crate::view_options::current().contrast {
         return HIGH_CONTRAST;
     }
-    STYLE.get().colors()
+    CHOSEN.get().0.colors(dark())
+}
+
+#[test]
+fn only_system_mode_asks_the_system() {
+    for answer in [None, Some(false), Some(true)] {
+        assert_eq!(Mode::System.is_dark(|| answer), answer == Some(true));
+        assert!(!Mode::Light.is_dark(|| answer));
+        assert!(Mode::Dark.is_dark(|| answer));
+    }
 }
 
 #[test]
@@ -142,7 +196,7 @@ fn text_contrast_meets_aa() {
     }
     for p in Style::ALL
         .into_iter()
-        .map(Style::colors)
+        .flat_map(|style| [false, true].map(|dark| style.colors(dark)))
         .chain([HIGH_CONTRAST])
     {
         for (fg, bg) in [p.surface, p.bar, p.selected]

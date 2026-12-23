@@ -1,4 +1,4 @@
-use crate::palette::palette;
+use crate::palette::{self, palette};
 use crate::{
     appearance::Appearance,
     art::{card_back_themed, centered, face_themed, plate, rgb, words, BackTheme, FaceTheme},
@@ -11,9 +11,11 @@ pub const BUTTON: Rect = crate::chrome::Tool::Look.rect();
 pub const CLOSE: Rect = Rect::new(728., 608., 104., 33.);
 pub const CANCEL: Rect = Rect::new(608., 608., 104., 33.);
 pub const RESTORE: Rect = Rect::new(168., 608., 172., 33.);
-pub const COUNT: usize = 23;
+pub const COUNT: usize = 24;
+pub const STYLE: usize = 9;
 pub const INPUT: usize = 21;
 pub const SINGLE: usize = 22;
+pub const MODE: usize = 23;
 
 /// Options panel and the nested card picker (#576): each is centred in the
 /// window at its design size and shrinks to fit a small one, with paint and
@@ -48,15 +50,17 @@ const SEGMENT_TITLE_GAP: f32 = 7.;
 fn segment(group: usize, i: usize) -> Rect {
     let width = if group == INPUT {
         106.
-    } else if matches!(group, 9 | SCORING) {
+    } else if group == MODE {
+        58.
+    } else if matches!(group, STYLE | SCORING) {
         68.
     } else {
         120.
     };
     Rect::new(
-        514. + width * i as f32,
+        if group == STYLE { 696. } else { 514. } + width * i as f32,
         match group {
-            9 => 307.,
+            MODE | STYLE => 307.,
             14 => 355.,
             10 => 440.,
             SCORING => 488.,
@@ -74,7 +78,8 @@ pub fn segment_at() -> Option<(usize, usize)> {
 
 fn segment_at_point(mouse: Vec2) -> Option<(usize, usize)> {
     for (group, n) in [
-        (9, 4),
+        (MODE, palette::Mode::ALL.len()),
+        (STYLE, palette::Style::ALL.len()),
         (10, 2),
         (14, 2),
         (SCORING, SCORE_MODES.len()),
@@ -143,7 +148,8 @@ const TAB_ORDER: [usize; COUNT] = [
     18,
     19,
     SINGLE,
-    9,
+    MODE,
+    STYLE,
     14,
     10,
     SCORING,
@@ -426,9 +432,15 @@ fn paint(look: Appearance, focus: usize, mouse: Vec2) {
     }
     for (group, title, labels, selected) in [
         (
-            9,
+            MODE,
+            "Light or dark",
+            &palette::Mode::ALL.map(palette::Mode::name)[..],
+            look.mode as usize,
+        ),
+        (
+            STYLE,
             "Window style",
-            &["Light", "Classic", "Dark"][..],
+            &palette::Style::ALL.map(palette::Style::name)[..],
             look.style as usize,
         ),
         (
@@ -515,14 +527,14 @@ mod tests {
     use super::*;
     #[test]
     fn four_next_deal_and_appearance_segments_leave_font_and_focus_clearance() {
-        let groups = [9, 14, 10, SCORING, INPUT];
+        let groups = [STYLE, 14, 10, SCORING, INPUT];
         let mut previous_bottom = choice_rect(2).bottom();
         for group in groups {
             let first = segment(group, 0);
             let title_top = first.y - SEGMENT_TITLE_GAP - SEGMENT_TITLE_SIZE;
             assert!(title_top >= previous_bottom + 2.);
             assert!(first.bottom() + 2. <= CLOSE.y);
-            for index in 0..if matches!(group, 9 | SCORING) { 3 } else { 2 } {
+            for index in 0..if group == SCORING { 3 } else { 2 } {
                 assert_eq!(
                     segment_at_point(segment(group, index).center()),
                     Some((group, index))
@@ -552,7 +564,6 @@ mod tests {
     fn forced_reveals_is_a_distinct_keyboard_and_pointer_option() {
         let rect = row_rect(10);
         assert_eq!(row_focus(10), FORCED_REVEALS);
-        assert_eq!(COUNT - 1, SINGLE);
         assert_eq!(choice_at_point(rect.center()), Some(FORCED_REVEALS));
         for other in (0..10).map(row_rect).chain([RESTORE, CANCEL, CLOSE]) {
             assert!(!rect.overlaps(&other));
@@ -804,7 +815,8 @@ mod face_picker_tests {
         parts.extend((0..3).map(choice_rect));
         parts.extend((0..ROWS).map(row_rect));
         for (group, n) in [
-            (9, 4),
+            (MODE, palette::Mode::ALL.len()),
+            (STYLE, palette::Style::ALL.len()),
             (10, 2),
             (14, 2),
             (SCORING, SCORE_MODES.len()),

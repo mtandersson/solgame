@@ -10,7 +10,7 @@ use crate::{
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::palette::Style;
+use crate::palette::{Mode, Style};
 use solgame_core::{scoring::Mode as ScoringMode, DrawProfile};
 thread_local! {static DEFAULT_DRAW:std::cell::Cell<DrawProfile>=const{std::cell::Cell::new(DrawProfile::One)};}
 pub fn default_draw() -> DrawProfile {
@@ -27,7 +27,8 @@ pub fn four_colour_suits() -> bool {
 impl Appearance {
     /// Publish the setting that command handlers read without threading `Appearance` through.
     pub fn publish(self) {
-        self.style.publish();
+        crate::palette::publish(self.style, self.mode);
+        self.table.publish();
         DEFAULT_DRAW.set(self.draw);
         CONFIRM_ABANDON.store(self.confirm_abandon, Ordering::Relaxed);
         FOUR_COLOUR.store(self.four_colour, Ordering::Relaxed);
@@ -54,6 +55,7 @@ pub struct Appearance {
     pub input: InputStyle,
     pub single: bool,
     pub style: Style,
+    pub mode: Mode,
     pub draw: DrawProfile,
     pub table: TableTheme,
     pub face: FaceTheme,
@@ -83,7 +85,8 @@ pub struct Appearance {
 impl Default for Appearance {
     fn default() -> Self {
         Self {
-            style: Style::Light,
+            style: Style::default(),
+            mode: Mode::default(),
             draw: DrawProfile::One,
             table: TableTheme::default(),
             face: FaceTheme::default(),
@@ -190,9 +193,21 @@ mod tests {
         assert!(!uses_legacy_contrast("style=Dark\n"));
         assert_eq!(
             Appearance::parse("style=Contrast\ntable=walnut").style,
-            Style::Light
+            Style::Modern
         );
         assert!(Style::ALL.iter().all(|s| s.name() != "Contrast"));
+    }
+
+    #[test]
+    fn styles_saved_before_there_was_a_mode_keep_a_dark_window_dark() {
+        let look = |text: &str| {
+            let look = Appearance::parse(text);
+            (look.style, look.mode)
+        };
+        assert_eq!(look("style=Dark"), (Style::Modern, Mode::Dark));
+        assert_eq!(look("style=Light"), (Style::Modern, Mode::System));
+        assert_eq!(look("style=Classic"), (Style::Classic, Mode::System));
+        assert_eq!(look(""), (Style::Modern, Mode::System));
     }
 
     #[test]
@@ -207,7 +222,8 @@ mod tests {
     #[test]
     fn preferences_round_trip() {
         let appearance = Appearance {
-            style: Style::Dark,
+            style: Style::Classic,
+            mode: Mode::Dark,
             draw: DrawProfile::Three,
             table: TableTheme::Walnut,
             face: FaceTheme::LargeIndex,
@@ -230,11 +246,14 @@ mod tests {
         };
         assert_eq!(Appearance::parse(&appearance.encode()), appearance);
         for style in Style::ALL {
-            let styled = Appearance {
-                style,
-                ..appearance
-            };
-            assert_eq!(Appearance::parse(&styled.encode()), styled);
+            for mode in Mode::ALL {
+                let styled = Appearance {
+                    style,
+                    mode,
+                    ..appearance
+                };
+                assert_eq!(Appearance::parse(&styled.encode()), styled);
+            }
         }
         let all = Appearance {
             table: TableTheme::ClassicGreen,

@@ -3,14 +3,11 @@
 //! One muted ink on the sunken slot, with no card face, shadow or suit colours,
 //! so it cannot be mistaken for a card in play.
 use crate::{
-    art::{pip, rank_label, rgb, strong, text_width_bold},
+    art::{pip, rank_label, strong, text_width_bold},
     view_options,
 };
 use macroquad::prelude::{Color, Rect, WHITE};
 use solgame_core::{engine::Vacancy, Suit};
-
-/// At least 3:1 against the slot, the guideline for graphics.
-const INK: u32 = 0x7fa593;
 
 /// Whether there is anything to picture; a pile open to any card stays plain.
 pub fn is_specific(vacancy: Vacancy) -> bool {
@@ -21,7 +18,7 @@ pub fn draw(slot: Rect, vacancy: Vacancy) {
     let ink = if view_options::current().contrast {
         WHITE
     } else {
-        rgb(INK)
+        crate::table_theme::ghost()
     };
     // The same 96 x 134 reference card as the real faces.
     let (u, v) = (slot.w / 96., slot.h / 134.);

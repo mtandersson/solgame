@@ -1,5 +1,5 @@
 //! Openings, building rules and stocks of the Klondike relatives added in #868
-//! and the Forty Thieves relatives added in #871,
+//! and the Forty Thieves and Busy Aces relatives added in #871 and #872,
 //! checked against rules written out here rather than against the specs.
 use solgame_core::engine::{
     registry, save::SaveGame, Action, CardState, Event, Game as _, Redeals, RuleGame, ZoneId,
@@ -14,6 +14,8 @@ enum Build {
     Suit,
     OtherSuit,
     AnySuit,
+    /// One rank higher in the same suit.
+    UpInSuit,
 }
 
 impl Build {
@@ -23,11 +25,16 @@ impl Build {
             upper.suit == lower.suit,
         );
         let (u, l) = (upper.rank.value(), lower.rank.value());
+        let (u, l) = if self == Self::UpInSuit {
+            (l, u)
+        } else {
+            (u, l)
+        };
         (u + 1 == l || wraps && u == 13 && l == 1)
             && match self {
                 Self::Alternating => !red,
                 Self::Colour => red,
-                Self::Suit => suit,
+                Self::Suit | Self::UpInSuit => suit,
                 Self::OtherSuit => !suit,
                 Self::AnySuit => true,
             }
@@ -424,6 +431,55 @@ fn cases() -> Vec<Case> {
             Rows(5, 4),
         ),
         case("robie", vec![(0, 0); 10], Suit, Single, true, once),
+        case("fortunes-favor", vec![(1, 1); 12], Suit, Single, true, once),
+        case("preference", vec![(1, 1); 8], Suit, Single, true, once),
+        case("stages", vec![(1, 1); 12], Suit, Run(Suit), true, once),
+        case("courtyard", vec![(1, 1); 12], Suit, Single, true, once),
+        case("dimes", vec![(1, 1); 8], Suit, Single, true, once),
+        case(
+            "fours-up",
+            vec![(1, 1); 6],
+            AnySuit,
+            Run(AnySuit),
+            true,
+            once,
+        ),
+        case(
+            "threes-company",
+            vec![(1, 1); 8],
+            Suit,
+            Run(Suit),
+            true,
+            once,
+        ),
+        case(
+            "eights-down",
+            vec![(1, 1); 6],
+            UpInSuit,
+            Run(UpInSuit),
+            true,
+            Waste(1, Limited(1)),
+        ),
+        case("cast-out-nines", vec![(1, 1); 7], Suit, Single, true, once),
+        case("parliament", vec![(1, 1); 8], AnySuit, Single, false, once),
+        case(
+            "rows-of-four",
+            vec![(4, 4); 8],
+            AnySuit,
+            Single,
+            false,
+            Waste(1, Limited(2)),
+        ),
+        case(
+            "lady-palk",
+            vec![(4, 4); 8],
+            AnySuit,
+            Run(AnySuit),
+            false,
+            once,
+        ),
+        case("corona", vec![(3, 3); 12], Suit, Single, true, once),
+        case("quadrangle", vec![(3, 3); 12], Suit, Single, true, once),
     ]
 }
 
@@ -467,8 +523,10 @@ fn openings_match_the_written_rules() {
         assert_eq!(homes.len(), 4 * decks, "{}", case.id);
         let dealt_home = match case.id {
             "lanes" => 4,
-            "agnes-sorel" => 1,
-            "san-juan-hill" | "red-and-black" => 8,
+            "agnes-sorel" | "quadrangle" => 1,
+            "fortunes-favor" | "preference" => 4,
+            "san-juan-hill" | "red-and-black" | "fours-up" | "threes-company" | "eights-down"
+            | "parliament" => 8,
             _ => 0,
         };
         assert_eq!(homes.iter().sum::<usize>(), dealt_home, "{}", case.id);
@@ -510,6 +568,8 @@ fn check_columns(case: &Case, game: &RuleGame) -> (usize, usize) {
                 let moving = &cards[cards.len() - count..];
                 let lands = match game.zone(to).last() {
                     Some(top) => case.build.fits(moving[0].card, top.card, wraps),
+                    // Gaps in these two take cards from the waste only.
+                    None if matches!(case.id, "parliament" | "rows-of-four") => false,
                     None => case.any_vacancy || moving[0].card.rank.value() == 13,
                 };
                 let expected = lands && moves_together(case.group, moving, wraps);
@@ -538,11 +598,10 @@ fn check_columns(case: &Case, game: &RuleGame) -> (usize, usize) {
 fn column_moves_follow_the_written_rules_during_play() {
     for case in cases() {
         let (mut singles, mut runs) = (0, 0);
-        // Runs are rare on five columns built in suit.
-        let deals = if case.id == "single-interchange" {
-            80
-        } else {
-            12
+        // Runs are rare on few columns built in suit.
+        let deals = match case.id {
+            "single-interchange" | "threes-company" | "eights-down" => 80,
+            _ => 12,
         };
         for seed in 0..deals {
             let mut game = start(case.id, seed);
@@ -819,4 +878,225 @@ fn mamy_susan_opens_one_reserve_card_after_another() {
         }
     }
     assert!(taken > 0);
+}
+
+/// Tries every card on every home, plays the first that fits and draws otherwise.
+/// Returns the homes when the stock is out and nothing fits.
+fn send_home(id: &str, seed: u64, fits: impl Fn(usize, Option<Card>, Card) -> bool) -> RuleGame {
+    let mut game = start(id, seed);
+    let homes = zones(&game, ZoneRole::Foundation);
+    loop {
+        let mut next = None;
+        for role in [ZoneRole::Tableau, ZoneRole::Waste] {
+            for from in zones(&game, role) {
+                let Some(card) = game.zone(from).last().map(|card| card.card) else {
+                    continue;
+                };
+                for (i, &to) in homes.iter().enumerate() {
+                    let pile = game.zone(to);
+                    let expected =
+                        pile.len() < 13 && fits(i, pile.last().map(|card| card.card), card);
+                    let action = Action::Move { from, to, count: 1 };
+                    assert_eq!(game.can_apply(action), expected, "{id}: {card:?} to {i}");
+                    if expected {
+                        next.get_or_insert(action);
+                    }
+                }
+            }
+        }
+        let next = next.unwrap_or(Action::Draw);
+        if !game.can_apply(next) {
+            return game;
+        }
+        game.apply(next).unwrap();
+    }
+}
+
+#[test]
+fn shifted_homes_start_on_their_rank_and_pass_the_king() {
+    for (id, base, down) in [
+        ("dimes", 10, false),
+        ("fours-up", 4, false),
+        ("jacks-in-the-box", 11, false),
+        ("threes-company", 3, false),
+        ("eights-down", 8, true),
+        ("cast-out-nines", 9, false),
+    ] {
+        let mut wrapped = false;
+        for seed in 0..64 {
+            let game = send_home(id, seed, |_, top, card| match top {
+                None => card.rank.value() == base,
+                Some(top) => {
+                    let (low, high) = if down { (card, top) } else { (top, card) };
+                    card.suit == top.suit && low.rank.value() % 13 + 1 == high.rank.value()
+                }
+            });
+            wrapped |= zones(&game, ZoneRole::Foundation).iter().any(|&home| {
+                let ranks: Vec<_> = game
+                    .zone(home)
+                    .iter()
+                    .map(|c| c.card.rank.value())
+                    .collect();
+                ranks.contains(&1) && ranks.contains(&13)
+            });
+        }
+        // The others are eight or more cards away from the King, too far for this simple play.
+        assert!(wrapped || base < 9, "{id} never passed the King");
+    }
+}
+
+#[test]
+fn quadrangle_starts_every_home_on_the_dealt_rank() {
+    let mut started = 0;
+    for seed in 0..32 {
+        let opening = start("quadrangle", seed);
+        let base = zones(&opening, ZoneRole::Foundation)
+            .into_iter()
+            .find_map(|home| opening.zone(home).first())
+            .unwrap()
+            .card
+            .rank
+            .value();
+        let game = send_home("quadrangle", seed, |_, top, card| match top {
+            None => card.rank.value() == base,
+            Some(top) => card.suit == top.suit && card.rank.value() == top.rank.value() % 13 + 1,
+        });
+        for home in zones(&game, ZoneRole::Foundation) {
+            if let Some(first) = game.zone(home).first() {
+                assert_eq!(first.card.rank.value(), base);
+                started += 1;
+            }
+        }
+    }
+    assert!(started > 32);
+}
+
+#[test]
+fn penta_builds_one_half_up_and_the_other_down() {
+    let next = |low: Card, high: Card| low.rank.value() % 13 + 1 == high.rank.value();
+    let mut built = [false; 2];
+    for seed in 0..32 {
+        let game = send_home("penta", seed, |home, top, card| match top {
+            None => card.rank.value() == 5,
+            Some(top) if home < 4 => next(top, card),
+            Some(top) => next(card, top),
+        });
+        for (i, &home) in zones(&game, ZoneRole::Foundation).iter().enumerate() {
+            built[i / 4] |= game.zone(home).len() > 1;
+        }
+        let game = start("penta", seed);
+        let columns = zones(&game, ZoneRole::Tableau);
+        assert_eq!(columns.len(), 6);
+        for &from in &columns {
+            for (i, &to) in columns.iter().enumerate().filter(|&(_, &to)| to != from) {
+                let [card, top] = [from, to].map(|column| game.zone(column)[0].card);
+                let fits = if i < 3 {
+                    next(card, top)
+                } else {
+                    next(top, card)
+                };
+                assert_eq!(game.can_apply(Action::Move { from, to, count: 1 }), fits);
+            }
+        }
+    }
+    assert_eq!(built, [true; 2]);
+}
+
+#[test]
+fn jacks_in_the_box_parks_single_cards_in_four_cells() {
+    let mut game = start("jacks-in-the-box", 1);
+    let cells = zones(&game, ZoneRole::Cell);
+    let columns = zones(&game, ZoneRole::Tableau);
+    assert_eq!((cells.len(), columns.len()), (4, 6));
+    assert_eq!(cards_in(&game, ZoneRole::Stock), 90);
+    for (&from, &to) in columns.iter().zip(&cells) {
+        game.apply(Action::Move { from, to, count: 1 }).unwrap();
+        let next = Action::Move {
+            from: columns[5],
+            to,
+            count: 1,
+        };
+        assert!(!game.can_apply(next), "a cell holds one card");
+    }
+    for &from in &cells {
+        // Any card may start one of the vacant columns.
+        assert!(game.can_apply(Action::Move {
+            from,
+            to: columns[0],
+            count: 1
+        }));
+    }
+}
+
+#[test]
+fn gaps_in_parliament_and_rows_of_four_wait_for_the_waste() {
+    let mut filled = 0;
+    for (id, seed) in ["parliament", "rows-of-four"]
+        .into_iter()
+        .flat_map(|id| (0..40).map(move |seed| (id, seed)))
+    {
+        let mut game = start(id, seed);
+        let columns = zones(&game, ZoneRole::Tableau);
+        let waste = zones(&game, ZoneRole::Waste)[0];
+        for _ in 0..200 {
+            let gap = columns.iter().find(|&&column| game.zone(column).is_empty());
+            if let (Some(&to), Some(_)) = (gap, game.zone(waste).last()) {
+                game.apply(Action::Move {
+                    from: waste,
+                    to,
+                    count: 1,
+                })
+                .unwrap();
+                filled += 1;
+                break;
+            }
+            let leave = game.legal_actions().into_iter().find(
+                |action| matches!(action, Action::Move { from, .. } if columns.contains(from) && game.zone(*from).len() == 1),
+            );
+            let action = leave.unwrap_or(Action::Draw);
+            if !game.can_apply(action) {
+                break;
+            }
+            game.apply(action).unwrap();
+        }
+    }
+    assert!(filled > 0);
+}
+
+#[test]
+fn self_filling_columns_stay_occupied_until_the_supply_runs_out() {
+    for id in [
+        "fortunes-favor",
+        "preference",
+        "courtyard",
+        "corona",
+        "quadrangle",
+    ] {
+        let mut gaps = 0;
+        for seed in 0..12 {
+            let mut game = start(id, seed);
+            let mut pick = seed + 1;
+            for _ in 0..400 {
+                let supply = cards_in(&game, ZoneRole::Waste) + cards_in(&game, ZoneRole::Stock);
+                let empty = zones(&game, ZoneRole::Tableau)
+                    .iter()
+                    .filter(|&&column| game.zone(column).is_empty())
+                    .count();
+                assert!(empty == 0 || supply == 0, "{id}: a gap was left open");
+                gaps += empty;
+                let actions = game.legal_actions();
+                if actions.is_empty() || game.outcome() != solgame_core::engine::Outcome::Playing {
+                    break;
+                }
+                pick = pick.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+                game.apply(actions[(pick >> 33) as usize % actions.len()])
+                    .unwrap();
+            }
+        }
+        // The easy ones must also reach the stage where columns can stay empty.
+        assert!(
+            gaps > 0 || matches!(id, "courtyard" | "corona" | "quadrangle"),
+            "{id}"
+        );
+    }
 }

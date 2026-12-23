@@ -36,7 +36,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ba
             KINGS,
             "Keep up to three Kings in the reserve, one at a time. The last one in is the first one out.",
             "Turn up any hidden card you uncover.",
-            "Cards stay on the foundations once played there.",
+            "You can bring the top card of a foundation back if it fits a column.",
         ],
     },
     difficulty: Difficulty::Moderate,

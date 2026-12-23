@@ -117,7 +117,7 @@ fn seeded_deals_and_play_stay_as_recorded() {
         (
             "whitehead",
             18_248_353_330_089_869_991,
-            17_082_939_667_759_497_916,
+            8_105_104_950_465_606_786,
         ),
         (
             "easthaven",

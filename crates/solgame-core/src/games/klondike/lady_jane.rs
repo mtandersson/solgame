@@ -16,6 +16,7 @@ pub fn lady_jane() -> Arc<GameSpec> {
         run: SAME_SUIT,
         empty: EmptyAccepts::Any,
         opening: open_staircase(),
+        takeback: true,
         ..Table::new(
             2,
             10,
@@ -41,7 +42,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, la
             "Build down one rank at a time in any suit.",
             "Move several cards together only if they are an ordered run of one suit.",
             "An empty column takes any single card or movable run.",
-            "Cards stay on the foundations once played there.",
+            "You can bring the top card of a foundation back if it fits a column.",
         ],
     },
     difficulty: Difficulty::Easy,

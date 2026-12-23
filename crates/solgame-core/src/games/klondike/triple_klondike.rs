@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use super::builders::allow_takeback;
 use super::double_klondike::double_klondike;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -16,6 +17,7 @@ pub fn triple_klondike() -> Arc<GameSpec> {
         draw: 3,
         redeals: Redeals::Unlimited,
     });
+    allow_takeback(&mut spec);
     finish(spec)
 }
 
@@ -32,7 +34,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
             "Build columns downward in alternating colors, moving any ordered part of a run.",
             "Only a King, or a run led by a King, can fill an empty column.",
             "Only the top card of the waste can be played.",
-            "Start a foundation with any Ace and build it up in that suit. Cards at home stay there.",
+            "Start a foundation with any Ace and build it up in that suit.",
+            "You can bring the top card of a foundation back if it fits a column.",
             "A hidden card turns face up as soon as it is uncovered.",
         ],
     },

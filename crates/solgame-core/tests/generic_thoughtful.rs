@@ -267,10 +267,10 @@ fn whitehead_opening_recorded_moves_and_single_pass_rewind() {
         generic.apply(to_generic(&generic, step)).unwrap();
         assert_conserved(&generic);
     }
-    // 3♦ + 2♥ is not a movable group, and nothing comes back from a foundation.
+    // 3♦ + 2♥ is not a movable group, but a foundation's top card may come back.
     assert!(!generic.can_lift(zone(&generic, ZoneRole::Tableau, 1), 2));
     let back = Some((Source::Foundation(Suit::Hearts), Destination::Tableau(0)));
-    assert!(!generic.can_apply(to_generic(&generic, back)));
+    assert!(generic.can_apply(to_generic(&generic, back)));
     assert!(generic.zone(zone(&generic, ZoneRole::Stock, 0)).is_empty());
     assert!(!generic.legal_actions().contains(&Action::Draw));
     while generic.undo() {}

@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use super::builders::allow_takeback;
 use super::double_trigon::double_trigon;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -12,7 +13,9 @@ const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("quadruple-trigon", "Quadruple Trigon", None);
 
 pub fn quadruple_trigon() -> Arc<GameSpec> {
-    finish(enlarge(double_trigon(), IDENTITY, 4, 16))
+    let mut spec = enlarge(double_trigon(), IDENTITY, 4, 16);
+    allow_takeback(&mut spec);
+    finish(spec)
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, quadruple_trigon, CatalogDetails {
@@ -28,7 +31,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, qu
             "Build columns downward in the same suit, moving any ordered part of a run.",
             "Only a King, or a run led by a King, can fill an empty column.",
             "Only the top card of the waste can be played.",
-            "Start a foundation with any Ace and build it up in that suit. Cards at home stay there.",
+            "Start a foundation with any Ace and build it up in that suit.",
+            "You can bring the top card of a foundation back if it fits a column.",
             "A hidden card turns face up as soon as it is uncovered.",
         ],
     },

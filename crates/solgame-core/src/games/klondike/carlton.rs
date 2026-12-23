@@ -13,6 +13,7 @@ pub const CARLTON: &str = IDENTITY.key;
 pub fn carlton() -> Arc<GameSpec> {
     Table {
         empty: EmptyAccepts::Any,
+        takeback: true,
         ..Table::new(2, 8, Feed::Rows)
     }
     .build(IDENTITY)
@@ -32,7 +33,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
             "An empty column takes any single card or movable run.",
             "Carry an ordered open run as one.",
             "Turn up any hidden card you uncover.",
-            "Cards stay on the foundations once played there.",
+            "You can bring the top card of a foundation back if it fits a column.",
         ],
     },
     difficulty: Difficulty::Hard,

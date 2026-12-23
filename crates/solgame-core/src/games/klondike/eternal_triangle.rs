@@ -14,6 +14,7 @@ pub const ETERNAL_TRIANGLE: &str = IDENTITY.key;
 pub fn eternal_triangle() -> Arc<GameSpec> {
     Table {
         opening: open_staircase(),
+        takeback: true,
         ..Table::new(2, 10, Feed::Rows)
     }
     .build(IDENTITY)
@@ -32,7 +33,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, et
             ALTERNATE,
             KINGS,
             "Carry an ordered run as one.",
-            "Cards stay on the foundations once played there.",
+            "You can bring the top card of a foundation back if it fits a column.",
         ],
     },
     difficulty: Difficulty::Hard,

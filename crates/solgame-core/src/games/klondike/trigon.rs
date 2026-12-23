@@ -27,7 +27,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
         moves: &[
             "Move a card or suited descending run onto the next higher card of the same suit.",
             "Only a King or King-led suited run can fill a vacancy.",
-            "Play only the top waste card. Turn an exposed hidden card face up. Foundation cards stay where they are.",
+            "Play only the top waste card. Turn an exposed hidden card face up.",
+            "You can bring the top card of a foundation back if it fits a column.",
         ],
     },
     difficulty: Difficulty::Moderate,

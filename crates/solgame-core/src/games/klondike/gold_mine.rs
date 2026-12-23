@@ -14,6 +14,7 @@ pub fn gold_mine() -> Arc<GameSpec> {
     Table {
         empty: EmptyAccepts::Any,
         opening: Vec::new(),
+        takeback: true,
         ..Table::new(
             1,
             7,
@@ -39,7 +40,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, go
             ALTERNATE,
             "An empty column takes any single card or movable run.",
             "Carry an ordered open run as one.",
-            "Cards stay on the foundations once played there.",
+            "You can bring the top card of a foundation back if it fits a column.",
         ],
     },
     difficulty: Difficulty::Hard,

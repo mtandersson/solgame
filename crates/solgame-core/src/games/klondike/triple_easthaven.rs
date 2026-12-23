@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use super::builders::allow_takeback;
 use super::easthaven::easthaven;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -15,6 +16,7 @@ pub fn triple_easthaven() -> Arc<GameSpec> {
     let mut spec = enlarge(easthaven(), IDENTITY, 3, 12);
     spec.deal = vec![columns(vec![3; 12], 1), REST];
     empty_columns_take(&mut spec, EmptyAccepts::Any);
+    allow_takeback(&mut spec);
     finish(spec)
 }
 
@@ -30,7 +32,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
         moves: &[
             "Build columns downward in alternating colors, moving any ordered part of a run.",
             "Any card or run can fill an empty column.",
-            "Start a foundation with any Ace and build it up in that suit. Cards at home stay there.",
+            "Start a foundation with any Ace and build it up in that suit.",
+            "You can bring the top card of a foundation back if it fits a column.",
             "A hidden card turns face up as soon as it is uncovered.",
         ],
     },

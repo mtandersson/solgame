@@ -18,6 +18,7 @@ pub fn athena() -> Arc<GameSpec> {
                 face_up,
             })
             .into(),
+        takeback: true,
         ..Table::new(
             1,
             7,
@@ -44,7 +45,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, at
             KINGS,
             "Carry an ordered open run as one.",
             "Turn up any hidden card you uncover.",
-            "Cards stay on the foundations once played there.",
+            "You can bring the top card of a foundation back if it fits a column.",
         ],
     },
     difficulty: Difficulty::Moderate,

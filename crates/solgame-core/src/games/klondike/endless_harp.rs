@@ -11,14 +11,17 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("endless-harp", "Endless 
 pub const ENDLESS_HARP: &str = IDENTITY.key;
 
 pub fn endless_harp() -> Arc<GameSpec> {
-    Table::new(
-        2,
-        10,
-        Feed::Waste {
-            draw: 3,
-            redeals: Redeals::Unlimited,
-        },
-    )
+    Table {
+        takeback: true,
+        ..Table::new(
+            2,
+            10,
+            Feed::Waste {
+                draw: 3,
+                redeals: Redeals::Unlimited,
+            },
+        )
+    }
     .build(IDENTITY)
 }
 
@@ -36,7 +39,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, en
             KINGS,
             "Carry an ordered open run as one.",
             "Turn up any hidden card you uncover.",
-            "Cards stay on the foundations once played there.",
+            "You can bring the top card of a foundation back if it fits a column.",
         ],
     },
     difficulty: Difficulty::Moderate,

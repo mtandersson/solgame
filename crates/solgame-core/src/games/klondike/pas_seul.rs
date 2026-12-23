@@ -14,6 +14,7 @@ pub fn pas_seul() -> Arc<GameSpec> {
     Table {
         empty: EmptyAccepts::Any,
         opening: equal(6, 3, 1),
+        takeback: true,
         ..Table::new(
             1,
             6,
@@ -39,7 +40,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pa
             ALTERNATE,
             "An empty column takes any single card or movable run.",
             "Turn up any hidden card you uncover.",
-            "Cards stay on the foundations once played there.",
+            "You can bring the top card of a foundation back if it fits a column.",
         ],
     },
     difficulty: Difficulty::Hard,

@@ -6,8 +6,7 @@ use crate::engine::registry::{
     Navigation, RuleText, Strip, ALTERNATE,
 };
 use crate::engine::{
-    EmptyAccepts, GameId, GameSpec, Layout, MaxRun, MoveRule, Redeals, StockPolicy, ZoneRole,
-    ZoneSpec,
+    EmptyAccepts, GameId, GameSpec, Layout, Redeals, StockPolicy, ZoneRole, ZoneSpec,
 };
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("big-harp", "Big Harp", None);
@@ -30,15 +29,6 @@ pub fn big_harp() -> Arc<GameSpec> {
     for rule in tableau_rules(&mut spec) {
         rule.empty = EmptyAccepts::Any;
     }
-    let takeback = tableau_rules(&mut spec)
-        .find(|rule| rule.from == ZoneRole::Tableau)
-        .expect("tableau rule");
-    let takeback = MoveRule {
-        from: ZoneRole::Foundation,
-        max_run: MaxRun::One,
-        ..*takeback
-    };
-    spec.rules.push(takeback);
     validated(spec)
 }
 

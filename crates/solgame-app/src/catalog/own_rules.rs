@@ -66,11 +66,11 @@ fn change(path: &Path, old: Option<SpecGame>, new: Option<Named>) -> io::Result<
     Ok(list)
 }
 
-const PANEL: Rect = Rect::new(180., 90., 640., 496.);
-const NAME: Rect = Rect::new(430., 178., 360., 34.);
-const DELETE: Rect = Rect::new(210., 530., 150., 36.);
-const CANCEL: Rect = Rect::new(476., 530., 140., 36.);
-const SAVE: Rect = Rect::new(630., 530., 160., 36.);
+const PANEL: Rect = Rect::new(180., 56., 640., 566.);
+const NAME: Rect = Rect::new(430., 142., 360., 32.);
+const DELETE: Rect = Rect::new(210., 568., 150., 36.);
+const CANCEL: Rect = Rect::new(476., 568., 140., 36.);
+const SAVE: Rect = Rect::new(630., 568., 160., 36.);
 
 fn frame() -> ModalFrame {
     ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
@@ -84,6 +84,9 @@ enum Row {
     Empty,
     Build,
     Together,
+    Columns,
+    Cells,
+    Decks,
 }
 
 impl Row {
@@ -95,12 +98,15 @@ impl Row {
             Self::Empty => "Empty columns take",
             Self::Build => "Columns build in",
             Self::Together => "Cards moved at a time",
+            Self::Columns => "Columns",
+            Self::Cells => "Free cells",
+            Self::Decks => "Decks",
         }
     }
 }
 
 fn row(index: usize) -> Rect {
-    NAME.offset(vec2(0., index as f32 * 46.))
+    NAME.offset(vec2(0., index as f32 * 40.))
 }
 
 /// The "less" and "more" buttons of a setting.
@@ -157,6 +163,9 @@ impl Editor {
             rules.empty.map(|_| Row::Empty),
             rules.build.map(|_| Row::Build),
             rules.together.map(|_| Row::Together),
+            rules.columns.map(|_| Row::Columns),
+            rules.cells.map(|_| Row::Cells),
+            rules.decks.map(|_| Row::Decks),
         ]
         .into_iter()
         .flatten()
@@ -246,15 +255,31 @@ impl Editor {
                 let choices = house_rules::together_choices(spec, self.rules);
                 turn(&mut self.rules.together, &choices, forward);
             }
+            Row::Columns => {
+                let choices: Vec<_> = house_rules::COLUMNS.collect();
+                turn(&mut self.rules.columns, &choices, forward);
+            }
+            Row::Cells => {
+                let choices: Vec<_> = (0..=house_rules::MAX_CELLS).collect();
+                turn(&mut self.rules.cells, &choices, forward);
+            }
+            Row::Decks => {
+                let choices: Vec<_> = (1..=house_rules::MAX_DECKS).collect();
+                turn(&mut self.rules.decks, &choices, forward);
+            }
         }
         self.failed = false;
         self.deleting = false;
     }
 
     fn value(&self, row: Row) -> String {
+        let number = |n: Option<u8>| n.map_or_else(String::new, |n| n.to_string());
         match row {
             Row::Name => self.name.clone(),
-            Row::Draw => self.rules.draw.map_or_else(String::new, |n| n.to_string()),
+            Row::Draw => number(self.rules.draw),
+            Row::Columns => number(self.rules.columns),
+            Row::Cells => number(self.rules.cells),
+            Row::Decks => number(self.rules.decks),
             Row::Redeals => match self.rules.redeals {
                 Some(Redeals::Limited(0)) => "No redeals".into(),
                 Some(Redeals::Limited(limit)) => limit.to_string(),
@@ -277,14 +302,11 @@ impl Editor {
                 None => "",
             }
             .into(),
-            Row::Together => match self.rules.together.filter(|choice| {
-                house_rules::together_choices(self.base.spec(), self.rules).contains(choice)
-            }) {
+            Row::Together => match self.rules.together {
                 Some(Together::One) => "One",
                 Some(Together::Spaces) => "As many as spaces allow",
                 Some(Together::Runs) => "A whole run",
-                // No spaces are left to move cards over.
-                None => "One",
+                None => "",
             }
             .into(),
         }
@@ -410,9 +432,9 @@ impl Editor {
             Some(_) => "Change your own rules",
             None => "Your own rules",
         };
-        strong(heading, 210., 128., 24., ink);
+        strong(heading, 210., 94., 24., ink);
         let based = format!("Based on {}", self.base.metadata().name);
-        words(&based, 210., 154., 16., muted);
+        words(&based, 210., 120., 16., muted);
         for (index, &setting) in self.rows.iter().enumerate() {
             let r = row(index);
             let baseline = r.y + 23.;
@@ -477,11 +499,11 @@ impl Editor {
         } else {
             muted
         };
-        words(&status, 210., 480., 16., colour);
+        words(&status, 210., 522., 16., colour);
         words(
             "Up and Down: choose a rule    Left and Right: change it",
             210.,
-            506.,
+            546.,
             15.,
             muted,
         );
@@ -546,11 +568,19 @@ mod tests {
         let cells = Editor::open(Variant::from_favorite_key("freecell").unwrap()).unwrap();
         assert_eq!(
             cells.rows,
-            [Row::Name, Row::Empty, Row::Build, Row::Together]
+            [
+                Row::Name,
+                Row::Empty,
+                Row::Build,
+                Row::Together,
+                Row::Columns,
+                Row::Cells,
+                Row::Decks
+            ]
         );
 
         let mut editor = Editor::open(Variant::DRAW_ONE).unwrap();
-        assert_eq!(editor.rows.len(), 6);
+        assert_eq!(editor.rows.len(), 9);
         assert_eq!(refused(&editor), "Change at least one rule to save.");
         editor.step(Row::Draw, true);
         let Verdict::Ready(game, name) = editor.verdict() else {
@@ -567,6 +597,14 @@ mod tests {
         assert_eq!(editor.value(Row::Redeals), "No redeals");
         editor.step(Row::Redeals, false);
         assert_eq!(editor.value(Row::Redeals), "Unlimited");
+        // Too many columns for the cards are refused at once, and a deck helps.
+        editor.rules.columns = Some(10);
+        assert_eq!(
+            refused(&editor),
+            "There are not enough cards for this many columns."
+        );
+        editor.step(Row::Decks, true);
+        assert!(matches!(editor.verdict(), Verdict::Ready(..)));
         editor.focus = 0;
         editor.type_text(&"å".repeat(MAX_NAME + 5), false);
         assert_eq!(editor.name.chars().count(), MAX_NAME);
@@ -578,9 +616,9 @@ mod tests {
     fn the_dialog_fits_every_window() {
         crate::viewport::assert_modal_fits(
             |client| ModalFrame::at(client, PANEL.size(), PANEL.h, PANEL.point()),
-            &[PANEL, SAVE, CANCEL, DELETE, row(0), row(5)],
+            &[PANEL, SAVE, CANCEL, DELETE, row(0), row(8)],
         );
-        assert!(row(5).bottom() < 460. && !DELETE.overlaps(&CANCEL) && !CANCEL.overlaps(&SAVE));
+        assert!(row(8).bottom() < 505. && !DELETE.overlaps(&CANCEL) && !CANCEL.overlaps(&SAVE));
         assert!(!row(0).overlaps(&row(1)));
     }
 }

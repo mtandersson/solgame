@@ -80,6 +80,7 @@ fn the_shared_board_has_a_place_for_every_pile() {
                 Together::Runs => Together::One,
                 _ => Together::Runs,
             }),
+            ..HouseRules::default()
         };
         if changes.is_empty() {
             continue;

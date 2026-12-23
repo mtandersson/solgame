@@ -10,9 +10,10 @@
 //! These encodings are stored in players' files. Never change what a released
 //! part means; add a new letter instead.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use super::registry::{self, BoardProfile, Entry, Grid, RuleText, Strip, KINGS};
 use super::rule_text;
@@ -21,6 +22,10 @@ use super::{
     SuitRule, ZoneRole,
 };
 use crate::{Card, Rank, Suit};
+
+mod size;
+use size::Size;
+pub use size::{COLUMNS, MAX_CELLS, MAX_DECKS};
 
 /// Separates the built-in ID from the changes. No built-in ID contains it.
 const SEPARATOR: &str = "--";
@@ -140,6 +145,9 @@ pub struct HouseRules {
     pub empty: Option<EmptyColumns>,
     pub build: Option<Build>,
     pub together: Option<Together>,
+    pub columns: Option<u8>,
+    pub cells: Option<u8>,
+    pub decks: Option<u8>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -152,6 +160,10 @@ pub enum HouseRuleError {
     Empty,
     Build,
     Together,
+    /// The game keeps its own number of columns, cells or decks.
+    Size,
+    /// The cards do not make a table with this many piles.
+    Cards,
     UnknownGame,
 }
 
@@ -164,6 +176,8 @@ impl std::fmt::Display for HouseRuleError {
             Self::Empty => "This game cannot use that rule for empty columns.",
             Self::Build => "This game could not be won with columns built like that.",
             Self::Together => "Without free cells, this needs empty columns that take any card.",
+            Self::Size => "This game cannot have a table of that size.",
+            Self::Cards => "There are not enough cards for this many columns.",
             Self::UnknownGame => "This game does not take your own rules.",
         })
     }
@@ -182,7 +196,56 @@ impl HouseRules {
             empty: empty_columns(spec),
             build: column_build(spec),
             together: together(spec),
+            ..Self::default()
         }
+        .with_size(Size::of(spec))
+    }
+
+    const fn with_size(self, size: Size) -> Self {
+        Self {
+            columns: size.columns,
+            cells: size.cells,
+            decks: size.decks,
+            ..self
+        }
+    }
+
+    const fn size(self) -> Size {
+        Size {
+            columns: self.columns,
+            cells: self.cells,
+            decks: self.decks,
+        }
+    }
+
+    /// The changes in size alone.
+    fn new_size(self, own: Self) -> Size {
+        Size {
+            columns: self.columns.filter(|_| self.columns != own.columns),
+            cells: self.cells.filter(|_| self.cells != own.cells),
+            decks: self.decks.filter(|_| self.decks != own.decks),
+        }
+    }
+
+    /// The game with its new size, which the other settings then build on.
+    fn resized(self, spec: &GameSpec) -> Result<Cow<'_, GameSpec>, HouseRuleError> {
+        let own = Self::of(spec);
+        let size = self.new_size(own);
+        if size.is_empty() {
+            return Ok(Cow::Borrowed(spec));
+        }
+        let fits = |new: Option<u8>, own: Option<u8>, range: std::ops::RangeInclusive<u8>| {
+            new.is_none_or(|n| own.is_some() && range.contains(&n))
+        };
+        if !fits(size.columns, own.columns, COLUMNS)
+            || !fits(size.cells, own.cells, 0..=MAX_CELLS)
+            || !fits(size.decks, own.decks, 1..=MAX_DECKS)
+        {
+            return Err(HouseRuleError::Size);
+        }
+        size.apply(spec)
+            .map(Cow::Owned)
+            .ok_or(HouseRuleError::Cards)
     }
 
     /// Every setting of the game with this ID, built-in or not.
@@ -190,13 +253,15 @@ impl HouseRules {
         let Some((base, changes)) = parts(id) else {
             return built_in(id).map(|entry| Self::of(entry.spec()));
         };
-        let own = changes.own_with_spaces(base.spec());
+        let spec = changes.resized(base.spec()).ok()?;
+        let own = changes.own_with_spaces(&spec);
         Some(Self {
             draw: changes.draw.or(own.draw),
             redeals: changes.redeals.or(own.redeals),
             empty: changes.empty.or(own.empty),
             build: changes.build.or(own.build),
             together: changes.together.or(own.together),
+            ..own.with_size(spec_size(base.spec(), changes))
         })
     }
 
@@ -230,10 +295,14 @@ impl HouseRules {
     }
 
     /// Drop settings that equal the built-in rule, so equal rules get one ID.
+    /// `spec` has its new size already.
     fn changes_to(self, spec: &GameSpec) -> Self {
         let own = self.own_with_spaces(spec);
-        // Without any space, a choice left at the game's own rule changes nothing.
-        let idle = self.together == together(spec) && !self.has_spaces(spec);
+        // Without any space, moving over spaces is moving one card. Say so only
+        // where the game does not move whole runs instead.
+        let idle = self.together == Some(Together::Spaces)
+            && !self.has_spaces(spec)
+            && own.together != Some(Together::Runs);
         Self {
             draw: self.draw.filter(|_| self.draw != own.draw),
             redeals: self.redeals.filter(|_| self.redeals != own.redeals),
@@ -242,7 +311,21 @@ impl HouseRules {
             together: self
                 .together
                 .filter(|_| self.together != own.together && !idle),
+            ..Self::default()
         }
+    }
+
+    /// The changes with one spelling, checked, and the game they are made in.
+    fn settle(self, spec: &GameSpec) -> Result<(Self, Cow<'_, GameSpec>), HouseRuleError> {
+        let sized = self.resized(spec)?;
+        let size = self.new_size(Self::of(spec));
+        let changes = self.changes_to(&sized);
+        changes.check(&sized)?;
+        let changes = changes.with_size(size);
+        if changes.is_empty() {
+            return Err(HouseRuleError::Unchanged);
+        }
+        Ok((changes, sized))
     }
 
     /// Whether these changes, from [`HouseRules::changes_to`], work in the game.
@@ -278,9 +361,6 @@ impl HouseRules {
                 return Err(HouseRuleError::Together);
             }
         }
-        if self.is_empty() {
-            return Err(HouseRuleError::Unchanged);
-        }
         Ok(())
     }
 
@@ -305,6 +385,9 @@ impl HouseRules {
             self.together
                 .map(|together| format!("m{}", together.letter())),
         );
+        for (letter, number) in [('c', self.columns), ('f', self.cells), ('p', self.decks)] {
+            parts.extend(number.map(|number| format!("{letter}{number}")));
+        }
         parts.join("-")
     }
 
@@ -313,7 +396,17 @@ impl HouseRules {
         let mut rules = Self::default();
         for part in suffix.split('-') {
             let mut chars = part.chars();
-            let (name, value) = (chars.next()?, chars.next()?);
+            let name = chars.next()?;
+            if matches!(name, 'c' | 'f' | 'p') {
+                let number = Some(chars.as_str().parse().ok()?);
+                match name {
+                    'c' => rules.columns = number,
+                    'f' => rules.cells = number,
+                    _ => rules.decks = number,
+                }
+                continue;
+            }
+            let value = chars.next()?;
             if chars.next().is_some() {
                 return None;
             }
@@ -346,6 +439,18 @@ impl HouseRules {
             }
             text.push_str(part);
         };
+        let count = |n: u8, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
+        if let Some(decks) = self.decks {
+            add(&count(decks, "deck"));
+        }
+        if let Some(columns) = self.columns {
+            add(&count(columns, "column"));
+        }
+        match self.cells {
+            Some(0) => add("no free cells"),
+            Some(cells) => add(&count(cells, "free cell")),
+            None => (),
+        }
         if let Some(draw) = self.draw {
             add(&format!("draw {draw}"));
         }
@@ -382,8 +487,7 @@ impl HouseRules {
     /// Validate these settings for a built-in game and return the variant's entry.
     pub fn apply(self, base: &str) -> Result<&'static Entry, HouseRuleError> {
         let entry = built_in(base).ok_or(HouseRuleError::UnknownGame)?;
-        let changes = self.changes_to(entry.spec());
-        changes.check(entry.spec())?;
+        let (changes, _) = self.settle(entry.spec())?;
         let id = format!("{base}{SEPARATOR}{}", changes.suffix());
         lookup(&id).ok_or(HouseRuleError::UnknownGame)
     }
@@ -397,25 +501,79 @@ fn built_in(id: &str) -> Option<&'static Entry> {
 
 /// The built-in game and the changes in a variant's ID, if it is one.
 pub fn parts(id: &str) -> Option<(&'static Entry, HouseRules)> {
+    // Tables ask often, and a new size means dealing the game to see that it fits.
+    static KNOWN: LazyLock<Mutex<HashMap<String, (&'static Entry, HouseRules)>>> =
+        LazyLock::new(Mutex::default);
     let (base, suffix) = id.split_once(SEPARATOR)?;
+    let known = || KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(&found) = known().get(id) {
+        return Some(found);
+    }
+    let found = read_parts(base, suffix)?;
+    known().insert(id.to_owned(), found);
+    Some(found)
+}
+
+fn read_parts(base: &str, suffix: &str) -> Option<(&'static Entry, HouseRules)> {
     let entry = built_in(base)?;
     let changes = HouseRules::parse(suffix)?;
     // One spelling per rule set: anything else would split its history.
-    (changes.changes_to(entry.spec()) == changes
-        && changes.suffix() == suffix
-        && changes.check(entry.spec()).is_ok())
-    .then_some((entry, changes))
+    let (settled, _) = changes.settle(entry.spec()).ok()?;
+    (settled == changes && changes.suffix() == suffix).then_some((entry, changes))
+}
+
+/// The size of the game with these changes, for the numbers that can change.
+fn spec_size(base: &GameSpec, changes: HouseRules) -> Size {
+    let own = Size::of(base);
+    let new = changes.size();
+    Size {
+        columns: new.columns.or(own.columns),
+        cells: new.cells.or(own.cells),
+        decks: new.decks.or(own.decks),
+    }
 }
 
 /// A different built-in game that already plays by exactly these rules.
 pub fn equal_built_in(variant: &GameSpec) -> Option<&'static Entry> {
+    let own = essence(variant);
     registry::entries().iter().find(|entry| {
-        let mut spec = entry.spec().clone();
-        spec.id = variant.id.clone();
-        spec.title.clone_from(&variant.title);
-        spec.rules_revision = variant.rules_revision;
-        spec == *variant
+        let spec = entry.spec();
+        // Cheap tests first: the dialog asks in every frame.
+        spec.decks == variant.decks
+            && spec.zones.len() == variant.zones.len()
+            && spec.deal == variant.deal
+            && spec.rules.len() == variant.rules.len()
+            && essence(spec) == own
     })
+}
+
+/// The rules alone, without what the piles are called, where they stand and in
+/// which order they and the moves are listed.
+fn essence(spec: &GameSpec) -> GameSpec {
+    let mut spec = spec.clone();
+    spec.id = GameId::new("");
+    spec.title.clear();
+    spec.rules_revision = 0;
+    for rule in &mut spec.rules {
+        if moves_singles(rule) {
+            rule.run = rule.onto;
+        }
+    }
+    spec.rules
+        .sort_by_key(|rule| (rule.from as u8, rule.to as u8));
+    // Piles that name each other by number keep their order.
+    if spec
+        .zones
+        .iter()
+        .all(|zone| zone.blocked_by.is_empty() && zone.foundation_indicator.is_none())
+    {
+        spec.zones.sort_by_key(|zone| zone.role as u8);
+        for zone in &mut spec.zones {
+            zone.name.clear();
+            zone.grid = (0, 0);
+        }
+    }
+    spec
 }
 
 static VARIANTS: LazyLock<Mutex<HashMap<String, &'static Entry>>> = LazyLock::new(Mutex::default);
@@ -426,9 +584,7 @@ pub(super) fn lookup(id: &str) -> Option<&'static Entry> {
     if !id.contains(SEPARATOR) {
         return None;
     }
-    let mut known = VARIANTS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut known = VARIANTS.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(entry) = known.get(id) {
         return Some(entry);
     }
@@ -439,7 +595,9 @@ pub(super) fn lookup(id: &str) -> Option<&'static Entry> {
 
 fn build(id: &str) -> Option<Entry> {
     let (base, changes) = parts(id)?;
-    let mut spec = base.spec().clone();
+    let (_, sized) = changes.settle(base.spec()).ok()?;
+    let was_any = HouseRules::of(&sized).empty == Some(EmptyColumns::Any);
+    let mut spec = sized.into_owned();
     spec.id = GameId::new(id);
     let described = changes.describe();
     // "Klondike (draw three)" with another draw count is just "Klondike".
@@ -454,7 +612,6 @@ fn build(id: &str) -> Option<Entry> {
         stock.redeals = changes.redeals.unwrap_or(stock.redeals);
     }
     if let Some(empty) = changes.empty {
-        let was_any = HouseRules::of(base.spec()).empty == Some(EmptyColumns::Any);
         for rule in &mut spec.rules {
             if rule.to != ZoneRole::Tableau {
                 continue;
@@ -485,19 +642,34 @@ fn build(id: &str) -> Option<Entry> {
     let mut metadata = *base.metadata();
     metadata.name = leak(spec.title.clone());
     metadata.other_names = &[];
-    metadata.desktop.board = shared_board(metadata.desktop.board, &spec);
+    let resized = !changes.size().is_empty();
+    metadata.desktop.board = if resized {
+        BoardProfile::Grid(Grid::Large)
+    } else {
+        shared_board(metadata.desktop.board, &spec)
+    };
     // What the game leaves to its rules follows the changed ones.
     // Hand-written sentences about building and runs would be wrong now.
     let mut written = metadata.written;
-    if changes.build.is_some() || changes.together.is_some() {
+    if resized {
+        written = RuleText {
+            layout: leak(size::layout_text(&spec)?),
+            objective: "",
+            stock: "",
+            ..written
+        };
+    }
+    if resized || changes.build.is_some() || changes.together.is_some() {
         written.moves = &[];
     }
-    let texts = [written, metadata.written];
-    let text = texts.into_iter().find_map(|written| {
+    let kept = (!resized).then_some(metadata.written);
+    let mut texts = std::iter::once(written).chain(kept);
+    let text = texts.find_map(|written| {
         rule_text::complete(written, &spec, metadata.family).map(|rules| (rules, written))
     });
     metadata.rules = match text {
         Some((rules, written)) => rules_text(rules, written, &spec, changes, &described),
+        None if resized => return None,
         None => rules_text(metadata.rules, metadata.rules, &spec, changes, &described),
     };
     Some(Entry::derived(Arc::new(spec), metadata))
@@ -662,6 +834,8 @@ pub fn build_choices(spec: &GameSpec) -> Vec<Build> {
 
 /// How many cards may be set to move together when these settings are chosen.
 pub fn together_choices(spec: &GameSpec, chosen: HouseRules) -> Vec<Together> {
+    let sized = chosen.resized(spec).unwrap_or(Cow::Borrowed(spec));
+    let spec = &*sized;
     Together::ALL
         .into_iter()
         .filter(|&choice| {
@@ -892,6 +1066,12 @@ mod tests {
         );
         let two = rules(Some(2), None, None).apply("klondike-draw1").unwrap();
         assert!(equal_built_in(two.spec()).is_none());
+        // Added piles have other names and places than those of a built-in game.
+        let seven = registry::lookup_str("freecell--c7-f5").unwrap();
+        assert_eq!(
+            equal_built_in(seven.spec()).unwrap().metadata().name,
+            "Seven by Five"
+        );
     }
 
     #[test]
@@ -1028,6 +1208,135 @@ mod tests {
                 assert_eq!(HouseRules::in_force(id.as_str()), Some(all), "{id}");
             }
         }
+    }
+
+    fn sized(columns: Option<u8>, cells: Option<u8>, decks: Option<u8>) -> HouseRules {
+        HouseRules {
+            columns,
+            cells,
+            decks,
+            ..HouseRules::default()
+        }
+    }
+
+    #[test]
+    fn the_table_can_get_another_size() {
+        let id = |rules: HouseRules, base| rules.apply(base).map(|entry| entry.id().as_str());
+        assert_eq!(
+            id(sized(Some(9), Some(2), Some(2)), "klondike-draw1"),
+            Ok("klondike-draw1--c9-f2-p2")
+        );
+        let entry = registry::lookup_str("klondike-draw1--c9-f2-p2").unwrap();
+        let spec = entry.spec();
+        let count = |role| spec.zones_of(role).len();
+        assert_eq!(count(ZoneRole::Tableau), 9);
+        assert_eq!(count(ZoneRole::Cell), 2);
+        assert_eq!(count(ZoneRole::Foundation), 8);
+        assert_eq!(
+            entry.metadata().rules.layout,
+            "2 decks. 9 columns hold 1 to 9 cards, with the top cards face up. 2 free cells \
+             start empty. The stock holds 59 cards."
+        );
+        let moves = entry.metadata().rules.moves;
+        assert!(moves.iter().any(|line| line.contains("two cells")));
+
+        // Without a stock the columns share all the cards.
+        let cells = registry::lookup_str("freecell--c10-f3-p2").unwrap();
+        assert_eq!(
+            cells.metadata().rules.layout,
+            "2 decks. 10 columns hold 10 to 11 cards, all face up. 3 free cells start empty."
+        );
+        // No cells: a run needs empty columns to move one by one.
+        let none = registry::lookup_str("freecell--f0").unwrap();
+        let rule = |entry: &Entry| between(entry.spec()).unwrap().max_run;
+        assert_eq!(rule(none), MaxRun::OneWithEmptyBuffers);
+        let forty = registry::lookup_str("forty-thieves--f1").unwrap();
+        assert_eq!(rule(forty), MaxRun::FreeCells);
+
+        // The dialog still holds the choice that the cells made possible.
+        let kings = HouseRules {
+            cells: Some(0),
+            ..HouseRules::in_force("king-cell").unwrap()
+        };
+        assert_eq!(kings.together, Some(Together::Spaces));
+        assert_eq!(id(kings, "king-cell"), Ok("king-cell--f0"));
+
+        // Ten columns of a staircase leave nothing of one deck for the stock.
+        assert_eq!(
+            id(sized(Some(10), None, None), "klondike-draw1"),
+            Err(HouseRuleError::Cards)
+        );
+        assert_eq!(
+            id(sized(Some(10), None, Some(2)), "klondike-draw1"),
+            Ok("klondike-draw1--c10-p2")
+        );
+        for wrong in [
+            "c7", "c07", "c17", "c2", "f0", "f9", "p1", "p5", "c", "p2-c10", "c+9",
+        ] {
+            let id = format!("klondike-draw1--{wrong}");
+            assert!(registry::lookup_str(&id).is_none(), "{id}");
+        }
+    }
+
+    /// Small, large and mixed sizes of every game that offers them.
+    #[test]
+    fn every_offered_size_deals_all_cards_and_plays() {
+        let (mut offered, mut refused) = ([0; 3], 0);
+        for entry in registry::entries() {
+            let own = HouseRules::of(entry.spec());
+            let counts = [own.columns, own.cells, own.decks];
+            for (sum, count) in offered.iter_mut().zip(counts) {
+                *sum += usize::from(count.is_some());
+            }
+            let mut sizes = Vec::new();
+            for columns in own.columns.iter().flat_map(|_| [3, 8, 16]) {
+                sizes.push(sized(Some(columns), None, None));
+                sizes.push(sized(
+                    Some(columns),
+                    own.cells.map(|_| 8),
+                    own.decks.map(|_| 4),
+                ));
+            }
+            sizes.extend(
+                own.cells
+                    .iter()
+                    .flat_map(|_| [0, 3])
+                    .map(|n| sized(None, Some(n), None)),
+            );
+            sizes.extend(
+                own.decks
+                    .iter()
+                    .flat_map(|_| [1, 3])
+                    .map(|n| sized(None, None, Some(n))),
+            );
+            for size in sizes {
+                let variant = match size.apply(entry.id().as_str()) {
+                    Ok(variant) => variant,
+                    Err(HouseRuleError::Unchanged) => continue,
+                    Err(HouseRuleError::Cards) => {
+                        refused += 1;
+                        continue;
+                    }
+                    Err(error) => panic!("{} {size:?}: {error}", entry.id()),
+                };
+                assert!(variant.id().as_str().len() <= 64 - "-d5-r9-ek-bs-m1".len());
+                let mut game = variant.start(7).unwrap();
+                let mut save = SaveGame::new(game.deal_id());
+                for step in 0..12usize {
+                    let legal = game.legal_actions();
+                    if legal.is_empty() || game.outcome() != Outcome::Playing {
+                        break;
+                    }
+                    let action = legal[(step * 7 + 3) % legal.len()];
+                    game.apply(action).unwrap();
+                    save.actions.push(action);
+                }
+                let read = SaveGame::decode(&save.encode().unwrap()).unwrap();
+                assert_eq!(read.replay().unwrap().deal_id(), game.deal_id());
+            }
+        }
+        assert!(offered.iter().all(|&games| games > 100), "{offered:?}");
+        assert!(refused < 400, "{refused}");
     }
 
     /// Every offered setting, alone, on every built-in game: it resolves, fits

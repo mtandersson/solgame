@@ -36,6 +36,7 @@ pub mod pairing_grid;
 pub mod pyramid;
 pub mod registry;
 pub mod robert;
+mod rule_text;
 mod rules;
 pub mod save;
 pub mod scorpion;

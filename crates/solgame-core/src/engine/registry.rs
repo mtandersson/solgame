@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, LazyLock};
 
-use super::{GameId, GameSpec, RuleGame, SpecError};
+use super::{rule_text, GameId, GameSpec, RuleGame, SpecError};
 
 /// The group a game is listed under in the library. Most follow the folders in
 /// `games`; a game goes where a player would look for it.
@@ -178,6 +178,8 @@ pub struct Metadata {
     pub other_names: &'static [&'static str],
     pub family: Family,
     pub rules: RuleText,
+    /// What the game itself says, before its rules fill in the rest.
+    pub(super) written: RuleText,
     pub difficulty: Difficulty,
     pub tags: &'static [&'static str],
     pub navigation: Navigation,
@@ -192,6 +194,19 @@ pub struct RuleText {
     pub stock: &'static str,
     pub tip: &'static str,
     pub moves: &'static [&'static str],
+}
+
+impl RuleText {
+    /// For the parts that a game leaves to its rules: `objective`, `stock` and
+    /// `moves` are then written from the [`GameSpec`].
+    pub(crate) const FROM_SPEC: Self = Self {
+        summary: "",
+        layout: "",
+        objective: "",
+        stock: "",
+        tip: "",
+        moves: &[],
+    };
 }
 
 /// An immutable catalog entry that shares its spec with created games.
@@ -286,6 +301,7 @@ impl Definition {
                 other_names: &[],
                 family: details.family,
                 rules: details.rules,
+                written: details.rules,
                 difficulty: details.difficulty,
                 tags: details.tags,
                 navigation: details.navigation,
@@ -723,7 +739,7 @@ fn validate(definitions: impl IntoIterator<Item = Definition>) -> Result<Vec<Ent
     for Definition {
         identity,
         factory,
-        metadata,
+        mut metadata,
     } in definitions
     {
         let id = identity.key;
@@ -739,6 +755,9 @@ fn validate(definitions: impl IntoIterator<Item = Definition>) -> Result<Vec<Ent
         if entries.iter().any(|entry| entry.id() == &spec.id) {
             return Err(invalid("duplicate game ID"));
         }
+        metadata.rules = rule_text::complete(metadata.written, &spec).ok_or_else(|| {
+            invalid("a rule has no sentence in rule_text.rs; write the text by hand")
+        })?;
         if metadata.name.trim().is_empty()
             || metadata.rules.summary.trim().is_empty()
             || metadata.rules.objective.trim().is_empty()

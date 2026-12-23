@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::table::{equal, Feed, Table};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText, ALTERNATE,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::{EmptyAccepts, GameSpec};
 
@@ -27,16 +27,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     rules: RuleText {
         summary: "Short columns, two decks and ten rows still to come.",
         layout: "Eight columns hold three cards each, the last one open. The other 80 cards are the stock.",
-        stock: "Deal one open card onto every column, vacant ones too, for ten full rows. No redeal.",
         tip: "Try to clear a column early, while most cards are still in the stock.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            ALTERNATE,
-            "An empty column takes any single card or movable run.",
-            "Carry an ordered open run as one.",
-            "Turn up any hidden card you uncover.",
-            "You can bring the top card of a foundation back if it fits a column.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "stock rows", "short columns"],

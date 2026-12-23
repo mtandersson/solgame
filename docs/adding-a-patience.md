@@ -29,6 +29,12 @@ stable ID in the sorted [link table](../crates/solgame-app/src/wikipedia.rs).
    `.also_called(&[...])` to the definition; the library search finds them.
    The family is the group in the Game Library: choose the one where a player
    would look for the game, and keep `Other` for games that fit nowhere.
+   In the help, write the summary, the layout and the tip by hand and end with
+   `..RuleText::FROM_SPEC`. The aim, the stock and the moves are then written
+   from the rules by `engine/rule_text.rs`, in the same order for every game,
+   and also follow the player's own rules. Write one of them by hand only when
+   the rules cannot say it well. The registry refuses a game with a rule that
+   has no sentence: add the sentence there if other games can use it.
 4. Run the tests below. Open the picker, play the new game and check the
    help text and layout. If a new mechanic is needed, add a dedicated
    seeded fixture testing its legal moves, end condition and replay.

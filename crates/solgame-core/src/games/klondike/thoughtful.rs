@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::builders::build;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, ALTERNATE, FOUNDATIONS, KINGS,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{GameId, GameSpec, Redeals};
 use crate::{DrawProfile, KlondikeLayout};
@@ -37,15 +37,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ||
     rules: RuleText {
         summary: "Plan ahead with every tableau card in view.",
         layout: "The seven columns hold one through seven face-up cards. The stock remains hidden.",
-        stock: "Turn up to three cards to the waste and play only the top card. You can recycle the waste after the stock empties.",
         tip: "Use the visible cards to choose which order to empty columns; you need not guess what is buried.",
-        objective: FOUNDATIONS,
-        moves: &[
-            ALTERNATE,
-            KINGS,
-            "Choose an exposed descending run in alternating colours to move together.",
-            "You may bring a foundation’s top card back down if it fits a column.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "open tableau", "draw three"],

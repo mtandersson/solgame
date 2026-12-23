@@ -110,11 +110,11 @@ fn previews_cover_each_variant_and_its_distinctive_rule() {
         ),
         (
             Variant::from_favorite_key("whitehead").unwrap(),
-            "same-suit descending groups",
+            "an ordered run of one suit",
         ),
         (
             Variant::from_favorite_key("easthaven").unwrap(),
-            "final row of three",
+            "a last one of three",
         ),
         (
             Variant::from_favorite_key("yukon").unwrap(),

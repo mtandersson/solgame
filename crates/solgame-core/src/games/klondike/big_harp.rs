@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::builders::{tableau_rules, validated};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, ALTERNATE,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{
     EmptyAccepts, GameId, GameSpec, Layout, Redeals, StockPolicy, ZoneRole, ZoneSpec,
@@ -41,15 +41,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bi
     rules: RuleText {
         summary: "Work through a ten-column staircase with two decks and flexible gaps.",
         layout: "Ten columns begin with one through ten cards, only the uppermost card showing. There are 49 cards in the stock.",
-        stock: "Draw one to the waste at a time and play its top card. There is no recycle.",
         tip: "Clear the shallow columns to open gaps before trying to move the longest stacks.",
-        objective: "Build eight suited foundations from Ace through King.",
-        moves: &[
-            ALTERNATE,
-            "An empty column accepts any legal exposed run or single card.",
-            "Move an ordered, exposed run between columns. Turn up any hidden card you uncover.",
-            "You can bring the top card of a foundation back if it fits a column.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "two decks", "single pass"],

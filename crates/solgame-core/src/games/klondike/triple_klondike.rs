@@ -27,17 +27,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     rules: RuleText {
         summary: "Klondike with three decks, 13 columns and 12 foundations.",
         layout: "Thirteen columns hold one through thirteen cards with only the last one open. The other 65 cards form the stock.",
-        stock: "Turn three cards at a time onto the waste. The waste can be turned over any number of times.",
         tip: "With several copies of every card in play, prefer the move that turns up a hidden card.",
-        objective: "Move all 156 cards home: twelve foundations from Ace to King, three in each suit.",
-        moves: &[
-            "Build columns downward in alternating colors, moving any ordered part of a run.",
-            "Only a King, or a run led by a King, can fill an empty column.",
-            "Only the top card of the waste can be played.",
-            "Start a foundation with any Ace and build it up in that suit.",
-            "You can bring the top card of a foundation back if it fits a column.",
-            "A hidden card turns face up as soon as it is uncovered.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["three decks", "alternating colors", "draw three", "unlimited redeals"],

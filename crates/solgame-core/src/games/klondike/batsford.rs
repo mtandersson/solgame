@@ -73,15 +73,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ba
     rules: RuleText {
         summary: "Build with two decks and park extra Kings in a three-card reserve.",
         layout: "Ten columns start with one to ten cards, only their tips exposed. There are eight empty foundations, a King's reserve, and 49 stock cards.",
-        stock: "Draw one to the waste each time. The stock cannot be recycled.",
         tip: "The last King stored is the first one you can take out. Keep that in mind when choosing which King to park.",
-        objective: "Build eight foundations from Ace through King in suit.",
-        moves: &[
-            "Build columns downward in alternating colours; a correctly packed exposed run can move together. Only a King can head an empty column.",
-            "Store up to three single Kings from tableau or waste in the reserve. Only its top King is playable, to a column or foundation.",
-            "Start a foundation with an Ace and follow it with the next rank in the same suit.",
-            "You can bring the top card of a foundation back if it fits a column.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "alternating colors", "king reserve", "no redeal"],

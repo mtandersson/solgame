@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::builders::{keep_six_columns, single_pass, validated};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, ALTERNATE, FOUNDATIONS, KINGS,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{DealStep, GameSpec, ZoneRole};
 
@@ -29,15 +29,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, au
     rules: RuleText {
         summary: "Read an uneven pattern of exposed cards across six equally deep columns.",
         layout: "Each of six columns holds six cards. From left to right, the exposed counts are six, five, four, three, two and one. The stock holds 16 cards.",
-        stock: "Draw one card to the waste at a time. Only the top waste card is playable, and there is no recycle.",
         tip: "Play from the open columns when it helps uncover the deeper hidden cards on the right.",
-        objective: FOUNDATIONS,
-        moves: &[
-            ALTERNATE,
-            KINGS,
-            "Move an ordered, exposed run between columns. Turn up any hidden card you uncover.",
-            "You can bring the top card of a foundation back if it fits a column.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "six columns", "single pass"],

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::table::{Feed, Table};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, ALTERNATE, KINGS,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{GameSpec, MaxRun, Redeals};
 
@@ -32,16 +32,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ha
     rules: RuleText {
         summary: "Two decks and three redeals, but cards only move one by one.",
         layout: "Nine columns hold one to nine cards, each with only its last card open. The other 59 cards are the stock.",
-        stock: "Draw one card at a time to the waste. You can turn the waste over three times.",
         tip: "A long run on the table is stuck where it is. Build only where the cards below are not needed soon.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            ALTERNATE,
-            KINGS,
-            "Move single cards only, never a run.",
-            "Turn up any hidden card you uncover.",
-            "You can bring the top card of a foundation back if it fits a column.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "single cards", "three redeals"],

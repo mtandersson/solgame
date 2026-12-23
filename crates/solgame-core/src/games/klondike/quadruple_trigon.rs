@@ -24,17 +24,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, qu
     rules: RuleText {
         summary: "Build down in suit across sixteen columns dealt from four decks.",
         layout: "Sixteen columns hold one through sixteen cards with only the last one open. The other 72 cards form the stock.",
-        stock: "Turn one card at a time onto the waste. The waste can be turned over any number of times.",
         tip: "Four copies of each card give you choices: extend the run that frees a hidden card, and do not hurry low cards home.",
-        objective: "Move all 208 cards home: sixteen foundations from Ace to King, four in each suit.",
-        moves: &[
-            "Build columns downward in the same suit, moving any ordered part of a run.",
-            "Only a King, or a run led by a King, can fill an empty column.",
-            "Only the top card of the waste can be played.",
-            "Start a foundation with any Ace and build it up in that suit.",
-            "You can bring the top card of a foundation back if it fits a column.",
-            "A hidden card turns face up as soon as it is uncovered.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["four decks", "same suit", "draw one", "unlimited redeals"],

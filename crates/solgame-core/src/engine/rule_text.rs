@@ -832,6 +832,19 @@ fn stock(spec: &GameSpec) -> Option<String> {
                 number(draw.into())
             ),
         };
+        let waste = &spec.zones[spec.first_of(Waste)?.index()];
+        match waste.capacity {
+            None => {}
+            Some(1) if policy.draw == 1 => {
+                text.push_str(" The waste holds one card: play it before you turn the next.");
+                if policy.redeals == Redeals::Limited(0) {
+                    text.push_str(" There is no redeal.");
+                    return Some(text);
+                }
+                return None;
+            }
+            Some(_) => return None,
+        }
         // In Golf the waste is where cards go, and none leave it.
         if spec.rules.iter().any(|rule| rule.from == Waste) {
             text.push_str(" Only its top card can be played.");
@@ -1149,5 +1162,15 @@ mod tests {
             ]
         );
         assert!(rules("black-hole").moves[0].contains("top card of a fan"));
+    }
+
+    #[test]
+    fn a_waste_for_one_card_says_that_it_must_be_played_first() {
+        let game = registry::lookup_str("calculation").unwrap();
+        assert!(game
+            .metadata()
+            .rules
+            .stock
+            .contains("play it before you turn the next"));
     }
 }

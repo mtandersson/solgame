@@ -126,8 +126,9 @@ independently of reduced motion. Linux playback uses `aplay` from
 `alsa-utils`. See [sound sources](crates/solgame-app/assets/sounds/README.md).
 
 **Options → Appearance → Theme** changes table, card fronts, card backs and window
-style in one go. Twelve themes are ready made, four of them for the seasons, and
-you can keep four looks of your own. Every theme has a light and a dark version.
+style in one go. Eighteen themes are ready made, four of them for the seasons and
+six with English Pattern faces, and you can keep four looks of your own. Every theme
+has a light and a dark version.
 
 The lists of tables and card backs also take a picture of your own: choose
 **Your picture…**, pick an SVG, PNG, JPEG, WebP or BMP file, or drop one on the window (not yet on

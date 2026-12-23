@@ -158,7 +158,27 @@ pub struct Summary {
     pub total: WinStats,
 }
 
+/// One deal in the history.
+#[derive(Clone, Copy, Debug)]
+pub struct Entry {
+    pub deal: Win,
+    pub outcome: Outcome,
+    /// When it ended, as far as the file tells.
+    pub recorded: Option<SystemTime>,
+}
+
 impl Summary {
+    /// `log` has the oldest deal first, so that streaks follow play order.
+    pub fn of<'a>(log: impl IntoIterator<Item = &'a Entry>) -> Self {
+        let mut summary = Self::default();
+        for entry in log {
+            let won = entry.outcome == Outcome::Won;
+            let date = entry.recorded.filter(|_| won);
+            summary.count(entry.deal, won, entry.outcome == Outcome::Lost, date);
+        }
+        summary
+    }
+
     pub fn for_variant(&self, variant: Variant) -> WinStats {
         self.by_game.get(&variant).copied().unwrap_or_default()
     }
@@ -254,7 +274,7 @@ impl RecordedScore {
     }
 
     /// What this adds to the overall score as the best score of its game.
-    fn overall(self) -> i64 {
+    pub fn overall(self) -> i64 {
         match self {
             Self::Standard(points) => points,
             Self::Vegas(_) => 0,
@@ -404,6 +424,10 @@ impl Attempt {
     }
 }
 
+fn changed(path: &std::path::Path) -> Option<SystemTime> {
+    fs::symlink_metadata(path).ok()?.modified().ok()
+}
+
 /// A history directory with one immutable record per native attempt.
 pub struct History {
     dir: PathBuf,
@@ -459,46 +483,45 @@ impl History {
     /// as recent history. A failed or concurrently missing record invalidates
     /// the summary instead of reporting silently partial totals.
     pub fn summary(&self) -> io::Result<Summary> {
-        let mut outcomes = Vec::new();
+        Ok(Summary::of(&self.log()?))
+    }
+
+    /// Every deal once, by how it ended last, in the order the deals began.
+    pub fn log(&self) -> io::Result<Vec<Entry>> {
+        let mut log = Vec::new();
         let mut counted = std::collections::HashSet::new();
-        for id in self.list_ids()? {
-            let win = self
-                .get(id)?
-                .ok_or_else(|| io::Error::other("Local history changed while reading totals"))?;
-            counted.insert(id.key());
-            outcomes.push((id, win, true, false));
-        }
-        // A later win supersedes a loss. Leaving a stuck board is not abandonment.
-        let lost_dir = self.dir.join("lost");
-        for id in Self::outcome_ids(&lost_dir)? {
-            if !counted.insert(id.key()) {
-                continue;
+        // A later win supersedes a loss, and leaving a stuck board is not
+        // abandonment. A saved deal that was resumed and won is only a win.
+        for outcome in Outcome::ALL {
+            let (dir, magic) = self.folder(outcome);
+            for id in Self::outcome_ids(&dir)? {
+                if !counted.insert(id.key()) {
+                    continue;
+                }
+                let path = dir.join(id.key());
+                let deal = read_record(&path, id, magic)?.ok_or_else(|| {
+                    io::Error::other("Local history changed while reading totals")
+                })?;
+                log.push(Entry {
+                    deal,
+                    outcome,
+                    recorded: changed(&path),
+                });
             }
-            let record = read_record(&lost_dir.join(id.key()), id, LOST_MAGIC)?
-                .ok_or_else(|| io::Error::other("Local history changed while reading totals"))?;
-            outcomes.push((id, record, false, true));
         }
-        for id in Self::outcome_ids(&self.abandoned_dir())? {
-            // A saved deal that was later resumed and won counts only as a win.
-            if counted.contains(&id.key()) {
-                continue;
-            }
-            let record = self
-                .get_abandoned(id)?
-                .ok_or_else(|| io::Error::other("Local history changed while reading totals"))?;
-            outcomes.push((id, record, false, false));
+        log.sort_unstable_by_key(|entry| {
+            let id = entry.deal.attempt;
+            (id.nanos, id.process, id.serial)
+        });
+        Ok(log)
+    }
+
+    fn folder(&self, outcome: Outcome) -> (PathBuf, &'static str) {
+        match outcome {
+            Outcome::Won => (self.dir.clone(), WIN_MAGIC),
+            Outcome::Lost => (self.dir.join("lost"), LOST_MAGIC),
+            Outcome::Abandoned => (self.abandoned_dir(), ABANDON_MAGIC),
         }
-        outcomes.sort_unstable_by_key(|(id, _, _, _)| (id.nanos, id.process, id.serial));
-        let mut summary = Summary::default();
-        for (_, record, is_win, lost) in outcomes {
-            summary.count(
-                record,
-                is_win,
-                lost,
-                is_win.then(|| self.win_date(record.attempt)).flatten(),
-            );
-        }
-        Ok(summary)
     }
 
     fn abandoned_dir(&self) -> PathBuf {
@@ -526,6 +549,7 @@ impl History {
         Ok(ids)
     }
 
+    #[cfg(test)]
     fn get_abandoned(&self, id: AttemptId) -> io::Result<Option<Win>> {
         read_record(&self.abandoned_dir().join(id.key()), id, ABANDON_MAGIC)
     }
@@ -549,10 +573,7 @@ impl History {
     }
 
     pub fn win_date(&self, id: AttemptId) -> Option<SystemTime> {
-        fs::symlink_metadata(self.dir.join(id.key()))
-            .ok()?
-            .modified()
-            .ok()
+        changed(&self.dir.join(id.key()))
     }
 
     /// Validate every candidate before moving any records. Retain the original
@@ -606,11 +627,7 @@ impl History {
             if only.is_some_and(|wanted| wanted != outcome) {
                 continue;
             }
-            let (dir, magic) = match outcome {
-                Outcome::Won => (self.dir.clone(), WIN_MAGIC),
-                Outcome::Lost => (self.dir.join("lost"), LOST_MAGIC),
-                Outcome::Abandoned => (self.abandoned_dir(), ABANDON_MAGIC),
-            };
+            let (dir, magic) = self.folder(outcome);
             for id in Self::outcome_ids(&dir)? {
                 if let Some(record) = read_record(&dir.join(id.key()), id, magic)? {
                     found.push((record, outcome));

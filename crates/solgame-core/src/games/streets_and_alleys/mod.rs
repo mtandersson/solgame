@@ -1,11 +1,21 @@
 //! Open castle-family games on the shared rules engine.
 
+pub(crate) mod american_canister;
+pub(crate) mod bastion;
 pub(crate) mod beleaguered_castle;
+pub(crate) mod beleaguered_fortress;
+pub(crate) mod british_canister;
 mod builders;
+pub(crate) mod canister;
 pub(crate) mod castle_mount;
 pub(crate) mod castles_in_spain;
 pub(crate) mod chessboard;
 pub(crate) mod citadel;
 pub(crate) mod classic;
+pub(crate) mod exiled_kings;
 pub(crate) mod fortress;
+pub(crate) mod lasker;
+pub(crate) mod penelopes_web;
+pub(crate) mod private_lane;
+pub(crate) mod selective_castle;
 pub(crate) mod stronghold;

@@ -6,7 +6,7 @@ use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::Suit;
 
-pub(super) const ANY: Link = Link {
+pub(in crate::games) const ANY: Link = Link {
     rank: RankStep::Any,
     colour: ColourRule::Any,
     suit: SuitRule::Any,
@@ -140,7 +140,7 @@ pub(super) fn routes(
         .collect()
 }
 
-pub(super) fn finish(spec: GameSpec) -> Arc<GameSpec> {
+pub(in crate::games) fn finish(spec: GameSpec) -> Arc<GameSpec> {
     spec.validate().expect("built-in cell rules are valid");
     Arc::new(spec)
 }

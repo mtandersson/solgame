@@ -78,6 +78,7 @@ pub fn aces_up() -> Arc<GameSpec> {
         refill: None,
         reach: None,
         clock: None,
+        gather: None,
         flip_exposed: false,
         win: WinRule::CountIn {
             role: ZoneRole::Discard,

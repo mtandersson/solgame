@@ -221,6 +221,7 @@ impl Table {
             refill: None,
             reach: None,
             clock: None,
+            gather: None,
             win: WinRule::AllCardsIn(Foundation),
         };
         spec.validate().expect("built-in Spider relative is valid");

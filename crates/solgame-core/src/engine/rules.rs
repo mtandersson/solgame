@@ -1135,6 +1135,7 @@ impl Game for RuleGame {
             .spec
             .ordered_fans()
             .is_some_and(|batch| self.ordered_fans_change(usize::from(batch)))
+            || (self.spec.gather.is_some() && self.check_redeal().is_ok())
             || (out.is_empty()
                 && self
                     .spec
@@ -1197,7 +1198,9 @@ impl Game for RuleGame {
         let mut events = Events::new();
         match action {
             Action::Redeal => {
-                if let Some(batch) = self.spec.ordered_fans() {
+                if let Some(rule) = self.spec.gather.clone() {
+                    self.redeal_gathered(&rule);
+                } else if let Some(batch) = self.spec.ordered_fans() {
                     self.redeal_ordered_fans(usize::from(batch));
                 } else if let Some((batch, _)) = self.spec.shuffled_fans() {
                     self.redeal_fans(usize::from(batch));

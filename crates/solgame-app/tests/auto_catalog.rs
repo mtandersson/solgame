@@ -141,6 +141,21 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "big-spider",
             "huge-spider",
             "triple-scorpion",
+            "beetle",
+            "fair-maids",
+            "trillium",
+            "lily",
+            "chinese-spider",
+            "simon-jester",
+            "mrs-mop",
+            "wasp",
+            "scorpion-tail",
+            "scorpion-head",
+            "double-scorpion",
+            "applegate",
+            "three-blind-mice",
+            "farmers-wife",
+            "how-they-run",
         ]
     );
     for id in [

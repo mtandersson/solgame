@@ -2,6 +2,7 @@
 use crate::{
     appearance::{atomic_save, user_config},
     chrome::Tool,
+    victory::Style,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -18,6 +19,8 @@ pub struct View {
     pub contrast: bool,
     /// Hidden cards may be shown, which marks the deal as helped (#898).
     pub reveal: bool,
+    /// What the cards do after a win (#900).
+    pub win: Style,
     pub toolbar: bool,
     pub status: bool,
     pub fullscreen: bool,
@@ -30,6 +33,7 @@ impl Default for View {
             zoom_per_game: false,
             contrast: false,
             reveal: false,
+            win: Style::Falling,
             toolbar: true,
             status: true,
             fullscreen: false,
@@ -115,6 +119,10 @@ impl View {
             zoom_per_game: has("zoom-per-game=true"),
             contrast: has("contrast=true"),
             reveal: has("reveal=true"),
+            win: text
+                .lines()
+                .find_map(|line| Style::from_key(line.strip_prefix("win=")?))
+                .unwrap_or_default(),
             toolbar: !has("toolbar=false"),
             status: !has("status=false"),
             fullscreen: has("fullscreen=true"),
@@ -122,12 +130,13 @@ impl View {
     }
     fn encode(self) -> String {
         format!(
-            "toolbar={}\nstatus={}\nfullscreen={}\ncontrast={}\nreveal={}\nzoom-per-game={}\nautosave={}\n",
+            "toolbar={}\nstatus={}\nfullscreen={}\ncontrast={}\nreveal={}\nwin={}\nzoom-per-game={}\nautosave={}\n",
             self.toolbar,
             self.status,
             self.fullscreen,
             self.contrast,
             self.reveal,
+            self.win.key(),
             self.zoom_per_game,
             self.autosave
         )
@@ -188,6 +197,7 @@ pub fn toggle(tool: Tool) {
     let mut view = current();
     match tool {
         Tool::Autosave => view.autosave = !view.autosave,
+        Tool::WinStyle => view.win = view.win.next(),
         Tool::Reveal => view.reveal = !view.reveal,
         Tool::Contrast => view.contrast = !view.contrast,
         Tool::ZoomIn => view.zoom = (view.zoom + 25).min(200),
@@ -221,6 +231,7 @@ fn view_options_round_trip() {
             autosave: bits & 1 != 0,
             contrast: bits & 1 != 0,
             reveal: bits & 4 != 0,
+            win: Style::ALL[bits as usize % 5],
             zoom: 100,
             zoom_per_game: bits & 2 != 0,
             toolbar: bits & 1 != 0,

@@ -1336,7 +1336,8 @@ async fn main() {
                 || switching,
         );
         let stuck = (table.game.outcome() == GenericOutcome::Stuck).then(|| table.progress());
-        table.set_clock_paused(pause || stuck.is_some());
+        // A preview of a win animation costs no time.
+        table.set_clock_paused(pause || stuck.is_some() || deal_ui.cascade.active());
         if pause || stuck.is_some() {
             table.advance_autoplay(timing.now, true);
         }
@@ -1606,9 +1607,10 @@ async fn main() {
             present().await;
             continue;
         }
-        // A click that skips a cascade cannot also activate New game.
-        if win_dialog::pending() {
-            let skip = raw_press || is_key_pressed(KeyCode::Escape);
+        // A click that skips a cascade cannot also activate New game. Without a
+        // win it is a preview.
+        if win_dialog::pending() || victory_busy {
+            let skip = raw_press || get_last_key_pressed().is_some();
             win_dialog::set_celebrating(victory_busy);
             if victory_busy {
                 deal_ui
@@ -1618,8 +1620,11 @@ async fn main() {
                 win_dialog::input(raw_press);
             }
             draw_board!();
-            for (card, r) in deal_ui.cascade.cards() {
-                face_themed(r, card, look.face);
+            for (card, r, angle) in deal_ui.cascade.cards(viewport::projected()) {
+                art::turned(r, angle, || face_themed(r, card, look.face));
+            }
+            if !win_dialog::pending() {
+                chrome::message(view_options::current().win.label());
             }
             present().await;
             continue;
@@ -2023,6 +2028,22 @@ async fn main() {
             Some(chrome::Tool::Exit) => break,
             Some(chrome::Tool::Speed) => {
                 chrome::message(motion_speed::cycle().label());
+                draw_board!();
+                present().await;
+                continue;
+            }
+            Some(chrome::Tool::WinStyle) => {
+                view_options::toggle(chrome::Tool::WinStyle);
+                if reduced_motion {
+                    checkpoint_status =
+                        Some("Reduced motion is on, so no win animation is shown.".into());
+                } else if !victory_busy {
+                    let style = view_options::current().win;
+                    generic_down = None;
+                    held::take();
+                    deal_ui.cascade =
+                        victory::PileCascade::preview(&table.game, generic_layout(&table), style);
+                }
                 draw_board!();
                 present().await;
                 continue;

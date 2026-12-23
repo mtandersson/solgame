@@ -110,7 +110,10 @@ fn sir_tommy_feed_cannot_skip_and_refills_atomically() -> std::io::Result<()> {
         .game
         .can_lift(ZoneId(0), table.game.zone(ZoneId(0)).len()));
     assert!(assist::hints(&table.game).contains(&action(8, 1, 4)));
-    assert_eq!(assist::safe_foundation_action(&table.game), None);
+    assert_eq!(
+        assist::safe_foundation_action(&table.game),
+        Some(action(8, 1, 4))
+    );
     play(&mut table, &geometry, 8, 4);
     for _ in 14..17 {
         play(&mut table, &geometry, 8, 0);

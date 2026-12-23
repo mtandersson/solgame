@@ -82,7 +82,10 @@ fn bristol_wastes_are_independent_and_foundations_ignore_suit() -> std::io::Resu
         assist::foundation_action(&table.game, wastes[0]),
         Some(one(wastes[0], bases[0]))
     );
-    assert!(assist::safe_foundation_action(&table.game).is_none());
+    assert_eq!(
+        assist::safe_foundation_action(&table.game),
+        Some(one(wastes[0], bases[0]))
+    );
     assert!(table.game.can_apply(Action::DealRow)); // draw is allowed while an Ace can be played
     assert!(!table.game.can_apply(one(cols[1], wastes[0])));
     assert!(!table.game.can_apply(one(wastes[1], wastes[2])));
@@ -314,7 +317,7 @@ fn bristol_seed_2_plays_all_cards_to_four_mixed_foundations() -> std::io::Result
 }
 
 #[test]
-fn bristol_auto_waits_for_stock_then_finishes_from_all_three_wastes() -> std::io::Result<()> {
+fn bristol_auto_sends_aces_at_once_and_finishes_from_all_three_wastes() -> std::io::Result<()> {
     // Reachable seed-102 preparation: d deals a normal stock row; s:f moves
     // one exposed card from source s to foundation f. Sources are numbered
     // waste 0..2, then tableau 3..10, matching the shared proof's source order.
@@ -339,13 +342,12 @@ fn bristol_auto_waits_for_stock_then_finishes_from_all_three_wastes() -> std::io
             assert!(!before.zone(stock).is_empty());
             assert!(before.can_apply(one(wastes[2], bases[0])));
             assert!(assist::finish_plan(&before).is_none());
+            let mut auto = GenericTable::new(BRISTOL, 102)?;
+            auto.activate(top(&auto, &geometry, stock));
+            auto.toggle_autoplay();
+            auto.advance_autoplay(1., false);
+            assert_eq!(auto.game.zone(bases[0]).len(), 1);
             table.toggle_autoplay();
-            for time in [0., 1.] {
-                table.advance_autoplay(time, false);
-                assert_eq!(table.game.view(), before.view());
-                assert_eq!(table.game.move_count(), turn);
-                assert!(table.autoplay_enabled());
-            }
         }
         if command == "d" {
             table.activate(top(&table, &geometry, stock));

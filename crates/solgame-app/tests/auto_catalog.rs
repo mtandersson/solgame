@@ -105,7 +105,8 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
         } else {
             None
         }
-        .or_else(|| assist::safe_foundation_action(&table.game));
+        .or_else(|| assist::safe_foundation_action(&table.game))
+        .or_else(|| assist::safe_single_removal(&table.game));
         // Clock has no route to a proven finish, but also no choice to make.
         let expected = match assist::forced_reveal_action(&table.game) {
             Some(assist::ForcedReveal::Clock(turn)) => Some(turn),
@@ -180,10 +181,9 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
     }
 }
 
-/// Alaska builds up and down in suit, so a card that could go home may still be
-/// needed: the next card up can lie on it. Russian only builds down.
+/// Black Hole has one home that goes up and down, so every move is a choice.
 #[test]
-fn auto_plays_safe_cards_mid_game_and_leaves_useful_ones() -> std::io::Result<()> {
+fn auto_plays_safe_cards_mid_game_and_leaves_choices() -> std::io::Result<()> {
     let homes = |table: &GenericTable| -> usize {
         table
             .game
@@ -205,20 +205,22 @@ fn auto_plays_safe_cards_mid_game_and_leaves_useful_ones() -> std::io::Result<()
         ("russian", true),
         ("yukon", true),
         ("silk-road", true),
-        ("alaska", false),
+        ("alaska", true),
+        ("black-hole", false),
     ] {
         let mut table = (0..200)
             .map(|seed| GenericTable::new(id, seed).unwrap())
             .find(has_home_move)
             .expect("some deal opens with an exposed ace");
+        let opening = homes(&table);
         table.toggle_autoplay();
         for tick in 1..40 {
             table.advance_autoplay(f64::from(tick), false);
         }
-        assert_eq!(homes(&table) > 0, plays, "{id}");
+        assert_eq!(homes(&table) > opening, plays, "{id}");
         assert_eq!(
             table.game.move_count(),
-            homes(&table),
+            homes(&table) - opening,
             "{id}: only home moves"
         );
         assert!(table.autoplay_enabled() && table.autoplay, "{id}");

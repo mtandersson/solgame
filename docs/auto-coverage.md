@@ -4,8 +4,9 @@ All desktop games expose **Auto** (toolbar, Edit menu, and
 `F7`) while normal board input is enabled. **On** is a preference, not a
 promise that the current board has a move the controller can prove safe.
 Safe Auto never draws, guesses a sequence, or applies just the first move of
-a losing finish plan. The table below describes the default
-Safe Auto policies.
+a losing finish plan. The table below describes how Auto proves a complete
+finish; the games added since are not in its counts. During play it also sends
+[safe cards](#safe-cards-during-play) home, which matters more.
 
 | Desktop route | Games | What Auto can do |
 | --- | ---: | --- |
@@ -17,7 +18,7 @@ Safe Auto policies.
 | Shared exhausted-fan route | 1 | Trefoil uses the complete foundation finish first. After both manual reshuffles, a legal exposed suited single can also go home safely on its own. |
 | Shared removal route | 17 | Prove a complete visible, empty-stock finish using singles, pairs, or groups of cards, as allowed by the variant. |
 | Shared target route | 3 | Golf, Golf Rush, and non-wrapping TriPeaks: prove a complete visible, empty-stock finish using moves to one target. |
-| Shared collection route | 7 | Prove a complete visible, empty-stock finish via shifts that immediately collect suited runs. |
+| Shared collection route | 30 | Prove a complete visible, empty-stock finish of runs that leave when they are whole, by moves that each join cards belonging together. Runs may be in suit or alternate in colour, and cards may come from cells and reserves. |
 | Shared pile-merge route | 1 | Accordion: prove a complete visible finish via whole-pile merges without losing cards. |
 | Shared gap-grid route | 1 | Gaps: prove a complete visible finish by extending suited rows without undoing completed prefixes or redealing. |
 | Shared, no safe route | 2 | Clock is played through turn by turn (see below). Trusty Twelve has no default action that avoids exposing a hidden card. |
@@ -31,39 +32,49 @@ display-server run is required for the audit test.
 
 ## Safe cards during play
 
-Games on the shared table with ordinary homes also send single cards home
-long before the finish. `assist::safe_foundation_action` reads the rules and
-only moves a card that has no other use left:
+In every game that is won by filling homes, Auto also sends single cards home
+long before the finish. `assist::safe_foundation_action` reads the rules:
 
-- Every card that could ever be put on it is home already. In games where
-  cards may come back from the homes, such as Gypsy, Auto waits after you
-  take one back until your next move.
-- Every lower card of its suit is home, in all decks, so another copy of the
-  card can go home just as freely.
-- Moving it does not change what the stock or a refill brings out later. For example, a waste card stays while cards are turned several at a
-  time and the waste can still be turned over.
-- No gap is waiting to be filled before the next row can be dealt, as in
-  Sunrise Ridge.
+- **The first two cards of a home always go**, from anywhere, with any number
+  of decks. For most games these are the Aces and Twos.
+- **A later card goes when it has no other use:** every card that could lie on
+  it is home, or would go home by itself as soon as it is free. With both red
+  Aces home a black Three goes, since a red Two would go home rather than lie
+  on it.
+- A later card stays while moving it would change what the stock or a refill
+  brings out. A waste card stays while cards are turned several at a time and
+  the waste can still be turned over.
+- After you undo a move or take a card back from a home, Auto waits for your
+  next move.
+
+Kings in Pyramid and other cards that are only ever removed alone also leave
+at once (`assist::safe_single_removal`). In Neighbour they
+stay, because the cards close up after them and other cards then touch.
 
 A deal in which only Auto has moved cards does not count as started, so
-leaving it is not recorded as abandoned.
+leaving it is not recorded as abandoned. The move can turn up the card below,
+as it does by hand.
 
-The move can turn up the card below, as it does by hand. This finds cards in
-more than 120 of the 200 games in short random play (see
-`tests/safe_foundation.rs` in `solgame-core`). Auto still waits for a complete
-finish in these games:
+A card that leaves does sometimes matter: it changes the next redeal in Cruel,
+the order of the waste in Klondike Draw 3, and what an unordered group can land
+on in Yukon. A search of 80 deals each of 13 games found no deal that it proved
+could be won only by keeping a card back; many deals were too large to decide.
 
-- Games that build up as well as down, such as Alaska and Fortress. The next
-  card up may still need the card, even an Ace.
-- Games whose homes ignore suit, start at a rank chosen during play that is
-  not known yet, or differ from pile to pile, such as Sir Tommy and Bristol.
-- Games without homes.
+### Where Auto waits on purpose
 
-In Cruel, Trefoil and the other games that gather the piles and deal them
-again, a card that leaves a pile changes what the next redeal brings. Auto
-sends safe cards home there too. A search of 200 Cruel deals found none that
-could be won only by keeping such a card back. To keep one anyway, undo the
-move; Auto then waits for your next move.
+`tests/safe_foundation.rs` in `solgame-core` plays every game in the catalog and
+fails when Auto leaves the first or second card of a home lying, except here:
+
+| Games | Why |
+| --- | --- |
+| Black Hole, Robert | The only home goes up and down, so each card is a choice. |
+| Calculation, Betsy Ross | The homes count in different steps, and a card fits several. |
+| Chessboard, Lasker, Selective Castle, Selective FreeCell | You choose the rank the homes start at. |
+| River Junction, Spiral Court | A gap must be filled before the next row, and any card may be the one you want there. |
+| Floradora, Big Bertha | Only the Kings, which may still hold a Queen. |
+
+Games without homes, such as Golf, Aces Up and the pairing games, are choices
+all the way; there Auto only plays out a proven finish.
 
 ## Clock
 

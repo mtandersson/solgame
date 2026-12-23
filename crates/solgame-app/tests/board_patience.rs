@@ -69,7 +69,7 @@ fn board_patience_keeps_initial_suited_rank_after_removing_the_seed() -> std::io
         }
         assert!(initial.can_apply(mv(columns[1], columns[2])));
         assert!(initial.can_apply(mv(columns[2], columns[1])));
-        assert_eq!(assist::safe_foundation_action(&table.game), None);
+        assert!(assist::safe_foundation_action(&table.game).is_some());
         table.transfer(hit(&table, homes[3], size), hit(&table, columns[5], size));
         assert_eq!(table.game.move_count(), 1);
         assert!(homes.iter().all(|&z| table.game.zone(z).is_empty()));

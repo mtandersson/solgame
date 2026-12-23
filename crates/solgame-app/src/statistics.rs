@@ -9,6 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub(crate) const RESET: Rect = Rect::new(386., 528., 160., 35.);
 pub(crate) const ALL: Rect = Rect::new(556., 528., 140., 35.);
+pub(crate) const SCORES: Rect = Rect::new(819., 528., 130., 35.);
 pub(crate) const ROWS: usize = 10;
 
 #[derive(Default)]
@@ -27,6 +28,8 @@ pub struct Statistics {
     /// The patience on the board when the panel opened, and whether the list is limited to it.
     current: Option<Variant>,
     pub only_current: bool,
+    /// The game whose high scores the list shows instead of the past deals.
+    pub high_scores: Option<Variant>,
 }
 
 fn date(time: Option<SystemTime>) -> String {
@@ -73,16 +76,29 @@ impl Statistics {
         for (win, _) in history.attempts(None).unwrap_or_default() {
             self.include(win.deal.variant);
         }
+        if let Some(game) = self.high_scores {
+            let ranked = history.high_scores(game).map_err(|e| e.to_string())?;
+            return Ok(self.list(ranked));
+        }
         let mut attempts = history.attempts(self.filter).map_err(|e| e.to_string())?;
         if let Some(variant) = self.current.filter(|_| self.only_current) {
             attempts.retain(|(win, _)| win.deal.variant == variant);
         }
+        Ok(self.list(attempts))
+    }
+
+    fn list(&mut self, attempts: Vec<(Win, Outcome)>) -> Vec<Win> {
         self.dates = attempts
             .iter()
             .map(|(w, _)| date(Some(w.attempt.started())))
             .collect();
         self.outcomes = attempts.iter().map(|(_, o)| *o).collect();
-        Ok(attempts.into_iter().map(|(w, _)| w).collect())
+        attempts.into_iter().map(|(w, _)| w).collect()
+    }
+
+    /// List the high scores of the selected game, or go back to past deals.
+    pub fn show_high_scores(&mut self, show: bool) {
+        self.high_scores = self.games.get(self.selected).copied().filter(|_| show);
     }
 
     /// All, then wins, losses and abandoned deals, then back to all.
@@ -197,6 +213,7 @@ impl Statistics {
             );
         }
         stats(503., "All games", summary.total, gold);
+        shortcut_button(SCORES, "Scores (Enter)", 17., mouse);
         shortcut_button(
             RESET,
             if matches!(self.armed, Some(Some(_))) {
@@ -296,6 +313,7 @@ fn utc_dates_and_layout() {
     );
     assert!(row(ROWS - 1).y + row(ROWS - 1).h < 490.);
     assert!(!RESET.overlaps(&ALL));
+    assert!(!SCORES.overlaps(&ALL));
 }
 
 #[cfg(test)]

@@ -87,7 +87,10 @@ fn score_follows_legal_moves_undo_redo_and_a_new_branch() {
     table.draw();
     assert!(!table.can_redo());
     assert_eq!(points(&table), Some(0));
-    assert_eq!(points(&classic(DrawProfile::Three, Mode::None)), None);
+    // Without a chosen mode Klondike has the same simple score as other games.
+    let simple = classic(DrawProfile::Three, Mode::None);
+    assert_eq!(simple.scoring_mode(), Mode::None);
+    assert_eq!(points(&simple), Some(0));
 }
 
 #[test]
@@ -109,9 +112,9 @@ fn a_save_replays_the_score_and_keeps_its_own_mode() {
     assert_eq!(points(&loaded), Some(11));
 
     save.standard_score = false;
-    let unscored = GenericTable::from_save(save, &history).unwrap();
-    assert_eq!(points(&unscored), None);
-    assert_eq!(unscored.scoring_mode(), Mode::None);
+    let simple = GenericTable::from_save(save, &history).unwrap();
+    assert_eq!(points(&simple), Some(5), "one card brought home");
+    assert_eq!(simple.scoring_mode(), Mode::None);
 }
 
 #[test]

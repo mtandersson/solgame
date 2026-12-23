@@ -163,6 +163,17 @@ impl Summary {
         self.by_game.get(&variant).copied().unwrap_or_default()
     }
 
+    /// The best score of every built-in game added up, and how many games that
+    /// is. Vegas money and the player's own rules are never part of it.
+    pub fn overall(&self) -> (i64, usize) {
+        Variant::all()
+            .iter()
+            .filter_map(|game| self.for_variant(*game).best_score)
+            .fold((0, 0), |(sum, games), best| {
+                (sum + best.overall(), games + 1)
+            })
+    }
+
     /// Record outcomes oldest first so streaks follow play order.
     fn count(&mut self, record: Win, won: bool, lost: bool, date: Option<SystemTime>) {
         let win = won.then_some(record);
@@ -239,6 +250,15 @@ impl RecordedScore {
         match self {
             Self::Natural(kind, points) if kind.lower_is_better() => points < other.points(),
             _ => self.points() > other.points(),
+        }
+    }
+
+    /// What this adds to the overall score as the best score of its game.
+    fn overall(self) -> i64 {
+        match self {
+            Self::Standard(points) => points,
+            Self::Vegas(_) => 0,
+            Self::Natural(kind, points) => kind.overall(points),
         }
     }
 
@@ -604,6 +624,36 @@ impl History {
         Ok(found)
     }
 
+    /// The deals of one game that hold a ranked score, best first. Equal scores
+    /// are ordered by fewer moves, then by time, then by the earlier deal.
+    pub fn high_scores(&self, variant: Variant) -> io::Result<Vec<(Win, Outcome)>> {
+        let mut counted = std::collections::HashSet::new();
+        let mut ranked = Vec::new();
+        // A win supersedes a loss, and both supersede leaving the deal.
+        for outcome in Outcome::ALL {
+            for (record, _) in self.attempts(Some(outcome))? {
+                if record.deal.variant != variant || !counted.insert(record.attempt.key()) {
+                    continue;
+                }
+                if let Some(score) = record.score.filter(|s| s.ranks(outcome == Outcome::Won)) {
+                    ranked.push((score, record, outcome));
+                }
+            }
+        }
+        ranked.sort_by(|(a, x, _), (b, y, _)| {
+            let order = if a.beats(*b) {
+                std::cmp::Ordering::Less
+            } else if b.beats(*a) {
+                std::cmp::Ordering::Greater
+            } else {
+                std::cmp::Ordering::Equal
+            };
+            let tie = |win: &Win| (win.moves, win.elapsed_ms, win.attempt.nanos);
+            order.then_with(|| tie(x).cmp(&tie(y)))
+        });
+        Ok(ranked.into_iter().map(|(_, win, how)| (win, how)).collect())
+    }
+
     /// Simulated Vegas points over all finished deals, apart from `except`,
     /// which is still on the table. Resetting statistics starts over from zero.
     pub fn vegas_total(&self, except: AttemptId) -> io::Result<i64> {
@@ -767,11 +817,6 @@ fn bad_record() -> io::Error {
     )
 }
 
-fn natural_kind(variant: Variant) -> Option<Natural> {
-    let Variant::Spec(game) = variant;
-    Natural::from_spec(game.entry().spec())
-}
-
 fn validate_score(variant: Variant, score: RecordedScore) -> io::Result<()> {
     let classic = matches!(
         variant,
@@ -783,7 +828,9 @@ fn validate_score(variant: Variant, score: RecordedScore) -> io::Result<()> {
             classic && (-52..=208).contains(&points) && (points + 52) % 5 == 0
         }
         RecordedScore::Natural(kind, points) => {
-            natural_kind(variant) == Some(kind) && kind.allows(points)
+            let Variant::Spec(game) = variant;
+            let spec = game.entry().spec();
+            Natural::of(spec) == kind && kind.allows(points, spec.decks)
         }
     };
     valid.then_some(()).ok_or_else(bad_record)
@@ -826,7 +873,8 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
             "standard" => RecordedScore::Standard(points),
             "vegas" => RecordedScore::Vegas(points),
             "natural" => {
-                RecordedScore::Natural(natural_kind(variant).ok_or_else(bad_record)?, points)
+                let Variant::Spec(game) = variant;
+                RecordedScore::Natural(Natural::of(game.entry().spec()), points)
             }
             _ => return Err(bad_record()),
         };

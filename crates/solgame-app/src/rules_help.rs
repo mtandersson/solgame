@@ -35,7 +35,12 @@ struct Line {
     text: String,
 }
 
-fn document(rule: RuleText, width: f32, measure: impl Fn(&str) -> f32) -> Vec<Line> {
+fn document(
+    rule: RuleText,
+    score: &'static str,
+    width: f32,
+    measure: impl Fn(&str) -> f32,
+) -> Vec<Line> {
     let sections = [
         (
             "Objective",
@@ -45,6 +50,7 @@ fn document(rule: RuleText, width: f32, measure: impl Fn(&str) -> f32) -> Vec<Li
         ("Layout", std::slice::from_ref(&rule.layout), Style::Body),
         ("Moves", rule.moves, Style::Move),
         ("Stock", std::slice::from_ref(&rule.stock), Style::Body),
+        ("Score", std::slice::from_ref(&score), Style::Body),
         ("Tip", std::slice::from_ref(&rule.tip), Style::Body),
     ];
     let mut output = Vec::new();
@@ -110,6 +116,7 @@ struct Layout {
 
 fn layout(
     rule: RuleText,
+    score: &'static str,
     rect: Rect,
     wide: bool,
     map_rows: usize,
@@ -165,7 +172,7 @@ fn layout(
                 .map(|(i, text)| Row::Bullet(text, i == 0)),
         );
     }
-    for (title, text) in [("Stock", rule.stock), ("Tip", rule.tip)] {
+    for (title, text) in [("Stock", rule.stock), ("Score", score), ("Tip", rule.tip)] {
         rows.push(Row::Title(title));
         let start = rows.len();
         rows.extend(
@@ -236,9 +243,10 @@ impl RulesScroll {
         self.help && self.map.is_some()
     }
 
-    fn help_layout(&self, rule: RuleText, rect: Rect) -> Layout {
+    fn help_layout(&self, rule: RuleText, score: &'static str, rect: Rect) -> Layout {
         let mut doc = layout(
             rule,
+            score,
             rect,
             macroquad::prelude::screen_width() >= 1050.,
             self.map.as_ref().map_or(0, |m| m.rows()),
@@ -303,12 +311,12 @@ impl RulesScroll {
         .min(limit);
     }
 
-    pub fn input(&mut self, rule: RuleText, rect: Rect) {
+    pub fn input(&mut self, rule: RuleText, score: &'static str, rect: Rect) {
         if let Some(action) = scroll_input() {
             let total = if self.help {
-                self.help_layout(rule, rect).rows.len()
+                self.help_layout(rule, score, rect).rows.len()
             } else {
-                body(rule, rect).len()
+                body(rule, score, rect).len()
             };
             self.shift(action, total, capacity(rect));
         }
@@ -325,12 +333,12 @@ impl RulesScroll {
             .min(total.saturating_sub(shortcut_capacity(rect)))
     }
 
-    pub fn draw(&self, rule: RuleText, rect: Rect) {
-        let help = self.help.then(|| self.help_layout(rule, rect));
+    pub fn draw(&self, rule: RuleText, score: &'static str, rect: Rect) {
+        let help = self.help.then(|| self.help_layout(rule, score, rect));
         let rows = if self.help {
             Vec::new()
         } else {
-            body(rule, rect)
+            body(rule, score, rect)
         };
         let total = help.as_ref().map_or(rows.len(), |d| d.rows.len());
         let visible = capacity(rect);
@@ -359,8 +367,8 @@ impl RulesScroll {
     }
 }
 
-fn body(rule: RuleText, rect: Rect) -> Vec<Line> {
-    document(rule, rect.w - 24., |text| text_width(text, SIZE))
+fn body(rule: RuleText, score: &'static str, rect: Rect) -> Vec<Line> {
+    document(rule, score, rect.w - 24., |text| text_width(text, SIZE))
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -388,6 +396,8 @@ mod tests {
     use super::*;
     use solgame_core::engine::registry;
 
+    const SCORE: &str = "Each card on a foundation earns 5 points.";
+
     #[test]
     fn compact_help_scrolls_emperor_rules_and_shortcuts_independently() {
         let variant = crate::variant::VARIANTS
@@ -397,9 +407,14 @@ mod tests {
             .unwrap();
         let body = crate::HelpFrame::new(macroquad::prelude::vec2(640., 360.)).body();
         let map_rows = crate::help_map::Map::opening(variant).unwrap().rows();
-        let doc = layout(variant.metadata().rules, body, false, map_rows, |s| {
-            s.chars().count() as f32 * 9.
-        });
+        let doc = layout(
+            variant.metadata().rules,
+            SCORE,
+            body,
+            false,
+            map_rows,
+            |s| s.chars().count() as f32 * 9.,
+        );
         let mut rules = RulesScroll::for_help(variant);
         assert!(doc.rows.len() > capacity(body));
         rules.shift(ScrollBy::End, doc.rows.len(), capacity(body));
@@ -423,10 +438,10 @@ mod tests {
         let measure = |s: &str| s.chars().count() as f32 * 8.;
         for entry in registry::entries() {
             let rule = entry.metadata().rules;
-            let rows = document(rule, width, measure);
+            let rows = document(rule, SCORE, width, measure);
             assert!(rows.iter().all(|line| measure(&line.text)
                 <= width - if line.style == Style::Move { 18. } else { 0. }));
-            for heading in ["Objective", "Layout", "Moves", "Stock", "Tip"] {
+            for heading in ["Objective", "Layout", "Moves", "Stock", "Score", "Tip"] {
                 assert!(rows
                     .iter()
                     .any(|row| row.style == Style::Heading && row.text == heading));
@@ -449,7 +464,9 @@ mod tests {
         for &v in crate::variant::VARIANTS.iter() {
             let rule = v.metadata().rules;
             for wide in [false, true] {
-                let doc = layout(rule, rect, wide, 6, |s| s.chars().count() as f32 * 10.);
+                let doc = layout(rule, SCORE, rect, wide, 6, |s| {
+                    s.chars().count() as f32 * 10.
+                });
                 let area = doc.diagram.unwrap();
                 assert!(area.x >= rect.x && area.right() <= rect.right() - 24.);
                 let heading = doc
@@ -508,7 +525,7 @@ mod tests {
         let measure = |s: &str| s.chars().count() as f32 * 9.;
         let rule = variant.metadata().rules;
         for wide in [false, true] {
-            let doc = layout(rule, rect, wide, map.rows(), measure);
+            let doc = layout(rule, SCORE, rect, wide, map.rows(), measure);
             let area = doc.diagram.unwrap();
             let title = |label| {
                 doc.rows
@@ -570,7 +587,9 @@ mod tests {
             tip: "Tip.",
         };
         let rect = crate::ui::help_dialog::HELP_BODY;
-        let doc = layout(rule, rect, true, 5, |s| s.chars().count() as f32 * 10.);
+        let doc = layout(rule, SCORE, rect, true, 5, |s| {
+            s.chars().count() as f32 * 10.
+        });
         let first = doc
             .rows
             .iter()

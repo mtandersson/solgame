@@ -60,6 +60,26 @@ pub(crate) fn active_rules(
     rules
 }
 
+/// How this deal is scored, for the rules help.
+pub(crate) fn score_rule(variant: CatalogVariant, mode: ScoringMode) -> &'static str {
+    let classic = matches!(
+        variant,
+        CatalogVariant::DRAW_ONE | CatalogVariant::DRAW_THREE
+    );
+    match mode {
+        ScoringMode::Standard if classic => {
+            "Each card to a foundation earns 10 points, each card from the waste to a column 5 and each revealed card 5. Taking a card back from a foundation costs 15, every ten seconds cost 2 and extra passes through the stock cost points too."
+        }
+        ScoringMode::Vegas if classic => {
+            "Vegas money has its own running total. It is not part of the high scores or the overall score."
+        }
+        _ => {
+            let spec = variant.spec_game().entry().spec();
+            solgame_core::scoring::Natural::of(spec).describe(spec)
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct HelpFrame(pub(crate) viewport::ModalFrame);
 
@@ -142,7 +162,11 @@ impl HelpOverlay {
         };
         self.tab.switch(is_key_pressed(KeyCode::Tab), clicked);
         if self.tab == Tab::Rules {
-            self.rules.input(active_rules(variant, mode), frame.body());
+            self.rules.input(
+                active_rules(variant, mode),
+                score_rule(variant, mode),
+                frame.body(),
+            );
         } else {
             self.shortcuts.input_shortcuts(
                 variant.common_shortcuts().len() + variant.specific().len(),
@@ -221,7 +245,7 @@ pub(crate) fn render_rules_dialog(
         }
     }
     match help_tab.unwrap_or(Tab::Rules) {
-        Tab::Rules => scroll.draw(active_rules(variant, mode), body),
+        Tab::Rules => scroll.draw(active_rules(variant, mode), score_rule(variant, mode), body),
         Tab::Shortcuts => {
             let common = variant.common_shortcuts();
             let specific = variant.specific();

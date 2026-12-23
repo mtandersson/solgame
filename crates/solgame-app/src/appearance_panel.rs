@@ -446,7 +446,7 @@ fn paint(look: Appearance, focus: usize, mouse: Vec2) {
         (
             SCORING,
             "Score",
-            &["None", "Standard", "Vegas"][..],
+            &["Simple", "Standard", "Vegas"][..],
             score_index(look.scoring),
         ),
         (

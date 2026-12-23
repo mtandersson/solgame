@@ -315,11 +315,20 @@ fn set_opening(spec: &mut GameSpec) -> Option<()> {
         None => own.unwrap_or(last),
     };
     match &mut spec.deal[at] {
-        DealStep::Heights { heights, .. } => {
+        DealStep::Heights {
+            heights,
+            face_up_tail,
+            ..
+        } => {
             let last = *heights.last()?;
+            let open = heights.iter().all(|height| height <= face_up_tail);
             *heights = (0..columns)
                 .map(|i| height(i, heights.get(i).copied(), last))
                 .collect();
+            // Fully open columns stay so.
+            if open {
+                *face_up_tail = (*face_up_tail).max(*heights.iter().max()?);
+            }
         }
         DealStep::OpenTails { columns: tails, .. } => {
             let last = *tails.last()?;

@@ -973,7 +973,7 @@ fn empty_columns(spec: &GameSpec) -> Option<EmptyColumns> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{save::SaveGame, Action, Game as _, Outcome};
+    use super::super::{save::SaveGame, Action, Game as _, Outcome, RuleGame};
     use super::*;
 
     fn rules(
@@ -1299,6 +1299,12 @@ mod tests {
             for (sum, count) in offered.iter_mut().zip(counts) {
                 *sum += usize::from(count.is_some());
             }
+            let open_columns = |game: &RuleGame| {
+                let columns = game.spec().zones_of(ZoneRole::Tableau);
+                let mut cards = columns.into_iter().flat_map(|zone| game.zone(zone));
+                cards.all(|card| card.face_up)
+            };
+            let open = open_columns(&entry.start(7).unwrap());
             let mut sizes = Vec::new();
             for columns in own.columns.iter().flat_map(|_| [3, 8, 16]) {
                 sizes.push(sized(Some(columns), None, None));
@@ -1332,6 +1338,11 @@ mod tests {
                 };
                 assert!(variant.id().as_str().len() <= 64 - "-d5-r9-ek-bs-m1".len());
                 let mut game = variant.start(7).unwrap();
+                assert!(
+                    !open || open_columns(&game),
+                    "{}: the columns are all open in the original",
+                    variant.id()
+                );
                 let mut save = SaveGame::new(game.deal_id());
                 for step in 0..12usize {
                     let legal = game.legal_actions();

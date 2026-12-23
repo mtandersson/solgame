@@ -101,7 +101,7 @@ impl fmt::Display for SaveError {
 }
 impl std::error::Error for SaveError {}
 
-fn crc32(data: &[u8]) -> u32 {
+pub fn crc32(data: &[u8]) -> u32 {
     let mut crc = !0u32;
     for &b in data {
         crc ^= u32::from(b);

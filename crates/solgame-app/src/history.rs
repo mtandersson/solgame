@@ -15,7 +15,7 @@ use std::{
 };
 
 const MAX_RECORD_BYTES: u64 = 256;
-const MAX_DIRECTORY_ENTRIES: usize = 10_000;
+pub(crate) const MAX_DIRECTORY_ENTRIES: usize = 10_000;
 pub const RECENT_LIMIT: usize = 8;
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
@@ -720,6 +720,20 @@ fn read_record(path: &std::path::Path, id: AttemptId, magic: &str) -> io::Result
         return Err(bad_record());
     }
     decode(id, &bytes, magic).map(Some)
+}
+
+/// Check the content of a record from a backup. `folder` is empty for a win.
+pub(crate) fn parse_record(folder: &str, name: &str, bytes: &[u8]) -> Option<Win> {
+    let magic = match folder {
+        "" => WIN_MAGIC,
+        "lost" => LOST_MAGIC,
+        "abandoned" => ABANDON_MAGIC,
+        _ => return None,
+    };
+    if bytes.len() as u64 > MAX_RECORD_BYTES {
+        return None;
+    }
+    decode(AttemptId::parse_key(name)?, bytes, magic).ok()
 }
 
 /// Write a complete hidden record, ready to be published under its own name.

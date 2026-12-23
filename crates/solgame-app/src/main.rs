@@ -1057,6 +1057,7 @@ async fn choose_opening_game(
     let opening_picker = || {
         let mut picker = Catalog::opening(default);
         picker.load_slots(look.scoring);
+        picker.recall(history);
         picker
     };
     let mut picker = Some(opening_picker());
@@ -2448,6 +2449,7 @@ async fn main() {
             if matches!(deal_ui.open_attempt, Some((_, Some(_)))) {
                 picker.mark_live(active_variant);
             }
+            picker.recall(&history);
             picker.draw(
                 catalog::Frame::new(vec2(screen_width(), screen_height())),
                 vec2(mx, my),

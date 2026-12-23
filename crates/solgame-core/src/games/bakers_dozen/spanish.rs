@@ -17,25 +17,23 @@ pub fn spanish() -> Arc<GameSpec> {
     .build(IDENTITY)
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, spanish, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    spanish,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Grid(Grid::Large),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::BakersDozen,
+        rules: RuleText {
+            summary: "Baker’s Dozen where gaps can be filled.",
+            layout: "Thirteen columns hold four open cards each. Kings stay where they fall.",
+            tip: "A buried King costs little here. Move it to the first empty column.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Easy,
+        tags: &["thirteen columns", "open information", "any suit"],
+        navigation: Navigation::Piles,
     },
-    family: Family::BakersDozen,
-    rules: RuleText {
-        summary: "Baker’s Dozen where gaps can be filled.",
-        layout: "Thirteen columns hold four open cards each. Kings stay where they fall.",
-        stock: "All cards are dealt; there is no stock.",
-        tip: "A buried King costs little here. Move it to the first empty column.",
-        objective: "Build four suited foundations from Ace through King.",
-        moves: &[
-            "Build columns down one rank at a time, whatever the suits.",
-            "An empty column takes any card. Runs move in one step when the empty columns could carry them card by card.",
-            "Cards stay on the foundations once played there.",
-        ],
-    },
-    difficulty: Difficulty::Easy,
-    tags: &["thirteen columns", "open information", "any suit"],
-    navigation: Navigation::Piles,
-});
+);

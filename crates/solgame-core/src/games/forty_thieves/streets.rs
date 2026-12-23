@@ -36,14 +36,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         rules: RuleText {
             summary: "Build down with single cards and build eight suited foundations.",
             layout: "10 columns start with 4 open cards each; 64 cards remain in the stock.",
-            stock: "Draw one card at a time; the waste cannot be turned over.",
             tip: "Keep an empty column available for a waste card that does not fit elsewhere.",
-            objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
-            moves: &[
-                "Move a single card onto the next higher card of the opposite colour.",
-                "Any single playable card fills a vacant column.",
-                "Only the top waste card can be played. Foundation cards stay where they are.",
-            ],
+            ..RuleText::FROM_SPEC
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "draw one", "foundation building"],

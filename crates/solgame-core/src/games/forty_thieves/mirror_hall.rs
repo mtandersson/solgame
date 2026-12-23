@@ -41,15 +41,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mi
     rules: RuleText {
         summary: "Build up by alternating colour. Move ordered runs.",
         layout: "Deal across ten columns (6, 6, 6, 4, 4, 4, 4, 6, 6, 6 cards). Expose up to 3 per column.",
-        stock: "Draw 3 at a time from 52 cards. One redeal.",
         tip: "Build upward in alternating colours to expose the Kings for the descending foundations.",
-        objective: "Build eight suited foundations from King down to Ace.",
-        moves: &[
-            "Build up by alternating colour.",
-            "Move ordered runs. Aces lead into spaces.",
-            "Draw 3 at a time from 52 cards. One redeal.",
-            "Build foundations by suit from King down to Ace.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "by alternating colour", "runs", "draw 3"],

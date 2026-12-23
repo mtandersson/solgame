@@ -43,15 +43,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ro
     rules: RuleText {
         summary: "Build up by matching colour. Move ordered runs.",
         layout: "3 holding cells. Deal across ten columns (4, 3, 2, 1, 1, 2, 3, 4, 5, 4 cards). Expose up to 2 per column.",
-        stock: "Waste fills gaps automatically. Draw 3 at a time from 23 cards. One redeal.",
         tip: "Clear a column to bring the top waste card into play and reveal the one beneath.",
-        objective: "Build four suited foundations from King down to Ace.",
-        moves: &[
-            "Build up by matching colour.",
-            "Move ordered runs. Aces lead into spaces.",
-            "Waste fills gaps first. Park a column or waste card in a cell.",
-            "Build foundations by suit from King down to Ace.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["holding cells", "by matching colour", "runs", "draw 3"],

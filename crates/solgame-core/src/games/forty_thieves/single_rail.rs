@@ -35,22 +35,23 @@ pub fn single_rail() -> Arc<GameSpec> {
     game
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, single_rail, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
-    family: Family::FortyThieves,
-    rules: RuleText {
-        summary: "Build down by rank on four columns.",
-        layout: "Four columns start with one open card each; the waste already holds one card.",
-        stock: "Draw one card at a time from the 47 stock cards. There is no redeal.",
-        tip: "Keep a vacancy free for the next waste card or a descending run.",
-        objective: "Move all 52 cards to the four suited Ace-to-King foundations.",
-        moves: &[
-            "Move one top card or a descending run onto the next higher rank, regardless of suit and colour.",
-            "Any single playable card or valid run fills a vacancy. Only the top waste card can move.",
-            "Build suited homes from Ace. A foundation top can return to a legal column.",
-        ],
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    single_rail,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Build down by rank on four columns.",
+            layout: "Four columns start with one open card each; the waste already holds one card.",
+            tip: "Keep a vacancy free for the next waste card or a descending run.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["packed runs", "foundation building"],
+        navigation: Navigation::Piles,
     },
-    difficulty: Difficulty::Moderate,
-    tags: &["packed runs", "foundation building"],
-    navigation: Navigation::Piles,
-});
+);

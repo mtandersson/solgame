@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::table::{Feed, Table, OTHER_SUIT};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText, FOUNDATIONS,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::{DealStep, EmptyAccepts, GameSpec, MaxRun, ZoneRole};
 
@@ -32,15 +32,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mo
     rules: RuleText {
         summary: "An open deck where any suit but its own will do.",
         layout: "All 52 cards lie open in ten columns: one to eight cards, then two more columns of eight.",
-        stock: "There is no stock.",
         tip: "Three of the four next cards fit, so compare them before you choose which column to open.",
-        objective: FOUNDATIONS,
-        moves: &[
-            "Build down one rank at a time on a card of another suit.",
-            "An empty column takes any card.",
-            "Cards move one at a time. A run moves in one step when empty columns could carry it card by card.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["open tableau", "different suits", "no stock"],

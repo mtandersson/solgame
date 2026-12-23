@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::table::{Feed, Table};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText, ALTERNATE, FOUNDATIONS,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::{DealStep, EmptyAccepts, GameSpec, MaxRun, ZoneRole};
 
@@ -30,15 +30,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, so
     rules: RuleText {
         summary: "The whole deck lies open and nothing is left to draw.",
         layout: "All 52 cards lie open in ten columns: one to eight cards, then two more columns of eight.",
-        stock: "There is no stock.",
         tip: "Empty the short columns on the left first. Every gap is worth more than a tidy run.",
-        objective: FOUNDATIONS,
-        moves: &[
-            ALTERNATE,
-            "An empty column takes any card.",
-            "Cards move one at a time. A run moves in one step when empty columns could carry it card by card.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["open tableau", "single cards", "no stock"],

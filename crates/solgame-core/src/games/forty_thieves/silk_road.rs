@@ -43,15 +43,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         rules: RuleText {
             summary: "Also called Josephine. Build down in suit and move ordered runs.",
             layout: "Deal across ten columns (4, 4, 4, 4, 4, 4, 4, 4, 4, 4 cards). All face up.",
-            stock: "Draw 1 at a time from 64 cards. No redeals.",
             tip: "Save a space to separate two runs of different suits.",
-            objective: "Build eight suited foundations from Ace up to King.",
-            moves: &[
-                "Build down in suit.",
-                "Move ordered runs. Any card can lead into a space.",
-                "Draw 1 at a time from 64 cards. No redeals.",
-                "Build foundations by suit from Ace up to King.",
-            ],
+            ..RuleText::FROM_SPEC
         },
         difficulty: Difficulty::Hard,
         tags: &["two decks", "in suit", "runs", "draw 1"],

@@ -43,15 +43,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, su
     rules: RuleText {
         summary: "Build up by alternating colour. Move ordered runs.",
         layout: "1 holding cell. Deal across ten columns (1, 4, 2, 3, 1, 4, 2, 3, 1, 4 cards). Expose up to 2 per column.",
-        stock: "Stock fills gaps automatically. Draw 2 at a time from 27 cards. One redeal.",
         tip: "Wait for the stock to run out before using an Ace to lead a new column.",
-        objective: "Build four suited foundations from King down to Ace.",
-        moves: &[
-            "Build up by alternating colour.",
-            "Move ordered runs. Aces lead into spaces.",
-            "Stock fills gaps first. Park a column or waste card in a cell.",
-            "Build foundations by suit from King down to Ace.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["holding cells", "by alternating colour", "runs", "draw 2"],

@@ -60,14 +60,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     rules: RuleText {
         summary: "Build down by rank and work through four reserves.",
         layout: "Eight open columns of seven, seven, seven, seven, six, six, six and six cards. Four open reserves hold thirteen cards each.",
-        stock: "There is no stock or redeal.",
         tip: "Play an exposed reserve card to uncover the next one.",
-        objective: "Move all 104 cards to the eight Ace-to-King foundations.",
-        moves: &[
-            "Move a top column or reserve card onto the next higher rank in any suit, or to a vacant column.",
-            "Play only the top card of a reserve. No card may return to a reserve.",
-            "Any Ace starts a home. Build up by rank without regard to suit. Foundation cards stay where they are.",
-        ],
+        objective: "Build eight foundations up from Ace to King, whatever the suits.",
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundation building", "single cards"],

@@ -27,25 +27,23 @@ pub fn fan() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fan, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Fans(9)),
-        ..DesktopProfile::DEFAULT
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    fan,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Grid(Grid::Fans(9)),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::Fans,
+        rules: RuleText {
+            summary: "Build four foundations from eighteen open fans, without redeals.",
+            layout: "Seventeen fans start with three cards and the last starts with one.",
+            tip: "A freed fan can hold a King and expose the card beneath it in its old fan.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Hard,
+        tags: &["fans", "open tableau", "same suit", "no redeal"],
+        navigation: Navigation::Piles,
     },
-    family: Family::Fans,
-    rules: RuleText {
-        summary: "Build four foundations from eighteen open fans, without redeals.",
-        layout: "Seventeen fans start with three cards and the last starts with one.",
-        stock: "There is no stock and the fans are never redealt.",
-        tip: "A freed fan can hold a King and expose the card beneath it in its old fan.",
-        objective: "Move all 52 cards onto four suited Ace-to-King foundations.",
-        moves: &[
-            "Only the top card of a fan can move.",
-            "Inside a fan, build down by one rank in the same suit. Only a King can fill a vacancy.",
-            "Build each foundation up in suit from Ace. Its cards stay there.",
-        ],
-    },
-    difficulty: Difficulty::Hard,
-    tags: &["fans", "open tableau", "same suit", "no redeal"],
-    navigation: Navigation::Piles,
-});
+);

@@ -39,14 +39,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     rules: RuleText {
         summary: "Build down in suit across sixteen open fans, starting with the Aces at home.",
         layout: "Each suit starts with its Ace in the foundation. The other cards are dealt into sixteen open fans of three.",
-        stock: "No cards are drawn. When no move remains, use Redeal (D) to shuffle and lay out the remaining fan cards, up to twice.",
+        stock: "No cards are drawn. When no move remains, use Redeal (D) to shuffle the remaining cards into fans of three, up to twice. The last fan may be shorter.",
         tip: "Look for a move that uncovers the next card in a foundation. The foundations are never shuffled.",
-        objective: "Move all 52 cards to the four suited Ace-to-King foundations.",
-        moves: &[
-            "Move a single top card onto a card exactly one rank higher of the same suit.",
-            "A vacant fan cannot be filled by a move.",
-            "A redeal rebuilds the fans in batches of three, with a shorter final fan when needed.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["fans", "open tableau", "aces home", "two redeals"],

@@ -37,16 +37,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mi
     rules: RuleText {
         summary: "Build on any suit but the card’s own.",
         layout: "Nine columns hold two hidden and two open cards each. The other 68 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. There is no redeal.",
         tip: "Most cards fit somewhere. Prefer the move that turns up a hidden card.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            "Build down one rank at a time on a card of another suit.",
-            "Cards move one at a time. A run moves in one step when empty columns could carry it card by card.",
-            "An empty column takes any single card.",
-            "Turn up any hidden card you uncover.",
-            "Play top cards and the top of the waste to the foundations. Cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "different suits", "single pass"],

@@ -51,16 +51,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ou
     rules: RuleText {
         summary: "Australian Patience with two decks.",
         layout: "Eight columns of seven open cards. The other 48 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. There is no redeal.",
         tip: "The waste holds nearly half the cards. Play from it whenever the table does not suffer.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            "Move any open card with every card on top of it, in whatever order they lie.",
-            "The card you lift must be one rank lower than the card it lands on, and of the same suit.",
-            "Only a King, alone or with the cards on top of it, starts an empty column.",
-            "The top card of the waste goes to a column or home.",
-            "Send single top cards home, from Ace to King in suit. Cards at home stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "unordered groups", "single pass"],

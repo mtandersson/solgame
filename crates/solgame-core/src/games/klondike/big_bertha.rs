@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText, ALTERNATE,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::{
     DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, RankStep, ZoneRole, ZoneSpec,
@@ -56,16 +56,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bi
     rules: RuleText {
         summary: "King Albert with two decks and a separate home for the Kings.",
         layout: "Fifteen columns hold six open cards each. The other 14 cards form the open reserve.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "Send every King home as soon as it is free. Nothing else needs it.",
         objective: "Build eight suited foundations from Ace through Queen, and gather the eight Kings on the ninth.",
-        moves: &[
-            ALTERNATE,
-            "Move an ordered run of alternating colours as one.",
-            "An empty column takes any single card or run.",
-            "Reserve cards go to a column or home. Nothing is placed in the reserve.",
-            "The last foundation takes the Kings, in any order. Cards stay on the foundations.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Easy,
     tags: &["two decks", "open reserve", "home for kings"],

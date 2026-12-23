@@ -40,15 +40,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ha
     rules: RuleText {
         summary: "Build up or down in suit. Move ordered runs.",
         layout: "Deal across ten columns (3, 5, 3, 5, 3, 5, 3, 5, 3, 5 cards). Expose up to 3 per column.",
-        stock: "Draw 2 at a time from 64 cards. Two redeals.",
         tip: "Reverse direction within a suited run to free an outer card.",
-        objective: "Build eight suited foundations from Ace up to King.",
-        moves: &[
-            "Build up or down in suit.",
-            "Move ordered runs. Any card can lead into a space.",
-            "Draw 2 at a time from 64 cards. Two redeals.",
-            "Build foundations by suit from Ace up to King.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "in suit", "runs", "draw 2"],

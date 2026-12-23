@@ -41,15 +41,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, co
     rules: RuleText {
         summary: "Move alternating runs and open gates for Kings.",
         layout: "Deal four face-up cards to each of ten columns and leave the other 64 in the stock.",
-        stock: "Turn one card onto the waste at a time; only its top card is playable and there are no redeals.",
         tip: "Clear a column when a King is ready to lead a new run.",
-        objective: "Move all 104 cards to the foundations.",
-        moves: &[
-            "Each column begins with four exposed cards.",
-            "Build down by alternating colour. Move matching runs. Only Kings can lead into gaps.",
-            "Draw one card to the waste. You cannot recycle the stock.",
-            "Start each foundation with an Ace and build upward in that suit.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "alternating", "kings", "one pass"],

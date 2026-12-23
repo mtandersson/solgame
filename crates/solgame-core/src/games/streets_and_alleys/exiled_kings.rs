@@ -37,15 +37,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ex
     rules: RuleText {
         summary: "Citadel where only Kings may fill a gap.",
         layout: "Four Aces start the foundations. The other cards are dealt to eight columns, and each card that fits a foundation goes there instead.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "The deal has already played some cards home. See which suit got furthest and follow it up.",
-        objective: "Build four suited foundations from Ace through King.",
-        moves: &[
-            "Build columns down one rank at a time, whatever the suits.",
-            "Move single cards only, never a run.",
-            "Only a King fills an empty column.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["kings only", "aces dealt", "single cards"],

@@ -34,16 +34,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, nu
     rules: RuleText {
         summary: "Half the table is hidden, but runs of alternating colours move together.",
         layout: "Ten columns hold two hidden and two open cards each. The other 64 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. There is no redeal.",
         tip: "Turn up the hidden cards before you go deep into the stock.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            "Build columns down in alternating colours.",
-            "Move an ordered run of alternating colours as one.",
-            "An empty column takes any single card or movable run.",
-            "Turn up any hidden card you uncover.",
-            "Play top cards and the top of the waste to the foundations. Cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "alternating colours", "single pass"],

@@ -44,15 +44,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         rules: RuleText {
             summary: "Build down (King on Ace allowed) regardless of suit. Move ordered runs.",
             layout: "Deal across ten columns (5, 5, 5, 5, 5, 5, 5, 5, 5, 5 cards). All face up.",
-            stock: "Draw 1 at a time from 54 cards. No redeals.",
             tip: "Loop a King onto an Ace to clear a longer run before splitting it.",
-            objective: "Build eight suited foundations from Ace up to King.",
-            moves: &[
-                "Build down (King on Ace allowed) regardless of suit.",
-                "Move ordered runs. Kings lead into spaces.",
-                "Draw 1 at a time from 54 cards. No redeals.",
-                "Build foundations by suit from Ace up to King.",
-            ],
+            ..RuleText::FROM_SPEC
         },
         difficulty: Difficulty::Hard,
         tags: &["two decks", "regardless of suit", "runs", "draw 1"],

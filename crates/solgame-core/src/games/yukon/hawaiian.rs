@@ -45,14 +45,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ha
     rules: RuleText {
         summary: "Work through an open reserve while building ten columns from two decks.",
         layout: "Ten columns receive five open cards each. A single open reserve holds the other 54 cards, with eight empty foundations.",
-        stock: "There is no stock or redeal. Play the reserve's top card rather than drawing from it.",
         tip: "An open column is a useful parking place for the next reserve card.",
-        objective: "Move all 104 cards home in eight suited Ace-to-King piles, two per suit.",
-        moves: &[
-            "Carry any face-up tail onto a card one rank higher of the opposite colour, even when the tail is out of order.",
-            "Any tail or reserve top card can fill an empty column. Nothing can be placed back in the reserve.",
-            "Only one exposed top card travels to a foundation. Home cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["Yukon", "two decks", "reserve"],

@@ -20,22 +20,23 @@ pub fn eight_x_eight() -> Arc<GameSpec> {
     )
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eight_x_eight, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::EightCompact), ..DesktopProfile::DEFAULT },
-    family: Family::FortyThieves,
-    rules: RuleText {
-        summary: "Build down with alternating colours across eight columns.",
-        layout: "Eight open columns of eight cards. The waste starts empty.",
-        stock: "Draw one at a time from the 40 stock cards. The waste may be recycled without limit.",
-        tip: "Use a vacant column to move a long run out of the way.",
-        objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
-        moves: &[
-            "Move a top card or a descending alternating-colour sequence onto the next higher rank of the opposite colour.",
-            "Any single playable card or valid run can fill a vacancy. Only the top waste card can move.",
-            "Build each home in suit from Ace. Foundation cards stay where they are.",
-        ],
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    eight_x_eight,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Columns(Strip::EightCompact),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Build down with alternating colours across eight columns.",
+            layout: "Eight open columns of eight cards. The waste starts empty.",
+            tip: "Use a vacant column to move a long run out of the way.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["packed runs", "foundation building"],
+        navigation: Navigation::Piles,
     },
-    difficulty: Difficulty::Moderate,
-    tags: &["packed runs", "foundation building"],
-    navigation: Navigation::Piles,
-});
+);

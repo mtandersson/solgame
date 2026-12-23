@@ -316,8 +316,6 @@ impl Definition {
     }
 }
 
-pub(crate) const FOUNDATIONS: &str = "Build all four suit foundations from ace through king.";
-pub(crate) const ALTERNATE: &str = "Build columns downward in alternating colors.";
 pub(crate) const KINGS: &str = "Only a king or a king-led run can fill an empty column.";
 
 static DEFINITIONS: &[Definition] = &[
@@ -755,9 +753,10 @@ fn validate(definitions: impl IntoIterator<Item = Definition>) -> Result<Vec<Ent
         if entries.iter().any(|entry| entry.id() == &spec.id) {
             return Err(invalid("duplicate game ID"));
         }
-        metadata.rules = rule_text::complete(metadata.written, &spec).ok_or_else(|| {
-            invalid("a rule has no sentence in rule_text.rs; write the text by hand")
-        })?;
+        metadata.rules =
+            rule_text::complete(metadata.written, &spec, metadata.family).ok_or_else(|| {
+                invalid("a rule has no sentence in rule_text.rs; write the text by hand")
+            })?;
         if metadata.name.trim().is_empty()
             || metadata.rules.summary.trim().is_empty()
             || metadata.rules.objective.trim().is_empty()

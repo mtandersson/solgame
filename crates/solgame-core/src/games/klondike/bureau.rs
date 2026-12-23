@@ -42,15 +42,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bu
     rules: RuleText {
         summary: "Two decks whose foundations also alternate in colour, and no gap is ever filled.",
         layout: "Thirteen columns hold four cards each; the first and third are face down, the second and fourth open. The other 52 cards form the stock.",
-        stock: "Turn one card at a time onto the waste. The waste can be turned over once.",
         tip: "Any red Two goes on any black Ace, so a card nearly always has more than one way home. Clearing a column gains no space, only its cards.",
         objective: "Build eight foundations from Ace to King in alternating colours.",
-        moves: &[
-            "Build columns down one rank at a time in alternating colours.",
-            "Move any ordered run from one column to another.",
-            "Empty columns stay empty.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "alternating foundations", "draw one", "one redeal"],

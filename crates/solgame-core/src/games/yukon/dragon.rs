@@ -29,16 +29,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, dr
     rules: RuleText {
         summary: "Same-suit building, with any card welcome in a gap.",
         layout: "Eight cards in each of the first three columns and seven in the others. The columns hide none, one, two, three, four, five and six cards.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "Only one card fits on each card, so gaps do most of the work. Clear a column early.",
-        objective: "Build four suited foundations from Ace through King.",
-        moves: &[
-            "Move any open card with every card on top of it, in whatever order they lie.",
-            "The card you lift must be one rank lower than the card it lands on, and of the same suit.",
-            "Any open card, with the cards on top of it, may start an empty column.",
-            "A hidden card turns up as soon as it is uncovered.",
-            "Send single top cards home, from Ace to King in suit. Cards at home stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["unordered groups", "same suit", "any card in gaps"],

@@ -21,26 +21,23 @@ pub fn three_pirates() -> Arc<GameSpec> {
     .build(IDENTITY)
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, three_pirates, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::Large),
-        ..DesktopProfile::DEFAULT
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    three_pirates,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Grid(Grid::Large),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::FortyThieves,
+        rules: RuleText {
+            summary: "Forty Thieves with three waste piles.",
+            layout: "Ten columns hold four open cards each. The other 64 cards are the stock.",
+            tip: "Three wastes show three cards at once. Try to keep one of them short.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "three wastes", "single pass"],
+        navigation: Navigation::Piles,
     },
-    family: Family::FortyThieves,
-    rules: RuleText {
-        summary: "Forty Thieves with three waste piles.",
-        layout: "Ten columns hold four open cards each. The other 64 cards are the stock.",
-        stock: "Each deal puts one card on each of the three wastes. The last deal has only one card. There is no redeal.",
-        tip: "Three wastes show three cards at once. Try to keep one of them short.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            "Build columns down one rank at a time in the same suit.",
-            "Cards move one at a time. A run moves in one step when empty columns could carry it card by card.",
-            "An empty column takes any single card.",
-            "Play top cards and the top card of each waste to the foundations. Cards stay there.",
-        ],
-    },
-    difficulty: Difficulty::Moderate,
-    tags: &["two decks", "three wastes", "single pass"],
-    navigation: Navigation::Piles,
-});
+);

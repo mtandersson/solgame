@@ -53,14 +53,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cl
     rules: RuleText {
         summary: "Build red-black alternation at home as well as on the tableau.",
         layout: "Eight open columns receive six cards each. Two single-card cells are filled and the homes start with one red Ace and one black Ace.",
-        stock: "There is no stock or redeal.",
         tip: "A home continues from King to Ace only if the colours alternate.",
         objective: "Build two 26-card homes, each covering two ascending rank cycles with alternating colours.",
-        moves: &[
-            "Move any descending, alternating-colour tail. Any valid tail may fill a vacant column.",
-            "A cell holds only one card; each home takes a single top card.",
-            "Home ranks ascend and wrap while the next card must have the opposite colour.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["alternating homes", "two rank cycles", "two cells"],

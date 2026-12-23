@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::cell_builders::{cell, common, finish, homes, routes, UP_SUITED};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText, ALTERNATE,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::*;
 use crate::Rank;
@@ -54,15 +54,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     rules: RuleText {
         summary: "Play FreeCell with two decks, eight cells and two homes per suit.",
         layout: "Deal eleven cards to each of the first four columns and ten to each of the other six. Every card is face up. The eight cells and eight foundations start empty.",
-        stock: "All 104 cards are dealt; there is no stock or waste.",
         tip: "Leave cells open to carry longer alternating runs.",
-        objective: "Build each of the eight foundations from Ace to King in suit.",
-        moves: &[
-            ALTERNATE,
-            "Each free cell holds a single card. Any card may fill an empty column.",
-            "Use free cells and spare columns to move longer sequences.",
-            "Once one foundation is full, use the other foundation of that suit.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "open information", "eight cells"],

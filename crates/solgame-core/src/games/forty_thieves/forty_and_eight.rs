@@ -37,14 +37,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     rules: RuleText {
         summary: "Build suited foundations with eight open columns and one stock recycle.",
         layout: "Two decks supply eight columns of five open cards each. The 64 undealt cards become the stock.",
-        stock: "Draw one to the waste each time. You can turn the waste back into the stock once.",
         tip: "Keep available low cards accessible so you can bring both foundations of the same suit into play.",
-        objective: "Complete eight suited foundations from Ace through King.",
-        moves: &[
-            "Move one top card at a time from the tableau or waste.",
-            "Build a column downward in its current suit. An empty column can start with any single card.",
-            "Aces start separate foundations. Each pile continues upward in the suit of its own Ace.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "same suit", "single cards", "one redeal"],

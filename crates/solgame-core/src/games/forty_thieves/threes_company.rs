@@ -38,15 +38,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, th
     rules: RuleText {
         summary: "Foundations that begin with Threes, and runs in suit that move as one.",
         layout: "The eight Threes start the foundations. Eight columns hold one open card each, and the other 88 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. There is no redeal.",
         tip: "Fours can go home from the start. Look for them first.",
-        objective: "Build eight suited foundations up from Three to Two, two in each suit. The Ace follows the King.",
-        moves: &[
-            "Build columns down one rank at a time in the same suit.",
-            "Move an ordered run of one suit as one.",
-            "An empty column takes any single card or movable run.",
-            "Play top cards and the top of the waste to the foundations. Cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "threes dealt", "suited runs"],

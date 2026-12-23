@@ -29,15 +29,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pe
     rules: RuleText {
         summary: "Beleaguered Castle where only Kings may fill a gap.",
         layout: "The first four columns hold seven open cards each and the other four hold six. The foundations are empty.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "Do not clear a column before a King can move there.",
-        objective: "Build four suited foundations from Ace through King.",
-        moves: &[
-            "Build columns down one rank at a time, whatever the suits.",
-            "Move single cards only, never a run.",
-            "Only a King fills an empty column.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["kings only", "single cards", "open information"],

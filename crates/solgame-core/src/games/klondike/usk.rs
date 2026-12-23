@@ -45,13 +45,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, us
         layout: "All 52 cards lie open in ten columns: three of eight cards, then seven, six and so on down to one.",
         stock: "There is no stock. Once, whenever you like, you may gather the columns and deal them again. They are picked up from left to right, each from its bottom card up, and dealt without a shuffle, one row at a time, into the same shape.",
         tip: "The redeal does not shuffle, so you can work out where a card will land. Cards already on the foundations shift all that follow them.",
-        objective: "Build four suited foundations from Ace to King.",
-        moves: &[
-            "Build columns down one rank at a time in alternating colours.",
-            "Move any ordered run from one column to another.",
-            "Only a King, or a run it leads, can go to an empty column.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["open", "one redeal", "no stock"],

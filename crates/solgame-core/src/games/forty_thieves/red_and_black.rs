@@ -53,15 +53,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, re
     rules: RuleText {
         summary: "Everything alternates between red and black, even the foundations.",
         layout: "The eight Aces start the foundations. Eight columns hold one open card each, and the other 88 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. There is no redeal.",
         tip: "Two different cards fit on every foundation. Send the one that frees more.",
         objective: "Build eight foundations from Ace through King in alternating colours.",
-        moves: &[
-            "Build columns down in alternating colours.",
-            "Move an ordered run of alternating colours as one.",
-            "An empty column takes any single card or movable run.",
-            "Play top cards and the top of the waste to the foundations, red on black and black on red. Cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "alternating homes", "single pass"],

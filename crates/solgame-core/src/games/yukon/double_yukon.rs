@@ -27,14 +27,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     rules: RuleText {
         summary: "Free the hidden cards across ten columns in a two-deck Yukon deal.",
         layout: "Each column starts with six open cards; hidden cards form a staircase from zero through eight, with eight in both rightmost columns.",
-        stock: "There is no stock or redeal.",
         tip: "The two rightmost columns hide the most cards. Try to free a useful tail from either side.",
-        objective: "Move all 104 cards home in eight suited Ace-to-King piles, two per suit.",
-        moves: &[
-            "Carry any face-up tail even when its cards do not make a sequence.",
-            "Build down in alternating colours, or lead an empty column with a King.",
-            "Only a top card can go home. Home cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["Yukon", "two decks", "ten columns"],

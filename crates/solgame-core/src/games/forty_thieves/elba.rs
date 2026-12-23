@@ -26,16 +26,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, el
     rules: RuleText {
         summary: "Two-deck Klondike with a stock dealt in rows.",
         layout: "Ten columns hold five cards each, with only the last one open. The other 54 cards are the stock.",
-        stock: "Deal one open card onto every column, vacant ones too. The last row reaches only the first four columns. No redeal.",
         tip: "Turn up as many hidden cards as you can before the first row covers them.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            "Build columns down in alternating colours.",
-            "Move an ordered run of alternating colours as one.",
-            "Only a King, or a run it leads, starts an empty column.",
-            "Turn up any hidden card you uncover.",
-            "Play top cards to the foundations. Cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "stock rows", "kings only"],

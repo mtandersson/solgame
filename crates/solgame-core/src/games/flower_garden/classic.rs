@@ -23,14 +23,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fl
     rules: RuleText {
         summary: "Build four foundations with help from a bouquet of sixteen open cards.",
         layout: "Six open columns hold six cards each. The rest are available individually in the bouquet.",
-        stock: "There is no stock or waste; every card starts visible.",
         tip: "The bouquet never refills. Keep a useful card there until you know where you want it.",
-        objective: "Build an Ace-to-King foundation for each suit.",
-        moves: &[
-            "Play only the top card of a tableau column, or select any remaining bouquet card.",
-            "Build a column downward by one rank in any suit. Any single card can start a vacant column.",
-            "Build the foundations up in suit. No card may be returned to the bouquet.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["bouquet", "open tableau", "single cards", "no stock"],

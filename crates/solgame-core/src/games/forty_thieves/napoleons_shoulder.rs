@@ -47,14 +47,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         rules: RuleText {
             summary: "Build down by rank and reserve empty columns for cards from the waste.",
             layout: "Twelve columns start with four open cards each.",
-            stock: "Draw one card at a time; the waste cannot be turned over.",
             tip: "Clearing a column gives the next hard-to-place waste card somewhere to go.",
-            objective: "Move all 104 cards to the eight suited Ace-to-King foundations.",
-            moves: &[
-                "Move one exposed card onto a card exactly one rank higher, regardless of suit.",
-                "Only the top waste card can fill an empty column.",
-                "Play to the foundations in suit; cards at home stay there.",
-            ],
+            ..RuleText::FROM_SPEC
         },
         difficulty: Difficulty::Moderate,
         tags: &["two decks", "draw one", "foundation building"],

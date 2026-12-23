@@ -36,14 +36,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     rules: RuleText {
         summary: "Send all four cards of a rank home before advancing to the next rank.",
         layout: "Eight open columns receive seven or six cards each. Four cells and one home begin empty.",
-        stock: "There is no stock or redeal.",
         tip: "Free the missing card of the current rank before you send home a higher one.",
-        objective: "Move all 52 cards into one home, four of each rank from Ace through King.",
-        moves: &[
-            "Build down in alternating colours; any correctly ordered tail may fill a gap.",
-            "A cell holds one card, and only a top card can go home.",
-            "Suit does not matter at home. The current rank remains required until all four copies arrive.",
-        ],
+        objective: "Move all 52 cards into one home, four of each rank from Ace through King. Suits do not matter.",
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["four of each rank", "one foundation", "four cells"],

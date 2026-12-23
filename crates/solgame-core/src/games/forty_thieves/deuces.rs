@@ -51,14 +51,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, de
     rules: RuleText {
         summary: "Build eight suited foundations from Two through King, then Ace.",
         layout: "Two decks. Each suit has two home piles, each seeded with a Two. Ten tableau columns start with one card each.",
-        stock: "Draw one card at a time to the waste. Its top card is playable and there is no redeal.",
         tip: "There are two home piles for each suit. Both are available when they show the same next rank.",
-        objective: "Move all 104 cards to the eight foundations, ending each with an Ace.",
-        moves: &[
-            "Move one top card at a time. On the tableau, build down one rank in the same suit.",
-            "Any exposed single card can fill an empty column.",
-            "On each foundation, build up in suit from Two through King, and place the Ace last.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["le deux", "two decks", "twos home", "draw one", "no redeal"],

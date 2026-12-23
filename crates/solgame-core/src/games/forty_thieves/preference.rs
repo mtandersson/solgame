@@ -39,15 +39,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pr
     rules: RuleText {
         summary: "Fortune’s Favor with only eight columns.",
         layout: "The four Aces start the foundations. Eight columns hold one open card each, and the other 40 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. There is no redeal.",
         tip: "Look at the top of the waste before you empty a column. That card lands there.",
-        objective: "Build four suited foundations from Ace through King.",
-        moves: &[
-            "Build columns down one rank at a time in the same suit.",
-            "Move single cards only, never a run.",
-            "An empty column takes the top of the waste at once, or of the stock if there is no waste. When both have run out, any single card fits.",
-            "Play top cards and the top of the waste to the foundations. Cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["one deck", "aces dealt", "automatic refill"],

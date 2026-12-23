@@ -58,14 +58,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
     rules: RuleText {
         summary: "Build down around the centre and up from the initial rank at the corners.",
         layout: "Five open piles form a cross. One card starts in its matching foundation and one is already in the waste.",
-        stock: "Draw one card at a time. The 45 stock cards get one pass.",
         tip: "An empty centre or arm can park a difficult waste card.",
-        objective: "Move all 52 cards to the four suited foundations.",
-        moves: &[
-            "Move a top card onto the next higher rank of any suit, wrapping between King and Ace.",
-            "Any single playable card fills a vacancy. Only the top waste card can move.",
-            "Build suited foundations up from the opening rank, wrapping from King to Ace. Foundation cards stay where they are.",
-        ],
+        objective: "Build four suited foundations up from the rank of the dealt home card, with the Ace after the King.",
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundation building", "single cards"],

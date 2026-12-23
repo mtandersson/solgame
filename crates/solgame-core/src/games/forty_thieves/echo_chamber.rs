@@ -43,15 +43,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ec
     rules: RuleText {
         summary: "Build down (King on Ace allowed) by matching colour. Move single cards.",
         layout: "1 holding cell. Deal across ten columns (5, 4, 3, 2, 1, 1, 2, 3, 4, 5 cards). All face up.",
-        stock: "Waste fills gaps automatically. Draw 1 at a time from 22 cards. No redeals.",
         tip: "Time the refill to put a King into a gap without spending your one cell.",
-        objective: "Build four suited foundations from Ace up to King.",
-        moves: &[
-            "Build down (King on Ace allowed) by matching colour.",
-            "Move single cards. Kings lead into spaces.",
-            "Waste fills gaps first. Park a column or waste card in a cell.",
-            "Build foundations by suit from Ace up to King.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["holding cells", "by matching colour", "single card", "draw 1"],

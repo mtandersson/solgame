@@ -38,15 +38,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pa
     rules: RuleText {
         summary: "Congress with all eight Aces home from the start.",
         layout: "The eight Aces start the foundations. Eight columns hold one open card each, and the other 88 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. There is no redeal.",
         tip: "Wait for a high card on the waste before you fill an empty column.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            "Build columns down one rank at a time, whatever the suits.",
-            "Move single cards only, never a run.",
-            "Only the top of the waste fills an empty column, when you choose to place it.",
-            "Play top cards and the top of the waste to the foundations. Cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "aces dealt", "gaps from the waste"],

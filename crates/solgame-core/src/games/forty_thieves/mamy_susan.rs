@@ -60,16 +60,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ma
     rules: RuleText {
         summary: "A French Forty Thieves with five cards kept aside.",
         layout: "Five cards form the reserve, with only the top one open. Ten columns hold four open cards each. The other 59 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. There is no redeal.",
         tip: "The reserve hides four cards. Play its top card whenever it fits.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            "Build columns down in alternating colours.",
-            "Cards move one at a time. A run moves in one step when empty columns could carry it card by card.",
-            "An empty column takes any single card.",
-            "The top card of the reserve goes to a column or home, and the next one turns up. Nothing is placed in the reserve.",
-            "Play top cards and the top of the waste to the foundations. Cards stay there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "reserve", "alternating colours"],

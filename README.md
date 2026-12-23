@@ -235,6 +235,15 @@ cancels the request. Solgame keeps the original records in a unique
 `reset-backup-*` directory under the native history folder. Backups remain
 available after later writes and are excluded from statistics.
 
+### Series
+
+**Game > Series** (Ctrl+.) plays up to ten games in a row with one combined
+result. Pick the games in the library, or press F6 to draw them from the games
+the library shows with your search and filters. A series keeps its name, its
+place and its results when you close Solgame, and can be played again with the
+same or new deals. A game you skip or give up is shown as such and never counts
+as a win. Every game also counts in the normal statistics.
+
 ### Back up, restore or move to another computer
 
 **Game > Back up and restore** (Ctrl+,) saves statistics, settings, favourites,

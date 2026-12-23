@@ -13,6 +13,8 @@ use std::cell::RefCell;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Choice {
     New,
+    /// The deal was part of a series: see how it goes on.
+    Series,
     Replay,
     Statistics,
     Close,
@@ -27,6 +29,7 @@ struct State {
     best_moves: bool,
     first_win: bool,
     saved: bool,
+    series: bool,
 }
 
 thread_local! {
@@ -50,6 +53,15 @@ const BUTTONS: [(Choice, &str); 4] = [
     (Choice::Close, "Close"),
 ];
 
+/// In a series the first button goes on with it instead.
+fn buttons(series: bool) -> [(Choice, &'static str); 4] {
+    let mut buttons = BUTTONS;
+    if series {
+        buttons[0] = (Choice::Series, "Series");
+    }
+    buttons
+}
+
 fn button(index: usize) -> Rect {
     Rect::new(
         PANEL.x + 30. + 96. * index as f32,
@@ -70,7 +82,7 @@ fn bests(win: &Win, before: &WinStats) -> (bool, bool, bool) {
 }
 
 /// Open the panel for a fresh win. `before` is the game's stats ahead of this win.
-pub fn open(win: Win, before: Option<WinStats>, saved: bool, recorded: bool) {
+pub fn open(win: Win, before: Option<WinStats>, saved: bool, recorded: bool, series: bool) {
     let (best_time, best_moves, first_win) = before
         .as_ref()
         .filter(|_| recorded)
@@ -84,6 +96,7 @@ pub fn open(win: Win, before: Option<WinStats>, saved: bool, recorded: bool) {
             best_moves,
             first_win,
             saved,
+            series,
         });
     });
 }
@@ -140,9 +153,9 @@ pub fn input(pressed: bool) {
         } else if is_key_pressed(F5) {
             Some(Choice::Statistics)
         } else if is_key_pressed(Enter) || is_key_pressed(KpEnter) || is_key_pressed(Space) {
-            Some(BUTTONS[state.focus].0)
+            Some(buttons(state.series)[state.focus].0)
         } else if pressed {
-            BUTTONS
+            buttons(state.series)
                 .iter()
                 .enumerate()
                 .find(|&(i, _)| button(i).contains(mouse))
@@ -245,7 +258,7 @@ fn paint(mouse: Vec2) {
         if let Some((text, color)) = note {
             centered(text, cx, PANEL.y + 182., 15., color);
         }
-        for (i, &(_, label)) in BUTTONS.iter().enumerate() {
+        for (i, &(_, label)) in buttons(state.series).iter().enumerate() {
             dialog_style::button(button(i), label, 15., i == 0, i == state.focus, mouse);
         }
     });

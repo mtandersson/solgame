@@ -93,6 +93,8 @@ pub struct Catalog {
     pub slot_error: bool,
     current: Variant,
     pub(crate) opening: bool,
+    /// Games are added to a series rather than played.
+    picking: bool,
     selected: usize,
     armed: bool,
     /// The tile last clicked and when, to recognise a double-click that starts it.
@@ -200,6 +202,7 @@ impl Catalog {
             slot_error: false,
             current,
             opening: false,
+            picking: false,
             selected: 0,
             armed: false,
             preview: None,
@@ -234,6 +237,19 @@ impl Catalog {
         catalog.list_games(current);
         catalog.follow_selection();
         catalog
+    }
+
+    pub fn pick_for_series(&mut self, mode: Mode) {
+        self.picking = true;
+        self.load_slots(mode);
+    }
+
+    /// The games on show with the current search and filters.
+    pub fn listed(&self) -> Vec<Variant> {
+        self.matches
+            .iter()
+            .map(|&index| self.games[index])
+            .collect()
     }
 
     /// Read the list of games, with the player's own rules, and select one.
@@ -863,7 +879,7 @@ impl Catalog {
         let variant = self.start()?;
         self.slot_error = false;
         self.resume = false;
-        if self.saved[self.selected] {
+        if self.saved[self.selected] && !self.picking {
             self.choosing = true;
             return Some(CatalogAction::KeepOpen);
         }

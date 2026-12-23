@@ -57,6 +57,8 @@ pub enum Command {
     Practice,
     /// Menu only: the daily patience calendar.
     Daily,
+    /// Menu only: several games in a row (#890).
+    Series,
     /// Menu only: cycles what Auto does on a new deal.
     AutoStart,
     /// Menu only: private notes on the patience or the deal.
@@ -130,6 +132,7 @@ impl Command {
             Self::Overview => ("Card overview", KeyCode::O, false),
             Self::Practice => ("Klondike practice", KeyCode::B, false),
             Self::Daily => ("Daily patience…", KeyCode::E, true),
+            Self::Series => ("Series…", KeyCode::Period, true),
             #[cfg(not(target_arch = "wasm32"))]
             Self::AutoStart => ("Auto on new deals", KeyCode::W, true),
             Self::Notes => ("Notes…", KeyCode::X, true),
@@ -153,6 +156,7 @@ impl Command {
             KeyCode::Minus => "Ctrl+-".into(),
             KeyCode::Key0 => "Ctrl+0".into(),
             KeyCode::Comma => "Ctrl+,".into(),
+            KeyCode::Period => "Ctrl+.".into(),
             _ => format!("{}{:?}", if ctrl { "Ctrl+" } else { "" }, key),
         }
     }
@@ -166,6 +170,7 @@ pub const MENUS: [(&str, &[Command]); 5] = [
             Command::New,
             Command::Replay,
             Command::Daily,
+            Command::Series,
             Command::Notes,
             Command::Pause,
             Command::SelectDeal,

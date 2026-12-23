@@ -258,7 +258,7 @@ impl RecordedScore {
     }
 
     /// Whether a deal that ended this way may hold the game's best score.
-    const fn ranks(self, won: bool) -> bool {
+    pub const fn ranks(self, won: bool) -> bool {
         match self {
             Self::Standard(_) => won,
             Self::Vegas(_) => false,

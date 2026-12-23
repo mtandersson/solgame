@@ -55,6 +55,9 @@ impl Style {
             Self::Classic => "Classic",
         }
     }
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|style| style.name() == name)
+    }
     pub fn change(self, back: bool) -> Self {
         Self::ALL[(self as usize + if back { Self::ALL.len() - 1 } else { 1 }) % Self::ALL.len()]
     }

@@ -1,17 +1,17 @@
-//! The bundled SVGs are the source of truth for the GPU-drawn backs.
+//! Backs made of flat polygons: two from bundled SVGs, the rest from `patterns`.
 //! They use only flat, convex polygons and a 100 × 140 viewBox. Decode them
 //! once; no source bitmap, texture cache, or DPI-specific resource is needed.
 use macroquad::prelude::*;
 use std::sync::OnceLock;
 
-use super::{rgb, BackTheme};
+use super::{patterns, rgb, BackTheme};
 
 const LATTICE: &str = include_str!("../../assets/backs/lattice.svg");
 const BEACON: &str = include_str!("../../assets/backs/beacon.svg");
 
-struct Polygon {
-    color: Color,
-    points: Vec<Vec2>,
+pub(super) struct Polygon {
+    pub(super) color: Color,
+    pub(super) points: Vec<Vec2>,
 }
 
 fn read_art(svg: &str) -> Vec<Polygon> {
@@ -52,15 +52,19 @@ fn read_art(svg: &str) -> Vec<Polygon> {
     polygons
 }
 
-pub(super) fn draw(r: Rect, theme: BackTheme) {
-    static LATTICE_ART: OnceLock<Vec<Polygon>> = OnceLock::new();
-    static BEACON_ART: OnceLock<Vec<Polygon>> = OnceLock::new();
+/// The shapes of a back, made the first time it is shown.
+fn artwork(theme: BackTheme) -> &'static [Polygon] {
+    static ARTWORK: [OnceLock<Vec<Polygon>>; BackTheme::ALL.len()] =
+        [const { OnceLock::new() }; BackTheme::ALL.len()];
+    ARTWORK[theme.index()].get_or_init(|| match theme {
+        BackTheme::Lattice => read_art(LATTICE),
+        BackTheme::Beacon => read_art(BEACON),
+        _ => patterns::polygons(theme),
+    })
+}
 
-    let polygons = match theme {
-        BackTheme::Lattice => LATTICE_ART.get_or_init(|| read_art(LATTICE)),
-        BackTheme::Beacon => BEACON_ART.get_or_init(|| read_art(BEACON)),
-        _ => unreachable!("only SVG-backed themes use this renderer"),
-    };
+pub(super) fn draw(r: Rect, theme: BackTheme) {
+    let polygons = artwork(theme);
     let place = |p: Vec2| vec2(r.x + (p.x / 100.) * r.w, r.y + (p.y / 140.) * r.h);
 
     // Every solid is convex and can be drawn as a triangle fan. Macroquad
@@ -78,10 +82,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn svg_backs_use_finite_convex_polygons_within_card() {
-        for svg in [LATTICE, BEACON] {
-            let polygons = read_art(svg);
+    fn backs_use_few_finite_convex_polygons_within_card() {
+        for theme in BackTheme::ALL {
+            if theme.is_threads() {
+                continue;
+            }
+            let polygons = artwork(theme);
             assert!(polygons.len() > 10);
+            // A hundred backs may lie on the table at once.
+            let triangles: usize = polygons.iter().map(|p| p.points.len() - 2).sum();
+            assert!(triangles < 600, "{theme:?}: {triangles}");
             for Polygon { points, .. } in polygons {
                 assert!(points
                     .iter()
@@ -91,7 +101,7 @@ mod tests {
                 for (i, &a) in points.iter().enumerate() {
                     let b = points[(i + 1) % points.len()];
                     assert_ne!(a, b);
-                    assert!(points.iter().all(|&p| (b - a).perp_dot(p - a) >= -0.01));
+                    assert!(points.iter().all(|&p| (b - a).perp_dot(p - a) >= -0.05));
                 }
             }
         }

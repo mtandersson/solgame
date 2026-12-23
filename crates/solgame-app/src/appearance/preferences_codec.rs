@@ -5,6 +5,7 @@ use super::{Appearance, InputStyle};
 use crate::art::{BackTheme, FaceTheme};
 use crate::palette::{Mode, Style};
 use crate::table_theme::TableTheme;
+use crate::themes::Theme;
 use solgame_core::{scoring::Mode as ScoringMode, DrawProfile};
 
 impl Appearance {
@@ -17,21 +18,30 @@ impl Appearance {
                 "style=Dark" | "mode=Dark" => result.mode = Mode::Dark,
                 "mode=Light" => result.mode = Mode::Light,
                 "draw=3" => result.draw = DrawProfile::Three,
-                "table=felt" => result.table = TableTheme::Felt,
-                "table=midnight" => result.table = TableTheme::Midnight,
-                "table=walnut" => result.table = TableTheme::Walnut,
-                "table=classic-green" => result.table = TableTheme::ClassicGreen,
                 line if line.starts_with("face=") => {
                     if let Some(theme) = FaceTheme::from_key(&line[5..]) {
                         result.face = theme;
                     }
                 }
-                "back=lattice" => result.back = BackTheme::Lattice,
-                "back=beacon" => result.back = BackTheme::Beacon,
-                "back=blue-diagonal" => result.back = BackTheme::BlueDiagonal,
-                "back=red-diagonal" => result.back = BackTheme::RedDiagonal,
-                "back=green-dots" => result.back = BackTheme::GreenDots,
-                "back=violet-plaid" => result.back = BackTheme::VioletPlaid,
+                line if line.starts_with("table=") => {
+                    if let Some(theme) = TableTheme::from_key(&line[6..]) {
+                        result.table = theme;
+                    }
+                }
+                line if line.starts_with("back=") => {
+                    if let Some(theme) = BackTheme::from_key(&line[5..]) {
+                        result.back = theme;
+                    }
+                }
+                line if line.starts_with("theme-") => {
+                    let own = line[6..].split_once('=').and_then(|(place, theme)| {
+                        let place = place.parse::<usize>().ok()?.checked_sub(1)?;
+                        Some((result.own.get_mut(place)?, Theme::parse(theme)?))
+                    });
+                    if let Some((place, theme)) = own {
+                        *place = Some(theme);
+                    }
+                }
                 "motion=reduced" => result.reduced_motion = true,
                 "suits=four-colour" => result.four_colour = true,
                 "auto-move=on" => result.auto_move = true,
@@ -59,33 +69,25 @@ impl Appearance {
     }
 
     pub(super) fn encode(self) -> String {
-        let table = match self.table {
-            TableTheme::Felt => "felt",
-            TableTheme::Midnight => "midnight",
-            TableTheme::Walnut => "walnut",
-            TableTheme::ClassicGreen => "classic-green",
-        };
-        let face = self.face.key();
-        let back = match self.back {
-            BackTheme::Lattice => "lattice",
-            BackTheme::Beacon => "beacon",
-            BackTheme::BlueDiagonal => "blue-diagonal",
-            BackTheme::RedDiagonal => "red-diagonal",
-            BackTheme::GreenDots => "green-dots",
-            BackTheme::VioletPlaid => "violet-plaid",
-        };
+        let (table, face, back) = (self.table.key(), self.face.key(), self.back.key());
         let motion = if self.reduced_motion {
             "reduced"
         } else {
             "full"
         };
         let on = |v: bool| if v { "on" } else { "off" };
-        format!(
+        let mut text = format!(
             "table={table}\nface={face}\nback={back}\nmotion={motion}\nauto-move={}\nforced-reveals={}\nright-foundation={}\ndouble-foundation={}\ndouble-tableau={}\nright-tableau={}\ndrop-hints={}\nconfirm-abandon={}\ntimer={}\nstuck={}\nklondike-score={}\nstyle={}\nmode={}\ndraw={}\nsuits={}\ninput={}\nsingle={}\n",
             on(self.auto_move),on(self.forced_reveals),
             self.right_foundation.map(on).unwrap_or("native"),self.double_foundation.map(on).unwrap_or("native"),on(self.double_tableau),on(self.right_tableau),on(self.drop_hints),
             on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),match self.scoring { ScoringMode::None => "none", ScoringMode::Standard => "standard", ScoringMode::Vegas => "vegas" },self.style.name(),self.mode.name(),if self.draw==DrawProfile::Three{3}else{1},if self.four_colour{"four-colour"}else{"two-colour"},match self.input{InputStyle::Click=>"click",InputStyle::Both=>"both",InputStyle::Drag=>"drag"},on(self.single)
-        )
+        );
+        for (place, theme) in self.own.iter().enumerate() {
+            if let Some(theme) = theme {
+                text += &format!("theme-{}={}\n", place + 1, theme.encode());
+            }
+        }
+        text
     }
 }
 

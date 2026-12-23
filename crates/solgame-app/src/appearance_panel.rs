@@ -1,7 +1,7 @@
 use crate::palette::{self, palette};
 use crate::{
     appearance::Appearance,
-    art::{card_back_themed, centered, face_themed, plate, rgb, words, BackTheme, FaceTheme},
+    art::{card_back_themed, centered, face_themed, plate, rgb, words},
     dialog_style,
 };
 use macroquad::prelude::*;
@@ -11,24 +11,20 @@ pub const BUTTON: Rect = crate::chrome::Tool::Look.rect();
 pub const CLOSE: Rect = Rect::new(728., 608., 104., 33.);
 pub const CANCEL: Rect = Rect::new(608., 608., 104., 33.);
 pub const RESTORE: Rect = Rect::new(168., 608., 172., 33.);
-pub const COUNT: usize = 24;
+pub const COUNT: usize = 25;
+const CHOICES: usize = 4;
 pub const STYLE: usize = 9;
 pub const INPUT: usize = 21;
 pub const SINGLE: usize = 22;
 pub const MODE: usize = 23;
+pub const THEME: usize = 24;
 
-/// Options panel and the nested card picker (#576): each is centred in the
-/// window at its design size and shrinks to fit a small one, with paint and
+/// The panel (#576) is centred in the window at its design size and shrinks to fit a small one, with paint and
 /// hit-testing sharing one pointer mapping.
 const OPTIONS: Rect = Rect::new(152., 93., 696., 557.);
-const PICKER: Rect = Rect::new(152., 75., 696., 570.);
 
 fn frame() -> crate::viewport::ModalFrame {
     crate::viewport::ModalFrame::for_window(OPTIONS.size(), OPTIONS.h, OPTIONS.point())
-}
-
-fn picker_frame() -> crate::viewport::ModalFrame {
-    crate::viewport::ModalFrame::for_window(PICKER.size(), PICKER.h, PICKER.point())
 }
 
 /// The pointer in the Options panel's coordinates.
@@ -130,9 +126,10 @@ pub const fn row_rect(index: usize) -> Rect {
     }
 }
 
-/// Keyboard order: the three previews, then each group top to bottom, left
+/// Keyboard order: the four previews, then each group top to bottom, left
 /// column then right column, then the buttons.
 const TAB_ORDER: [usize; COUNT] = [
+    THEME,
     0,
     1,
     2,
@@ -193,8 +190,17 @@ pub fn route(
     }
 }
 
+/// Theme, table, faces and backs, from the left.
 fn choice_rect(index: usize) -> Rect {
-    Rect::new(168. + 226. * index as f32, 140., 212., 112.)
+    Rect::new(168. + 169. * index as f32, 140., 157., 112.)
+}
+
+const fn choice_focus(index: usize) -> usize {
+    if index == 0 {
+        THEME
+    } else {
+        index - 1
+    }
 }
 
 /// The control under the pointer, read in this panel's own coordinates.
@@ -208,8 +214,9 @@ fn choice_at_point(mouse: Vec2) -> Option<usize> {
             return Some(11 + i);
         }
     }
-    (0..3)
+    (0..CHOICES)
         .find(|&index| choice_rect(index).contains(mouse))
+        .map(choice_focus)
         .or_else(|| {
             (0..ROWS)
                 .find(|&i| row_rect(i).contains(mouse))
@@ -241,25 +248,19 @@ fn paint(look: Appearance, focus: usize, mouse: Vec2) {
         16.,
         rgb(palette().muted),
     );
-    let faces = look.face.label();
-    let backs = match look.back {
-        BackTheme::Lattice => "Lattice",
-        BackTheme::Beacon => "Beacon",
-        BackTheme::BlueDiagonal => "Blue diagonal",
-        BackTheme::RedDiagonal => "Red diagonal",
-        BackTheme::GreenDots => "Green dots",
-        BackTheme::VioletPlaid => "Violet plaid",
-    };
-    for (index, ((heading, key), label)) in [
-        (("Table", "F2"), look.table.label()),
-        (("Card faces", "F3"), faces),
-        (("Card backs", "F4"), backs),
+    let theme = crate::themes::position(&look)
+        .map_or_else(|| "Your own mix".to_owned(), crate::themes::name);
+    for (index, (heading, key, label)) in [
+        ("Theme", "T", theme.as_str()),
+        ("Table", "F2", look.table.label()),
+        ("Card faces", "F3", look.face.label()),
+        ("Card backs", "F4", look.back.label()),
     ]
     .into_iter()
     .enumerate()
     {
         let r = choice_rect(index);
-        if index == focus {
+        if choice_focus(index) == focus {
             plate(
                 Rect::new(r.x - 2., r.y - 2., r.w + 4., r.h + 4.),
                 8.,
@@ -276,48 +277,37 @@ fn paint(look: Appearance, focus: usize, mouse: Vec2) {
             }),
         );
         // A compact preview on the left, its name and shortcut on the right.
-        if index == 0 {
-            look.table.draw(Rect::new(r.x + 10., r.y + 18., 76., 76.));
-        } else {
-            let card = Rect::new(r.x + 14., r.y + 10., 68., 92.);
-            if index == 1 {
-                face_themed(
-                    card,
-                    Card {
-                        suit: Suit::Hearts,
-                        rank: Rank::Seven,
-                    },
-                    look.face,
-                );
-            } else {
+        let picture = Rect::new(r.x + 8., r.y + 20., 52., 72.);
+        let face = |r| {
+            let card = Card {
+                suit: Suit::Hearts,
+                rank: Rank::Seven,
+            };
+            face_themed(r, card, look.face);
+        };
+        match index {
+            0 => {
+                look.table.draw(picture);
+                let card = Rect::new(picture.x + 5., picture.y + 6., 29., 40.);
                 card_back_themed(card, look.back);
+                face(card.offset(vec2(13., 20.)));
             }
+            1 => look.table.draw(picture),
+            2 => face(picture),
+            _ => card_back_themed(picture, look.back),
         }
-        let text_x = r.x + 96.;
-        words(heading, text_x, r.y + 30., 19., rgb(palette().ink));
+        let text_x = picture.right() + 8.;
         let fit = |text: &str, size: f32| {
-            (size * (r.right() - text_x - 6.) / crate::art::text_width(text, size).max(1.))
+            (size * (r.right() - text_x - 5.) / crate::art::text_width(text, size).max(1.))
                 .min(size)
         };
-        words(
-            label,
-            text_x,
-            r.y + 58.,
-            fit(label, 16.),
-            rgb(palette().muted),
-        );
-        let hint = if index == 1 {
-            format!("Pick · {key} cycles")
-        } else {
-            format!("Change · {key}")
-        };
-        words(
-            &hint,
-            text_x,
-            r.y + 86.,
-            fit(&hint, 14.),
-            rgb(palette().accent),
-        );
+        for (text, down, size, color) in [
+            (heading, 32., 18., palette().ink),
+            (label, 58., 16., palette().muted),
+            (&format!("Pick · {key}"), 84., 14., palette().accent),
+        ] {
+            words(text, text_x, r.y + down, fit(text, size), rgb(color));
+        }
     }
     for (title, x, y, w) in [
         ("Game behaviour", 168., 276., 322.),
@@ -588,9 +578,12 @@ mod tests {
     }
     #[test]
     fn named_preview_targets_are_distinct_from_close() {
-        for index in 0..3 {
+        for index in 0..CHOICES {
             let rect = choice_rect(index);
-            assert_eq!(choice_at_point(vec2(rect.x + 2., rect.y + 2.)), Some(index));
+            assert_eq!(
+                choice_at_point(vec2(rect.x + 2., rect.y + 2.)),
+                Some(choice_focus(index))
+            );
             assert!(!rect.overlaps(&CLOSE));
             assert!(!rect.overlaps(&row_rect(0)));
         }
@@ -614,190 +607,8 @@ mod tests {
     }
 }
 
-/// Dedicated modal layer within Appearance. Changing focus previews a deck;
-/// only Accept mutates/persists preferences in the caller.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FacePicker {
-    selected: usize,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FacePickerAction {
-    KeepOpen,
-    Cancel,
-    Accept(FaceTheme),
-}
-
-const DECK_BACK: Rect = Rect::new(168., 586., 152., 39.);
-const DECK_APPLY: Rect = Rect::new(661., 586., 169., 39.);
-
-fn deck_slot(index: usize) -> Rect {
-    Rect::new(
-        169. + (index % 4) as f32 * 168.,
-        435. + (index / 4) as f32 * 57.,
-        157.,
-        47.,
-    )
-}
-
-/// The same six cards for every deck so decks compare directly: an Ace, a
-/// number card, three courts and all four suits.
-const SAMPLE: [Card; 6] = [
-    Card {
-        suit: Suit::Spades,
-        rank: Rank::Ace,
-    },
-    Card {
-        suit: Suit::Diamonds,
-        rank: Rank::Five,
-    },
-    Card {
-        suit: Suit::Clubs,
-        rank: Rank::Ten,
-    },
-    Card {
-        suit: Suit::Hearts,
-        rank: Rank::Jack,
-    },
-    Card {
-        suit: Suit::Spades,
-        rank: Rank::Queen,
-    },
-    Card {
-        suit: Suit::Diamonds,
-        rank: Rank::King,
-    },
-];
-const PREVIEW: Rect = Rect::new(169., 175., 662., 239.);
-const SAMPLE_W: f32 = 92.;
 #[cfg(test)]
-const MIN_LEGIBLE_W: f32 = 90.;
-const SAMPLE_H: f32 = 128.; // 92 x 128 keeps the 96 x 134 card shape on whole pixels
-const SAMPLE_GAP: f32 = 14.;
-
-const SAMPLE_RECTS: [Rect; 6] = {
-    let total = 6. * SAMPLE_W + 5. * SAMPLE_GAP;
-    let left = PREVIEW.x + (PREVIEW.w - total) / 2.;
-    let top = PREVIEW.y + (PREVIEW.h - SAMPLE_H) / 2.;
-    let mut rects = [Rect::new(0., 0., 0., 0.); 6];
-    let mut i = 0;
-    while i < 6 {
-        rects[i] = Rect::new(
-            left + i as f32 * (SAMPLE_W + SAMPLE_GAP),
-            top,
-            SAMPLE_W,
-            SAMPLE_H,
-        );
-        i += 1;
-    }
-    rects
-};
-
-impl FacePicker {
-    pub fn new(theme: FaceTheme) -> Self {
-        Self {
-            selected: theme.index(),
-        }
-    }
-
-    fn point(&mut self, mouse: Vec2) -> FacePickerAction {
-        if DECK_BACK.contains(mouse) {
-            return FacePickerAction::Cancel;
-        }
-        if DECK_APPLY.contains(mouse) {
-            return FacePickerAction::Accept(FaceTheme::ALL[self.selected]);
-        }
-        if let Some(index) =
-            (0..FaceTheme::ALL.len()).find(|&index| deck_slot(index).contains(mouse))
-        {
-            self.selected = index;
-        }
-        FacePickerAction::KeepOpen
-    }
-
-    fn navigate(&mut self, x: isize, y: isize) {
-        let row = (self.selected / 4).saturating_add_signed(y).min(1);
-        let col = (self.selected % 4).saturating_add_signed(x).min(3);
-        self.selected = 4 * row + col;
-    }
-
-    pub fn input(&mut self, click: bool) -> FacePickerAction {
-        let mouse = picker_frame().cursor();
-        use KeyCode::*;
-        if is_key_pressed(Escape) {
-            return FacePickerAction::Cancel;
-        }
-        if is_key_pressed(Enter) {
-            return FacePickerAction::Accept(FaceTheme::ALL[self.selected]);
-        }
-        if click {
-            return self.point(mouse);
-        }
-        let x = is_key_pressed(Right) as isize - is_key_pressed(Left) as isize;
-        let y = is_key_pressed(Down) as isize - is_key_pressed(Up) as isize;
-        self.navigate(x, y);
-        FacePickerAction::KeepOpen
-    }
-
-    pub fn draw(self, look: Appearance) {
-        let frame = picker_frame();
-        let mouse = frame.cursor();
-        frame.paint(|| {
-            frame.scrim(dialog_style::SCRIM);
-            self.paint(look, mouse);
-        });
-    }
-
-    fn paint(self, look: Appearance, mouse: Vec2) {
-        plate(PICKER, 7., rgb(palette().surface));
-        words("Choose card faces", 170., 121., 31., rgb(palette().ink));
-        words(
-            "Arrow keys or click to preview · Enter to apply · Esc to go back",
-            170.,
-            153.,
-            17.,
-            rgb(palette().muted),
-        );
-        let theme = FaceTheme::ALL[self.selected];
-        let field = PREVIEW;
-        look.table.draw(field);
-        for (rect, card) in SAMPLE_RECTS.into_iter().zip(SAMPLE) {
-            face_themed(rect, card, theme);
-        }
-        for (index, option) in FaceTheme::ALL.into_iter().enumerate() {
-            let r = deck_slot(index);
-            let selected = index == self.selected;
-            plate(
-                r,
-                5.,
-                rgb(if selected {
-                    palette().button
-                } else if r.contains(mouse) {
-                    palette().selected
-                } else {
-                    palette().bar
-                }),
-            );
-            centered(
-                option.label(),
-                r.center().x,
-                r.center().y + 8.,
-                23.,
-                rgb(if selected { 0xFFFFFF } else { palette().ink }),
-            );
-        }
-        for (rect, label) in [(DECK_BACK, "Back"), (DECK_APPLY, "Use deck")] {
-            if rect.contains(mouse) {
-                dialog_style::focus_ring(rect);
-            }
-            plate(rect, 5., rgb(palette().button));
-            centered(label, rect.center().x, rect.center().y + 8., 23., WHITE);
-        }
-    }
-}
-
-#[cfg(test)]
-mod face_picker_tests {
+mod layout_tests {
     use super::*;
 
     fn inside(panel: Rect, parts: &[Rect]) {
@@ -812,7 +623,7 @@ mod face_picker_tests {
     #[test]
     fn options_panel_and_every_control_fit_every_window_shape() {
         let mut parts = vec![RESTORE, CANCEL, CLOSE];
-        parts.extend((0..3).map(choice_rect));
+        parts.extend((0..CHOICES).map(choice_rect));
         parts.extend((0..ROWS).map(row_rect));
         for (group, n) in [
             (MODE, palette::Mode::ALL.len()),
@@ -832,65 +643,5 @@ mod face_picker_tests {
             },
             &parts,
         );
-    }
-
-    #[test]
-    fn card_picker_and_every_control_fit_every_window_shape() {
-        let mut parts = vec![DECK_BACK, DECK_APPLY, PREVIEW];
-        parts.extend((0..FaceTheme::ALL.len()).map(deck_slot));
-        parts.extend(SAMPLE_RECTS);
-        inside(PICKER, &parts);
-        parts.push(PICKER);
-        crate::viewport::assert_modal_fits(
-            |client| {
-                crate::viewport::ModalFrame::at(client, PICKER.size(), PICKER.h, PICKER.point())
-            },
-            &parts,
-        );
-    }
-
-    #[test]
-    fn previews_choose_no_live_theme_until_accept_and_targets_do_not_overlap() {
-        let mut picker = FacePicker::new(FaceTheme::Classic);
-        picker.navigate(1, 1);
-        assert_eq!(FaceTheme::ALL[picker.selected], FaceTheme::Ornamental);
-        assert_eq!(
-            picker.point(deck_slot(7).center()),
-            FacePickerAction::KeepOpen
-        );
-        assert_eq!(picker.point(DECK_BACK.center()), FacePickerAction::Cancel);
-        assert_eq!(
-            picker.point(DECK_APPLY.center()),
-            FacePickerAction::Accept(FaceTheme::Cartoon)
-        );
-        for n in 0..FaceTheme::ALL.len() {
-            let r = deck_slot(n);
-            assert!(!r.overlaps(&DECK_BACK) && !r.overlaps(&DECK_APPLY));
-            for other in n + 1..FaceTheme::ALL.len() {
-                assert!(!r.overlaps(&deck_slot(other)));
-            }
-        }
-    }
-
-    #[test]
-    fn sample_row_covers_every_suit_inside_the_preview_and_clear_of_the_controls() {
-        use std::collections::HashSet;
-        let suits: HashSet<_> = SAMPLE.iter().map(|c| c.suit).collect();
-        assert_eq!(suits.len(), 4);
-        assert!(SAMPLE.iter().any(|c| c.rank == Rank::Ace));
-        assert!(SAMPLE.iter().any(|c| c.rank == Rank::Queen));
-        assert!(SAMPLE
-            .iter()
-            .any(|c| (Rank::Two..=Rank::Ten).contains(&c.rank)));
-        for (i, r) in SAMPLE_RECTS.iter().enumerate() {
-            assert!(r.x >= PREVIEW.x && r.right() <= PREVIEW.right());
-            assert!(r.y >= PREVIEW.y && r.bottom() <= PREVIEW.bottom());
-            assert!(SAMPLE_RECTS[i + 1..].iter().all(|o| !r.overlaps(o)));
-            assert!(r.w >= MIN_LEGIBLE_W, "rank and suit stay legible");
-            for n in 0..FaceTheme::ALL.len() {
-                assert!(!r.overlaps(&deck_slot(n)));
-            }
-            assert!(!r.overlaps(&DECK_BACK) && !r.overlaps(&DECK_APPLY));
-        }
     }
 }

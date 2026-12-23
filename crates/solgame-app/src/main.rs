@@ -33,6 +33,7 @@ mod help_map;
 mod hint_cue;
 mod hint_paint;
 mod history_replay;
+mod look_picker;
 mod motion_speed;
 mod notes;
 mod palette;
@@ -51,6 +52,7 @@ mod statistics;
 mod system_theme;
 mod table_input;
 mod table_theme;
+mod themes;
 mod ui;
 use solgame_app::table_motion::TableMotion;
 use table_input::{release, Gesture};
@@ -78,7 +80,7 @@ mod window_size;
 #[cfg(test)]
 use app_tests::{column_spot, spider_spec};
 use appearance::{Appearance, InputStyle};
-use appearance_panel::{FacePicker, FacePickerAction, Panel};
+use appearance_panel::Panel;
 use art::{
     card_back_themed, card_turning, centered, covered_face, draw_flights, face_themed, focus_frame,
     frame, plate, rgb, words,
@@ -86,6 +88,7 @@ use art::{
 use catalog::{Catalog, CatalogAction};
 use deal_motion::{DealMotion, DealPointer};
 use foundation_motion::FoundationMotion;
+use look_picker::{Kind as PickerKind, LookPicker};
 use macroquad::prelude::*;
 use solgame_app::history::{AttemptId, History, RecordedScore, Win};
 use solgame_app::resume::Store;
@@ -390,7 +393,12 @@ fn preview_choice(look: &mut Appearance, index: usize, back: bool) {
             let current = appearance_panel::score_index(look.scoring);
             look.scoring = modes[(current + if back { modes.len() - 1 } else { 1 }) % modes.len()];
         }
-        11 => *look = Appearance::default(),
+        11 => {
+            *look = Appearance {
+                own: look.own,
+                ..Appearance::default()
+            }
+        }
         4 => look.confirm_abandon = !look.confirm_abandon,
         _ => {}
     }
@@ -1079,7 +1087,7 @@ async fn main() {
     let mut picker = None::<deal_picker::Picker>;
     let mut panel = None;
     let mut appearance_focus = 0usize;
-    let mut face_picker: Option<FacePicker> = None;
+    let mut look_open: Option<LookPicker> = None;
     let mut help = HelpOverlay::default();
     let mut checkpoint_status = imported;
     let mut restart = false;
@@ -1420,7 +1428,7 @@ async fn main() {
             raw_press,
             (!pause || confirm.is_some())
                 && !victory_busy
-                && face_picker.is_none()
+                && look_open.is_none()
                 && panel != Some(Panel::Help),
         );
         let pause_menu = menu.tool == Some(chrome::Tool::Pause);
@@ -1429,7 +1437,7 @@ async fn main() {
             && !victory_busy
             && !deal_motion.active()
             && stuck.is_none()
-            && face_picker.is_none();
+            && look_open.is_none();
         if menu.tool == Some(chrome::Tool::Practice)
             || (may_interrupt && !menu.pauses_auto && practice::shortcut())
         {
@@ -1755,7 +1763,7 @@ async fn main() {
                     && !pause
                     && !deal_motion.active()
                     && !victory_busy
-                    && face_picker.is_none()
+                    && look_open.is_none()
                 {
                     active.toggle_autoplay();
                     session_auto = active.autoplay_enabled();
@@ -1879,7 +1887,7 @@ async fn main() {
 
         // Preserve the pre-interruption motion state and physical input even
         // when an overlay or another shortcut consumes it before the board.
-        let generic_auto_motion = deal_motion.active() || victory_busy || face_picker.is_some();
+        let generic_auto_motion = deal_motion.active() || victory_busy || look_open.is_some();
         if generic_auto_motion || interrupted || raw_hold || raw_release {
             table.advance_autoplay(timing.now, true);
         }
@@ -1929,7 +1937,7 @@ async fn main() {
             && !victory_busy;
         let question =
             question && window.focused && !menu.consumed && menu.tool.is_none() && !raw_hold;
-        let (mut next_panel, requested_tab) = if face_picker.is_some() {
+        let (mut next_panel, requested_tab) = if look_open.is_some() {
             (panel, None)
         } else {
             help_panel_route(
@@ -1943,7 +1951,7 @@ async fn main() {
         };
         if next_panel == Some(Panel::Appearance) && panel.is_none() {
             original = look;
-            appearance_focus = 0;
+            appearance_focus = appearance_panel::THEME;
         }
         let mut commit_options =
             panel == Some(Panel::Appearance) && next_panel.is_none() && !escape;
@@ -1964,16 +1972,9 @@ async fn main() {
                     modal_pressed,
                 );
             }
-            if let Some(picker) = &mut face_picker {
-                match picker.input(modal_pressed) {
-                    FacePickerAction::KeepOpen => {}
-                    FacePickerAction::Cancel => face_picker = None,
-                    FacePickerAction::Accept(theme) => {
-                        face_picker = None;
-                        if look.face != theme {
-                            look.face = theme;
-                        }
-                    }
+            if let Some(open) = &mut look_open {
+                if open.input(modal_pressed, &mut look) != look_picker::Action::KeepOpen {
+                    look_open = None;
                 }
             } else if panel == Some(Panel::Appearance) && next_panel == panel {
                 let pressed = is_key_pressed;
@@ -2022,14 +2023,20 @@ async fn main() {
                     }
                 } else if let Some(index) = if pressed(Enter) || pressed(Space) {
                     Some(appearance_focus)
+                } else if pressed(T) {
+                    Some(appearance_panel::THEME)
                 } else if modal_pressed {
                     appearance_panel::choice_at()
                 } else {
                     None
                 } {
                     appearance_focus = index;
+                    let mut pick = |kind| look_open = Some(LookPicker::new(kind, &look));
                     match index {
-                        1 => face_picker = Some(FacePicker::new(look.face)),
+                        appearance_panel::THEME => pick(PickerKind::Themes),
+                        0 => pick(PickerKind::Tables),
+                        1 => pick(PickerKind::Faces),
+                        2 => pick(PickerKind::Backs),
                         12 | 13 => {
                             commit_options = index == 13;
                             next_panel = None;
@@ -2060,7 +2067,7 @@ async fn main() {
             match panel {
                 Some(Panel::Help) => help.draw(variant, table.scoring_mode(), cursor, help_frame),
                 Some(Panel::Appearance) => {
-                    if let Some(picker) = face_picker {
+                    if let Some(picker) = look_open {
                         picker.draw(look);
                     } else {
                         appearance_panel::draw(look, appearance_focus);

@@ -111,6 +111,9 @@ cycles the volume through 25%, 50%, 75% and 100%. Both settings persist
 independently of reduced motion. Linux playback uses `aplay` from
 `alsa-utils`. See [sound sources](crates/solgame-app/assets/sounds/README.md).
 
+**Options → Appearance → Theme** changes table, card fronts, card backs and window
+style in one go. Twelve themes are ready made, four of them for the seasons, and
+you can keep four looks of your own. Every theme has a light and a dark version.
 Use **F2–F4** to switch the table, card fronts and card backs. **F7** toggles safe
 autoplay; **F8** finishes a deal only when the visible board can be completed
 without drawing from the stock or revealing hidden cards. **Q** moves the

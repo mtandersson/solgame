@@ -1,0 +1,210 @@
+//! One recipe for the many Klondike relatives that differ only in size, build
+//! rules, vacancies and how the stock comes into play.
+
+use std::sync::Arc;
+
+use super::builders::{validated, ANY_COLOUR_SUIT};
+use crate::engine::registry::BuiltinIdentity;
+use crate::engine::*;
+use crate::{Rank, Suit};
+
+use ZoneRole::{Foundation, Stock, Tableau, Waste};
+
+pub(super) const ALTERNATING: Link = Link {
+    rank: RankStep::Descending,
+    colour: ColourRule::Alternating,
+    suit: SuitRule::Any,
+};
+pub(super) const SAME_COLOUR: Link = Link {
+    colour: ColourRule::Same,
+    ..ALTERNATING
+};
+pub(super) const ANY_SUIT: Link = Link {
+    colour: ColourRule::Any,
+    ..ALTERNATING
+};
+pub(super) const SAME_SUIT: Link = Link {
+    suit: SuitRule::Same,
+    ..ANY_SUIT
+};
+pub(super) const OTHER_SUIT: Link = Link {
+    suit: SuitRule::Different,
+    ..ANY_SUIT
+};
+/// Any exposed card moves, with everything on top of it.
+pub(super) const LOOSE: Link = ANY_COLOUR_SUIT;
+pub(super) const KINGS_ONLY: EmptyAccepts = EmptyAccepts::Rank(Rank::King);
+
+#[derive(Clone, Copy)]
+pub(super) enum Feed {
+    /// The whole deck is on the table.
+    Nothing,
+    /// Cards go to one waste, `draw` at a time.
+    Waste { draw: u8, redeals: Redeals },
+    /// One card to each of this many wastes.
+    Wastes(u8),
+    /// One open card to each column; the last row may be short.
+    Rows,
+}
+
+pub(super) struct Table {
+    pub(super) decks: u8,
+    pub(super) columns: u8,
+    /// How the columns are dealt; what is left becomes the stock.
+    pub(super) opening: Vec<DealStep>,
+    /// What a card may be built on.
+    pub(super) onto: Link,
+    /// Which exposed cards move together.
+    pub(super) run: Link,
+    pub(super) max_run: MaxRun,
+    pub(super) empty: EmptyAccepts,
+    pub(super) feed: Feed,
+}
+
+impl Table {
+    /// Alternating colours, whole runs, and only Kings in vacant columns.
+    pub(super) fn new(decks: u8, columns: u8, feed: Feed) -> Self {
+        Self {
+            decks,
+            columns,
+            opening: vec![DealStep::Staircase(Tableau)],
+            onto: ALTERNATING,
+            run: ALTERNATING,
+            max_run: MaxRun::Unlimited,
+            empty: KINGS_ONLY,
+            feed,
+        }
+    }
+
+    pub(super) fn spec(self, identity: BuiltinIdentity) -> GameSpec {
+        let mut zones = Vec::new();
+        let wastes = match self.feed {
+            Feed::Nothing | Feed::Rows => 0,
+            Feed::Waste { .. } => 1,
+            Feed::Wastes(count) => count,
+        };
+        if !matches!(self.feed, Feed::Nothing) {
+            zones.push(ZoneSpec::new("stock", Stock, Layout::Pile, (0, 0)));
+        }
+        zones.extend((0..wastes).map(|i| {
+            let (name, layout) = if wastes == 1 {
+                ("waste".into(), Layout::FanRight)
+            } else {
+                (format!("waste{}", i + 1), Layout::Pile)
+            };
+            ZoneSpec::new(name, Waste, layout, (i + 1, 0))
+        }));
+        let homes = 4 * self.decks;
+        let first_home = if self.decks == 1 {
+            3.max(wastes + 1)
+        } else {
+            self.columns.saturating_sub(homes).max(wastes + 1)
+        };
+        zones.extend((0..homes).map(|i| {
+            let home = ZoneSpec::new(
+                format!("foundation{}", i + 1),
+                Foundation,
+                Layout::Pile,
+                (first_home + i, 0),
+            )
+            .capacity(13);
+            if self.decks == 1 {
+                home.fixed_suit(Suit::ALL[usize::from(i)])
+            } else {
+                home
+            }
+        }));
+        zones.extend((0..self.columns).map(|i| {
+            ZoneSpec::new(
+                format!("tableau{}", i + 1),
+                Tableau,
+                Layout::FanDown,
+                (i, 1),
+            )
+        }));
+
+        let mut rules = Vec::new();
+        let sources = [(Tableau, self.max_run), (Waste, MaxRun::One)];
+        for (from, max_run) in sources {
+            if from == Waste && wastes == 0 {
+                continue;
+            }
+            rules.push(MoveRule {
+                from,
+                to: Tableau,
+                max_run,
+                run: self.run,
+                onto: self.onto,
+                empty: self.empty,
+            });
+            rules.push(MoveRule {
+                from,
+                to: Foundation,
+                max_run: MaxRun::One,
+                run: self.run,
+                onto: Link {
+                    rank: RankStep::Ascending,
+                    ..SAME_SUIT
+                },
+                empty: EmptyAccepts::Rank(Rank::Ace),
+            });
+        }
+        let mut deal = self.opening;
+        if !matches!(self.feed, Feed::Nothing) {
+            deal.push(DealStep::Rest {
+                role: Stock,
+                face_up: false,
+            });
+        }
+        let row = |to| DealRowRule {
+            to,
+            require_no_empty: false,
+            width: DealRowWidth::AllowFinalPartial,
+        };
+        GameSpec {
+            id: GameId::new(identity.key),
+            title: identity.title.into(),
+            rules_revision: 1,
+            shuffle_revision: 1,
+            decks: self.decks,
+            run_suits: None,
+            zones,
+            deal,
+            rules,
+            stock: match self.feed {
+                Feed::Waste { draw, redeals } => Some(StockPolicy { draw, redeals }),
+                _ => None,
+            },
+            deal_row: match self.feed {
+                Feed::Rows => Some(row(Tableau)),
+                Feed::Wastes(_) => Some(row(Waste)),
+                _ => None,
+            },
+            collect: None,
+            pair: None,
+            compaction: None,
+            refill: None,
+            reach: None,
+            clock: None,
+            flip_exposed: true,
+            win: WinRule::AllCardsIn(Foundation),
+        }
+    }
+
+    pub(super) fn build(self, identity: BuiltinIdentity) -> Arc<GameSpec> {
+        validated(self.spec(identity))
+    }
+}
+
+/// `columns` equal columns, the last `open` cards of each face up.
+pub(super) fn equal(columns: u8, height: u8, open: u8) -> Vec<DealStep> {
+    vec![DealStep::Heights {
+        role: Tableau,
+        heights: vec![height; columns.into()],
+        face_up_tail: open,
+    }]
+}
+
+pub(super) fn open_staircase() -> Vec<DealStep> {
+    vec![DealStep::OpenStaircase(Tableau)]
+}

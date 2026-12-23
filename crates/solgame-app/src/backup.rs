@@ -41,13 +41,14 @@ const STAGED: &str = "import.pending";
 const BEFORE: &str = "before-import.solgame";
 
 /// Settings where the file replaces what is here.
-const SETTINGS: [&str; 6] = [
+const SETTINGS: [&str; 7] = [
     "appearance.conf",
     "view.conf",
     "sound.conf",
     "auto-start.conf",
     "animation-speed.conf",
     "card-spacing.conf",
+    "library.conf",
 ];
 /// Lists that are added together, and the first line each must have.
 const LISTS: [(&str, &str); 5] = [

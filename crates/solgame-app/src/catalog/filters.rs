@@ -6,7 +6,8 @@ use crate::variant::VARIANTS;
 use macroquad::prelude::{vec2, Rect, Vec2};
 use solgame_core::engine::registry::{is_for_beginners, Difficulty};
 
-const DIFFICULTIES: [Difficulty; 3] = [Difficulty::Easy, Difficulty::Moderate, Difficulty::Hard];
+pub(super) const DIFFICULTIES: [Difficulty; 3] =
+    [Difficulty::Easy, Difficulty::Moderate, Difficulty::Hard];
 
 /// Every number of decks in the library, smallest first.
 pub(super) fn deck_counts() -> Vec<u8> {

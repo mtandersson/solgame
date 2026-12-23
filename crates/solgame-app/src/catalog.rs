@@ -13,6 +13,7 @@ mod gallery;
 mod layout;
 mod own_rules;
 mod play_status;
+mod remembered;
 mod search_box;
 use favorites_store::{read_favorites, save_favorites};
 use gallery::*;
@@ -95,6 +96,10 @@ pub struct Catalog {
     pub(crate) opening: bool,
     /// Games are added to a series rather than played.
     picking: bool,
+    /// Changed filters are saved for the next visit.
+    remembers: bool,
+    /// The game highlighted only because the remembered filters hid the current one.
+    stand_in: Option<Variant>,
     selected: usize,
     armed: bool,
     /// The tile last clicked and when, to recognise a double-click that starts it.
@@ -203,6 +208,8 @@ impl Catalog {
             current,
             opening: false,
             picking: false,
+            remembers: false,
+            stand_in: None,
             selected: 0,
             armed: false,
             preview: None,
@@ -301,11 +308,7 @@ impl Catalog {
         let selected = self.selected;
         self.rebuild();
         if !self.matches.contains(&selected) {
-            self.query.clear();
-            self.status = None;
-            self.decks = None;
-            self.difficulty = None;
-            self.choose_filter(0);
+            self.show_all();
         }
         self.focus = Focus::Gallery;
         self.select(selected);
@@ -632,7 +635,31 @@ impl Catalog {
         }
     }
 
+    fn load_stats(&mut self, history: &io::Result<History>) {
+        if self.stats.is_none() {
+            self.stats = Some(
+                history
+                    .as_ref()
+                    .map_err(|_| ())
+                    .and_then(|h| h.summary().map_err(|_| ())),
+            );
+        }
+    }
+
     pub fn input(
+        &mut self,
+        frame: Frame,
+        cursor: Vec2,
+        click: bool,
+        history: &io::Result<History>,
+    ) -> CatalogAction {
+        let before = self.shown();
+        let action = self.handle_input(frame, cursor, click, history);
+        self.keep_shown(before);
+        action
+    }
+
+    fn handle_input(
         &mut self,
         frame: Frame,
         cursor: Vec2,
@@ -642,14 +669,7 @@ impl Catalog {
         use KeyCode::*;
         self.resize(frame);
         let mouse = frame.pointer(cursor);
-        if self.stats.is_none() {
-            self.stats = Some(
-                history
-                    .as_ref()
-                    .map_err(|_| ())
-                    .and_then(|h| h.summary().map_err(|_| ())),
-            );
-        }
+        self.load_stats(history);
         if self.editor.is_some() {
             let typed: String = std::iter::from_fn(get_char_pressed)
                 .filter(|c| !c.is_control() && !('\u{e000}'..='\u{f8ff}').contains(c))
@@ -723,6 +743,12 @@ impl Catalog {
         }
         if is_key_pressed(F5) {
             self.toggle_scope(false);
+            return CatalogAction::KeepOpen;
+        }
+        if self.narrowed()
+            && (is_key_pressed(F9) || (click && self.show_all_button().contains(mouse)))
+        {
+            self.show_all();
             return CatalogAction::KeepOpen;
         }
         if (is_key_pressed(F1) || (click && self.layout.control(STAR).contains(mouse)))

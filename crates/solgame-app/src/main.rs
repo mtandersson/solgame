@@ -11,6 +11,7 @@ mod appearance_panel;
 mod art;
 mod auto_policy;
 mod autosave;
+mod board_frame;
 mod board_render;
 mod card_flight;
 mod card_overview;
@@ -2418,237 +2419,43 @@ async fn main() {
             present().await;
             continue;
         }
-        {
-            let active = &mut table;
-            let klondike = klondike_family(&active.game);
-            use KeyCode::*;
-            let before_move = active.progress();
-            let before_foundations = FoundationMotion::lengths(&active.game);
-            active.set_supermove_speed(if reduced_motion || deal_motion.active() {
-                0.
-            } else {
-                motion_speed::scale()
-            });
-            for (index, key) in [F2, F3, F4].into_iter().enumerate() {
-                if is_key_pressed(key) {
-                    cycle_appearance(&mut look, index);
-                }
-            }
-            let pressed = is_key_pressed;
-            let undo = pressed(U)
-                || ((is_key_down(LeftControl) || is_key_down(RightControl))
-                    && pressed(chrome::Tool::Undo.code()));
-            let was_holding = prev_held.is_some();
-            let auto_toggle = !pause
-                && !generic_auto_motion
-                && !other_pointer_input
-                && !raw_release
-                && !was_holding
-                && generic_down.is_none()
-                && (shared_auto_key(pressed, keys_pressed.len(), raw_press || raw_hold)
-                    || (keys_pressed.is_empty()
-                        && left_pressed
-                        && chrome::Tool::Auto.rect().contains(mouse)));
-            let action = if auto_toggle {
-                Some(Action::Auto)
-            } else if redo_pressed() {
-                Some(Action::Redo)
-            } else if undo {
-                Some(Action::Undo)
-            } else if pressed(chrome::Tool::Replay.code()) {
-                Some(Action::Restart)
-            } else if pressed(chrome::Tool::New.code()) {
-                Some(Action::New)
-            } else if klondike && pressed(chrome::Tool::Finish.code()) {
-                Some(Action::Finish)
-            } else if active.klondike_draw().is_some() && pressed(chrome::Tool::Draw.code()) {
-                Some(Action::Rules)
-            } else {
-                BTNS.iter()
-                    .chain(active.klondike_draw().is_some().then_some(&RULES_BUTTON))
-                    .find(|(action, _, x, w)| {
-                        left_pressed
-                            && (*action != Action::Redo || active.can_redo())
-                            && match action {
-                                Action::Undo | Action::Redo | Action::Restart | Action::New => true,
-                                Action::Finish => klondike,
-                                Action::Rules => true,
-                                Action::Auto => false,
-                            }
-                            && button_rect(*x, *w).contains(mouse)
-                    })
-                    .map(|button| button.0)
-            };
-            // Any command or key ends a drag; the cards go back.
-            if pressed(Escape) || action.is_some() || !keys_pressed.is_empty() {
-                generic_down = None;
-            }
-            // A command from the keyboard shows where the keyboard is.
-            if pressed(Escape) || (action.is_some() && !left_pressed) {
-                keys = true;
-            }
-            if pressed(Escape) {
-                if confirm.take().is_none() {
-                    active.cancel();
-                }
-            } else if let Some(action) = action {
-                if command(active, action, &mut confirm) {
-                    deal_motion.begin(reduced_motion);
-                    // The opening motion starts at the source, not at an old layout.
-                    card_flight::with(|f| f.reset());
-                    history_save_failed = false;
-                }
-            } else if confirm.is_none() {
-                let effect = shared_keys(
-                    active,
-                    pressed,
-                    is_key_down(LeftShift) || is_key_down(RightShift),
-                );
-                if !effect.apply_focus_visibility(&mut keys) {
-                    if right_allowed {
-                        if shared_right_click(active, mouse, look) {
-                            keys = false;
-                        }
-                    } else if left_pressed {
-                        keys = false;
-                        active.stop_finish();
-                        generic_down = generic_hit(active, mouse).map(|spot| (spot, mouse));
-                    }
-                }
-                // Not chained to the press: a quick click can land both in one frame.
-                if left_released {
-                    let click = generic_release_is_click(
-                        active,
-                        generic_down.map(|(_, origin)| origin),
-                        mouse,
-                        prev_held.is_some(),
-                    );
-                    match release(generic_down.take(), mouse, prev_held.as_ref(), |p| {
-                        generic_hit(active, p)
-                    }) {
-                        // A drag given up over its own pile is not a click.
-                        Some(Gesture::Activate(spot)) if click => {
-                            shared_click(active, spot, mouse, &mut clicks, look);
-                        }
-                        Some(Gesture::Transfer(from, to)) if look.input != InputStyle::Click => {
-                            active.transfer(from, to)
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            if left_released {
-                // A release swallowed by a command or Escape ends the press too.
-                generic_down = None;
-            }
-            if look.input != InputStyle::Click && left_down && confirm.is_none() {
-                held::set(drag_held(
-                    prev_held,
-                    generic_down.map(|(_, press)| press),
-                    mouse,
-                    |press| generic_down.and_then(|(spot, _)| generic_held(active, spot, press)),
-                ));
-            }
-            if look.auto_move
-                && session_auto
-                && active.safe_home()
-                // Not while moves are being redone: Auto would discard the rest.
-                && !active.can_redo()
-                && active.progress().attempt == before_move.attempt
-                && active.progress().moves > before_move.moves
-                && active.game.outcome() != GenericOutcome::Won
-            {
-                active.resume_autoplay();
-            }
-            active.set_forced_reveals(look.forced_reveals);
-            active.set_animation_scale(motion_speed::scale());
-            active.advance_autoplay(
-                get_time(),
-                pause
-                    || run_clear::active()
-                    || generic_auto_motion
-                    || interrupted
-                    || raw_hold
-                    || raw_release
-                    || left_pressed
-                    || was_holding
-                    || generic_down.is_some()
-                    || deal_motion.active()
-                    || request_hint
-                    || confirm.is_some(),
-            );
-            let now = get_time();
-            if menu.pauses_auto
-                || interrupted
-                || left_down
-                || left_released
-                || confirm.is_some()
-                || deal_motion.active()
-            {
-                next_auto = now + 0.22;
-            } else if active.is_finishing() && now >= next_auto {
-                active.tick_finish();
-                next_auto = now + 0.22;
-            }
-            session_auto = active.autoplay_enabled();
-            if let Some(win) = active.observe_win() {
-                cascade = victory::PileCascade::new(
-                    &active.game,
-                    Some(generic_layout(active)),
-                    reduced_motion,
-                );
-                history_save_failed = !save_win(&history, win, reduced_motion);
-                unrecorded_win |= history_save_failed;
-            }
-            animate_table(active, &mut deal_motion, reduced_motion);
-            let staged = active.supermove_frame().is_some();
-            card_flight::with(|f| {
-                if staged {
-                    // Discard the usual slab glide, including any drag release.
-                    f.reset();
-                }
-                f.set_back(look.back);
-                f.begin(
-                    get_time(),
-                    !(staged || reduced_motion || cascade.active() || deal_motion.active()),
-                );
-            });
-            render_generic(active, keys, confirm, look, deal_motion);
-            draw_flights(look.face);
-            // A card arriving on a Klondike home glints; Undo does not.
-            if !klondike
-                || undo
-                || action == Some(Action::Undo)
-                || reduced_motion
-                || cascade.active()
-                || deal_motion.active()
-            {
-                foundation_motion.clear();
-            } else {
-                foundation_motion.observe(
-                    before_foundations,
-                    FoundationMotion::lengths(&active.game),
-                    get_time(),
-                );
-                if confirm.is_none() {
-                    draw_foundation_motion(&foundation_motion, get_time());
-                }
-            }
-            if history_save_failed {
-                checkpoint_message(
-                    "You won! Could not save local history. Your deal is unchanged.",
-                );
-            }
-            if let Some(status) = &checkpoint_status {
-                checkpoint_message(status);
-            }
-            if staged {
-                hints.clear();
-            } else {
-                hints.render(request_hint, &active.game, generic_layout(active), None);
-            }
-            present().await;
-        }
+        let input = board_frame::BoardInput {
+            pause,
+            generic_auto_motion,
+            other_pointer_input,
+            raw_release,
+            raw_press,
+            raw_hold,
+            left_pressed,
+            left_down,
+            left_released,
+            interrupted,
+            right_allowed,
+            request_hint,
+            reduced_motion,
+            menu_pauses_auto: menu.pauses_auto,
+            mouse,
+            key_count: keys_pressed.len(),
+        };
+        let mut board = board_frame::BoardFrame {
+            active: &mut table,
+            look: &mut look,
+            keys: &mut keys,
+            confirm: &mut confirm,
+            generic_down: &mut generic_down,
+            clicks: &mut clicks,
+            deal_motion: &mut deal_motion,
+            foundation_motion: &mut foundation_motion,
+            next_auto: &mut next_auto,
+            session_auto: &mut session_auto,
+            cascade: &mut cascade,
+            history_save_failed: &mut history_save_failed,
+            unrecorded_win: &mut unrecorded_win,
+        };
+        let before = board.dispatch(&input, prev_held);
+        board.tick(&input, &before, &history);
+        board.draw(&input, &before, checkpoint_status.as_deref(), &mut hints);
+        present().await;
     }
     if view_options::current().autosave {
         let rules = &table.game;

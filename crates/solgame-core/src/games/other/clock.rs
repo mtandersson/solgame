@@ -74,7 +74,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cl
     rules: RuleText {
         summary: "Turn cards around a clock face and find the kings last. Pure luck.",
         layout: "Thirteen piles of four face-down cards: twelve around the clock for Ace to Queen, and one in the middle for the kings.",
-        stock: "There is no stock.",
         tip: "There is nothing to decide. Each move is forced, so just play it out.",
         objective: "Turn every card face up before the fourth king appears.",
         moves: &[
@@ -82,6 +81,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cl
             "Then turn the top face-down card of that pile and repeat.",
             "The game is lost when the fourth king is turned with cards still face down.",
         ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Easy,
     tags: &["luck", "no decisions", "no stock"],

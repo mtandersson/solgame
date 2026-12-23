@@ -26,15 +26,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ta
     rules: RuleText {
         summary: "Carry descending runs in one colour even when both suits appear.",
         layout: "Two decks form four columns of six cards and six columns of five. Each initially shows just its top card.",
-        stock: "Deal one card onto each column when all ten are occupied. There are 50 stock cards and no redeals.",
         tip: "A mixed red or black group moves easily, but sort it by suit before completing the run.",
-        objective: "Clear eight suited King-to-Ace runs.",
-        moves: &[
-            "Place a card one rank lower on any suit; Kings can only go into empty columns.",
-            "Move an exposed descending group if every card in it is red, or every card is black.",
-            "Any movable card or group may go into a gap. Turn up hidden cards left uncovered.",
-            "A complete King-to-Ace run in one suit clears automatically.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["runs", "two decks", "stock rows"],

@@ -31,16 +31,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, da
     rules: RuleText {
         summary: "Pyramid where only the bottom row is open.",
         layout: "Twenty-eight cards form a pyramid of seven rows. Only the bottom row is open. The other 24 cards are the stock.",
-        stock: "Turn one card at a time onto the waste. The waste can be turned over twice.",
         tip: "You cannot see what comes next, so take the pairs that uncover the most cards.",
-        objective: "Remove all 52 cards.",
-        moves: &[
-            "Remove two uncovered cards whose ranks add up to 13. Jack is 11 and Queen is 12.",
-            "Remove an uncovered King by itself.",
-            "The top of the waste can be paired too.",
-            "The top of the stock lies open. Pick another card first and then the stock to pair the two.",
-            "A hidden card turns up once nothing covers it.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["hidden cards", "sum 13", "two redeals"],

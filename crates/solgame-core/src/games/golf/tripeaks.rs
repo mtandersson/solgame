@@ -137,14 +137,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     rules: RuleText {
         summary: "Clear three overlapping peaks by playing cards one rank from the waste.",
         layout: "Twenty-eight cards form three overlapping peaks. Only the ten cards of the bottom row start face up. The other 23 cards form the stock, and one of them starts the waste.",
-        stock: "Draw one card to the waste whenever you choose. Neither the stock nor the waste cycles.",
         tip: "Look for a long chain of adjacent ranks that clears a card shared by two peaks.",
         objective: "Clear all three peaks.",
-        moves: &[
-            "Move a face-up peak card onto the waste if it is exactly one rank higher or lower.",
-            "Suits do not matter. Ace and King cannot follow each other.",
-            "A card turns up once both cards covering it are gone.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["adjacent ranks", "single pass", "no wrapping", "peaks"],

@@ -28,14 +28,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, el
     rules: RuleText {
         summary: "Triangle with pairs that add up to eleven.",
         layout: "Twenty-eight open cards form a triangle that stands on its tip. The other 24 cards are the stock.",
-        stock: "Deal one card to each of the two wastes. There is no redeal.",
         tip: "Face cards need a twin. Count how many of a rank are left before you leave one behind.",
-        objective: "Remove all 52 cards.",
-        moves: &[
-            "Remove two uncovered cards whose ranks add up to 11.",
-            "Remove Jacks, Queens and Kings in pairs of the same rank.",
-            "The top cards of both wastes can be paired, also with each other.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["sum 11", "upside down", "two wastes"],

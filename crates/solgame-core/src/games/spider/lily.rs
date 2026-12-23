@@ -29,16 +29,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, li
     rules: RuleText {
         summary: "Trillium with gaps for Kings alone.",
         layout: "Thirteen columns of four cards: hidden, open, hidden, open. The other 52 cards are the stock.",
-        stock: "Deal one card onto every column, vacant ones too, four times in all. No redeal.",
         tip: "A King at the bottom of a column is already where it belongs. Build on those first.",
-        objective: "Complete eight runs from King down to Ace, each in alternating colours.",
-        moves: &[
-            "Build columns down in alternating colours.",
-            "Move one card, or an open descending group of alternating colours.",
-            "Only a King, or a run it leads, starts an empty column.",
-            "A hidden card turns up as soon as it is uncovered.",
-            "A full run from King to Ace in alternating colours goes home by itself.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["alternating colours", "kings only", "thirteen columns"],

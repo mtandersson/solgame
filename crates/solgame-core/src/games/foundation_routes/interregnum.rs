@@ -83,7 +83,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, in
     rules: RuleText {
         summary: "Each foundation follows the rank of the indicator above it.",
         layout: "Eight open indicators sit above eight empty foundations. Eight tableau columns each start with one open card.",
-        stock: "Deal one open card to each tableau column, including gaps. There are eleven rows, no waste and no redeal.",
         tip: "Several foundations can need the same rank, but only their own indicators can complete them.",
         objective: "Complete each thirteen-card foundation with its paired indicator.",
         moves: &[
@@ -91,6 +90,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, in
             "Only tableau tops can supply the first twelve cards. The exact indicator above that foundation is the only legal thirteenth card.",
             "Never move cards between tableau columns. A gap stays open until the next stock row.",
         ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "paired foundations", "stock rows"],

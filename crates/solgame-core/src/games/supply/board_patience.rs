@@ -51,7 +51,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bo
         summary: "Build up or down by alternating colour; all homes start on the opening rank.",
         layout: "The first card is dealt to its suited home. The first column holds six open cards; nine more hold five each.",
         tip: "Look for moves between King and Ace in either direction.",
-        objective: "Build four suited foundations up from the opening rank, with the Ace after the King.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,

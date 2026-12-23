@@ -30,14 +30,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pu
     rules: RuleText {
         summary: "Golf where King and Ace are neighbours.",
         layout: "Seven columns hold five open cards each. One card starts the waste and the other 16 are the stock.",
-        stock: "Turn one card onto the waste whenever you like. There is no redeal.",
         tip: "No card ends a chain here. Save the stock until every column is blocked.",
-        objective: "Clear all seven columns.",
-        moves: &[
-            "Play a column’s top card on the waste if it is one rank higher or lower, whatever the suit.",
-            "King and Ace are neighbours.",
-            "Cards never move between columns, and empty columns stay empty.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Easy,
     tags: &["wrapping", "single pass", "seven columns"],

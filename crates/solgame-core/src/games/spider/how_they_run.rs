@@ -26,17 +26,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ho
     rules: RuleText {
         summary: "Three Blind Mice with two cells that you can fill again.",
         layout: "Ten columns of five cards. The last three columns hide their bottom three cards; the rest are open. The two cells hold the last two cards.",
-        stock: "There is no stock.",
         tip: "Empty a cell as soon as its card fits, and you can use the cell for the rest of the game.",
-        objective: "Complete four runs from King down to Ace, each in a single suit.",
-        moves: &[
-            "Move any open card with every card on top of it, in whatever order they lie.",
-            "The card you lift must be one rank lower than the card it lands on, and of the same suit.",
-            "Only a King, alone or with the cards on top of it, starts an empty column.",
-            "Each cell holds one card. Put any top card in an empty cell.",
-            "A hidden card turns up as soon as it is uncovered.",
-            "A full run from King to Ace in one suit goes home by itself.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["unordered groups", "same suit", "two cells"],

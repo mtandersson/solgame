@@ -21,14 +21,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ||
     rules: RuleText {
         summary: "Build same-suit runs from king to ace to clear them.",
         layout: "Ten columns hold 54 cards: six in each of the first four, then five in each remaining column. Only the top cards show. Both decks use one suit.",
-        stock: "Deal one card per column only when every column is occupied. There are five rows, with no redeal.",
         tip: "Reveal buried cards and keep a spare column for untangling long runs.",
-        objective: "Clear all eight complete king-to-ace runs.",
-        moves: &[
-            "Build down by a single rank. Move a face-up descending run as a group.",
-            "Any movable card or run fits a gap; uncovering a hidden card turns it up.",
-            "Complete King-to-Ace runs leave the columns automatically.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["runs", "one suit", "stock rows"],

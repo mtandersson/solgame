@@ -28,16 +28,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bi
     rules: RuleText {
         summary: "A harder three-deck Spider with deeper columns.",
         layout: "Thirteen columns hold six cards each, with only the last card of each open. The other 78 cards form the stock.",
-        stock: "The stock deals one open card onto every column, once no column is empty. There are six rows.",
         tip: "Build in suit whenever you can choose; mixed runs hold their cards in place.",
-        objective: "Complete 12 runs from King down to Ace, each in a single suit.",
-        moves: &[
-            "Build columns downward regardless of suit.",
-            "Move several cards together only when they form a run in one suit.",
-            "Any card or run in suit can fill an empty column.",
-            "A complete run from King to Ace goes home by itself.",
-            "A hidden card turns face up as soon as it is uncovered.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["three decks", "stock rows", "suited runs", "auto collection"],

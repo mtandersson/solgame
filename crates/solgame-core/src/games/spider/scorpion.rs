@@ -113,14 +113,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sc
     rules: RuleText {
         summary: "Carry any exposed tail, even when the cards in it are out of order.",
         layout: "Seven columns hold seven cards each. Only the first four columns hide their bottom three cards.",
-        stock: "The three stock cards are dealt together onto the three leftmost columns. There is only one stock deal.",
         tip: "Uncover a hidden card when you can; a misplaced card can pin a whole column.",
-        objective: "Clear all four suits by building a descending King-to-Ace run in each suit.",
-        moves: &[
-            "Move any exposed card with every card covering it. The two joining cards must be consecutive and of the same suit.",
-            "Only a King, alone or heading an exposed tail, can start an empty column.",
-            "Newly uncovered cards turn face up, and a completed suited run is set aside automatically.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["unordered groups", "same suit", "single stock row", "auto collection"],

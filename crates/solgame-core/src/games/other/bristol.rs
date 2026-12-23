@@ -134,7 +134,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, br
         summary: "Build four mixed-suit foundations using the tops of three separate waste piles.",
         layout: "Eight columns start with three open cards each. Kings sit at the bottom of their own column.",
         tip: "Each waste has its own playable top. Check all three before covering useful cards with another draw.",
-        objective: "Build four foundations up from Ace to King, whatever the suits.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,

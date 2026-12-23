@@ -89,14 +89,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bl
     rules: RuleText {
         summary: "Send each fan's exposed card into a single target pile.",
         layout: "The Ace of Spades begins in the middle. Seventeen fans of three open cards surround it.",
-        stock: "The entire deck is dealt at the start; there are no draws.",
         tip: "When two exposed cards have the same rank, consider what each one reveals before choosing.",
-        objective: "Clear all seventeen fans into the center.",
-        moves: &[
-            "Play only the top card of a fan, and only to the central target.",
-            "The played card must be one rank higher or lower than the target's top card, regardless of suit.",
-            "Ace and King are neighbours in either direction. Aces also connect to Twos.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["adjacent ranks", "wrapping", "all visible", "no stock"],

@@ -28,16 +28,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sc
     rules: RuleText {
         summary: "Scorpion built down in alternating colours.",
         layout: "Seven columns of seven cards. The first four hide their bottom three cards; the rest are open. Three cards are left as the stock.",
-        stock: "The last three cards go onto the first three columns in one deal.",
         tip: "Two cards fit on every card here. Pick the one that uncovers a hidden card.",
-        objective: "Complete four runs from King down to Ace, each in alternating colours.",
-        moves: &[
-            "Move any open card with every card on top of it, in whatever order they lie.",
-            "The card you lift must be one rank lower than the card it lands on, and of the other colour.",
-            "Only a King, alone or with the cards on top of it, starts an empty column.",
-            "A hidden card turns up as soon as it is uncovered.",
-            "A full run from King to Ace in alternating colours goes home by itself.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["unordered groups", "alternating colours", "single stock row"],

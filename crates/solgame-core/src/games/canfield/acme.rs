@@ -37,14 +37,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ac
     rules: RuleText {
         summary: "Build four suited homes from predealt Aces.",
         layout: "Four Aces start the foundations, thirteen cards form the reserve and four cards start the tableau. The other 31 form the stock.",
-        stock: "Draw one card at a time; the waste may be recycled once.",
         tip: "Each empty column refills from the reserve until the supply runs out.",
-        objective: "Build each suited foundation from Ace to King.",
-        moves: &[
-            "Build down in suit, one card at a time, without wrapping.",
-            "Only the top of the reserve or waste can be moved. Foundation cards stay where they are.",
-            "After the reserve runs out, a valid move can fill an empty column.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["reserve refill", "draw one", "four foundations"],

@@ -24,21 +24,24 @@ pub fn simple_carlo() -> Arc<GameSpec> {
     game
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, simple_carlo, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Grid(Grid::FiveByFive), ..DesktopProfile::DEFAULT },
-    family: Family::Pairs,
-    rules: RuleText {
-        summary: "Pair equal ranks anywhere on the board.",
-        layout: "Twenty-five open cards form a five-by-five grid; twenty-seven more are in stock.",
-        stock: "After each pair, the remaining cards slide forward in reading order and stock cards fill the trailing spaces automatically.",
-        tip: "There is no need to wait for matching cards to touch.",
-        objective: "Discard all 52 cards in matching pairs.",
-        moves: &[
-            "Select or drag together two different cards of the same rank, regardless of location or suit.",
-            "The grid keeps sliding forward after the stock empties. There is no separate Fill action or redeal.",
-        ],
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    simple_carlo,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Grid(Grid::FiveByFive),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::Pairs,
+        rules: RuleText {
+            summary: "Pair equal ranks anywhere on the board.",
+            layout:
+                "Twenty-five open cards form a five-by-five grid; twenty-seven more are in stock.",
+            tip: "There is no need to wait for matching cards to touch.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["equal ranks", "grid", "pairs"],
+        navigation: Navigation::Piles,
     },
-    difficulty: Difficulty::Moderate,
-    tags: &["equal ranks", "grid", "pairs"],
-    navigation: Navigation::Piles,
-});
+);

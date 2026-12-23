@@ -49,14 +49,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bi
     rules: RuleText {
         summary: "Black Hole with two decks and two targets.",
         layout: "The Ace of Spades and the King of Hearts start the two foundations. The other 102 cards form 17 fans of six, all open.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "Two targets, two chains. Keep them on different ranks, so that more cards fit.",
-        objective: "Play all 104 cards to the two foundations.",
-        moves: &[
-            "Play the top card of a fan on either foundation if it is one rank higher or lower, whatever the suit.",
-            "King and Ace are neighbours.",
-            "Cards never move between fans, and empty fans stay empty.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "two targets", "wrapping"],

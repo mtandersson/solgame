@@ -81,15 +81,14 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ea
     rules: RuleText {
         summary: "Refill the wings from a hidden reserve while you build home around a dealt rank.",
         layout: "One card sets the shared foundation rank. Eight wing piles have one open card each, the waste starts with one, and thirteen reserve cards start face down.",
-        stock: "Draw one card to the waste. Up to two recycles are allowed.",
         tip: "You can turn the reserve only when its last card remains.",
-        objective: "Build all 52 cards home in four suited rank cycles.",
         moves: &[
             "Move one card at a time down in the same suit, wrapping from Ace to King. A wing holds at most three cards.",
             "A gap is filled immediately from the reserve if possible. Refill turns only the card it moves, not the next reserve card.",
             "Select the reserve at one card remaining to turn it face up. It can then play to a wing or a suited home.",
             "Foundations start at the shared base rank, build up in suit and wrap from King to Ace.",
         ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["hidden reserve", "three-card capacity", "two recycles"],

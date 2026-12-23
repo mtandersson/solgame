@@ -40,16 +40,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     rules: RuleText {
         summary: "Thirteen wide columns, built down in alternating colours.",
         layout: "Thirteen columns of four cards: hidden, open, hidden, open. The other 52 cards are the stock.",
-        stock: "Deal one card onto every column, vacant ones too, four times in all. No redeal.",
         tip: "You can see every second card. Dig where two useful cards lie close together.",
-        objective: "Complete eight runs from King down to Ace, each in alternating colours.",
-        moves: &[
-            "Build columns down in alternating colours.",
-            "Move one card, or an open descending group of alternating colours.",
-            "Any card or movable group may start an empty column.",
-            "A hidden card turns up as soon as it is uncovered.",
-            "A full run from King to Ace in alternating colours goes home by itself.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["alternating colours", "two decks", "thirteen columns"],

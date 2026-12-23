@@ -87,14 +87,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ne
     rules: RuleText {
         summary: "Find equal ranks among eight columns and four independent reserve cards.",
         layout: "Each column has six open cards with no repeated rank. Four other cards start individually available in the reserve.",
-        stock: "The whole deck is already dealt. No spaces refill and there is no stock.",
         tip: "Removing a pair of column tops exposes two cards. Reserve cards can be useful when the columns stop offering matches.",
-        objective: "Discard all 52 cards as equal-rank pairs.",
-        moves: &[
-            "Use a column's exposed top or any remaining reserve card.",
-            "Match two cards of the same rank, regardless of suit and position.",
-            "No single card may be removed, and cards never move to vacant columns or reserve spaces.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["equal ranks", "open tableau", "reserves", "no stock"],

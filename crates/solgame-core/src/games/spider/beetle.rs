@@ -29,15 +29,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, be
     rules: RuleText {
         summary: "Spider with every card on the table in plain sight.",
         layout: "Ten columns of open cards: six cards in each of the first four and five in the others. The other 50 cards are the stock.",
-        stock: "Deal one card onto each column, five times in all. Every column needs a card before you deal.",
         tip: "You can see the whole table, so plan each run before you start to build it.",
-        objective: "Complete eight runs from King down to Ace, each in a single suit.",
-        moves: &[
-            "Place a card on any card one rank higher, whatever the suits.",
-            "Move one card, or an open descending group of one suit.",
-            "Any card or movable group may start an empty column.",
-            "A full run from King to Ace in one suit goes home by itself.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["open tableau", "two decks", "stock rows"],

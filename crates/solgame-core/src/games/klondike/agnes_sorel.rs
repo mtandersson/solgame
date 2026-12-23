@@ -47,7 +47,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ag
         summary: "The first card sets the starting rank, and columns pack red on red and black on black.",
         layout: "One card starts its foundation and sets the starting rank for all four. Seven columns hold one to seven open cards, and the other 23 cards are the stock.",
         tip: "Hold on to a gap until just before you deal. A few wins are all you should expect.",
-        objective: "Build four suited foundations up from the dealt rank, going from King to Ace, until each holds 13 cards.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,

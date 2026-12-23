@@ -29,14 +29,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
     rules: RuleText {
         summary: "Find two cards of the same rank anywhere in the nine-card grid.",
         layout: "Nine cards start face up, one in each slot. The other 43 form the replacement stock.",
-        stock: "The stock fills the empty slots immediately after each pair. It cannot be drawn from manually.",
         tip: "Suits and distance do not matter. Look at all nine cards before giving up.",
-        objective: "Discard all 52 cards in pairs.",
-        moves: &[
-            "Select any two exposed cards with the same rank to discard them.",
-            "Every card needs a partner, including a King.",
-            "Vacated slots stay empty once their replacements run out.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["jamestown", "same rank", "pair matching", "automatic refill"],

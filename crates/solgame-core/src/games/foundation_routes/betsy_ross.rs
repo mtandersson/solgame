@@ -20,13 +20,13 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, be
     rules: RuleText {
         summary: "Use the waste to complete four progressions with no holding piles.",
         layout: "The immovable A, 2, 3 and 4 mark each foundation's step. The four playable foundations begin at 2, 4, 6 and 8.",
-        stock: "Turn one card at a time onto the waste. Recycle the remaining waste at most twice.",
         tip: "Check all four needs before turning the next card over.",
         objective: "Reach King in all four playable foundations, with twelve cards in each. Leave the indicators in place.",
         moves: &[
             "Only the waste's top card can move. Build the foundations by 1, 2, 3 and 4 from left to right, wrapping past King.",
             "Ignore suit. The indicator cards are not playable cards.",
         ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["arithmetic", "two redeals", "one deck"],

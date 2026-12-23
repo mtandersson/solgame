@@ -90,14 +90,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mo
     rules: RuleText {
         summary: "Pair neighboring cards of equal rank, and choose when to close the gaps.",
         layout: "The grid starts with twenty-five open cards across five rows, with twenty-seven more in stock.",
-        stock: "Use Fill (the stock slot or D) to slide cards into the first gaps in reading order, then deal new cards at the end. You can consolidate even after the stock runs out.",
         tip: "Filling early can create a different set of neighbors. Look at the gaps before clearing them.",
-        objective: "Discard all 52 cards in matching pairs.",
-        moves: &[
-            "Select or drag together two equal ranks touching side-to-side, above and below, or across a corner.",
-            "The last card in a row does not touch the first card of the next row.",
-            "You may Fill while a pair still exists, but not if filling would leave the board unchanged.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["equal ranks", "grid", "pairs", "fill"],

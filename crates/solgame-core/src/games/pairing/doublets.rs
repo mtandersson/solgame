@@ -23,13 +23,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     rules: RuleText {
         summary: "Clear the table by removing equal ranks in pairs.",
         layout: "Twelve columns contain four cards each and only their tops are visible. Four cards start in a hidden refill pile.",
-        stock: "Cards cannot be drawn or redealt by hand.",
         tip: "Pair cards to reveal the ranks buried deepest in the columns.",
-        objective: "Remove all 52 cards in matching pairs.",
-        moves: &[
-            "Pair equal ranks at column ends. Removing a pair turns up the newly exposed cards. An emptied column takes one card from the hidden supply if any remain.",
-            "Suits do not matter when two exposed ranks match.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["equal-rank pairs", "no manual draws"],

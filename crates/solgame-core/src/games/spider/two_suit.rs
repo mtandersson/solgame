@@ -21,15 +21,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ||
     rules: RuleText {
         summary: "Build runs of hearts or spades from king to ace.",
         layout: "Ten columns hold 54 cards, with six in each of the first four and five in each of the rest. Only the top cards are visible. Hearts and spades each appear in four copies per rank.",
-        stock: "Deal a row of ten only when every column has a card. There are five rows and no redeal.",
         tip: "Try to put a card on its own suit if both placements reveal the same number of cards.",
-        objective: "Clear all eight complete king-to-ace runs.",
-        moves: &[
-            "Build downward by one rank regardless of suit. Ordinary group moves must be face up and in one suit.",
-            "A face-up mixed run can use the shortcut if each extra suited group has a spare empty column and no hidden card would be exposed.",
-            "Any movable card or run may fill a gap. Reveal a card when it is uncovered.",
-            "A single-suit King-to-Ace run clears automatically.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["runs", "two suits", "stock rows"],

@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
-use super::registry::{self, BoardProfile, Entry, Grid, RuleText, Strip, KINGS};
+use super::registry::{self, BoardProfile, Entry, Grid, RuleText, Strip};
 use super::rule_text;
 use super::{
     ColourRule, EmptyAccepts, GameId, GameSpec, Link, MaxRun, MoveRule, RankStep, Redeals,
@@ -754,11 +754,7 @@ fn rules_text(
     if !written.moves.is_empty() && (changes.build.is_some() || changes.together.is_some()) {
         moves.extend(rule_text::columns(spec).into_iter().map(leak));
     }
-    moves.extend(
-        base.moves
-            .iter()
-            .filter(|&&rule| changes.empty.is_none() || rule != KINGS),
-    );
+    moves.extend(base.moves);
     let stock = match spec.stock {
         Some(policy)
             if !written.stock.is_empty()

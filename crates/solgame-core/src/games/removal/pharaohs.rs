@@ -35,14 +35,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         rules: RuleText {
             summary: "Three pyramids hold the whole deck.",
             layout: "All 52 cards lie open in three pyramids of seven, six and two rows.",
-            stock: "All cards are dealt; there is no stock.",
             tip: "Take pairs from two different pyramids, so that none of them locks up.",
-            objective: "Remove all 52 cards.",
-            moves: &[
-                "Remove two uncovered cards whose ranks add up to 13. Jack is 11 and Queen is 12.",
-                "Remove an uncovered King by itself.",
-                "Cards can be paired across the pyramids.",
-            ],
+            ..RuleText::FROM_SPEC
         },
         difficulty: Difficulty::Hard,
         tags: &["three pyramids", "sum 13", "no stock"],

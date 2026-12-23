@@ -30,13 +30,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
             summary: "Clear the table by removing equal ranks in pairs.",
             layout:
                 "Thirteen columns start with four face-up cards each. There are no reserve cards.",
-            stock: "Cards cannot be drawn or redealt by hand.",
             tip: "Pair cards to reveal the ranks buried deepest in the columns.",
-            objective: "Remove all 52 cards in matching pairs.",
-            moves: &[
-                "Pair equal ranks from two exposed column ends. Vacant columns stay empty.",
-                "Suits do not matter when two exposed ranks match.",
-            ],
+            ..RuleText::FROM_SPEC
         },
         difficulty: Difficulty::Moderate,
         tags: &["equal-rank pairs", "no manual draws"],

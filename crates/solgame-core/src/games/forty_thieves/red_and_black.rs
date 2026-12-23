@@ -54,7 +54,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, re
         summary: "Everything alternates between red and black, even the foundations.",
         layout: "The eight Aces start the foundations. Eight columns hold one open card each, and the other 88 cards are the stock.",
         tip: "Two different cards fit on every foundation. Send the one that frees more.",
-        objective: "Build eight foundations from Ace through King in alternating colours.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,

@@ -97,7 +97,7 @@ fn previews_cover_each_variant_and_its_distinctive_rule() {
         ),
         (
             Variant::from_favorite_key("pyramid").unwrap(),
-            "remove an exposed king",
+            "remove an uncovered king",
         ),
         (
             crate::spider_spec("spider-2suit"),
@@ -130,7 +130,7 @@ fn previews_cover_each_variant_and_its_distinctive_rule() {
             crate::spider_spec("seahaven-towers"),
             "first two of four reserve",
         ),
-        (crate::spider_spec("spiderette"), "final three cards"),
+        (crate::spider_spec("spiderette"), "a last one of three"),
     ];
     // The cases are listed in catalog order.
     assert_eq!(
@@ -141,7 +141,7 @@ fn previews_cover_each_variant_and_its_distinctive_rule() {
             .collect::<Vec<_>>(),
         cases.map(|(variant, _)| variant)
     );
-    let golf_case = (golf(), "ace and king cannot follow each other");
+    let golf_case = (golf(), "king and ace are not neighbours");
     for (variant, distinctive) in cases.into_iter().chain([golf_case]) {
         let mut catalog = Catalog::new(variant);
         assert!(catalog.preview_input(true, false));

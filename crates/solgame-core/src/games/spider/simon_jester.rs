@@ -29,15 +29,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
     rules: RuleText {
         summary: "Simple Simon with two decks and fourteen columns.",
         layout: "All 104 cards lie open. The first two columns hold thirteen cards, and each column after that holds one card less, down to a single card.",
-        stock: "All cards are dealt; there is no stock.",
         tip: "Empty the short columns on the right first. They are your room to work.",
-        objective: "Complete eight runs from King down to Ace, each in a single suit.",
-        moves: &[
-            "Place a card on any card one rank higher, whatever the suits.",
-            "Move one card, or an open descending group of one suit.",
-            "Any card or movable group may start an empty column.",
-            "A full run from King to Ace in one suit goes home by itself.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["open tableau", "two decks", "no stock"],

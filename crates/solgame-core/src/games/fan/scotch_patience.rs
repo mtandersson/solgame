@@ -36,7 +36,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sc
         summary: "Build down by rank in the fans and switch colours as you build up at home.",
         layout: "Seventeen fans have three face-up cards and the last fan has one; all four foundations start empty.",
         tip: "Look one card deeper in a fan before taking a card home so you keep useful ranks in play.",
-        objective: "Build four foundations up from Ace to King in alternating colours.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,

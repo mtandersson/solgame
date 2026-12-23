@@ -28,16 +28,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, hu
     rules: RuleText {
         summary: "Spider with four decks spread over twenty columns.",
         layout: "The first eight columns hold six cards and the other twelve hold five, with only the last card of each open. The other 100 cards form the stock.",
-        stock: "The stock deals one open card onto every column, once no column is empty. There are five rows.",
         tip: "Build in suit whenever you can choose; mixed runs hold their cards in place.",
-        objective: "Complete 16 runs from King down to Ace, each in a single suit.",
-        moves: &[
-            "Build columns downward regardless of suit.",
-            "Move several cards together only when they form a run in one suit.",
-            "Any card or run in suit can fill an empty column.",
-            "A complete run from King to Ace goes home by itself.",
-            "A hidden card turns face up as soon as it is uncovered.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["four decks", "stock rows", "suited runs", "auto collection"],

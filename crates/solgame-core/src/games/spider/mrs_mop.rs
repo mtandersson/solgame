@@ -25,15 +25,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         rules: RuleText {
             summary: "Two decks, all open from the start, and nothing left to deal.",
             layout: "All 104 cards lie open in thirteen columns of eight.",
-            stock: "All cards are dealt; there is no stock.",
             tip: "A few empty columns decide the game. Hold on to them until you can join suits.",
-            objective: "Complete eight runs from King down to Ace, each in a single suit.",
-            moves: &[
-                "Place a card on any card one rank higher, whatever the suits.",
-                "Move one card, or an open descending group of one suit.",
-                "Any card or movable group may start an empty column.",
-                "A full run from King to Ace in one suit goes home by itself.",
-            ],
+            ..RuleText::FROM_SPEC
         },
         difficulty: Difficulty::Hard,
         tags: &["open tableau", "thirteen columns", "no stock"],

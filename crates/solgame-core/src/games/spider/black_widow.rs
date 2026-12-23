@@ -25,15 +25,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bl
     rules: RuleText {
         summary: "Transfer a descending run in any mix of suits, but finish in suit.",
         layout: "With two decks, the first four columns hold six cards each and the other six hold five each. Only the top cards show.",
-        stock: "Deal one card to every column when none is empty. The stock starts with 50 cards and cannot be recycled.",
         tip: "Mixed runs can move together, so save your empty columns for separating suits.",
-        objective: "Clear eight suited King-to-Ace runs.",
-        moves: &[
-            "Place a card one rank lower on any suit; Kings can only go into empty columns.",
-            "Move an exposed descending group without regard to suit.",
-            "Any movable card or group may go into a gap. Turn up hidden cards left uncovered.",
-            "A complete King-to-Ace run in one suit clears automatically.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["runs", "two decks", "stock rows"],

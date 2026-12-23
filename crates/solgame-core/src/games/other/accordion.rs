@@ -82,7 +82,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         rules: RuleText {
             summary: "Fold a row of 52 cards into a single pile by matching rank or suit.",
             layout: "All 52 cards lie face up in a row, one per pile. There is no stock.",
-            stock: "There is no stock.",
             tip:
                 "Prefer moves that keep several matches available instead of the first one you see.",
             objective: "Combine every card into one pile.",
@@ -91,6 +90,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
                 "The top cards must match in rank or suit.",
                 "Gaps close up, so the next pile along becomes the neighbour.",
             ],
+            ..RuleText::FROM_SPEC
         },
         difficulty: Difficulty::Hard,
         tags: &["matching", "single pile", "no stock"],

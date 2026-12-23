@@ -40,15 +40,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
     rules: RuleText {
         summary: "Build four foundations from a random base rank, fed by a 13-card reserve.",
         layout: "Thirteen cards form the reserve, one card starts the first foundation and sets the base rank for all four, and four cards start the tableau. The other 34 cards form the stock.",
-        stock: "Turn three cards at a time onto the waste. The waste can be recycled any number of times.",
         tip: "Empty the reserve early: an empty tableau column refills from it automatically.",
-        objective: "Move all 52 cards to the foundations.",
-        moves: &[
-            "Build tableau columns downward in alternating colours; ranks wrap from Ace to King.",
-            "Move a whole run or any card from the reserve or waste onto a column.",
-            "Start each foundation with the base rank and build upward in suit, wrapping past King.",
-            "A column that empties is filled from the reserve at once.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["reserve", "wrapping", "draw three", "redeals"],

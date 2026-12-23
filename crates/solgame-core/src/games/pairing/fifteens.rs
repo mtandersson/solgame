@@ -35,14 +35,13 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fi
     rules: RuleText {
         summary: "Remove number-card groups adding to fifteen or a quartet of equal high cards.",
         layout: "Sixteen open cards start in a four-by-four grid, with thirty-six in stock.",
-        stock: "The stock fills the exact spaces just cleared in reading order. There is no manual draw or redeal.",
         tip: "Click a card or press Space on it to toggle its selection. Press Esc to clear all marks.",
-        objective: "Discard all fifty-two cards.",
         moves: &[
             "Choose any two to nine Ace-through-Nine cards adding to fifteen.",
             "Tens and court cards belong only in four-card sets of a single rank.",
             "Click the discard pile or press Enter to remove the selected group together.",
         ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["group selection", "arithmetic", "automatic refill"],

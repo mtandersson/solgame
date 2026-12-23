@@ -30,14 +30,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pa
     rules: RuleText {
         summary: "Golf with four decks and twelve long columns.",
         layout: "Twelve columns hold twelve open cards each. One card starts the waste and the other 63 are the stock.",
-        stock: "Turn one card onto the waste whenever you like. There is no redeal.",
         tip: "Keep the columns about equally long. Twelve top cards give more choice than six.",
-        objective: "Clear all twelve columns.",
-        moves: &[
-            "Play a column’s top card on the waste if it is one rank higher or lower, whatever the suit.",
-            "Suits do not matter. Ace and King cannot follow each other.",
-            "Cards never move between columns, and empty columns stay empty.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["four decks", "no wrapping", "single pass"],

@@ -40,7 +40,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, op
         summary: "Penguin with two cells fewer.",
         layout: "The first card dealt lies at the bottom of the first column. The other three cards of its rank start their homes. The remaining 48 cards fill seven open columns of seven, and the five cells start empty.",
         tip: "Five cells go fast. Fill them only with cards that a column or home will take soon.",
-        objective: "Build four suited foundations up from the rank of the first card, going from King to Ace, until each holds 13 cards.",
         ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,

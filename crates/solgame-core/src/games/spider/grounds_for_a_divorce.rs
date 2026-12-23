@@ -43,15 +43,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gr
     rules: RuleText {
         summary: "Wrap ranks through Ace and King, and deal to occupied columns only.",
         layout: "Two decks; all five cards in each of the ten columns start face up. The other 54 make up the stock.",
-        stock: "Deal a card to each occupied column from left to right, or just to the first column if all are empty. Stop when the stock runs out. No redeal.",
         tip: "Keep a gap available for sorting; dealing does not fill it when another column holds a card.",
-        objective: "Clear eight complete suited 13-card runs; any starting rank is allowed.",
-        moves: &[
-            "Build down regardless of suit, including King on Ace. Ordinary group moves take exposed cards in one suit.",
-            "Move a mixed-suit descending sequence, including King on Ace, when spare columns let you move its suited packets separately.",
-            "Use a movable card or suited group to fill a gap.",
-            "A continuous 13-card run in one suit clears automatically, even if it wraps.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["runs", "two decks", "stock rows"],

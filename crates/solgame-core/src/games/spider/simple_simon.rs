@@ -89,16 +89,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, si
     rules: RuleText {
         summary: "Build down by rank, then assemble four full runs in suit.",
         layout: "All 52 cards start face up in ten columns, with heights 8, 8, 8, 7, 6, 5, 4, 3, 2 and 1.",
-        stock: "There is no stock or redeal. Completed runs are set aside automatically.",
         tip: "When a run changes suit, each extra suited group needs a spare empty column. The destination does not count as spare.",
-        objective: "Complete one descending King-to-Ace run in each suit.",
-        moves: &[
-            "Build one rank down regardless of suit. A King cannot be placed on an Ace.",
-            "Move one exposed card or a descending group in one suit.",
-            "Move a descending mixed run as a shortcut when it can be taken apart and reassembled using spare empty columns.",
-            "Fill an empty column with any exposed card or a valid group.",
-            "A complete exposed King-to-Ace run in one suit is removed automatically; it cannot be moved back.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["one deck", "suited runs", "open tableau", "no stock"],

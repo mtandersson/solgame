@@ -99,7 +99,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ac
     rules: RuleText {
         summary: "Thin the columns by discarding lower cards of suits already showing.",
         layout: "Four open cards start the columns. The stock holds twelve four-card rows.",
-        stock: "Deal one card to each column whenever you choose, even if a column is empty. The stock is not recycled.",
         tip: "A lower card can be worth moving to an empty column instead of discarding it immediately.",
         objective: "Discard 48 cards so only the four Aces remain.",
         moves: &[
@@ -107,6 +106,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ac
             "Select a card and then the discard pile, or drag it there. No card is discarded automatically.",
             "Move a single top card to an empty column if you want to free the card below it. You cannot build onto an occupied column.",
         ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["same suit", "discard", "ace high", "stock rows"],

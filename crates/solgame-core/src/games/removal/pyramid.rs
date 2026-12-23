@@ -71,14 +71,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, py
     rules: RuleText {
         summary: "Pair exposed cards to make 13. Remove kings alone.",
         layout: "Twenty-eight cards are arranged in seven overlapping rows. A card is exposed when no remaining card covers it. The rest form the stock.",
-        stock: "Turn one card onto the waste at a time. Only its top card can help a pairing. There is no redeal.",
         tip: "Prefer pairs that uncover another card, especially when both cards are in the pyramid.",
-        objective: "Win by clearing all cards in the pyramid.",
-        moves: &[
-            "Pair exposed cards whose ranks add to 13: Ace is 1, Jack is 11, and Queen is 12.",
-            "Remove an exposed King by itself.",
-            "A top waste card can pair with an exposed pyramid card; buried cards cannot play.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Easy,
     tags: &["pairing", "single pass", "sum 13"],

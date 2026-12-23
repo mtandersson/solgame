@@ -7,23 +7,26 @@ use std::fmt::Write as _;
 
 use super::registry::{Family, RuleText};
 use super::{
-    ColourRule, DealRowWidth, EmptyAccepts, GameSpec, Link, MaxRun, MoveRule, RankStep, Redeals,
-    RuleGame, SuitRule, WinRule, ZoneRole,
+    CollectRule, ColourRule, CompactionTrigger, DealRowWidth, EmptyAccepts, GameSpec, Link, MaxRun,
+    MoveRule, PairMatch, PairReach, PairRule, RankStep, Redeals, RuleGame, SingleRemoval, SuitRule,
+    WinRule, ZoneId, ZoneRole,
 };
 use crate::Rank;
 
-use ZoneRole::{Cell, Foundation, Reserve, Stock, Tableau, Waste};
+use ZoneRole::{Cell, Foundation, Pyramid, Reserve, Stock, Tableau, Waste};
 
 /// Fill in what `written` leaves empty.
 pub(super) fn complete(written: RuleText, spec: &GameSpec, family: Family) -> Option<RuleText> {
-    // The columns of a fan game are its fans.
+    // Help calls the columns what the layout calls them.
     let named = |text: String| -> &'static str {
-        if family == Family::Fans {
+        if family == Family::Fans || written.layout.contains("fans of") {
             text.replace("column", "fan").leak()
         } else {
             text.leak()
         }
     };
+    let one_suit = with_one_suit(spec);
+    let spec = one_suit.as_ref().unwrap_or(spec);
     let mut text = written;
     if text.objective.is_empty() {
         text.objective = named(objective(spec)?);
@@ -38,8 +41,96 @@ pub(super) fn complete(written: RuleText, spec: &GameSpec, family: Family) -> Op
     Some(text)
 }
 
-/// The aim of a game that sends every card to foundations of one kind.
+/// The rules of a game with a single suit, without the words about suits.
+fn with_one_suit(spec: &GameSpec) -> Option<GameSpec> {
+    let game = opening(spec)?;
+    let mut cards = (0..spec.zones.len()).flat_map(|index| game.zone(ZoneId(index as u16)));
+    let suit = cards.next()?.card.suit;
+    if !cards.all(|card| card.card.suit == suit) {
+        return None;
+    }
+    let mut spec = spec.clone();
+    for rule in &mut spec.rules {
+        for link in [&mut rule.run, &mut rule.onto] {
+            if link.suit == SuitRule::Same {
+                link.suit = SuitRule::Any;
+            }
+        }
+    }
+    Some(spec)
+}
+
 fn objective(spec: &GameSpec) -> Option<String> {
+    if let Some(pair) = &spec.pair {
+        let cleared = spec.win == WinRule::ZonesEmpty(Pyramid);
+        return match spec.win {
+            WinRule::AllCardsIn(role) if role == pair.to => {
+                Some(format!("Remove all {} cards.", cards(spec)?))
+            }
+            _ if cleared => Some("Clear the whole pyramid.".into()),
+            _ => None,
+        };
+    }
+    if let Some(collect) = spec.collect {
+        let what = finished_run(spec, &collect)?;
+        let runs = cards(spec)? / usize::from(collect.len);
+        return (spec.win == WinRule::AllCardsIn(collect.to))
+            .then(|| format!("Complete {} {what}.", number(runs)));
+    }
+    if let Some(target) = target(spec) {
+        return Some(match spec.win {
+            WinRule::ZonesEmpty(Tableau) => {
+                let columns = spec.zones_of(Tableau).len();
+                format!("Clear all {} columns.", number(columns))
+            }
+            WinRule::ZonesEmpty(Pyramid) => "Clear the whole pyramid.".into(),
+            WinRule::AllCardsIn(role) if role == target.to => {
+                let homes = spec.zones_of(role).len();
+                let plural = if homes == 1 { "" } else { "s" };
+                let count = if homes == 1 {
+                    String::new()
+                } else {
+                    format!("{} ", number(homes))
+                };
+                format!(
+                    "Play all {} cards to the {count}foundation{plural}.",
+                    cards(spec)?
+                )
+            }
+            _ => return None,
+        });
+    }
+    foundations(spec)
+}
+
+/// "runs from King down to Ace, each in a single suit", for games that take
+/// finished runs off the columns.
+fn finished_run(spec: &GameSpec, collect: &CollectRule) -> Option<&'static str> {
+    let one_suit = with_one_suit(spec).is_some();
+    if (collect.from, collect.to, collect.len) != (Tableau, Foundation, 13) {
+        return None;
+    }
+    Some(
+        match (collect.link.rank, collect.link.colour, collect.link.suit) {
+            (RankStep::Descending, ColourRule::Any, SuitRule::Same) if one_suit => {
+                "runs from King down to Ace"
+            }
+            (RankStep::Descending, ColourRule::Any, SuitRule::Same) => {
+                "runs from King down to Ace, each in a single suit"
+            }
+            (RankStep::Descending, ColourRule::Alternating, SuitRule::Any) => {
+                "runs from King down to Ace, each in alternating colours"
+            }
+            (RankStep::DescendingWrap, ColourRule::Any, SuitRule::Same) => {
+                "runs of thirteen cards going down, each in a single suit and from any rank"
+            }
+            _ => return None,
+        },
+    )
+}
+
+/// The aim of a game that sends every card to foundations of one kind.
+fn foundations(spec: &GameSpec) -> Option<String> {
     let homes = spec.zones_of(Foundation);
     let mut kinds = spec
         .rules
@@ -60,12 +151,36 @@ fn objective(spec: &GameSpec) -> Option<String> {
         || overridden
         || spec.run_suits.is_some()
         || homes.len() != 4 * usize::from(spec.decks)
-        || (onto.colour, onto.suit) != (ColourRule::Any, SuitRule::Same)
     {
         return None;
     }
-    let EmptyAccepts::Rank(first) = first else {
-        return None;
+    let build = format!("Build {} foundations", number(homes.len()));
+    let suits = match (onto.colour, onto.suit) {
+        (ColourRule::Any, SuitRule::Same) => {
+            format!("{} for each suit", number(spec.decks.into()))
+        }
+        (ColourRule::Any, SuitRule::Any) => "whatever the suits".to_owned(),
+        (ColourRule::Alternating, SuitRule::Any) => "in alternating colours".to_owned(),
+        _ => return None,
+    };
+    let first = match first {
+        EmptyAccepts::Rank(first) => first,
+        EmptyAccepts::FoundationBase
+        | EmptyAccepts::SharedFoundationBase
+        | EmptyAccepts::InitialFoundationBase
+            if onto.rank == RankStep::AscendingWrap =>
+        {
+            let game = opening(spec)?;
+            let start = if homes.iter().any(|&zone| !game.zone(zone).is_empty()) {
+                "the first card dealt there"
+            } else {
+                "the first card you send there"
+            };
+            return Some(format!(
+                "{build} up from the rank of {start}, with the Ace after the King, {suits}."
+            ));
+        }
+        _ => return None,
     };
     let course = match (onto.rank, first) {
         (RankStep::Ascending, Rank::Ace) => "up from Ace to King".to_owned(),
@@ -82,16 +197,236 @@ fn objective(spec: &GameSpec) -> Option<String> {
         ),
         _ => return None,
     };
-    Some(format!(
-        "Build {} foundations {course}, {} for each suit.",
-        number(homes.len()),
-        number(spec.decks.into())
-    ))
+    Some(format!("{build} {course}, {suits}."))
+}
+
+/// The only move of a game that plays every card on the waste or a foundation.
+fn target(spec: &GameSpec) -> Option<&MoveRule> {
+    let first = spec.rules.first()?;
+    let alike = |rule: &MoveRule| {
+        matches!(rule.from, Tableau | Pyramid | Waste)
+            && matches!(rule.to, Waste | Foundation)
+            && rule.max_run == MaxRun::One
+            && (rule.to, rule.onto, rule.empty) == (first.to, first.onto, first.empty)
+            && matches!(rule.onto.rank, RankStep::Adjacent | RankStep::AdjacentWrap)
+            && (rule.onto.colour, rule.onto.suit) == (ColourRule::Any, SuitRule::Any)
+    };
+    let plain = spec.pair.is_none()
+        && spec.collect.is_none()
+        && spec.refill.is_none()
+        && spec.compaction.is_none()
+        && spec.reach.is_none()
+        && spec.clock.is_none()
+        && !spec.allows_buried_draw()
+        && spec.zones.iter().all(|zone| {
+            zone.empty_override.is_none()
+                && zone.onto_override.is_none()
+                && zone.fixed_suit.is_none()
+                && (zone.role != Foundation || zone.capacity.is_none())
+        });
+    (plain && spec.rules.iter().all(alike)).then_some(first)
+}
+
+fn playing_on_a_target(spec: &GameSpec, target: &MoveRule) -> Option<Vec<String>> {
+    let homes = spec.zones_of(target.to);
+    let on = match (target.to, homes.len()) {
+        (Waste, 1) => "the waste",
+        (Foundation, 1) => "the foundation",
+        (Foundation, _) => "any foundation",
+        _ => return None,
+    };
+    let from: Vec<_> = spec.rules.iter().map(|rule| rule.from).collect();
+    let card = if from.contains(&Pyramid) {
+        "an uncovered card"
+    } else {
+        match from[..] {
+            [Tableau] => "the top card of a column",
+            [Waste] => "the top card of the waste",
+            _ => return None,
+        }
+    };
+    let mut lines = vec![format!(
+        "Play {card} on {on} if it is one rank higher or lower, whatever the suit."
+    )];
+    lines.push(
+        if target.onto.rank == RankStep::AdjacentWrap {
+            "King and Ace are neighbours."
+        } else {
+            "King and Ace are not neighbours."
+        }
+        .into(),
+    );
+    let game = opening(spec)?;
+    if homes.iter().any(|&zone| game.zone(zone).is_empty()) {
+        match target.empty {
+            EmptyAccepts::Any => lines.push(format!("Any top card can start {on}.")),
+            // The first card of the stock starts the waste.
+            _ if target.to == Waste => {}
+            _ => return None,
+        }
+    }
+    if from.contains(&Pyramid) {
+        lines.push(uncovered(spec)?);
+    } else if from.contains(&Tableau) {
+        lines.push(if spec.deal_row.is_some() {
+            "Cards never move between columns.".into()
+        } else {
+            "Cards never move between columns, and empty columns stay empty.".into()
+        });
+    }
+    if from == [Tableau] && hides_cards(spec)? {
+        lines.push("A hidden card turns up as soon as nothing lies on it.".into());
+    }
+    Some(lines)
+}
+
+/// What it takes to reach a card that others overlap.
+fn uncovered(spec: &GameSpec) -> Option<String> {
+    let mut text = "A card is uncovered when no other card lies on it.".to_owned();
+    if hides_cards(spec)? {
+        text.push_str(" A hidden card turns up as soon as it is uncovered.");
+    }
+    Some(text)
+}
+
+/// Games that remove cards in pairs.
+fn removing_pairs(spec: &GameSpec, pair: &PairRule) -> Option<Vec<String>> {
+    let sources = [Pyramid, Tableau, Reserve, Waste, Stock];
+    if !spec.rules.is_empty()
+        || spec.collect.is_some()
+        || spec.reach.is_some()
+        || spec.clock.is_some()
+        || spec.allows_buried_draw()
+        || !pair.from.iter().all(|role| sources.contains(role))
+        || spec.zones.iter().any(|zone| zone.manual_last_reveal)
+    {
+        return None;
+    }
+    // Side by side every card is free, elsewhere others may lie on it.
+    let piles = spec.zones.iter().any(|zone| {
+        pair.from.contains(&zone.role)
+            && matches!(zone.role, Pyramid | Tableau)
+            && (zone.capacity != Some(1) || !zone.blocked_by.is_empty())
+    });
+    let two = if piles {
+        "two uncovered cards"
+    } else {
+        "two cards"
+    };
+    let values = |total: u8| {
+        let faces: Vec<_> = [(11, "Jack as 11"), (12, "Queen as 12"), (13, "King as 13")]
+            .into_iter()
+            .filter(|&(value, _)| value < total)
+            .map(|(_, text)| text)
+            .collect();
+        let mut all = vec!["Ace counts as 1"];
+        all.extend(faces);
+        list(&all, "and")
+    };
+    let mut lines = vec![match pair.matching {
+        PairMatch::Sum(total) => format!(
+            "Remove {two} whose ranks add up to {total}. {}.",
+            values(total)
+        ),
+        PairMatch::EitherSum(low, high) => format!(
+            "Remove {two} whose ranks add up to {low} or {high}. {}.",
+            values(low.max(high))
+        ),
+        PairMatch::SumOrHighPair(11) => format!(
+            "Remove {two} whose ranks add up to 11, or two Jacks, two Queens or two Kings. {}.",
+            values(11)
+        ),
+        PairMatch::EqualRank => format!("Remove {two} of the same rank, whatever the suits."),
+        PairMatch::Near => format!(
+            "Remove {two} of the same rank or of neighbouring ranks. King and Ace are not \
+             neighbours."
+        ),
+        PairMatch::SameSuitNonAce => {
+            format!("Remove {two} of the same suit. Aces are never removed.")
+        }
+        _ => return None,
+    }];
+    match pair.single {
+        SingleRemoval::Never => {}
+        SingleRemoval::Rank(rank) if piles => {
+            lines.push(format!("Remove an uncovered {} by itself.", name(rank)));
+        }
+        SingleRemoval::Rank(rank) => {
+            lines.push(format!("Remove {} by itself.", with_article(rank)));
+        }
+        SingleRemoval::Dominated { .. } => return None,
+    }
+    match pair.reach {
+        PairReach::Any => {}
+        PairReach::RowOrColumn => {
+            lines.push("The two cards must lie in the same row or the same column.".into());
+        }
+        PairReach::Neighbors { diagonal } => {
+            let touch = if diagonal {
+                "by an edge or a corner"
+            } else {
+                "by an edge"
+            };
+            lines.push(format!(
+                "The two cards must touch {touch}. The end of a row does not touch the start of \
+                 the next."
+            ));
+        }
+    }
+    for &role in &pair.from {
+        let several = spec.zones_of(role).len() > 1;
+        match role {
+            Pyramid => {}
+            Tableau if !pair.from.contains(&Pyramid) => {}
+            Tableau => lines.push(
+                "The top cards of the side piles can be paired too, also with each other.".into(),
+            ),
+            Reserve => {
+                if spec
+                    .zones
+                    .iter()
+                    .any(|zone| zone.role == Reserve && zone.capacity != Some(1))
+                {
+                    return None;
+                }
+                lines.push("The cards in the reserve can be paired too.".into());
+            }
+            Waste if several => lines.push(
+                "The top cards of the wastes can be paired too, also with each other.".into(),
+            ),
+            Waste => lines.push("The top card of the waste can be paired too.".into()),
+            Stock => lines.push(
+                "The top of the stock lies open. Pick another card first and then the stock to \
+                 pair the two."
+                    .into(),
+            ),
+            _ => return None,
+        }
+    }
+    if piles {
+        lines.push(uncovered(spec)?);
+    }
+    let columns = &spec.zones[spec.first_of(pair.from[0])?.index()];
+    if columns.role == Tableau
+        && columns.capacity.is_none()
+        && spec.refill.is_none()
+        && spec.deal_row.is_none()
+        && spec.compaction.is_none()
+    {
+        lines.push("Empty columns stay empty.".into());
+    }
+    Some(lines)
 }
 
 /// One sentence or two for each kind of move, always in this order: building the
 /// columns, moving several cards, empty columns, other piles, the foundations.
 fn moves(spec: &GameSpec) -> Option<Vec<String>> {
+    if let Some(pair) = &spec.pair {
+        return removing_pairs(spec, pair);
+    }
+    if let Some(target) = target(spec) {
+        return playing_on_a_target(spec, target);
+    }
     let first_column = &spec.zones[spec.first_of(Tableau)?.index()];
     let capacity = first_column.capacity;
     let special_columns = spec.zones.iter().any(|zone| {
@@ -104,8 +439,7 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
     });
     if special_columns
         || spec.reach.is_some()
-        || spec.pair.is_some()
-        || spec.collect.is_some()
+        || spec.zones.iter().any(|zone| zone.manual_last_reveal)
         || spec.compaction.is_some()
         || spec.clock.is_some()
         || spec.allows_buried_draw()
@@ -119,7 +453,7 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
     };
     // Help promises that an open card plays to the columns and the foundations.
     for from in [Tableau, Waste] {
-        if spec.first_of(from).is_some() {
+        if spec.first_of(from).is_some() && spec.collect.is_none() {
             rule(from, Foundation)?;
         }
     }
@@ -143,7 +477,7 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
     {
         return None;
     }
-    let mut lines = vec![building(build.onto)?];
+    let mut lines = vec![building(build.onto, with_one_suit(spec).is_some())?];
     lines.push(match between {
         Some(rule) => runs(rule)?,
         None => "Cards never move between columns.".into(),
@@ -156,7 +490,34 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
     }
     lines.push(empty_columns(spec, build)?);
     lines.extend(side_piles(spec)?);
-    lines.push(leaving_home(spec)?);
+    if let Some(collect) = spec.collect {
+        if spec
+            .rules
+            .iter()
+            .any(|rule| rule.to == Foundation || rule.from == Foundation)
+        {
+            return None;
+        }
+        lines.push(
+            match finished_run(spec, &collect)? {
+                "runs from King down to Ace" => {
+                    "A full run from King to Ace goes to the foundations by itself."
+                }
+                text if text.ends_with("alternating colours") => {
+                    "A full run from King to Ace in alternating colours goes to the foundations by \
+                     itself."
+                }
+                text if text.ends_with("any rank") => {
+                    "Thirteen cards in order in one suit go to the foundations by themselves, \
+                     whatever rank they start on."
+                }
+                _ => "A full run from King to Ace in one suit goes to the foundations by itself.",
+            }
+            .into(),
+        );
+    } else {
+        lines.push(leaving_home(spec)?);
+    }
     if hides_cards(spec)? {
         lines.push("A hidden card turns up as soon as nothing lies on it.".into());
     }
@@ -171,11 +532,14 @@ pub(super) fn columns(spec: &GameSpec) -> Vec<String> {
         .iter()
         .find(|rule| (rule.from, rule.to) == (Tableau, Tableau));
     rule.map_or_else(Vec::new, |rule| {
-        building(rule.onto).into_iter().chain(runs(rule)).collect()
+        building(rule.onto, with_one_suit(spec).is_some())
+            .into_iter()
+            .chain(runs(rule))
+            .collect()
     })
 }
 
-fn building(onto: Link) -> Option<String> {
+fn building(onto: Link, one_suit: bool) -> Option<String> {
     let (direction, round) = match onto.rank {
         RankStep::Descending => ("down", ""),
         RankStep::DescendingWrap => ("down", " A King goes on an Ace."),
@@ -194,10 +558,18 @@ fn building(onto: Link) -> Option<String> {
         (ColourRule::Same, SuitRule::Any) => " in the same colour",
         (ColourRule::Any, SuitRule::Same) => " in the same suit",
         (ColourRule::Any, SuitRule::Different) => " on any suit but the card’s own",
+        (ColourRule::Any, SuitRule::Any) if one_suit => "",
         (ColourRule::Any, SuitRule::Any) => ", whatever the suits",
         _ => return None,
     };
     Some(format!("Build columns {direction}{cards}.{round}"))
+}
+
+/// Whether the cards on top come along in whatever order they lie.
+fn any_order(rule: &MoveRule) -> bool {
+    rule.max_run == MaxRun::Unlimited
+        && (rule.run.rank, rule.run.colour, rule.run.suit)
+            == (RankStep::Any, ColourRule::Any, SuitRule::Any)
 }
 
 fn runs(rule: &MoveRule) -> Option<String> {
@@ -206,16 +578,19 @@ fn runs(rule: &MoveRule) -> Option<String> {
         "an ordered run"
     } else if rule.run.suit == SuitRule::Same && rule.run.rank == rule.onto.rank {
         "an ordered run of one suit"
+    } else if rule.run.suit == SuitRule::Any && rule.run.rank == rule.onto.rank {
+        match rule.run.colour {
+            ColourRule::Same => "an ordered run of one colour",
+            ColourRule::Alternating => "an ordered run in alternating colours",
+            _ => "",
+        }
     } else {
         ""
     };
-    let loose = rule.run.rank == RankStep::Any
-        && rule.run.colour == ColourRule::Any
-        && rule.run.suit == SuitRule::Any;
     let one = "Move one card at a time, never a run.";
     Some(match rule.max_run {
         MaxRun::One => one.into(),
-        MaxRun::Unlimited if loose => {
+        MaxRun::Unlimited if any_order(rule) => {
             "Move any open card together with all the cards on top of it, in whatever order they lie."
                 .into()
         }
@@ -258,6 +633,14 @@ fn empty_columns(spec: &GameSpec, between: &MoveRule) -> Option<String> {
         .all(|rule| rule.empty == between.empty);
     let rule = if same {
         match between.empty {
+            EmptyAccepts::Any if any_order(between) => {
+                "any open card, with all the cards on top of it, can fill an empty column."
+                    .to_owned()
+            }
+            EmptyAccepts::Rank(rank) if any_order(between) => format!(
+                "only {}, with all the cards on top of it, can fill an empty column.",
+                with_article(rank)
+            ),
             EmptyAccepts::Any if several => "any card or run can fill an empty column.".to_owned(),
             EmptyAccepts::Any => "any card can fill an empty column.".to_owned(),
             EmptyAccepts::None => "empty columns stay empty.".to_owned(),
@@ -356,7 +739,7 @@ fn side_piles(spec: &GameSpec) -> Option<Vec<String>> {
                 .iter()
                 .any(|rule| (rule.from, rule.to) == (role, to))
         };
-        if !leaves(Tableau) || !leaves(Foundation) {
+        if !leaves(Tableau) || (!leaves(Foundation) && spec.collect.is_none()) {
             return None;
         }
         if into.is_empty() {
@@ -364,6 +747,9 @@ fn side_piles(spec: &GameSpec) -> Option<Vec<String>> {
             lines.push(match (role, zones.len()) {
                 (Reserve, 1) => {
                     "The top card of the reserve can be played. Nothing goes back there.".into()
+                }
+                (Reserve, 2) if single => {
+                    "Both cards in the reserve can be played. Nothing goes back there.".into()
                 }
                 (Reserve, count) if single => format!(
                     "All {} cards in the reserve can be played. Nothing goes back there.",
@@ -446,7 +832,13 @@ fn stock(spec: &GameSpec) -> Option<String> {
                 number(draw.into())
             ),
         };
-        text.push_str(" Only its top card can be played. ");
+        // In Golf the waste is where cards go, and none leave it.
+        if spec.rules.iter().any(|rule| rule.from == Waste) {
+            text.push_str(" Only its top card can be played.");
+        } else if spec.pair.is_some() && policy.draw > 1 {
+            text.push_str(" Only its top card can be paired.");
+        }
+        text.push(' ');
         match policy.redeals {
             Redeals::Unlimited => text.push_str("Turn the waste over whenever the stock runs out."),
             Redeals::Limited(0) => text.push_str("There is no redeal."),
@@ -459,18 +851,33 @@ fn stock(spec: &GameSpec) -> Option<String> {
         }
         return Some(text);
     }
+    if let Some(gaps) = filling_gaps(spec) {
+        return Some(gaps);
+    }
     let row = spec.deal_row.filter(|row| row.per_pile == 1)?;
     let targets = spec.zones_of(row.to).len();
     let cards = opening(spec)?.zone(spec.first_of(Stock)?).len();
     let mut text = match (row.to, row.width) {
+        (Tableau, DealRowWidth::OccupiedOnly) => {
+            return Some(
+                "Deal one open card onto each column that holds a card, until the stock runs out. \
+                 There is no redeal."
+                    .into(),
+            )
+        }
         (_, DealRowWidth::DivertFinalPartial { .. } | DealRowWidth::OccupiedOnly) => return None,
         (Tableau, _) if row.require_no_empty => {
             "Deal one open card onto each column. Every column must hold a card first.".to_owned()
         }
         (Tableau, _) => "Deal one open card onto each column, empty ones too.".to_owned(),
         (Waste, _) => format!(
-            "Deal one open card onto each of the {} wastes. Only their top cards can be played.",
-            number(targets)
+            "Deal one open card onto each of the {} wastes. Only their top cards can be {}.",
+            number(targets),
+            if spec.pair.is_some() {
+                "paired"
+            } else {
+                "played"
+            }
         ),
         _ => return None,
     };
@@ -502,8 +909,56 @@ fn stock(spec: &GameSpec) -> Option<String> {
     Some(text)
 }
 
+/// A stock that is never drawn by hand and only fills the gaps on the table.
+fn filling_gaps(spec: &GameSpec) -> Option<String> {
+    let by_hand = spec.stock.is_some() || spec.deal_row.is_some();
+    let single = spec
+        .zones
+        .iter()
+        .filter(|zone| zone.role == Tableau)
+        .all(|zone| zone.capacity == Some(1));
+    if by_hand || spec.pair.is_none() {
+        return None;
+    }
+    match (spec.refill, spec.compaction) {
+        (Some(refill), None)
+            if (refill.from, refill.to, refill.fallback) == (Stock, Tableau, None) =>
+        {
+            let gap = if single { "gap" } else { "empty column" };
+            Some(format!(
+                "The stock fills every {gap} at once and is never drawn by hand. When it runs \
+                 out, {gap}s stay empty."
+            ))
+        }
+        (None, Some(rule)) if rule.to == Tableau => Some(match rule.trigger {
+            CompactionTrigger::AfterRemoval => {
+                "After each removal the cards left slide forward in reading order, and the stock \
+                 fills the end of the grid. It is never drawn by hand."
+                    .into()
+            }
+            CompactionTrigger::ManualFill => {
+                "Use Fill (the stock slot or D) whenever there are gaps: the cards left slide \
+                 forward in reading order, and the stock fills the end of the grid."
+                    .into()
+            }
+        }),
+        _ => None,
+    }
+}
+
 fn opening(spec: &GameSpec) -> Option<RuleGame> {
     RuleGame::new(std::sync::Arc::new(spec.clone()), 0).ok()
+}
+
+/// How many cards are in play.
+fn cards(spec: &GameSpec) -> Option<usize> {
+    let game = opening(spec)?;
+    let zones = 0..spec.zones.len();
+    Some(
+        zones
+            .map(|index| game.zone(ZoneId(index as u16)).len())
+            .sum(),
+    )
 }
 
 fn hides_cards(spec: &GameSpec) -> Option<bool> {
@@ -513,6 +968,7 @@ fn hides_cards(spec: &GameSpec) -> Option<bool> {
             && spec
                 .zones_of(Tableau)
                 .into_iter()
+                .chain(spec.zones_of(Pyramid))
                 .any(|zone| game.zone(zone).iter().any(|card| !card.face_up)),
     )
 }
@@ -664,5 +1120,34 @@ mod tests {
             game.metadata().rules.stock,
             "Deal the last three cards, open, onto the first three columns, once."
         );
+    }
+
+    #[test]
+    fn each_kind_of_game_reads_as_its_rules_say() {
+        let rules = |id| registry::lookup_str(id).unwrap().metadata().rules;
+        // Three of the four suits are in play, so there are twelve runs.
+        assert_eq!(
+            rules("chinese-spider").objective,
+            "Complete twelve runs from King down to Ace, each in a single suit."
+        );
+        assert_eq!(rules("spider-1suit").moves[0], "Build columns down.");
+        assert_eq!(
+            rules("golf-non-wrapping").moves,
+            [
+                "Play the top card of a column on the waste if it is one rank higher or lower, \
+                 whatever the suit.",
+                "King and Ace are not neighbours.",
+                "Cards never move between columns, and empty columns stay empty.",
+            ]
+        );
+        assert_eq!(
+            rules("thirteens").moves,
+            [
+                "Remove two cards whose ranks add up to 13. Ace counts as 1, Jack as 11 and Queen \
+                 as 12.",
+                "Remove a King by itself.",
+            ]
+        );
+        assert!(rules("black-hole").moves[0].contains("top card of a fan"));
     }
 }

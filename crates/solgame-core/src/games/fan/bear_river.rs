@@ -36,7 +36,6 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, be
         summary: "Build in both directions in shallow suited fans; the dealt home card sets your starting rank.",
         layout: "Fifteen fans have three face-up cards and the last three have two. The last dealt card goes in its suit's foundation.",
         tip: "The three short starting fans are your only reusable gaps. Save one for a blocked suit.",
-        objective: "Move all 52 cards home by building up in each suit for one full rank cycle.",
         moves: &[
             "A fan holds at most three cards. An ordinary move takes one top card up or down by one in its suit; King and Ace are neighbours.",
             "Any single card can fill an empty fan that began with two cards. The other empty fans stay closed.",

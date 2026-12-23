@@ -78,3 +78,7 @@ pub fn klondike(draw: u8) -> Arc<GameSpec> {
         KlondikeLayout::Classic,
     )
 }
+pub(crate) mod big_bertha;
+pub(crate) mod muse;
+pub(crate) mod queen_victoria;
+pub(crate) mod trevi_garden;

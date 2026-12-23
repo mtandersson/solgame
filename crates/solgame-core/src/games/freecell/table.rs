@@ -1,5 +1,6 @@
 //! One recipe for the FreeCell relatives that differ only in size, build rules
-//! and what an empty column takes.
+//! and what an empty column takes. Without cells it also covers the open castle
+//! games, and those with a reserve that is never refilled.
 
 use std::sync::Arc;
 
@@ -8,19 +9,23 @@ use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::Rank;
 
-use ZoneRole::{Cell, Tableau};
+use ZoneRole::{Cell, Foundation, Reserve, Tableau};
 
-pub(super) const ALTERNATING: Link = Link {
+pub(in crate::games) const ALTERNATING: Link = Link {
     rank: RankStep::Descending,
     colour: ColourRule::Alternating,
     suit: SuitRule::Any,
 };
-pub(super) const SAME_SUIT: Link = Link {
+pub(in crate::games) const SAME_SUIT: Link = Link {
     colour: ColourRule::Any,
     suit: SuitRule::Same,
     ..ALTERNATING
 };
-pub(super) const OTHER_SUIT: Link = Link {
+pub(in crate::games) const ANY_SUIT: Link = Link {
+    suit: SuitRule::Any,
+    ..SAME_SUIT
+};
+pub(in crate::games) const OTHER_SUIT: Link = Link {
     suit: SuitRule::Different,
     ..SAME_SUIT
 };
@@ -28,29 +33,31 @@ pub(super) const OTHER_SUIT: Link = Link {
 /// Widest top row that still leaves the cards side by side.
 const ROW: u8 = 11;
 
-pub(super) struct Table {
-    pub(super) decks: u8,
-    pub(super) columns: u8,
-    pub(super) cells: u8,
-    pub(super) homes: u8,
-    /// How the deck is dealt; every card is open.
-    pub(super) deal: Vec<DealStep>,
+pub(in crate::games) struct Table {
+    pub(in crate::games) decks: u8,
+    pub(in crate::games) columns: u8,
+    pub(in crate::games) cells: u8,
+    /// Open cards that can be played but not put back.
+    pub(in crate::games) reserves: u8,
+    pub(in crate::games) homes: u8,
+    /// How the deck is dealt.
+    pub(in crate::games) deal: Vec<DealStep>,
     /// What a card may be built on, and which cards move together.
-    pub(super) build: Link,
-    pub(super) max_run: MaxRun,
-    pub(super) empty: EmptyAccepts,
-    pub(super) home_link: Link,
-    pub(super) home_empty: EmptyAccepts,
+    pub(in crate::games) build: Link,
+    pub(in crate::games) max_run: MaxRun,
+    pub(in crate::games) empty: EmptyAccepts,
+    pub(in crate::games) home_link: Link,
+    pub(in crate::games) home_empty: EmptyAccepts,
 }
 
 /// Fill the columns from left to right, row by row, until the deck runs out.
-pub(super) const ALL_TO_COLUMNS: DealStep = DealStep::RoundRobin {
+pub(in crate::games) const ALL_TO_COLUMNS: DealStep = DealStep::RoundRobin {
     role: Tableau,
     face_up: true,
 };
 
 /// Open columns of these heights, with the rest of the deck in the cells.
-pub(super) fn columns_then_cells(heights: Vec<u8>) -> Vec<DealStep> {
+pub(in crate::games) fn columns_then_cells(heights: Vec<u8>) -> Vec<DealStep> {
     let face_up_tail = heights.iter().copied().max().unwrap_or(0);
     vec![
         DealStep::Heights {
@@ -67,11 +74,12 @@ pub(super) fn columns_then_cells(heights: Vec<u8>) -> Vec<DealStep> {
 
 impl Table {
     /// FreeCell with this many columns and cells.
-    pub(super) fn new(decks: u8, columns: u8, cells: u8) -> Self {
+    pub(in crate::games) fn new(decks: u8, columns: u8, cells: u8) -> Self {
         Self {
             decks,
             columns,
             cells,
+            reserves: 0,
             homes: 4 * decks,
             deal: vec![ALL_TO_COLUMNS],
             build: ALTERNATING,
@@ -83,7 +91,7 @@ impl Table {
     }
 
     /// Only Kings start a column, so spare columns do not help to carry a run.
-    pub(super) fn kings_only(self) -> Self {
+    pub(in crate::games) fn kings_only(self) -> Self {
         Self {
             max_run: MaxRun::FreeCellsOnly,
             empty: EmptyAccepts::Rank(Rank::King),
@@ -91,12 +99,12 @@ impl Table {
         }
     }
 
-    pub(super) fn build(self, identity: BuiltinIdentity) -> Arc<GameSpec> {
+    pub(in crate::games) fn build(self, identity: BuiltinIdentity) -> Arc<GameSpec> {
         finish(self.spec(identity))
     }
 
     /// The unvalidated spec, for games with one more rule of their own.
-    pub(super) fn spec(self, identity: BuiltinIdentity) -> GameSpec {
+    pub(in crate::games) fn spec(self, identity: BuiltinIdentity) -> GameSpec {
         let mut spec = common(identity, self.decks, self.columns);
         // Wider tables use the large board, which makes its own rows.
         let stacked = self.columns <= ROW && self.cells + self.homes > ROW;
@@ -111,13 +119,22 @@ impl Table {
             zone
         }));
         let capacity = 52 / 4 * (4 * self.decks / self.homes).max(1);
-        let offset = if stacked { 0 } else { self.cells };
+        let offset = if stacked {
+            0
+        } else if self.cells == 0 {
+            self.columns.saturating_sub(self.homes)
+        } else {
+            self.cells
+        };
         spec.zones.extend(homes(
             self.homes,
             self.homes.is_multiple_of(4),
             capacity,
             offset,
         ));
+        if self.reserves > 0 {
+            self.add_reserves(&mut spec);
+        }
         spec.deal = self.deal;
         spec.rules = routes(self.empty, false, self.home_link, self.home_empty);
         for rule in spec.rules.iter_mut().filter(|rule| rule.to == Tableau) {
@@ -127,12 +144,59 @@ impl Table {
                 rule.max_run = self.max_run;
             }
         }
+        if self.reserves > 0 {
+            let exits: Vec<_> = spec
+                .rules
+                .iter()
+                .filter(|rule| rule.from == Cell)
+                .map(|rule| MoveRule {
+                    from: Reserve,
+                    ..*rule
+                })
+                .collect();
+            spec.rules.extend(exits);
+        }
+        if self.cells == 0 {
+            spec.rules
+                .retain(|rule| rule.from != Cell && rule.to != Cell);
+        }
         spec
+    }
+
+    /// Rows of seven reserve cards, with the homes at the end of the last row.
+    fn add_reserves(&self, spec: &mut GameSpec) {
+        const ACROSS: u8 = 7;
+        let rows = self.reserves.div_ceil(ACROSS);
+        let (mut cells, mut homes) = (0, 0);
+        for zone in &mut spec.zones {
+            match zone.role {
+                Cell => {
+                    zone.grid = (ROW - self.cells + cells, 0);
+                    cells += 1;
+                }
+                Foundation => {
+                    zone.grid = (ACROSS + homes, rows - 1);
+                    homes += 1;
+                }
+                // The large board makes its own rows.
+                _ if self.columns <= ROW => zone.grid.1 = rows,
+                _ => {}
+            }
+        }
+        spec.zones.extend((0..self.reserves).map(|i| {
+            ZoneSpec::new(
+                format!("reserve{}", i + 1),
+                Reserve,
+                Layout::Pile,
+                (i % ACROSS, i / ACROSS),
+            )
+            .capacity(1)
+        }));
     }
 }
 
 /// Homes that go on from King to Ace.
-pub(super) const UP_SUITED_WRAP: Link = Link {
+pub(in crate::games) const UP_SUITED_WRAP: Link = Link {
     rank: RankStep::AscendingWrap,
     ..UP_SUITED
 };

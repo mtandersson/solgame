@@ -37,7 +37,7 @@ pub fn three_keys() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, three_keys, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::FreeCell,
+    family: Family::CellsAndStock,
     rules: RuleText {
         summary: "Build down regardless of suit. Move single cards.",
         layout: "3 holding cells. Deal across ten columns (5, 4, 3, 2, 1, 2, 3, 4, 5, 4 cards). Expose up to 2 per column.",

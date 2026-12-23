@@ -104,7 +104,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ba
         board: BoardProfile::Columns(Strip::ThirteenHomes),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::BakersDozen,
     rules: RuleText {
         summary: "Build four suited foundations from thirteen columns with no spare cells.",
         layout: "Each column begins with four open cards. Kings sit at the bottom of their own column.",

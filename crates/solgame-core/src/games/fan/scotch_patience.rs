@@ -31,7 +31,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, sc
         board: BoardProfile::Grid(Grid::Fans(9)),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Fans,
     rules: RuleText {
         summary: "Build down by rank in the fans and switch colours as you build up at home.",
         layout: "Seventeen fans have three face-up cards and the last fan has one; all four foundations start empty.",

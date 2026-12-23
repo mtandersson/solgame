@@ -125,34 +125,3 @@ fn unreadable_history_is_not_reported_as_not_started() {
         [Variant::DRAW_ONE]
     );
 }
-
-#[test]
-fn every_filter_has_its_own_space_in_both_layouts() {
-    for size in [
-        vec2(1000., 685.),
-        vec2(1600., 1040.),
-        vec2(640., 360.),
-        vec2(640., 480.),
-        vec2(720., 1100.),
-    ] {
-        let picker = Catalog::new(Variant::DRAW_ONE);
-        let layout = Frame::new(size).layout;
-        let filters: Vec<_> = (0..picker.filter_count())
-            .map(|i| layout.rail(i))
-            .chain((0..STATUS_CHIPS).map(|i| layout.chip(i)))
-            .collect();
-        for (i, rect) in filters.iter().enumerate() {
-            for other in &filters[i + 1..] {
-                assert!(!rect.overlaps(other), "{size:?}: {rect:?} {other:?}");
-            }
-            for control in [GALLERY, FILTER, SORT, SURPRISE, BACK] {
-                assert!(
-                    !rect.overlaps(&layout.control(control)),
-                    "{size:?}: {rect:?}"
-                );
-            }
-            assert!(rect.right() <= 974. + layout.lower_right().x);
-            assert!(rect.bottom() < 554. + layout.lower_left().y);
-        }
-    }
-}

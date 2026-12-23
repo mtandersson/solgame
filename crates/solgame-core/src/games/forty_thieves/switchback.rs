@@ -39,7 +39,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
     switchback,
     CatalogDetails {
         desktop: DesktopProfile::DEFAULT,
-        family: Family::FreeCell,
+        family: Family::FortyThieves,
         rules: RuleText {
             summary: "Build up or down by alternating colour. Move single cards.",
             layout: "Deal across ten columns (2, 3, 4, 5, 6, 6, 5, 4, 3, 2 cards). All face up.",

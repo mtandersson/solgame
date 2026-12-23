@@ -35,7 +35,7 @@ pub fn brigade() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, brigade, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }), ..DesktopProfile::DEFAULT },
-    family: Family::Klondike,
+    family: Family::Reserves,
     rules: RuleText {
         summary: "Build down on the tableau with a reserve that can only be used once.",
         layout: "Seven open columns of five and thirteen single-card reserves. Aces start at home.",

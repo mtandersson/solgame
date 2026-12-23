@@ -19,7 +19,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fl
         board: BoardProfile::Grid(Grid::ReserveRows),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::FreeCell,
+    family: Family::Reserves,
     rules: RuleText {
         summary: "Build four foundations with help from a bouquet of sixteen open cards.",
         layout: "Six open columns hold six cards each. The rest are available individually in the bouquet.",

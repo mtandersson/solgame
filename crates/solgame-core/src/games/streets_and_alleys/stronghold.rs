@@ -52,7 +52,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, st
         board: BoardProfile::Columns(Strip::CastleCell),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Castles,
     rules: RuleText {
         summary: "Use a single holding cell to open up a fully visible game.",
         layout: "The first four columns start with seven cards and the other four with six. All cards are face up; the cell and foundations are empty.",

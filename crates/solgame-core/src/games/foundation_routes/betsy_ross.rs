@@ -16,7 +16,7 @@ pub fn betsy_ross() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, betsy_ross, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 120 }), ..DesktopProfile::DEFAULT },
-    family: Family::Other,
+    family: Family::Calculation,
     rules: RuleText {
         summary: "Use the waste to complete four progressions with no holding piles.",
         layout: "The immovable A, 2, 3 and 4 mark each foundation's step. The four playable foundations begin at 2, 4, 6 and 8.",

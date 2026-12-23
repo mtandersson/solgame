@@ -28,7 +28,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ch
         board: BoardProfile::Columns(Strip::CastleHomes(10)),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Castles,
     rules: RuleText {
         summary: "Choose the first foundation rank and build round the ends of the ranks.",
         layout: "Ten fully exposed columns start with six cards in each of the first two and five in each of the others. All four foundations are empty.",

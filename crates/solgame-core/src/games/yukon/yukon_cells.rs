@@ -42,7 +42,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, yu
         board: BoardProfile::Columns(Strip::TwoCellsSeven),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Klondike,
+    family: Family::Yukon,
     rules: RuleText {
         summary: "Give a trapped top card a temporary home in one of two cells.",
         layout: "The seven columns use the regular Yukon deal. The two cells and four foundations start empty.",

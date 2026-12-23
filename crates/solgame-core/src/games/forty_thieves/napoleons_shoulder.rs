@@ -43,7 +43,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
             board: BoardProfile::Columns(Strip::WideStock(12)),
             ..DesktopProfile::DEFAULT
         },
-        family: Family::FreeCell,
+        family: Family::FortyThieves,
         rules: RuleText {
             summary: "Build down by rank and reserve empty columns for cards from the waste.",
             layout: "Twelve columns start with four open cards each.",

@@ -39,7 +39,7 @@ pub fn napoleons_square() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, napoleons_square, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(12)), ..DesktopProfile::DEFAULT },
-    family: Family::FreeCell,
+    family: Family::FortyThieves,
     rules: RuleText {
         summary: "Build down with suited runs and build up suited foundations.",
         layout: "Twelve columns of four open cards; 56 cards in the stock.",

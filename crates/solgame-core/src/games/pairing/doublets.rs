@@ -19,7 +19,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
         board: BoardProfile::Columns(Strip::PairingColumns { columns: 12, refill: true }),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Pyramid,
+    family: Family::Pairs,
     rules: RuleText {
         summary: "Clear the table by removing equal ranks in pairs.",
         layout: "Twelve columns contain four cards each and only their tops are visible. Four cards start in a hidden refill pile.",

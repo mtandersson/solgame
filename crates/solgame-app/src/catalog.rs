@@ -9,6 +9,7 @@ use std::hash::{BuildHasher, Hasher};
 use std::io;
 
 mod favorites_store;
+mod filters;
 mod gallery;
 mod layout;
 mod own_rules;
@@ -22,10 +23,13 @@ pub use own_rules::load as load_own_rules;
 use own_rules::{Editor, Outcome as EditorOutcome};
 use play_status::{PlayStatus, STATUS_CHIPS};
 use solgame_app::history::Summary;
-use solgame_core::{engine::registry::Family, scoring::Mode};
+use solgame_core::{
+    engine::registry::{Difficulty, Family},
+    scoring::Mode,
+};
 const MAX_QUERY: usize = 32;
-/// Sidebar position after All games, Favorites and Recent.
-const FIRST_FAMILY: usize = 3;
+/// Sidebar position after All games, Favorites, Recent and For beginners.
+const FIRST_FAMILY: usize = 4;
 
 fn search_byte(character: char) -> Option<u8> {
     (character.is_ascii_alphanumeric() || matches!(character, ' ' | '-' | '?'))
@@ -109,11 +113,16 @@ pub struct Catalog {
     favorites_only: bool,
     recent: Vec<Variant>,
     recent_only: bool,
+    beginners_only: bool,
+    decks: Option<u8>,
+    difficulty: Option<Difficulty>,
     status: Option<PlayStatus>,
     focus: Focus,
     family: Option<Family>,
     families: Vec<Family>,
     rail_index: usize,
+    /// The first group on screen when they do not all fit.
+    rail_top: usize,
     sort: Sort,
     stats: Option<Result<Summary, ()>>,
     save_failed: bool,
@@ -208,11 +217,15 @@ impl Catalog {
             favorites_only: false,
             recent: crate::recent_games::load(),
             recent_only: false,
+            beginners_only: false,
+            decks: None,
+            difficulty: None,
             status: None,
             focus: Focus::Search,
             family: None,
             families: families(),
             rail_index: 0,
+            rail_top: 0,
             sort: Sort::Catalog,
             stats: None,
             save_failed: false,
@@ -275,6 +288,8 @@ impl Catalog {
         if !self.matches.contains(&selected) {
             self.query.clear();
             self.status = None;
+            self.decks = None;
+            self.difficulty = None;
             self.choose_filter(0);
         }
         self.focus = Focus::Gallery;
@@ -361,7 +376,9 @@ impl Catalog {
                     v.title(),
                     self.family.is_none_or(|f| f == v.metadata().family)
                         && (!self.favorites_only || self.favorites[i])
-                        && (!self.recent_only || self.recent.contains(v)),
+                        && (!self.recent_only || self.recent.contains(v))
+                        && (!self.beginners_only || self.for_beginners(i))
+                        && self.fits(i),
                 )
             }),
             &query,
@@ -425,6 +442,8 @@ impl Catalog {
         self.family = self.families.get(pos.wrapping_sub(FIRST_FAMILY)).copied();
         self.favorites_only = pos == 1;
         self.recent_only = pos == 2;
+        self.beginners_only = pos == 3;
+        self.follow_rail();
         self.rebuild();
     }
 
@@ -434,9 +453,15 @@ impl Catalog {
 
     fn active(&self, i: usize) -> bool {
         match i {
-            0 => !self.favorites_only && !self.recent_only && self.family.is_none(),
+            0 => {
+                !self.favorites_only
+                    && !self.recent_only
+                    && !self.beginners_only
+                    && self.family.is_none()
+            }
             1 => self.favorites_only,
             2 => self.recent_only,
+            3 => self.beginners_only,
             _ => self
                 .families
                 .get(i - FIRST_FAMILY)
@@ -451,6 +476,7 @@ impl Catalog {
             self.favorites_only = !self.favorites_only;
             self.rail_index = 1;
         }
+        self.follow_rail();
         self.rebuild();
     }
     fn page(&mut self, next: bool) {
@@ -583,6 +609,7 @@ impl Catalog {
             self.layout = frame.layout;
             self.last_tile = None;
             self.follow_selection();
+            self.follow_rail();
         }
     }
 
@@ -710,9 +737,21 @@ impl Catalog {
                 self.place_caret(field, mouse.x);
                 return CatalogAction::KeepOpen;
             }
-            if let Some(pos) =
-                (0..self.filter_count()).find(|&i| self.layout.rail(i).contains(mouse))
-            {
+            if self.page_rail(mouse) {
+                return CatalogAction::KeepOpen;
+            }
+            if self.layout.control(DECKS).contains(mouse) {
+                self.focus = Focus::Decks;
+                self.cycle_decks();
+                return CatalogAction::KeepOpen;
+            }
+            if self.layout.control(DIFFICULTY).contains(mouse) {
+                self.focus = Focus::Difficulty;
+                self.cycle_difficulty();
+                return CatalogAction::KeepOpen;
+            }
+            let entry = self.rail_entries().find(|(_, r)| r.contains(mouse));
+            if let Some((pos, _)) = entry {
                 self.focus = Focus::Rail;
                 self.choose_filter(pos);
                 return CatalogAction::KeepOpen;
@@ -739,7 +778,8 @@ impl Catalog {
                 return CatalogAction::KeepOpen;
             }
         }
-        if self.scroll(mouse, mouse_wheel().1) {
+        let wheel = mouse_wheel().1;
+        if self.scroll(mouse, wheel) || self.scroll_rail(mouse, wheel) {
             return CatalogAction::KeepOpen;
         }
         if is_key_pressed(F3) {
@@ -776,6 +816,8 @@ impl Catalog {
                         .saturating_add_signed(delta.signum())
                         .min(STATUS_CHIPS - 1);
                     self.choose_status(pos);
+                } else if matches!(self.focus, Focus::Decks | Focus::Difficulty) {
+                    self.step_filter(delta > 0);
                 } else {
                     self.focus = Focus::Gallery;
                     if delta.abs() == 1 {
@@ -797,7 +839,7 @@ impl Catalog {
                 return CatalogAction::KeepOpen;
             }
         }
-        if is_key_pressed(Enter) && matches!(self.focus, Focus::Rail | Focus::Status) {
+        if is_key_pressed(Enter) && !matches!(self.focus, Focus::Search | Focus::Gallery) {
             self.focus = Focus::Gallery;
             return CatalogAction::KeepOpen;
         }

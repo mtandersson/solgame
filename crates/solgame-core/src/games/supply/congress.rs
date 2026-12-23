@@ -72,7 +72,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, co
         board: BoardProfile::Grid(Grid::StockLattice { fan_height: 120 }),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::ShortPiles,
     rules: RuleText {
         summary: "Keep eight single-card starts moving as the supply repairs gaps.",
         layout: "Two decks deal one card to each tableau pile and one to the waste. Eight suited foundations start empty.",

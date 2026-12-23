@@ -76,7 +76,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ea
         board: BoardProfile::Grid(Grid::StockLattice { fan_height: 160 }),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Canfield,
     rules: RuleText {
         summary: "Refill the wings from a hidden reserve while you build home around a dealt rank.",
         layout: "One card sets the shared foundation rank. Eight wing piles have one open card each, the waste starts with one, and thirteen reserve cards start face down.",

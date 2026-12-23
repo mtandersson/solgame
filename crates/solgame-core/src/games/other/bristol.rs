@@ -127,7 +127,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, br
         board: BoardProfile::Columns(Strip::EightMultiWaste),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::ShortPiles,
     rules: RuleText {
         summary: "Build four mixed-suit foundations using the tops of three separate waste piles.",
         layout: "Eight columns start with three open cards each. Kings sit at the bottom of their own column.",

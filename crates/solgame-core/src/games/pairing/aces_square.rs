@@ -36,7 +36,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ac
         board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Pyramid,
+    family: Family::Pairs,
     rules: RuleText {
         summary: "Match non-Aces of the same suit in a shared row or column.",
         layout: "Sixteen open cards fill a four-by-four grid; the other thirty-six start in stock.",

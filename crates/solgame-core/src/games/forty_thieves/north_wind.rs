@@ -36,7 +36,7 @@ pub fn north_wind() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, north_wind, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::FreeCell,
+    family: Family::CellsAndStock,
     rules: RuleText {
         summary: "Build up by alternating colour. Move single cards.",
         layout: "4 holding cells. Deal across ten columns (6, 5, 4, 3, 2, 1, 1, 2, 3, 4 cards). Expose up to 3 per column.",

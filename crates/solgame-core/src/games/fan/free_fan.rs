@@ -62,7 +62,7 @@ pub fn free_fan() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, free_fan, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 155 }), ..DesktopProfile::DEFAULT },
-    family: Family::Other,
+    family: Family::Fans,
     rules: RuleText {
         summary: "Build four suited foundations from the exposed fans.",
         layout: "Seventeen open fans of three cards, one final single card, and two empty cells.",

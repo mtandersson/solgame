@@ -32,7 +32,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
             board: BoardProfile::Columns(Strip::WideStock(12)),
             ..DesktopProfile::DEFAULT
         },
-        family: Family::FreeCell,
+        family: Family::FortyThieves,
         rules: RuleText {
             summary: "Build down with single cards and build eight suited foundations.",
             layout: "12 columns start with 1 open card each; 92 cards remain in the stock.",

@@ -16,7 +16,7 @@ pub fn mississippi() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mississippi, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
-    family: Family::Klondike,
+    family: Family::Yukon,
     rules: RuleText {
         summary: "Move exposed tails and add more cards a row at a time.",
         layout: "7 columns have one through 7 cards, with only their top cards open. The stock has 76 cards.",

@@ -85,7 +85,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, mo
         board: BoardProfile::Grid(Grid::FiveByFive),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Pyramid,
+    family: Family::Pairs,
     rules: RuleText {
         summary: "Pair neighboring cards of equal rank, and choose when to close the gaps.",
         layout: "The grid starts with twenty-five open cards across five rows, with twenty-seven more in stock.",

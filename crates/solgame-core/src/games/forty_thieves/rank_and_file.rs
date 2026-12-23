@@ -16,7 +16,7 @@ pub fn rank_and_file() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, rank_and_file, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::Klondike,
+    family: Family::FortyThieves,
     rules: RuleText {
         summary: "Move packed runs between ten columns while uncovering the hidden cards.",
         layout: "Each column holds three face-down cards under one face-up card. Two decks supply eight empty foundations and 64 cards in the stock.",

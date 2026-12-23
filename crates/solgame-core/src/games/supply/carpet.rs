@@ -49,7 +49,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ca
         board: BoardProfile::Grid(Grid::StockLattice { fan_height: 110 }),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::ShortPiles,
     rules: RuleText {
         summary: "Use twenty single-card pockets to uncover cards for the foundations.",
         layout: "Four Aces start at home, twenty open cards make a four-by-five carpet, and the waste starts with one card.",

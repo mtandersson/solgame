@@ -24,7 +24,7 @@ pub fn russian() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, russian, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Columns(Strip::SevenSuited), safe_home: true, ..DesktopProfile::DEFAULT },
-    family: Family::Klondike,
+    family: Family::Yukon,
     rules: RuleText {
         summary: "Carry exposed groups together and build down within a suit.",
         layout: "The first column holds one open card. The other columns have one through six hidden cards plus five open cards apiece.",

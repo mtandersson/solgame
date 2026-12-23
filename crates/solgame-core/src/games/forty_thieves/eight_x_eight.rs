@@ -22,7 +22,7 @@ pub fn eight_x_eight() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eight_x_eight, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Columns(Strip::EightCompact), ..DesktopProfile::DEFAULT },
-    family: Family::FreeCell,
+    family: Family::FortyThieves,
     rules: RuleText {
         summary: "Build down with alternating colours across eight columns.",
         layout: "Eight open columns of eight cards. The waste starts empty.",

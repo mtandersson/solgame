@@ -30,7 +30,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, od
         board: BoardProfile::Columns(Strip::SevenSuited),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Klondike,
+    family: Family::Yukon,
     rules: RuleText {
         summary: "Uncover cards from a mirrored tableau by moving exposed tails in the same suit.",
         layout: "Each column starts with three hidden cards. The two outside columns have three open cards; each middle column has five.",

@@ -35,7 +35,7 @@ pub fn raglan() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, raglan, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }), ..DesktopProfile::DEFAULT },
-    family: Family::Klondike,
+    family: Family::Reserves,
     rules: RuleText {
         summary: "Build down on the tableau with a reserve that can only be used once.",
         layout: "Nine open columns of one through seven cards, then two more of seven. Six cards sit in single-card reserves. Aces start at home.",

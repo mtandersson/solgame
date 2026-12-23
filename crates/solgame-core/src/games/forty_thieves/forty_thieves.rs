@@ -16,7 +16,7 @@ pub fn forty_thieves() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, forty_thieves, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::FreeCell,
+    family: Family::FortyThieves,
     rules: RuleText {
         summary: "Make room in ten columns and build eight foundations with two decks.",
         layout: "Deal four face-up cards to each of ten columns and leave the other 64 in the stock.",

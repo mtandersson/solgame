@@ -39,7 +39,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ru
         board: BoardProfile::Columns(Strip::SevenSuited),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Klondike,
+    family: Family::Yukon,
     rules: RuleText {
         summary: "Open a pointed layout by mixing same-suit tail moves with four stock rounds.",
         layout: "Seven columns start at heights 1, 3, 5, 7, 5, 3 and 1. Only each column's top card is face up. The stock holds the other 27 cards.",

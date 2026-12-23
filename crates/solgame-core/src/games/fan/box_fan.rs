@@ -55,7 +55,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
             board: BoardProfile::Grid(Grid::StockLattice { fan_height: 128 }),
             ..DesktopProfile::DEFAULT
         },
-        family: Family::Other,
+        family: Family::Fans,
         rules: RuleText {
             summary: "Build four suited foundations from the exposed fans.",
             layout: "Sixteen open fans of three cards form a square. All four Aces start at home.",

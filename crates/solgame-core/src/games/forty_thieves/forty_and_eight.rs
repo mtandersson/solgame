@@ -33,7 +33,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fo
         board: BoardProfile::Columns(Strip::EightCompact),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Klondike,
+    family: Family::FortyThieves,
     rules: RuleText {
         summary: "Build suited foundations with eight open columns and one stock recycle.",
         layout: "Two decks supply eight columns of five open cards each. The 64 undealt cards become the stock.",

@@ -20,7 +20,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, su
         board: BoardProfile::Grid(Grid::Fans(9)),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Fans,
     rules: RuleText {
         summary: "Build down in any suit across open fans; shuffle them when you run out of moves.",
         layout: "Seventeen fans have three face-up cards and the last fan has one. The four suited foundations start empty.",

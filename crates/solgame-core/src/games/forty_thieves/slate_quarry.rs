@@ -35,7 +35,7 @@ pub fn slate_quarry() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, slate_quarry, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::FreeCell,
+    family: Family::CellsAndStock,
     rules: RuleText {
         summary: "Build down in suit. Move single cards.",
         layout: "4 holding cells. Deal across ten columns (4, 4, 4, 4, 2, 2, 4, 4, 4, 4 cards). Expose up to 1 per column.",

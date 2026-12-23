@@ -19,7 +19,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ve
         board: BoardProfile::Grid(Grid::StockLattice { fan_height: 240 }),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Pyramid,
+    family: Family::Pairs,
     rules: RuleText {
         summary: "Clear the table by removing equal ranks in pairs.",
         layout: "Seven open columns hold six cards each except the seven-card middle column. Nine single-card reserves are open.",

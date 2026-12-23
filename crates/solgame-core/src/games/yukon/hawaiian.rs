@@ -41,7 +41,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ha
         board: BoardProfile::Columns(Strip::TenReserve),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Klondike,
+    family: Family::Yukon,
     rules: RuleText {
         summary: "Work through an open reserve while building ten columns from two decks.",
         layout: "Ten columns receive five open cards each. A single open reserve holds the other 54 cards, with eight empty foundations.",

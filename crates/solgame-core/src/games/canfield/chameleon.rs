@@ -33,7 +33,7 @@ pub fn chameleon() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, chameleon, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::ReserveColumns), ..DesktopProfile::DEFAULT },
-    family: Family::Klondike,
+    family: Family::Canfield,
     rules: RuleText {
         summary: "Build suited homes from a dealt base while linking tableau cards by rank alone.",
         layout: "Twelve cards form the reserve, three cards start the tableau and one card sets the common base rank. The other 36 form the stock.",

@@ -40,7 +40,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
             board: BoardProfile::Columns(Strip::ThirteenHomes),
             ..DesktopProfile::DEFAULT
         },
-        family: Family::FreeCell,
+        family: Family::BakersDozen,
         rules: RuleText {
             summary: "Build down by rank and reserve vacancies for Kings.",
             layout: "Thirteen open columns of four cards, dealt without rearranging Kings.",

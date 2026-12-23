@@ -26,7 +26,7 @@ pub fn diplomat() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, diplomat, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Columns(Strip::EightCompact), ..DesktopProfile::DEFAULT },
-    family: Family::FreeCell,
+    family: Family::FortyThieves,
     rules: RuleText {
         summary: "Build down on the tableau of any suit or colour and build suited foundations.",
         layout: "Eight columns of four open cards.",

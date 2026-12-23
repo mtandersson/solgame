@@ -36,7 +36,7 @@ pub fn redwood_trail() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, redwood_trail, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::FreeCell,
+    family: Family::CellsAndStock,
     rules: RuleText {
         summary: "Build down by matching colour. Move single cards.",
         layout: "3 holding cells. Deal across ten columns (2, 2, 2, 4, 4, 4, 4, 2, 2, 2 cards). Expose up to 1 per column.",

@@ -19,7 +19,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, la
         board: BoardProfile::Grid(Grid::Fans(9)),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Fans,
     rules: RuleText {
         summary: "Uncover Aces from eighteen open fans and shuffle the remaining fans when stuck.",
         layout: "Seventeen fans have three face-up cards and the last fan has one; all four foundations start empty.",

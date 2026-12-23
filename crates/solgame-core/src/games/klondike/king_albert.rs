@@ -24,7 +24,7 @@ pub fn king_albert() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, king_albert, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }), ..DesktopProfile::DEFAULT },
-    family: Family::Klondike,
+    family: Family::Reserves,
     rules: RuleText {
         summary: "Build down on the tableau with a reserve that can only be used once.",
         layout: "Nine open columns of one through nine cards and seven single-card reserves.",

@@ -26,7 +26,7 @@ pub fn limited() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, limited, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(12)), ..DesktopProfile::DEFAULT },
-    family: Family::FreeCell,
+    family: Family::FortyThieves,
     rules: RuleText {
         summary: "Build down on the tableau in the same suit and build suited foundations.",
         layout: "Twelve columns of three open cards.",

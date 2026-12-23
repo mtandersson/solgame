@@ -16,7 +16,7 @@ pub fn haystack() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, haystack, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }), ..DesktopProfile::DEFAULT },
-    family: Family::Klondike,
+    family: Family::Reserves,
     rules: RuleText {
         summary: "Build down by alternating colour with one stacked reserve.",
         layout: "Nine open columns of 8, 8, 4, 2, 0, 2, 4, 8 and 8 cards. An eight-card reserve sits above them.",

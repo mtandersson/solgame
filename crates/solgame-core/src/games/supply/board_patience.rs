@@ -46,7 +46,7 @@ pub fn board_patience() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, board_patience, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 340 }), ..DesktopProfile::DEFAULT },
-    family: Family::FreeCell,
+    family: Family::Castles,
     rules: RuleText {
         summary: "Build up or down by alternating colour; all homes start on the opening rank.",
         layout: "The first card is dealt to its suited home. The first column holds six open cards; nine more hold five each.",

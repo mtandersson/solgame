@@ -47,7 +47,7 @@ pub fn deuces() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, deuces, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::Other,
+    family: Family::FortyThieves,
     rules: RuleText {
         summary: "Build eight suited foundations from Two through King, then Ace.",
         layout: "Two decks. Each suit has two home piles, each seeded with a Two. Ten tableau columns start with one card each.",

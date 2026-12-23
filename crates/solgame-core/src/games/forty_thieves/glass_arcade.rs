@@ -36,7 +36,7 @@ pub fn glass_arcade() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, glass_arcade, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::FreeCell,
+    family: Family::CellsAndStock,
     rules: RuleText {
         summary: "Build up or down by matching colour. Move single cards.",
         layout: "4 holding cells. Deal across ten columns (4, 2, 4, 2, 4, 2, 4, 2, 4, 2 cards). All face up.",

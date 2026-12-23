@@ -22,7 +22,7 @@ pub fn stonewall() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, stonewall, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::ReserveRows), ..DesktopProfile::DEFAULT },
-    family: Family::Klondike,
+    family: Family::Reserves,
     rules: RuleText {
         summary: "Build down on the tableau with a reserve that can only be used once.",
         layout: "Six columns of six cards, alternating face down and face up, plus sixteen open single-card reserves.",

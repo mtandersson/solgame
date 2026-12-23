@@ -131,7 +131,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, au
         board: BoardProfile::Columns(Strip::SevenSuited),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Klondike,
+    family: Family::Yukon,
     rules: RuleText {
         summary: "Move open packets even when the cards inside them are out of sequence.",
         layout: "Seven columns start with four open cards each. The 24 remaining cards form the stock; the waste and foundations start empty.",

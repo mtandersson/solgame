@@ -91,7 +91,7 @@ pub fn aces_and_kings() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, aces_and_kings, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 362 }), ..DesktopProfile::DEFAULT },
-    family: Family::Other,
+    family: Family::Calculation,
     rules: RuleText {
         summary: "Move compatible top cards between foundations that grow in opposite directions.",
         layout: "Eight foundations start empty. The two open reserves hold thirteen cards each, and four temporary slots start with a single card each.",

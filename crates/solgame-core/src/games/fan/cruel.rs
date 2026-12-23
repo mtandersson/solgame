@@ -31,7 +31,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cr
         board: BoardProfile::Grid(Grid::Fans(6)),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Fans,
     rules: RuleText {
         summary: "Build down in suit, and redeal the twelve fans without changing the order of the cards.",
         layout: "The Aces start at home, and the other cards form twelve open fans of four.",

@@ -35,7 +35,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
         board: BoardProfile::Grid(Grid::Fans(8)),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Fans,
     rules: RuleText {
         summary: "Build down in suit across sixteen open fans, starting with the Aces at home.",
         layout: "Each suit starts with its Ace in the foundation. The other cards are dealt into sixteen open fans of three.",

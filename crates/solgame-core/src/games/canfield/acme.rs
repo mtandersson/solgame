@@ -33,7 +33,7 @@ pub fn acme() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, acme, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::ReserveColumns), ..DesktopProfile::DEFAULT },
-    family: Family::Klondike,
+    family: Family::Canfield,
     rules: RuleText {
         summary: "Build four suited homes from predealt Aces.",
         layout: "Four Aces start the foundations, thirteen cards form the reserve and four cards start the tableau. The other 31 form the stock.",

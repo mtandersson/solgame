@@ -56,7 +56,7 @@ pub fn castle_of_indolence() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, castle_of_indolence, CatalogDetails {
     desktop: DesktopProfile { board: BoardProfile::Grid(Grid::StockLattice { fan_height: 260 }), ..DesktopProfile::DEFAULT },
-    family: Family::FreeCell,
+    family: Family::Reserves,
     rules: RuleText {
         summary: "Build down by rank and work through four reserves.",
         layout: "Eight open columns of seven, seven, seven, seven, six, six, six and six cards. Four open reserves hold thirteen cards each.",

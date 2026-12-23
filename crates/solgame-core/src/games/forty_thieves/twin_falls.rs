@@ -38,7 +38,7 @@ pub fn twin_falls() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, twin_falls, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::FreeCell,
+    family: Family::CellsAndStock,
     rules: RuleText {
         summary: "Build up or down by matching colour. Move ordered runs.",
         layout: "2 holding cells. Deal across ten columns (1, 2, 3, 4, 5, 4, 3, 2, 1, 2 cards). Expose up to 2 per column.",

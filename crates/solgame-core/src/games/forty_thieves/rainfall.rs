@@ -35,7 +35,7 @@ pub fn rainfall() -> Arc<GameSpec> {
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, rainfall, CatalogDetails {
     desktop: DesktopProfile::DEFAULT,
-    family: Family::FreeCell,
+    family: Family::CellsAndStock,
     rules: RuleText {
         summary: "Build down by alternating colour. Move ordered runs.",
         layout: "2 holding cells. Deal across ten columns (2, 2, 2, 2, 2, 2, 2, 2, 2, 2 cards). Expose up to 1 per column.",

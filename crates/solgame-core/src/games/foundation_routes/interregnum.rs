@@ -78,7 +78,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, in
         board: BoardProfile::Grid(Grid::StockLattice { fan_height: 280 }),
         ..DesktopProfile::DEFAULT
     },
-    family: Family::Other,
+    family: Family::Calculation,
     rules: RuleText {
         summary: "Each foundation follows the rank of the indicator above it.",
         layout: "Eight open indicators sit above eight empty foundations. Eight tableau columns each start with one open card.",

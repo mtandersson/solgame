@@ -91,7 +91,7 @@ use deal_motion::{DealMotion, DealPointer};
 use foundation_motion::FoundationMotion;
 use look_picker::{Kind as PickerKind, LookPicker};
 use macroquad::prelude::*;
-use solgame_app::history::{AttemptId, History, RecordedScore, Win};
+use solgame_app::history::{AttemptId, History, RecordedScore, Summary, Win};
 use solgame_app::resume::Store;
 use solgame_app::spec_game::SpecGame;
 use solgame_core::DrawProfile;
@@ -415,6 +415,20 @@ fn persist_appearance(look: Appearance) {
 const MODE_RECT: Rect = chrome::Tool::Change.rect();
 const HISTORY_RECT: Rect = chrome::Tool::History.rect();
 const HELP_RECT: Rect = chrome::Tool::Help.rect();
+
+fn load_totals(
+    history: &std::io::Result<History>,
+    stats: &mut statistics::Statistics,
+) -> Result<Summary, String> {
+    let totals = history
+        .as_ref()
+        .map_err(ToString::to_string)
+        .and_then(|store| stats.summarize(store));
+    if let Err(error) = &totals {
+        eprintln!("Could not summarize local game history: {error}");
+    }
+    totals
+}
 
 /// The list beside the statistics: past deals, or one game's high scores.
 fn load_past_deals(
@@ -1031,6 +1045,7 @@ async fn main() {
     auto_policy::load();
     prevent_quit();
     let mut look = Appearance::load();
+    statistics::begin_session();
     let history = History::for_user();
     let explicit_seed = std::env::args().skip(1).any(|arg| arg == "--seed");
     let (checkpoint, selection) = if explicit_seed {
@@ -2301,12 +2316,7 @@ async fn main() {
                 next_auto = get_time() + 0.22;
             } else if recent.is_none() {
                 stats.open(active_variant.history_variant());
-                history_summary = Some(
-                    history
-                        .as_ref()
-                        .map_err(ToString::to_string)
-                        .and_then(|store| store.summary().map_err(|e| e.to_string())),
-                );
+                history_summary = Some(load_totals(&history, &mut stats));
                 recent = Some(load_past_deals(&history, &mut stats));
             } else if !escape
                 && shortcut(
@@ -2326,19 +2336,8 @@ async fn main() {
                     history_selection = history_replay::Selection::default();
                     recent = Some(load_past_deals(&history, &mut stats));
                 }
-                history_summary = if !leave_scores {
-                    None
-                } else {
-                    let totals = history
-                        .as_ref()
-                        .map_err(ToString::to_string)
-                        .and_then(|store| store.summary().map_err(|error| error.to_string()));
-                    if let Err(error) = &totals {
-                        eprintln!("Could not summarize local game history: {error}");
-                    }
-                    Some(totals)
-                };
-            } else if matches!(history_summary, Some(Ok(_))) && !escape {
+                history_summary = leave_scores.then(|| load_totals(&history, &mut stats));
+            } else if let (Some(Ok(summary)), false) = (&history_summary, escape) {
                 if shortcut(
                     is_key_pressed(KeyCode::Enter),
                     left_pressed,
@@ -2351,8 +2350,8 @@ async fn main() {
                     recent = Some(load_past_deals(&history, &mut stats));
                     history_summary = None;
                 } else if let Ok(store) = &history {
-                    if stats.input(history_mouse, left_pressed, store) {
-                        history_summary = Some(store.summary().map_err(|e| e.to_string()));
+                    if stats.input(history_mouse, left_pressed, summary, store) {
+                        history_summary = Some(load_totals(&history, &mut stats));
                         recent = Some(stats.load(store));
                         history_selection = history_replay::Selection::default();
                     }

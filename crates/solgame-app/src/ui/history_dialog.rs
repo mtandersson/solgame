@@ -43,17 +43,22 @@ pub(crate) fn history_body(
     dialog_style::panel(HISTORY_PANEL);
     let scores = statistics.high_scores;
     let title = match (summary, scores) {
+        (Some(_), _) if statistics.shows_charts() => "Charts",
         (Some(_), _) => "Statistics",
         (None, Some(_)) => "High scores",
         (None, None) => "Past deals",
     };
-    words(title, 183., 148., 36., rgb(palette().ink));
+    // The table and the charts use the full width.
+    let left = if summary.is_some() { 62. } else { 184. };
+    words(title, left - 1., 148., 36., rgb(palette().ink));
     let subtitle = match (summary, scores) {
-        (Some(Ok(summary)), _) => overall_line(summary.overall()),
+        (Some(Ok(summary)), _) => statistics
+            .scope()
+            .unwrap_or_else(|| overall_line(summary.overall())),
         (None, Some(game)) => game.title().to_owned(),
         _ => "Local history only".to_owned(),
     };
-    words(&subtitle, 184., 178., 18., rgb(palette().muted));
+    words(&subtitle, left, 178., 18., rgb(palette().muted));
     shortcut_button(
         HISTORY_VIEW,
         match (summary, scores) {

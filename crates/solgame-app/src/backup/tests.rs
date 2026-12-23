@@ -327,3 +327,17 @@ fn a_damaged_newer_or_foreign_file_is_refused() {
     assert!(home.0.apply_staged().is_none());
     assert_eq!(home.0.backup(None).unwrap().files, good.files);
 }
+
+#[test]
+fn own_pictures_come_along() {
+    let (from, to) = (Home::new("pictures-from"), Home::new("pictures-to"));
+    // Larger than any setting may be.
+    let picture = vec![7; MAX_SETTING + 1];
+    from.put("config/own-table.picture", &picture);
+    from.put("config/own-back.picture", "");
+    let backup = from.0.backup(None).unwrap();
+    to.import(&backup);
+    let stored = |name| std::fs::read(to.0.path(name));
+    assert_eq!(stored("config/own-table.picture").unwrap(), picture);
+    assert!(stored("config/own-back.picture").is_err());
+}

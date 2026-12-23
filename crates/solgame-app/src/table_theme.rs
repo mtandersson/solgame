@@ -1,5 +1,5 @@
 //! Draw the board before its slots and cards. Coordinates are logical table units.
-use crate::art::rgb;
+use crate::art::{glass, plate, rgb};
 use macroquad::prelude::*;
 use std::cell::Cell;
 
@@ -16,6 +16,8 @@ pub enum TableTheme {
     Meadow,
     Autumn,
     Winter,
+    /// The player's own picture; not in `ALL`, since there may be none.
+    Picture,
 }
 
 thread_local! {
@@ -24,10 +26,16 @@ thread_local! {
 fn now() -> Colors {
     CHOSEN.get().colors(crate::palette::dark())
 }
-/// The outline and the inside of an empty place on the table.
-pub fn slot() -> (Color, Color) {
+/// Draw an empty place on the table.
+pub fn slot(r: Rect) {
+    if CHOSEN.get() == TableTheme::Picture {
+        let edge = Color::new(1., 1., 1., 0.4);
+        return glass(r, 5., Color::new(0., 0., 0., 0.35), edge);
+    }
     let colors = now();
-    (rgb(colors.slot), rgb(colors.board))
+    plate(r, 5., rgb(colors.slot));
+    let inside = Rect::new(r.x + 1.5, r.y + 1.5, r.w - 3., r.h - 3.);
+    plate(inside, 4., rgb(colors.board));
 }
 /// The dimmed picture of the card that an empty place takes.
 pub fn ghost() -> Color {
@@ -36,6 +44,10 @@ pub fn ghost() -> Color {
 /// Words written straight on the table.
 pub fn caption() -> Color {
     rgb(now().caption)
+}
+
+pub fn caption_on(table: TableTheme) -> Color {
+    rgb(table.colors(crate::palette::dark()).caption)
 }
 
 struct Colors {
@@ -77,6 +89,7 @@ impl TableTheme {
             Self::Meadow => ("meadow", "Spring meadow"),
             Self::Autumn => ("autumn", "Autumn leaves"),
             Self::Winter => ("winter", "Winter snow"),
+            Self::Picture => ("own-picture", "Your picture"),
         }
     }
     pub const fn key(self) -> &'static str {
@@ -86,13 +99,16 @@ impl TableTheme {
         self.metadata().1
     }
     pub fn from_key(key: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|theme| theme.key() == key)
+        Self::ALL
+            .into_iter()
+            .chain([Self::Picture])
+            .find(|theme| theme.key() == key)
     }
     pub const fn index(self) -> usize {
         self as usize
     }
     pub fn next(self) -> Self {
-        Self::ALL[(self.index() + 1) % Self::ALL.len()]
+        *Self::ALL.get(self.index() + 1).unwrap_or(&Self::ALL[0])
     }
 
     pub fn publish(self) {
@@ -126,6 +142,8 @@ impl TableTheme {
             (Self::Autumn, true) => [0x29160a, 0x3c2210, 0x432816, 0x654630, 0x9f7f66, 0xdcc8b7],
             (Self::Winter, false) => [0x2c4f68, 0x3b6583, 0x46708e, 0x5f8aa7, 0xb2d4e8, 0xe6f2f9],
             (Self::Winter, true) => [0x101f2b, 0x182d3d, 0x1f3546, 0x3c566a, 0x7a97ab, 0xc3d5e1],
+            // On a shaded picture, whatever the mode.
+            (Self::Picture, _) => [0x16191c, 0x22272b, 0x282d32, 0x7d868f, 0xd3dae0, 0xf4f6f8],
         };
         Colors {
             margin,
@@ -142,9 +160,20 @@ impl TableTheme {
     }
 
     pub fn draw(self, rect: Rect) {
+        let missing = self == Self::Picture && {
+            let color = self.margin();
+            draw_rectangle(rect.x, rect.y, rect.w, rect.h, color);
+            !crate::own_picture::draw_table(rect)
+        };
+        if missing {
+            return Self::default().draw(rect);
+        }
         let colors = self.colors(crate::palette::dark());
-        draw_rectangle(rect.x, rect.y, rect.w, rect.h, rgb(colors.board));
+        if self != Self::Picture {
+            draw_rectangle(rect.x, rect.y, rect.w, rect.h, rgb(colors.board));
+        }
         match self {
+            Self::Picture => {}
             Self::Midnight | Self::ClassicGreen => {} // Intentionally texture-free.
             Self::Felt => {
                 // Very faint, offset threads; normalized positions remain within the board.

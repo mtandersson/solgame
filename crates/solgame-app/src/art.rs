@@ -15,11 +15,17 @@ thread_local! {
     static FONTS: std::cell::RefCell<Option<std::mem::ManuallyDrop<(Font, Font)>>> = const { std::cell::RefCell::new(None) };
 }
 
+/// Regular and bold.
+pub const TYPEFACES: [&[u8]; 2] = [
+    include_bytes!("../assets/fonts/DejaVuSans.ttf"),
+    include_bytes!("../assets/fonts/DejaVuSans-Bold.ttf"),
+];
+
 /// Load the bundled typefaces. Call once after the window exists.
 /// Falls back to the built-in bitmap font if a face fails to parse.
 pub fn load_fonts() {
-    let regular = load_ttf_font_from_bytes(include_bytes!("../assets/fonts/DejaVuSans.ttf"));
-    let bold = load_ttf_font_from_bytes(include_bytes!("../assets/fonts/DejaVuSans-Bold.ttf"));
+    let regular = load_ttf_font_from_bytes(TYPEFACES[0]);
+    let bold = load_ttf_font_from_bytes(TYPEFACES[1]);
     if let (Ok(mut regular), Ok(mut bold)) = (regular, bold) {
         // Grow the regular atlas before the first frame. Resizing it while
         // drawing Options can invalidate queued glyphs on software GL.
@@ -185,6 +191,29 @@ pub fn plate(r: Rect, rad: f32, color: Color) {
         }
     }
 }
+/// A see-through plate with an edge. `plate` would show its overlapping parts.
+pub fn glass(r: Rect, rad: f32, fill: Color, edge: Color) {
+    const TURN: usize = 6;
+    let corners = [
+        (r.right() - rad, r.bottom() - rad),
+        (r.x + rad, r.bottom() - rad),
+        (r.x + rad, r.y + rad),
+        (r.right() - rad, r.y + rad),
+    ];
+    let outline: Vec<Vec2> = (0..4 * (TURN + 1))
+        .map(|i| {
+            let (corner, step) = (i / (TURN + 1), i % (TURN + 1));
+            let quarters = corner as f32 + step as f32 / TURN as f32;
+            let center: Vec2 = corners[corner].into();
+            center + Vec2::from_angle(quarters * std::f32::consts::FRAC_PI_2) * rad
+        })
+        .collect();
+    for (i, &a) in outline.iter().enumerate() {
+        let b = outline[(i + 1) % outline.len()];
+        draw_triangle(r.center(), a, b, fill);
+        draw_line(a.x, a.y, b.x, b.y, 1.5, edge);
+    }
+}
 pub fn frame(r: Rect, color: Color) {
     draw_rectangle_lines(r.x - 3., r.y - 3., r.w + 6., r.h + 6., 3., color);
 }
@@ -322,6 +351,8 @@ pub enum BackTheme {
     Sunburst,
     Leaves,
     Snowflakes,
+    /// The player's own picture; not in `ALL`, since there may be none.
+    Picture,
 }
 impl BackTheme {
     pub const ALL: [Self; 16] = [
@@ -362,6 +393,7 @@ impl BackTheme {
             Self::Sunburst => ("sunburst", "Sunburst"),
             Self::Leaves => ("leaves", "Leaves"),
             Self::Snowflakes => ("snowflakes", "Snowflakes"),
+            Self::Picture => ("own-picture", "Your picture"),
         }
     }
     pub const fn key(self) -> &'static str {
@@ -371,13 +403,16 @@ impl BackTheme {
         self.metadata().1
     }
     pub fn from_key(key: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|theme| theme.key() == key)
+        Self::ALL
+            .into_iter()
+            .chain([Self::Picture])
+            .find(|theme| theme.key() == key)
     }
     pub const fn index(self) -> usize {
         self as usize
     }
     pub fn next(self) -> Self {
-        Self::ALL[(self.index() + 1) % Self::ALL.len()]
+        *Self::ALL.get(self.index() + 1).unwrap_or(&Self::ALL[0])
     }
 
     /// Drawn with threads on a plain card rather than as polygons.
@@ -417,6 +452,12 @@ pub fn card_back_themed(r: Rect, theme: BackTheme) {
             3. * u,
             WHITE,
         );
+        return;
+    }
+    if theme == BackTheme::Picture {
+        if !crate::own_picture::draw_back(r) {
+            backs::draw(r, BackTheme::default());
+        }
         return;
     }
     if !theme.is_threads() {

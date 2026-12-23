@@ -35,15 +35,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, la
     rules: RuleText {
         summary: "An open table with generous building and suited runs.",
         layout: "Ten columns hold one to ten open cards. The other 49 cards are the stock.",
-        stock: "Turn up to three cards to the waste and play the top one. The waste can be turned over once.",
         tip: "Nearly every card fits somewhere, so save your moves for joining cards of one suit.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            "Build down one rank at a time in any suit.",
-            "Move several cards together only if they are an ordered run of one suit.",
-            "An empty column takes any single card or movable run.",
-            "You can bring the top card of a foundation back if it fits a column.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Easy,
     tags: &["two decks", "suited runs", "one redeal"],

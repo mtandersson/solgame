@@ -29,23 +29,23 @@ pub fn inquisitor() -> Arc<GameSpec> {
     .build(IDENTITY)
 }
 
-pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, inquisitor, CatalogDetails {
-    desktop: DesktopProfile { board: BoardProfile::Columns(Strip::WideStock(10)), ..DesktopProfile::DEFAULT },
-    family: Family::Klondike,
-    rules: RuleText {
-        summary: "Every card is in view, but only its own suit will do.",
-        layout: "Ten columns hold one to ten open cards. The other 49 cards are the stock.",
-        stock: "Turn up to three cards to the waste and play the top one. The waste can be turned over twice.",
-        tip: "Gaps take any card. Use them to dig for the low cards you can see.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            "Build down one rank at a time in the same suit.",
-            "An empty column takes any single card or movable run.",
-            "Carry an ordered run as one.",
-            "You can bring the top card of a foundation back if it fits a column.",
-        ],
+pub(crate) const DEFINITION: Definition = Definition::from_identity(
+    IDENTITY,
+    inquisitor,
+    CatalogDetails {
+        desktop: DesktopProfile {
+            board: BoardProfile::Columns(Strip::WideStock(10)),
+            ..DesktopProfile::DEFAULT
+        },
+        family: Family::Klondike,
+        rules: RuleText {
+            summary: "Every card is in view, but only its own suit will do.",
+            layout: "Ten columns hold one to ten open cards. The other 49 cards are the stock.",
+            tip: "Gaps take any card. Use them to dig for the low cards you can see.",
+            ..RuleText::FROM_SPEC
+        },
+        difficulty: Difficulty::Moderate,
+        tags: &["two decks", "suited sequences", "two redeals"],
+        navigation: Navigation::Piles,
     },
-    difficulty: Difficulty::Moderate,
-    tags: &["two decks", "suited sequences", "two redeals"],
-    navigation: Navigation::Piles,
-});
+);

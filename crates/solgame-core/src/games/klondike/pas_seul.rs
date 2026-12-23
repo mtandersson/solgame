@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::table::{equal, Feed, Table};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, ALTERNATE, FOUNDATIONS,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{EmptyAccepts, GameSpec, Redeals};
 
@@ -33,15 +33,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pa
     rules: RuleText {
         summary: "Six short columns and only one walk through the stock.",
         layout: "Six columns hold three cards each, the last one open. The other 34 cards are the stock.",
-        stock: "Draw one card at a time to the waste. There is no redeal.",
         tip: "Gaps come easily here. Fill them with a card that lets the waste move on.",
-        objective: FOUNDATIONS,
-        moves: &[
-            ALTERNATE,
-            "An empty column takes any single card or movable run.",
-            "Turn up any hidden card you uncover.",
-            "You can bring the top card of a foundation back if it fits a column.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["six columns", "draw one", "single pass"],

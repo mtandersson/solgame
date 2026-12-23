@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::builders::short_columns;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, ALTERNATE, FOUNDATIONS,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::GameSpec;
 
@@ -23,15 +23,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ea
     rules: RuleText {
         summary: "Uncover seven short columns with no second pass through the stock.",
         layout: "Each of the seven columns starts with two hidden cards and one open card. There are 31 cards in the stock.",
-        stock: "Draw one to the waste at a time and play only the top waste card. There is no recycle.",
         tip: "Use a gap to uncover another card while you still have stock to work with.",
-        objective: FOUNDATIONS,
-        moves: &[
-            ALTERNATE,
-            "An empty column accepts any legal exposed run or single card.",
-            "Move an ordered, exposed run between columns. Turn up any hidden card you uncover.",
-            "You can bring the top card of a foundation back if it fits a column.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "short columns", "single pass"],

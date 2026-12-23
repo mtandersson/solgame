@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::table::{Feed, Table};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, ALTERNATE,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{EmptyAccepts, GameSpec, Redeals};
 
@@ -32,15 +32,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pa
     rules: RuleText {
         summary: "Clear two decks in one pass, with any card welcome in a gap.",
         layout: "Nine columns hold one to nine cards, each with only its last card open. The other 59 cards are the stock.",
-        stock: "Draw one card at a time to the waste and play its top card. There is no redeal.",
         tip: "With a single pass, a buried waste card may be out of reach for long. Play it to a column while you can.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            ALTERNATE,
-            "An empty column takes any single card or movable run.",
-            "Turn up any hidden card you uncover.",
-            "You can bring the top card of a foundation back if it fits a column.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "draw one", "single pass"],

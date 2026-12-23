@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::builders::short_columns;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, ALTERNATE, FOUNDATIONS,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::GameSpec;
 
@@ -23,15 +23,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bl
     rules: RuleText {
         summary: "Work through short columns with one chance to recycle the stock.",
         layout: "Six columns start with two hidden cards and one open card each. The stock holds the other 34.",
-        stock: "Draw one card at a time onto the waste. Play its top card. You can recycle the waste once.",
         tip: "A gap can take a run of any starting rank. Try to clear a column before using up your recycle.",
-        objective: FOUNDATIONS,
-        moves: &[
-            ALTERNATE,
-            "An empty column accepts any legal exposed run or single card.",
-            "Move an ordered, exposed run between columns. Turn up any hidden card you uncover.",
-            "You can bring the top card of a foundation back if it fits a column.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "six columns", "one redeal"],

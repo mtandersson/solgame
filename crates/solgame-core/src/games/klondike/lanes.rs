@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::table::{equal, Feed, Table};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, ALTERNATE, FOUNDATIONS,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{DealStep, EmptyAccepts, GameSpec, MaxRun, Redeals, ZoneRole};
 use crate::Rank;
@@ -41,15 +41,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, la
     rules: RuleText {
         summary: "The Aces are home already; steer the rest through six open lanes.",
         layout: "The four Aces start on the foundations. Six columns hold three open cards each, and the other 30 cards are the stock.",
-        stock: "Draw one card at a time to the waste. There is no redeal.",
         tip: "Use gaps to hold cards back from the waste, since you see it only once.",
-        objective: FOUNDATIONS,
-        moves: &[
-            ALTERNATE,
-            "An empty column takes any card.",
-            "Cards move one at a time. A run moves in one step when empty columns could carry it card by card.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["aces home", "single cards", "single pass"],

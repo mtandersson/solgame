@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::table::{Feed, Table};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, ALTERNATE, FOUNDATIONS,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{EmptyAccepts, GameSpec, Redeals};
 
@@ -33,15 +33,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, go
     rules: RuleText {
         summary: "Start with a bare table and dig everything out of the stock.",
         layout: "Seven columns start empty. All 52 cards are in the stock.",
-        stock: "Turn up to three cards to the waste and play the top one. There is no redeal.",
         tip: "Do not fill all the columns at once. The first gap you give away is hard to win back.",
-        objective: FOUNDATIONS,
-        moves: &[
-            ALTERNATE,
-            "An empty column takes any single card or movable run.",
-            "Carry an ordered open run as one.",
-            "You can bring the top card of a foundation back if it fits a column.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["empty tableau", "draw three", "single pass"],

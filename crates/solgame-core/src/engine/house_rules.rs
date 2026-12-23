@@ -15,6 +15,7 @@ use std::fmt::Write as _;
 use std::sync::{Arc, LazyLock, Mutex};
 
 use super::registry::{self, BoardProfile, Entry, Grid, RuleText, Strip, KINGS};
+use super::rule_text;
 use super::{EmptyAccepts, GameId, GameSpec, MaxRun, MoveRule, RankStep, Redeals, ZoneRole};
 use crate::Rank;
 
@@ -308,7 +309,11 @@ fn build(id: &str) -> Option<Entry> {
     metadata.name = leak(spec.title.clone());
     metadata.other_names = &[];
     metadata.desktop.board = shared_board(metadata.desktop.board, &spec);
-    metadata.rules = rules_text(metadata.rules, &spec, changes, &described);
+    // What the game leaves to its rules follows the changed ones.
+    metadata.rules = match rule_text::complete(metadata.written, &spec) {
+        Some(rules) => rules_text(rules, metadata.written, &spec, changes, &described),
+        None => rules_text(metadata.rules, metadata.rules, &spec, changes, &described),
+    };
     Some(Entry::derived(Arc::new(spec), metadata))
 }
 
@@ -331,7 +336,16 @@ fn shared_board(declared: BoardProfile, spec: &GameSpec) -> BoardProfile {
     }
 }
 
-fn rules_text(base: RuleText, spec: &GameSpec, changes: HouseRules, described: &str) -> RuleText {
+/// `written` tells which parts of `base` the game wrote by hand: they still
+/// describe the original rules.
+fn rules_text(
+    base: RuleText,
+    written: RuleText,
+    spec: &GameSpec,
+    changes: HouseRules,
+    described: &str,
+) -> RuleText {
+    // The hand-written tip and layout may still speak of the original rules.
     let own = format!("Your own rules, which replace any other rule here: {described}.");
     let mut moves = vec![leak(own)];
     moves.extend(
@@ -340,7 +354,10 @@ fn rules_text(base: RuleText, spec: &GameSpec, changes: HouseRules, described: &
             .filter(|&&rule| changes.empty.is_none() || rule != KINGS),
     );
     let stock = match spec.stock {
-        Some(policy) if changes.draw.is_some() || changes.redeals.is_some() => {
+        Some(policy)
+            if !written.stock.is_empty()
+                && (changes.draw.is_some() || changes.redeals.is_some()) =>
+        {
             let mut text = match policy.draw {
                 1 => "Your own rules: turn one card at a time onto the waste.".to_owned(),
                 draw => {
@@ -469,7 +486,15 @@ mod tests {
             entry.metadata().name,
             "Klondike: draw 2, 1 redeal, any card in empty columns"
         );
-        assert!(!entry.metadata().rules.moves.contains(&KINGS));
+        let text = entry.metadata().rules;
+        assert!(text
+            .moves
+            .contains(&"Any card or run can fill an empty column."));
+        assert_eq!(
+            text.stock,
+            "Turn up to two cards at a time onto the waste. Only its top card can be played. \
+             The waste can be turned over once."
+        );
         let same = registry::lookup_str("klondike-draw1--d2-r1-ea").unwrap();
         assert!(std::ptr::eq(same, entry));
 

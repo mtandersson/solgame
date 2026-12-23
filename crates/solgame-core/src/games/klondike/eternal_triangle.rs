@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::table::{open_staircase, Feed, Table};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText, ALTERNATE, KINGS,
+    Grid, Navigation, RuleText,
 };
 use crate::engine::GameSpec;
 
@@ -26,15 +26,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, et
     rules: RuleText {
         summary: "Everything on the table is in view, but the stock keeps piling on.",
         layout: "Ten columns hold one to ten open cards. The other 49 cards are the stock.",
-        stock: "Deal one open card onto every column, vacant ones too. The last row reaches only the first nine columns. No redeal.",
         tip: "You can see every obstacle from the start. Plan for a King before you clear a column.",
-        objective: "Build eight suited foundations from Ace through King, two in each suit.",
-        moves: &[
-            ALTERNATE,
-            KINGS,
-            "Carry an ordered run as one.",
-            "You can bring the top card of a foundation back if it fits a column.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["two decks", "open tableau", "stock rows"],

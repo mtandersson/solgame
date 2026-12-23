@@ -20,14 +20,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gy
     rules: RuleText {
         summary: "Build alternating-colour runs and deal rows from the stock.",
         layout: "Eight columns each start with two hidden and one exposed card. The other 80 cards form the stock.",
-        stock: "Deal one open card to every column, even vacant ones. No redeal.",
         tip: "Uncover cards and make vacancies before dealing another row.",
-        objective: "Build eight suited foundations from Ace through King.",
-        moves: &[
-            "Move a single card or alternating-colour descending run onto the next higher card of the opposite colour, or into a vacancy.",
-            "Foundation tops can return to a legal column or move to the other foundation of their suit when accepted.",
-
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["two decks", "alternating colours", "stock rows"],

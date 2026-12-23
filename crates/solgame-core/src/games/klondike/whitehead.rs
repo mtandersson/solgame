@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::builders::build;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip, FOUNDATIONS,
+    Navigation, RuleText, Strip,
 };
 use crate::engine::{GameId, GameSpec, Redeals};
 use crate::KlondikeLayout;
@@ -27,15 +27,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wh
     rules: RuleText {
         summary: "Build with matching colours and make the most of one stock pass.",
         layout: "Seven columns of one through seven cards start fully exposed. The remaining 24 cards are in the stock.",
-        stock: "Turn one stock card at a time; only the top waste card can play. There is no redeal.",
         tip: "Put same-suit cards together when you can, so a packed group remains movable.",
-        objective: FOUNDATIONS,
-        moves: &[
-            "Build downward within one colour. Ordinary group moves take only same-suit descending groups.",
-            "Move a mixed-suit run of one colour if spare columns let you move its same-suit packets separately.",
-            "An empty column accepts any exposed card or movable group.",
-            "You can bring the top card of a foundation back if it fits a column.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Moderate,
     tags: &["foundations", "open tableau", "same colour", "single pass"],

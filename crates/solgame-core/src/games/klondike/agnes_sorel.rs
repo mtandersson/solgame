@@ -46,15 +46,9 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ag
     rules: RuleText {
         summary: "The first card sets the starting rank, and columns pack red on red and black on black.",
         layout: "One card starts its foundation and sets the starting rank for all four. Seven columns hold one to seven open cards, and the other 23 cards are the stock.",
-        stock: "Deal one open card onto every column, vacant ones too: three full rows and a last row of two. No redeal.",
         tip: "Hold on to a gap until just before you deal. A few wins are all you should expect.",
         objective: "Build four suited foundations up from the dealt rank, going from King to Ace, until each holds 13 cards.",
-        moves: &[
-            "Build down one rank at a time on a card of the same colour. A King goes on an Ace.",
-            "Move several cards together only if they are an ordered run of one suit.",
-            "An empty column takes any single card or movable run.",
-            "Cards stay on the foundations once played there.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["dealt base rank", "same colour", "stock rows"],

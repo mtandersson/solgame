@@ -26,16 +26,8 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tr
     rules: RuleText {
         summary: "Three decks arrive in rows that cover the runs you are building.",
         layout: "Twelve columns hold three cards each with only the last one open. The other 120 cards form the stock.",
-        stock: "The stock deals one open card onto every column, empty ones included. There are ten rows and no redeal.",
         tip: "Do as much as you can before each new row, and send exposed Aces and Twos home first.",
-        objective: "Move all 156 cards home: twelve foundations from Ace to King, three in each suit.",
-        moves: &[
-            "Build columns downward in alternating colors, moving any ordered part of a run.",
-            "Any card or run can fill an empty column.",
-            "Start a foundation with any Ace and build it up in that suit.",
-            "You can bring the top card of a foundation back if it fits a column.",
-            "A hidden card turns face up as soon as it is uncovered.",
-        ],
+        ..RuleText::FROM_SPEC
     },
     difficulty: Difficulty::Hard,
     tags: &["three decks", "stock rows", "alternating colors", "single pass"],

@@ -151,7 +151,9 @@ fn classic_stock_variants_search_preview_and_launch_from_opening_picker() {
     ] {
         picker.query = name.into();
         picker.rebuild();
-        assert_eq!(picker.matches.len(), 1, "{name}");
+        // Double Limited also answers to "limited", after the game of that name.
+        let found = if id == LIMITED { 2 } else { 1 };
+        assert_eq!(picker.matches.len(), found, "{name}");
         assert!(picker.preview_input(true, false));
         let preview = picker.preview.unwrap();
         assert!(crate::active_rules(preview, Mode::Standard)

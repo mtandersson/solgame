@@ -2,6 +2,7 @@
 
 pub(crate) mod beleaguered_castle;
 mod builders;
+pub(crate) mod castle_mount;
 pub(crate) mod castles_in_spain;
 pub(crate) mod chessboard;
 pub(crate) mod citadel;

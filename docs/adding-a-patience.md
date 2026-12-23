@@ -18,13 +18,19 @@ the desktop discovers non-native games automatically.
    scoring. Choose `DesktopProfile::DEFAULT` for standard ten-column boards,
    or reuse a compatible profile. For example, `Strip::SevenWaste` gives
    seven columns plus stock and waste. `Grid::Fans(6)` puts six fans in
-   each row. Pair games can use `Activation::Pair` and
+   each row. `Grid::Large` fits any three- or four-deck table: the app
+   derives the rows and card sizes from the piles. Pair games can use `Activation::Pair` and
    `FocusPolicy::PairParticipants`. Pixel geometry lives in the app.
    The family is the group in the Game Library: choose the one where a player
    would look for the game, and keep `Other` for games that fit nowhere.
 4. Run the tests below. Open the picker, play the new game and check the
    help text and layout. If a new mechanic is needed, add a dedicated
    seeded fixture testing its legal moves, end condition and replay.
+
+For a three- or four-deck version of a game, start from `enlarge` in
+`crates/solgame-core/src/games/large.rs`. It keeps the rules and replaces the
+homes and columns; the new file then sets the deal and what differs. Add the
+game to `crates/solgame-core/tests/large_games.rs`.
 
 The registry function `staircase_fixture` shows the smallest example.
 It borrows Golf Rush mechanics and presentation to exercise the complete

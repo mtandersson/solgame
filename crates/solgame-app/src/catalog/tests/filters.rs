@@ -143,7 +143,10 @@ fn decks_and_difficulty_combine_with_group_search_status_and_favorites() {
     picker.choose_filter(2);
     assert_eq!(ids(&picker), ["spider-2suit"]);
 
-    picker.cycle_decks();
+    // Three and four decks follow, then every number again.
+    for _ in 0..3 {
+        picker.cycle_decks();
+    }
     picker.cycle_difficulty();
     assert_eq!((picker.decks, picker.difficulty), (None, None));
     assert_eq!(ids(&picker).len(), 2);

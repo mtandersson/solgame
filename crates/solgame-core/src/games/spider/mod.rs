@@ -7,16 +7,20 @@ use crate::engine::spider::{SpiderProfile, SpideretteSuits, SPIDER_4SUIT_SHUFFLE
 use crate::engine::GameSpec;
 use crate::Suit;
 
+pub(crate) mod big_spider;
 pub(crate) mod black_widow;
 mod builders;
 pub(crate) mod four_suit;
 pub(crate) mod grounds_for_a_divorce;
+pub(crate) mod huge_spider;
 pub(crate) mod one_suit;
 pub(crate) mod relaxed_spider;
 pub(crate) mod scorpion;
 pub(crate) mod simple_simon;
+pub(crate) mod spider_three_deck;
 pub(crate) mod spiderette;
 pub(crate) mod tarantula;
+pub(crate) mod triple_scorpion;
 pub(crate) mod two_suit;
 pub(crate) mod will_o_the_wisp;
 

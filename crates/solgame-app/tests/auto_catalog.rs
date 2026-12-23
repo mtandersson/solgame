@@ -137,6 +137,10 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "relaxed-spider",
             "will-o-the-wisp",
             "grounds-for-a-divorce",
+            "spider-three-deck",
+            "big-spider",
+            "huge-spider",
+            "triple-scorpion",
         ]
     );
     for id in [

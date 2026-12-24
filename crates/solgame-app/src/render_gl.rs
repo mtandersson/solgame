@@ -41,7 +41,7 @@ pub(super) fn enable_mipmaps(texture: &Texture2D) {
 }
 
 /// How the current camera shows the table or a dialog in the window.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
 pub(super) struct View {
     /// Pixels on the screen for each unit.
     pub scale: f32,
@@ -50,7 +50,7 @@ pub(super) struct View {
 }
 
 /// `None` when nothing can be seen.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
 #[expect(unsafe_code)]
 pub(super) fn view() -> Option<View> {
     // SAFETY: the temporary only reads the matrix, on the render thread, and is
@@ -65,7 +65,7 @@ pub(super) fn view() -> Option<View> {
     })
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
 impl View {
     /// The point closest to `point` that is a whole pixel on the screen.
     pub fn on_a_pixel(&self, point: Vec2) -> Vec2 {

@@ -252,6 +252,26 @@ function outputBuffer(pointer, length, source) {
     return memory(pointer, length);
 }
 
+// Solgame shows its text as pictures that the browser paints here (#1034).
+const RIGHT_TO_LEFT = /^\P{L}*[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}]/u;
+let sheet = null;
+function textSheet(width, height) {
+    sheet ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    // Making it larger clears it as well, and forgets the settings below.
+    if (sheet.canvas.width < width) sheet.canvas.width = width;
+    if (sheet.canvas.height < height) sheet.canvas.height = height;
+    sheet.clearRect(0, 0, width, height);
+    sheet.fillStyle = "white";
+    sheet.textAlign = "left";
+    return sheet;
+}
+function setText(text, bold, size) {
+    sheet.font = `${bold ? "bold " : ""}${size}px system-ui, sans-serif`;
+    // Letters are not moved to whole pixels, which would show when it is scaled.
+    sheet.textRendering = "geometricPrecision";
+    sheet.direction = RIGHT_TO_LEFT.test(text) ? "rtl" : "ltr";
+}
+
 miniquad_add_plugin({
     register_plugin(imports) {
         Object.assign(imports.env, {
@@ -335,6 +355,36 @@ miniquad_add_plugin({
             // -1 while the browser decides, -2 when refused.
             solgame_pasted_len: () => pasted === null ? -1 : pasted ? pasted.length : -2,
             solgame_pasted_read(content, length) { outputBuffer(content, length, pasted).set(pasted); },
+            // Some browsers give out noise instead, so that pages cannot tell
+            // visitors apart by it.
+            solgame_paints_text() {
+                try {
+                    const paper = textSheet(16, 8);
+                    paper.fillRect(0, 0, 8, 8);
+                    const pixels = paper.getImageData(0, 0, 16, 8).data;
+                    return pixels.every((value, at) => at % 64 < 32 ? value > 250 : at % 4 < 3 || value < 5) ? 1 : 0;
+                } catch (error) {
+                    console.warn("The browser does not paint text for pages:", error);
+                    return 0;
+                }
+            },
+            solgame_text_width(pointer, length, bold, size) {
+                const text = new TextDecoder().decode(memory(pointer, length));
+                setText(text, bold, size);
+                const { width } = sheet.measureText(text);
+                return sheet.direction === "rtl" ? -width : width;
+            },
+            solgame_paint_text(pointer, length, bold, size, scale, x, y, width, content, contentLength) {
+                const text = new TextDecoder().decode(memory(pointer, length));
+                const height = contentLength / 4 / width;
+                textSheet(width, height);
+                setText(text, bold, size);
+                sheet.setTransform(scale, 0, 0, scale, x, y);
+                sheet.fillText(text, 0, 0);
+                sheet.resetTransform();
+                const pixels = sheet.getImageData(0, 0, width, height).data;
+                outputBuffer(content, contentLength, pixels).set(pixels);
+            },
             solgame_play(pointer, length, rate) {
                 try {
                     audio ??= new AudioContext();
@@ -374,7 +424,7 @@ miniquad_add_plugin({
     }
     try {
         // Change this version when the browser import signatures change.
-        const response = await fetch("./solgame.wasm?abi=3");
+        const response = await fetch("./solgame.wasm?abi=4");
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         bytes = await response.arrayBuffer();
     } catch (error) {

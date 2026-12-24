@@ -118,6 +118,22 @@ mod web {
         /// The size of the text, -1 while the browser decides, -2 when refused.
         safe fn solgame_pasted_len() -> f64;
         fn solgame_pasted_read(text: *mut u8, len: usize);
+        /// Whether painted text can be read back as it was painted.
+        safe fn solgame_paints_text() -> u32;
+        /// Below zero for a text that runs from right to left.
+        fn solgame_text_width(text: *const u8, len: usize, bold: u32, size: f32) -> f32;
+        fn solgame_paint_text(
+            text: *const u8,
+            len: usize,
+            bold: u32,
+            size: f32,
+            scale: f32,
+            x: f32,
+            y: f32,
+            width: u32,
+            rgba: *mut u8,
+            rgba_len: usize,
+        );
         fn solgame_play(pcm: *const u8, len: usize, rate: u32);
         safe fn solgame_fullscreen() -> u32;
         safe fn solgame_prefers_dark() -> u32;
@@ -227,6 +243,49 @@ mod web {
             unsafe { solgame_pasted_read(text.as_mut_ptr(), text.len()) };
             String::from_utf8_lossy(&text).into_owned()
         }))
+    }
+
+    pub fn paints_text() -> bool {
+        solgame_paints_text() != 0
+    }
+
+    /// The width of the text, and where the caret after its last character stands.
+    #[expect(unsafe_code)]
+    pub fn text_width(text: &str, bold: bool, size: f32) -> (f32, f32) {
+        // SAFETY: the page decodes the text during the borrow.
+        let width = unsafe { solgame_text_width(text.as_ptr(), text.len(), bold.into(), size) };
+        (width.abs(), width.max(0.))
+    }
+
+    /// White text of the size, enlarged by `scale`. It begins at `start` on its
+    /// baseline, on a transparent picture.
+    #[expect(unsafe_code)]
+    pub fn paint_text(
+        text: &str,
+        bold: bool,
+        size: f32,
+        scale: f32,
+        (width, height): (u16, u16),
+        start: macroquad::prelude::Vec2,
+    ) -> Vec<u8> {
+        let mut rgba = vec![0; usize::from(width) * usize::from(height) * 4];
+        // SAFETY: the page decodes the live text, and checks the length of the
+        // exclusive buffer before copying the pixels synchronously.
+        unsafe {
+            solgame_paint_text(
+                text.as_ptr(),
+                text.len(),
+                bold.into(),
+                size,
+                scale,
+                start.x,
+                start.y,
+                width.into(),
+                rgba.as_mut_ptr(),
+                rgba.len(),
+            );
+        }
+        rgba
     }
 
     /// Play signed 16-bit little-endian mono samples.

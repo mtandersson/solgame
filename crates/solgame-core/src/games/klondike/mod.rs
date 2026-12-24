@@ -57,6 +57,7 @@ pub(crate) mod spike;
 pub(crate) mod steps;
 pub(crate) mod steve;
 pub(crate) mod stonewall;
+pub(crate) mod strata;
 pub(crate) mod suit_triangle;
 pub(crate) mod swiss;
 pub(crate) mod thoughtful;

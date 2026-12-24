@@ -92,7 +92,11 @@ impl RuleGame {
             Vec::new()
         };
         let mut gathered = Vec::new();
-        for &pile in cells.iter().chain(&columns) {
+        let mut picked = columns.clone();
+        if rule.order == GatherOrder::RowsFromRight {
+            picked.reverse();
+        }
+        for &pile in cells.iter().chain(&picked) {
             gathered.append(&mut self.state.zones[pile.index()]);
         }
         let stock = self.spec.first_of(ZoneRole::Stock).expect("validated");
@@ -106,7 +110,7 @@ impl RuleGame {
         }
         let mut targets = Vec::new();
         match rule.order {
-            GatherOrder::Rows => {
+            GatherOrder::Rows | GatherOrder::RowsFromRight => {
                 for row in 0..rule.heights.iter().copied().max().unwrap_or(0) {
                     let reached = columns.iter().zip(&rule.heights);
                     targets.extend(reached.filter(|(_, &height)| row < height).map(|(&z, _)| z));

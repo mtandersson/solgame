@@ -132,7 +132,7 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
         .unwrap_or_else(|| (0..spec.decks).flat_map(|_| Suit::ALL).collect());
     let mut deck: Vec<_> = run_suits
         .into_iter()
-        .flat_map(|suit| Rank::ALL.map(|rank| Card { suit, rank }))
+        .flat_map(|suit| spec.ranks().map(move |rank| Card { suit, rank }))
         .chain((0..spec.jokers).map(|n| Card {
             suit: [Suit::Hearts, Suit::Spades][usize::from(n % 2)],
             rank: Rank::Joker,

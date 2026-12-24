@@ -61,6 +61,7 @@ pub fn pyramid() -> Arc<GameSpec> {
         gather: None,
         rotations: None,
         jokers: 0,
+        left_out: Vec::new(),
         win: WinRule::ZonesEmpty(ZoneRole::Pyramid),
     };
     spec.validate().expect("built-in spec is valid");

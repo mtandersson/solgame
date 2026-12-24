@@ -812,6 +812,9 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::flower_garden::phoenix::DEFINITION,
     crate::games::flower_garden::northwest_territory::DEFINITION,
     crate::games::flower_garden::klondike_territory::DEFINITION,
+    crate::games::pairing::the_wish::DEFINITION,
+    crate::games::klondike::strata::DEFINITION,
+    crate::games::forty_thieves::junction::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1709,6 +1712,9 @@ mod tests {
             crate::games::flower_garden::phoenix::phoenix(),
             crate::games::flower_garden::northwest_territory::northwest_territory(),
             crate::games::flower_garden::klondike_territory::klondike_territory(),
+            crate::games::pairing::the_wish::the_wish(),
+            crate::games::klondike::strata::strata(),
+            crate::games::forty_thieves::junction::junction(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

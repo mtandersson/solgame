@@ -82,6 +82,7 @@ pub fn aces_up() -> Arc<GameSpec> {
         gather: None,
         rotations: None,
         jokers: 0,
+        left_out: Vec::new(),
         flip_exposed: false,
         win: WinRule::CountIn {
             role: ZoneRole::Discard,

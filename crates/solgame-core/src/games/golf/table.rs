@@ -132,6 +132,7 @@ impl Table {
             gather: None,
             rotations: None,
             jokers: 0,
+            left_out: Vec::new(),
             flip_exposed: false,
             win: if role == Waste {
                 WinRule::ZonesEmpty(Tableau)

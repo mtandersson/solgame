@@ -74,6 +74,7 @@ pub fn black_hole() -> Arc<GameSpec> {
         gather: None,
         rotations: None,
         jokers: 0,
+        left_out: Vec::new(),
         flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };

@@ -29,6 +29,7 @@ pub(crate) mod suit_elevens;
 pub(crate) mod suits_up;
 pub(crate) mod tens;
 pub(crate) mod tens_out;
+pub(crate) mod the_wish;
 pub(crate) mod thirteens;
 mod top_pairs;
 pub(crate) mod triple_fourteens;

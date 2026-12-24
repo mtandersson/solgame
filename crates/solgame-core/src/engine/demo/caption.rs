@@ -211,8 +211,11 @@ fn empty(game: &RuleGame, to: ZoneId) -> String {
 /// How a pile is built: "down in alternating colours".
 fn building(link: Link) -> Option<String> {
     let direction = match link.rank {
-        RankStep::Descending | RankStep::DescendingWrap | RankStep::DescendingAceHigh => "down",
-        RankStep::Ascending | RankStep::AscendingWrap => "up",
+        RankStep::Descending
+        | RankStep::DescendingShort
+        | RankStep::DescendingWrap
+        | RankStep::DescendingAceHigh => "down",
+        RankStep::Ascending | RankStep::AscendingShort | RankStep::AscendingWrap => "up",
         RankStep::Adjacent | RankStep::AdjacentWrap => "up or down",
         RankStep::DescendingByTwo | RankStep::DescendingByTwoWrap => "down two ranks at a time",
         RankStep::Advance(step) => {

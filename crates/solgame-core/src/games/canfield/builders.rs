@@ -159,6 +159,7 @@ pub(super) fn build(identity: BuiltinIdentity, profile: Profile) -> Arc<GameSpec
         gather: None,
         rotations: None,
         jokers: 0,
+        left_out: Vec::new(),
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
     finish(spec)

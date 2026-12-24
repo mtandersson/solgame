@@ -191,6 +191,10 @@ pub enum RankStep {
     DescendingAceHigh,
     /// As `Ascending`, and an ace lies on a king.
     AscendingWrap,
+    /// As `Descending` in a deck without Twos to Sixes: an ace lies on a seven.
+    DescendingShort,
+    /// As `Ascending` in a deck without Twos to Sixes: a seven lies on an ace.
+    AscendingShort,
     /// The placed card is two ranks below the card it lands on.
     DescendingByTwo,
     /// As `DescendingByTwo`, and a Queen lies on an Ace, a King on a Two.
@@ -228,6 +232,11 @@ pub struct Link {
     pub suit: SuitRule,
 }
 
+/// Whether `low` comes just before `high` where a Seven follows the Ace.
+fn short_step(low: u8, high: u8) -> bool {
+    (low >= 7 && low + 1 == high) || (low == 1 && high == 7)
+}
+
 impl Link {
     /// Whether `upper` may lie on `lower`.
     pub fn holds(self, upper: Card, lower: Card) -> bool {
@@ -240,6 +249,8 @@ impl Link {
             RankStep::DescendingWrap => u + 1 == l || (u == 13 && l == 1),
             RankStep::DescendingAceHigh => (u > 1 && u + 1 == l) || (u == 13 && l == 1),
             RankStep::AscendingWrap => u == l + 1 || (u == 1 && l == 13),
+            RankStep::DescendingShort => short_step(u, l),
+            RankStep::AscendingShort => short_step(l, u),
             RankStep::DescendingByTwo => u + 2 == l,
             RankStep::DescendingByTwoWrap => u + 2 == l || u == l + 11,
             RankStep::Advance(step) => u == (l - 1 + step.value()) % 13 + 1,
@@ -661,6 +672,8 @@ pub struct GatherRule {
 pub enum GatherOrder {
     /// One card to each column in turn.
     Rows,
+    /// As `Rows`, with the columns picked up from right to left.
+    RowsFromRight,
     /// One whole column after the other.
     Columns,
 }
@@ -717,6 +730,8 @@ pub struct GameSpec {
     /// How many jokers are shuffled in with the deck, red and black in turn. In a
     /// column a joker stands for any card that fits there.
     pub jokers: u8,
+    /// Ranks the deck does not have, lowest first.
+    pub left_out: Vec<Rank>,
     /// Turn a face-down card face up when a move exposes it, including covered zones
     /// (`blocked_by`) whose covering zones have just emptied.
     pub flip_exposed: bool,
@@ -733,7 +748,16 @@ impl fmt::Display for SpecError {
 }
 impl std::error::Error for SpecError {}
 
+/// What a deck of 32 cards leaves out.
+pub const SHORT_DECK: [Rank; 5] = [Rank::Two, Rank::Three, Rank::Four, Rank::Five, Rank::Six];
+
 impl GameSpec {
+    /// The ranks the deck has, from the Ace up.
+    pub fn ranks(&self) -> impl Iterator<Item = Rank> + '_ {
+        let kept = |rank: &Rank| !self.left_out.contains(rank);
+        Rank::ALL.into_iter().filter(kept)
+    }
+
     pub fn deal_id(&self, seed: u64) -> DealId {
         DealId {
             game: self.id.clone(),
@@ -885,6 +909,38 @@ impl GameSpec {
         }
         if self.decks == 0 {
             return err("needs at least one deck");
+        }
+        if self.left_out.windows(2).any(|pair| pair[0] >= pair[1])
+            || self.left_out.len() >= Rank::ALL.len()
+        {
+            return err("the ranks left out must be some of them, lowest first");
+        }
+        let short = |link: Link| {
+            matches!(
+                link.rank,
+                RankStep::DescendingShort | RankStep::AscendingShort
+            )
+        };
+        let steps_short = self
+            .rules
+            .iter()
+            .any(|rule| short(rule.onto) || short(rule.run))
+            || self
+                .zones
+                .iter()
+                .any(|zone| zone.onto_override.is_some_and(short));
+        if steps_short && self.left_out != SHORT_DECK {
+            return err("a Seven follows the Ace only where the Twos to Sixes are left out");
+        }
+        // These count on whole suits from Ace to King.
+        if !self.left_out.is_empty()
+            && (self.collect.is_some()
+                || self.clock.is_some()
+                || self.gap_redeals().is_some()
+                || self.zones.iter().any(|zone| zone.rank_groups.is_some())
+                || matches!(self.win, WinRule::SortedColumns(_)))
+        {
+            return err("this game needs whole suits");
         }
         for (i, z) in self.zones.iter().enumerate() {
             if self.zones[..i].iter().any(|o| o.name == z.name) {

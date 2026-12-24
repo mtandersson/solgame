@@ -48,6 +48,7 @@ pub(super) fn memory(
         run_suits,
         left_out: Vec::new(),
         raise_buried: false,
+        home_order: None,
         zones,
         deal: vec![DealStep::OneEach {
             role: ZoneRole::Tableau,

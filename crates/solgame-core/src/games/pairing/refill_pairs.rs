@@ -83,6 +83,7 @@ pub(super) fn refill_pairs(
         jokers: 0,
         left_out: Vec::new(),
         raise_buried: false,
+        home_order: None,
         flip_exposed: false,
         win: match to_remove {
             52 => WinRule::AllCardsIn(ZoneRole::Discard),

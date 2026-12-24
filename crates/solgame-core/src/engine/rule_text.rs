@@ -8,9 +8,9 @@ use std::fmt::Write as _;
 use super::registry::{Family, RuleText};
 use super::{
     CollectRule, ColourRule, CompactionTrigger, DealRowRule, DealRowWidth, EmptyAccepts, GameSpec,
-    GroupRule, Link, MaxRun, MoveRule, PairMatch, PairReach, PairRule, RankAdvance, RankStep,
-    Redeals, RefillRule, RuleGame, SingleRemoval, SpecialGroup, SuitRule, Turned, WinRule, ZoneId,
-    ZoneRole,
+    GroupRule, HomeOrder, Link, MaxRun, MoveRule, PairMatch, PairReach, PairRule, RankAdvance,
+    RankStep, Redeals, RefillRule, RuleGame, SingleRemoval, SpecialGroup, SuitRule, Turned,
+    WinRule, ZoneId, ZoneRole,
 };
 use crate::{Rank, Suit};
 
@@ -161,10 +161,49 @@ fn objective(spec: &GameSpec) -> Option<String> {
             "Sort the cards into {columns} columns, each from King down to Ace {run}."
         ));
     }
+    if let Some(order) = spec.home_order {
+        return homes_in_step(spec, order);
+    }
     both_ways(spec)
         .or_else(|| from_any_card(spec))
         .or_else(|| foundations(spec))
         .or_else(|| mixed_homes(spec))
+}
+
+/// Homes of one suit each that look at each other for the ranks.
+fn homes_in_step(spec: &GameSpec, order: HomeOrder) -> Option<String> {
+    let homes = spec.zones_of(Foundation);
+    let game = opening(spec)?;
+    let dealt = !game.zone(*homes.first()?).is_empty();
+    if homes.len() != 4 || spec.decks != 1 || spec.win != WinRule::AllCardsIn(Foundation) {
+        return None;
+    }
+    let mut empties = spec
+        .rules
+        .iter()
+        .filter(|rule| rule.to == Foundation)
+        .map(|rule| rule.empty);
+    let rest = match (order, dealt) {
+        (HomeOrder::AsBefore, true)
+            if empties.all(|empty| empty == EmptyAccepts::FoundationBase) =>
+        {
+            "The first takes its suit in any order. Each of the others starts with a card of the \
+             rank dealt to the first, and then takes a card only if one of the same rank already \
+             lies on the foundation to its left."
+        }
+        (HomeOrder::AllAlike, true)
+            if empties.all(|empty| empty == EmptyAccepts::FoundationBase) =>
+        {
+            "All four get their ranks in the same order. The card dealt to the first starts it, \
+             and the foundation with the most cards sets how it goes on."
+        }
+        (HomeOrder::AllAlike, false) if empties.all(|empty| empty == EmptyAccepts::Any) => {
+            "All four get their ranks in the same order, which you choose: the foundation with \
+             the most cards sets it for the others."
+        }
+        _ => return None,
+    };
+    Some(format!("Build four foundations, one for each suit. {rest}"))
 }
 
 /// Homes of several kinds, each kind with a start and a way of its own.

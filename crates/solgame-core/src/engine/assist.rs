@@ -3,9 +3,9 @@
 //! position and propose [`Action`]s; the caller applies them.
 
 use super::{
-    Action, ColourRule, DealRowWidth, DealStep, EmptyAccepts, Game as _, GameSpec, Link, MaxRun,
-    MoveRule, PairMatch, RankStep, RuleGame, SingleRemoval, SpecialGroup, SuitRule, WinRule,
-    ZoneId, ZoneRole, ZoneSpec,
+    Action, ColourRule, DealRowWidth, DealStep, EmptyAccepts, Game as _, GameSpec, HomeOrder, Link,
+    MaxRun, MoveRule, PairMatch, RankStep, RuleGame, SingleRemoval, SpecialGroup, SuitRule,
+    WinRule, ZoneId, ZoneRole, ZoneSpec,
 };
 use crate::{Card, Rank, Suit};
 
@@ -81,6 +81,9 @@ impl<'a> Homes<'a> {
     /// when homes start at a rank nobody has chosen yet.
     fn read(game: &'a RuleGame) -> Option<Self> {
         let spec = game.spec();
+        if spec.home_order.is_some() {
+            return None;
+        }
         let runs = spec
             .run_suits
             .as_ref()
@@ -515,19 +518,40 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
             if refills_short(game, from) {
                 return None;
             }
-            if let Some((action, _)) = std::iter::once(first)
-                .chain(plays)
-                .find(|&(_, to)| starts_a_home(game, card, to))
-            {
+            if let Some((action, _)) = std::iter::once(first).chain(plays).find(|&(_, to)| {
+                starts_a_home(game, card, to)
+                    || (game.zone(to).len() < 2 && follows_set_order(game, to))
+            }) {
                 return Some(action);
             }
             let safe = !(role == Waste && turns_over)
                 && !emptying_matters(game, from)
-                && homes
-                    .as_ref()
-                    .is_some_and(|homes| homes.is_spare(card, &links, &mut Vec::new()));
+                && (follows_set_order(game, first.1)
+                    || homes
+                        .as_ref()
+                        .is_some_and(|homes| homes.is_spare(card, &links, &mut Vec::new())));
             safe.then_some(first.0)
         })
+}
+
+/// Whether the order in which the home `to` gets its cards is settled for the next
+/// one, in a game without building where only the foundations matter.
+fn follows_set_order(game: &RuleGame, to: ZoneId) -> bool {
+    let next = game.zone(to).len();
+    match game.spec().home_order {
+        // A card there never stands in the way, and may let others follow. Its first
+        // card is different: an earlier home waits for less, so which suit gets it
+        // is the player's choice until one suit is left.
+        Some(HomeOrder::AsBefore) => {
+            let homes = game.spec().zones_of(ZoneRole::Foundation);
+            next > 0 || homes.iter().filter(|&&h| game.zone(h).is_empty()).count() == 1
+        }
+        Some(HomeOrder::AllAlike) => {
+            let homes = game.spec().zones_of(ZoneRole::Foundation);
+            homes.iter().any(|&home| game.zone(home).len() > next)
+        }
+        None => false,
+    }
 }
 
 /// Remove a card that is only ever removed alone, such as a King in Pyramid.

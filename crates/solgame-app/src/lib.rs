@@ -5,6 +5,7 @@ pub mod auto_pacing;
 pub mod backup;
 pub mod board;
 pub mod card_spacing;
+pub mod clock_board;
 pub mod crescent;
 mod desktop;
 pub mod dial;

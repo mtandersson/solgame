@@ -124,7 +124,11 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
             .map(|(i, _)| i)
             .collect()
     };
-    let homes = spec.zones_of(ZoneRole::Foundation);
+    // Foundations that show all their cards stand to the right of the columns.
+    let (spread, homes): (Vec<_>, Vec<_>) = spec
+        .zones_of(ZoneRole::Foundation)
+        .into_iter()
+        .partition(|home| spec.zones[home.index()].layout == Layout::FanDown);
     let cells: Vec<_> = spec
         .zones_of(ZoneRole::Cell)
         .into_iter()
@@ -134,12 +138,13 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
         matches!(role, ZoneRole::Stock | ZoneRole::Waste)
             || (role == ZoneRole::Reserve && layout == Layout::Pile)
     });
-    // A bouquet of single cards is too long for one row.
+    // A bouquet of single cards is too long for one row. Homes and cells stand beside it.
     let (bouquet, supply): (Vec<_>, Vec<_>) = supply.into_iter().partition(|&i| {
         spec.zones[i].role == ZoneRole::Reserve
             && spec.zones[i].capacity == Some(1)
             && spec.zones_of(ZoneRole::Reserve).len() > BOUQUET_ROW
     });
+    let around: Vec<_> = homes.iter().chain(&cells).copied().collect();
     // Open reserves stand to the left of the columns they feed, and so do a pocket
     // and a cell that shows a pile of cards.
     let mut reserves = zones(&|role, layout| role == ZoneRole::Reserve && layout != Layout::Pile);
@@ -160,8 +165,17 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
     let widest = (CARD_WIDTH * growth).min(MAX_CARD_WIDTH);
     let between = if reserves.is_empty() { 0. } else { 0.4 };
     let beside = if removed.is_empty() { 0. } else { 1.2 };
-    let across = rows.iter().map(Vec::len).max().unwrap_or(1).max(1) + reserves.len();
-    let places = across as f32 + between + beside;
+    let apart = if spread.is_empty() || rows.is_empty() {
+        0.
+    } else {
+        0.4
+    };
+    if !spread.is_empty() {
+        rows.resize_with(rows.len().max(1), Vec::new);
+    }
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+    let across = (spread.len() + columns).max(1) + reserves.len();
+    let places = across as f32 + between + apart + beside;
 
     // All cards on the table are the same size: the largest at which the columns
     // and the rows above them fit.
@@ -174,7 +188,14 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
         card.min((tallest / ASPECT).max(card * LEAST_OF_WIDTH))
     };
     let mut above = Vec::new();
-    if !cells.is_empty() {
+    if !bouquet.is_empty() {
+        let mut long = bouquet.len().div_ceil(2) as f32;
+        if !around.is_empty() {
+            long += 0.4 + around.len().div_ceil(2) as f32;
+        }
+        let card = with_room(2, Row::fit(area, long.max(places), widest).card);
+        above.push((2, long, 0., card));
+    } else if !cells.is_empty() {
         // Cells and homes each get a row.
         let columns = Row::fit(area, places, widest);
         for narrow in [false, true] {
@@ -189,11 +210,6 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
                 break;
             }
         }
-    } else if !bouquet.is_empty() {
-        // Two rows of flowers, with half of the homes beside each.
-        let long = bouquet.len().div_ceil(2) as f32 + 0.4 + homes.len().div_ceil(2) as f32;
-        let card = with_room(2, Row::fit(area, long.max(places), widest).card);
-        above.push((2, long, 0., card));
     } else if !homes.is_empty() || !supply.is_empty() {
         // Without columns there is room for a line for each kind of twelve homes.
         let most = if rows.is_empty() && homes.len() == 12 {
@@ -223,7 +239,21 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
     let columns = Row::fit(area, places, card);
 
     let mut y = area.y;
-    if !cells.is_empty() {
+    if !bouquet.is_empty() {
+        let row = Row::fit(area, long, columns.card);
+        let (flowers, beside) = (bouquet.len().div_ceil(2), around.len().div_ceil(2));
+        for line in 0..2 {
+            let here = bouquet.iter().skip(line * flowers).take(flowers);
+            for (i, &zone) in here.enumerate() {
+                piles.slots[zone] = row.at(i as f32, y);
+            }
+            let here = around.iter().skip(line * beside).take(beside);
+            for (i, zone) in here.enumerate() {
+                piles.slots[zone.index()] = row.at(long - (beside - i) as f32, y);
+            }
+            y = row.below(y);
+        }
+    } else if !cells.is_empty() {
         let row = Row::fit(area, long, columns.card);
         for (line, before) in [(&cells, supplied(&supply, fan)), (&homes, 0.)] {
             let indent = (long - before - line.len() as f32) / 2.;
@@ -238,20 +268,6 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
             }
             for (i, zone) in line.iter().enumerate() {
                 piles.slots[zone.index()] = row.at(indent + before + i as f32, y);
-            }
-            y = row.below(y);
-        }
-    } else if !bouquet.is_empty() {
-        let row = Row::fit(area, long, columns.card);
-        let (flowers, beside) = (bouquet.len().div_ceil(2), homes.len().div_ceil(2));
-        for line in 0..2 {
-            let here = bouquet.iter().skip(line * flowers).take(flowers);
-            for (i, &zone) in here.enumerate() {
-                piles.slots[zone] = row.at(i as f32, y);
-            }
-            let here = homes.iter().skip(line * beside).take(beside);
-            for (i, zone) in here.enumerate() {
-                piles.slots[zone.index()] = row.at(long - (beside - i) as f32, y);
             }
             y = row.below(y);
         }
@@ -288,6 +304,10 @@ pub fn arrange(spec: &GameSpec, area: Rect) -> Piles {
             piles.slots[zone] = columns.at(first + i as f32, top);
             piles.floors[zone] = top + height - ROW_GAP;
         }
+    }
+    let beside_columns = rows.iter().map(Vec::len).max().unwrap_or(0) as f32;
+    for (i, home) in spread.iter().enumerate() {
+        piles.slots[home.index()] = columns.at(first + beside_columns + apart + i as f32, y);
     }
     for ZoneId(zone) in removed {
         piles.slots[usize::from(zone)] = columns.at(places - 1., y);

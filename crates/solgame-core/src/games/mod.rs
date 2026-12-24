@@ -16,6 +16,7 @@ pub(crate) mod klondike;
 pub(crate) mod large;
 pub(crate) mod memory;
 pub(crate) mod milligan;
+pub(crate) mod osmosis;
 pub(crate) mod other;
 pub(crate) mod pairing;
 pub(crate) mod removal;

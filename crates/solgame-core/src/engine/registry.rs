@@ -130,6 +130,8 @@ pub enum Grid {
     PackedRows,
     Dial,
     Peaks,
+    /// Twelve foundations round a clock face, with the columns beside it.
+    ClockFace,
     /// Sixteen or so columns in an arc that opens upwards, around the foundations.
     Crescent,
     /// Pyramids of any size, also upside down or side by side.
@@ -864,6 +866,15 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::forty_thieves::soother::DEFINITION,
     crate::games::forty_thieves::cornelius::DEFINITION,
     crate::games::forty_thieves::qc::DEFINITION,
+    crate::games::osmosis::classic::DEFINITION,
+    crate::games::osmosis::peek::DEFINITION,
+    crate::games::osmosis::open_peek::DEFINITION,
+    crate::games::osmosis::osmium::DEFINITION,
+    crate::games::osmosis::open_osmium::DEFINITION,
+    crate::games::osmosis::bridesmaids::DEFINITION,
+    crate::games::osmosis::genesis::DEFINITION,
+    crate::games::osmosis::genesis_plus::DEFINITION,
+    crate::games::foundation_routes::grandfathers_clock::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1809,6 +1820,15 @@ mod tests {
             crate::games::forty_thieves::soother::soother(),
             crate::games::forty_thieves::cornelius::cornelius(),
             crate::games::forty_thieves::qc::qc(),
+            crate::games::osmosis::classic::osmosis(),
+            crate::games::osmosis::peek::peek(),
+            crate::games::osmosis::open_peek::open_peek(),
+            crate::games::osmosis::osmium::osmium(),
+            crate::games::osmosis::open_osmium::open_osmium(),
+            crate::games::osmosis::bridesmaids::bridesmaids(),
+            crate::games::osmosis::genesis::genesis(),
+            crate::games::osmosis::genesis_plus::genesis_plus(),
+            crate::games::foundation_routes::grandfathers_clock::grandfathers_clock(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

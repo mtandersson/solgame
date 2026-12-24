@@ -204,6 +204,10 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "tabby-cat",
             "manx",
             "daddy-longlegs",
+            "simplex",
+            "perpetual-motion",
+            "quartets",
+            "foursome",
         ]
     );
     for id in [
@@ -222,7 +226,10 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
     assert_eq!(groups[&ProofRoute::FinalFan], ["trefoil"]);
     assert_eq!(groups[&ProofRoute::PileMerge], ["accordion"]);
     assert_eq!(groups[&ProofRoute::GapGrid], ["gaps"]);
-    assert_eq!(groups[&ProofRoute::NoRoute], ["clock", "trusty-twelve"]);
+    assert_eq!(
+        groups[&ProofRoute::NoRoute],
+        ["clock", "trusty-twelve", "pile-on"]
+    );
     for (route, ids) in &groups {
         println!("{route:?} ({}): {}", ids.len(), ids.join(", "));
     }

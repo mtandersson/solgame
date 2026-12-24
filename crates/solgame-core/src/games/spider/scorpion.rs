@@ -50,6 +50,7 @@ pub fn scorpion() -> Arc<GameSpec> {
             to: ZoneRole::Foundation,
             len: 13,
             link: suited_down,
+            across: false,
         }),
         flip_exposed: true,
         ..GameSpec::named(IDENTITY)

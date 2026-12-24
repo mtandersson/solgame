@@ -212,6 +212,7 @@ pub(super) fn base(id: &str, title: &str) -> GameSpec {
         collect: None,
         pair: None,
         sides: Vec::new(),
+        longest_run: None,
         flip_exposed: false,
         compaction: None,
         refill: None,

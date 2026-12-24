@@ -982,6 +982,16 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::golf::elevator::DEFINITION,
     crate::games::golf::all_in_a_row_ii::DEFINITION,
     crate::games::golf::sticko::DEFINITION,
+    crate::games::fan::quads::DEFINITION,
+    crate::games::fan::quads_plus::DEFINITION,
+    crate::games::fan::troika::DEFINITION,
+    crate::games::fan::roaming_proils::DEFINITION,
+    crate::games::fan::school::DEFINITION,
+    crate::games::pairing::pile_on::DEFINITION,
+    crate::games::pairing::simplex::DEFINITION,
+    crate::games::pairing::perpetual_motion::DEFINITION,
+    crate::games::pairing::quartets::DEFINITION,
+    crate::games::pairing::foursome::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2043,6 +2053,16 @@ mod tests {
             crate::games::golf::elevator::elevator(),
             crate::games::golf::all_in_a_row_ii::all_in_a_row_ii(),
             crate::games::golf::sticko::sticko(),
+            crate::games::fan::quads::quads(),
+            crate::games::fan::quads_plus::quads_plus(),
+            crate::games::fan::troika::troika(),
+            crate::games::fan::roaming_proils::roaming_proils(),
+            crate::games::fan::school::school(),
+            crate::games::pairing::pile_on::pile_on(),
+            crate::games::pairing::simplex::simplex(),
+            crate::games::pairing::perpetual_motion::perpetual_motion(),
+            crate::games::pairing::quartets::quartets(),
+            crate::games::pairing::foursome::foursome(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

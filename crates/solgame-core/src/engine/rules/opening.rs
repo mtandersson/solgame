@@ -302,6 +302,20 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     }
                 }
             }
+            DealStep::PilesWithoutRank { role, size, rank } => {
+                let homes = spec.zones_of(ZoneRole::Foundation);
+                for column in spec.zones_of(*role) {
+                    for _ in 0..*size {
+                        let Some(mut card) = deck.pop() else { break };
+                        card.face_up = true;
+                        let own_home = homes.iter().find(|home| {
+                            card.card.rank == *rank
+                                && spec.zones[home.index()].fixed_suit == Some(card.card.suit)
+                        });
+                        zones[own_home.unwrap_or(&column).index()].push(card);
+                    }
+                }
+            }
             DealStep::ShuffledFans { batch, .. } | DealStep::OrderedFans { batch, .. } => {
                 let fans = spec.zones_of(ZoneRole::Tableau);
                 if deck.len() > fans.len() * usize::from(*batch)

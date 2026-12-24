@@ -142,7 +142,10 @@ fn is_beyond(game: &RuleGame) -> bool {
             .any(|rule| rule.max_run == MaxRun::WholePile)
         || matches!(
             spec.win,
-            WinRule::OnePile(_) | WinRule::SuitedGapRows { .. } | WinRule::AllFaceUp
+            WinRule::OnePile(_)
+                | WinRule::SuitedGapRows { .. }
+                | WinRule::AllFaceUp
+                | WinRule::FoursInColumns
         )
 }
 

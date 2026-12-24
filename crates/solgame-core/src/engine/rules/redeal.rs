@@ -13,8 +13,11 @@ impl RuleGame {
                 Err(IllegalMove::NotPlayable)
             };
         }
-        let limit = self.spec.manual_redeal_limit().ok_or(IllegalMove::NoRule)?;
-        if self.state.redeals_used >= limit {
+        if !self.spec.has_manual_redeal() {
+            return Err(IllegalMove::NoRule);
+        }
+        let limit = self.spec.manual_redeal_limit();
+        if limit.is_some_and(|limit| self.state.redeals_used >= limit) {
             return Err(IllegalMove::NoRedeals);
         }
         if self.spec.rotations.is_some() {
@@ -112,7 +115,7 @@ impl RuleGame {
         if rule.shuffled {
             self.shuffle_redeal(&mut gathered);
         } else {
-            self.state.redeals_used += 1;
+            self.state.redeals_used = self.state.redeals_used.saturating_add(1);
         }
         let mut targets = Vec::new();
         match rule.order {

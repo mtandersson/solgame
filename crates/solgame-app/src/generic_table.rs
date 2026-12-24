@@ -1221,7 +1221,7 @@ impl GenericTable {
                     Action::Move { .. } if assist::supports_pile_merge_finish(self.game.spec()) => {
                         "Safe piles merged."
                     }
-                    Action::Move { .. } if self.game.spec().gap_redeals().is_some() => {
+                    Action::Move { .. } if self.game.spec().gap_grid().is_some() => {
                         "Safe row placement."
                     }
                     Action::Move { to, .. }

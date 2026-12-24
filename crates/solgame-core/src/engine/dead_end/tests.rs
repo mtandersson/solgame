@@ -106,6 +106,15 @@ fn no_deal_called_lost_is_won_after_all() {
     assert!(lost > 300, "{lost}");
 }
 
+/// Searches in `tests/gap_games.rs` win these deals.
+#[test]
+fn a_grid_with_gaps_is_not_lost_from_the_start() {
+    for (id, seed) in [("maze", 4), ("spaces-and-aces", 5)] {
+        let game = registry::lookup_str(id).unwrap().start(seed).unwrap();
+        assert_ne!(soon(&game, 300), Some(Verdict::Dead), "{id}");
+    }
+}
+
 /// The warning must not give away where the hidden cards are.
 #[test]
 fn hidden_cards_never_change_the_verdict() {

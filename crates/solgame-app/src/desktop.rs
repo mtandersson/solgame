@@ -40,7 +40,7 @@ pub(crate) fn accepts(policy: FocusPolicy, spec: &GameSpec, role: ZoneRole) -> b
     }
     match policy {
         FocusPolicy::ColumnsAndStock => role == ZoneRole::Tableau,
-        FocusPolicy::Automatic if spec.gap_redeals().is_some() => role == ZoneRole::Tableau,
+        FocusPolicy::Automatic if spec.gap_grid().is_some() => role == ZoneRole::Tableau,
         FocusPolicy::Automatic if spec.pair.is_none() => true,
         // Some games move cards besides removing them.
         FocusPolicy::Automatic

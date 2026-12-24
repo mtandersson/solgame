@@ -308,7 +308,9 @@ fn set_opening(spec: &mut GameSpec) -> Option<()> {
             .deal
             .iter()
             .map(|step| match step {
-                DealStep::OneEach { role, .. } => spec.zones_of(*role).len(),
+                DealStep::OneEach { role, .. } | DealStep::Slots { role, .. } => {
+                    spec.zones_of(*role).len()
+                }
                 DealStep::BatchEach { role, count, .. } => {
                     spec.zones_of(*role).len() * usize::from(*count)
                 }

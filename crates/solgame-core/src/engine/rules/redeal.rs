@@ -48,13 +48,16 @@ impl RuleGame {
         Ok(())
     }
 
+    /// Mix the cards that are not in order yet. Each row gets one gap, right after the
+    /// cards that stay.
     pub(super) fn redeal_gap_rows(&mut self) {
-        let prefixes: [usize; 4] = std::array::from_fn(|row| self.gap_prefix(row));
+        let grid = self.spec.gap_grid().expect("a gap grid");
+        let columns = usize::from(grid.columns);
         let mut loose = Vec::new();
         let mut targets = Vec::new();
-        for (row, prefix) in prefixes.into_iter().enumerate() {
-            for column in prefix..13 {
-                let index = row * 13 + column;
+        for (row, prefix) in self.gap_runs().into_iter().enumerate() {
+            for column in prefix..columns {
+                let index = row * columns + column;
                 if let Some(card) = self.state.zones[index].pop() {
                     loose.push(card);
                 }

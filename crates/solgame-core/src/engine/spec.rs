@@ -523,6 +523,9 @@ pub enum DealStep {
     /// One standard deck, eight open columns of six with distinct ranks in
     /// each column. Conflicting cards rotate; a full rotation has a bounded repair.
     RankDistinctEightBySix { role: ZoneRole },
+    /// One open card to each zone of the role that is not in the `vacant` column, as
+    /// long as there are cards.
+    Slots { role: ZoneRole, vacant: Option<u8> },
     /// Draw across the columns by row, exposing the final cards of each pile.
     Heights {
         role: ZoneRole,
@@ -942,8 +945,52 @@ pub enum WinRule {
     FoursInColumns,
     /// Every hand has its cards and they earn this many points together.
     HandPoints(u16),
-    /// Four 13-slot rows each hold a suited Two through King and a final gap.
-    SuitedGapRows { redeals: u8 },
+    /// Every suit lies in order on a grid of single cards.
+    SuitedGapRows(GapGrid),
+}
+
+/// Single cards on a grid that move into its gaps, until every suit lies in order.
+/// The tableau comes first, row by row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GapGrid {
+    pub columns: u8,
+    pub rows: u8,
+    /// The ranks that a finished row goes from and to.
+    pub ranks: (Rank, Rank),
+    /// These four cards are set aside after the deal, which makes the gaps.
+    pub aside: Option<Rank>,
+    /// The first card of each suit goes to the left edge after the deal. A card that
+    /// lies there takes its place.
+    pub firsts_left: bool,
+    pub fit: GapFit,
+    /// The rows follow each other round in a ring, and a suit may start anywhere.
+    pub ring: bool,
+    pub redeals: u8,
+}
+
+/// Which card goes into a gap. At the left edge only the first of a suit does, unless
+/// the grid is a ring.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GapFit {
+    /// The next card in suit after the one on the left.
+    After,
+    /// Also the one in suit before the card on the right.
+    AfterOrBefore,
+    /// Any card one rank above the one on the left.
+    AfterAnySuit,
+    /// Any higher card of the suit of the one on the left.
+    Higher,
+}
+
+impl GapGrid {
+    pub fn slots(&self) -> usize {
+        usize::from(self.columns) * usize::from(self.rows)
+    }
+
+    /// How many cards each suit has on the grid.
+    pub fn length(&self) -> usize {
+        usize::from(self.ranks.1.value() - self.ranks.0.value()) + 1
+    }
 }
 
 /// The tableau is a square of cards that earn points as hands.
@@ -1133,9 +1180,9 @@ impl GameSpec {
             .is_some_and(|rule| rule.trigger == CompactionTrigger::ManualFill)
     }
 
-    pub fn gap_redeals(&self) -> Option<u8> {
+    pub fn gap_grid(&self) -> Option<GapGrid> {
         match self.win {
-            WinRule::SuitedGapRows { redeals } => Some(redeals),
+            WinRule::SuitedGapRows(grid) => Some(grid),
             _ => None,
         }
     }
@@ -1169,7 +1216,7 @@ impl GameSpec {
 
     /// Whether the manual redeals mix the cards.
     pub(crate) fn redeals_shuffle(&self) -> bool {
-        self.gap_redeals().is_some()
+        self.gap_grid().is_some()
             || self.shuffled_fans().is_some()
             || self.gather.as_ref().is_some_and(|rule| rule.shuffled)
     }
@@ -1188,7 +1235,9 @@ impl GameSpec {
 
     /// Maximum explicit redeals in a finite no-draw game.
     pub fn manual_redeal_limit(&self) -> Option<u8> {
-        self.gap_redeals()
+        self.gap_grid()
+            .map(|grid| grid.redeals)
+            .filter(|&redeals| redeals > 0)
             .or_else(|| self.shuffled_fans().map(|(_, limit)| limit))
             .or_else(|| self.gather.as_ref().map(|rule| rule.redeals))
             .filter(|&limit| limit != GatherRule::NO_LIMIT)
@@ -1315,7 +1364,7 @@ impl GameSpec {
         if !self.left_out.is_empty()
             && (self.collect.is_some()
                 || self.clock.is_some()
-                || self.gap_redeals().is_some()
+                || self.gap_grid().is_some()
                 || self.zones.iter().any(|zone| zone.rank_groups.is_some())
                 || matches!(self.win, WinRule::SortedColumns(_)))
         {
@@ -1398,23 +1447,30 @@ impl GameSpec {
                 );
             }
         }
-        if self.gap_redeals().is_some()
-            && (self.decks != 1
+        if self.gap_grid().is_some_and(|grid| {
+            let slots = grid.slots();
+            let columns = usize::from(grid.columns);
+            let has = |role| self.first_of(role).is_some();
+            self.decks != 1
                 || self.run_suits.is_some()
-                || self.zones.len() != 54
-                || self.zones[..52].iter().enumerate().any(|(i, zone)| {
+                || self.zones_of(ZoneRole::Tableau).len() != slots
+                || self.zones[..slots].iter().enumerate().any(|(i, zone)| {
                     zone.role != ZoneRole::Tableau
                         || zone.capacity != Some(1)
-                        || zone.grid != ((i % 13) as u8, (i / 13) as u8)
+                        || zone.grid != ((i % columns) as u8, (i / columns) as u8)
                         || !zone.blocked_by.is_empty()
                 })
-                || self.zones[52].role != ZoneRole::Stock
-                || self.zones[53].role != ZoneRole::Discard
-                || self.deal
-                    != [DealStep::OneEach {
+                || has(ZoneRole::Stock) != (grid.redeals > 0)
+                || has(ZoneRole::Discard) != grid.aside.is_some()
+                || (grid.ring && grid.redeals > 0)
+                || (!grid.ring && grid.rows != 4)
+                || !matches!(
+                    self.deal[..],
+                    [DealStep::Slots {
                         role: ZoneRole::Tableau,
-                        face_up: true,
+                        ..
                     }]
+                )
                 || !self.rules.is_empty()
                 || self.stock.is_some()
                 || self.deal_row.is_some()
@@ -1423,8 +1479,8 @@ impl GameSpec {
                 || self.collect.is_some()
                 || self.refill.is_some()
                 || self.clock.is_some()
-                || self.reach.is_some())
-        {
+                || self.reach.is_some()
+        }) {
             return err(
                 "suited gap rows need a standard open grid and separate redeal and discard slots",
             );
@@ -1603,7 +1659,7 @@ impl GameSpec {
                 || self.stock.is_some()
                 || self.deal_row.is_some()
                 || self.compaction.is_some()
-                || self.gap_redeals().is_some()
+                || self.gap_grid().is_some()
                 || self.zones.iter().any(|z| {
                     z.role == ZoneRole::Tableau
                         && (z.capacity.is_some() || !z.blocked_by.is_empty())
@@ -1624,7 +1680,7 @@ impl GameSpec {
                 || self.compaction.is_some()
                 || self.ordered_fans().is_some()
                 || self.shuffled_fans().is_some()
-                || self.gap_redeals().is_some()
+                || self.gap_grid().is_some()
             {
                 return err("a redeal in order needs a height for every column, a stock zone and no other redeal");
             }
@@ -1634,7 +1690,7 @@ impl GameSpec {
                 || self.compaction.is_some()
                 || self.clock.is_some()
                 || self.reach.is_some()
-                || self.gap_redeals().is_some()
+                || self.gap_grid().is_some()
                 || self.shuffled_fans().is_some()
                 || !self.zones.iter().any(|zone| {
                     zone.role == ZoneRole::Discard
@@ -1662,7 +1718,7 @@ impl GameSpec {
                 || self.gather.is_some()
                 || self.ordered_fans().is_some()
                 || self.shuffled_fans().is_some()
-                || self.gap_redeals().is_some()
+                || self.gap_grid().is_some()
             {
                 return err(
                     "rotations need columns, a stock zone as their button and no other redeal",
@@ -1815,6 +1871,7 @@ impl GameSpec {
                 DealStep::Staircase(r)
                 | DealStep::OpenStaircase(r)
                 | DealStep::OneEach { role: r, .. }
+                | DealStep::Slots { role: r, .. }
                 | DealStep::RankDistinctEightBySix { role: r }
                 | DealStep::BatchEach { role: r, .. }
                 | DealStep::Heights { role: r, .. }

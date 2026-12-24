@@ -25,7 +25,7 @@ fn frame() -> crate::viewport::ModalFrame {
 /// One line per pile: what it is called, what it is for and how many cards
 /// it holds (face-up cards only, for tableau piles).
 pub fn lines(game: &RuleGame) -> Vec<String> {
-    if game.spec().is_memory() {
+    if in_rows(game) {
         return rows(game);
     }
     game.spec()
@@ -47,7 +47,12 @@ pub fn lines(game: &RuleGame) -> Vec<String> {
         .collect()
 }
 
-/// Memory games have a pile for every card, so their rows are counted instead.
+/// Memory games and grids with gaps have a pile for every card, so their rows are
+/// counted instead.
+fn in_rows(game: &RuleGame) -> bool {
+    game.spec().is_memory() || game.spec().gap_grid().is_some()
+}
+
 fn rows(game: &RuleGame) -> Vec<String> {
     let zones = || game.spec().zones.iter().enumerate();
     let grid = || zones().filter(|(_, zone)| zone.role == ZoneRole::Tableau);
@@ -59,10 +64,20 @@ fn rows(game: &RuleGame) -> Vec<String> {
                     zone.grid.1 == row && !game.zone(ZoneId(*index as u16)).is_empty()
                 })
                 .count();
-            format!("Row {} · {left} left", row + 1)
+            let word = if game.spec().is_memory() {
+                "left"
+            } else {
+                "cards"
+            };
+            format!("Row {} · {left} {word}", row + 1)
         })
         .collect();
-    lines.push(format!("Found · {} cards", game.cards_home()));
+    let done = if game.spec().is_memory() {
+        "Found"
+    } else {
+        "In order"
+    };
+    lines.push(format!("{done} · {} cards", game.cards_home()));
     lines
 }
 
@@ -163,7 +178,7 @@ mod tests {
             let game = entry.start(11).expect("registry deals every game");
             let before = game.clone();
             let lines = lines(&game);
-            if !game.spec().is_memory() {
+            if !in_rows(&game) {
                 assert_eq!(lines.len(), game.spec().zones.len());
             }
             assert!(lines.iter().all(|line| line.contains(" · ")));

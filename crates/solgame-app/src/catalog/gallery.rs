@@ -223,6 +223,7 @@ pub(crate) const fn family_name(f: Family) -> &'static str {
         Family::Golf => "Golf",
         Family::Klondike => "Klondike",
         Family::Row => "Accordion",
+        Family::Gaps => "Gaps & Montana",
         Family::Hands => "Poker & cribbage",
         Family::Memory => "Memory",
         Family::Pairs => "Pairs",

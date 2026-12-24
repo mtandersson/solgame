@@ -143,7 +143,7 @@ fn is_beyond(game: &RuleGame) -> bool {
         || matches!(
             spec.win,
             WinRule::PilesLeft { .. }
-                | WinRule::SuitedGapRows { .. }
+                | WinRule::SuitedGapRows(_)
                 | WinRule::AllFaceUp
                 | WinRule::FoursInColumns
         )

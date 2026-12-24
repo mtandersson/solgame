@@ -40,3 +40,10 @@ fn captions_name_the_rule_that_a_move_uses() {
     assert!(heard(" starts a foundation."));
     assert!(heard("Turn a card from the stock."));
 }
+
+/// Foundations that go down from the King want the high cards free, not the low.
+#[test]
+fn the_demo_can_win_a_game_turned_around() {
+    let won = |&seed: &u64| search("inverted-freecell", seed).1.is_won();
+    assert!((0..4).filter(won).count() >= 3);
+}

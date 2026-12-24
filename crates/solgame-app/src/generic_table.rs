@@ -55,7 +55,7 @@ pub struct GenericTable {
     last_move: std::cell::RefCell<Option<LastMove>>,
     /// Bumped on every move, undo and redo so a cached sentence never outlives its board.
     serial: u64,
-    #[cfg(all(feature = "accesskit", target_os = "linux"))]
+    #[cfg(screen_reader)]
     command_pending: bool,
     motions: Vec<TableMotion>,
     /// A run being shown card by card, and how fast; zero shows none.
@@ -200,7 +200,7 @@ impl GenericTable {
             announcer: Default::default(),
             last_move: Default::default(),
             serial: 0,
-            #[cfg(all(feature = "accesskit", target_os = "linux"))]
+            #[cfg(screen_reader)]
             command_pending: false,
             motions: Vec::new(),
             supermove: None,
@@ -1410,7 +1410,7 @@ impl GenericTable {
     /// Retire the last result before dispatch, even if the command ends up
     /// leaving both the board and focus unchanged.
     pub fn begin_command(&mut self) {
-        #[cfg(all(feature = "accesskit", target_os = "linux"))]
+        #[cfg(screen_reader)]
         {
             self.command_pending = true;
         }
@@ -1424,7 +1424,7 @@ impl GenericTable {
     }
 
     /// Consume once per frame so identical commands can be distinguished from redraws.
-    #[cfg(all(feature = "accesskit", target_os = "linux"))]
+    #[cfg(screen_reader)]
     pub fn take_command(&mut self) -> bool {
         std::mem::take(&mut self.command_pending)
     }

@@ -52,7 +52,7 @@ mod recent_games;
 mod render_gl;
 mod rules_help;
 mod run_clear;
-#[cfg(all(feature = "accesskit", target_os = "linux"))]
+#[cfg(screen_reader)]
 mod screen_reader;
 mod series;
 mod series_dialog;
@@ -1059,6 +1059,9 @@ fn exit_requested() -> bool {
 }
 
 async fn choose_opening_game(
+    window: &mut WindowInput,
+    subscriber: usize,
+    #[cfg(screen_reader)] reader: &mut screen_reader::Reader,
     look: Appearance,
     history: &std::io::Result<History>,
     resume_failed: bool,
@@ -1079,8 +1082,27 @@ async fn choose_opening_game(
     let mut picker = Some(opening_picker());
     let choose_button = Rect::new(W * 0.5 - 130., H * 0.5 - 21., 260., 42.);
     let mut resume_failed = resume_failed;
+    #[cfg(screen_reader)]
+    let mut announce_failure = resume_failed;
     look.publish();
     loop {
+        macroquad::input::utils::repeat_all_miniquad_input(window, subscriber);
+        window.question = false;
+        #[cfg(screen_reader)]
+        {
+            if get_last_key_pressed().is_some() || is_mouse_button_pressed(MouseButton::Left) {
+                announce_failure = false;
+            }
+            reader.update(window.focused, false, || {
+                screen_reader::View::Dialog(if announce_failure {
+                    "Could not resume the saved deal. Its saved file was left untouched."
+                } else {
+                    picker
+                        .as_ref()
+                        .map_or("Select game (F10)", Catalog::reader_title)
+                })
+            });
+        }
         if exit_requested() {
             return None;
         }
@@ -1116,6 +1138,10 @@ async fn choose_opening_game(
                                     eprintln!("Could not restore {id}: {e}");
                                     resume_failed = true;
                                 }
+                            }
+                            #[cfg(screen_reader)]
+                            {
+                                announce_failure = true;
                             }
                             chooser.draw_with_notice(
                                 frame,
@@ -1162,7 +1188,7 @@ async fn choose_opening_game(
 
 #[macroquad::main(settings)]
 async fn main() {
-    #[cfg(all(feature = "accesskit", target_os = "linux"))]
+    #[cfg(screen_reader)]
     let mut reader = screen_reader::Reader::new();
     #[cfg(target_arch = "wasm32")]
     solgame_app::files::load();
@@ -1183,6 +1209,11 @@ async fn main() {
     let mut look = Appearance::load();
     statistics::begin_session();
     let history = History::for_user();
+    let subscriber = macroquad::input::utils::register_input_subscriber();
+    let mut window = WindowInput {
+        focused: true,
+        question: false,
+    };
     let explicit_seed = std::env::args().skip(1).any(|arg| arg == "--seed");
     let (checkpoint, selection) = if explicit_seed {
         (None, None)
@@ -1199,8 +1230,17 @@ async fn main() {
                 if let Err(error) = result {
                     eprintln!("Could not restore the last game: {error}");
                 }
-                let Some(choice) =
-                    choose_opening_game(look, &history, failed, imported.as_deref()).await
+                let Some(choice) = choose_opening_game(
+                    &mut window,
+                    subscriber,
+                    #[cfg(screen_reader)]
+                    &mut reader,
+                    look,
+                    &history,
+                    failed,
+                    imported.as_deref(),
+                )
+                .await
                 else {
                     return;
                 };
@@ -1273,11 +1313,6 @@ async fn main() {
         apply_auto_policy(&mut table, &mut session_auto);
     }
     let mut clicks = table_input::Clicks::default();
-    let subscriber = macroquad::input::utils::register_input_subscriber();
-    let mut window = WindowInput {
-        focused: true,
-        question: false,
-    };
     let mut manual_pause = pause::Pause::default();
     let mut peek: Option<card_peek::Peek> = None;
     let mut practice: Option<practice::Practice> = None;
@@ -1339,7 +1374,7 @@ async fn main() {
                 || deal_ui.confirm.is_some()
                 || switching,
         );
-        #[cfg(all(feature = "accesskit", target_os = "linux"))]
+        #[cfg(screen_reader)]
         reader.update(window.focused, table.take_command(), || {
             use screen_reader::View;
             let dialog = if let Some(panel) = panel {
@@ -1349,8 +1384,8 @@ async fn main() {
                 })
             } else if manual_pause.active() {
                 View::Dialog("Paused")
-            } else if catalog.is_some() {
-                View::Dialog("Games")
+            } else if let Some(chooser) = &catalog {
+                View::Dialog(chooser.reader_title())
             } else if recent.is_some() {
                 View::Dialog(stats.title(history_summary.is_some()))
             } else if deal_ui.confirm.is_some() {

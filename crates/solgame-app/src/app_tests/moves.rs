@@ -869,7 +869,7 @@ fn shared_click_raises_a_covered_card_in_its_own_fan() {
     }
 }
 
-#[cfg(all(feature = "accesskit", target_os = "linux"))]
+#[cfg(screen_reader)]
 #[test]
 fn rejected_click_after_tab_is_announced_even_on_the_same_pile() {
     let mut table = GenericTable::new("klondike-draw1", 42).unwrap();

@@ -11,7 +11,8 @@ name = "solgame"
 path = "src/main.rs"
 
 [features]
-accesskit = ["dep:accesskit", "dep:accesskit_unix"]
+screen-reader = ["dep:accesskit", "dep:accesskit_unix", "dep:objc2-foundation", "objc2-app-kit/NSAccessibility", "objc2-app-kit/NSAccessibilityConstants", "objc2-app-kit/NSWindow", "objc2-app-kit/NSWorkspace"]
+accesskit = ["screen-reader"]
 
 [dependencies]
 macroquad = { version = "0.4", default-features = false }
@@ -33,6 +34,7 @@ windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
+objc2-foundation = { version = "0.3", optional = true, default-features = false, features = ["std", "NSDictionary", "NSString", "NSValue"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSAppearance", "NSApplication", "NSResponder", "NSScreen"] }
 
 [lints.rust]

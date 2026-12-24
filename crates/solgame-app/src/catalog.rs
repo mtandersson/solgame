@@ -550,6 +550,23 @@ impl Catalog {
         }
     }
 
+    #[cfg(screen_reader)]
+    pub fn reader_title(&self) -> &'static str {
+        if self.choosing {
+            "Enter to continue the saved deal. N replaces it with a new deal. Escape goes back."
+        } else if self.armed || self.slot_error {
+            self.switch_hint()
+        } else if self.preview.is_some() {
+            "Rules"
+        } else if self.editor.is_some() {
+            "Edit rules"
+        } else if self.matches.is_empty() {
+            "No matching games"
+        } else {
+            self.games[self.selected].title()
+        }
+    }
+
     fn switch_hint(&self) -> &'static str {
         if self.slot_error {
             "Save failed. Deal kept. Esc returns to play."

@@ -1,10 +1,12 @@
 //! The Golf relatives with rules of their own, checked against rules written out
 //! here rather than against the specs.
+mod shared;
+
+use shared::{first_win, start};
 use std::collections::HashSet;
-use std::hash::{DefaultHasher, Hash, Hasher};
 
 use solgame_core::engine::{
-    registry, save::SaveGame, Action, Game as _, Outcome, RuleGame, ZoneId, ZoneRole,
+    save::SaveGame, Action, Game as _, Outcome, RuleGame, ZoneId, ZoneRole,
 };
 use solgame_core::{Card, Rank};
 
@@ -54,10 +56,6 @@ fn cases() -> Vec<Case> {
             ..case("sticko", &[], &[1], 15)
         },
     ]
-}
-
-fn start(id: &str, seed: u64) -> RuleGame {
-    registry::lookup_str(id).unwrap().start(seed).unwrap()
 }
 
 fn cards(game: &RuleGame, zone: ZoneId) -> Vec<Card> {
@@ -325,44 +323,7 @@ fn stocks_go_round_as_often_as_written() {
     assert_eq!(turned, 3 * 51);
 }
 
-/// A player that follows the lines side by side in which most cards are played.
-fn wins(id: &str, seed: u64, width: usize) -> Option<RuleGame> {
-    let mut seen = HashSet::new();
-    let mut lines = vec![start(id, seed)];
-    for _ in 0..400 {
-        let mut next = Vec::new();
-        for (line, game) in lines.iter_mut().enumerate() {
-            for action in game.legal_actions() {
-                game.apply(action).unwrap();
-                if game.is_won() {
-                    return Some(game.clone());
-                }
-                let mut hash = DefaultHasher::new();
-                game.redeals_used().hash(&mut hash);
-                game.last_side_played().hash(&mut hash);
-                for zone in 0..game.spec().zones.len() {
-                    (zone, cards(game, ZoneId(zone as u16))).hash(&mut hash);
-                }
-                if seen.insert(hash.finish()) {
-                    next.push((worth(game, id), line, action));
-                }
-                game.undo();
-            }
-        }
-        next.sort_by_key(|&(worth, ..)| std::cmp::Reverse(worth));
-        next.truncate(width);
-        lines = next
-            .into_iter()
-            .map(|(_, line, action)| {
-                let mut game = lines[line].clone();
-                game.apply(action).unwrap();
-                game
-            })
-            .collect();
-    }
-    None
-}
-
+/// How promising a board is.
 fn worth(game: &RuleGame, id: &str) -> i64 {
     let linked: usize = game
         .spec()
@@ -402,7 +363,7 @@ fn worth(game: &RuleGame, id: &str) -> i64 {
     }
 }
 
-/// Deals that the player above wins. No such deal is known for Wasatch.
+/// Deals that a simple player wins. No such deal is known for Wasatch.
 #[test]
 fn every_golf_with_own_rules_can_be_won() {
     for (id, seed, width) in [
@@ -417,6 +378,7 @@ fn every_golf_with_own_rules_can_be_won() {
         ("all-in-a-row-ii", 0, 5),
         ("sticko", 0, 5),
     ] {
-        assert!(wins(id, seed, width).is_some(), "{id}");
+        let won = first_win(start(id, seed), 400, width, |game| worth(game, id));
+        assert!(won.is_some(), "{id}");
     }
 }

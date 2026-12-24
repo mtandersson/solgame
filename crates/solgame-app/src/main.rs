@@ -21,6 +21,7 @@ mod chrome;
 mod clipboard;
 mod context_menu;
 mod daily;
+mod deal_ledger;
 mod deal_motion;
 mod deal_picker;
 mod demo;
@@ -851,7 +852,7 @@ struct SwitchOutcome {
 /// Per-deal UI and history state shared by the catalog and series entry points.
 #[derive(Default)]
 struct DealSwitchUi {
-    open_attempt: Option<(AttemptId, Option<Win>)>,
+    open_attempt: deal_ledger::OpenAttempt,
     confirm: Option<Action>,
     cascade: victory::PileCascade,
     history_save_failed: bool,
@@ -1285,7 +1286,7 @@ async fn window() {
     let mut deal_pointer = DealPointer::default();
     let mut foundation_motion = FoundationMotion::default();
 
-    let mut quiet_resume = checkpoint.is_some();
+    let quiet_resume = checkpoint.is_some();
     if let Some(saved) = checkpoint {
         saved.install(&mut table);
     } else {
@@ -1315,7 +1316,6 @@ async fn window() {
     let mut restart = false;
     let mut unrecorded_win = false;
     let mut open_cards = None::<(AttemptId, RuleGame)>;
-    let mut vegas_total = None::<(AttemptId, Option<i64>, bool)>;
     let mut session_auto = look.auto_move;
     table.inherit_autoplay(session_auto, !quiet_resume);
     if !quiet_resume {
@@ -1325,12 +1325,9 @@ async fn window() {
     let mut overview = card_overview::Overview::default();
     let mut daily_launch = None;
     let mut bookmark = menu_frame::Bookmark::default();
-    let mut last_auto = None;
-    let mut last_loss = None;
+    let mut ledger = deal_ledger::Ledger::new(quiet_resume);
     let mut lost_warning = lost_warning::Watch::default();
-    let mut last_played = None;
     let mut hints = Hints::default();
-    let mut last_slot: Option<(String, bool)> = None;
     #[cfg(target_arch = "wasm32")]
     let mut table_file = autosave::TableFile::for_user();
     loop {
@@ -1404,88 +1401,18 @@ async fn window() {
         if pause || stuck.is_some() {
             table.advance_autoplay(timing.now, true);
         }
-        if let Some(record) = stuck.filter(|r| Some(r.attempt) != last_loss) {
-            last_loss = Some(record.attempt);
-            if let Ok(history) = &history {
-                if let Err(error) = history.record_lost(record) {
-                    eprintln!("Could not record stuck deal: {error}");
-                }
-            }
-        }
         let active_variant = catalog_for_table(&table);
-        view_options::follow(active_variant.id());
-        // Per-patience Auto memory (#506): note only a change the player made on
-        // the same patience, never what a table merely started with.
-        let auto_now = table.autoplay_enabled();
-        chrome::set_auto(auto_now);
-        if let Some((patience, before)) = last_auto {
-            if patience == active_variant && before != auto_now {
-                auto_policy::remember(active_variant.id(), auto_now);
-            }
-        }
-        last_auto = Some((active_variant, auto_now));
-        recent_games::observe_launch(&mut last_played, active_variant);
-        // A deal replaced after at least one move, unwon, is recorded as abandoned.
-        // Moves made only by Auto do not count; autosave still keeps them.
-        let played = table.counts_as_played();
-        let (id, record) = table.attempt_state();
-        let state = Some((id, record.filter(|_| played)));
-        if let Some(record) = abandoned_on_replacement(deal_ui.open_attempt, state) {
-            if let Ok(history) = &history {
-                if let Err(error) = history.record_abandoned(record) {
-                    eprintln!("Could not save abandoned deal: {error}");
-                }
-            }
-        }
-        if let Some((id, _)) = state {
-            let rules = &table.game;
-            if view_options::current().autosave {
-                let game = rules.spec().id.as_str();
-                if let Some((previous, was_won)) = last_slot.as_ref() {
-                    let ended = if previous == game && !was_won && rules.is_won() {
-                        Some(id)
-                    } else {
-                        deal_ui
-                            .open_attempt
-                            .map(|(old, _)| old)
-                            .filter(|old| rules.move_count() == 0 && *old != id)
-                    };
-                    if let Some(ended) = ended {
-                        if let Ok(store) = Store::for_game(game) {
-                            if let Err(e) = autosave::discard_attempt(&store, game, ended) {
-                                eprintln!("Keeping unreadable save: {e}");
-                            }
-                        }
-                    }
-                }
-                last_slot = Some((game.to_owned(), rules.is_won()));
-            }
-            if std::mem::take(&mut quiet_resume) {
-                audio.remember(id, rules.move_count(), stuck.is_some());
-            } else {
-                audio.observe(id, rules.move_count(), stuck.is_some(), rules.is_won());
-            }
-        }
-        // A fresh deal under a non-default Auto policy (#506). Deals that were
-        // resumed with moves keep what they saved.
-        if let (Some((id, _)), Some((old, _))) = (state, deal_ui.open_attempt) {
-            if id != old && table.game.move_count() == 0 {
-                apply_auto_policy(&mut table, &mut session_auto);
-            }
-        }
-        deal_ui.open_attempt = state;
         if matches!(&dialog, Some(Dialog::PastDeals(open)) if open.shows_statistics()) {
-            vegas_total = None; // They may be reset.
+            ledger.forget_total(); // The records may be reset.
         }
-        if matches!(table.progress().score, Some(RecordedScore::Vegas(_))) {
-            if vegas_total.is_none_or(|(deal, ..)| deal != id) {
-                let others = history.as_ref().ok().and_then(|h| h.vegas_total(id).ok());
-                vegas_total = Some((id, others, is_helped(&history, &table.progress())));
-            }
-            chrome::set_vegas_total(
-                vegas_total.and_then(|(_, others, helped)| Some((others?, helped))),
-            );
-        }
+        ledger.frame(
+            &mut table,
+            &mut deal_ui.open_attempt,
+            stuck,
+            &history,
+            &mut session_auto,
+            &mut audio,
+        );
         if let Some(Dialog::Practice(example)) = &mut dialog {
             if example.frame(look, window.focused) {
                 dialog = None;
@@ -1728,7 +1655,7 @@ async fn window() {
                         .and_then(|store| store.record_helped(record).map_err(|e| e.to_string()));
                     open_cards = match noted {
                         Ok(_) => {
-                            vegas_total = None;
+                            ledger.forget_total();
                             Some((record.attempt, table.game.with_open_cards()))
                         }
                         Err(error) => {

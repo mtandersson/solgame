@@ -677,8 +677,9 @@ pub(crate) fn face_ink(suit: Suit, theme: FaceTheme) -> Color {
 }
 
 /// Whether picture decks get our corner index instead of their printed one.
-fn own_index() -> bool {
-    crate::view_options::current().contrast || crate::appearance::four_colour_suits()
+fn own_index(theme: FaceTheme) -> bool {
+    crate::view_options::current().contrast
+        || (crate::appearance::four_colour_suits() && !illustrated::tints_corners(theme))
 }
 
 /// The deck's own ink, or the four suit colours.
@@ -753,7 +754,7 @@ pub fn face_band(r: Rect, card: Card, theme: FaceTheme) {
         2.8,
         rgb(theme.plate().1),
     );
-    let ink = if own_index() || card.is_joker() {
+    let ink = if own_index(theme) || card.is_joker() {
         face_ink(card.suit, theme)
     } else if illustrated::label(r, card, theme) {
         return;
@@ -797,7 +798,7 @@ pub fn index_share(theme: FaceTheme) -> f32 {
     let printed = illustrated::corner_share(theme);
     // Our own index is painted over the deck's, which may reach further down.
     let share = printed.map_or(drawn, |printed| {
-        if own_index() {
+        if own_index(theme) {
             printed.max(drawn)
         } else {
             printed
@@ -878,20 +879,23 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
     }
     // A picture deck keeps its pictures, so that the whole table looks alike,
     // unless the player asked for a clearer index than it has.
-    if solgame_app::board::is_narrow_card(r.w) && (own_index() || !illustrated::has(theme)) {
+    if solgame_app::board::is_narrow_card(r.w) && (own_index(theme) || !illustrated::has(theme)) {
         return narrow_face(r, c, theme);
     }
     let illustrated = illustrated::draw(r, c, theme);
-    if illustrated && !own_index() {
+    if illustrated && !own_index(theme) {
         return;
     }
     // Everything is laid out on a 96 x 134 reference card and scaled to `r`.
     let u = r.w / 96.;
     let v = r.h / 134.;
     let large = theme == FaceTheme::LargeIndex;
+    // The pips of English Pattern stand closer to the edge than our index is wide.
+    let tight = illustrated && theme == FaceTheme::English;
+    let room = if tight { 14.5 } else { 20. };
     if illustrated {
         // Keep the original centre illustration and replace both baked-in indices.
-        let mut cover = Rect::new(u, v, 20. * u, 35. * v);
+        let mut cover = Rect::new(u, v, room * u, 35. * v);
         if let Some(area) = illustrated::index_area(theme) {
             let printed = Rect::new(area.x * r.w, area.y * r.h, area.w * r.w, area.h * r.h);
             cover = cover.combine_with(printed);
@@ -922,8 +926,21 @@ pub fn face_themed(r: Rect, c: Card, theme: FaceTheme) {
 
     // Corner index: rank over suit at the top left, repeated turned at the bottom right.
     let size = (if large { 19. } else { 16. }) * u * if rank == 10 { 0.86 } else { 1. };
-    let col = if large { 11.5 } else { 10. } * u; // index column centre from the edge
-    let width = text_width_bold(label, size);
+    // The index column's centre, from the edge.
+    let col = if tight {
+        8.2
+    } else if large {
+        11.5
+    } else {
+        10.
+    } * u;
+    let mut width = text_width_bold(label, size);
+    let mut size = size;
+    let most = (room - 2.) * u;
+    if tight && width > most {
+        size *= most / width;
+        width = most;
+    }
     let rank_y = r.y + (if large { 5. + 19. } else { 5. + 15. }) * v;
     let suit_y = r.y + (if large { 5. + 19. + 9. } else { 5. + 15. + 8. }) * v;
     let pip_s = (if large { 5.2 } else { 4.4 }) * u;

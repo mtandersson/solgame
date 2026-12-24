@@ -85,34 +85,128 @@ fn decode(data: &[u8]) -> Option<Image> {
     ((image.width, image.height) == (1612, 342)).then_some(image)
 }
 
-/// Tint the ink on numbered cards without changing alpha or the court art.
-/// The second atlas has diamonds above clubs. Both get matching vector indices.
-fn tint_pips(image: &mut Image) {
-    for (i, pixel) in image.get_image_data_mut().iter_mut().enumerate() {
-        let x = i % 1612;
-        let y = i / 1612;
-        if x >= 124 * 10 || pixel[3] == 0 {
-            continue;
-        }
-        let [r, g, b, _] = *pixel;
-        let ink = if y < 171 {
-            [27, 79, 176]
-        } else {
-            [20, 105, 46]
-        };
-        let shade = r.min(g).min(b);
-        if shade < 215 {
-            for (p, c) in pixel[..3].iter_mut().zip(ink) {
-                *p = (c + (255 - c) * u32::from(shade) / 255) as u8;
+/// The suit colours for diamonds and clubs: on number cards everywhere, on courts
+/// only on the ranks and suits in their corners, which keeps the pictures as they
+/// are. The second atlas has diamonds above clubs.
+fn tint_suits(image: &mut Image, theme: FaceTheme, area: Rect) {
+    for suit in [Suit::Diamonds, Suit::Clubs] {
+        let tint = Tint::new(theme, suit);
+        for rank in Rank::ALL {
+            let (_, card) = source(Card { suit, rank }, area);
+            let inked = suit_ink(image, card, theme, &tint, rank);
+            for (x, y) in inked {
+                tint.apply(&mut image.get_image_data_mut()[y * 1612 + x]);
             }
         }
     }
 }
 
-fn load(deck: &Deck, four: bool) -> Option<[Texture2D; 2]> {
+fn pixels(r: Rect) -> impl Iterator<Item = (usize, usize)> {
+    let (left, right) = (r.x as usize, r.right() as usize);
+    (r.y as usize..r.bottom() as usize).flat_map(move |y| (left..right).map(move |x| (x, y)))
+}
+
+/// The pixels of a card printed in the ink of its suit, by whole marks: those that
+/// do not run into the edge of a number card, or in a court card into the picture.
+fn suit_ink(
+    image: &Image,
+    card: Rect,
+    theme: FaceTheme,
+    tint: &Tint,
+    rank: Rank,
+) -> Vec<(usize, usize)> {
+    let grown = |r: Rect, by: f32| Rect::new(r.x - by, r.y - by, r.w + 2. * by, r.h + 2. * by);
+    let within = if rank.value() <= 10 {
+        vec![grown(card, -2.)]
+    } else if let Some([rank, suit]) = index_parts(theme) {
+        let area = deck(theme).map_or(card, |deck| deck.area);
+        let top = rank.combine_with(suit).offset(card.point() - area.point());
+        let turned = card.point() * 2. + card.size() - top.point() - top.size();
+        // The lower corner is not an exact half turn in every deck.
+        [top.point(), turned]
+            .map(|start| grown(Rect::new(start.x, start.y, top.w, top.h), 3.))
+            .to_vec()
+    } else {
+        Vec::new()
+    };
+    let data = image.get_image_data();
+    let mut open: std::collections::BTreeSet<_> = pixels(card)
+        .filter(|&(x, y)| tint.is_printed(data[y * 1612 + x]))
+        .collect();
+    let mut found = Vec::new();
+    while let Some(start) = open.pop_first() {
+        let mut mark = vec![start];
+        let mut next = 0;
+        while let Some(&(x, y)) = mark.get(next) {
+            next += 1;
+            for beside in pixels(Rect::new(x as f32 - 1., y as f32 - 1., 3., 3.)) {
+                if open.remove(&beside) {
+                    mark.push(beside);
+                }
+            }
+        }
+        let inside = |r: &Rect| {
+            mark.iter()
+                .all(|&(x, y)| r.contains(vec2(x as f32 + 0.5, y as f32 + 0.5)))
+        };
+        // A frame in another red only looks like thin ink where it fades out.
+        let solid = |&(x, y): &(usize, usize)| tint.share_of_paper(data[y * 1612 + x]) < 0.3;
+        if mark.iter().any(solid) && within.iter().any(inside) {
+            found.append(&mut mark);
+        }
+    }
+    found
+}
+
+/// How to give the ink of one suit in a deck its colour of four.
+struct Tint {
+    ink: [f32; 3],
+    paper: [f32; 3],
+    printed: [f32; 3],
+}
+
+impl Tint {
+    fn new(theme: FaceTheme, suit: Suit) -> Self {
+        let parts = |c: Color| [c.r, c.g, c.b].map(|part| part * 255.);
+        Self {
+            ink: parts(super::suit_ink(suit, theme, true)),
+            paper: parts(super::rgb(theme.plate().1)),
+            printed: parts(super::suit_ink(suit, theme, false)),
+        }
+    }
+
+    /// How much paper shows through, so that smooth edges stay smooth. Green is low
+    /// in red ink as well as in black.
+    fn share_of_paper(&self, pixel: [u8; 4]) -> f32 {
+        (f32::from(pixel[1]) - self.printed[1]) / (self.paper[1] - self.printed[1])
+    }
+
+    /// Whether the pixel is printed ink, thinned with paper or not.
+    fn is_printed(&self, pixel: [u8; 4]) -> bool {
+        let paper = self.share_of_paper(pixel).clamp(0., 1.);
+        let mix = self.printed.into_iter().zip(self.paper);
+        pixel[3] > 0
+            && paper <= 0.85
+            && mix.zip(pixel).all(|((ink, white), part)| {
+                (ink + (white - ink) * paper - f32::from(part)).abs() < 40.
+            })
+    }
+
+    fn apply(&self, pixel: &mut [u8; 4]) {
+        let paper = self.share_of_paper(*pixel);
+        if pixel[3] == 0 || paper > 0.85 {
+            return;
+        }
+        for (part, (ink, white)) in pixel.iter_mut().zip(self.ink.into_iter().zip(self.paper)) {
+            *part = (ink + (white - ink) * paper.max(0.)).round() as u8;
+        }
+    }
+}
+
+fn load(deck: &Deck, theme: FaceTheme, four: bool) -> Option<[Texture2D; 2]> {
     let mut dc = decode(deck.pages[1])?;
     if four {
-        tint_pips(&mut dc);
+        tint_suits(&mut dc, theme, deck.area);
     }
     Some([decode(deck.pages[0])?, dc].map(|image| {
         let texture = Texture2D::from_image(&image);
@@ -132,6 +226,12 @@ fn index_parts(theme: FaceTheme) -> Option<[Rect; 2]> {
         FaceTheme::RetroPixel => [Rect::new(10., 13., 14., 14.), Rect::new(12., 29., 10., 12.)],
         _ => return None,
     })
+}
+
+/// Whether the printed corners of this deck are good enough to show four suit
+/// colours. The others get an index drawn by us.
+pub(super) fn tints_corners(theme: FaceTheme) -> bool {
+    index_parts(theme).is_some()
 }
 
 /// How much further down the tail of these decks' Queen reaches.
@@ -232,7 +332,7 @@ fn with_textures(theme: FaceTheme, paint: impl FnOnce(&[Texture2D; 2])) -> bool 
         if !matches!(slots[0], Some((t, _)) if t == key) {
             slots.swap(0, 1);
             if !matches!(slots[0], Some((t, _)) if t == key) {
-                slots[0] = Some((key, load(&deck, key.1)));
+                slots[0] = Some((key, load(&deck, theme, key.1)));
             }
         }
         let Some((_, Some(textures))) = &slots[0] else {
@@ -300,6 +400,68 @@ mod tests {
                 assert!(near(ink, 0.02) > 500, "{theme:?} {suit:?} ink");
                 let paper = super::super::rgb(theme.plate().1);
                 assert!(near(paper, 0.05) > 20_000, "{theme:?} {suit:?} paper");
+            }
+        }
+    }
+
+    /// Number cards change all their ink. Courts change the marks in their corners,
+    /// whole, and nothing else.
+    #[test]
+    fn four_colours_reach_pips_and_corners_but_no_court_art() {
+        for theme in FaceTheme::ALL.into_iter().filter(|&t| tints_corners(t)) {
+            let deck = deck(theme).unwrap();
+            let plain = decode(deck.pages[1]).unwrap();
+            let mut four = decode(deck.pages[1]).unwrap();
+            tint_suits(&mut four, theme, deck.area);
+            for suit in [Suit::Diamonds, Suit::Clubs] {
+                let tint = Tint::new(theme, suit);
+                for rank in Rank::ALL {
+                    let (_, card) = source(Card { suit, rank }, deck.area);
+                    let changed: Vec<_> = pixels(card)
+                        .filter(|&(x, y)| {
+                            let at = (x as u32, y as u32);
+                            plain.get_pixel(at.0, at.1) != four.get_pixel(at.0, at.1)
+                        })
+                        .collect();
+                    let edge = Rect::new(card.x + 6., card.y + 6., card.w - 12., card.h - 12.);
+                    if rank.value() <= 10 {
+                        let on_edge = |&(x, y): &(usize, usize)| {
+                            !edge.contains(vec2(x as f32 + 0.5, y as f32 + 0.5))
+                                && index_parts(theme).unwrap().iter().all(|part| {
+                                    let at = part.offset(card.point() - deck.area.point());
+                                    let near =
+                                        Rect::new(at.x - 3., at.y - 3., at.w + 6., at.h + 6.);
+                                    let turned = card.point() * 2. + card.size()
+                                        - vec2(x as f32 + 0.5, y as f32 + 0.5);
+                                    !near.contains(vec2(x as f32 + 0.5, y as f32 + 0.5))
+                                        && !near.contains(turned)
+                                })
+                        };
+                        assert_eq!(
+                            changed.iter().find(|at| on_edge(at)),
+                            None,
+                            "{theme:?} {suit:?} {rank:?}"
+                        );
+                        assert!(changed.len() > 150, "{theme:?} {suit:?} {rank:?}");
+                        continue;
+                    }
+                    for &(x, y) in &changed {
+                        assert!(tint.is_printed(plain.get_image_data()[y * 1612 + x]));
+                    }
+                    for part in index_parts(theme).unwrap() {
+                        let at = part.offset(card.point() - deck.area.point());
+                        let turned = card.point() * 2. + card.size() - at.point() - at.size();
+                        // Both copies of a mark have as many pixels, give or take.
+                        let [top, bottom] = [at.point(), turned].map(|start| {
+                            let r = Rect::new(start.x - 3., start.y - 3., at.w + 6., at.h + 6.);
+                            pixels(r).filter(|at| changed.contains(at)).count() as f32
+                        });
+                        assert!(
+                            top > 30. && (top / bottom - 1.).abs() < 0.25,
+                            "{theme:?} {suit:?} {rank:?}: {top} and {bottom}"
+                        );
+                    }
+                }
             }
         }
     }

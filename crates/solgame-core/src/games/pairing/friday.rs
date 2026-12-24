@@ -1,14 +1,5 @@
-use std::sync::Arc;
-
 use super::fourteen_out::fourteen_out;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{
-    DealStep, GameSpec, Layout, PairMatch, RefillRule, SingleRemoval, ZoneRole, ZoneSpec,
-};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("friday", "Friday", None);
 

@@ -1,15 +1,4 @@
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{
-    DealRowRule, DealRowWidth, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule,
-    RankStep, ZoneRole, ZoneSpec,
-};
-use crate::Rank;
-
+use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("bristol", "Bristol", None);
 pub const BRISTOL: &str = IDENTITY.key;
 

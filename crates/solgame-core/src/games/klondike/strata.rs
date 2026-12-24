@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::table::{equal, short_deck, Feed, Table, ALTERNATING};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{EmptyAccepts, GameSpec, GatherOrder, GatherRule, MaxRun, ZoneSpec};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("strata", "Strata", None);
 

@@ -1,13 +1,7 @@
-use std::sync::Arc;
-
 use super::spider_with_profile;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    FocusPolicy, Navigation, RuleText, Strip,
-};
 use crate::engine::spider::SpiderProfile;
-use crate::engine::GameSpec;
 use crate::games::inverted::inverted;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new(
     "inverted-spider-4suit",

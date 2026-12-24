@@ -1,12 +1,6 @@
-use std::sync::Arc;
-
 use super::beleaguered_castle::beleaguered_castle;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, Link, MaxRun, ZoneRole};
 use crate::games::large::{columns, enlarge, start_with_aces};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("castle-mount", "Castle Mount", None);
 

@@ -1,12 +1,5 @@
-use std::sync::Arc;
-
 use super::table::{columns_then_cells, Table, SAME_SUIT};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{DealStep, GameSpec, ZoneRole};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("eight-on", "Eight On", None);
 pub const EIGHT_ON: &str = IDENTITY.key;

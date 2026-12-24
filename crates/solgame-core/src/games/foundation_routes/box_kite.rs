@@ -1,12 +1,6 @@
-use std::sync::Arc;
-
 use super::builders::link;
 use super::two_way::{columns, finished, onto_columns, table, up_and_down, Supply};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{EmptyAccepts, GameSpec, RankStep, SuitRule, ZoneRole};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("box-kite", "Box Kite", None);
 

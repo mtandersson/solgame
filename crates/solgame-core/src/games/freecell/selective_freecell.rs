@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::table::{Table, ALTERNATING, UP_SUITED_WRAP};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{EmptyAccepts, GameSpec, Link, RankStep};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("selective-freecell", "Selective FreeCell", None);

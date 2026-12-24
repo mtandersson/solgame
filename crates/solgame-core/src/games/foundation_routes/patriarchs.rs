@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::two_way::{finished, singles, table, up_and_down, Supply};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::GameSpec;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("patriarchs", "Patriarchs", None);
 

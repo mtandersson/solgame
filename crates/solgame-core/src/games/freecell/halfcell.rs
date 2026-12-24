@@ -1,13 +1,6 @@
-use std::sync::Arc;
-
 use super::cell_builders::ANY;
 use super::table::Table;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, RankStep};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("halfcell", "HalfCell", None);
 pub const HALFCELL: &str = IDENTITY.key;

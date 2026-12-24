@@ -1,15 +1,8 @@
-use std::sync::Arc;
-
 use super::builders::link;
 use super::two_way::{
     at_most, columns, filled_from, finished, kind, reserves, table, Supply, BY_TWO,
 };
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, SuitRule, ZoneRole};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("even-and-odd", "Even and Odd", None);
 

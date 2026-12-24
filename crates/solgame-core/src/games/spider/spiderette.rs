@@ -1,14 +1,7 @@
-use std::sync::Arc;
-
 use super::builders::build;
 use super::spider_with_profile;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    FocusPolicy, Navigation, RuleText, Strip,
-};
 use crate::engine::spider::{SpiderProfile, SpideretteSuits, SPIDERETTE_SHUFFLE_REVISION};
-use crate::engine::GameSpec;
-use crate::Suit;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("spiderette", "Spiderette", None);
 pub const SPIDERETTE: &str = IDENTITY.key;

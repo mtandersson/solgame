@@ -1,12 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::build;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{GameId, GameSpec, Redeals};
-use crate::{DrawProfile, KlondikeLayout};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("thoughtful", "Thoughtful", None);
 pub const THOUGHTFUL: &str = IDENTITY.key;

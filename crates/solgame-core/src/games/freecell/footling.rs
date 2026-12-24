@@ -1,12 +1,7 @@
+use crate::games::prelude::*;
 use std::{num::NonZeroU8, sync::Arc};
 
 use super::cell_builders::{cell, common, routes, ANY};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::*;
-use crate::Rank;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("footling", "Footling", None);
 pub const FOOTLING: &str = IDENTITY.key;

@@ -1,12 +1,5 @@
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{EmptyAccepts, GameSpec, MaxRun, Redeals};
 use crate::games::klondike::table::{equal, homes_first, with_cells, Feed, Table, SAME_SUIT};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("jacks-in-the-box", "Jacks in the Box", None);

@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::suited_castle;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{DealStep, GameSpec, ZoneRole};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("citadel", "Citadel", None);
 pub const CITADEL: &str = IDENTITY.key;

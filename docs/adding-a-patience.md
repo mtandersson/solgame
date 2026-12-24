@@ -2,7 +2,8 @@
 
 Every game has its own file under `crates/solgame-core/src/games`, in the
 folder of the games it shares rules with. The file holds the game's name, rule
-factory and `DEFINITION`; recipes shared by several games are next to it, often
+factory and `DEFINITION`; `use crate::games::prelude::*;` brings in what it
+needs. Recipes shared by several games are next to it, often
 in `builders.rs`. Append the new `DEFINITION` to `DEFINITIONS` in
 `crates/solgame-core/src/engine/registry.rs`. The catalog derives its size and
 the desktop discovers non-native games automatically.

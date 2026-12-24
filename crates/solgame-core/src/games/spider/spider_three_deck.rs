@@ -1,13 +1,7 @@
-use std::sync::Arc;
-
 use super::spider_with_profile;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
 use crate::engine::spider::SpiderProfile;
-use crate::engine::{DealRowWidth, DealStep, GameSpec};
 use crate::games::large::{columns, enlarge};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("spider-three-deck", "Spider Three Deck", None);

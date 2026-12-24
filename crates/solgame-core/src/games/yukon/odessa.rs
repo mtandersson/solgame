@@ -1,12 +1,6 @@
-use std::sync::Arc;
-
 use super::builders::{opening, renamed};
 use crate::engine::klondike;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::GameSpec;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("odessa", "Odessa", None);
 pub const ODESSA: &str = IDENTITY.key;

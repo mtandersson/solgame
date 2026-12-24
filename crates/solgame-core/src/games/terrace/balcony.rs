@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{fill_from_stock, Terrace};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, Link, MoveRule, RankStep, ZoneRole};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("balcony", "Balcony", None);
 

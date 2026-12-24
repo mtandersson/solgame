@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::monte_carlo::monte_carlo;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{CompactionTrigger, GameSpec, PairReach};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("simple-carlo", "Simple Carlo", None);
 pub const SIMPLE_CARLO: &str = IDENTITY.key;

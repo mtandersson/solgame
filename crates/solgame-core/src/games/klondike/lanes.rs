@@ -1,12 +1,5 @@
-use std::sync::Arc;
-
 use super::table::{equal, Feed, Table};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{DealStep, EmptyAccepts, GameSpec, MaxRun, Redeals, ZoneRole};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lanes", "Lanes", None);
 pub const LANES: &str = IDENTITY.key;

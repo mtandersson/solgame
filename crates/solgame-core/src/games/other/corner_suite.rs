@@ -1,15 +1,4 @@
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{
-    ColourRule, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
-    Redeals, StockPolicy, SuitRule, ZoneRole, ZoneSpec,
-};
-use crate::Rank;
-
+use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("corner-suite", "Corner Suite", None);
 pub const CORNER_SUITE: &str = IDENTITY.key;
 

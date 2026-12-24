@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::table::{Feed, Table};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{DealStep, GameSpec, Redeals, RefillRule, ZoneRole};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("whitehorse", "Whitehorse", None);
 pub const WHITEHORSE: &str = IDENTITY.key;

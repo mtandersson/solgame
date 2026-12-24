@@ -1,12 +1,5 @@
-use std::sync::Arc;
-
 use super::table::{Table, OTHER_SUIT};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, ZoneRole};
-use crate::Suit;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("chinese-freecell", "Chinese FreeCell", None);

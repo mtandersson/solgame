@@ -1,17 +1,7 @@
 //! Accordion: all fifty-two cards in a row; a pile moves onto a neighbour one or
 //! three places to its left when rank or suit matches, and the row closes up.
 
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{
-    ColourRule, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep, Reach,
-    SuitRule, WinRule, ZoneRole, ZoneSpec,
-};
-
+use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("accordion", "Accordion", None);
 pub const ACCORDION: &str = IDENTITY.key;
 

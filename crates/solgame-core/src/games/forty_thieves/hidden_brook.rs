@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{refill_table, Supply, TableRules};
-use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText,
-};
-use crate::engine::{EmptyAccepts, GameSpec, Link, MaxRun, ZoneRole};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("hidden-brook", "Hidden Brook", None);
 pub const HIDDEN_BROOK: &str = IDENTITY.key;

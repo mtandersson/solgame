@@ -1,11 +1,4 @@
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    Activation, BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile,
-    Difficulty, Family, FocusPolicy, Grid, Navigation, RuleText,
-};
-use crate::engine::{DealStep, GameSpec, Layout, WinRule, ZoneRole, ZoneSpec};
-
+use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("gaps", "Gaps", None);
 pub const GAPS: &str = IDENTITY.key;
 

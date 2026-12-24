@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::base;
-use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText,
-};
-use crate::engine::GameSpec;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("forty-thieves", "Forty Thieves", None);
 pub const FORTY_THIEVES: &str = IDENTITY.key;

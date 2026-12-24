@@ -1,11 +1,6 @@
-use std::sync::Arc;
-
 use super::two_way::{filled_from, finished, singles, table, up_and_down, Kind, Supply};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, ZoneRole::Stock};
+use crate::games::prelude::*;
+use ZoneRole::Stock;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("thirty-two-cards", "Thirty-Two Cards", None);

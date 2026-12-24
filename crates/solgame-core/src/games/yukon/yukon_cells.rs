@@ -1,13 +1,6 @@
-use std::sync::Arc;
-
 use super::builders::{renamed, single_card_feed, ANY};
 use crate::engine::klondike;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{EmptyAccepts, GameSpec, Layout, MaxRun, MoveRule, ZoneRole, ZoneSpec};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("yukon-cells", "Yukon Cells", None);
 pub const YUKON_CELLS: &str = IDENTITY.key;

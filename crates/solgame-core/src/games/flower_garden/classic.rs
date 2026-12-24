@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::build_garden;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::GameSpec;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("flower-garden", "Flower Garden", None);
 pub const FLOWER_GARDEN: &str = IDENTITY.key;

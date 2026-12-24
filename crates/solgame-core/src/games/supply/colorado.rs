@@ -1,14 +1,6 @@
-use std::sync::Arc;
-
 use super::builders::{builds, suited, ANY};
 use super::waste_heaps::{both_ways, heaps};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{
-    DealStep, EmptyAccepts, GameSpec, RankStep, Redeals, RefillRule, StockPolicy, ZoneRole,
-};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("colorado", "Colorado", None);
 

@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{EmptyAccepts, GameSpec, Link, MaxRun, RankStep, Redeals};
 use crate::games::klondike::table::{equal, half_go_down, Feed, Table, SAME_SUIT};
+use crate::games::prelude::*;
 
 /// One rank up or down in the same suit.
 const UP_OR_DOWN: Link = Link {

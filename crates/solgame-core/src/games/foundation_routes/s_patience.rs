@@ -1,15 +1,9 @@
-use std::sync::Arc;
-
 use super::builders::link;
 use super::two_way::{
     columns, finished, kind, onto_columns, table, whatever_the_suits, Kind, Supply,
 };
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{EmptyAccepts, GameSpec, RankStep, SuitRule, ZoneRole::Waste};
-use crate::{Rank, Suit};
+use crate::games::prelude::*;
+use ZoneRole::Waste;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("s-patience", "S Patience", None);
 

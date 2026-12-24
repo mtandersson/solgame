@@ -1,12 +1,6 @@
-use std::sync::Arc;
-
 use super::classic::freecell;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::GameSpec;
 use crate::games::inverted::inverted;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("inverted-freecell", "Inverted FreeCell", None);

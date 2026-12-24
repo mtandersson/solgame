@@ -1,12 +1,6 @@
-use std::sync::Arc;
-
 use super::builders::renamed;
 use crate::engine::klondike;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{ColourRule, GameSpec, Link, RankStep, SuitRule, ZoneRole};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("moosehide", "Moosehide", None);
 pub const MOOSEHIDE: &str = IDENTITY.key;

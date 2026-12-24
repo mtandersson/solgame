@@ -1,14 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{refill_table, Supply, TableRules};
-use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText,
-};
-use crate::engine::{
-    ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule, ZoneRole,
-};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("royal-fountain", "Royal Fountain", None);
 pub const ROYAL_FOUNTAIN: &str = IDENTITY.key;

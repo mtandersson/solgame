@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{builds, game, homes, piles, stock_rest, suited, supply, up, ANY};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{DealStep, EmptyAccepts, GameSpec, Link, RankStep, ZoneRole};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("royal-east", "Royal East", None);
 pub const ROYAL_EAST: &str = IDENTITY.key;

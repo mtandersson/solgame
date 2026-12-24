@@ -1,13 +1,7 @@
-use std::sync::Arc;
-
 use super::builders::allow_takeback;
 use super::double_klondike::double_klondike;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, Redeals, StockPolicy};
 use crate::games::large::enlarge;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("quadruple-klondike", "Quadruple Klondike", None);

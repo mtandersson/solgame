@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::spidercells::freecell_columns;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, Link, RankStep};
+use crate::games::prelude::*;
 use crate::games::spider::table::{Finish, Table, ANY_SUIT, SAME_SUIT};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("simon-says", "Simon Says", None);

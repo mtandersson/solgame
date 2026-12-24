@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::table::{Table, SAME_SUIT};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::GameSpec;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("bakers-two-deck", "Baker’s Two-Deck", None);
 pub const BAKERS_TWO_DECK: &str = IDENTITY.key;

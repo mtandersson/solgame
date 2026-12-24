@@ -1,16 +1,9 @@
-use std::sync::Arc;
-
 use super::builders::link;
 use super::builders::one;
 use super::two_way::{
     columns, filled_from, finished, kind, onto_columns, reserves, table, Supply, GAPS_ONLY,
 };
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{EmptyAccepts, GameSpec, RankStep, SuitRule, ZoneRole};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("deuces-and-queens", "Deuces and Queens", None);

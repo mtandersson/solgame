@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::table::{Feed, Table, OTHER_SUIT};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{GameSpec, Redeals};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("motley", "Motley", None);
 pub const MOTLEY: &str = IDENTITY.key;

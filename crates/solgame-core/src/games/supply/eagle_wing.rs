@@ -1,14 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{builds, game, homes, piles, stock_rest, suited, supply, up};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{
-    DealStep, EmptyAccepts, GameSpec, Layout, RankStep, Redeals, RefillRule, StockPolicy, ZoneRole,
-    ZoneSpec,
-};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("eagle-wing", "Eagle Wing", None);
 pub const EAGLE_WING: &str = IDENTITY.key;

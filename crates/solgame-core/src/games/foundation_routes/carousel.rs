@@ -1,13 +1,6 @@
-use std::sync::Arc;
-
 use super::builders::{home, link, one};
 use super::two_way::{columns, finished, kind, table, Supply, BY_TWO};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{ColourRule, GameSpec, Link, RankStep, RefillRule, SuitRule, ZoneRole};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("carousel", "Carousel", None);
 

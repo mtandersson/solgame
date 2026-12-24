@@ -1,14 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{home, link, one, stock_game};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{
-    DealStep, GameSpec, Layout, RankStep, RefillRule, SuitRule, ZoneRole, ZoneSpec,
-};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("aces-and-kings", "Aces and Kings", None);
 pub const ACES_AND_KINGS: &str = IDENTITY.key;

@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::classic_stock_game;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{GameSpec, Link, MaxRun};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lucas", "Lucas", None);
 pub const LUCAS: &str = IDENTITY.key;

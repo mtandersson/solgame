@@ -1,12 +1,6 @@
-use std::sync::Arc;
-
 use super::builders::{add_pocket, single_cards};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{EmptyAccepts, GameSpec};
 use crate::games::klondike::table::Table;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("imperial-guards", "Imperial Guards", None);
 

@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::emperor_family;
-use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText,
-};
-use crate::engine::{GameSpec, MaxRun};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("rank-and-file", "Rank and File", None);
 pub const RANK_AND_FILE: &str = IDENTITY.key;

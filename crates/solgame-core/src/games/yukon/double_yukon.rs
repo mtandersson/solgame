@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{opening, wide_yukon};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::GameSpec;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("double-yukon", "Double Yukon", None);
 pub const DOUBLE_YUKON: &str = IDENTITY.key;

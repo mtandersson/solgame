@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::grid_builders::grid;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, PairMatch, PairReach, RefillRule, SingleRemoval, WinRule, ZoneRole};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("aces-square", "Aces Square", None);
 pub const ACES_SQUARE: &str = IDENTITY.key;

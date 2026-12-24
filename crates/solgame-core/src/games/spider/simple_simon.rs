@@ -1,14 +1,4 @@
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText,
-};
-use crate::engine::{
-    CollectRule, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, SuitRule,
-    ZoneRole, ZoneSpec,
-};
-
+use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("simple-simon", "Simple Simon", None);
 pub const SIMPLE_SIMON: &str = IDENTITY.key;
 

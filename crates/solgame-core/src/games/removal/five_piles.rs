@@ -1,15 +1,4 @@
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{
-    DealRowRule, DealRowWidth, DealStep, GameSpec, Layout, PairMatch, PairReach, PairRule,
-    SingleRemoval, WinRule, ZoneRole, ZoneSpec,
-};
-use crate::Rank;
-
+use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("five-piles", "Five Piles", None);
 pub const FIVE_PILES: &str = IDENTITY.key;
 

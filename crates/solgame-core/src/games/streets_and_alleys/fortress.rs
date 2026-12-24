@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::open_castle;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{GameSpec, RankStep, SuitRule};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("fortress", "Fortress", None);
 pub const FORTRESS: &str = IDENTITY.key;

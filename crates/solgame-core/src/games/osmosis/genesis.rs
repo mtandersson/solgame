@@ -1,10 +1,5 @@
-use std::sync::Arc;
-
 use super::table::{all_open, BOARD};
-use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, Difficulty, Family, Navigation, RuleText,
-};
-use crate::engine::GameSpec;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("genesis", "Genesis", None);
 

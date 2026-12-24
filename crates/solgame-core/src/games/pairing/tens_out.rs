@@ -1,12 +1,5 @@
-use std::sync::Arc;
-
 use super::fourteen_out::fourteen_out;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{GameSpec, PairMatch};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("tens-out", "Tens Out", None);
 

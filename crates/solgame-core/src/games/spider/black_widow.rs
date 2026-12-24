@@ -1,12 +1,6 @@
-use std::sync::Arc;
-
 use super::builders::variant;
-use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText,
-};
 use crate::engine::spider::SpiderProfile;
-use crate::engine::{GameSpec, MaxRun, SuitRule};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("black-widow", "Black Widow", None);
 pub const BLACK_WIDOW: &str = IDENTITY.key;

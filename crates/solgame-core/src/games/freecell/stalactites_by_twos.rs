@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::stalactites::{build, LAYOUT};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, RankAdvance, RankStep};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("stalactites-by-twos", "Stalactites by Twos", None);

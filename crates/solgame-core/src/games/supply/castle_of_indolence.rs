@@ -1,12 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{builds, game, homes, piles, ANY};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{DealStep, EmptyAccepts, GameSpec, Link, RankStep, ZoneRole};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("castle-of-indolence", "Castle of Indolence", None);

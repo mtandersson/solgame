@@ -1,10 +1,4 @@
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, Link, RankStep};
+use crate::games::prelude::*;
 use crate::games::spider::table::{Finish, Table, ALTERNATING, KINGS_ONLY, LOOSE};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("yukon-kings", "Yukon Kings", None);

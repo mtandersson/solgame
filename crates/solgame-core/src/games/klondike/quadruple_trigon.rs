@@ -1,13 +1,7 @@
-use std::sync::Arc;
-
 use super::builders::allow_takeback;
 use super::double_trigon::double_trigon;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::GameSpec;
 use crate::games::large::enlarge;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("quadruple-trigon", "Quadruple Trigon", None);

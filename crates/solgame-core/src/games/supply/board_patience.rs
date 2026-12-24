@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{builds, game, homes, piles, suited, ANY};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{ColourRule, DealStep, EmptyAccepts, GameSpec, Link, RankStep, ZoneRole};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("board-patience", "Board Patience", None);
 pub const BOARD_PATIENCE: &str = IDENTITY.key;

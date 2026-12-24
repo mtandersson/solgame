@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::table::{Feed, Table};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{DealStep, EmptyAccepts, GameSpec, MaxRun, ZoneRole};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("somerset", "Somerset", None);
 pub const SOMERSET: &str = IDENTITY.key;

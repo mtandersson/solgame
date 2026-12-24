@@ -1,14 +1,4 @@
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{
-    CompactionRule, CompactionTrigger, DealStep, GameSpec, Layout, PairMatch, PairReach, PairRule,
-    SingleRemoval, WinRule, ZoneRole, ZoneSpec,
-};
-
+use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("monte-carlo", "Monte Carlo", None);
 pub const MONTE_CARLO: &str = IDENTITY.key;
 

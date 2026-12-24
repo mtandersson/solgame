@@ -1,8 +1,5 @@
 use super::klondike;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
+use crate::games::prelude::*;
 
 pub(super) const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("klondike-draw1", "Klondike", Some("Klondike · Draw 1"));

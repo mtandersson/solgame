@@ -1,12 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::base;
-use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText,
-};
-use crate::engine::{DealStep, EmptyAccepts, GameSpec, RankStep, ZoneRole};
-use crate::{Rank, Suit};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("deuces", "Deuces", None);
 pub const DEUCES: &str = IDENTITY.key;

@@ -2,7 +2,6 @@ use super::builders::{build, HomeOpening, Profile};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("canfield", "Canfield", None);
-pub const CANFIELD: &str = IDENTITY.key;
 
 pub fn canfield() -> Arc<GameSpec> {
     build(

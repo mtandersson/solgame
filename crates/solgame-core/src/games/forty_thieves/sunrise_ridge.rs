@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("sunrise-ridge", "Sunrise Ridge", None);
-pub const SUNRISE_RIDGE: &str = IDENTITY.key;
 
 pub fn sunrise_ridge() -> Arc<GameSpec> {
     build_table(

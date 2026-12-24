@@ -2,7 +2,6 @@ use super::table::Table;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("four-by-ten", "Four by Ten", None);
-pub const FOUR_BY_TEN: &str = IDENTITY.key;
 
 pub fn four_by_ten() -> Arc<GameSpec> {
     Table::new(1, 4, 10).build(IDENTITY)

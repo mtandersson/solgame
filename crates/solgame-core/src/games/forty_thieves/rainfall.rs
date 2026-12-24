@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("rainfall", "Rainfall", None);
-pub const RAINFALL: &str = IDENTITY.key;
 
 pub fn rainfall() -> Arc<GameSpec> {
     build_table(

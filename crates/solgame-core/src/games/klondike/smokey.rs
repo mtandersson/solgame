@@ -2,7 +2,6 @@ use super::table::{Feed, Table, SAME_COLOUR, SAME_SUIT};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("smokey", "Smokey", None);
-pub const SMOKEY: &str = IDENTITY.key;
 
 pub fn smokey() -> Arc<GameSpec> {
     Table {

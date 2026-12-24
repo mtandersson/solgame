@@ -3,7 +3,6 @@ use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("chinese-freecell", "Chinese FreeCell", None);
-pub const CHINESE_FREECELL: &str = IDENTITY.key;
 
 pub fn chinese_freecell() -> Arc<GameSpec> {
     let mut spec = Table {

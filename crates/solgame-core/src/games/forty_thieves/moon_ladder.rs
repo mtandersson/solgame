@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("moon-ladder", "Moon Ladder", None);
-pub const MOON_LADDER: &str = IDENTITY.key;
 
 pub fn moon_ladder() -> Arc<GameSpec> {
     build_table(

@@ -2,7 +2,6 @@ use super::table::{open_staircase, Feed, Table, SAME_SUIT};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("inquisitor", "Inquisitor", None);
-pub const INQUISITOR: &str = IDENTITY.key;
 
 pub fn inquisitor() -> Arc<GameSpec> {
     Table {

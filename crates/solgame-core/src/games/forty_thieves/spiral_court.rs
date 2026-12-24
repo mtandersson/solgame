@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("spiral-court", "Spiral Court", None);
-pub const SPIRAL_COURT: &str = IDENTITY.key;
 
 pub fn spiral_court() -> Arc<GameSpec> {
     build_table(

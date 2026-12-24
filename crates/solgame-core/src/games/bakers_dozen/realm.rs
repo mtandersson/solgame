@@ -2,7 +2,6 @@ use super::classic::bakers_dozen;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("realm", "Realm", None);
-pub const REALM: &str = IDENTITY.key;
 
 pub fn realm() -> Arc<GameSpec> {
     use ZoneRole::{Foundation, Tableau};

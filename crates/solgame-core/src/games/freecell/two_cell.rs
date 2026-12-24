@@ -2,7 +2,6 @@ use super::table::Table;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("two-cell", "Two Cell", None);
-pub const TWO_CELL: &str = IDENTITY.key;
 
 pub fn two_cell() -> Arc<GameSpec> {
     Table::new(1, 8, 2).build(IDENTITY)

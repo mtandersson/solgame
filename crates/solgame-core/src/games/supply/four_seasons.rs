@@ -2,7 +2,6 @@ use super::builders::{builds, game, homes, piles, stock_rest, suited, supply, up
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("four-seasons", "Four Seasons", None);
-pub const FOUR_SEASONS: &str = IDENTITY.key;
 
 pub fn four_seasons() -> Arc<GameSpec> {
     use ZoneRole::{Foundation, Tableau, Waste};

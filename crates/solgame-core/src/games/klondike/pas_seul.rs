@@ -2,7 +2,6 @@ use super::table::{equal, Feed, Table};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("pas-seul", "Pas Seul", None);
-pub const PAS_SEUL: &str = IDENTITY.key;
 
 pub fn pas_seul() -> Arc<GameSpec> {
     Table {

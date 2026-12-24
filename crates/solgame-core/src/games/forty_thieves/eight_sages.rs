@@ -2,7 +2,6 @@ use super::builders::classic_stock_game;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("eight-sages", "Eight Sages", None);
-pub const EIGHT_SAGES: &str = IDENTITY.key;
 
 pub fn eight_sages() -> Arc<GameSpec> {
     let mut game = classic_stock_game(IDENTITY, (8, 1), Link::DOWN_ALTERNATING, MaxRun::One, false);

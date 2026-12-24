@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("tidal-ring", "Tidal Ring", None);
-pub const TIDAL_RING: &str = IDENTITY.key;
 
 pub fn tidal_ring() -> Arc<GameSpec> {
     build_table(

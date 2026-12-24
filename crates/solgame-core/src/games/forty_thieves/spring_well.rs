@@ -2,7 +2,6 @@ use super::builders::{refill_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("spring-well", "Spring Well", None);
-pub const SPRING_WELL: &str = IDENTITY.key;
 
 pub fn spring_well() -> Arc<GameSpec> {
     refill_table(

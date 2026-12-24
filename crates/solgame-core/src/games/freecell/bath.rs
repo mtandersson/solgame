@@ -2,7 +2,6 @@ use super::table::{columns_then_cells, Table};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("bath", "Bath", None);
-pub const BATH: &str = IDENTITY.key;
 
 pub fn bath() -> Arc<GameSpec> {
     Table {

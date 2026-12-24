@@ -2,7 +2,6 @@ use super::builders::packed_stock_rows;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("gypsy", "Gypsy", None);
-pub const GYPSY: &str = IDENTITY.key;
 
 pub fn gypsy() -> Arc<GameSpec> {
     packed_stock_rows(IDENTITY, 3, 1, false)

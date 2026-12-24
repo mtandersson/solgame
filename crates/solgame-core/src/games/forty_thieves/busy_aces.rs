@@ -2,7 +2,6 @@ use super::builders::classic_stock_game;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("busy-aces", "Busy Aces", None);
-pub const BUSY_ACES: &str = IDENTITY.key;
 
 pub fn busy_aces() -> Arc<GameSpec> {
     classic_stock_game(IDENTITY, (12, 1), Link::DOWN_IN_SUIT, MaxRun::One, false)

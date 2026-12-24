@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("painted-steps", "Painted Steps", None);
-pub const PAINTED_STEPS: &str = IDENTITY.key;
 
 pub fn painted_steps() -> Arc<GameSpec> {
     build_table(

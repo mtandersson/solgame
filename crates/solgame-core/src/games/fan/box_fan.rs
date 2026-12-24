@@ -2,7 +2,6 @@ use super::builders::playable_fan;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("box-fan", "Box Fan", None);
-pub const BOX_FAN: &str = IDENTITY.key;
 
 pub fn box_fan() -> Arc<GameSpec> {
     let mut game = playable_fan(IDENTITY, false);

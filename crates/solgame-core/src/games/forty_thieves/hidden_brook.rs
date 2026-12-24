@@ -2,7 +2,6 @@ use super::builders::{refill_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("hidden-brook", "Hidden Brook", None);
-pub const HIDDEN_BROOK: &str = IDENTITY.key;
 
 pub fn hidden_brook() -> Arc<GameSpec> {
     refill_table(

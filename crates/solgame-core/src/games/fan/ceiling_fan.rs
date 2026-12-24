@@ -2,7 +2,6 @@ use super::builders::playable_fan;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("ceiling-fan", "Ceiling Fan", None);
-pub const CEILING_FAN: &str = IDENTITY.key;
 
 pub fn ceiling_fan() -> Arc<GameSpec> {
     playable_fan(IDENTITY, false)

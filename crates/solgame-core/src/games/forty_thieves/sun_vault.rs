@@ -2,7 +2,6 @@ use super::builders::{refill_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("sun-vault", "Sun Vault", None);
-pub const SUN_VAULT: &str = IDENTITY.key;
 
 pub fn sun_vault() -> Arc<GameSpec> {
     refill_table(

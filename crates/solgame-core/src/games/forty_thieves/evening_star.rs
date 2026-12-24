@@ -2,7 +2,6 @@ use super::builders::{refill_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("evening-star", "Evening Star", None);
-pub const EVENING_STAR: &str = IDENTITY.key;
 
 pub fn evening_star() -> Arc<GameSpec> {
     refill_table(

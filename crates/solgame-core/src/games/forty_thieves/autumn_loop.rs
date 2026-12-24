@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("autumn-loop", "Autumn Loop", None);
-pub const AUTUMN_LOOP: &str = IDENTITY.key;
 
 pub fn autumn_loop() -> Arc<GameSpec> {
     build_table(

@@ -2,7 +2,6 @@ use super::table::{Table, SAME_SUIT};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("bakers-two-deck", "Baker’s Two-Deck", None);
-pub const BAKERS_TWO_DECK: &str = IDENTITY.key;
 
 pub fn bakers_two_deck() -> Arc<GameSpec> {
     Table {

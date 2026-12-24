@@ -2,7 +2,6 @@ use super::table::{Feed, Table};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("gold-mine", "Gold Mine", None);
-pub const GOLD_MINE: &str = IDENTITY.key;
 
 pub fn gold_mine() -> Arc<GameSpec> {
     Table {

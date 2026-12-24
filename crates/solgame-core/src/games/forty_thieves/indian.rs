@@ -2,7 +2,6 @@ use super::builders::classic_stock_game;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("indian", "Indian", None);
-pub const INDIAN: &str = IDENTITY.key;
 
 pub fn indian() -> Arc<GameSpec> {
     use ZoneRole::{Foundation, Tableau, Waste};

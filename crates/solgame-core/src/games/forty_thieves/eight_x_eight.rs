@@ -2,7 +2,6 @@ use super::builders::open_stock_runs;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("eight-x-eight", "8 × 8", None);
-pub const EIGHT_X_EIGHT: &str = IDENTITY.key;
 
 pub fn eight_x_eight() -> Arc<GameSpec> {
     open_stock_runs(

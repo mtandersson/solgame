@@ -3,7 +3,6 @@ use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("double-sea-towers", "Double Sea Towers", None);
-pub const DOUBLE_SEA_TOWERS: &str = IDENTITY.key;
 
 pub fn double_sea_towers() -> Arc<GameSpec> {
     Table {

@@ -2,7 +2,6 @@ use super::table::{Table, ALL_TO_COLUMNS, SAME_SUIT, UP_SUITED_WRAP};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("penguin", "Penguin", None);
-pub const PENGUIN: &str = IDENTITY.key;
 
 pub fn penguin() -> Arc<GameSpec> {
     use ZoneRole::Foundation;

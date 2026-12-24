@@ -2,7 +2,6 @@ use super::table::{Feed, Table, SAME_SUIT};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("suit-triangle", "Suit Triangle", None);
-pub const SUIT_TRIANGLE: &str = IDENTITY.key;
 
 pub fn suit_triangle() -> Arc<GameSpec> {
     Table {

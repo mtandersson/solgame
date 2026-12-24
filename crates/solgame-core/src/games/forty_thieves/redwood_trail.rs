@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("redwood-trail", "Redwood Trail", None);
-pub const REDWOOD_TRAIL: &str = IDENTITY.key;
 
 pub fn redwood_trail() -> Arc<GameSpec> {
     build_table(

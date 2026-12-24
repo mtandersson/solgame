@@ -2,7 +2,6 @@ use super::variant_builders::single_use_reserves;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("stonewall", "Stonewall", None);
-pub const STONEWALL: &str = IDENTITY.key;
 
 pub fn stonewall() -> Arc<GameSpec> {
     let deal = (0..6)

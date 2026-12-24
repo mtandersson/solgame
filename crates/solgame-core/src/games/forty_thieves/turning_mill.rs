@@ -2,7 +2,6 @@ use super::builders::{refill_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("turning-mill", "Turning Mill", None);
-pub const TURNING_MILL: &str = IDENTITY.key;
 
 pub fn turning_mill() -> Arc<GameSpec> {
     refill_table(

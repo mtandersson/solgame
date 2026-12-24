@@ -2,7 +2,6 @@ use super::builders::classic_stock_game;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("streets", "Streets", None);
-pub const STREETS: &str = IDENTITY.key;
 
 pub fn streets() -> Arc<GameSpec> {
     classic_stock_game(

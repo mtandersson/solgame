@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("amber-lock", "Amber Lock", None);
-pub const AMBER_LOCK: &str = IDENTITY.key;
 
 pub fn amber_lock() -> Arc<GameSpec> {
     build_table(

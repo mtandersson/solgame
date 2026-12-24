@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("kingfisher", "Kingfisher", None);
-pub const KINGFISHER: &str = IDENTITY.key;
 
 pub fn kingfisher() -> Arc<GameSpec> {
     build_table(

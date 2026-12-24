@@ -2,7 +2,6 @@ use super::table::Table;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("freecell-duplex", "FreeCell Duplex", None);
-pub const FREECELL_DUPLEX: &str = IDENTITY.key;
 
 pub fn freecell_duplex() -> Arc<GameSpec> {
     Table::new(2, 12, 8).build(IDENTITY)

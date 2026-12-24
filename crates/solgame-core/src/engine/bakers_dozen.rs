@@ -2,7 +2,5 @@
 
 // Compatibility paths for the public game declarations.
 pub use crate::games::bakers_dozen::classic::{bakers_dozen, BAKERS_DOZEN};
-pub use crate::games::bakers_dozen::portuguese_solitaire::{
-    portuguese_solitaire, PORTUGUESE_SOLITAIRE,
-};
-pub use crate::games::bakers_dozen::realm::{realm, REALM};
+pub use crate::games::bakers_dozen::portuguese_solitaire::portuguese_solitaire;
+pub use crate::games::bakers_dozen::realm::realm;

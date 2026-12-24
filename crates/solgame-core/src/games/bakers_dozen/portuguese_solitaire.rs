@@ -3,7 +3,6 @@ use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("portuguese-solitaire", "Portuguese Solitaire", None);
-pub const PORTUGUESE_SOLITAIRE: &str = IDENTITY.key;
 
 pub fn portuguese_solitaire() -> Arc<GameSpec> {
     let mut game = bakers_dozen();

@@ -3,7 +3,6 @@ use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("selective-freecell", "Selective FreeCell", None);
-pub const SELECTIVE_FREECELL: &str = IDENTITY.key;
 
 pub fn selective_freecell() -> Arc<GameSpec> {
     Table {

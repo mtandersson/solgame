@@ -2,7 +2,6 @@ use super::variant_builders::single_reserve_stack;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("haystack", "Haystack", None);
-pub const HAYSTACK: &str = IDENTITY.key;
 
 pub fn haystack() -> Arc<GameSpec> {
     single_reserve_stack(IDENTITY, Some(8))

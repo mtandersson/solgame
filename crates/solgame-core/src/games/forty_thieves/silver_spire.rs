@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("silver-spire", "Silver Spire", None);
-pub const SILVER_SPIRE: &str = IDENTITY.key;
 
 pub fn silver_spire() -> Arc<GameSpec> {
     build_table(

@@ -2,7 +2,6 @@ use super::builders::classic_stock_game;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("famous-fifty", "Famous Fifty", None);
-pub const FAMOUS_FIFTY: &str = IDENTITY.key;
 
 pub fn famous_fifty() -> Arc<GameSpec> {
     classic_stock_game(IDENTITY, (10, 5), Link::DOWN_IN_SUIT, MaxRun::One, false)

@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("mirror-hall", "Mirror Hall", None);
-pub const MIRROR_HALL: &str = IDENTITY.key;
 
 pub fn mirror_hall() -> Arc<GameSpec> {
     build_table(

@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("north-wind", "North Wind", None);
-pub const NORTH_WIND: &str = IDENTITY.key;
 
 pub fn north_wind() -> Arc<GameSpec> {
     build_table(

@@ -2,7 +2,6 @@ use super::builders::open_stock_runs;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("single-rail", "Single Rail", None);
-pub const SINGLE_RAIL: &str = IDENTITY.key;
 
 pub fn single_rail() -> Arc<GameSpec> {
     let mut game = open_stock_runs(IDENTITY, (4, 1), 1, ColourRule::Any, Redeals::Limited(0));

@@ -2,7 +2,6 @@ use super::table::{open_staircase, Feed, Table, ANY_SUIT, SAME_SUIT};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lady-jane", "Lady Jane", None);
-pub const LADY_JANE: &str = IDENTITY.key;
 
 pub fn lady_jane() -> Arc<GameSpec> {
     Table {

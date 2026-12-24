@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("glass-arcade", "Glass Arcade", None);
-pub const GLASS_ARCADE: &str = IDENTITY.key;
 
 pub fn glass_arcade() -> Arc<GameSpec> {
     build_table(

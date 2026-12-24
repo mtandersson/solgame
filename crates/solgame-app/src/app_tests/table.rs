@@ -135,13 +135,12 @@ fn question_help_opens_shortcuts_without_changing_the_deal_or_f1_escape() {
 
     let (help, requested) = help_panel_route(None, false, false, false, true, true);
     assert!(help == Some(Panel::Help) && requested == Some(Tab::Shortcuts));
-    table.set_clock_paused(help_clock_transition(None, help).unwrap());
+    table.set_clock_paused(help.is_some());
     assert!(
         help_panel_route(help, false, false, false, true, true) == (help, Some(Tab::Shortcuts))
     );
-    assert_eq!(help_clock_transition(help, help), None);
     assert!(help_panel_route(help, false, false, true, true, true) == (None, None));
-    table.set_clock_paused(help_clock_transition(help, None).unwrap());
+    table.set_clock_paused(false);
 
     // A competing F1 or Close (the same flag) keeps its old toggle behavior.
     assert!(help_panel_route(None, true, false, false, true, true) == (Some(Panel::Help), None));
@@ -267,15 +266,14 @@ fn help_key_and_menu_share_modal_transition_and_leave_deal_intact() {
     for open in [keyboard, menu] {
         let entered = appearance_panel::route(None, open, false, false, true);
         assert!(entered == Some(Panel::Help));
-        table.set_clock_paused(help_clock_transition(None, entered).unwrap());
+        table.set_clock_paused(entered.is_some());
         let mut tab = rules_help::Tab::default();
         assert!(tab == rules_help::Tab::Rules);
         tab.switch(true, None);
         assert!(tab == rules_help::Tab::Shortcuts);
-        assert_eq!(help_clock_transition(entered, entered), None);
         let exited = appearance_panel::route(entered, false, false, true, true);
         assert!(exited.is_none());
-        table.set_clock_paused(help_clock_transition(entered, exited).unwrap());
+        table.set_clock_paused(exited.is_some());
     }
     assert_eq!(table.game, snapshot);
     let after = table.save().unwrap();

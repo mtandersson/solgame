@@ -10,11 +10,6 @@ use crate::{
     palette::palette,
 };
 
-#[derive(Default)]
-pub struct Pause {
-    active: bool,
-}
-
 /// Design position and size of the dialog; the modal frame centres it in the
 /// window and shrinks it to fit a small one.
 const ORIGIN: Vec2 = vec2(350., 250.);
@@ -25,37 +20,15 @@ fn frame() -> crate::viewport::ModalFrame {
     crate::viewport::ModalFrame::for_window(SIZE, SIZE.y, ORIGIN)
 }
 
-impl Pause {
-    pub fn active(&self) -> bool {
-        self.active
-    }
-
-    /// Pause if `allowed` (no modal, no victory, no deal animation); true when paused.
-    pub fn request(&mut self, allowed: bool) -> bool {
-        self.active |= allowed;
-        self.active
-    }
-
-    pub fn clear(&mut self) {
-        self.active = false;
-    }
-
-    /// Whether the clock and Auto must stand still: the player's pause or any
-    /// automatic one (focus lost, a modal open).
-    pub fn frozen(&self, automatic: bool) -> bool {
-        self.active || automatic
-    }
-
-    /// One frame of the paused screen; true when the player asked to resume.
-    /// That press or key is consumed here, so it cannot also act on a card.
-    pub fn resume_requested(pressed: bool) -> bool {
-        let mouse = frame().cursor();
-        let ctrl = is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl);
-        (is_key_pressed(KeyCode::P) && !ctrl)
-            || keys::confirm()
-            || is_key_pressed(KeyCode::Space)
-            || (pressed && BUTTON.contains(mouse))
-    }
+/// One frame of the paused screen; true when the player asked to resume.
+/// That press or key is consumed here, so it cannot also act on a card.
+pub fn resume_requested(pressed: bool) -> bool {
+    let mouse = frame().cursor();
+    let ctrl = is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl);
+    (is_key_pressed(KeyCode::P) && !ctrl)
+        || keys::confirm()
+        || is_key_pressed(KeyCode::Space)
+        || (pressed && BUTTON.contains(mouse))
 }
 
 /// True when this frame's key press asks to pause (plain P; Ctrl+P is Pile help).
@@ -100,29 +73,6 @@ mod tests {
             &[panel, BUTTON],
         );
         assert!(panel.contains(BUTTON.point()) && panel.contains(BUTTON.point() + BUTTON.size()));
-    }
-
-    #[test]
-    fn manual_pause_survives_focus_changes_and_only_resumes_explicitly() {
-        let mut pause = Pause::default();
-        assert!(!pause.frozen(false));
-        assert!(pause.frozen(true), "automatic pauses still freeze");
-        assert!(
-            !pause.request(false),
-            "not allowed during a modal or victory"
-        );
-        assert!(pause.request(true));
-        assert!(pause.frozen(false), "regaining focus does not resume");
-        pause.clear();
-        assert!(!pause.frozen(false));
-    }
-
-    #[test]
-    fn pausing_twice_is_idempotent_and_a_refusal_never_clears_it() {
-        let mut pause = Pause::default();
-        assert!(pause.request(true));
-        assert!(pause.request(true));
-        assert!(pause.request(false), "a later refusal keeps the pause");
     }
 
     #[test]

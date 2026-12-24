@@ -40,10 +40,13 @@ mod look_picker;
 mod lost_warning;
 mod motion_speed;
 mod notes;
+mod open_dialog;
 mod options_demo;
+mod options_dialog;
 mod own_faces;
 mod own_picture;
 mod palette;
+mod past_deals;
 mod pause;
 mod picture_dialog;
 mod pile_help;
@@ -76,11 +79,7 @@ use ui::checkpoint_dialog::{
     accept_checkpoint, checkpoint_dialog, checkpoint_frame, checkpoint_input,
 };
 use ui::help_dialog::{
-    active_rules, help_clock_transition, help_panel_route, render_rules_dialog, HelpFrame,
-    HelpOverlay,
-};
-use ui::history_dialog::{
-    history_frame, render_history, HISTORY_CLOSE, HISTORY_FILTER, HISTORY_GAME, HISTORY_VIEW,
+    active_rules, help_panel_route, render_rules_dialog, HelpFrame, HelpOverlay,
 };
 use ui::play_overlay::{self, PlayOverlay};
 use ui::table::board::{draw_foundation_motion, paint_dealt, render_generic};
@@ -105,10 +104,12 @@ use art::{
 use catalog::{Catalog, CatalogAction};
 use deal_motion::{DealMotion, DealPointer};
 use foundation_motion::FoundationMotion;
-use look_picker::{Kind as PickerKind, LookPicker};
 use macroquad::prelude::*;
+use open_dialog::Dialog;
+use options_dialog::Options;
 use own_picture::Place;
-use solgame_app::history::{AttemptId, History, RecordedScore, Summary, Win};
+use past_deals::PastDeals;
+use solgame_app::history::{AttemptId, History, RecordedScore, Win};
 use solgame_app::resume::Store;
 use solgame_app::spec_game::SpecGame;
 use solgame_core::DrawProfile;
@@ -397,35 +398,6 @@ fn persist_appearance(look: Appearance) {
 const MODE_RECT: Rect = chrome::Tool::Change.rect();
 const HISTORY_RECT: Rect = chrome::Tool::History.rect();
 const HELP_RECT: Rect = chrome::Tool::Help.rect();
-
-fn load_totals(
-    history: &std::io::Result<History>,
-    stats: &mut statistics::Statistics,
-) -> Result<Summary, String> {
-    let totals = history
-        .as_ref()
-        .map_err(ToString::to_string)
-        .and_then(|store| stats.summarize(store));
-    if let Err(error) = &totals {
-        eprintln!("Could not summarize local game history: {error}");
-    }
-    totals
-}
-
-/// The list beside the statistics: past deals, or one game's high scores.
-fn load_past_deals(
-    history: &std::io::Result<History>,
-    stats: &mut statistics::Statistics,
-) -> Result<Vec<Win>, String> {
-    let loaded = history
-        .as_ref()
-        .map_err(ToString::to_string)
-        .and_then(|store| stats.load(store));
-    if let Err(error) = &loaded {
-        eprintln!("Could not read local game history: {error}");
-    }
-    loaded
-}
 
 fn shortcut_button(rect: Rect, label: &str, size: f32, mouse: Vec2) {
     dialog_style::button(rect, label, size, false, false, mouse);
@@ -1300,12 +1272,11 @@ async fn window() {
         }
     };
     let mut audio = sound::Player::load();
-    let mut original = look;
     let mut table = GenericTable::classic(look.draw, start_seed(), look.scoring)
         .expect("Klondike is a registered game");
     let mut generic_down = None::<(GenericSpot, Vec2)>;
     let mut switching = false;
-    let mut catalog = None::<Catalog>;
+    let mut dialog = None::<Dialog>;
     let cli_reduced_motion = std::env::args().any(|arg| arg == "--reduced-motion");
     let mut reduced_motion = cli_reduced_motion;
     let mut deal_ui = DealSwitchUi::default();
@@ -1327,16 +1298,6 @@ async fn window() {
     let mut keys = false;
     let checkpoint_store = Store::for_user();
     let mut dialogs = Dialogs::new(host::WindowId(1));
-    let mut picker = None::<deal_picker::Picker>;
-    let mut panel = None;
-    let mut appearance_focus = 0usize;
-    let mut options_page = appearance_panel::Page::default();
-    // Whether the keyboard was used last, and where the pointer was then.
-    let mut options_keys = (true, Vec2::ZERO);
-    let mut look_open: Option<LookPicker> = None;
-    let mut picture_open: Option<picture_dialog::Dialog> = None;
-    let mut faces_open: Option<faces_dialog::Dialog> = None;
-    let mut help = HelpOverlay::default();
     let lost = [
         (look.table == table_theme::TableTheme::Picture, Place::Table),
         (look.back == art::BackTheme::Picture, Place::Back),
@@ -1352,10 +1313,6 @@ async fn window() {
     });
     let mut restart = false;
     let mut unrecorded_win = false;
-    let mut recent = None;
-    let mut history_summary = None;
-    let mut stats = statistics::Statistics::default();
-    let mut history_selection = history_replay::Selection::default();
     let mut open_cards = None::<(AttemptId, RuleGame)>;
     let mut vegas_total = None::<(AttemptId, Option<i64>, bool)>;
     let mut session_auto = look.auto_move;
@@ -1364,12 +1321,7 @@ async fn window() {
         apply_auto_policy(&mut table, &mut session_auto);
     }
     let mut clicks = table_input::Clicks::default();
-    let mut manual_pause = pause::Pause::default();
-    let mut peek: Option<card_peek::Peek> = None;
-    let mut practice: Option<practice::Practice> = None;
-    let mut demo: Option<demo::Demo> = None;
     let mut overview = card_overview::Overview::default();
-    let mut play_panel: Option<PlayOverlay> = None;
     let mut daily_launch = None;
     // A marked position of the deal on the board (#492): the attempt it
     // belongs to and its save. Returning swaps it with where the player was.
@@ -1403,7 +1355,7 @@ async fn window() {
                 window.focused,
                 view_options::current().autosave,
             );
-            let note = play_panel.as_ref().is_some_and(PlayOverlay::unsaved);
+            let note = matches!(&dialog, Some(Dialog::Play(open)) if open.unsaved());
             use solgame_app::platform::{closing, Closing};
             closing(if note { Closing::Loses } else { deal });
         }
@@ -1413,45 +1365,21 @@ async fn window() {
         let question = std::mem::take(&mut window.question);
         let timing = dialogs.begin_frame(window.focused, get_time(), get_frame_time());
         let pending_checkpoint = dialogs.pending().map(|d| d.command);
-        let pause = manual_pause.frozen(
-            practice.is_some()
-                || demo.is_some()
-                || overview.open()
-                || play_panel.is_some()
-                || peek.is_some()
-                || picker.is_some()
-                || !dialogs.board_enabled(window.focused)
-                || panel.is_some()
-                || catalog.is_some()
-                || recent.is_some()
-                || deal_ui.confirm.is_some()
-                || switching,
-        );
+        let pause = dialog.is_some()
+            || !dialogs.board_enabled(window.focused)
+            || deal_ui.confirm.is_some()
+            || switching;
         #[cfg(screen_reader)]
         reader.update(window.focused, table.take_command(), || {
             use screen_reader::View;
-            let dialog = if let Some(panel) = panel {
-                View::Dialog(match panel {
-                    Panel::Help => "Help",
-                    Panel::Appearance => "Options",
-                })
-            } else if manual_pause.active() {
-                View::Dialog("Paused")
-            } else if let Some(chooser) = &catalog {
-                View::Dialog(chooser.reader_title())
-            } else if recent.is_some() {
-                View::Dialog(stats.title(history_summary.is_some()))
+            let title = if let Some(open) = &dialog {
+                open.title()
             } else if deal_ui.confirm.is_some() {
-                View::Dialog("Repeat the command to confirm or Esc to cancel.")
-            } else if let Some(command) = pending_checkpoint {
-                View::Dialog(command.prompt())
-            } else if play_panel.is_some() {
-                View::Dialog("Play")
-            } else if overview.open() {
-                View::Dialog("Overview")
-            } else if picker.is_some() || peek.is_some() {
-                View::Dialog("Dialog")
+                Some("Repeat the command to confirm or Esc to cancel.")
             } else {
+                pending_checkpoint.map(|command| command.prompt())
+            };
+            let Some(title) = title else {
                 let text = table.announcement();
                 return View::Board(
                     if table.game.outcome() == GenericOutcome::Won && !text.contains("You won") {
@@ -1464,7 +1392,7 @@ async fn window() {
                 );
             };
             table.clear_feedback();
-            dialog
+            View::Dialog(title)
         });
         let stuck = (table.game.outcome() == GenericOutcome::Stuck).then(|| table.progress());
         lost_warning.frame(
@@ -1550,8 +1478,8 @@ async fn window() {
             }
         }
         deal_ui.open_attempt = state;
-        if history_summary.is_some() {
-            vegas_total = None; // Statistics are open and may be reset.
+        if matches!(&dialog, Some(Dialog::PastDeals(open)) if open.shows_statistics()) {
+            vegas_total = None; // They may be reset.
         }
         if matches!(table.progress().score, Some(RecordedScore::Vegas(_))) {
             if vegas_total.is_none_or(|(deal, ..)| deal != id) {
@@ -1562,16 +1490,16 @@ async fn window() {
                 vegas_total.and_then(|(_, others, helped)| Some((others?, helped))),
             );
         }
-        if let Some(example) = &mut practice {
+        if let Some(Dialog::Practice(example)) = &mut dialog {
             if example.frame(look, window.focused) {
-                practice = None;
+                dialog = None;
             }
             next_frame().await;
             continue;
         }
         look.publish();
         reduced_motion = cli_reduced_motion || look.reduced_motion;
-        if panel != Some(Panel::Help) {
+        if !matches!(dialog, Some(Dialog::Help(_))) {
             viewport::scroll();
         }
         viewport::limit_for(monitor.pixels_per_mm(screen_dpi_scale()));
@@ -1585,9 +1513,9 @@ async fn window() {
         let (mx, my) = mouse_position();
         let cursor = vec2(mx, my);
         let mouse = viewport.pointer(cursor);
-        if let Some(running) = &mut demo {
+        if let Some(Dialog::Demo(running)) = &mut dialog {
             if running.frame(look, mouse, window.focused, reduced_motion) {
-                demo = None;
+                dialog = None;
             }
             next_frame().await;
             continue;
@@ -1598,12 +1526,7 @@ async fn window() {
             hints.clear();
         }
         let raw_press = is_mouse_button_pressed(MouseButton::Left);
-        if pause
-            || overview.open()
-            || !get_keys_pressed().is_empty()
-            || deal_motion.active()
-            || victory_busy
-        {
+        if pause || !get_keys_pressed().is_empty() || deal_motion.active() || victory_busy {
             clicks = table_input::Clicks::default();
         }
         // Render the live table behind a modal without dispatching board input.
@@ -1644,27 +1567,28 @@ async fn window() {
             }
         }
 
-        if let Some(active) = peek.as_mut() {
+        if let Some(Dialog::Peek(active)) = &mut dialog {
             if !window.focused || active.dismiss() {
-                peek = None;
+                dialog = None;
                 draw_board!();
             } else if !active.draw(look.face, || draw_board!()) {
-                peek = None;
+                dialog = None;
             }
             present().await;
             continue;
         }
         // The player's own Pause (#493): nothing but Resume is dispatched, so the
         // resuming press can never also move a card.
-        if manual_pause.active() {
-            if pause::Pause::resume_requested(raw_press) {
-                manual_pause.clear();
+        if matches!(dialog, Some(Dialog::Paused)) {
+            let resume = pause::resume_requested(raw_press);
+            if resume {
+                dialog = None;
                 chrome::message("Resumed.");
             }
             generic_down = None;
             held::take();
             draw_board!();
-            if manual_pause.active() {
+            if !resume {
                 pause::draw();
                 chrome::message("Paused. Press P, Enter or Space to resume.");
             }
@@ -1673,16 +1597,18 @@ async fn window() {
         }
         // The card overview (#497) shows the board with the chosen card outlined;
         // like Pause it is modal, so no gesture can fire while it is open.
-        if overview.open() {
-            if overview.input(raw_press) {
+        if matches!(dialog, Some(Dialog::Overview)) {
+            let close = overview.input(raw_press);
+            if close {
                 overview.close();
+                dialog = None;
             } else {
                 overview.locate();
             }
             generic_down = None;
             held::take();
             draw_board!();
-            if overview.open() {
+            if !close {
                 overview.draw(&table.game);
             }
             present().await;
@@ -1690,12 +1616,12 @@ async fn window() {
         }
         // The context menu, the pile list, the notes and the daily patience are
         // modal: their clicks, keys and typing never reach a card.
-        if let Some(open) = &mut play_panel {
+        if let Some(Dialog::Play(open)) = &mut dialog {
             match open.input(mouse, raw_press) {
                 play_overlay::Outcome::Open => {}
-                play_overlay::Outcome::Close => play_panel = None,
+                play_overlay::Outcome::Close => dialog = None,
                 play_overlay::Outcome::Restart => {
-                    play_panel = None;
+                    dialog = None;
                     restart = true;
                 }
                 play_overlay::Outcome::Play(day) => {
@@ -1704,7 +1630,7 @@ async fn window() {
                     if daily_launch.is_some() {
                         daily::note_attempt(day);
                     }
-                    play_panel = None;
+                    dialog = None;
                 }
                 play_overlay::Outcome::Series(play) => {
                     let sure = !loses_a_deal(&table, play)
@@ -1713,7 +1639,7 @@ async fn window() {
                             _ => false,
                         };
                     if sure {
-                        play_panel = None;
+                        dialog = None;
                         match open_series_deal(&mut table, play, &history, unrecorded_win, &|id| {
                             Store::for_game(id)
                         }) {
@@ -1740,7 +1666,7 @@ async fn window() {
             generic_down = None;
             held::take();
             draw_board!();
-            if let Some(open) = &mut play_panel {
+            if let Some(Dialog::Play(open)) = &mut dialog {
                 open.draw();
             }
             present().await;
@@ -1777,18 +1703,11 @@ async fn window() {
         let menu = chrome::menu_input(
             mouse,
             raw_press,
-            (!pause || deal_ui.confirm.is_some())
-                && !victory_busy
-                && look_open.is_none()
-                && panel != Some(Panel::Help),
+            dialog.is_none() && (!pause || deal_ui.confirm.is_some()) && !victory_busy,
         );
         let pause_menu = menu.tool == Some(chrome::Tool::Pause);
         let overview_menu = menu.tool == Some(chrome::Tool::Overview);
-        let may_interrupt = !pause
-            && !victory_busy
-            && !deal_motion.active()
-            && stuck.is_none()
-            && look_open.is_none();
+        let may_interrupt = !pause && !victory_busy && !deal_motion.active() && stuck.is_none();
         if menu.tool == Some(chrome::Tool::Practice)
             || (may_interrupt
                 && !menu.pauses_auto
@@ -1799,7 +1718,7 @@ async fn window() {
                 generic_down = None;
                 held::take();
                 clicks = table_input::Clicks::default();
-                practice = Some(practice::Practice::new());
+                dialog = Some(Dialog::Practice(practice::Practice::new()));
             } else {
                 chrome::message("Can't start practice right now.");
             }
@@ -1811,15 +1730,15 @@ async fn window() {
         {
             draw_board!();
             // A stuck deal is a good time to see how the game is played.
-            if !pause && !victory_busy && !deal_motion.active() && look_open.is_none() {
+            if !pause && !victory_busy && !deal_motion.active() {
                 generic_down = None;
                 held::take();
                 clicks = table_input::Clicks::default();
                 let (game, scoring) = (active_variant, table.next_scoring());
-                demo = Some(demo::Demo::new(
+                dialog = Some(Dialog::Demo(demo::Demo::new(
                     active_variant.title().into(),
                     move |seed| new_table(game, seed, scoring),
-                ));
+                )));
             } else {
                 chrome::message("Can't start the demo right now.");
             }
@@ -1901,7 +1820,7 @@ async fn window() {
             if let Some(mut request) = card_peek::Peek::request(mouse) {
                 clicks = table_input::Clicks::default();
                 if request.draw(look.face, || draw_board!()) {
-                    peek = Some(request);
+                    dialog = Some(Dialog::Peek(request));
                     present().await;
                     continue;
                 }
@@ -1912,7 +1831,8 @@ async fn window() {
             }
         }
         if overview_menu || (!menu.pauses_auto && card_overview::Overview::key_pressed()) {
-            if overview.request(may_interrupt) {
+            if may_interrupt {
+                dialog = Some(Dialog::Overview);
                 overview.locate();
                 generic_down = None;
                 held::take();
@@ -1929,7 +1849,9 @@ async fn window() {
             }
         }
         if context_menu::open_requested() && may_interrupt && !menu.pauses_auto {
-            play_panel = Some(PlayOverlay::Menu(context_menu::ContextMenu::open(mouse)));
+            dialog = Some(Dialog::Play(PlayOverlay::Menu(
+                context_menu::ContextMenu::open(mouse),
+            )));
             generic_down = None;
             held::take();
             hints.clear();
@@ -1939,10 +1861,10 @@ async fn window() {
         }
         if menu.tool == Some(chrome::Tool::Piles) {
             if may_interrupt {
-                play_panel = Some(PlayOverlay::Piles(piles::Piles::open(
+                dialog = Some(Dialog::Play(PlayOverlay::Piles(piles::Piles::open(
                     active_variant.title(),
                     &table.game,
-                )));
+                ))));
                 generic_down = None;
                 held::take();
                 hints.clear();
@@ -2021,11 +1943,11 @@ async fn window() {
         }
         if menu.tool == Some(chrome::Tool::Notes) {
             if may_interrupt {
-                play_panel = Some(PlayOverlay::Notes(notes::Notes::open(
+                dialog = Some(Dialog::Play(PlayOverlay::Notes(notes::Notes::open(
                     active_variant.id(),
                     active_variant.title(),
                     table.game.seed(),
-                )));
+                ))));
                 crate::toolkit::keys::discard_typed();
                 generic_down = None;
                 held::take();
@@ -2044,13 +1966,13 @@ async fn window() {
                     .ok()
                     .and_then(|store| store.all_wins().ok())
                     .unwrap_or_default();
-                play_panel = Some(PlayOverlay::Daily(daily::Daily::new(
+                dialog = Some(Dialog::Play(PlayOverlay::Daily(daily::Daily::new(
                     daily::today(),
                     daily::Record::new(
                         daily::load_attempts(),
                         wins.iter().map(|w| (w.deal.variant, w.deal.seed)).collect(),
                     ),
-                )));
+                ))));
                 generic_down = None;
                 held::take();
                 hints.clear();
@@ -2063,13 +1985,15 @@ async fn window() {
         }
         if menu.tool == Some(chrome::Tool::Series) {
             // A stuck deal may be given up here.
-            if !pause && !victory_busy && !deal_motion.active() && look_open.is_none() {
+            if !pause && !victory_busy && !deal_motion.active() {
                 let record = table.attempt_state().1.filter(|_| table.counts_as_played());
-                play_panel = Some(PlayOverlay::Series(Box::new(series_dialog::Dialog::open(
-                    active_variant,
-                    table.progress().deal,
-                    record,
-                    table.next_scoring(),
+                dialog = Some(Dialog::Play(PlayOverlay::Series(Box::new(
+                    series_dialog::Dialog::open(
+                        active_variant,
+                        table.progress().deal,
+                        record,
+                        table.next_scoring(),
+                    ),
                 ))));
                 generic_down = None;
                 held::take();
@@ -2085,9 +2009,11 @@ async fn window() {
             if may_interrupt {
                 let playing = table.game.outcome() == GenericOutcome::Playing
                     && table.attempt_state().1.is_some();
-                play_panel = Some(PlayOverlay::Backup(Box::new(backup_dialog::Dialog::open(
-                    playing.then(|| current_save(&table)),
-                    view_options::current().autosave,
+                dialog = Some(Dialog::Play(PlayOverlay::Backup(Box::new(
+                    backup_dialog::Dialog::open(
+                        playing.then(|| current_save(&table)),
+                        view_options::current().autosave,
+                    ),
                 ))));
                 generic_down = None;
                 held::take();
@@ -2100,7 +2026,8 @@ async fn window() {
             continue;
         }
         if pause_menu || (!menu.pauses_auto && pause::key_pressed()) {
-            if manual_pause.request(may_interrupt) {
+            if may_interrupt {
+                dialog = Some(Dialog::Paused);
                 generic_down = None;
                 held::take();
                 hints.clear();
@@ -2243,7 +2170,6 @@ async fn window() {
                     && !pause
                     && !deal_motion.active()
                     && !victory_busy
-                    && look_open.is_none()
                 {
                     active.toggle_autoplay();
                     session_auto = active.autoplay_enabled();
@@ -2293,9 +2219,7 @@ async fn window() {
         let (mouse, left_pressed) = match menu.tool.or(exit).or(win_tool) {
             Some(chrome::Tool::SelectDeal | chrome::Tool::CopyDeal) => (mouse, false),
             Some(chrome::Tool::PileHelp) => {
-                if panel.is_none()
-                    && catalog.is_none()
-                    && recent.is_none()
+                if dialog.is_none()
                     && pending_checkpoint.is_none()
                     && deal_ui.confirm.is_none()
                     && !switching
@@ -2337,9 +2261,7 @@ async fn window() {
         // Keep the pre-interruption motion state and the menu's consumed-close gate.
         // Another input in this frame must not act on the same board.
         let overlay = menu.pauses_auto
-            || panel.is_some()
-            || catalog.is_some()
-            || recent.is_some()
+            || dialog.is_some()
             || pending_checkpoint.is_some()
             || deal_ui.confirm.is_some()
             || switching
@@ -2372,7 +2294,7 @@ async fn window() {
 
         // Preserve the pre-interruption motion state and physical input even
         // when an overlay or another shortcut consumes it before the board.
-        let generic_auto_motion = deal_motion.active() || victory_busy || look_open.is_some();
+        let generic_auto_motion = deal_motion.active() || victory_busy;
         if generic_auto_motion || interrupted || raw_hold || raw_release {
             table.advance_autoplay(timing.now, true);
         }
@@ -2382,254 +2304,100 @@ async fn window() {
             || control && is_key_pressed(chrome::Tool::SelectDeal.code());
         let copy = menu.tool == Some(chrome::Tool::CopyDeal)
             || control && is_key_pressed(chrome::Tool::CopyDeal.code());
-        let deal_input = picker.is_some() || (!pause && !victory_busy && (open_picker || copy));
+        let deal_input = !pause && !victory_busy && (open_picker || copy);
         let help_frame = HelpFrame::new(client);
+        let panel = dialog.as_ref().and_then(Dialog::panel);
         let help_key = shortcut(
             is_key_pressed(chrome::Tool::Help.code()),
-            left_pressed && panel != Some(Panel::Help),
+            left_pressed && panel.is_none(),
             mouse,
             HELP_RECT,
         ) || (panel == Some(Panel::Help)
             && help_frame.clicked_close(cursor, modal_pressed, false));
-        // One (pointer, rect, press) triple, so the open panel's Close and the
-        // toolbar's Look button can never be mixed up.
-        let (look_pointer, look_rect, look_press) = if panel == Some(Panel::Appearance) {
-            (
-                appearance_panel::cursor(),
-                appearance_panel::CLOSE,
-                modal_pressed,
-            )
-        } else {
-            (
-                mouse,
-                appearance_panel::BUTTON,
-                left_pressed && panel != Some(Panel::Help),
-            )
-        };
         let appearance_key = shortcut(
             is_key_pressed(chrome::Tool::Look.code()),
-            look_press,
-            look_pointer,
-            look_rect,
+            left_pressed && panel.is_none(),
+            mouse,
+            appearance_panel::BUTTON,
         );
         let escape = is_key_pressed(KeyCode::Escape);
         let help_can_open = !deal_input
-            && catalog.is_none()
+            && (dialog.is_none() || panel.is_some())
             && pending_checkpoint.is_none()
-            && recent.is_none()
             && deal_ui.confirm.is_none()
             && !switching
             && !victory_busy;
         let question =
             question && window.focused && !menu.consumed && menu.tool.is_none() && !raw_hold;
-        let (mut next_panel, requested_tab) = if look_open.is_some() {
-            (panel, None)
+        if let Some(Dialog::Options(open)) = &mut dialog {
+            match open.input(&mut look, modal_pressed) {
+                options_dialog::Outcome::Open => {}
+                options_dialog::Outcome::Accept => {
+                    if !open.save_pictures(&mut look) {
+                        checkpoint_status =
+                            Some("Could not save your picture. The look is as before.".into());
+                    }
+                    table.set_next_scoring(look.scoring);
+                    if open.original.auto_move != look.auto_move {
+                        session_auto = look.auto_move;
+                        table.stop_finish();
+                        table.inherit_autoplay(session_auto, true);
+                    }
+                    persist_appearance(look);
+                    dialog = None;
+                }
+                options_dialog::Outcome::Cancel => {
+                    look = open.original;
+                    own_picture::forget();
+                    dialog = None;
+                }
+            }
         } else {
-            help_panel_route(
+            let (next, tab) = help_panel_route(
                 panel,
                 help_key,
                 appearance_key,
                 escape,
                 help_can_open,
                 question,
-            )
-        };
-        if next_panel == Some(Panel::Appearance) && panel.is_none() {
-            original = look;
-            appearance_focus = appearance_panel::THEME;
-            options_page = appearance_panel::Page::default();
-            options_keys = (true, appearance_panel::cursor());
+            );
+            match (&mut dialog, next) {
+                (Some(Dialog::Help(help)), Some(_)) => {
+                    if let Some(tab) = tab {
+                        help.show(tab);
+                    } else {
+                        let mode = table.scoring_mode();
+                        help.input(active_variant, mode, help_frame, cursor, modal_pressed);
+                    }
+                }
+                (Some(Dialog::Help(_)), None) => dialog = None,
+                (_, Some(Panel::Help)) => {
+                    let mut help = HelpOverlay::open(active_variant);
+                    if let Some(tab) = tab {
+                        help.show(tab);
+                    }
+                    dialog = Some(Dialog::Help(help));
+                }
+                (_, Some(Panel::Appearance)) => {
+                    dialog = Some(Dialog::Options(Box::new(Options::open(look))));
+                }
+                (_, None) => {}
+            }
         }
-        let mut commit_options =
-            panel == Some(Panel::Appearance) && next_panel.is_none() && !escape;
-        if panel.is_some() || next_panel.is_some() {
-            let was_help = panel == Some(Panel::Help);
-            let show_help = next_panel == Some(Panel::Help);
-            if help_clock_transition(panel, next_panel) == Some(true) {
-                help.reset(active_variant);
-            }
-            if let Some(tab) = requested_tab {
-                help.show(tab);
-            } else if was_help && show_help {
-                help.input(
-                    active_variant,
-                    table.scoring_mode(),
-                    help_frame,
-                    cursor,
-                    modal_pressed,
-                );
-            }
-            if let Some(open) = &mut picture_open {
-                match open.input(modal_pressed, &mut look) {
-                    picture_dialog::Outcome::Open => (),
-                    picture_dialog::Outcome::Back => picture_open = None,
-                    picture_dialog::Outcome::Use => {
-                        picture_open = None;
-                        look_open = None;
-                    }
-                }
-            } else if let Some(open) = &mut faces_open {
-                match open.input(modal_pressed) {
-                    faces_dialog::Outcome::Open => (),
-                    faces_dialog::Outcome::Back => faces_open = None,
-                    faces_dialog::Outcome::Added(place) => {
-                        look.face = art::FaceTheme::Own(place);
-                        faces_open = None;
-                        look_open = None;
-                    }
-                }
-            } else if let Some(open) = &mut look_open {
-                match open.input(modal_pressed, &mut look) {
-                    look_picker::Action::KeepOpen => (),
-                    look_picker::Action::Picture(place) => {
-                        picture_open = Some(picture_dialog::Dialog::open(place, &look));
-                    }
-                    look_picker::Action::AddFaces => {
-                        faces_open = Some(faces_dialog::Dialog::open())
-                    }
-                    look_picker::Action::RemoveFaces(place) => {
-                        let removed = own_faces::remove(place);
-                        if let Err(error) = &removed {
-                            eprintln!("Could not remove your cards: {error}");
-                        } else {
-                            // They are gone whether Options is saved or not.
-                            let before = original;
-                            original.forget_faces(place);
-                            look.forget_faces(place);
-                            if original != before {
-                                persist_appearance(original);
-                            }
-                        }
-                        let mut picker = LookPicker::new(PickerKind::Faces, &look);
-                        picker.failed = removed.is_err();
-                        look_open = Some(picker);
-                    }
-                    look_picker::Action::Cancel | look_picker::Action::Accept => look_open = None,
-                }
-            } else if panel == Some(Panel::Appearance) && next_panel == panel {
-                use appearance_panel::{Page, Target, PAGES};
-                let pressed = is_key_pressed;
-                use KeyCode::*;
-                let click = modal_pressed
-                    .then(|| appearance_panel::target(options_page, &look))
-                    .flatten();
-                if !keys_pressed.is_empty() {
-                    options_keys = (true, appearance_panel::cursor());
-                } else if modal_pressed || appearance_panel::cursor() != options_keys.1 {
-                    options_keys.0 = false;
-                }
-                let back =
-                    pressed(Left) || pressed(Up) || (pressed(Tab) && crate::toolkit::keys::shift());
-                let sideways = pressed(Left) || pressed(Right);
-                if let Some(index) = [F2, F3, F4, M].into_iter().position(pressed) {
-                    options_page = Page::of(index);
-                    appearance_focus = index;
-                    preview_choice(&mut look, index, false);
-                } else if control && pressed(Tab) || sideways && appearance_focus == PAGES {
-                    options_page = options_page.change(back);
-                    appearance_focus = PAGES;
-                } else if sideways && appearance_panel::step(&mut look, appearance_focus, back) {
-                    // The setting shows its next choice.
-                } else if pressed(Tab) || sideways || pressed(Up) || pressed(Down) {
-                    appearance_focus =
-                        appearance_panel::tab_step(options_page, appearance_focus, back);
-                } else if let Some(Target::Page(page)) = click {
-                    options_page = page;
-                    appearance_focus = PAGES;
-                } else if let Some(Target::Choice(id, choice)) = click {
-                    appearance_focus = id;
-                    appearance_panel::set(&mut look, id, choice);
-                } else if let Some(index) = if pressed(Enter) || pressed(Space) {
-                    Some(appearance_focus)
-                } else if pressed(T) {
-                    options_page = Page::Look;
-                    Some(appearance_panel::THEME)
-                } else if let Some(Target::Control(index)) = click {
-                    Some(index)
-                } else {
-                    None
-                } {
-                    appearance_focus = index;
-                    let mut pick = |kind| look_open = Some(LookPicker::new(kind, &look));
-                    match index {
-                        PAGES => options_page = options_page.change(false),
-                        appearance_panel::THEME => pick(PickerKind::Themes),
-                        0 => pick(PickerKind::Tables),
-                        1 => pick(PickerKind::Faces),
-                        2 => pick(PickerKind::Backs),
-                        12 | 13 => {
-                            commit_options = index == 13;
-                            next_panel = None;
-                        }
-                        _ => preview_choice(&mut look, index, false),
-                    }
-                }
-            }
-            if panel == Some(Panel::Appearance) && next_panel.is_none() {
-                if commit_options {
-                    // A picture tried and left again must not replace the stored one.
-                    let mixes = look.own.into_iter().chain([Some(themes::Theme::of(&look))]);
-                    let new = mixes.flatten().filter(|mix| {
-                        *mix == themes::Theme::of(&look) || !original.own.contains(&Some(*mix))
-                    });
-                    let new: Vec<_> = new.collect();
-                    let used = |place| {
-                        new.iter().any(|mix| match place {
-                            Place::Table => mix.table == table_theme::TableTheme::Picture,
-                            Place::Back => mix.back == art::BackTheme::Picture,
-                        })
-                    };
-                    if own_picture::chosen(Place::Table).is_some() && !used(Place::Table) {
-                        // The shade was for the picture that is dropped now.
-                        look.picture = original.picture;
-                    }
-                    if let Err(error) = own_picture::save(used) {
-                        eprintln!("Could not save your picture: {error}");
-                        own_picture::forget();
-                        (look.table, look.back) = (original.table, original.back);
-                        look.picture = original.picture;
-                        look.own = original.own;
-                        checkpoint_status =
-                            Some("Could not save your picture. The look is as before.".into());
-                    }
-                    table.set_next_scoring(look.scoring);
-                    if original.auto_move != look.auto_move {
-                        session_auto = look.auto_move;
-                        table.stop_finish();
-                        table.inherit_autoplay(session_auto, true);
-                    }
-                    persist_appearance(look);
-                } else {
-                    look = original;
-                    own_picture::forget();
-                }
-            }
+        let shown = dialog.as_ref().and_then(Dialog::panel);
+        if panel.is_some() || shown.is_some() {
             look.publish();
             generic_down = None;
-            panel = next_panel;
             deal_ui.next_auto = get_time() + 0.22;
             render_generic(&table, keys, deal_ui.confirm, look, DealMotion::default());
-            let variant = catalog_for_table(&table);
-            match panel {
-                Some(Panel::Help) => help.draw(variant, table.scoring_mode(), cursor, help_frame),
-                Some(Panel::Appearance) => {
-                    if let Some(dialog) = &picture_open {
-                        dialog.draw(look);
-                    } else if let Some(dialog) = &faces_open {
-                        dialog.draw(look.table);
-                    } else if let Some(picker) = look_open {
-                        picker.draw(look);
-                    } else {
-                        appearance_panel::draw(
-                            look,
-                            options_page,
-                            appearance_focus,
-                            options_keys.0,
-                            cli_reduced_motion || look.reduced_motion,
-                        );
-                    }
+            match &dialog {
+                Some(Dialog::Help(help)) => {
+                    help.draw(active_variant, table.scoring_mode(), cursor, help_frame);
                 }
-                None => {}
+                Some(Dialog::Options(open)) => {
+                    open.draw(look, cli_reduced_motion || look.reduced_motion);
+                }
+                _ => {}
             }
             present().await;
             continue;
@@ -2644,9 +2412,8 @@ async fn window() {
             checkpoint_frame().cursor(),
         );
         if !deal_input
-            && catalog.is_none()
+            && dialog.is_none()
             && !switching
-            && recent.is_none()
             && (pending_checkpoint.is_some()
                 || (checkpoint_key.is_some() && deal_ui.confirm.is_none() && !victory_busy))
         {
@@ -2725,12 +2492,12 @@ async fn window() {
                 mouse,
                 catalog::BUTTON,
             );
-        if let Some(picker) = &mut catalog {
+        if let Some(Dialog::Library(picker)) = &mut dialog {
             let frame = catalog::Frame::new(vec2(screen_width(), screen_height()));
             let cursor = vec2(mx, my);
             match picker.input(frame, cursor, modal_pressed, &history) {
                 CatalogAction::Close => {
-                    catalog = None;
+                    dialog = None;
                     deal_ui.next_auto = get_time() + 0.22;
                 }
                 CatalogAction::KeepOpen => {}
@@ -2766,11 +2533,11 @@ async fn window() {
                         reduced_motion,
                         get_time(),
                     );
-                    catalog = None;
+                    dialog = None;
                 }
             }
             render_generic(&table, keys, deal_ui.confirm, look, deal_motion);
-            if let Some(picker) = &mut catalog {
+            if let Some(Dialog::Library(picker)) = &mut dialog {
                 picker.draw(frame, cursor);
             }
             present().await;
@@ -2778,7 +2545,7 @@ async fn window() {
         }
         if !deal_input
             && catalog_key
-            && recent.is_none()
+            && dialog.is_none()
             && pending_checkpoint.is_none()
             && deal_ui.confirm.is_none()
             && !switching
@@ -2804,176 +2571,66 @@ async fn window() {
                 catalog::Frame::new(vec2(screen_width(), screen_height())),
                 vec2(mx, my),
             );
-            catalog = Some(picker);
+            dialog = Some(Dialog::Library(Box::new(picker)));
             present().await;
             continue;
         }
-        let history_mouse = history_frame().cursor();
         let history_key = shortcut(
             is_key_pressed(chrome::Tool::History.code()),
             left_pressed,
-            if recent.is_some() {
-                history_mouse
-            } else {
-                mouse
-            },
-            if recent.is_some() {
-                HISTORY_CLOSE
-            } else {
-                HISTORY_RECT
-            },
+            mouse,
+            HISTORY_RECT,
         );
-        let escape = is_key_pressed(KeyCode::Escape);
+        // Of the dialogs, only the deal picker and the past deals come this far.
         if deal_input
             || daily_launch.is_some()
-            || recent.is_some()
+            || dialog.is_some()
             || (history_key
-                && !escape
+                && !is_key_pressed(KeyCode::Escape)
                 && deal_ui.confirm.is_none()
                 && (!victory_busy || is_key_pressed(chrome::Tool::History.code())))
         {
             generic_down = None;
-            let cancelled_replay = escape && (stats.cancel() || history_selection.cancel());
+            // A daily deal chosen in the calendar starts below.
             let mut launch = daily_launch.take();
-            if launch.is_some() {
-                // A daily deal chosen in the calendar starts below.
-            } else if deal_input {
-                table.stop_finish();
-                let seed = table.game.seed();
-                if let Some(dialog) = &mut picker {
-                    match dialog.input(left_pressed, appearance::confirm_abandon()) {
-                        deal_picker::Outcome::Cancel => picker = None,
-                        deal_picker::Outcome::Waiting => {}
-                        deal_picker::Outcome::Start(seed) => {
-                            launch = Some((active_variant, seed, None));
-                            picker = None;
+            if launch.is_none() {
+                match &mut dialog {
+                    Some(Dialog::Deal(picker)) => {
+                        table.stop_finish();
+                        match picker.input(left_pressed, appearance::confirm_abandon()) {
+                            deal_picker::Outcome::Cancel => dialog = None,
+                            deal_picker::Outcome::Waiting => {}
+                            deal_picker::Outcome::Start(seed) => {
+                                launch = Some((active_variant, seed, None));
+                            }
                         }
                     }
-                } else if open_picker {
-                    crate::toolkit::keys::discard_typed();
-                    checkpoint_status = None;
-                    picker = Some(deal_picker::Picker::new(seed));
-                } else {
-                    let identity =
-                        deal_picker::current_identity(active_variant, seed, table.scoring_mode());
-                    checkpoint_status = Some(clipboard::Copied::Deal.copy(&identity));
-                }
-            } else if recent.is_some() && (history_key || (escape && !cancelled_replay)) {
-                recent = None;
-                history_summary = None;
-                history_selection = history_replay::Selection::default();
-                deal_ui.next_auto = get_time() + 0.22;
-            } else if recent.is_none() {
-                stats.open(active_variant);
-                history_summary = (menu.tool != Some(chrome::Tool::PastDeals))
-                    .then(|| load_totals(&history, &mut stats));
-                recent = Some(load_past_deals(&history, &mut stats));
-            } else if !escape
-                && shortcut(
-                    is_key_pressed(KeyCode::Tab),
-                    left_pressed,
-                    history_mouse,
-                    HISTORY_VIEW,
-                )
-            {
-                history_selection.cancel();
-                stats.cancel();
-                // Summary, then past deals, then high scores.
-                let was_summary = history_summary.is_some();
-                let leave_scores = !was_summary && stats.high_scores.is_some();
-                if !leave_scores {
-                    stats.show_high_scores(!was_summary);
-                    history_selection = history_replay::Selection::default();
-                    recent = Some(load_past_deals(&history, &mut stats));
-                }
-                history_summary = leave_scores.then(|| load_totals(&history, &mut stats));
-            } else if let (Some(Ok(summary)), false) = (&history_summary, escape) {
-                if shortcut(
-                    is_key_pressed(KeyCode::Enter),
-                    left_pressed,
-                    history_mouse,
-                    statistics::SCORES,
-                ) {
-                    stats.cancel();
-                    stats.show_high_scores(true);
-                    history_selection = history_replay::Selection::default();
-                    recent = Some(load_past_deals(&history, &mut stats));
-                    history_summary = None;
-                } else if let Ok(store) = &history {
-                    if stats.input(history_mouse, left_pressed, summary, store) {
-                        history_summary = Some(load_totals(&history, &mut stats));
-                        recent = Some(stats.load(store));
-                        history_selection = history_replay::Selection::default();
+                    Some(Dialog::PastDeals(open)) => match open.input(left_pressed, &history) {
+                        past_deals::Outcome::Open => {}
+                        past_deals::Outcome::Close => {
+                            dialog = None;
+                            deal_ui.next_auto = get_time() + 0.22;
+                        }
+                        past_deals::Outcome::Replay(deal) => launch = Some(deal),
+                    },
+                    _ if open_picker => {
+                        table.stop_finish();
+                        crate::toolkit::keys::discard_typed();
+                        checkpoint_status = None;
+                        let picker = deal_picker::Picker::new(table.game.seed());
+                        dialog = Some(Dialog::Deal(picker));
                     }
-                }
-            } else if history_summary.is_none() && !escape {
-                let past_deals = stats.high_scores.is_none();
-                if past_deals
-                    && shortcut(
-                        is_key_pressed(KeyCode::F),
-                        left_pressed,
-                        history_mouse,
-                        HISTORY_FILTER,
-                    )
-                {
-                    if let Ok(store) = &history {
-                        stats.cycle_filter();
-                        history_selection = history_replay::Selection::default();
-                        recent = Some(stats.load(store));
+                    _ if copy => {
+                        table.stop_finish();
+                        let (seed, mode) = (table.game.seed(), table.scoring_mode());
+                        let identity = deal_picker::current_identity(active_variant, seed, mode);
+                        checkpoint_status = Some(clipboard::Copied::Deal.copy(&identity));
                     }
-                }
-                if past_deals
-                    && shortcut(
-                        is_key_pressed(KeyCode::G),
-                        left_pressed,
-                        history_mouse,
-                        HISTORY_GAME,
-                    )
-                {
-                    if let Ok(store) = &history {
-                        stats.only_current = !stats.only_current;
-                        history_selection = history_replay::Selection::default();
-                        recent = Some(stats.load(store));
+                    _ => {
+                        let summary = menu.tool != Some(chrome::Tool::PastDeals);
+                        let open = PastDeals::open(active_variant, summary, &history);
+                        dialog = Some(Dialog::PastDeals(Box::new(open)));
                     }
-                }
-                if let Some(Ok(wins)) = &recent {
-                    let up = is_key_pressed(KeyCode::Up) || mouse_wheel().1 > 0.;
-                    let down_key = is_key_pressed(KeyCode::Down) || mouse_wheel().1 < 0.;
-                    let replay_action =
-                        if is_key_pressed(KeyCode::PageUp) || is_key_pressed(KeyCode::PageDown) {
-                            history_selection.page(wins.len(), is_key_pressed(KeyCode::PageDown));
-                            None
-                        } else if up || down_key {
-                            history_selection.step(wins.len(), !up);
-                            None
-                        } else if let Some(index) = left_pressed
-                            .then(|| {
-                                history_replay::row_at(
-                                    &wins[history_selection.start()..],
-                                    history_mouse,
-                                )
-                                .map(|i| i + history_selection.start())
-                            })
-                            .flatten()
-                        {
-                            history_selection.select(index);
-                            None
-                        } else if shortcut(
-                            is_key_pressed(KeyCode::Enter),
-                            left_pressed,
-                            history_mouse,
-                            history_replay::BUTTON,
-                        ) {
-                            history_selection.request(wins).map(|(profile, seed)| {
-                                (profile, seed, history_selection.replay_scoring(wins))
-                            })
-                        } else {
-                            if left_pressed {
-                                history_selection.cancel();
-                            }
-                            None
-                        };
-                    launch = replay_action;
                 }
             }
             if let Some((profile, seed, replay_mode)) = launch {
@@ -2990,22 +2647,20 @@ async fn window() {
                 deal_ui.cascade = victory::PileCascade::default();
                 deal_ui.history_save_failed = false;
                 deal_ui.next_auto = get_time() + 0.22;
-                recent = None;
-                history_summary = None;
-                history_selection = history_replay::Selection::default();
+                dialog = None;
             }
             render_generic(&table, keys, deal_ui.confirm, look, deal_motion);
-            if deal_input {
-                if let Some(dialog) = &picker {
-                    dialog.draw(deal_picker::next_title(
-                        active_variant,
-                        table.next_scoring(),
-                    ));
-                } else if let Some(message) = &checkpoint_status {
-                    checkpoint_message(message);
+            match &dialog {
+                Some(Dialog::Deal(picker)) => {
+                    let mode = table.next_scoring();
+                    picker.draw(deal_picker::next_title(active_variant, mode));
                 }
-            } else if let Some(loaded) = &recent {
-                render_history(&stats, loaded, history_summary.as_ref(), &history_selection);
+                Some(Dialog::PastDeals(open)) => open.draw(),
+                _ => {
+                    if let Some(message) = checkpoint_status.as_ref().filter(|_| deal_input) {
+                        checkpoint_message(message);
+                    }
+                }
             }
             present().await;
             continue;
@@ -3021,11 +2676,7 @@ async fn window() {
         let left_pressed = left_pressed && !request_hint && !clicks.repeats_move(get_time(), mouse);
         let mode_key = is_key_pressed(chrome::Tool::Change.code())
             || (left_pressed && MODE_RECT.contains(mouse));
-        if klondike_family(&table.game)
-            && recent.is_none()
-            && !is_key_pressed(KeyCode::Escape)
-            && mode_key
-        {
+        if klondike_family(&table.game) && !is_key_pressed(KeyCode::Escape) && mode_key {
             deal_ui.confirm = None;
             generic_down = None;
             if switching || !look.confirm_abandon {

@@ -632,7 +632,11 @@ impl RuleGame {
         if self.spec.jokers > 0 && link.rank != RankStep::Any {
             return jokers::linked(run, link);
         }
+        let equal = |p: &[CardState]| p[1].card.rank == p[0].card.rank;
         run.windows(2).all(|p| link.holds(p[1].card, p[0].card))
+            && (link.rank != RankStep::SuitedOrEqual
+                || run.windows(2).all(equal)
+                || !run.windows(2).any(equal))
     }
 
     /// The immutable rank selected by the opening deal, when this rule is used.
@@ -719,6 +723,11 @@ impl RuleGame {
                     EmptyAccepts::InitialFoundationBase => self.initial_foundation_base().map(only),
                     EmptyAccepts::BelowFoundationBase => self.below_foundation_base().map(only),
                     EmptyAccepts::RankInNewColour(rank) => Some(only(rank)),
+                    EmptyAccepts::RankFirst(rank) => Some(if self.all_first(rank, home.role) {
+                        any
+                    } else {
+                        only(rank)
+                    }),
                     EmptyAccepts::Any => Some(any),
                     EmptyAccepts::None => None,
                 }
@@ -745,6 +754,12 @@ impl RuleGame {
     fn below_foundation_base(&self) -> Option<Rank> {
         self.shared_foundation_base()
             .map(|base| Rank::ALL[(usize::from(base.value()) + 11) % 13])
+    }
+
+    /// Whether every card of this rank is the first of a pile of this role.
+    fn all_first(&self, rank: Rank, role: ZoneRole) -> bool {
+        let first = |pile: &&Vec<CardState>| pile.first().is_some_and(|c| c.card.rank == rank);
+        self.piles_of(role).filter(first).count() == 4 * usize::from(self.spec.decks)
     }
 
     /// Whether the cards in the other foundations let `card` onto `to`.
@@ -844,6 +859,9 @@ impl RuleGame {
                             .iter()
                             .filter_map(|&pile| self.zone(pile).first())
                             .all(|first| first.card.suit.is_red() != base.suit.is_red())
+                }
+                EmptyAccepts::RankFirst(rank) => {
+                    base.rank == rank || self.all_first(rank, dest_spec.role)
                 }
                 EmptyAccepts::Any => true,
                 EmptyAccepts::None => false,
@@ -1250,10 +1268,10 @@ impl RuleGame {
     }
 }
 
-/// Whether a pile is exactly one open run from King down to Ace.
+/// Whether a pile is exactly one open run of all ranks, linked like this.
 fn is_whole_run(pile: &[CardState], link: Link) -> bool {
     pile.len() == Rank::ALL.len()
-        && pile[0].card.rank == Rank::King
+        && pile[0].card.rank == link.first_of_run()
         && pile.iter().all(|card| card.face_up)
         && pile
             .windows(2)

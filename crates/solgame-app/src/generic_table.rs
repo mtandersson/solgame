@@ -377,6 +377,12 @@ impl GenericTable {
         self.game.spec().first_of(ZoneRole::Stock).is_some()
     }
 
+    /// Whether several cards can leave a reserve together.
+    fn reserve_gives_runs(&self) -> bool {
+        let mut rules = self.game.spec().rules.iter();
+        rules.any(|rule| rule.from == ZoneRole::Reserve && rule.max_run == MaxRun::Unlimited)
+    }
+
     /// The zone and number of cards a press on `spot` would pick up.
     fn source(&self, spot: Spot) -> Option<(ZoneId, usize)> {
         let len = self.game.zone(spot.zone).len();
@@ -408,6 +414,9 @@ impl GenericTable {
                 if self.home_has_depth(spot.zone) && len.checked_sub(1) != Some(spot.index) =>
             {
                 return None
+            }
+            ZoneRole::Reserve if self.reserve_gives_runs() => {
+                len.checked_sub(spot.index).filter(|&c| c > 0)?
             }
             ZoneRole::Reserve if len.checked_sub(1) != Some(spot.index) => return None,
             ZoneRole::Waste
@@ -1000,6 +1009,7 @@ impl GenericTable {
         if self.role(zone) != ZoneRole::Tableau
             && !self.cell_has_depth(zone)
             && !self.home_has_depth(zone)
+            && !(self.role(zone) == ZoneRole::Reserve && self.reserve_gives_runs())
         {
             return;
         }

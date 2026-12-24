@@ -472,6 +472,7 @@ impl<'a> Reach<'a> {
             }
             EmptyAccepts::None => false,
             EmptyAccepts::Any
+            | EmptyAccepts::RankFirst(_)
             | EmptyAccepts::FoundationBase
             | EmptyAccepts::SharedFoundationBase
             | EmptyAccepts::BelowFoundationBase => true,
@@ -610,14 +611,14 @@ impl<'a> Reach<'a> {
                 .iter()
                 .enumerate()
                 .all(|(index, zone)| zone.role != role || self.can_empty[index]),
-            // Every card ends on the one before it, or first in a pile if it is a King.
+            // Every card ends on the one before it, or first in a pile if it starts a run.
             WinRule::SortedColumns(link) => (0..self.nodes.len()).all(|i| {
                 let node = self.nodes[i];
                 let below = node.on_other.then(|| self.nodes[i - 1].card);
                 self.loose[i]
                     || self.role(i) == Some(ZoneRole::Tableau)
                         && node.card.is_some_and(|card| match below {
-                            None => card.rank == Rank::King,
+                            None => card.rank == link.first_of_run(),
                             Some(other) => other.is_none_or(|other| link.holds(card, other)),
                         })
             }),

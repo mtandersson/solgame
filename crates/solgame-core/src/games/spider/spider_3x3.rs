@@ -1,13 +1,5 @@
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::DealRowRule;
-use crate::engine::GameSpec;
+use crate::games::prelude::*;
 use crate::games::spider::table::{Table, ROWS};
-use crate::Suit;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("spider-3x3", "Spider 3x3", None);
 

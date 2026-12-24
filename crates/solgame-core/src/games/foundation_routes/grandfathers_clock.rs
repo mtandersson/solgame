@@ -1,13 +1,6 @@
-use std::sync::Arc;
-
 use super::builders::link;
 use super::two_way::{columns, finished, onto_columns, table, Kind, Supply};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{EmptyAccepts, GameSpec, MaxRun, MoveRule, RankStep, SuitRule, ZoneRole};
-use crate::{Rank, Suit};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("grandfathers-clock", "Grandfather's Clock", None);

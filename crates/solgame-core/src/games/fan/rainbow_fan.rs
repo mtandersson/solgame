@@ -1,15 +1,6 @@
-use std::sync::Arc;
-
 use super::crescent::aces_and_kings;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{
-    ColourRule, DealStep, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, RefillRule, Rotation,
-    SuitRule, Turned, ZoneRole, ZoneSpec,
-};
 use crate::games::freecell::table::Table;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("rainbow-fan", "Rainbow Fan", None);
 

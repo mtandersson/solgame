@@ -1,10 +1,4 @@
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::GameSpec;
+use crate::games::prelude::*;
 use crate::games::spider::table::{Finish, Table, ALTERNATING};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("spidercells", "SpiderCells", None);

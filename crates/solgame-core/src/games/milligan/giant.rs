@@ -1,12 +1,6 @@
-use std::sync::Arc;
-
 use super::builders::single_cards;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{EmptyAccepts, GameSpec, ZoneRole};
 use crate::games::klondike::table::Table;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("giant", "Giant", None);
 

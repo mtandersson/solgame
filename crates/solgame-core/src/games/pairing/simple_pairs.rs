@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::refill_pairs::refill_pairs;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, PairMatch, SingleRemoval};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("simple-pairs", "Simple Pairs", None);
 pub const SIMPLE_PAIRS: &str = IDENTITY.key;

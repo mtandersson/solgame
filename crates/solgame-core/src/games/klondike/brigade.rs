@@ -1,12 +1,5 @@
-use std::sync::Arc;
-
 use super::variant_builders::single_use_reserves;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{ColourRule, DealStep, GameSpec, ZoneRole};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("brigade", "Brigade", None);
 pub const BRIGADE: &str = IDENTITY.key;

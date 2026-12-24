@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::classic_reshuffle_fan;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, SuitRule};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("la-belle-lucie", "La Belle Lucie", None);
 pub const LA_BELLE_LUCIE: &str = IDENTITY.key;

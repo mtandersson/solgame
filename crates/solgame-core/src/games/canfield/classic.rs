@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{build, HomeOpening, Profile};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{ColourRule, GameSpec, Link, MaxRun, RankStep, Redeals, StockPolicy, SuitRule};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("canfield", "Canfield", None);
 pub const CANFIELD: &str = IDENTITY.key;

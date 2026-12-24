@@ -1,13 +1,7 @@
-use std::sync::Arc;
-
 use super::cell_builders::cell;
 use super::double_freecell_traditional::double_freecell_traditional;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, ZoneRole};
 use crate::games::large::enlarge;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("triple-freecell", "Triple FreeCell", None);
 

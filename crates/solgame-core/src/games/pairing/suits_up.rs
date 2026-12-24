@@ -1,10 +1,4 @@
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{GameSpec, PairMatch, SingleRemoval};
+use crate::games::prelude::*;
 use crate::games::removal::aces_up::aces_up;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("suits-up", "Suits Up", None);

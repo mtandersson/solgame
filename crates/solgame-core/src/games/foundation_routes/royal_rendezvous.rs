@@ -1,12 +1,5 @@
-use std::sync::Arc;
-
 use super::two_way::{at_most, columns, filled_from, finished, kind, table, Supply, BY_TWO};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, RankStep, ZoneRole};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("royal-rendezvous", "Royal Rendezvous", None);

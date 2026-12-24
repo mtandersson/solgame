@@ -1,13 +1,6 @@
-use std::sync::Arc;
-
 use super::australian_patience::australian_patience;
 use super::builders::{opening, renamed};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, Layout, ZoneRole, ZoneSpec};
-use crate::Suit;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("outback", "Outback", None);
 

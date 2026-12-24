@@ -1,12 +1,6 @@
-use std::sync::Arc;
-
 use super::builders::build_garden;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, MaxRun, ZoneRole};
 use crate::games::klondike::table::ALTERNATING;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("phoenix", "Phoenix", None);
 

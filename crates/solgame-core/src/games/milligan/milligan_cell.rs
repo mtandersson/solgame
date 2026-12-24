@@ -1,12 +1,6 @@
-use std::sync::Arc;
-
 use super::builders::{add_cells, single_cards};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::GameSpec;
 use crate::games::klondike::table::KINGS_ONLY;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("milligan-cell", "Milligan Cell", None);
 

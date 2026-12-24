@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::table::{Finish, Table, ALTERNATING, ROWS};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::GameSpec;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("scorpion-tail", "Scorpion Tail", None);
 

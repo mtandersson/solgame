@@ -1,15 +1,5 @@
-use std::sync::Arc;
-
 use super::double_klondike::double_klondike;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{
-    ColourRule, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep, Redeals,
-    StockPolicy, SuitRule, ZoneRole, ZoneSpec,
-};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("batsford", "Batsford", None);
 pub const BATSFORD: &str = IDENTITY.key;

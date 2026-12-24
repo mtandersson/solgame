@@ -1,12 +1,5 @@
-use std::sync::Arc;
-
 use super::two_way_homes::{table, with_stock};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{DealStep, GameSpec, GatherOrder, GatherRule, RefillRule, ZoneRole};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("tournament", "Tournament", None);
 

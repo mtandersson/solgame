@@ -1,13 +1,6 @@
-use std::sync::Arc;
-
 use super::builders::ANY;
 use super::waste_heaps::heaps;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{ColourRule, DealStep, EmptyAccepts, GameSpec, Link, RankStep, ZoneRole};
-use crate::{Card, Rank, Suit};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("alternate", "Alternate", None);
 

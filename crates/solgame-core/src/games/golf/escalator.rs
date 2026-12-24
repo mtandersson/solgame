@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::table::{Table, Target};
-use crate::engine::registry::{
-    Activation, BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile,
-    Difficulty, Family, Grid, Navigation, RuleText,
-};
-use crate::engine::{DealStep, GameSpec, WinRule, ZoneRole};
+use crate::games::prelude::*;
 use crate::games::removal::builders::add_rows;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("escalator", "Escalator", None);

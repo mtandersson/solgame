@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::table::{Feed, Table, SAME_SUIT};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{GameSpec, Redeals};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("suit-triangle", "Suit Triangle", None);
 pub const SUIT_TRIANGLE: &str = IDENTITY.key;

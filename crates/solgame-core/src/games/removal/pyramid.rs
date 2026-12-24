@@ -1,15 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::add_pyramid;
-use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText,
-};
-use crate::engine::{
-    DealStep, GameSpec, Layout, PairMatch, PairReach, PairRule, Redeals, SingleRemoval,
-    StockPolicy, WinRule, ZoneRole, ZoneSpec,
-};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("pyramid-single-pass", "Pyramid", None);
 pub const PYRAMID: &str = IDENTITY.key;

@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{single_pass, tableau_rules};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{ColourRule, EmptyAccepts, GameSpec, SuitRule};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("thumb-and-pouch", "Thumb and Pouch", None);
 pub const THUMB_AND_POUCH: &str = IDENTITY.key;

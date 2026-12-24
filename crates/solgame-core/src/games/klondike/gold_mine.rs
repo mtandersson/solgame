@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::table::{Feed, Table};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{EmptyAccepts, GameSpec, Redeals};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("gold-mine", "Gold Mine", None);
 pub const GOLD_MINE: &str = IDENTITY.key;

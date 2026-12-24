@@ -1,15 +1,4 @@
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{
-    ColourRule, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
-    SuitRule, ZoneRole, ZoneSpec,
-};
-use crate::{Card, Rank, Suit};
-
+use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("black-hole", "Black Hole", None);
 pub const BLACK_HOLE: &str = IDENTITY.key;
 

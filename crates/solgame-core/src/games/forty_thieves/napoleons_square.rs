@@ -1,12 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::classic_stock_game;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{GameSpec, Link, MaxRun, ZoneRole};
-use crate::Suit;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("napoleons-square", "Napoleon's Square", None);

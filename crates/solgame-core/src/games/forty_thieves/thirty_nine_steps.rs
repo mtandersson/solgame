@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{EmptyAccepts, GameSpec, MaxRun, Redeals};
 use crate::games::klondike::table::{equal, Feed, Table, SAME_SUIT};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("thirty-nine-steps", "Thirty Nine Steps", None);

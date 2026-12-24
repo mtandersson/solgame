@@ -1,13 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{open_castle, with_suited_homes};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{
-    EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep, SuitRule, ZoneRole, ZoneSpec,
-};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("stronghold", "Stronghold", None);
 pub const STRONGHOLD: &str = IDENTITY.key;

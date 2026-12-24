@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::open_castle;
-use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText,
-};
-use crate::engine::{GameSpec, RankStep, SuitRule};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("streets-and-alleys", "Streets and Alleys", None);

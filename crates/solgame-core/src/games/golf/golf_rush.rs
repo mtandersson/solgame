@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::golf_profile;
-use crate::engine::registry::{
-    Activation, BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile,
-    Difficulty, Family, Navigation, RuleText, Strip,
-};
-use crate::engine::{DealStep, GameSpec, ZoneRole};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("golf-rush", "Golf Rush", None);
 pub const GOLF_RUSH: &str = IDENTITY.key;

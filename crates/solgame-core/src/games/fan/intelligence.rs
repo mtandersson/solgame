@@ -1,14 +1,6 @@
-use std::sync::Arc;
-
 use super::redealt::Redealt;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{
-    DealStep, GameSpec, GatherOrder, GatherRule, Link, RankStep, RefillRule, ZoneRole,
-};
 use crate::games::klondike::table::{equal, SAME_SUIT};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("intelligence", "Intelligence", None);
 

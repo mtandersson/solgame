@@ -1,12 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{build_table, Supply, TableRules};
-use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText,
-};
-use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("moon-ladder", "Moon Ladder", None);
 pub const MOON_LADDER: &str = IDENTITY.key;

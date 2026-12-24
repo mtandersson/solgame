@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::table::{columns_then_cells, Table, SAME_SUIT};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, GatherOrder, GatherRule, Link, RankStep, ZoneRole, ZoneSpec};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("seven-by-seven", "Seven by Seven", None);
 

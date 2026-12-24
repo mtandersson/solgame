@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::short_columns;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::GameSpec;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("blind-alleys", "Blind Alleys", None);
 pub const BLIND_ALLEYS: &str = IDENTITY.key;

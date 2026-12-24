@@ -1,13 +1,6 @@
-use std::sync::Arc;
-
 use super::bakers::bakers;
 use super::cell_builders::to_cell;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::*;
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("king-only-bakers-game", "King Only Baker’s Game", None);

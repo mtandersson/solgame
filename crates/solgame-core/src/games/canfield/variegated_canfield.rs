@@ -1,14 +1,7 @@
-use std::sync::Arc;
-
 use super::builders::with_decks;
 use super::classic::canfield;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{EmptyAccepts, GameSpec, RankStep, Redeals, StockPolicy, ZoneRole};
 use crate::games::large::start_with_aces;
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("variegated-canfield", "Variegated Canfield", None);

@@ -1,9 +1,6 @@
 use super::spider_with_profile;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    FocusPolicy, Navigation, RuleText, Strip,
-};
 use crate::engine::spider::SpiderProfile;
+use crate::games::prelude::*;
 
 pub(super) const IDENTITY: BuiltinIdentity = BuiltinIdentity::new(
     "spider-4suit",

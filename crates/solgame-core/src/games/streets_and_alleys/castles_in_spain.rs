@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{open_castle, with_suited_homes};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{ColourRule, DealStep, GameSpec, RankStep, SuitRule, ZoneRole};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("castles-in-spain", "Castles in Spain", None);

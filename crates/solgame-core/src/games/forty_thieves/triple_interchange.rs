@@ -1,12 +1,6 @@
-use std::sync::Arc;
-
 use super::interchange::interchange;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{DealStep, EmptyAccepts, GameSpec, Redeals, StockPolicy, ZoneRole};
 use crate::games::large::{empty_columns_take, enlarge};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("triple-interchange", "Triple Interchange", None);

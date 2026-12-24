@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{memory, DESKTOP};
-use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, Difficulty, Family, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, PairMatch};
-use crate::Suit;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("little-concentration", "Little Concentration", None);

@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::golf_profile;
-use crate::engine::registry::{
-    Activation, BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile,
-    Difficulty, Family, FocusPolicy, Navigation, RuleText, Strip,
-};
-use crate::engine::{DealStep, GameSpec, ZoneRole};
+use crate::games::prelude::*;
 use crate::golf::CARDS_PER_COLUMN;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("golf-non-wrapping", "Golf", None);

@@ -1,13 +1,6 @@
-use std::sync::Arc;
-
 use super::builders::link;
 use super::two_way::{columns, finished, kind, onto_columns, table, Supply};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{EmptyAccepts, GameSpec, RankStep, SuitRule, ZoneRole};
-use crate::{Rank, Suit};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("clover-leaf", "Clover Leaf", None);
 

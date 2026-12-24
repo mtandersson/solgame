@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::top_pairs::{top_pairs, Supply};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::GameSpec;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("patient-pairs", "Patient Pairs", None);
 pub const PATIENT_PAIRS: &str = IDENTITY.key;

@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{build_fan, FanHomes, FanOpening, FanRules};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{EmptyAccepts, GameSpec, RankStep, SuitRule};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("bear-river", "Bear River", None);
 pub const BEAR_RIVER: &str = IDENTITY.key;

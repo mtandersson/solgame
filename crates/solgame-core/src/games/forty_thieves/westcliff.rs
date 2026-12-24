@@ -1,12 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::alternating_ten_columns;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{GameSpec, MaxRun, ZoneRole};
-use crate::Suit;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("westcliff", "Westcliff", None);
 pub const WESTCLIFF: &str = IDENTITY.key;

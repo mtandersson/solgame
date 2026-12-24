@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::emperor_family;
-use crate::engine::registry::{
-    BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
-    RuleText,
-};
-use crate::engine::{GameSpec, MaxRun};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("emperor", "Emperor", None);
 pub const EMPEROR: &str = IDENTITY.key;

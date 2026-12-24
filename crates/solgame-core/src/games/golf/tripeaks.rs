@@ -3,17 +3,7 @@
 //! The ten bottom-row cards are `Tableau` zones (face up); the 18 cards above them are
 //! `Pyramid` zones (face down) that turn up once the cards covering them are gone.
 
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{
-    ColourRule, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
-    Redeals, StockPolicy, SuitRule, WinRule, ZoneId, ZoneRole, ZoneSpec,
-};
-
+use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("tripeaks-non-wrapping", "TriPeaks", None);
 pub const TRIPEAKS_NON_WRAPPING: &str = IDENTITY.key;
 

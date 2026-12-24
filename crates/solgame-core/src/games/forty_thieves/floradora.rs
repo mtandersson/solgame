@@ -1,15 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::classic_stock_game;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{
-    ColourRule, EmptyAccepts, GameSpec, Layout, Link, MaxRun, RankStep, SuitRule, ZoneRole,
-    ZoneSpec,
-};
-use crate::{Rank, Suit};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("floradora", "Floradora", None);
 pub const FLORADORA: &str = IDENTITY.key;

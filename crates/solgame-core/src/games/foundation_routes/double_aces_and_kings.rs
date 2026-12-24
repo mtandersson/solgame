@@ -1,14 +1,7 @@
-use std::sync::Arc;
-
 use super::aces_and_kings::aces_and_kings;
 use super::builders::{home, link};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{DealStep, GameSpec, Layout, RankStep, SuitRule, ZoneRole, ZoneSpec};
 use crate::games::large::enlarge;
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("double-aces-and-kings", "Double Aces and Kings", None);

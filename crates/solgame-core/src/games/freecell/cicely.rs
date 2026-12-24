@@ -1,12 +1,6 @@
-use std::sync::Arc;
-
 use super::table::{Table, SAME_SUIT};
 use super::two_way_homes::{table, with_stock};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{DealStep, GameSpec, Link, RankStep, ZoneRole};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("cicely", "Cicely", None);
 

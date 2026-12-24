@@ -1,13 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{link, one, stock_game};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{
-    DealRowRule, DealRowWidth, DealStep, GameSpec, Layout, RankStep, SuitRule, ZoneRole, ZoneSpec,
-};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("interregnum", "Interregnum", None);
 pub const INTERREGNUM: &str = IDENTITY.key;

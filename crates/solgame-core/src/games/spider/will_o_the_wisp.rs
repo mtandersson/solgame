@@ -1,12 +1,6 @@
-use std::sync::Arc;
-
 use super::builders::variant;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
 use crate::engine::spider::SpiderProfile;
-use crate::engine::{DealStep, GameSpec, ZoneRole};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("will-o-the-wisp", "Will o’ the Wisp", None);
 pub const WILL_O_THE_WISP: &str = IDENTITY.key;

@@ -1,11 +1,4 @@
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::GameSpec;
-use crate::engine::{DealRowRule, DealRowWidth};
+use crate::games::prelude::*;
 use crate::games::spider::table::{hidden_then_open, Finish, Table, ALTERNATING, KINGS_ONLY, ROWS};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("fechters-game", "Fechter’s Game", None);

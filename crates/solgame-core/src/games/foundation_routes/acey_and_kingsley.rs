@@ -1,13 +1,5 @@
-use std::sync::Arc;
-
 use super::aces_and_kings::aces_and_kings;
-
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{DealStep, GameSpec, ZoneRole};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("acey-and-kingsley", "Acey and Kingsley", None);

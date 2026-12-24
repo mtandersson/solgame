@@ -1,12 +1,6 @@
-use std::sync::Arc;
-
 use super::klondike;
 use super::variant_builders::suited_staircase;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::GameSpec;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("trigon", "Trigon", None);
 pub const TRIGON: &str = IDENTITY.key;

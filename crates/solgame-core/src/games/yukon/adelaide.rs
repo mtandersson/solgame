@@ -1,12 +1,6 @@
-use std::sync::Arc;
-
 use super::builders::renamed;
 use super::outback::outback;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, Redeals, StockPolicy};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("adelaide", "Adelaide", None);
 

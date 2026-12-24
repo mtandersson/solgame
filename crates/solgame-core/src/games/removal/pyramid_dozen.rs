@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{add_pyramid, pairing, Supply};
-use crate::engine::registry::{
-    Activation, BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile,
-    Difficulty, Family, FocusPolicy, Grid, Navigation, RuleText,
-};
-use crate::engine::{DealStep, GameSpec, Layout, PairMatch, ZoneRole, ZoneSpec};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("pyramid-dozen", "Pyramid Dozen", None);
 

@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{add_rows, pairing, Supply};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, PairMatch};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("anubis", "Anubis", None);
 

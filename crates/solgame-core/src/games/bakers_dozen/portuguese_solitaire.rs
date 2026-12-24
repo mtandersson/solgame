@@ -1,12 +1,5 @@
-use std::sync::Arc;
-
 use super::classic::bakers_dozen;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{EmptyAccepts, GameSpec, ZoneRole};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("portuguese-solitaire", "Portuguese Solitaire", None);

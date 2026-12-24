@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::table::{Feed, Table};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{DealStep, GameSpec, GatherOrder, GatherRule, ZoneRole, ZoneSpec};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("usk", "Usk", None);
 

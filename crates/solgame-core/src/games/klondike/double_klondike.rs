@@ -1,12 +1,5 @@
-use std::sync::Arc;
-
 use super::variant_builders::two_deck_staircase;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{EmptyAccepts, GameSpec};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("double-klondike", "Double Klondike", None);
 pub const DOUBLE_KLONDIKE: &str = IDENTITY.key;

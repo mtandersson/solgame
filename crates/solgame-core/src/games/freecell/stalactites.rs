@@ -1,12 +1,6 @@
-use std::sync::Arc;
-
 use super::cell_builders::ANY;
 use super::table::{Table, ALL_TO_COLUMNS};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{DealStep, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, ZoneRole};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("stalactites", "Stalactites", None);
 

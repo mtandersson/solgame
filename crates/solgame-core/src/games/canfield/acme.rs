@@ -1,12 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::{build, HomeOpening, Profile};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, Link, MaxRun, Redeals, StockPolicy};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("acme", "Acme", None);
 pub const ACME: &str = IDENTITY.key;

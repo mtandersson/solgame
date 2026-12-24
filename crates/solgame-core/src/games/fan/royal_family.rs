@@ -1,15 +1,6 @@
-use std::sync::Arc;
-
 use super::redealt::Redealt;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{
-    EmptyAccepts, GameSpec, GatherOrder, GatherRule, Link, MaxRun, RankStep, ZoneRole,
-};
 use crate::games::klondike::table::{equal, homes_first, SAME_SUIT};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("royal-family", "Royal Family", None);
 

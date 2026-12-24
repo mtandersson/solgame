@@ -1,14 +1,5 @@
-use std::sync::Arc;
-
 use super::grid_builders::grid;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{
-    CompactionRule, CompactionTrigger, GameSpec, PairMatch, PairReach, SingleRemoval, ZoneRole,
-};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("neighbour", "Neighbour", None);
 pub const NEIGHBOUR: &str = IDENTITY.key;

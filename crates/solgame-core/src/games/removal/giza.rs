@@ -1,15 +1,5 @@
-use std::sync::Arc;
-
 use super::builders::add_pyramid;
-use crate::engine::registry::{
-    Activation, BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile,
-    Difficulty, Family, FocusPolicy, Grid, Navigation, RuleText,
-};
-use crate::engine::{
-    DealStep, GameSpec, Layout, PairMatch, PairReach, PairRule, SingleRemoval, WinRule, ZoneRole,
-    ZoneSpec,
-};
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("giza", "Giza", None);
 pub const GIZA: &str = IDENTITY.key;

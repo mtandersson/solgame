@@ -1,12 +1,6 @@
-use std::sync::Arc;
-
 use super::builders::build;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::GameSpec;
 use crate::freecell::Profile;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("freecell", "FreeCell", None);
 pub const FREECELL: &str = IDENTITY.key;

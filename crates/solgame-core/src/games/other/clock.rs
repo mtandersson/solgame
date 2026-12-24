@@ -2,14 +2,7 @@
 //! active pile and slip it under the pile of its rank; the pile that took it is
 //! active next. You win when every card is face up before the fourth king.
 
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    Activation, BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile,
-    Difficulty, Family, Grid, Navigation, RuleText,
-};
-use crate::engine::{ClockRule, DealStep, GameSpec, Layout, WinRule, ZoneRole, ZoneSpec};
-
+use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("clock", "Clock", None);
 pub const CLOCK: &str = IDENTITY.key;
 

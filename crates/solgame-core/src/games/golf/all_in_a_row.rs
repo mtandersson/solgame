@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::table::{Table, Target};
-use crate::engine::registry::{
-    Activation, BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile,
-    Difficulty, Family, Grid, Navigation, RuleText,
-};
-use crate::engine::GameSpec;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("all-in-a-row", "All in a Row", None);
 

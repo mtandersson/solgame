@@ -1,12 +1,6 @@
-use std::sync::Arc;
-
 use super::classic::freecell;
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::GameSpec;
 use crate::games::jokers::with_jokers;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("joker-freecell", "Joker FreeCell", None);
 

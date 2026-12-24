@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
-};
-use crate::engine::{GameSpec, Link, MaxRun, RankStep, Redeals};
 use crate::games::klondike::table::{equal, Feed, Table, ANY_SUIT, KINGS_ONLY, SAME_SUIT};
+use crate::games::prelude::*;
 
 /// Whatever lies on a card moves with it.
 const LOOSE: Link = Link {

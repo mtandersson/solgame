@@ -1,18 +1,12 @@
-use std::sync::Arc;
-
 use super::two_way::{
     columns, finished, kind, onto_columns, reserves, table, whatever_the_suits, Supply,
-};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Grid, Navigation, RuleText,
 };
 use crate::engine::{
     ColourRule, EmptyAccepts, GameSpec, RankStep, Redeals, StockPolicy,
     ZoneRole::{Reserve, Tableau, Waste},
 };
 use crate::games::klondike::table::ALTERNATING;
-use crate::Rank;
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("royal-aids", "Royal Aids", None);
 

@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
 use super::table::{Feed, Table};
-use crate::engine::registry::{
-    BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
-    Navigation, RuleText, Strip,
-};
-use crate::engine::{DealStep, GameSpec, Redeals, ZoneRole};
+use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("athena", "Athena", None);
 pub const ATHENA: &str = IDENTITY.key;

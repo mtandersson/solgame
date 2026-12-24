@@ -55,6 +55,8 @@ pub struct GenericTable {
     last_move: std::cell::RefCell<Option<LastMove>>,
     /// Bumped on every move, undo and redo so a cached sentence never outlives its board.
     serial: u64,
+    #[cfg(all(feature = "accesskit", target_os = "linux"))]
+    command_pending: bool,
     motions: Vec<TableMotion>,
     /// A run being shown card by card, and how fast; zero shows none.
     supermove: Option<Supermove>,
@@ -198,6 +200,8 @@ impl GenericTable {
             announcer: Default::default(),
             last_move: Default::default(),
             serial: 0,
+            #[cfg(all(feature = "accesskit", target_os = "linux"))]
+            command_pending: false,
             motions: Vec::new(),
             supermove: None,
             supermove_speed: 0.,
@@ -1024,6 +1028,7 @@ impl GenericTable {
     }
 
     pub fn toggle_autoplay(&mut self) {
+        self.begin_command();
         self.stop_finish();
         self.inherit_autoplay(!self.auto.enabled, true);
         self.selected = None;
@@ -1400,6 +1405,28 @@ impl GenericTable {
     }
     pub fn can_redo(&self) -> bool {
         self.game.can_redo()
+    }
+
+    /// Retire the last result before dispatch, even if the command ends up
+    /// leaving both the board and focus unchanged.
+    pub fn begin_command(&mut self) {
+        #[cfg(all(feature = "accesskit", target_os = "linux"))]
+        {
+            self.command_pending = true;
+        }
+        self.clear_feedback();
+    }
+
+    /// A modal takes focus away from the table without playing a move.
+    pub fn clear_feedback(&mut self) {
+        self.last_move.take();
+        self.message = "";
+    }
+
+    /// Consume once per frame so identical commands can be distinguished from redraws.
+    #[cfg(all(feature = "accesskit", target_os = "linux"))]
+    pub fn take_command(&mut self) -> bool {
+        std::mem::take(&mut self.command_pending)
     }
 
     /// What a screen reader or the status bar says now: the last move while it is
@@ -1936,6 +1963,20 @@ mod tests {
         t.quick_move();
         assert_eq!(foundation_len(&t, 2), 1); // hearts
         assert!(t.selected.is_none());
+    }
+
+    #[test]
+    fn a_dialog_or_menu_command_retires_the_last_draw() {
+        let mut t = table(42);
+        t.draw();
+        assert!(t.announcement().starts_with("Drew "));
+        t.clear_feedback();
+        assert_eq!(t.announcement(), "Stock, 23 cards");
+        t.draw();
+        assert!(t.announcement().starts_with("Drew "));
+        t.toggle_autoplay();
+        assert!(t.message.starts_with("Safe autoplay "));
+        assert_eq!(t.announcement(), "Stock, 22 cards");
     }
 
     #[test]

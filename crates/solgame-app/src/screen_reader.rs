@@ -82,8 +82,6 @@ pub struct Reader {
     adapter: Adapter,
     listener: Listener,
     focused: Option<bool>,
-    repeat: bool,
-    focus_only: bool,
     output: Output,
 }
 
@@ -102,17 +100,10 @@ impl Reader {
             listener,
             focused: None,
             output: Output::default(),
-            repeat: false,
-            focus_only: false,
         }
     }
 
-    pub fn command(&mut self, focus_only: bool) {
-        self.repeat = true;
-        self.focus_only = focus_only;
-    }
-
-    pub fn update(&mut self, focused: bool, view: impl FnOnce(bool) -> View) {
+    pub fn update(&mut self, focused: bool, repeat: bool, view: impl FnOnce() -> View) {
         if self.focused != Some(focused) {
             self.adapter.update_window_focus_state(focused);
             self.focused = Some(focused);
@@ -120,8 +111,7 @@ impl Reader {
         if !focused || self.listener.0.load(Ordering::Acquire) == OFF {
             return;
         }
-        let current = view(self.focus_only);
-        let repeat = std::mem::take(&mut self.repeat);
+        let current = view();
         if self.listener.0.load(Ordering::Acquire) == START {
             self.output = Output::default();
         }

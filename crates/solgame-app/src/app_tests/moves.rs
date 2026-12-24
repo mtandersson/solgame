@@ -868,3 +868,28 @@ fn shared_click_raises_a_covered_card_in_its_own_fan() {
         assert!(!table.game.remaining_buried_draw());
     }
 }
+
+#[cfg(all(feature = "accesskit", target_os = "linux"))]
+#[test]
+fn rejected_click_after_tab_is_announced_even_on_the_same_pile() {
+    let mut table = GenericTable::new("klondike-draw1", 42).unwrap();
+    shared_keys(&mut table, |k| k == KeyCode::Tab, false);
+    assert!(table.take_command());
+    let focus = table.focus;
+    assert_eq!(table.announcement(), "Waste, empty");
+    let board = GenericBoard::new(&table.game, generic_layout(&table));
+    let point = board.slot(focus.zone).unwrap().center();
+    let mut clicks = table_input::Clicks::default();
+    for at in [0., 1.] {
+        clicks.update(at, point, true, false);
+        let spot = generic_hit(&table, point).unwrap();
+        shared_click(&mut table, spot, point, &mut clicks, Appearance::default());
+        assert_eq!(table.focus, focus);
+        assert!(table.take_command());
+        assert_eq!(
+            said(table.message, table.announcement()),
+            "No face-up card here. Waste, empty"
+        );
+        assert!(!table.take_command());
+    }
+}

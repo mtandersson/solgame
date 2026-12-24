@@ -232,8 +232,14 @@ impl Statistics {
         };
     }
 
-    pub const fn shows_charts(&self) -> bool {
-        self.charts
+    /// The rendered heading and accessible dialog name must agree.
+    pub fn title(&self, summary: bool) -> &'static str {
+        match (summary, self.high_scores) {
+            (true, _) if self.charts => "Charts",
+            (true, _) => "Statistics",
+            (false, Some(_)) => "High scores",
+            (false, None) => "Past deals",
+        }
     }
 
     /// What the numbers on show are about.
@@ -657,6 +663,19 @@ fn utc_dates_and_layout() {
 mod tests {
     use super::*;
     use solgame_app::history::{Attempt, Deal};
+
+    #[test]
+    fn history_title_tracks_the_visible_view() {
+        let mut stats = Statistics::default();
+        assert_eq!(stats.title(true), "Statistics");
+        stats.charts = true;
+        assert_eq!(stats.title(true), "Charts");
+        assert_eq!(stats.title(false), "Past deals");
+        stats.high_scores = Some(Variant::KLONDIKE_DRAW_ONE);
+        assert_eq!(stats.title(false), "High scores");
+        stats.charts = false;
+        assert_eq!(stats.title(true), "Statistics");
+    }
 
     #[test]
     fn past_deals_filter_by_result_and_by_the_game_on_the_board() -> std::io::Result<()> {

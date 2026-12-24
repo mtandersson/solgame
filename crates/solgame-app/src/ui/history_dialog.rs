@@ -39,12 +39,7 @@ pub(crate) fn history_body(
 ) {
     dialog_style::panel(HISTORY_PANEL);
     let scores = statistics.high_scores;
-    let title = match (summary, scores) {
-        (Some(_), _) if statistics.shows_charts() => "Charts",
-        (Some(_), _) => "Statistics",
-        (None, Some(_)) => "High scores",
-        (None, None) => "Past deals",
-    };
+    let title = statistics.title(summary.is_some());
     // The table and the charts use the full width.
     let left = if summary.is_some() { 62. } else { 184. };
     words(title, left - 1., 148., 36., rgb(palette().ink));

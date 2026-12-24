@@ -137,6 +137,7 @@ fn generic_hit(table: &GenericTable, p: Vec2) -> Option<GenericSpot> {
 fn shared_right_click(active: &mut GenericTable, mouse: Vec2, look: Appearance) -> bool {
     generic_hit(active, mouse).is_some_and(|spot| {
         let home = look.right_foundation.unwrap_or(active.safe_home());
+        active.begin_command();
         active.quick_move_at(spot, home, look.right_tableau)
     })
 }
@@ -151,6 +152,7 @@ fn shared_click(
     if look.input == InputStyle::Drag && active.needs_drag(spot) {
         return;
     }
+    active.begin_command();
     let exact = generic_hit(active, mouse) == Some(spot);
     let single = look.input != InputStyle::Drag
         && look.single
@@ -1338,9 +1340,9 @@ async fn main() {
                 || switching,
         );
         #[cfg(all(feature = "accesskit", target_os = "linux"))]
-        reader.update(window.focused, |focus_only| {
+        reader.update(window.focused, table.take_command(), || {
             use screen_reader::View;
-            if let Some(panel) = panel {
+            let dialog = if let Some(panel) = panel {
                 View::Dialog(match panel {
                     Panel::Help => "Help",
                     Panel::Appearance => "Options",
@@ -1350,13 +1352,11 @@ async fn main() {
             } else if catalog.is_some() {
                 View::Dialog("Games")
             } else if recent.is_some() {
-                View::Dialog("Recent games")
+                View::Dialog(stats.title(history_summary.is_some()))
             } else if deal_ui.confirm.is_some() {
                 View::Dialog("Repeat the command to confirm or Esc to cancel.")
             } else if let Some(command) = pending_checkpoint {
                 View::Dialog(command.prompt())
-            } else if history_summary.is_some() {
-                View::Dialog("Statistics")
             } else if play_panel.is_some() {
                 View::Dialog("Play")
             } else if overview.open() {
@@ -1365,16 +1365,16 @@ async fn main() {
                 View::Dialog("Dialog")
             } else {
                 let text = table.announcement();
-                View::Board(
+                return View::Board(
                     if table.game.outcome() == GenericOutcome::Won && !text.contains("You won") {
                         format!("You won! {text}")
-                    } else if focus_only {
-                        text
                     } else {
                         said(table.message, text)
                     },
-                )
-            }
+                );
+            };
+            table.clear_feedback();
+            dialog
         });
         let stuck = (table.game.outcome() == GenericOutcome::Stuck).then(|| table.progress());
         // A preview of a win animation costs no time.
@@ -2997,10 +2997,6 @@ async fn main() {
             unrecorded_win: &mut unrecorded_win,
         };
         let before = board.dispatch(&input, prev_held);
-        #[cfg(all(feature = "accesskit", target_os = "linux"))]
-        if let Some(focus_only) = before.reader_command {
-            reader.command(focus_only);
-        }
         board.tick(&input, &before, &history);
         board.draw(&input, &before, checkpoint_status.as_deref(), &mut hints);
         present().await;

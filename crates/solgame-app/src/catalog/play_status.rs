@@ -1,5 +1,5 @@
 //! Library filters by how far the player has come with each game.
-use super::{Catalog, Variant};
+use super::{Catalog, SpecGame};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum PlayStatus {
@@ -35,7 +35,7 @@ impl PlayStatus {
 
 impl Catalog {
     /// Note the deal on the table, which has no save slot while it is played.
-    pub fn mark_live(&mut self, variant: Variant) {
+    pub fn mark_live(&mut self, variant: SpecGame) {
         self.live = Some(variant);
     }
 
@@ -50,7 +50,7 @@ impl Catalog {
             .as_ref()?
             .as_ref()
             .ok()?
-            .for_variant(self.games[index].history_variant());
+            .for_variant(self.games[index]);
         let won = record.wins > 0;
         let started = live || self.unfinished[index] || record.played() > 0;
         Some(match status {

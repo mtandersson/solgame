@@ -197,7 +197,7 @@ mod tests {
     use super::*;
 
     fn typed(text: &str) -> Catalog {
-        let mut catalog = Catalog::new(Variant::DRAW_ONE);
+        let mut catalog = Catalog::new(SpecGame::DRAW_ONE);
         assert!(catalog.edit_search(text.as_bytes()));
         catalog
     }
@@ -209,8 +209,8 @@ mod tests {
     #[test]
     fn question_mark_is_literal_search_text_in_both_pickers() {
         for mut catalog in [
-            Catalog::new(Variant::DRAW_ONE),
-            Catalog::opening(Variant::DRAW_ONE),
+            Catalog::new(SpecGame::DRAW_ONE),
+            Catalog::opening(SpecGame::DRAW_ONE),
         ] {
             let typed: Vec<_> = "spider?".chars().filter_map(search_byte).collect();
             catalog.focus = Focus::Gallery;

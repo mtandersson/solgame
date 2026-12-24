@@ -7,7 +7,6 @@ use crate::{
     dialog_style,
     palette::palette,
     series::{self, How, Leg, Series, MAX_GAMES, MAX_SERIES},
-    variant::Variant,
     viewport::ModalFrame,
 };
 use solgame_app::{
@@ -67,7 +66,7 @@ fn foot(index: usize, count: usize) -> Rect {
 /// A series that is being put together.
 struct Draft {
     name: String,
-    games: Vec<Variant>,
+    games: Vec<SpecGame>,
     wanted: usize,
     selected: usize,
     /// Its current list is also what random games are drawn from.
@@ -85,7 +84,7 @@ pub struct Dialog {
     screen: Screen,
     /// The deal on the table when the dialog opened, with its moves.
     table: Option<Win>,
-    board: Variant,
+    board: SpecGame,
     scoring: ScoringMode,
     history: std::io::Result<History>,
     /// What a second press will do, or what went wrong.
@@ -126,7 +125,7 @@ impl Command {
 impl Dialog {
     /// `table` is the deal on the table, if it has been played.
     pub fn open(
-        board: Variant,
+        board: SpecGame,
         deal: solgame_app::history::Deal,
         table: Option<Win>,
         scoring: ScoringMode,
@@ -592,7 +591,7 @@ fn paint_results(series: &Series) {
 }
 
 impl Draft {
-    fn new(board: Variant, scoring: ScoringMode) -> Self {
+    fn new(board: SpecGame, scoring: ScoringMode) -> Self {
         let mut library = Box::new(Catalog::opening(board));
         library.pick_for_series(scoring);
         Self {
@@ -667,7 +666,7 @@ impl Draft {
             .games
             .iter()
             .map(|game| Leg {
-                game: game.spec_game(),
+                game: *game,
                 seed: random_deal(None),
                 end: None,
             })
@@ -741,8 +740,8 @@ mod tests {
 
     #[test]
     fn random_games_fill_the_empty_places_once_each() {
-        let mut draft = Draft::new(Variant::DRAW_ONE, ScoringMode::Standard);
-        draft.games.push(Variant::DRAW_ONE);
+        let mut draft = Draft::new(SpecGame::DRAW_ONE, ScoringMode::Standard);
+        draft.games.push(SpecGame::DRAW_ONE);
         draft.wanted = MAX_GAMES;
         let mut count = 0;
         draft.fill(|| {
@@ -750,7 +749,7 @@ mod tests {
             count * 3
         });
         assert_eq!(draft.games.len(), MAX_GAMES);
-        assert_eq!(draft.games[0], Variant::DRAW_ONE);
+        assert_eq!(draft.games[0], SpecGame::DRAW_ONE);
         for (i, game) in draft.games.iter().enumerate() {
             assert!(!draft.games[..i].contains(game));
         }

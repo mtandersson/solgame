@@ -3,8 +3,8 @@ use crate::toolkit::*;
 use crate::{
     art::{fitted, plate, rgb, words},
     dialog_style,
-    variant::Variant,
 };
+use solgame_app::spec_game::SpecGame;
 use solgame_core::scoring::Mode;
 
 /// Capped frame (#577): is centred in the window at its design size and
@@ -19,17 +19,17 @@ const START: Rect = Rect::new(240., 379., 158., 38.);
 const RANDOM: Rect = Rect::new(414., 379., 164., 38.);
 const CANCEL: Rect = Rect::new(594., 379., 166., 38.);
 
-fn title(variant: Variant, mode: Mode) -> &'static str {
+fn title(variant: SpecGame, mode: Mode) -> &'static str {
     match (variant, mode) {
-        (Variant::DRAW_ONE, Mode::Vegas) => "Klondike Vegas · Draw 1",
-        (Variant::DRAW_THREE, Mode::Vegas) => "Klondike Vegas · Draw 3",
-        (Variant::DRAW_ONE, Mode::Standard) => "Klondike Standard · Draw 1",
-        (Variant::DRAW_THREE, Mode::Standard) => "Klondike Standard · Draw 3",
+        (SpecGame::DRAW_ONE, Mode::Vegas) => "Klondike Vegas · Draw 1",
+        (SpecGame::DRAW_THREE, Mode::Vegas) => "Klondike Vegas · Draw 3",
+        (SpecGame::DRAW_ONE, Mode::Standard) => "Klondike Standard · Draw 1",
+        (SpecGame::DRAW_THREE, Mode::Standard) => "Klondike Standard · Draw 3",
         _ => variant.title(),
     }
 }
 
-pub fn current_identity(variant: Variant, seed: u64, active_mode: Mode) -> String {
+pub fn current_identity(variant: SpecGame, seed: u64, active_mode: Mode) -> String {
     // Keep the existing clipboard format except when the active rules differ.
     let mode = if active_mode == Mode::Vegas {
         Mode::Vegas
@@ -39,7 +39,7 @@ pub fn current_identity(variant: Variant, seed: u64, active_mode: Mode) -> Strin
     format!("{} #{seed}", title(variant, mode))
 }
 
-pub fn next_title(variant: Variant, next_mode: Mode) -> &'static str {
+pub fn next_title(variant: SpecGame, next_mode: Mode) -> &'static str {
     title(variant, next_mode)
 }
 

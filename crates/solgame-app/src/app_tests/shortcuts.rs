@@ -338,8 +338,7 @@ fn a_command_ends_a_finish_run_even_when_it_is_then_cancelled() {
 #[test]
 fn shared_catalog_launch_inherits_auto_but_shared_resume_does_not_arm_it() {
     let mut table = GenericTable::new("klondike-draw1", 0).unwrap();
-    let variant =
-        CatalogVariant::Spec(solgame_app::spec_game::SpecGame::from_id("alaska").unwrap());
+    let variant = solgame_app::spec_game::SpecGame::from_id("alaska").unwrap();
     replace_catalog_deal(&mut table, variant);
     table.inherit_autoplay(true, true);
     assert!(table.autoplay_enabled() && table.autoplay);
@@ -361,7 +360,7 @@ fn catalog_switch_keeps_auto_across_game_families() {
     for variant in [
         spider_spec("freecell"),
         spider_spec("spiderette"),
-        CatalogVariant::DRAW_THREE,
+        SpecGame::DRAW_THREE,
     ] {
         replace_catalog_deal(&mut table, variant);
         table.inherit_autoplay(choice, true);

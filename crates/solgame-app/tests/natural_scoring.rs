@@ -1,7 +1,8 @@
 //! Games with a score of their own show it from the first deal to the record.
+use solgame_app::spec_game::SpecGame;
 use solgame_app::{
     generic_table::GenericTable,
-    history::{Attempt, Deal, History, Outcome, RecordedScore, Variant, Win},
+    history::{Attempt, Deal, History, Outcome, RecordedScore, Win},
 };
 use solgame_core::{
     engine::{golf::GOLF_NON_WRAPPING, spider::SPIDER_1SUIT, Game as _},
@@ -60,7 +61,7 @@ fn high_scores_rank_deals_and_the_overall_score_leaves_vegas_out() -> std::io::R
     let history = History::new(dir.clone());
     let deal = |id: &str, seed, moves, score| {
         let deal = Deal {
-            variant: Variant::from_game_id(id).unwrap(),
+            variant: SpecGame::from_game_id(id).unwrap(),
             shuffle_version: 1,
             seed,
         };
@@ -90,7 +91,7 @@ fn high_scores_rank_deals_and_the_overall_score_leaves_vegas_out() -> std::io::R
     history.record(deal("klondike-draw1--d2", 9, 99, home(260)))?;
 
     let seeds = |id: &str| -> std::io::Result<Vec<(u64, Outcome)>> {
-        let ranked = history.high_scores(Variant::from_game_id(id).unwrap())?;
+        let ranked = history.high_scores(SpecGame::from_game_id(id).unwrap())?;
         Ok(ranked.iter().map(|(w, how)| (w.deal.seed, *how)).collect())
     };
     let (won, lost, left) = (Outcome::Won, Outcome::Lost, Outcome::Abandoned);

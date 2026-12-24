@@ -7,10 +7,12 @@
 
 use solgame_core::engine::{
     house_rules,
-    klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3},
-    registry::{self, Entry},
+    klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3, VEGAS_DRAW1, VEGAS_DRAW3},
+    registry::{self, Entry, Metadata, Navigation},
     spider::{SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
+    GameSpec,
 };
+use solgame_core::DrawProfile;
 use std::sync::LazyLock;
 
 /// Storage keys written by earlier builds, and the registry id each one means.
@@ -53,6 +55,26 @@ static ALL: LazyLock<Vec<SpecGame>> = LazyLock::new(|| {
 });
 
 impl SpecGame {
+    pub const DRAW_ONE: Self = Self(KLONDIKE_DRAW1);
+    pub const DRAW_THREE: Self = Self(KLONDIKE_DRAW3);
+
+    pub const fn klondike(draw: DrawProfile) -> Self {
+        match draw {
+            DrawProfile::One => Self::DRAW_ONE,
+            DrawProfile::Three => Self::DRAW_THREE,
+        }
+    }
+
+    /// The game a deal counts as in the history: Vegas deals count as the
+    /// Klondike of the same draw.
+    pub fn from_game_id(id: &str) -> Option<Self> {
+        match id {
+            VEGAS_DRAW1 => Some(Self::DRAW_ONE),
+            VEGAS_DRAW3 => Some(Self::DRAW_THREE),
+            _ => Self::from_id(id),
+        }
+    }
+
     /// A built-in game named in code; `id` must be its registry id.
     pub const fn built_in(id: &'static str) -> Self {
         Self(id)
@@ -109,12 +131,25 @@ impl SpecGame {
         registry::lookup_str(self.0).expect("spec games come from the registry")
     }
 
+    pub fn spec(self) -> &'static GameSpec {
+        self.entry().spec()
+    }
+
+    pub fn metadata(self) -> &'static Metadata {
+        self.entry().metadata()
+    }
+
+    pub fn navigation(self) -> Navigation {
+        self.metadata().navigation
+    }
+
+    /// Own rules go by the name the player gave them.
     pub fn title(self) -> &'static str {
-        crate::own_rules::name(self).unwrap_or(self.entry().metadata().name)
+        crate::own_rules::name(self).unwrap_or(self.metadata().name)
     }
 
     pub fn shuffle_version(self) -> u8 {
-        self.entry().spec().shuffle_revision
+        self.spec().shuffle_revision
     }
 }
 
@@ -154,5 +189,60 @@ mod tests {
             assert_eq!(SpecGame::from_key(game.id()), Some(*game));
             assert!(!game.title().is_empty());
         }
+    }
+
+    #[test]
+    fn storage_keys_are_unambiguous() {
+        let mut keys = std::collections::HashSet::new();
+        for &game in SpecGame::all() {
+            assert!(keys.insert(game.id()));
+            for alias in game.aliases() {
+                assert!(keys.insert(alias));
+                assert_eq!(SpecGame::from_key(alias), Some(game));
+            }
+        }
+    }
+
+    #[test]
+    fn catalog_order_and_persistence_keys_stay_stable() {
+        let first: Vec<_> = SpecGame::all()[..18].iter().map(|game| game.id()).collect();
+        assert_eq!(
+            first,
+            [
+                "klondike-draw1",
+                "klondike-draw3",
+                "freecell",
+                "spider-1suit",
+                "pyramid-single-pass",
+                "golf-non-wrapping",
+                "tripeaks-non-wrapping",
+                "spider-2suit",
+                "spider-4suit",
+                "thoughtful",
+                "whitehead",
+                "easthaven",
+                "yukon",
+                "russian",
+                "bakers",
+                "eight-off",
+                "seahaven-towers",
+                "spiderette",
+            ]
+        );
+        // Keys that earlier builds wrote still load.
+        for (old, id) in [
+            ("tripeaks", "tripeaks-non-wrapping"),
+            ("spider-one", "spider-1suit"),
+            ("spider-two", "spider-2suit"),
+            ("spider-four", "spider-4suit"),
+            ("pyramid", "pyramid-single-pass"),
+        ] {
+            assert_eq!(SpecGame::from_key(old).unwrap().id(), id);
+        }
+        assert_eq!(SpecGame::klondike(DrawProfile::One).id(), "klondike-draw1");
+        assert_eq!(
+            SpecGame::klondike(DrawProfile::Three).id(),
+            "klondike-draw3"
+        );
     }
 }

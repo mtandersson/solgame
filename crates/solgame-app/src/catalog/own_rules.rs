@@ -1,5 +1,5 @@
 //! The library's dialog for the player's own rules, and the file that keeps them.
-use super::Variant;
+use super::SpecGame;
 use crate::toolkit::*;
 use crate::{
     appearance::{atomic_save, user_config},
@@ -11,7 +11,6 @@ use crate::{
 use solgame_app::{
     own_rules::{self, Named, MAX_NAME},
     platform,
-    spec_game::SpecGame,
 };
 use solgame_core::engine::{
     house_rules::{self, Build, EmptyColumns, HouseRules, Together},
@@ -160,17 +159,17 @@ pub(super) enum Outcome {
     Open,
     Close,
     /// The list changed; show this game.
-    Show(Variant),
+    Show(SpecGame),
 }
 
 impl Editor {
     /// Whether the library can offer own rules from this game.
-    pub(super) fn offered(variant: Variant) -> bool {
+    pub(super) fn offered(variant: SpecGame) -> bool {
         Self::open(variant).is_some()
     }
 
     /// From a built-in game this adds rules. From saved rules it changes them.
-    pub(super) fn open(variant: Variant) -> Option<Self> {
+    pub(super) fn open(variant: SpecGame) -> Option<Self> {
         let id = variant.spec().id.as_str();
         let base = house_rules::parts(id)
             .map(|(base, _)| base)
@@ -179,8 +178,7 @@ impl Editor {
         if rules.is_empty() {
             return None;
         }
-        let Variant::Spec(game) = variant;
-        let original = own_rules::find(game);
+        let original = own_rules::find(variant);
         let mut editor = Self {
             base,
             original,
@@ -202,7 +200,7 @@ impl Editor {
 
     /// For a game made from scratch, beginning with what it starts from.
     pub(super) fn new_game() -> Option<Self> {
-        let mut editor = Self::open(Variant::from_registry_id(STARTS[0])?)?;
+        let mut editor = Self::open(SpecGame::from_id(STARTS[0])?)?;
         editor.focus = 0;
         Some(editor)
     }
@@ -261,7 +259,7 @@ impl Editor {
             return;
         };
         let found = own_rules::received(text);
-        let opened = found.and_then(|(game, name)| Some((Self::open(Variant::Spec(game))?, name)));
+        let opened = found.and_then(|(game, name)| Some((Self::open(game)?, name)));
         let Some((mut editor, name)) = opened else {
             self.note = Some("The clipboard has no Solgame rules. Copy them first.".into());
             return;
@@ -421,7 +419,7 @@ impl Editor {
         match path.map(|path| change(path, old, Some(named))) {
             Some(Ok(list)) => {
                 own_rules::publish(list);
-                Outcome::Show(Variant::Spec(named.game))
+                Outcome::Show(named.game)
             }
             _ => {
                 self.failed = true;
@@ -442,7 +440,7 @@ impl Editor {
             Some(Ok(list)) => {
                 own_rules::publish(list);
                 Outcome::Show(
-                    Variant::from_registry_id(self.base.id().as_str())
+                    SpecGame::from_id(self.base.id().as_str())
                         .expect("built-in games are in the library"),
                 )
             }
@@ -691,8 +689,8 @@ mod tests {
             Verdict::Refused(why) => why,
             Verdict::Ready(game, _) => panic!("{} was accepted", game.id()),
         };
-        assert!(Editor::open(Variant::from_favorite_key("accordion").unwrap()).is_none());
-        let cells = Editor::open(Variant::from_favorite_key("freecell").unwrap()).unwrap();
+        assert!(Editor::open(SpecGame::from_key("accordion").unwrap()).is_none());
+        let cells = Editor::open(SpecGame::from_key("freecell").unwrap()).unwrap();
         assert_eq!(
             cells.rows,
             [
@@ -707,7 +705,7 @@ mod tests {
             ]
         );
 
-        let mut editor = Editor::open(Variant::DRAW_ONE).unwrap();
+        let mut editor = Editor::open(SpecGame::DRAW_ONE).unwrap();
         assert_eq!(editor.rows.len(), 10);
         assert_eq!(refused(&editor), "Change at least one rule to save.");
         editor.step(Row::Draw, true);

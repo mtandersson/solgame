@@ -1,7 +1,7 @@
 //! Klondike on the shared table: the keyboard alone wins a known deal, Finish
 //! is explicit, and the status sentences never give away a face-down card.
 use solgame_app::generic_table::{GenericTable, Spot};
-use solgame_app::history::Variant;
+use solgame_app::spec_game::SpecGame;
 use solgame_core::engine::{Action, Game as _, ZoneId, ZoneRole};
 use solgame_core::Suit;
 
@@ -96,7 +96,7 @@ fn a_known_deal_is_won_with_the_keyboard_alone() {
     assert!(table.game.is_won());
     let win = table.observe_win().unwrap();
     assert_eq!(win.deal.seed, 5);
-    assert_eq!(win.deal.variant, Variant::KLONDIKE_DRAW_ONE);
+    assert_eq!(win.deal.variant, SpecGame::DRAW_ONE);
     assert_eq!(win.moves, table.game.move_count() as u64);
     assert_eq!(table.observe_win(), None);
     table.undo();

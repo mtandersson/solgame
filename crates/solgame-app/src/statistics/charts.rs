@@ -144,7 +144,8 @@ pub fn draw(log: &[&Entry], span: Span, now: SystemTime) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solgame_app::history::{Attempt, Deal, Variant};
+    use solgame_app::history::{Attempt, Deal};
+    use solgame_app::spec_game::SpecGame;
 
     fn at(days: u64) -> SystemTime {
         UNIX_EPOCH + Duration::from_secs(days * 86400 + 60)
@@ -174,7 +175,7 @@ mod tests {
         let entry = |day, outcome| Entry {
             warned: false,
             deal: Attempt::start(Deal {
-                variant: Variant::KLONDIKE_DRAW_ONE,
+                variant: SpecGame::DRAW_ONE,
                 shuffle_version: 1,
                 seed: 1,
             })

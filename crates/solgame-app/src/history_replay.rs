@@ -1,6 +1,6 @@
 use crate::toolkit::{Rect, Vec2};
 use solgame_app::{
-    history::{AttemptId, Deal, RecordedScore, Variant, Win},
+    history::{AttemptId, Deal, RecordedScore, Win},
     spec_game::SpecGame,
 };
 use solgame_core::scoring::Mode as ScoringMode;
@@ -17,7 +17,7 @@ pub fn row_at(wins: &[Win], mouse: Vec2) -> Option<usize> {
 
 /// The game to deal again, unless its shuffle has changed since `deal`.
 pub fn replay_game(deal: Deal) -> Option<SpecGame> {
-    let game = crate::variant::Variant::from_history(deal.variant)?.spec_game();
+    let game = deal.variant;
     (game.shuffle_version() == deal.shuffle_version).then_some(game)
 }
 
@@ -65,10 +65,7 @@ impl Selection {
     /// The score mode is part of the classic deal's replay identity.
     pub fn replay_scoring(&self, wins: &[Win]) -> Option<ScoringMode> {
         let win = wins.get(self.index)?;
-        if matches!(
-            win.deal.variant,
-            Variant::KLONDIKE_DRAW_ONE | Variant::KLONDIKE_DRAW_THREE
-        ) {
+        if matches!(win.deal.variant, SpecGame::DRAW_ONE | SpecGame::DRAW_THREE) {
             Some(win.score.map_or(ScoringMode::None, RecordedScore::mode))
         } else {
             None
@@ -81,7 +78,7 @@ mod tests {
     use super::*;
     use solgame_app::history::Attempt;
 
-    fn win(variant: Variant, seed: u64) -> Win {
+    fn win(variant: SpecGame, seed: u64) -> Win {
         Attempt::start(Deal {
             variant,
             shuffle_version: 1,
@@ -93,8 +90,8 @@ mod tests {
     #[test]
     fn row_select_cancel_and_confirm_do_not_mutate_results() {
         let wins = [
-            win(Variant::from_game_id("easthaven").unwrap(), 0),
-            win(Variant::from_game_id("spider-1suit").unwrap(), 28),
+            win(SpecGame::from_game_id("easthaven").unwrap(), 0),
+            win(SpecGame::from_game_id("spider-1suit").unwrap(), 28),
         ];
         let snapshot = wins;
         let mut selected = Selection::default();
@@ -117,9 +114,9 @@ mod tests {
     fn vegas_replay_keeps_scoring_mode_for_this_win() {
         let vegas = Win {
             score: Some(RecordedScore::Vegas(208)),
-            ..win(Variant::KLONDIKE_DRAW_THREE, 5)
+            ..win(SpecGame::DRAW_THREE, 5)
         };
-        let old = win(Variant::KLONDIKE_DRAW_THREE, 5);
+        let old = win(SpecGame::DRAW_THREE, 5);
         let mut selected = Selection::default();
         assert_eq!(selected.request(&[vegas]), None);
         // Same seed/profile but not the same attempt, so it may not confirm.
@@ -135,7 +132,7 @@ mod tests {
 
     #[test]
     fn unknown_shuffle_version_cannot_start_a_different_deal() {
-        let mut win = win(Variant::from_game_id("easthaven").unwrap(), 0);
+        let mut win = win(SpecGame::from_game_id("easthaven").unwrap(), 0);
         win.deal.shuffle_version += 1;
         let mut selected = Selection::default();
         assert_eq!(selected.request(&[win]), None);
@@ -182,12 +179,11 @@ fn every_catalog_game_resumes_exactly_and_replays_with_a_fresh_attempt() -> std:
     let history = Ok(History::new(dir.join("history")));
     let store = Store::new(dir.join("manual"));
     let mut table = solgame_app::generic_table::GenericTable::new("klondike-draw1", 0).unwrap();
-    for &game in crate::variant::VARIANTS.iter() {
-        let profile = game.spec_game();
-        launch_deal(&mut table, profile, 5);
+    for &game in SpecGame::all().iter() {
+        launch_deal(&mut table, game, 5);
         // A deal of a small grid, such as Suit Elevens, can have no moves at all.
         if table.game.legal_actions().is_empty() {
-            launch_deal(&mut table, profile, 6);
+            launch_deal(&mut table, game, 6);
         }
         let opening = table.game.clone();
         assert_eq!(opening.spec().id, game.spec().id);
@@ -204,7 +200,7 @@ fn every_catalog_game_resumes_exactly_and_replays_with_a_fresh_attempt() -> std:
         assert!(resumed.elapsed_ms >= snapshot.elapsed_ms);
         let (old_id, progress) = table.attempt_state();
         let deal = progress.unwrap().deal;
-        assert_eq!(deal.variant, game.history_variant());
+        assert_eq!(deal.variant, game);
         let win = Attempt::start(deal).won(70);
         let records = history.as_ref().unwrap();
         assert!(records.record(win)?);

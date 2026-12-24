@@ -19,7 +19,7 @@ fn group(picker: &Catalog, family: Family) -> usize {
 
 #[test]
 fn every_game_is_in_one_named_group() {
-    let picker = Catalog::new(Variant::DRAW_ONE);
+    let picker = Catalog::new(SpecGame::DRAW_ONE);
     let grouped: usize = (FIRST_FAMILY..picker.filter_count())
         .map(|i| picker.category(i).1)
         .sum();
@@ -30,7 +30,7 @@ fn every_game_is_in_one_named_group() {
 #[test]
 fn every_filter_has_its_own_space_in_both_layouts() {
     for size in SIZES {
-        let mut picker = Catalog::new(Variant::DRAW_ONE);
+        let mut picker = Catalog::new(SpecGame::DRAW_ONE);
         picker.resize(Frame::new(size));
         let layout = picker.layout;
         let filters: Vec<_> = picker
@@ -59,7 +59,7 @@ fn every_filter_has_its_own_space_in_both_layouts() {
 #[test]
 fn every_group_can_be_reached_by_keyboard_pager_and_wheel() {
     for size in SIZES {
-        let mut picker = Catalog::new(Variant::DRAW_ONE);
+        let mut picker = Catalog::new(SpecGame::DRAW_ONE);
         picker.resize(Frame::new(size));
         let on_screen = |picker: &Catalog| -> Vec<usize> {
             picker.rail_entries().map(|(entry, _)| entry).collect()
@@ -98,7 +98,7 @@ fn every_group_can_be_reached_by_keyboard_pager_and_wheel() {
 
 #[test]
 fn resizing_keeps_the_chosen_group_on_screen() {
-    let mut picker = Catalog::new(Variant::DRAW_ONE);
+    let mut picker = Catalog::new(SpecGame::DRAW_ONE);
     let last = picker.filter_count() - 1;
     picker.choose_filter(last);
     for size in SIZES {
@@ -109,7 +109,7 @@ fn resizing_keeps_the_chosen_group_on_screen() {
 
 #[test]
 fn decks_and_difficulty_combine_with_group_search_status_and_favorites() {
-    let mut picker = Catalog::new(Variant::DRAW_ONE);
+    let mut picker = Catalog::new(SpecGame::DRAW_ONE);
     picker.stats = Some(Ok(Summary::default()));
     picker.choose_filter(group(&picker, Family::Spider));
     let spiders = picker.matches.len();
@@ -141,7 +141,7 @@ fn decks_and_difficulty_combine_with_group_search_status_and_favorites() {
         .collect();
     picker.choose_filter(1);
     assert_eq!(ids(&picker), ["spider-4suit"]);
-    picker.recent = vec![crate::spider_spec("spider-2suit"), Variant::DRAW_ONE];
+    picker.recent = vec![crate::spider_spec("spider-2suit"), SpecGame::DRAW_ONE];
     picker.choose_filter(2);
     assert_eq!(ids(&picker), ["spider-2suit"]);
 
@@ -156,7 +156,7 @@ fn decks_and_difficulty_combine_with_group_search_status_and_favorites() {
 
 #[test]
 fn arrows_change_only_the_focused_filter_and_stop_at_the_ends() {
-    let mut picker = Catalog::new(Variant::DRAW_ONE);
+    let mut picker = Catalog::new(SpecGame::DRAW_ONE);
     picker.focus = Focus::Difficulty;
     for label in ["Easy", "Moderate", "Hard", "Hard"] {
         picker.step_filter(true);
@@ -174,7 +174,7 @@ fn arrows_change_only_the_focused_filter_and_stop_at_the_ends() {
 
 #[test]
 fn beginner_games_are_a_selection_of_their_own() {
-    let mut picker = Catalog::new(Variant::DRAW_ONE);
+    let mut picker = Catalog::new(SpecGame::DRAW_ONE);
     picker.choose_filter(3);
     assert!(picker.active(3) && !picker.active(0));
     let found = ids(&picker);

@@ -1,9 +1,9 @@
 use crate::appearance::user_config;
 use crate::art::{centered, rgb};
 use crate::palette::palette;
-use crate::variant::{Variant, VARIANTS};
 use macroquad::prelude::*;
-use solgame_app::history::{History, Variant as NativeVariant};
+use solgame_app::history::History;
+use solgame_app::spec_game::SpecGame;
 use std::collections::HashSet;
 use std::io;
 
@@ -56,12 +56,12 @@ impl Surprise {
 }
 
 fn unwon_games(
-    catalog: impl IntoIterator<Item = Variant>,
-    won: &HashSet<NativeVariant>,
-) -> Vec<Variant> {
+    catalog: impl IntoIterator<Item = SpecGame>,
+    won: &HashSet<SpecGame>,
+) -> Vec<SpecGame> {
     catalog
         .into_iter()
-        .filter(|variant| !won.contains(&variant.history_variant()))
+        .filter(|variant| !won.contains(variant))
         .collect()
 }
 
@@ -82,29 +82,29 @@ const FRESH: Rect = Rect::new(535., 354., 194., 45.);
 
 pub struct Catalog {
     /// The library in catalog order, each game followed by the player's own rules for it.
-    games: Vec<Variant>,
+    games: Vec<SpecGame>,
     /// Games whose unfinished deal can be continued with the current settings.
     saved: Vec<bool>,
     /// Games with any save slot, even one the current settings do not offer.
     unfinished: Vec<bool>,
     /// The game on the table, once a move has been made in it.
-    live: Option<Variant>,
+    live: Option<SpecGame>,
     choosing: bool,
     pub resume: bool,
     pub slot_error: bool,
-    current: Variant,
+    current: SpecGame,
     pub(crate) opening: bool,
     /// Games are added to a series rather than played.
     picking: bool,
     /// Changed filters are saved for the next visit.
     remembers: bool,
     /// The game highlighted only because the remembered filters hid the current one.
-    stand_in: Option<Variant>,
+    stand_in: Option<SpecGame>,
     selected: usize,
     armed: bool,
     /// The tile last clicked and when, to recognise a double-click that starts it.
     last_tile: Option<(usize, f64)>,
-    preview: Option<Variant>,
+    preview: Option<SpecGame>,
     editor: Option<Editor>,
     rules_mode: Mode,
     preview_scroll: crate::rules_help::RulesScroll,
@@ -117,7 +117,7 @@ pub struct Catalog {
     caret: search_box::Caret,
     favorites: Vec<bool>,
     favorites_only: bool,
-    recent: Vec<Variant>,
+    recent: Vec<SpecGame>,
     recent_only: bool,
     beginners_only: bool,
     decks: Option<u8>,
@@ -136,15 +136,14 @@ pub struct Catalog {
 }
 
 /// The game itself, or the original of own rules that were deleted since.
-fn still_listed(variant: Variant) -> Variant {
+fn still_listed(variant: SpecGame) -> SpecGame {
     match variant {
-        Variant::Spec(game)
-            if game.has_own_rules()
-                && solgame_app::own_rules::find(game).is_none()
-                && !solgame_app::resume::Store::own_rules_slots().contains(&game) =>
+        game if game.has_own_rules()
+            && solgame_app::own_rules::find(game).is_none()
+            && !solgame_app::resume::Store::own_rules_slots().contains(&game) =>
         {
             solgame_core::engine::house_rules::parts(game.id())
-                .and_then(|(base, _)| Variant::from_registry_id(base.id().as_str()))
+                .and_then(|(base, _)| SpecGame::from_id(base.id().as_str()))
                 .unwrap_or(variant)
         }
         _ => variant,
@@ -155,20 +154,17 @@ fn still_listed(variant: Variant) -> Variant {
 /// `current` and rules with an unfinished deal are included even if they are not
 /// (or no longer) saved, so that no deal gets out of reach.
 fn catalog_games(
-    current: Variant,
+    current: SpecGame,
     saved: Vec<solgame_app::own_rules::Named>,
     unfinished: Vec<solgame_app::spec_game::SpecGame>,
-) -> Vec<Variant> {
-    let mut own: Vec<Variant> = saved
-        .into_iter()
-        .map(|named| Variant::Spec(named.game))
-        .collect();
-    for variant in unfinished.into_iter().map(Variant::Spec).chain([current]) {
-        if !VARIANTS.contains(&variant) && !own.contains(&variant) {
+) -> Vec<SpecGame> {
+    let mut own: Vec<SpecGame> = saved.into_iter().map(|named| named.game).collect();
+    for variant in unfinished.into_iter().chain([current]) {
+        if !SpecGame::all().contains(&variant) && !own.contains(&variant) {
             own.push(variant);
         }
     }
-    let base = |variant: Variant| {
+    let base = |variant: SpecGame| {
         solgame_core::engine::house_rules::parts(variant.spec().id.as_str())
             .map(|(entry, _)| entry.id())
     };
@@ -176,8 +172,8 @@ fn catalog_games(
         .into_iter()
         .map(|variant| (base(variant), variant))
         .collect();
-    let mut games = Vec::with_capacity(VARIANTS.len() + own.len());
-    for &variant in VARIANTS.iter() {
+    let mut games = Vec::with_capacity(SpecGame::all().len() + own.len());
+    for &variant in SpecGame::all().iter() {
         games.push(variant);
         let id = &variant.spec().id;
         games.extend(
@@ -190,13 +186,13 @@ fn catalog_games(
 }
 
 impl Catalog {
-    pub fn opening(default: Variant) -> Self {
+    pub fn opening(default: SpecGame) -> Self {
         let mut picker = Self::new(still_listed(default));
         picker.opening = true;
         picker
     }
 
-    pub fn new(current: Variant) -> Self {
+    pub fn new(current: SpecGame) -> Self {
         let mut catalog = Self {
             games: Vec::new(),
             saved: Vec::new(),
@@ -252,7 +248,7 @@ impl Catalog {
     }
 
     /// The games on show with the current search and filters.
-    pub fn listed(&self) -> Vec<Variant> {
+    pub fn listed(&self) -> Vec<SpecGame> {
         self.matches
             .iter()
             .map(|&index| self.games[index])
@@ -260,7 +256,7 @@ impl Catalog {
     }
 
     /// Read the list of games, with the player's own rules, and select one.
-    fn list_games(&mut self, selected: Variant) {
+    fn list_games(&mut self, selected: SpecGame) {
         self.games = catalog_games(
             self.current,
             solgame_app::own_rules::saved(),
@@ -307,7 +303,7 @@ impl Catalog {
     }
 
     /// List the games again and make `game` visible whatever was filtered.
-    fn show(&mut self, game: Variant) {
+    fn show(&mut self, game: SpecGame) {
         self.list_games(game);
         self.load_slots(self.rules_mode);
         let selected = self.selected;
@@ -435,9 +431,7 @@ impl Catalog {
                     self.stats
                         .as_ref()
                         .and_then(|s| s.as_ref().ok())
-                        .map_or(0, |s| {
-                            s.for_variant(self.games[*i].history_variant()).played()
-                        }),
+                        .map_or(0, |s| s.for_variant(self.games[*i]).played()),
                 )
             }),
         }
@@ -579,7 +573,7 @@ impl Catalog {
         }
     }
 
-    fn start(&mut self) -> Option<Variant> {
+    fn start(&mut self) -> Option<SpecGame> {
         if self.preview.is_some() || !self.matches.contains(&self.selected) {
             return None;
         }
@@ -622,11 +616,7 @@ impl Catalog {
             .is_none_or(|path| save_favorites(&path, &self.games, &self.favorites).is_err());
     }
 
-    fn arm_surprise(
-        &mut self,
-        wins: io::Result<HashSet<NativeVariant>>,
-        next: impl FnMut() -> u32,
-    ) {
+    fn arm_surprise(&mut self, wins: io::Result<HashSet<SpecGame>>, next: impl FnMut() -> u32) {
         self.armed = false;
         self.surprise = Some(match wins {
             Err(_) => Surprise::Unreadable,
@@ -1021,7 +1011,7 @@ impl Catalog {
 pub enum CatalogAction {
     Close,
     KeepOpen,
-    Replace(Variant),
+    Replace(SpecGame),
 }
 
 /// Two clicks on the same tile within this many seconds start it.

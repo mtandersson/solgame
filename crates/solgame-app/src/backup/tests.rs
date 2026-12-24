@@ -1,5 +1,6 @@
 use super::*;
-use crate::history::{Attempt, Deal, History, RecordedScore, Variant};
+use crate::history::{Attempt, Deal, History, RecordedScore};
+use crate::spec_game::SpecGame;
 use solgame_core::{
     engine::{registry, Game as _},
     scoring::Natural,
@@ -50,7 +51,7 @@ impl Drop for Home {
 
 fn attempt(id: &str, seed: u64) -> Attempt {
     Attempt::start(Deal {
-        variant: Variant::from_game_id(id).unwrap(),
+        variant: SpecGame::from_game_id(id).unwrap(),
         shuffle_version: 1,
         seed,
     })
@@ -134,7 +135,7 @@ fn a_fresh_installation_gets_the_same_statistics_and_settings() {
         to.history().summary().unwrap(),
     );
     assert_eq!(a.total, b.total, "including the date of the last win");
-    let game = Variant::from_game_id("freecell").unwrap();
+    let game = SpecGame::from_game_id("freecell").unwrap();
     assert_eq!(a.for_variant(game), b.for_variant(game));
     assert_eq!(a.overall(), b.overall());
     // The deal on the table waits in its game's slot.

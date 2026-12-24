@@ -6,7 +6,7 @@
 //! own deals ended.
 use crate::appearance::{atomic_save, user_config};
 use solgame_app::{
-    history::{Deal, Variant, Win},
+    history::{Deal, Win},
     own_rules::clean,
     spec_game::SpecGame,
 };
@@ -90,7 +90,7 @@ pub struct Leg {
 
 impl Leg {
     pub fn is(&self, deal: Deal) -> bool {
-        Variant::Spec(self.game) == deal.variant && self.seed == deal.seed
+        self.game == deal.variant && self.seed == deal.seed
     }
 }
 
@@ -352,7 +352,7 @@ mod tests {
 
     fn table(leg: Leg) -> Attempt {
         Attempt::start(Deal {
-            variant: Variant::Spec(leg.game),
+            variant: leg.game,
             shuffle_version: 1,
             seed: leg.seed,
         })

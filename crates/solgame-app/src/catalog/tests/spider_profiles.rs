@@ -9,7 +9,7 @@ use solgame_app::spec_game::SpecGame;
 use solgame_app::{
     generic_board::GenericBoard,
     generic_table::GenericTable,
-    history::{Attempt, Deal, History, Variant as NativeVariant},
+    history::{Attempt, Deal, History},
     resume::Store,
 };
 use solgame_core::engine::{CardState, ZoneId, ZoneRole};
@@ -32,13 +32,13 @@ fn stock_len(table: &GenericTable) -> usize {
     table.game.zone(zone(table, ZoneRole::Stock, 0)).len()
 }
 
-fn history_variant(id: &str) -> NativeVariant {
-    NativeVariant::from_game_id(id).unwrap()
+fn history_variant(id: &str) -> SpecGame {
+    SpecGame::from_game_id(id).unwrap()
 }
 
 #[test]
 fn four_suit_catalog_save_continue_and_history_replay_share_one_profile() -> io::Result<()> {
-    let mut picker = Catalog::new(Variant::DRAW_THREE);
+    let mut picker = Catalog::new(SpecGame::DRAW_THREE);
     picker.recent_only = false;
     picker.favorites_only = false;
     picker.query = "spider four".into();
@@ -126,7 +126,7 @@ fn spiderette_catalog_round_trips_partial_stock_and_history_identity() -> io::Re
     let at = picker
         .matches
         .iter()
-        .position(|&i| VARIANTS[i] == spiderette)
+        .position(|&i| SpecGame::all()[i] == spiderette)
         .expect("Spiderette matches its name");
     picker.selected = picker.matches[at];
     picker.preview = None;

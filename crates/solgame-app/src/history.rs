@@ -83,45 +83,6 @@ impl AttemptId {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub enum Variant {
-    /// A game played through the shared engine, keyed by its registry id.
-    Spec(SpecGame),
-}
-
-static ALL: std::sync::LazyLock<Vec<Variant>> =
-    std::sync::LazyLock::new(|| SpecGame::all().iter().copied().map(Variant::Spec).collect());
-
-impl Variant {
-    pub const KLONDIKE_DRAW_ONE: Self = Self::Spec(SpecGame::built_in(
-        solgame_core::engine::klondike::KLONDIKE_DRAW1,
-    ));
-    pub const KLONDIKE_DRAW_THREE: Self = Self::Spec(SpecGame::built_in(
-        solgame_core::engine::klondike::KLONDIKE_DRAW3,
-    ));
-
-    /// History identity of a shared-engine game, by its registry id. Vegas
-    /// deals count as the Klondike of the same draw.
-    pub fn from_game_id(id: &str) -> Option<Self> {
-        use solgame_core::engine::klondike::{VEGAS_DRAW1, VEGAS_DRAW3};
-        Some(match id {
-            VEGAS_DRAW1 => Self::KLONDIKE_DRAW_ONE,
-            VEGAS_DRAW3 => Self::KLONDIKE_DRAW_THREE,
-            _ => return SpecGame::from_id(id).map(Self::Spec),
-        })
-    }
-
-    /// Every history identity, in registry order.
-    pub fn all() -> &'static [Self] {
-        &ALL
-    }
-
-    pub fn title(self) -> &'static str {
-        let Self::Spec(game) = self;
-        game.title()
-    }
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WinStats {
     pub wins: usize,
@@ -154,7 +115,7 @@ impl WinStats {
 
 #[derive(Debug, Default)]
 pub struct Summary {
-    by_game: HashMap<Variant, WinStats>,
+    by_game: HashMap<SpecGame, WinStats>,
     pub total: WinStats,
     /// The wins that had the warning about lost deals on (#1041).
     pub warned_wins: usize,
@@ -187,14 +148,14 @@ impl Summary {
         summary
     }
 
-    pub fn for_variant(&self, variant: Variant) -> WinStats {
+    pub fn for_variant(&self, variant: SpecGame) -> WinStats {
         self.by_game.get(&variant).copied().unwrap_or_default()
     }
 
     /// The best score of every built-in game added up, and how many games that
     /// is. Vegas money and the player's own rules are never part of it.
     pub fn overall(&self) -> (i64, usize) {
-        Variant::all()
+        SpecGame::all()
             .iter()
             .filter_map(|game| self.for_variant(*game).best_score)
             .fold((0, 0), |(sum, games), best| {
@@ -236,7 +197,7 @@ impl Summary {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Deal {
-    pub variant: Variant,
+    pub variant: SpecGame,
     pub shuffle_version: u8,
     pub seed: u64,
 }
@@ -501,7 +462,7 @@ impl History {
 
     /// One bounded pass over native wins. Abandoned attempts are not wins
     /// and need not be read; a malformed or disappearing win fails closed.
-    pub fn winning_variants(&self) -> io::Result<std::collections::HashSet<Variant>> {
+    pub fn winning_variants(&self) -> io::Result<std::collections::HashSet<SpecGame>> {
         let mut variants = std::collections::HashSet::new();
         let helped = self.helped()?;
         for id in self.list_ids()? {
@@ -666,7 +627,7 @@ impl History {
 
     /// Validate every candidate before moving any records. Retain the original
     /// native directory structure inside each independently recoverable backup.
-    pub fn reset(&self, game: Option<Variant>) -> io::Result<()> {
+    pub fn reset(&self, game: Option<SpecGame>) -> io::Result<()> {
         let mut files = Vec::new();
         for (folder, magic) in [
             ("", WIN_MAGIC),
@@ -765,7 +726,7 @@ impl History {
 
     /// The deals of one game that hold a ranked score, best first. Equal scores
     /// are ordered by fewer moves, then by time, then by the earlier deal.
-    pub fn high_scores(&self, variant: Variant) -> io::Result<Vec<(Win, Outcome)>> {
+    pub fn high_scores(&self, variant: SpecGame) -> io::Result<Vec<(Win, Outcome)>> {
         let mut counted = std::collections::HashSet::new();
         let mut ranked = Vec::new();
         // A win supersedes a loss, and both supersede leaving the deal.
@@ -939,7 +900,7 @@ fn write_record(dir: &std::path::Path, win: Win, magic: &str) -> io::Result<bool
 }
 
 fn encode(win: Win, magic: &str) -> String {
-    let Variant::Spec(game) = win.deal.variant;
+    let game = win.deal.variant;
     let variant = game.id();
     encode_with_key(win, magic, variant)
 }
@@ -971,19 +932,15 @@ fn bad_record() -> io::Error {
     )
 }
 
-fn validate_score(variant: Variant, score: RecordedScore) -> io::Result<()> {
-    let classic = matches!(
-        variant,
-        Variant::KLONDIKE_DRAW_ONE | Variant::KLONDIKE_DRAW_THREE
-    );
+fn validate_score(variant: SpecGame, score: RecordedScore) -> io::Result<()> {
+    let classic = matches!(variant, SpecGame::DRAW_ONE | SpecGame::DRAW_THREE);
     let valid = match score {
         RecordedScore::Standard(points) => classic && points >= 0,
         RecordedScore::Vegas(points) => {
             classic && (-52..=208).contains(&points) && (points + 52) % 5 == 0
         }
         RecordedScore::Natural(kind, points) => {
-            let Variant::Spec(game) = variant;
-            let spec = game.entry().spec();
+            let spec = variant.entry().spec();
             Natural::of(spec) == kind && kind.allows(points, spec.decks)
         }
     };
@@ -998,10 +955,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         return Err(bad_record());
     }
     let key = lines.next();
-    let variant = key
-        .and_then(SpecGame::from_key)
-        .map(Variant::Spec)
-        .ok_or_else(bad_record)?;
+    let variant = key.and_then(SpecGame::from_key).ok_or_else(bad_record)?;
     fn number<T: std::str::FromStr>(lines: &mut std::str::Lines<'_>) -> io::Result<T> {
         lines
             .next()
@@ -1026,10 +980,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
         let score = match tag {
             "standard" => RecordedScore::Standard(points),
             "vegas" => RecordedScore::Vegas(points),
-            "natural" => {
-                let Variant::Spec(game) = variant;
-                RecordedScore::Natural(Natural::of(game.entry().spec()), points)
-            }
+            "natural" => RecordedScore::Natural(Natural::of(variant.entry().spec()), points),
             _ => return Err(bad_record()),
         };
         validate_score(variant, score)?;
@@ -1039,7 +990,7 @@ fn decode(id: AttemptId, bytes: &[u8], magic: &str) -> io::Result<Win> {
     // A legacy alias has already passed the same strict key lookup. Validate
     // every other byte against that spelling and write only the canonical key.
     let expected = match (variant, key) {
-        (Variant::Spec(game), Some(old)) if game.aliases().any(|alias| alias == old) => {
+        (game, Some(old)) if game.aliases().any(|alias| alias == old) => {
             encode_with_key(win, magic, old)
         }
         _ => encode(win, magic),
@@ -1056,7 +1007,7 @@ mod tests {
     #[test]
     fn history_keys_and_aliases_round_trip_without_collisions() {
         let mut keys = std::collections::HashSet::new();
-        for &variant in Variant::all() {
+        for &variant in SpecGame::all() {
             let win = Attempt::start(Deal {
                 variant,
                 seed: 5,
@@ -1069,8 +1020,7 @@ mod tests {
                 decode(win.attempt, canonical.as_bytes(), WIN_MAGIC).unwrap(),
                 win
             );
-            let Variant::Spec(game) = variant;
-            for alias in game.aliases() {
+            for alias in variant.aliases() {
                 assert!(keys.insert(alias.to_string()));
                 let old = encode_with_key(win, WIN_MAGIC, alias);
                 let read = decode(win.attempt, old.as_bytes(), WIN_MAGIC).unwrap();
@@ -1098,7 +1048,7 @@ mod tests {
     fn help_pause_excludes_wall_time_and_does_not_change_a_resumed_attempt() {
         let start = Instant::now();
         let deal = Deal {
-            variant: Variant::from_game_id("freecell").unwrap(),
+            variant: SpecGame::from_game_id("freecell").unwrap(),
             seed: 33,
             shuffle_version: 1,
         };
@@ -1124,7 +1074,7 @@ mod tests {
     use super::*;
     fn deal() -> Deal {
         Deal {
-            variant: Variant::KLONDIKE_DRAW_THREE,
+            variant: SpecGame::DRAW_THREE,
             shuffle_version: 1,
             seed: 5,
         }
@@ -1138,7 +1088,7 @@ mod tests {
         assert!(history.winning_variants()?.is_empty());
         assert!(history.record_abandoned(
             Attempt::start(Deal {
-                variant: Variant::from_game_id("freecell").unwrap(),
+                variant: SpecGame::from_game_id("freecell").unwrap(),
                 ..win.deal
             })
             .progress(4)
@@ -1194,7 +1144,7 @@ mod tests {
         let history = History::new(dir.clone());
         let first = Attempt::start(deal()).won(11);
         let other = Attempt::start(Deal {
-            variant: Variant::from_game_id("easthaven").unwrap(),
+            variant: SpecGame::from_game_id("easthaven").unwrap(),
             ..deal()
         })
         .won(7);
@@ -1243,7 +1193,7 @@ mod tests {
                 ..Attempt::start(native).won(40)
             });
         }
-        let pyramid = Variant::from_game_id(solgame_core::engine::pyramid::PYRAMID)
+        let pyramid = SpecGame::from_game_id(solgame_core::engine::pyramid::PYRAMID)
             .expect("Pyramid is a registered spec game");
         native.variant = pyramid;
         wins.push(Win {
@@ -1259,7 +1209,7 @@ mod tests {
         assert_eq!(history.all_wins()?.len(), RECENT_LIMIT + 3);
         let summary = history.summary()?;
         assert_eq!(
-            summary.for_variant(Variant::KLONDIKE_DRAW_THREE),
+            summary.for_variant(SpecGame::DRAW_THREE),
             WinStats {
                 wins: RECENT_LIMIT + 2,
                 quickest_ms: Some(999),
@@ -1286,7 +1236,7 @@ mod tests {
             }
         );
         assert_eq!(
-            summary.for_variant(Variant::from_game_id("freecell").unwrap()),
+            summary.for_variant(SpecGame::from_game_id("freecell").unwrap()),
             WinStats::default()
         );
         std::fs::write(dir.join(first.attempt.key()), b"bad native record")?;
@@ -1335,7 +1285,7 @@ mod tests {
         history.record_abandoned(saved_then_abandoned)?;
         let mut again = resumed_and_won;
         history.record(again.won(20))?;
-        let row = history.summary()?.for_variant(Variant::KLONDIKE_DRAW_THREE);
+        let row = history.summary()?.for_variant(SpecGame::DRAW_THREE);
         assert_eq!((row.wins, row.abandoned, row.played()), (4, 1, 5));
         assert_eq!((row.current_streak, row.best_streak), (2, 2));
         assert_eq!(history.recent()?.len(), 4);
@@ -1376,7 +1326,7 @@ mod tests {
         let old = decode(id, data.as_bytes(), WIN_MAGIC)?;
         assert_eq!(
             old.deal.variant,
-            Variant::from_game_id("spider-1suit").unwrap()
+            SpecGame::from_game_id("spider-1suit").unwrap()
         );
         // Old records stay readable; new ones use the registry id.
         assert_eq!(
@@ -1384,7 +1334,7 @@ mod tests {
             data.replace("spider-1", "spider-1suit")
         );
         let mut two = Attempt::start(Deal {
-            variant: Variant::from_game_id("spider-2suit").unwrap(),
+            variant: SpecGame::from_game_id("spider-2suit").unwrap(),
             ..old.deal
         });
         let abandoned = two.progress(9);
@@ -1395,25 +1345,25 @@ mod tests {
         let summary = history.summary()?;
         assert_eq!(
             summary
-                .for_variant(Variant::from_game_id("spider-1suit").unwrap())
+                .for_variant(SpecGame::from_game_id("spider-1suit").unwrap())
                 .wins,
             1
         );
         assert_eq!(
             summary
-                .for_variant(Variant::from_game_id("spider-1suit").unwrap())
+                .for_variant(SpecGame::from_game_id("spider-1suit").unwrap())
                 .abandoned,
             0
         );
         assert_eq!(
             summary
-                .for_variant(Variant::from_game_id("spider-2suit").unwrap())
+                .for_variant(SpecGame::from_game_id("spider-2suit").unwrap())
                 .wins,
             0
         );
         assert_eq!(
             summary
-                .for_variant(Variant::from_game_id("spider-2suit").unwrap())
+                .for_variant(SpecGame::from_game_id("spider-2suit").unwrap())
                 .abandoned,
             1
         );
@@ -1428,11 +1378,11 @@ mod tests {
         let summary = history.summary()?;
         assert_eq!(
             summary
-                .for_variant(Variant::from_game_id("spider-1suit").unwrap())
+                .for_variant(SpecGame::from_game_id("spider-1suit").unwrap())
                 .played(),
             1
         );
-        let row = summary.for_variant(Variant::from_game_id("spider-2suit").unwrap());
+        let row = summary.for_variant(SpecGame::from_game_id("spider-2suit").unwrap());
         assert_eq!((row.wins, row.abandoned, row.played()), (1, 0, 1));
         std::fs::remove_dir_all(path)
     }
@@ -1463,7 +1413,7 @@ mod tests {
         assert_eq!(
             history
                 .summary()?
-                .for_variant(Variant::KLONDIKE_DRAW_ONE)
+                .for_variant(SpecGame::DRAW_ONE)
                 .best_score,
             None
         );
@@ -1474,8 +1424,8 @@ mod tests {
             })
             .won_with_score(30, |_| Some(RecordedScore::Standard(points)))
         };
-        let draw_one = scored_win(Variant::KLONDIKE_DRAW_ONE, 0);
-        let draw_three = scored_win(Variant::KLONDIKE_DRAW_THREE, 450);
+        let draw_one = scored_win(SpecGame::DRAW_ONE, 0);
+        let draw_three = scored_win(SpecGame::DRAW_THREE, 450);
         assert!(history.record(draw_one)?);
         assert!(history.record(draw_three)?);
         assert_eq!(history.get(draw_one.attempt)?, Some(draw_one));
@@ -1499,15 +1449,15 @@ mod tests {
             )?,
             Some(lost)
         );
-        let freecell = scored_win(Variant::from_game_id("freecell").unwrap(), 10);
+        let freecell = scored_win(SpecGame::from_game_id("freecell").unwrap(), 10);
         assert!(history.record(freecell).is_err());
         let summary = history.summary()?;
         assert_eq!(
-            summary.for_variant(Variant::KLONDIKE_DRAW_ONE).best_score,
+            summary.for_variant(SpecGame::DRAW_ONE).best_score,
             Some(RecordedScore::Standard(0))
         );
         assert_eq!(
-            summary.for_variant(Variant::KLONDIKE_DRAW_THREE).best_score,
+            summary.for_variant(SpecGame::DRAW_THREE).best_score,
             Some(RecordedScore::Standard(450))
         );
         assert_eq!(summary.total.best_score, None);
@@ -1520,7 +1470,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("solgame-natural-{}", AttemptId::new().key()));
         let history = History::new(dir.clone());
         let deal = |id| Deal {
-            variant: Variant::from_game_id(id).unwrap(),
+            variant: SpecGame::from_game_id(id).unwrap(),
             shuffle_version: 1,
             seed: 5,
         };
@@ -1573,7 +1523,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("solgame-warned-{}", AttemptId::new().key()));
         let history = History::new(dir.clone());
         let deal = Deal {
-            variant: Variant::KLONDIKE_DRAW_ONE,
+            variant: SpecGame::DRAW_ONE,
             shuffle_version: 1,
             seed: 7,
         };
@@ -1761,7 +1711,7 @@ mod tests {
         let id = AttemptId::new();
         let data = format!("SOLGAME-WIN-1\n{}\nklondike-1\n1\n5\n1234\n42\n", id.key());
         let win = decode(id, data.as_bytes(), WIN_MAGIC)?;
-        assert_eq!(win.deal.variant, Variant::KLONDIKE_DRAW_ONE);
+        assert_eq!(win.deal.variant, SpecGame::DRAW_ONE);
         assert_eq!(win.deal.seed, 5);
         assert_eq!(win.elapsed_ms, 1234);
         assert_eq!(win.moves, 42);

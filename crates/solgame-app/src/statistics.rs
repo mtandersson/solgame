@@ -7,9 +7,10 @@ use crate::{
     shortcut_button,
 };
 use solgame_app::history::{
-    AttemptId, Entry, History, Outcome, RecordedScore, Summary, Variant, Win, WinStats,
+    AttemptId, Entry, History, Outcome, RecordedScore, Summary, Win, WinStats,
 };
 use solgame_app::platform::{local_time, wall_clock};
+use solgame_app::spec_game::SpecGame;
 use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::sync::OnceLock;
@@ -79,7 +80,7 @@ impl Sort {
     }
 
     /// Games without a value come last whichever way the column is sorted.
-    fn compare(self, summary: &Summary, a: Variant, b: Variant) -> Ordering {
+    fn compare(self, summary: &Summary, a: SpecGame, b: SpecGame) -> Ordering {
         let turned = |order: Ordering| if self.down { order.reverse() } else { order };
         if self.column == 0 {
             return turned(a.title().to_lowercase().cmp(&b.title().to_lowercase()));
@@ -120,9 +121,9 @@ impl Sort {
 #[derive(Default)]
 pub struct Statistics {
     /// The rows: every built-in game, then the player's own rules that have a record.
-    games: Vec<Variant>,
+    games: Vec<SpecGame>,
     /// The games in the table, filtered and sorted.
-    shown: Vec<Variant>,
+    shown: Vec<SpecGame>,
     listed: Games,
     sort: Option<Sort>,
     /// Count only what was recorded since the app was started.
@@ -134,7 +135,7 @@ pub struct Statistics {
     one_game: bool,
     span: charts::Span,
     selected: usize,
-    armed: Option<Option<Variant>>,
+    armed: Option<Option<SpecGame>>,
     failed: bool,
     /// Start date and local time of each listed attempt.
     pub dates: Vec<String>,
@@ -145,10 +146,10 @@ pub struct Statistics {
     /// Which outcomes the past-deals list shows (None = all).
     pub filter: Option<Outcome>,
     /// The patience on the board when the panel opened, and whether the list is limited to it.
-    current: Option<Variant>,
+    current: Option<SpecGame>,
     pub only_current: bool,
     /// The game whose high scores the list shows instead of the past deals.
-    pub high_scores: Option<Variant>,
+    pub high_scores: Option<SpecGame>,
 }
 
 /// Gregorian civil date from Unix days, using March-based 400-year eras.
@@ -187,10 +188,10 @@ fn date_and_time(time: SystemTime) -> String {
 }
 
 impl Statistics {
-    pub fn open(&mut self, variant: Variant) {
+    pub fn open(&mut self, variant: SpecGame) {
         *self = Self {
             current: Some(variant),
-            games: Variant::all().to_vec(),
+            games: SpecGame::all().to_vec(),
             ..Self::default()
         };
         self.include(variant);
@@ -198,7 +199,7 @@ impl Statistics {
         self.select(Some(variant));
     }
 
-    fn select(&mut self, game: Option<Variant>) {
+    fn select(&mut self, game: Option<SpecGame>) {
         self.selected = self
             .shown
             .iter()
@@ -206,7 +207,7 @@ impl Statistics {
             .unwrap_or(0);
     }
 
-    fn game(&self) -> Option<Variant> {
+    fn game(&self) -> Option<SpecGame> {
         self.shown.get(self.selected).copied()
     }
 
@@ -265,7 +266,7 @@ impl Statistics {
             let game = self.game().filter(|_| self.one_game);
             Some(format!(
                 "{} · dates in UTC",
-                game.map_or("All games", Variant::title)
+                game.map_or("All games", SpecGame::title)
             ))
         } else {
             self.session
@@ -273,7 +274,7 @@ impl Statistics {
         }
     }
     /// Add a row for `variant` if it is not a built-in game.
-    fn include(&mut self, variant: Variant) {
+    fn include(&mut self, variant: SpecGame) {
         if !self.games.contains(&variant) {
             self.games.push(variant);
         }
@@ -567,7 +568,7 @@ impl Statistics {
         } else if let Some(scope) = self.armed {
             format!(
                 "Reset {}? Esc cancels.",
-                scope.map_or("all games", Variant::title)
+                scope.map_or("all games", SpecGame::title)
             )
         } else {
             format!(
@@ -697,7 +698,7 @@ mod tests {
         stats.charts = true;
         assert_eq!(stats.title(true), "Charts");
         assert_eq!(stats.title(false), "Past deals");
-        stats.high_scores = Some(Variant::KLONDIKE_DRAW_ONE);
+        stats.high_scores = Some(SpecGame::DRAW_ONE);
         assert_eq!(stats.title(false), "High scores");
         stats.charts = false;
         assert_eq!(stats.title(true), "Statistics");
@@ -713,22 +714,22 @@ mod tests {
             seed: 3,
         };
         history
-            .record(Attempt::start(deal(Variant::from_game_id("spider-1suit").unwrap())).won(5))?;
+            .record(Attempt::start(deal(SpecGame::from_game_id("spider-1suit").unwrap())).won(5))?;
         history.record_lost(
-            Attempt::start(deal(Variant::from_game_id("spider-1suit").unwrap())).progress(2),
+            Attempt::start(deal(SpecGame::from_game_id("spider-1suit").unwrap())).progress(2),
         )?;
         history.record_abandoned(
-            Attempt::start(deal(Variant::from_game_id("easthaven").unwrap())).progress(1),
+            Attempt::start(deal(SpecGame::from_game_id("easthaven").unwrap())).progress(1),
         )?;
         let mut stats = Statistics::default();
-        stats.open(Variant::from_game_id("spider-1suit").unwrap());
+        stats.open(SpecGame::from_game_id("spider-1suit").unwrap());
         assert_eq!(stats.load(&history).unwrap().len(), 3);
         stats.only_current = true;
         let spider = stats.load(&history).unwrap();
         assert_eq!(spider.len(), 2);
         assert!(spider
             .iter()
-            .all(|w| w.deal.variant == Variant::from_game_id("spider-1suit").unwrap()));
+            .all(|w| w.deal.variant == SpecGame::from_game_id("spider-1suit").unwrap()));
         stats.cycle_filter();
         let won = stats.load(&history).unwrap();
         assert_eq!(
@@ -747,7 +748,7 @@ mod tests {
     fn own_rules_get_a_row_of_their_own_apart_from_the_built_in_game() -> std::io::Result<()> {
         let dir = std::env::temp_dir().join(format!("solgame-own-stats-{}", std::process::id()));
         let history = History::new(dir.clone());
-        let own = Variant::from_game_id("klondike-draw1--d2").unwrap();
+        let own = SpecGame::from_game_id("klondike-draw1--d2").unwrap();
         history.record(
             Attempt::start(Deal {
                 variant: own,
@@ -757,14 +758,14 @@ mod tests {
             .won(5),
         )?;
         let mut stats = Statistics::default();
-        stats.open(Variant::KLONDIKE_DRAW_ONE);
+        stats.open(SpecGame::DRAW_ONE);
         assert!(!stats.games.contains(&own));
         stats.summarize(&history).unwrap();
         stats.summarize(&history).unwrap();
         assert_eq!(stats.games.iter().filter(|v| **v == own).count(), 1);
         let summary = history.summary()?;
         assert_eq!(summary.for_variant(own).wins, 1);
-        assert_eq!(summary.for_variant(Variant::KLONDIKE_DRAW_ONE).played(), 0);
+        assert_eq!(summary.for_variant(SpecGame::DRAW_ONE).played(), 0);
         std::fs::remove_dir_all(dir)
     }
 
@@ -773,7 +774,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("solgame-sort-{}", std::process::id()));
         let history = History::new(dir.clone());
         let [spider, easthaven, cruel] =
-            ["spider-1suit", "easthaven", "cruel"].map(|id| Variant::from_game_id(id).unwrap());
+            ["spider-1suit", "easthaven", "cruel"].map(|id| SpecGame::from_game_id(id).unwrap());
         let start = |variant| {
             Attempt::start(Deal {
                 variant,
@@ -826,7 +827,7 @@ mod tests {
         let history = History::new(dir.clone());
         let win = |seed| {
             Attempt::start(Deal {
-                variant: Variant::KLONDIKE_DRAW_ONE,
+                variant: SpecGame::DRAW_ONE,
                 shuffle_version: 1,
                 seed,
             })
@@ -842,7 +843,7 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(20));
         history.record(win(2))?;
         let mut stats = Statistics::default();
-        stats.open(Variant::KLONDIKE_DRAW_ONE);
+        stats.open(SpecGame::DRAW_ONE);
         assert_eq!(stats.summarize(&history).unwrap().total.wins, 2);
         stats.session = true;
         assert_eq!(stats.summarize(&history).unwrap().total.wins, 1);

@@ -2,7 +2,7 @@
 //! They show the piles where the table deals them, not particular cards.
 use super::layout::Layout as PickerLayout;
 use super::own_rules::Editor;
-use super::{Catalog, PlayStatus, Variant, STATUS_CHIPS, VARIANTS};
+use super::{Catalog, PlayStatus, SpecGame, STATUS_CHIPS};
 use crate::art::{plate, rgb, shortened, strong, text_width, turned, words};
 use crate::dialog_style;
 use crate::help_map::Map;
@@ -85,7 +85,7 @@ impl PickerLayout {
         let gallery = self.control(GALLERY);
         let rows = ((gallery.h + 6.) / self.row_pitch()) as usize;
         let columns = self.columns();
-        columns * rows.clamp(1, VARIANTS.len().div_ceil(columns))
+        columns * rows.clamp(1, SpecGame::all().len().div_ceil(columns))
     }
 
     fn row_pitch(self) -> f32 {
@@ -222,7 +222,7 @@ pub(super) const fn family_name(f: Family) -> &'static str {
 }
 pub(super) fn families() -> Vec<Family> {
     let mut list = Vec::new();
-    for &v in VARIANTS.iter() {
+    for &v in SpecGame::all().iter() {
         let f = v.metadata().family;
         if !list.contains(&f) {
             list.push(f)
@@ -258,7 +258,7 @@ fn find(title: &str, others: &'static [&'static str], query: &str) -> Option<Fou
 }
 
 pub(super) fn match_indices(
-    entries: impl Iterator<Item = (usize, Variant, bool)>,
+    entries: impl Iterator<Item = (usize, SpecGame, bool)>,
     query: &str,
 ) -> Vec<usize> {
     entries
@@ -271,7 +271,7 @@ pub(super) fn match_indices(
 
 /// How well a game fits a `plain` query, best first: by its whole title, by
 /// words of its title, or only by another name.
-pub(super) fn closeness(game: Variant, query: &str) -> u8 {
+pub(super) fn closeness(game: SpecGame, query: &str) -> u8 {
     if plain(game.title()) == query.trim() {
         0
     } else if find(game.title(), &[], query).is_some() {
@@ -282,7 +282,7 @@ pub(super) fn closeness(game: Variant, query: &str) -> u8 {
 }
 
 /// A game's title, with the other name that the search found it by.
-fn found_title(game: Variant, query: &str) -> String {
+fn found_title(game: SpecGame, query: &str) -> String {
     match find(game.title(), game.metadata().other_names, &plain(query)) {
         Some(Found::ByOtherName(other)) => format!("{} ({other})", game.title()),
         _ => game.title().into(),
@@ -454,7 +454,7 @@ thread_local! {
     static MAPS: RefCell<HashMap<MapKey, Option<Rc<Map>>>> = RefCell::default();
 }
 
-fn opening_map(v: Variant) -> Option<Rc<Map>> {
+fn opening_map(v: SpecGame) -> Option<Rc<Map>> {
     let key = (v.spec().id.as_str(), card_spacing::factor().to_bits());
     MAPS.with_borrow_mut(|maps| {
         maps.entry(key)
@@ -463,7 +463,7 @@ fn opening_map(v: Variant) -> Option<Rc<Map>> {
     })
 }
 
-fn diagram(v: Variant, r: Rect) {
+fn diagram(v: SpecGame, r: Rect) {
     plate(r, 4., rgb(0x275947));
     let Some(map) = opening_map(v) else {
         return;
@@ -528,7 +528,7 @@ fn detail(c: &Catalog) {
         .stats
         .as_ref()
         .and_then(|s| s.as_ref().ok())
-        .map(|s| s.for_variant(v.history_variant()));
+        .map(|s| s.for_variant(v));
     label(
         &stats.map_or_else(
             || "Record unavailable".into(),
@@ -560,7 +560,7 @@ fn detail(c: &Catalog) {
         }
         label(&line, x, y, 14., w, palette().muted);
     };
-    paragraph(v.details(), 385., 3);
+    paragraph(v.metadata().rules.summary, 385., 3);
     if !m.other_names.is_empty() {
         let names = format!("Also called {}.", m.other_names.join(", "));
         // Under the last button, as far down as the line above the footer.
@@ -590,12 +590,11 @@ fn detail(c: &Catalog) {
         button(OWN_RULES, own_rules_label(v), false, false);
     }
 }
-fn own_rules_label(v: Variant) -> &'static str {
-    match v {
-        Variant::Spec(game) if solgame_app::own_rules::find(game).is_some() => {
-            "Change your rules (F8)"
-        }
-        _ => "Your own rules (F8)",
+fn own_rules_label(v: SpecGame) -> &'static str {
+    if solgame_app::own_rules::find(v).is_some() {
+        "Change your rules (F8)"
+    } else {
+        "Your own rules (F8)"
     }
 }
 fn no_games(c: &Catalog) -> &'static str {
@@ -749,7 +748,7 @@ fn compact_draw(c: &Catalog, notice: Option<&str>) {
             .stats
             .as_ref()
             .and_then(|s| s.as_ref().ok())
-            .map(|s| s.for_variant(v.history_variant()));
+            .map(|s| s.for_variant(v));
         label(
             &format!(
                 "{} · {:?} · {} deck(s) · {}",
@@ -974,7 +973,7 @@ mod tests {
     use super::*;
     #[test]
     fn preview_zones_fit_within_each_thumbnail() {
-        for &v in VARIANTS.iter() {
+        for &v in SpecGame::all().iter() {
             let r = Rect::new(10., 10., 112., 62.);
             let map = opening_map(v).expect("every game has an opening map");
             let fit = thumbnail_fit(&map, r);
@@ -996,10 +995,10 @@ mod tests {
     }
     #[test]
     fn all_games_count_has_its_own_untruncated_rail_space() {
-        let c = Catalog::new(Variant::DRAW_ONE);
+        let c = Catalog::new(SpecGame::DRAW_ONE);
         let (label, count) = c.category(0);
         assert_eq!(label, "All games");
-        assert_eq!(count, VARIANTS.len());
+        assert_eq!(count, SpecGame::all().len());
         assert!(count >= 100);
         for compact in [false, true] {
             let l = PickerLayout {
@@ -1028,7 +1027,7 @@ mod tests {
 
     #[test]
     fn library_search_respects_the_filter() {
-        let games = || VARIANTS.iter().enumerate();
+        let games = || SpecGame::all().iter().enumerate();
         let all = match_indices(games().map(|(i, &v)| (i, v, true)), "klondike");
         let some = match_indices(games().map(|(i, &v)| (i, v, i % 2 == 0)), "klondike");
         assert!(some.len() < all.len());

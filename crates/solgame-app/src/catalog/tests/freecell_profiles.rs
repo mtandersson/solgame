@@ -6,19 +6,16 @@ use crate::{
 use macroquad::prelude::Vec2;
 use solgame_app::spec_game::SpecGame;
 use solgame_app::{
-    generic_board::GenericBoard,
-    generic_table::GenericTable,
-    history::{History, Variant as NativeVariant},
-    resume::Store,
+    generic_board::GenericBoard, generic_table::GenericTable, history::History, resume::Store,
 };
 use solgame_core::engine::{Game as _, RuleGame, ZoneId, ZoneRole};
 
-fn spec(id: &str) -> Variant {
+fn spec(id: &str) -> SpecGame {
     spider_spec(id)
 }
 
-fn history_variant(id: &str) -> NativeVariant {
-    NativeVariant::from_game_id(id).unwrap()
+fn history_variant(id: &str) -> SpecGame {
+    SpecGame::from_game_id(id).unwrap()
 }
 
 fn dealt(id: &str, seed: u64) -> RuleGame {
@@ -97,13 +94,13 @@ fn bakers_catalog_route_keeps_its_suit_building_through_save_and_replay() -> io:
     assert!(picker
         .matches
         .iter()
-        .any(|&i| VARIANTS[i].spec().id.as_str()
+        .any(|&i| SpecGame::all()[i].spec().id.as_str()
             == solgame_core::engine::cell_games::KING_ONLY_BAKERS));
     let original = picker
         .matches
         .iter()
         .copied()
-        .find(|&i| VARIANTS[i] == spec("bakers"))
+        .find(|&i| SpecGame::all()[i] == spec("bakers"))
         .unwrap();
     picker.select(original);
     assert!(picker.preview_input(true, false));

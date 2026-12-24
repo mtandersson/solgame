@@ -7,7 +7,8 @@ use crate::announcer::{self, Announcer};
 use crate::auto_pacing::AutoPacing;
 use crate::desktop;
 use crate::freecell_motion::{Frame, Supermove};
-use crate::history::{Attempt, AttemptId, Deal, History, RecordedScore, Variant, Win};
+use crate::history::{Attempt, AttemptId, Deal, History, RecordedScore, Win};
+use crate::spec_game::SpecGame;
 use crate::table_motion::{self, StockShape, TableMotion};
 use macroquad::prelude::Rect;
 use solgame_core::engine::registry::{Activation, BoardProfile, Strip};
@@ -66,7 +67,7 @@ pub struct GenericTable {
     pub selected: Option<Spot>,
     group: Vec<ZoneId>,
     pub message: &'static str,
-    variant: Variant,
+    variant: SpecGame,
     /// Zones that keyboard focus visits, in order.
     piles: Vec<ZoneId>,
     activation: Activation,
@@ -168,7 +169,7 @@ impl GenericTable {
     }
 
     fn from_game(game: RuleGame) -> io::Result<Self> {
-        let variant = Variant::from_game_id(game.spec().id.as_str())
+        let variant = SpecGame::from_game_id(game.spec().id.as_str())
             .ok_or_else(|| other("Game has no history identity"))?;
         let spec = game.spec();
         let profile = desktop::profile(spec);
@@ -252,7 +253,7 @@ impl GenericTable {
         Ok(table)
     }
 
-    pub fn variant(&self) -> Variant {
+    pub fn variant(&self) -> SpecGame {
         self.variant
     }
 
@@ -2326,7 +2327,7 @@ mod tests {
         assert!(table.game.is_won());
         let win = table.observe_win().unwrap();
         assert_eq!(win.deal.seed, 5);
-        assert_eq!(win.deal.variant, Variant::KLONDIKE_DRAW_ONE);
+        assert_eq!(win.deal.variant, SpecGame::DRAW_ONE);
         assert_eq!(win.moves, table.game.move_count() as u64);
         assert_eq!(table.observe_win(), None);
         assert!(table.save().is_err());
@@ -2439,7 +2440,7 @@ mod tests {
         assert_eq!(restored.game.view(), table.game.view());
         assert_eq!(
             restored.variant(),
-            Variant::from_game_id("forty-thieves").unwrap()
+            SpecGame::from_game_id("forty-thieves").unwrap()
         );
         assert_eq!(restored.save()?.attempt, save.attempt);
         restored.undo();

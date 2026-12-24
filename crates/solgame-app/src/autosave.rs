@@ -2,7 +2,6 @@
 //! game IDs can select a slot, including Klondike's distinct Vegas profiles.
 use crate::{
     appearance::{save_config, user_config},
-    variant::{Variant, VARIANTS},
     PreparedCheckpoint,
 };
 #[cfg(any(test, target_arch = "wasm32"))]
@@ -23,10 +22,10 @@ use solgame_core::{
 };
 use std::{io, path::Path};
 
-pub fn id(variant: Variant, mode: Mode) -> &'static str {
+pub fn id(variant: SpecGame, mode: Mode) -> &'static str {
     match (variant, mode) {
-        (Variant::DRAW_ONE, Mode::Vegas) => VEGAS_DRAW1,
-        (Variant::DRAW_THREE, Mode::Vegas) => VEGAS_DRAW3,
+        (SpecGame::DRAW_ONE, Mode::Vegas) => VEGAS_DRAW1,
+        (SpecGame::DRAW_THREE, Mode::Vegas) => VEGAS_DRAW3,
         _ => variant.spec().id.as_str(),
     }
 }
@@ -275,10 +274,10 @@ fn marker_id(record: &str) -> Result<&str, String> {
     } else {
         return Err("Invalid legacy last-game record".into());
     };
-    if !VARIANTS
+    if !SpecGame::all()
         .iter()
         .copied()
-        .chain(SpecGame::from_id(game_id).map(Variant::Spec))
+        .chain(SpecGame::from_id(game_id))
         .any(|v| [id(v, Mode::None), id(v, Mode::Vegas)].contains(&game_id))
     {
         return Err("Invalid last-game record".into());
@@ -462,7 +461,7 @@ mod tests {
     use super::*;
     use crate::column_spot;
     use solgame_app::generic_table::{GenericTable, Spot};
-    use solgame_app::history::{AttemptId, Deal, Variant, Win};
+    use solgame_app::history::{AttemptId, Deal, Win};
     use solgame_core::engine::ZoneRole;
     use solgame_core::{scoring::Mode, DrawProfile};
     use std::time::Instant;
@@ -561,7 +560,7 @@ mod tests {
         history.as_ref().unwrap().record(Win {
             attempt: AttemptId::from_bytes(&save.attempt).unwrap(),
             deal: Deal {
-                variant: Variant::from_game_id("freecell").unwrap(),
+                variant: SpecGame::from_game_id("freecell").unwrap(),
                 seed: save.deal.seed,
                 shuffle_version: save.deal.shuffle_revision,
             },

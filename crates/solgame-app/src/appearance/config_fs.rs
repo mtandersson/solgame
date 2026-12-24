@@ -1,6 +1,6 @@
 //! Filesystem helpers shared by locally stored preferences.
 
-use crate::variant::Variant;
+use solgame_app::spec_game::SpecGame;
 use solgame_app::{backup, files, platform};
 use std::{
     io::{self, Read as _},
@@ -65,7 +65,7 @@ pub(crate) fn read_game_keys(path: &Path, header: &str, limit: usize) -> io::Res
     // An unfinished last line that names no game is a cut-off key, not a game
     // from another build.
     if !text.ends_with('\n') {
-        keys.pop_if(|key| Variant::from_favorite_key(key).is_none());
+        keys.pop_if(|key| SpecGame::from_key(key).is_none());
     }
     Ok(keys)
 }

@@ -12,9 +12,8 @@ use crate::{
     art::{centered, plate, rgb, shortened, words},
     dialog_style,
     palette::palette,
-    variant::Variant,
 };
-use solgame_app::history::Variant as HistoryVariant;
+use solgame_app::spec_game::SpecGame;
 use std::path::Path;
 
 /// Frozen list of patiences the daily challenge draws from, version 1.
@@ -117,9 +116,9 @@ fn mix(mut x: u64) -> u64 {
 }
 
 /// The patience and deal number for a day.
-pub fn challenge(day: Day) -> (Variant, u64) {
+pub fn challenge(day: Day) -> (SpecGame, u64) {
     let key = POOL_V1[(mix(day as u64 ^ 0x5eed) % POOL_V1.len() as u64) as usize];
-    let variant = Variant::from_favorite_key(key).expect("the daily pool lists real patiences");
+    let variant = SpecGame::from_key(key).expect("the daily pool lists real patiences");
     (variant, mix(day as u64) % 4_000_000_000)
 }
 
@@ -143,11 +142,11 @@ impl Status {
 
 pub struct Record {
     attempted: Vec<Day>,
-    wins: Vec<(HistoryVariant, u64)>,
+    wins: Vec<(SpecGame, u64)>,
 }
 
 impl Record {
-    pub fn new(attempted: Vec<Day>, wins: Vec<(HistoryVariant, u64)>) -> Self {
+    pub fn new(attempted: Vec<Day>, wins: Vec<(SpecGame, u64)>) -> Self {
         Self { attempted, wins }
     }
 
@@ -156,7 +155,7 @@ impl Record {
         if self
             .wins
             .iter()
-            .any(|&(won, s)| won == variant.history_variant() && s == seed)
+            .any(|&(won, s)| won == variant && s == seed)
         {
             Status::Won
         } else if self.attempted.contains(&day) {
@@ -428,7 +427,7 @@ impl Daily {
             rgb(p.accent),
         );
         words(
-            &shortened(variant.details(), 13., 460.),
+            &shortened(variant.metadata().rules.summary, 13., 460.),
             270.,
             516.,
             13.,
@@ -476,7 +475,7 @@ mod tests {
     #[test]
     fn the_pool_lists_real_patiences_and_the_pick_is_frozen() {
         for key in POOL_V1 {
-            assert!(Variant::from_favorite_key(key).is_some(), "{key}");
+            assert!(SpecGame::from_key(key).is_some(), "{key}");
         }
         // Frozen values: if these change, past days would play something else.
         let day = from_civil(2026, 12, 20);
@@ -484,10 +483,10 @@ mod tests {
         assert_eq!(challenge(day).1, seed);
         assert_eq!(
             (Some(variant), seed),
-            (Variant::from_favorite_key(FROZEN_SAMPLE.0), FROZEN_SAMPLE.1)
+            (SpecGame::from_key(FROZEN_SAMPLE.0), FROZEN_SAMPLE.1)
         );
         let games: std::collections::HashSet<_> = (0..60)
-            .map(|offset| challenge(day + offset).0.favorite_key())
+            .map(|offset| challenge(day + offset).0.id())
             .collect();
         assert!(games.len() >= 8, "the daily games should vary: {games:?}");
     }
@@ -502,10 +501,10 @@ mod tests {
         assert_eq!(none.status(day), Status::NotPlayed);
         let started = Record::new(vec![day], vec![]);
         assert_eq!(started.status(day), Status::Attempted);
-        let won = Record::new(vec![day], vec![(variant.history_variant(), seed)]);
+        let won = Record::new(vec![day], vec![(variant, seed)]);
         assert_eq!(won.status(day), Status::Won);
         // The same game on another deal number is not that day's win.
-        let other = Record::new(vec![], vec![(variant.history_variant(), seed + 1)]);
+        let other = Record::new(vec![], vec![(variant, seed + 1)]);
         assert_eq!(other.status(day), Status::NotPlayed);
     }
 

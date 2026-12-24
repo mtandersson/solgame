@@ -1,13 +1,13 @@
 use super::*;
 use solgame_app::history::{AttemptId, Deal, Win};
 
-fn record(variant: Variant, serial: u64) -> Win {
+fn record(variant: SpecGame, serial: u64) -> Win {
     let mut bytes = [0; 28];
     bytes[..8].copy_from_slice(&serial.to_le_bytes());
     Win {
         attempt: AttemptId::from_bytes(&bytes).unwrap(),
         deal: Deal {
-            variant: variant.history_variant(),
+            variant,
             shuffle_version: 1,
             seed: serial,
         },
@@ -17,12 +17,12 @@ fn record(variant: Variant, serial: u64) -> Win {
     }
 }
 
-fn games(picker: &mut Catalog, status: PlayStatus) -> Vec<Variant> {
+fn games(picker: &mut Catalog, status: PlayStatus) -> Vec<SpecGame> {
     let at = PlayStatus::ALL.iter().position(|&s| s == status).unwrap();
     picker.choose_status(at + 1);
     assert_eq!(picker.status_position(), at + 1);
     assert_eq!(picker.status_count(status), Some(picker.matches.len()));
-    picker.matches.iter().map(|&i| VARIANTS[i]).collect()
+    picker.matches.iter().map(|&i| SpecGame::all()[i]).collect()
 }
 
 #[test]
@@ -31,21 +31,21 @@ fn status_filters_follow_history_saves_and_the_deal_on_the_table() -> io::Result
     let history = History::new(dir.clone());
     history.record(record(crate::spider_spec("freecell"), 1))?;
     history.record_abandoned(record(crate::spider_spec("freecell"), 2))?;
-    history.record_lost(record(Variant::from_favorite_key("yukon").unwrap(), 3))?;
-    history.record_abandoned(record(Variant::from_favorite_key("pyramid").unwrap(), 4))?;
+    history.record_lost(record(SpecGame::from_key("yukon").unwrap(), 3))?;
+    history.record_abandoned(record(SpecGame::from_key("pyramid").unwrap(), 4))?;
     let summary = history.summary();
     std::fs::remove_dir_all(&dir)?;
 
-    let mut picker = Catalog::new(Variant::DRAW_ONE);
+    let mut picker = Catalog::new(SpecGame::DRAW_ONE);
     picker.stats = Some(Ok(summary?));
-    let saved = VARIANTS
+    let saved = SpecGame::all()
         .iter()
-        .position(|&v| v == Variant::from_favorite_key("russian").unwrap())
+        .position(|&v| v == SpecGame::from_key("russian").unwrap())
         .unwrap();
     picker.saved[saved] = true;
     picker.unfinished[saved] = true;
     // A save that cannot be continued now still means the game was started.
-    let parked = VARIANTS
+    let parked = SpecGame::all()
         .iter()
         .position(|&v| v == crate::spider_spec("bakers"))
         .unwrap();
@@ -59,23 +59,23 @@ fn status_filters_follow_history_saves_and_the_deal_on_the_table() -> io::Result
         [crate::spider_spec("freecell")]
     );
     let not_won = games(&mut picker, PlayStatus::NotWon);
-    assert_eq!(not_won.len(), VARIANTS.len() - 1);
+    assert_eq!(not_won.len(), SpecGame::all().len() - 1);
     assert!(!not_won.contains(&crate::spider_spec("freecell")));
     let going = games(&mut picker, PlayStatus::InProgress);
     assert_eq!(going.len(), 2);
     assert!(
-        going.contains(&Variant::from_favorite_key("russian").unwrap())
+        going.contains(&SpecGame::from_key("russian").unwrap())
             && going.contains(&crate::spider_spec("spider-1suit"))
     );
     let fresh = games(&mut picker, PlayStatus::Unplayed);
-    assert_eq!(fresh.len() + started.len(), VARIANTS.len());
+    assert_eq!(fresh.len() + started.len(), SpecGame::all().len());
     assert!(started.iter().all(|v| !fresh.contains(v)));
     Ok(())
 }
 
 #[test]
 fn status_combines_with_category_search_and_favorites_and_clears() {
-    let mut picker = Catalog::new(Variant::DRAW_ONE);
+    let mut picker = Catalog::new(SpecGame::DRAW_ONE);
     picker.stats = Some(Ok(Summary::default()));
     let spider = picker
         .families
@@ -84,12 +84,12 @@ fn status_combines_with_category_search_and_favorites_and_clears() {
         .unwrap();
     let not_won = PlayStatus::ALL.len();
     picker.choose_status(not_won);
-    assert_eq!(picker.matches.len(), VARIANTS.len());
+    assert_eq!(picker.matches.len(), SpecGame::all().len());
     // The status stays when the category changes, and its count follows.
     picker.choose_filter(FIRST_FAMILY + spider);
     assert_eq!(picker.status, Some(PlayStatus::NotWon));
     let spiders = picker.matches.len();
-    assert!(spiders > 0 && spiders < VARIANTS.len());
+    assert!(spiders > 0 && spiders < SpecGame::all().len());
     assert_eq!(picker.status_count(PlayStatus::Unplayed), Some(spiders));
     picker.query = "four".into();
     picker.rebuild();
@@ -102,9 +102,9 @@ fn status_combines_with_category_search_and_favorites_and_clears() {
     picker.choose_status(0);
     assert_eq!((picker.status, picker.matches.len()), (None, spiders));
 
-    picker.favorites = VARIANTS
+    picker.favorites = SpecGame::all()
         .iter()
-        .map(|&v| v == Variant::from_favorite_key("yukon").unwrap())
+        .map(|&v| v == SpecGame::from_key("yukon").unwrap())
         .collect();
     picker.choose_filter(1);
     picker.choose_status(not_won);
@@ -113,15 +113,15 @@ fn status_combines_with_category_search_and_favorites_and_clears() {
 
 #[test]
 fn unreadable_history_is_not_reported_as_not_started() {
-    let mut picker = Catalog::new(Variant::DRAW_ONE);
+    let mut picker = Catalog::new(SpecGame::DRAW_ONE);
     picker.stats = Some(Err(()));
-    picker.mark_live(Variant::DRAW_ONE);
+    picker.mark_live(SpecGame::DRAW_ONE);
     picker.choose_status(1);
     assert!(picker.matches.is_empty() && picker.status_unreadable());
     assert_eq!(picker.status_count(PlayStatus::Unplayed), None);
     // Saves do not depend on history.
     assert_eq!(
         games(&mut picker, PlayStatus::InProgress),
-        [Variant::DRAW_ONE]
+        [SpecGame::DRAW_ONE]
     );
 }

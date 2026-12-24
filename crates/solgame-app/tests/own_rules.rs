@@ -1,8 +1,9 @@
 //! A built-in game with the player's own rules, from play to storage.
+use solgame_app::spec_game::SpecGame;
 use solgame_app::{
     generic_board::GenericBoard,
     generic_table::GenericTable,
-    history::{Attempt, Deal, History, Variant},
+    history::{Attempt, Deal, History},
     resume::Store,
 };
 use solgame_core::engine::{
@@ -44,7 +45,7 @@ fn an_unfinished_deal_reloads_from_its_own_slot_with_its_own_rules() -> std::io:
 #[test]
 fn history_keeps_the_rules_a_deal_was_played_with() -> std::io::Result<()> {
     let dir = scratch("history");
-    let variant = Variant::from_game_id(OWN).unwrap();
+    let variant = SpecGame::from_game_id(OWN).unwrap();
     let deal = Deal {
         variant,
         shuffle_version: 1,

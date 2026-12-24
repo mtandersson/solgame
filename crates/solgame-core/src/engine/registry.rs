@@ -824,6 +824,11 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::memory::zebra::DEFINITION,
     crate::games::memory::double_concentration::DEFINITION,
     crate::games::memory::little_concentration::DEFINITION,
+    crate::games::klondike::kingsley::DEFINITION,
+    crate::games::freecell::inverted_freecell::DEFINITION,
+    crate::games::spider::inverted_one_suit::DEFINITION,
+    crate::games::spider::inverted_two_suits::DEFINITION,
+    crate::games::spider::inverted_four_suits::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1729,6 +1734,11 @@ mod tests {
             crate::games::memory::zebra::zebra(),
             crate::games::memory::double_concentration::double_concentration(),
             crate::games::memory::little_concentration::little_concentration(),
+            crate::games::klondike::kingsley::kingsley(),
+            crate::games::freecell::inverted_freecell::inverted_freecell(),
+            crate::games::spider::inverted_one_suit::inverted_one_suit(),
+            crate::games::spider::inverted_two_suits::inverted_two_suits(),
+            crate::games::spider::inverted_four_suits::inverted_four_suits(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

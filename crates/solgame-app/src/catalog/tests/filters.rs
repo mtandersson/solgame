@@ -126,10 +126,10 @@ fn decks_and_difficulty_combine_with_group_search_status_and_favorites() {
     assert_eq!(picker.status_count(PlayStatus::Unplayed), Some(hard.len()));
     picker.query = "four".into();
     picker.rebuild();
-    assert_eq!(ids(&picker), ["spider-4suit"]);
+    assert_eq!(ids(&picker), ["spider-4suit", "inverted-spider-4suit"]);
 
     // An unwon game is only picked among the games that are listed.
-    picker.arm_surprise(Ok(HashSet::new()), || 7);
+    picker.arm_surprise(Ok(HashSet::new()), || 6);
     assert_eq!(picker.surprise, Some(Surprise::Picked));
     assert_eq!(picker.selected, picker.matches[0]);
 

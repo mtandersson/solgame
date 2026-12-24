@@ -1214,7 +1214,11 @@ fn auto_finishes_every_game_that_collects_runs() {
             game.state.zones[place.index()] = jokers;
         }
         let mut run: Vec<CardState> = Vec::new();
-        for rank in Rank::ALL.into_iter().rev() {
+        let mut ranks = Rank::ALL;
+        if collect.link.rank != RankStep::Ascending {
+            ranks.reverse();
+        }
+        for rank in ranks {
             let at = deck
                 .iter()
                 .position(|card| {

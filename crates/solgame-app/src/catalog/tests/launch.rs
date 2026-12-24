@@ -110,7 +110,9 @@ fn filter_disarms_confirmation_and_cannot_start_empty_results() {
     assert!(picker.start().is_none());
     picker.query = "sPiDer suit".into();
     picker.rebuild();
-    assert_eq!(picker.matches, vec![3, 7, 8]);
+    assert_eq!(picker.matches[..3], [3, 7, 8]);
+    let names = picker.matches.iter().map(|&i| picker.games[i].title());
+    assert!(names.into_iter().all(|name| name.contains("Spider")));
     assert!(picker.start().is_none());
     assert_eq!(picker.start(), Some(crate::spider_spec("spider-1suit")));
     picker.query = "missing".into();

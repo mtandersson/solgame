@@ -382,6 +382,12 @@ fn finished_run(spec: &GameSpec, collect: &CollectRule) -> Option<&'static str> 
             (RankStep::Descending, ColourRule::Alternating, SuitRule::Any) => {
                 "runs from King down to Ace, each in alternating colours"
             }
+            (RankStep::Ascending, ColourRule::Any, SuitRule::Same) if one_suit => {
+                "runs from Ace up to King"
+            }
+            (RankStep::Ascending, ColourRule::Any, SuitRule::Same) => {
+                "runs from Ace up to King, each in a single suit"
+            }
             (RankStep::DescendingWrap, ColourRule::Any, SuitRule::Same) => {
                 "runs of thirteen cards going down, each in a single suit and from any rank"
             }
@@ -936,6 +942,12 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
                 }
                 "runs from King down to Ace" => {
                     "A full run from King to Ace goes to the foundations by itself."
+                }
+                "runs from Ace up to King" => {
+                    "A full run from Ace to King goes to the foundations by itself."
+                }
+                "runs from Ace up to King, each in a single suit" => {
+                    "A full run from Ace to King in one suit goes to the foundations by itself."
                 }
                 text if text.ends_with("alternating colours") => {
                     "A full run from King to Ace in alternating colours goes to the foundations by \

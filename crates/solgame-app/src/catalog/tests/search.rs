@@ -22,7 +22,10 @@ fn library_scopes_search_and_keeps_real_selection_on_sort() {
             .iter()
             .map(|&i| VARIANTS[i])
             .collect::<Vec<_>>(),
-        [crate::spider_spec("spider-4suit")]
+        [
+            crate::spider_spec("spider-4suit"),
+            crate::spider_spec("inverted-spider-4suit"),
+        ]
     );
     picker.query.clear();
     picker.sort = Sort::Name;

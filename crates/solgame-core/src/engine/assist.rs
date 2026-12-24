@@ -849,7 +849,10 @@ pub fn collection_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     if game.is_won()
         || !matches!(
             (len, link.rank),
-            (13, RankStep::Descending | RankStep::DescendingWrap) | (4, RankStep::Equal)
+            (
+                13,
+                RankStep::Descending | RankStep::DescendingWrap | RankStep::Ascending
+            ) | (4, RankStep::Equal)
         )
         || spec
             .rules

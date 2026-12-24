@@ -24,6 +24,7 @@ pub(crate) mod freecell_four_deck;
 pub(crate) mod freecell_three_deck;
 pub(crate) mod halfcell;
 pub(crate) mod headquarters;
+pub(crate) mod inverted_freecell;
 pub(crate) mod joker_freecell;
 pub(crate) mod king_cell;
 pub(crate) mod king_only_bakers;

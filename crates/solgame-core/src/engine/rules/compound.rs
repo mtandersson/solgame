@@ -25,7 +25,7 @@ impl RuleGame {
             MaxRun::UnlimitedWithEmptyBuffers
                 if matches!(
                     rule.run.rank,
-                    RankStep::Descending | RankStep::DescendingWrap
+                    RankStep::Descending | RankStep::DescendingWrap | RankStep::Ascending
                 ) && rule.run.rank == rule.onto.rank
                     && rule.run.suit == SuitRule::Same =>
             {

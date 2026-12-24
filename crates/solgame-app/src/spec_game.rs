@@ -1,7 +1,6 @@
-//! Games that exist only as shared-engine specs.
+//! The app's one type for a game.
 //!
-//! A spec game has no legacy core engine and no native save opcode: its
-//! registry id is its whole identity. Catalog entries, history records,
+//! The registry ID is a game's whole identity. Catalog entries, history records,
 //! favourites and launch all come from the registry, so adding a game is one
 //! `Definition` in `solgame_core::engine::registry` and nothing here.
 

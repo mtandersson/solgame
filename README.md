@@ -88,6 +88,13 @@ cargo build --locked -p solgame-app
 cargo check --locked --target wasm32-unknown-unknown -p solgame-app --bin solgame
 ```
 
+While you work, leave out the slowest tests, which play every game or search for
+wins. The rest take well under a minute. Run all of them before merging.
+
+```sh
+cargo test --locked --workspace -- --skip every_ --skip _won --skip written_rules --skip dead_end
+```
+
 Cargo forbids unsafe code in solgame-core and denies it by default in
 solgame-app. Keep exceptions local to the function or foreign declaration
 that needs them. Use `#[expect(unsafe_code)]` and explain the safety

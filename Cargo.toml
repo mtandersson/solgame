@@ -2,3 +2,7 @@
 members = ["crates/solgame-core", "crates/solgame-app"]
 default-members = ["crates/solgame-app"]
 resolver = "2"
+
+# The tests play thousands of deals. `cargo run` keeps the plain dev profile.
+[profile.test]
+opt-level = 1

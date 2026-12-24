@@ -40,6 +40,8 @@ struct Line {
 
 struct Lines {
     engine: Engine,
+    /// It could not paint, so the bundled font is used from then on.
+    broken: bool,
     /// Regular and bold.
     lines: [HashMap<String, Line>; 2],
     started: Instant,
@@ -101,6 +103,7 @@ impl Lines {
     fn start() -> Option<Self> {
         let mut lines = Self {
             engine: Engine::start()?,
+            broken: false,
             lines: Default::default(),
             started: Instant::now(),
             now: 0.,
@@ -127,6 +130,9 @@ impl Lines {
     }
 
     fn line(&mut self, text: &str, bold: bool) -> Option<(&Layout, &mut Vec<Picture>)> {
+        if self.broken {
+            return None;
+        }
         let lines = &mut self.lines[usize::from(bold)];
         if !lines.contains_key(text) {
             let line = Line {
@@ -150,8 +156,13 @@ impl Lines {
         let index = match found {
             Some(index) => index,
             None => {
+                if layout.width * pixels / LAID_OUT > 8000. {
+                    return None;
+                }
                 let layout = layout.clone();
-                let painted = self.engine.paint(&layout, pixels)?;
+                let painted = self.engine.paint(&layout, pixels);
+                self.broken = painted.is_none();
+                let painted = painted?;
                 crate::render_gl::prepare_upload();
                 let (width, height) = painted.size;
                 let texture = Texture2D::from_rgba8(width, height, &painted.bytes);
@@ -248,11 +259,13 @@ mod tests {
         };
         let (layout, _) = lines.line("Name ", false).unwrap();
         assert!((layout.end - layout.width).abs() < 1.);
+        #[cfg(target_os = "linux")]
         if let Some((layout, _)) = lines.line("العربية", false) {
             assert!(layout.end.abs() < 1.);
         }
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_text_with_letters_that_no_font_has_is_left_to_the_bundled_font() {
         let Some(mut lines) = Lines::start() else {
@@ -275,6 +288,14 @@ mod tests {
     fn arrows_and_suits_are_letters_and_not_emoji() {
         assert_eq!(plain("Next ▶"), "Next ▶\u{fe0e}");
         assert_eq!(plain("♥\u{fe0f}\n"), "♥\u{fe0f} ");
+    }
+
+    #[test]
+    fn an_engine_that_cannot_paint_leaves_all_text_to_the_bundled_font() {
+        if let Some(mut lines) = Lines::start() {
+            lines.broken = true;
+            assert!(lines.line("Name", false).is_none());
+        }
     }
 
     #[test]

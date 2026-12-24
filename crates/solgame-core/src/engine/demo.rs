@@ -10,7 +10,8 @@ use std::{
     rc::Rc,
 };
 
-use super::{assist::hints, Action, Game, MaxRun, RuleGame, WinRule, ZoneRole};
+use super::{assist::hints, Action, Game, GameSpec, MaxRun, RankStep, RuleGame, WinRule, ZoneRole};
+use crate::Rank;
 pub use caption::caption;
 
 /// One way to play the deal, up to some point.
@@ -221,13 +222,15 @@ fn position(game: &RuleGame) -> u64 {
 }
 
 /// How promising a position looks, by what is the same in every game: cards home
-/// or gone, open cards, cards in order, empty piles and low cards that are free.
+/// or gone, open cards, cards in order, empty piles and free cards that
+/// go home early.
 fn value(game: &RuleGame) -> i32 {
     let spec = game.spec();
     let built = spec
         .rules
         .iter()
         .any(|rule| rule.to == ZoneRole::Foundation);
+    let down = homes_go_down(spec);
     let cleared = |role| match spec.win {
         WinRule::ZonesEmpty(goal) => role == goal || role == ZoneRole::Pyramid,
         _ => false,
@@ -250,19 +253,33 @@ fn value(game: &RuleGame) -> i32 {
             ZoneRole::Stock | ZoneRole::Waste => 0,
             _ => {
                 let open = zone.cards.iter().filter(|card| card.face_up);
-                let mut lowest = u8::MAX;
+                let mut first = u8::MAX;
                 let mut worth = 0;
                 for card in open {
                     let rank = card.card.rank.value();
-                    // A card on top of a lower one delays the lower one's way home.
-                    worth += if built && lowest < rank { 1 } else { 3 };
-                    lowest = lowest.min(rank);
+                    let turn = if down {
+                        Rank::King.value() - rank
+                    } else {
+                        rank
+                    };
+                    // A card on top of one that goes home earlier delays that one.
+                    worth += if built && first < turn { 1 } else { 3 };
+                    first = first.min(turn);
                 }
                 worth
             }
         };
     }
     total
+}
+
+/// Whether every foundation starts high and is built down.
+fn homes_go_down(spec: &GameSpec) -> bool {
+    let home = ZoneRole::Foundation;
+    let mut zones = spec.zones.iter();
+    let mut rules = spec.rules.iter().filter(|rule| rule.to == home);
+    zones.all(|zone| zone.role != home || zone.onto_override.is_none())
+        && rules.all(|rule| rule.onto.rank == RankStep::Descending)
 }
 
 /// How many cards in the columns lie on one that they can move together with.

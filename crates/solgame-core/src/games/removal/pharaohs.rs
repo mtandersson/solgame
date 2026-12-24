@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{add_rows, finish, pairing, Supply};
+use super::builders::{add_rows, pairing, Supply};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
@@ -10,17 +10,12 @@ use crate::engine::{GameSpec, PairMatch};
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("pharaohs", "Pharaohs", None);
 
 pub fn pharaohs() -> Arc<GameSpec> {
-    finish(pairing(
-        IDENTITY,
-        1,
-        PairMatch::Sum(13),
-        Supply::Nothing,
-        |zones| {
-            add_rows(zones, "left", 7, (0, 1));
-            add_rows(zones, "right", 6, (14, 2));
-            add_rows(zones, "small", 2, (11, 1));
-        },
-    ))
+    pairing(IDENTITY, 1, PairMatch::Sum(13), Supply::Nothing, |zones| {
+        add_rows(zones, "left", 7, (0, 1));
+        add_rows(zones, "right", 6, (14, 2));
+        add_rows(zones, "small", 2, (11, 1));
+    })
+    .finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(

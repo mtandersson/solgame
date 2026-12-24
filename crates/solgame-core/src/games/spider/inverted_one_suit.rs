@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use super::builders::finish_variant;
 use super::spider;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -13,7 +12,7 @@ const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("inverted-spider-1suit", "Inverted Spider (one suit)", None);
 
 pub fn inverted_one_suit() -> Arc<GameSpec> {
-    finish_variant(inverted(spider(false), IDENTITY))
+    inverted(spider(false), IDENTITY).finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, inverted_one_suit, CatalogDetails {

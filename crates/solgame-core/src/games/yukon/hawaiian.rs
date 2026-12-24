@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{checked, opening, single_card_feed, wide_yukon};
+use super::builders::{opening, single_card_feed, wide_yukon};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
@@ -33,7 +33,7 @@ pub fn hawaiian() -> Arc<GameSpec> {
         .for_each(|rule| rule.empty = EmptyAccepts::Any);
     let feed = single_card_feed(&spec, ZoneRole::Reserve, EmptyAccepts::Any);
     spec.rules.extend(feed);
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, hawaiian, CatalogDetails {

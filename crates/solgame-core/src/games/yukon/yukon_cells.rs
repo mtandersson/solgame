@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{checked, renamed, single_card_feed, ANY};
+use super::builders::{renamed, single_card_feed, ANY};
 use crate::engine::klondike;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -34,7 +34,7 @@ pub fn yukon_cells() -> Arc<GameSpec> {
             onto: ANY,
             empty: EmptyAccepts::Any,
         }));
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, yukon_cells, CatalogDetails {

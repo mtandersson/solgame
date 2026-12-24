@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{checked, opening, wide_yukon};
+use super::builders::{opening, wide_yukon};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
@@ -15,7 +15,7 @@ pub fn double_yukon() -> Arc<GameSpec> {
     spec.deal = vec![opening(std::array::from_fn::<_, 10, _>(|index| {
         (6 + index.min(8) as u8, 6)
     }))];
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, double_yukon, CatalogDetails {

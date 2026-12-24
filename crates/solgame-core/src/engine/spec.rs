@@ -103,6 +103,22 @@ pub struct ZoneSpec {
 }
 
 impl ZoneSpec {
+    pub(crate) fn stock(grid: (u8, u8)) -> Self {
+        Self::new("stock", ZoneRole::Stock, Layout::Pile, grid)
+    }
+
+    /// This many columns side by side under the top row.
+    pub(crate) fn columns(count: u8) -> impl Iterator<Item = Self> {
+        (0..count).map(|i| {
+            Self::new(
+                format!("tableau{}", i + 1),
+                ZoneRole::Tableau,
+                Layout::FanDown,
+                (i, 1),
+            )
+        })
+    }
+
     pub fn new(name: impl Into<String>, role: ZoneRole, layout: Layout, grid: (u8, u8)) -> Self {
         Self {
             name: name.into(),
@@ -810,6 +826,51 @@ impl std::error::Error for SpecError {}
 pub const SHORT_DECK: [Rank; 5] = [Rank::Two, Rank::Three, Rank::Four, Rank::Five, Rank::Six];
 
 impl GameSpec {
+    /// Give a copy of another game its own name.
+    pub(crate) fn rename(&mut self, identity: super::registry::BuiltinIdentity) {
+        self.id = GameId::new(identity.key);
+        self.title = identity.title.into();
+    }
+
+    /// The finished recipe of a built-in game, which must be valid.
+    pub(crate) fn finish(self) -> std::sync::Arc<Self> {
+        self.validate()
+            .unwrap_or_else(|error| panic!("{}: {error}", self.title));
+        std::sync::Arc::new(self)
+    }
+
+    /// One deck, no stock, and won when every card is on the foundations. A game
+    /// states its piles, deal and moves, and what else differs from this.
+    pub(crate) fn named(identity: super::registry::BuiltinIdentity) -> Self {
+        Self {
+            id: GameId::new(identity.key),
+            title: identity.title.into(),
+            rules_revision: 1,
+            shuffle_revision: 1,
+            decks: 1,
+            run_suits: None,
+            zones: Vec::new(),
+            deal: Vec::new(),
+            rules: Vec::new(),
+            stock: None,
+            deal_row: None,
+            collect: None,
+            pair: None,
+            compaction: None,
+            refill: None,
+            reach: None,
+            clock: None,
+            gather: None,
+            rotations: None,
+            jokers: 0,
+            left_out: Vec::new(),
+            raise_buried: false,
+            home_order: None,
+            flip_exposed: false,
+            win: WinRule::AllCardsIn(ZoneRole::Foundation),
+        }
+    }
+
     /// The ranks the deck has, from the Ace up.
     pub fn ranks(&self) -> impl Iterator<Item = Rank> + '_ {
         let kept = |rank: &Rank| !self.left_out.contains(rank);
@@ -1525,4 +1586,35 @@ impl GameSpec {
         }
         Ok(())
     }
+}
+
+impl DealStep {
+    /// What is left becomes the face-down stock.
+    pub(crate) const REST: Self = Self::Rest {
+        role: ZoneRole::Stock,
+        face_up: false,
+    };
+}
+
+impl Link {
+    /// Any card on any other.
+    pub(crate) const ANY: Self = Self {
+        rank: RankStep::Any,
+        colour: ColourRule::Any,
+        suit: SuitRule::Any,
+    };
+    pub(crate) const UP_IN_SUIT: Self = Self {
+        rank: RankStep::Ascending,
+        suit: SuitRule::Same,
+        ..Self::ANY
+    };
+    pub(crate) const DOWN_IN_SUIT: Self = Self {
+        rank: RankStep::Descending,
+        ..Self::UP_IN_SUIT
+    };
+    pub(crate) const DOWN_ALTERNATING: Self = Self {
+        rank: RankStep::Descending,
+        colour: ColourRule::Alternating,
+        ..Self::ANY
+    };
 }

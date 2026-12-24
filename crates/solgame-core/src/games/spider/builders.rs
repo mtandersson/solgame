@@ -10,14 +10,8 @@ use crate::Suit;
 
 pub(super) fn variant(profile: SpiderProfile, identity: BuiltinIdentity) -> GameSpec {
     let mut spec = Arc::unwrap_or_clone(spider_with_profile(profile));
-    spec.id = GameId::new(identity.key);
-    spec.title = identity.title.into();
+    spec.rename(identity);
     spec
-}
-
-pub(super) fn finish_variant(spec: GameSpec) -> Arc<GameSpec> {
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
 }
 
 pub(super) fn build(
@@ -28,12 +22,7 @@ pub(super) fn build(
     shuffle_revision: u8,
     empty_buffers: bool,
 ) -> Arc<GameSpec> {
-    let mut zones = vec![ZoneSpec::new(
-        "stock",
-        ZoneRole::Stock,
-        Layout::Pile,
-        (0, 0),
-    )];
+    let mut zones = vec![ZoneSpec::stock((0, 0))];
     for i in 0..if small { 4u8 } else { 8u8 } {
         zones.push(
             ZoneSpec::new(
@@ -53,11 +42,7 @@ pub(super) fn build(
             (i, 1),
         ));
     }
-    let same_suit_down = Link {
-        rank: RankStep::Descending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
+    let same_suit_down = Link::DOWN_IN_SUIT;
     let any_suit_down = Link {
         rank: RankStep::Descending,
         colour: ColourRule::Any,
@@ -81,10 +66,7 @@ pub(super) fn build(
                     face_up_tail: 1,
                 }
             },
-            DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            },
+            DealStep::REST,
         ],
         rules: vec![MoveRule {
             from: ZoneRole::Tableau,
@@ -130,6 +112,5 @@ pub(super) fn build(
         home_order: None,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
+    spec.finish()
 }

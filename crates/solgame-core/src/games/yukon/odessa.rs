@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{checked, opening, renamed};
+use super::builders::{opening, renamed};
 use crate::engine::klondike;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -22,7 +22,7 @@ pub fn odessa() -> Arc<GameSpec> {
         (8, 5),
         (6, 3),
     ])];
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, odessa, CatalogDetails {

@@ -1,14 +1,13 @@
 use std::sync::Arc;
 
-use super::builders::finish;
 use super::classic::canfield;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
 use crate::engine::{
-    ColourRule, DealStep, EmptyAccepts, GameId, GameSpec, Layout, Link, RankStep, SuitRule,
-    ZoneRole, ZoneSpec,
+    ColourRule, DealStep, EmptyAccepts, GameSpec, Layout, Link, RankStep, SuitRule, ZoneRole,
+    ZoneSpec,
 };
 use crate::Rank;
 
@@ -16,8 +15,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lafayette", "Lafayette",
 
 pub fn lafayette() -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(canfield());
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     spec.zones.retain(|zone| zone.role != ZoneRole::Foundation);
     spec.zones.extend((0..8).map(|i| {
         let (base, rank) = if i < 4 {
@@ -57,7 +55,7 @@ pub fn lafayette() -> Arc<GameSpec> {
             }
         }
     }
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(

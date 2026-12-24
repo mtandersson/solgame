@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use super::table::{Table, SAME_SUIT};
-use super::two_way_homes::{finish, table, with_stock};
+use super::two_way_homes::{table, with_stock};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
@@ -22,7 +22,7 @@ pub fn cicely() -> Arc<GameSpec> {
         },
         ..table(8)
     };
-    finish(with_stock(table, IDENTITY, cells))
+    with_stock(table, IDENTITY, cells).finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, cicely, CatalogDetails {

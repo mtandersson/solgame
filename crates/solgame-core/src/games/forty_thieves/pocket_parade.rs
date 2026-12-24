@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
     RuleText,
 };
-use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
+use crate::engine::{EmptyAccepts, GameSpec, Link, MaxRun};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("pocket-parade", "Pocket Parade", None);
 pub const POCKET_PARADE: &str = IDENTITY.key;
@@ -15,11 +15,7 @@ pub fn pocket_parade() -> Arc<GameSpec> {
         IDENTITY.key,
         IDENTITY.title,
         TableRules {
-            build: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Any,
-                suit: SuitRule::Same,
-            },
+            build: Link::DOWN_IN_SUIT,
             cells: 2,
             runs: MaxRun::OneWithEmptyBuffers,
             empty: EmptyAccepts::Any,

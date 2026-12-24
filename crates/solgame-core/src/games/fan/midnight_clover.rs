@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{GameId, GameSpec, ZoneRole};
+use crate::engine::{GameSpec, ZoneRole};
 use crate::games::klondike::table::SAME_SUIT;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("midnight-clover", "Midnight Clover", None);
@@ -13,8 +13,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("midnight-clover", "Midni
 pub fn midnight_clover() -> Arc<GameSpec> {
     let mut game = box_fan();
     let spec = Arc::make_mut(&mut game);
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     // Two rows of eight leave room to pick a covered card.
     let (mut column, mut home) = (0, 2);
     for zone in &mut spec.zones {

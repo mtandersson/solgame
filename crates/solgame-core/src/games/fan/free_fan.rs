@@ -31,11 +31,7 @@ pub fn free_fan() -> Arc<GameSpec> {
         from,
         to: Cell,
         max_run: MaxRun::One,
-        run: Link {
-            rank: RankStep::Any,
-            colour: ColourRule::Any,
-            suit: SuitRule::Any,
-        },
+        run: Link::ANY,
         onto: Link {
             rank: RankStep::Never,
             colour: ColourRule::Any,

@@ -5,24 +5,15 @@ use crate::engine::registry::{
     RuleText,
 };
 use crate::engine::{
-    CollectRule, ColourRule, DealStep, EmptyAccepts, GameId, GameSpec, Layout, Link, MaxRun,
-    MoveRule, RankStep, SuitRule, WinRule, ZoneRole, ZoneSpec,
+    CollectRule, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, SuitRule,
+    ZoneRole, ZoneSpec,
 };
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("simple-simon", "Simple Simon", None);
 pub const SIMPLE_SIMON: &str = IDENTITY.key;
 
 pub fn simple_simon() -> Arc<GameSpec> {
-    let mut zones = (0..10)
-        .map(|column| {
-            ZoneSpec::new(
-                format!("tableau{}", column + 1),
-                ZoneRole::Tableau,
-                Layout::FanDown,
-                (column, 1),
-            )
-        })
-        .collect::<Vec<_>>();
+    let mut zones = ZoneSpec::columns(10).collect::<Vec<_>>();
     zones.extend((0..4).map(|pile| {
         ZoneSpec::new(
             format!("completed{}", pile + 1),
@@ -33,18 +24,8 @@ pub fn simple_simon() -> Arc<GameSpec> {
         .capacity(13)
     }));
 
-    let same_suit_down = Link {
-        rank: RankStep::Descending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
+    let same_suit_down = Link::DOWN_IN_SUIT;
     let spec = GameSpec {
-        id: GameId::new(IDENTITY.key),
-        title: IDENTITY.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![DealStep::Heights {
             role: ZoneRole::Tableau,
@@ -62,30 +43,15 @@ pub fn simple_simon() -> Arc<GameSpec> {
             },
             empty: EmptyAccepts::Any,
         }],
-        stock: None,
-        deal_row: None,
         collect: Some(CollectRule {
             from: ZoneRole::Tableau,
             to: ZoneRole::Foundation,
             len: 13,
             link: same_suit_down,
         }),
-        pair: None,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
+        ..GameSpec::named(IDENTITY)
     };
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, simple_simon, CatalogDetails {

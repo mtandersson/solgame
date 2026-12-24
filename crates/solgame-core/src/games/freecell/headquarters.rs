@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::cell_builders::{cell, common, finish, homes, routes, UP_SUITED};
+use super::cell_builders::{cell, common, homes, routes, UP_SUITED};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
@@ -26,7 +26,7 @@ pub fn headquarters() -> Arc<GameSpec> {
         UP_SUITED,
         EmptyAccepts::Rank(Rank::Ace),
     );
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, headquarters, CatalogDetails {

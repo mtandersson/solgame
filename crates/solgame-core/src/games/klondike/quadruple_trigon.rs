@@ -7,7 +7,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::GameSpec;
-use crate::games::large::{enlarge, finish};
+use crate::games::large::enlarge;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("quadruple-trigon", "Quadruple Trigon", None);
@@ -15,7 +15,7 @@ const IDENTITY: BuiltinIdentity =
 pub fn quadruple_trigon() -> Arc<GameSpec> {
     let mut spec = enlarge(double_trigon(), IDENTITY, 4, 16);
     allow_takeback(&mut spec);
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, quadruple_trigon, CatalogDetails {

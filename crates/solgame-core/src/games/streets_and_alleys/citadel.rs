@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{finish, suited_castle};
+use super::builders::suited_castle;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
@@ -15,7 +15,7 @@ pub fn citadel() -> Arc<GameSpec> {
     spec.deal[1] = DealStep::RoundRobinWithFoundationPromotions {
         role: ZoneRole::Tableau,
     };
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, citadel, CatalogDetails {

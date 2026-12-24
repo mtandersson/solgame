@@ -4,18 +4,14 @@
 
 use std::sync::Arc;
 
-use super::cell_builders::{cell, common, finish, homes, routes, UP_SUITED};
+use super::cell_builders::{cell, common, homes, routes, UP_SUITED};
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::Rank;
 
 use ZoneRole::{Cell, Foundation, Reserve, Tableau};
 
-pub(in crate::games) const ALTERNATING: Link = Link {
-    rank: RankStep::Descending,
-    colour: ColourRule::Alternating,
-    suit: SuitRule::Any,
-};
+pub(in crate::games) const ALTERNATING: Link = Link::DOWN_ALTERNATING;
 pub(in crate::games) const SAME_SUIT: Link = Link {
     colour: ColourRule::Any,
     suit: SuitRule::Same,
@@ -100,7 +96,7 @@ impl Table {
     }
 
     pub(in crate::games) fn build(self, identity: BuiltinIdentity) -> Arc<GameSpec> {
-        finish(self.spec(identity))
+        self.spec(identity).finish()
     }
 
     /// The unvalidated spec, for games with one more rule of their own.

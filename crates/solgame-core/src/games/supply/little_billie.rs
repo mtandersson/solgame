@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{builds, checked, game, piles, suited, ANY};
+use super::builders::{builds, game, piles, suited, ANY};
 use super::waste_heaps::both_ways;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -45,12 +45,7 @@ pub fn little_billie() -> Arc<GameSpec> {
     ));
     spec.stock = None;
     // Always empty: it only holds the redeals.
-    spec.zones.push(ZoneSpec::new(
-        "stock",
-        ZoneRole::Stock,
-        Layout::Pile,
-        (12, 0),
-    ));
+    spec.zones.push(ZoneSpec::stock((12, 0)));
     spec.gather = Some(GatherRule {
         redeals: 2,
         heights: vec![4; 24],
@@ -61,7 +56,7 @@ pub fn little_billie() -> Arc<GameSpec> {
         hidden: false,
         first: None,
     });
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, little_billie, CatalogDetails {

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{add_rows, finish, pairing, Supply};
+use super::builders::{add_rows, pairing, Supply};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
@@ -10,7 +10,7 @@ use crate::engine::{GameSpec, PairMatch};
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("apophis", "Apophis", None);
 
 pub fn apophis() -> Arc<GameSpec> {
-    finish(pairing(
+    pairing(
         IDENTITY,
         1,
         PairMatch::Sum(13),
@@ -19,7 +19,8 @@ pub fn apophis() -> Arc<GameSpec> {
             redeals: 2,
         },
         |zones| add_rows(zones, "pyramid", 7, (0, 1)),
-    ))
+    )
+    .finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, apophis, CatalogDetails {

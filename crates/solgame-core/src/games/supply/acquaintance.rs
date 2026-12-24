@@ -5,15 +5,14 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{DealRowWidth, GameId, GameSpec, GatherOrder, GatherRule};
+use crate::engine::{DealRowWidth, GameSpec, GatherOrder, GatherRule};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("acquaintance", "Acquaintance", None);
 
 pub fn acquaintance() -> Arc<GameSpec> {
     let mut game = auld_lang_syne();
     let spec = Arc::make_mut(&mut game);
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     // The cards left for a redeal need not fill the last row.
     spec.deal_row.as_mut().expect("rows").width = DealRowWidth::AllowFinalPartial;
     spec.gather = Some(GatherRule {

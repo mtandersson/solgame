@@ -5,7 +5,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{DealStep, EmptyAccepts, GameSpec, Link, RankStep, Redeals, ZoneRole};
-use crate::games::klondike::table::{equal, validated, Feed, Table, ALTERNATING};
+use crate::games::klondike::table::{equal, Feed, Table, ALTERNATING};
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("red-and-black", "Red and Black", None);
@@ -41,7 +41,7 @@ pub fn red_and_black() -> Arc<GameSpec> {
             ..ALTERNATING
         };
     }
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, red_and_black, CatalogDetails {

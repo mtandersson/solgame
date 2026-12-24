@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::{
-    DealStep, GameId, GameSpec, Layout, PairMatch, PairReach, PairRule, RefillRule, SingleRemoval,
-    WinRule, ZoneRole, ZoneSpec,
+    DealStep, GameSpec, Layout, PairMatch, PairReach, PairRule, RefillRule, SingleRemoval, WinRule,
+    ZoneRole, ZoneSpec,
 };
 
 /// The game is won when `to_remove` of the 52 cards are gone.
@@ -41,27 +41,15 @@ pub(super) fn refill_pairs(
         (1, 0),
     ));
     let spec = GameSpec {
-        id: GameId::new(identity.key),
-        title: identity.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![
             DealStep::OneEach {
                 role: ZoneRole::Tableau,
                 face_up: true,
             },
-            DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            },
+            DealStep::REST,
         ],
         rules: Vec::new(),
-        stock: None,
-        deal_row: None,
-        collect: None,
         pair: Some(PairRule {
             matching,
             reach: PairReach::Any,
@@ -69,22 +57,12 @@ pub(super) fn refill_pairs(
             from: vec![ZoneRole::Tableau],
             to: ZoneRole::Discard,
         }),
-        compaction: None,
         refill: Some(RefillRule {
             count: 1,
             from: ZoneRole::Stock,
             to: ZoneRole::Tableau,
             fallback: None,
         }),
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
         win: match to_remove {
             52 => WinRule::AllCardsIn(ZoneRole::Discard),
             count => WinRule::CountIn {
@@ -92,7 +70,7 @@ pub(super) fn refill_pairs(
                 count,
             },
         },
+        ..GameSpec::named(identity)
     };
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
+    spec.finish()
 }

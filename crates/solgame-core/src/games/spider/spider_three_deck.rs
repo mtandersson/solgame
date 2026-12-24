@@ -6,8 +6,8 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::spider::SpiderProfile;
-use crate::engine::{DealRowWidth, GameSpec};
-use crate::games::large::{columns, enlarge, finish, REST};
+use crate::engine::{DealRowWidth, DealStep, GameSpec};
+use crate::games::large::{columns, enlarge};
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("spider-three-deck", "Spider Three Deck", None);
@@ -19,12 +19,15 @@ pub fn spider_three_deck() -> Arc<GameSpec> {
         3,
         12,
     );
-    spec.deal = vec![columns([vec![5; 6], vec![4; 6]].concat(), 1), REST];
+    spec.deal = vec![
+        columns([vec![5; 6], vec![4; 6]].concat(), 1),
+        DealStep::REST,
+    ];
     if let Some(row) = &mut spec.deal_row {
         // 102 stock cards do not divide evenly over twelve columns.
         row.width = DealRowWidth::AllowFinalPartial;
     }
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, spider_three_deck, CatalogDetails {

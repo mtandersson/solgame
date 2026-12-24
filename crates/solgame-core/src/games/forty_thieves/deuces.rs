@@ -30,10 +30,7 @@ pub fn deuces() -> Arc<GameSpec> {
             role: ZoneRole::Tableau,
             face_up: true,
         },
-        DealStep::Rest {
-            role: ZoneRole::Stock,
-            face_up: false,
-        },
+        DealStep::REST,
     ];
     for rule in &mut spec.rules {
         if rule.to == ZoneRole::Foundation {
@@ -41,8 +38,7 @@ pub fn deuces() -> Arc<GameSpec> {
             rule.empty = EmptyAccepts::Rank(Rank::Two);
         }
     }
-    spec.validate().expect("built-in Deuces rules are valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, deuces, CatalogDetails {

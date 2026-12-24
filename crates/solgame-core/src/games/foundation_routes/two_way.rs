@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use super::builders::{finish, home, link, one, stock_game};
+use super::builders::{home, link, one, stock_game};
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::{Card, Rank, Suit};
@@ -173,10 +173,7 @@ pub(super) fn dealt_again(spec: &mut GameSpec, redeals: u8) {
         hidden: false,
         first: None,
     });
-    spec.deal.push(DealStep::Rest {
-        role: Stock,
-        face_up: false,
-    });
+    spec.deal.push(DealStep::REST);
 }
 
 /// `count` columns in rows, each dealt `cards` cards of which `open` are face up.
@@ -250,10 +247,7 @@ pub(super) fn finished(mut spec: GameSpec) -> Arc<GameSpec> {
         }
     }
     if spec.first_of(Stock).is_some() && spec.gather.is_none() {
-        spec.deal.push(DealStep::Rest {
-            role: Stock,
-            face_up: false,
-        });
+        spec.deal.push(DealStep::REST);
     }
-    finish(spec)
+    spec.finish()
 }

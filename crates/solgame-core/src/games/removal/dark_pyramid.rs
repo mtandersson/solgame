@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{add_pyramid, finish, pairing, Supply};
+use super::builders::{add_pyramid, pairing, Supply};
 use crate::engine::registry::{
     BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
     RuleText,
@@ -22,7 +22,7 @@ pub fn dark_pyramid() -> Arc<GameSpec> {
         columns,
     };
     spec.flip_exposed = true;
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, dark_pyramid, CatalogDetails {

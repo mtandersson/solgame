@@ -5,21 +5,21 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{GameSpec, MaxRun, ZoneRole};
-use crate::games::large::{columns, enlarge, finish, REST};
+use crate::engine::{DealStep, GameSpec, MaxRun, ZoneRole};
+use crate::games::large::{columns, enlarge};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("marie-rose", "Marie Rose", None);
 
 pub fn marie_rose() -> Arc<GameSpec> {
     let mut spec = enlarge(forty_thieves(), IDENTITY, 3, 12);
-    spec.deal = vec![columns(vec![5; 12], 5), REST];
+    spec.deal = vec![columns(vec![5; 12], 5), DealStep::REST];
     for rule in &mut spec.rules {
         if rule.from == ZoneRole::Tableau && rule.to == ZoneRole::Tableau {
             rule.run = rule.onto;
             rule.max_run = MaxRun::Unlimited;
         }
     }
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(

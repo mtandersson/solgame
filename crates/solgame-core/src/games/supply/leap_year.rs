@@ -6,7 +6,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{DealStep, GameSpec, ZoneRole};
-use crate::games::large::{enlarge, finish, REST};
+use crate::games::large::enlarge;
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("leap-year", "Leap Year", None);
@@ -24,9 +24,9 @@ pub fn leap_year() -> Arc<GameSpec> {
             role: ZoneRole::Tableau,
             face_up: true,
         },
-        REST,
+        DealStep::REST,
     ];
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, leap_year, CatalogDetails {

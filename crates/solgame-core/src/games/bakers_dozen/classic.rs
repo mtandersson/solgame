@@ -5,8 +5,8 @@ use crate::engine::registry::{
     Navigation, RuleText, Strip,
 };
 use crate::engine::{
-    ColourRule, DealStep, EmptyAccepts, GameId, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
-    SuitRule, WinRule, ZoneRole, ZoneSpec,
+    DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep, SuitRule, ZoneRole,
+    ZoneSpec,
 };
 use crate::{Rank, Suit};
 
@@ -14,16 +14,7 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("bakers-dozen", "Baker's 
 pub const BAKERS_DOZEN: &str = IDENTITY.key;
 
 pub fn bakers_dozen() -> Arc<GameSpec> {
-    let mut zones = (0..13)
-        .map(|column| {
-            ZoneSpec::new(
-                format!("tableau{}", column + 1),
-                ZoneRole::Tableau,
-                Layout::FanDown,
-                (column, 1),
-            )
-        })
-        .collect::<Vec<_>>();
+    let mut zones = ZoneSpec::columns(13).collect::<Vec<_>>();
     zones.extend(Suit::ALL.into_iter().enumerate().map(|(pile, suit)| {
         ZoneSpec::new(
             format!("foundation{}", pile + 1),
@@ -35,18 +26,8 @@ pub fn bakers_dozen() -> Arc<GameSpec> {
         .fixed_suit(suit)
     }));
 
-    let run = Link {
-        rank: RankStep::Any,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
+    let run = Link::ANY;
     let spec = GameSpec {
-        id: GameId::new(IDENTITY.key),
-        title: IDENTITY.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![
             DealStep::Heights {
@@ -84,25 +65,9 @@ pub fn bakers_dozen() -> Arc<GameSpec> {
                 empty: EmptyAccepts::Rank(Rank::Ace),
             },
         ],
-        stock: None,
-        deal_row: None,
-        collect: None,
-        pair: None,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
+        ..GameSpec::named(IDENTITY)
     };
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bakers_dozen, CatalogDetails {

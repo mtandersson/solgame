@@ -6,18 +6,18 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{EmptyAccepts, GameSpec};
-use crate::games::large::{columns, empty_columns_take, enlarge, finish, REST};
+use crate::engine::{DealStep, EmptyAccepts, GameSpec};
+use crate::games::large::{columns, empty_columns_take, enlarge};
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("triple-easthaven", "Triple Easthaven", None);
 
 pub fn triple_easthaven() -> Arc<GameSpec> {
     let mut spec = enlarge(easthaven(), IDENTITY, 3, 12);
-    spec.deal = vec![columns(vec![3; 12], 1), REST];
+    spec.deal = vec![columns(vec![3; 12], 1), DealStep::REST];
     empty_columns_take(&mut spec, EmptyAccepts::Any);
     allow_takeback(&mut spec);
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, triple_easthaven, CatalogDetails {

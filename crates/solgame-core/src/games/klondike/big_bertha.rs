@@ -7,7 +7,7 @@ use crate::engine::registry::{
 use crate::engine::{
     DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, RankStep, ZoneRole, ZoneSpec,
 };
-use crate::games::freecell::cell_builders::{finish, ANY};
+use crate::games::freecell::cell_builders::ANY;
 use crate::games::freecell::table::Table;
 use crate::Rank;
 
@@ -44,7 +44,7 @@ pub fn big_bertha() -> Arc<GameSpec> {
             ..ANY
         });
     spec.zones.push(kings);
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, big_bertha, CatalogDetails {

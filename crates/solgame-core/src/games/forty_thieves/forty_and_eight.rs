@@ -23,9 +23,7 @@ pub fn forty_and_eight() -> Arc<GameSpec> {
         draw: 1,
         redeals: Redeals::Limited(1),
     });
-    spec.validate()
-        .expect("built-in Forty and Eight rules are valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, forty_and_eight, CatalogDetails {

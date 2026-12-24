@@ -5,8 +5,8 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{ColourRule, GameSpec, Link, MaxRun, RankStep, SuitRule, ZoneRole};
-use crate::games::large::{columns, enlarge, finish, start_with_aces};
+use crate::engine::{GameSpec, Link, MaxRun, ZoneRole};
+use crate::games::large::{columns, enlarge, start_with_aces};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("castle-mount", "Castle Mount", None);
 
@@ -17,14 +17,10 @@ pub fn castle_mount() -> Arc<GameSpec> {
     for rule in &mut spec.rules {
         if rule.to == ZoneRole::Tableau {
             rule.max_run = MaxRun::UnlimitedWithEmptyBuffers;
-            rule.run = Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Any,
-                suit: SuitRule::Same,
-            };
+            rule.run = Link::DOWN_IN_SUIT;
         }
     }
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, castle_mount, CatalogDetails {

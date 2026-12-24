@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
-use crate::games::klondike::table::{validated, Feed, Table, ALTERNATING, SAME_SUIT};
+use crate::games::klondike::table::{Feed, Table, ALTERNATING, SAME_SUIT};
 
 use ZoneRole::{Foundation, Reserve, Tableau, Waste};
 
@@ -98,7 +98,7 @@ impl Terrace {
     }
 
     pub(super) fn build(self, identity: BuiltinIdentity) -> Arc<GameSpec> {
-        validated(self.spec(identity))
+        self.spec(identity).finish()
     }
 }
 

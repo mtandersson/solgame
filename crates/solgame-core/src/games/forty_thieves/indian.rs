@@ -33,10 +33,7 @@ pub fn indian() -> Arc<GameSpec> {
             role: Waste,
             face_up: true,
         },
-        DealStep::Rest {
-            role: ZoneRole::Stock,
-            face_up: false,
-        },
+        DealStep::REST,
     ];
     for (i, home) in spec
         .zones

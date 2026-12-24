@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::cell_builders::{cell, common, finish, homes, routes, ANY};
+use super::cell_builders::{cell, common, homes, routes, ANY};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
@@ -41,7 +41,7 @@ pub fn clink() -> Arc<GameSpec> {
         },
         EmptyAccepts::None,
     );
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, clink, CatalogDetails {

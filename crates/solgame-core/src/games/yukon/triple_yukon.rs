@@ -6,7 +6,7 @@ use crate::engine::registry::{
 };
 use crate::engine::{DealStep, GameSpec, ZoneRole};
 use crate::games::klondike::yukon::yukon;
-use crate::games::large::{enlarge, finish};
+use crate::games::large::enlarge;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("triple-yukon", "Triple Yukon", None);
 
@@ -16,7 +16,7 @@ pub fn triple_yukon() -> Arc<GameSpec> {
         role: ZoneRole::Tableau,
         columns: (0..13).map(|hidden| (hidden + 6, 6)).collect(),
     }];
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, triple_yukon, CatalogDetails {

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{finish, with_decks};
+use super::builders::with_decks;
 use super::classic::canfield;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -11,7 +11,7 @@ use crate::engine::GameSpec;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("two-demons", "Two Demons", None);
 
 pub fn two_demons() -> Arc<GameSpec> {
-    finish(with_decks(canfield(), IDENTITY, 2, 8, 40))
+    with_decks(canfield(), IDENTITY, 2, 8, 40).finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(

@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{CompactionTrigger, GameId, GameSpec, PairReach};
+use crate::engine::{CompactionTrigger, GameSpec, PairReach};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("simple-carlo", "Simple Carlo", None);
 pub const SIMPLE_CARLO: &str = IDENTITY.key;
@@ -13,8 +13,7 @@ pub const SIMPLE_CARLO: &str = IDENTITY.key;
 pub fn simple_carlo() -> Arc<GameSpec> {
     let mut game = monte_carlo();
     let spec = Arc::make_mut(&mut game);
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     spec.pair.as_mut().expect("Monte Carlo pairs").reach = PairReach::Any;
     spec.compaction
         .as_mut()

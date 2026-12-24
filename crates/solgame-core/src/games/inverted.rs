@@ -11,8 +11,7 @@ use crate::Rank;
 /// The deal stays as it is, and cards on the foundations stay there.
 pub(crate) fn inverted(source: Arc<GameSpec>, identity: BuiltinIdentity) -> GameSpec {
     let mut spec = Arc::unwrap_or_clone(source);
-    spec.id = GameId::new(identity.key);
-    spec.title = identity.title.into();
+    spec.rename(identity);
     spec.rules_revision = 1;
     spec.rules.retain(|rule| rule.from != ZoneRole::Foundation);
     for rule in &mut spec.rules {

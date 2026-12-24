@@ -6,8 +6,8 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{
-    ColourRule, DealStep, EmptyAccepts, GameId, GameSpec, Layout, Link, RankStep, SuitRule,
-    ZoneRole, ZoneSpec,
+    ColourRule, DealStep, EmptyAccepts, GameSpec, Layout, Link, RankStep, SuitRule, ZoneRole,
+    ZoneSpec,
 };
 use crate::{Rank, Suit};
 
@@ -18,8 +18,7 @@ pub fn realm() -> Arc<GameSpec> {
     use ZoneRole::{Foundation, Tableau};
     let mut game = bakers_dozen();
     let spec = Arc::make_mut(&mut game);
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     spec.zones
         .retain(|zone| zone.role != Tableau || zone.grid.0 < 8);
     spec.zones

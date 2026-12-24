@@ -18,8 +18,7 @@ pub(crate) fn enlarge(
 ) -> GameSpec {
     use ZoneRole::{Foundation, Tableau};
     let mut spec = Arc::unwrap_or_clone(source);
-    spec.id = GameId::new(identity.key);
-    spec.title = identity.title.into();
+    spec.rename(identity);
     spec.rules_revision = 1;
     spec.shuffle_revision = 1;
     spec.decks = decks;
@@ -27,14 +26,7 @@ pub(crate) fn enlarge(
     spec.zones
         .retain(|zone| !matches!(zone.role, Foundation | Tableau));
     spec.zones.extend(homes(4 * decks));
-    spec.zones.extend((0..columns).map(|i| {
-        ZoneSpec::new(
-            format!("tableau{}", i + 1),
-            Tableau,
-            Layout::FanDown,
-            (i, 1),
-        )
-    }));
+    spec.zones.extend(ZoneSpec::columns(columns));
     spec.rules.retain(|rule| rule.from != Foundation);
     spec
 }
@@ -79,11 +71,6 @@ pub(crate) fn columns(heights: Vec<u8>, face_up_tail: u8) -> DealStep {
     }
 }
 
-pub(crate) const REST: DealStep = DealStep::Rest {
-    role: ZoneRole::Stock,
-    face_up: false,
-};
-
 /// Apply one rule for what an empty column takes to every route into the tableau.
 pub(crate) fn empty_columns_take(spec: &mut GameSpec, empty: EmptyAccepts) {
     for rule in &mut spec.rules {
@@ -91,9 +78,4 @@ pub(crate) fn empty_columns_take(spec: &mut GameSpec, empty: EmptyAccepts) {
             rule.empty = empty;
         }
     }
-}
-
-pub(crate) fn finish(spec: GameSpec) -> Arc<GameSpec> {
-    spec.validate().expect("built-in large game is valid");
-    Arc::new(spec)
 }

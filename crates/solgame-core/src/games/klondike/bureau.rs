@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use super::builders::validated;
 use super::table::{Feed, Table, ALTERNATING};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -33,7 +32,7 @@ pub fn bureau() -> Arc<GameSpec> {
             };
         }
     }
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, bureau, CatalogDetails {

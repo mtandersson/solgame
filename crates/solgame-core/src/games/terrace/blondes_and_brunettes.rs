@@ -6,7 +6,6 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::GameSpec;
-use crate::games::klondike::table::validated;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("blondes-and-brunettes", "Blondes and Brunettes", None);
@@ -19,7 +18,7 @@ pub fn blondes_and_brunettes() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     fill_from_stock(&mut spec);
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, blondes_and_brunettes, CatalogDetails {

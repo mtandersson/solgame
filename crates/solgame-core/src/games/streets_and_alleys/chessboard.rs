@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{finish, open_castle, with_suited_homes};
+use super::builders::{open_castle, with_suited_homes};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
@@ -20,7 +20,7 @@ pub fn chessboard() -> Arc<GameSpec> {
     let home = &mut spec.rules[1];
     home.onto.rank = RankStep::AscendingWrap;
     home.empty = EmptyAccepts::SharedFoundationBase;
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, chessboard, CatalogDetails {

@@ -6,7 +6,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{DealStep, GameSpec, GatherOrder, GatherRule, ZoneRole};
-use crate::games::klondike::table::{validated, ALTERNATING};
+use crate::games::klondike::table::ALTERNATING;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("demon-fan", "Demon Fan", None);
 
@@ -33,7 +33,7 @@ pub fn demon_fan() -> Arc<GameSpec> {
         hidden: true,
         first: None,
     });
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, demon_fan, CatalogDetails {

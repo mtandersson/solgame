@@ -54,17 +54,9 @@ pub(super) fn build_with_layout(
             (i, 1),
         ));
     }
-    let any = Link {
-        rank: RankStep::Any,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
+    let any = Link::ANY;
     let build_down = profile.tableau_link();
-    let build_up = Link {
-        rank: RankStep::Ascending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
+    let build_up = Link::UP_IN_SUIT;
     let to_tableau = |from, max_run| MoveRule {
         from,
         to: ZoneRole::Tableau,
@@ -111,12 +103,6 @@ pub(super) fn build_with_layout(
         rules.push(to_cell(ZoneRole::Cell));
     }
     let spec = GameSpec {
-        id: GameId::new(identity.key),
-        title: identity.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: if let Some(height) = if forecell {
             Some(6)
@@ -141,23 +127,7 @@ pub(super) fn build_with_layout(
             }]
         },
         rules,
-        stock: None,
-        deal_row: None,
-        collect: None,
-        pair: None,
-        flip_exposed: false,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
+        ..GameSpec::named(identity)
     };
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
+    spec.finish()
 }

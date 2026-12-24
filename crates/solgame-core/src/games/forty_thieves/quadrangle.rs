@@ -5,7 +5,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{DealStep, EmptyAccepts, GameSpec, MaxRun, RankStep, Redeals, ZoneRole};
-use crate::games::klondike::table::{equal, validated, Feed, Table, SAME_SUIT};
+use crate::games::klondike::table::{equal, Feed, Table, SAME_SUIT};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("quadrangle", "Quadrangle", None);
 
@@ -40,7 +40,7 @@ pub fn quadrangle() -> Arc<GameSpec> {
         rule.onto.rank = RankStep::AscendingWrap;
         rule.empty = EmptyAccepts::FoundationBase;
     }
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, quadrangle, CatalogDetails {

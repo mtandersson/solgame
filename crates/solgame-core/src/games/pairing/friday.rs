@@ -6,7 +6,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{
-    DealStep, GameId, GameSpec, Layout, PairMatch, RefillRule, SingleRemoval, ZoneRole, ZoneSpec,
+    DealStep, GameSpec, Layout, PairMatch, RefillRule, SingleRemoval, ZoneRole, ZoneSpec,
 };
 use crate::Rank;
 
@@ -16,12 +16,10 @@ pub fn friday() -> Arc<GameSpec> {
     use ZoneRole::{Reserve, Stock, Tableau};
     let mut game = fourteen_out();
     let spec = Arc::make_mut(&mut game);
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     let discard = spec.zones.pop().expect("a discard pile");
     spec.zones.truncate(10);
-    spec.zones
-        .push(ZoneSpec::new("stock", Stock, Layout::Pile, (0, 0)));
+    spec.zones.push(ZoneSpec::stock((0, 0)));
     spec.zones.extend((0..3).map(|i| {
         ZoneSpec::new(
             format!("reserve{}", i + 1),
@@ -42,10 +40,7 @@ pub fn friday() -> Arc<GameSpec> {
             heights: vec![3; 10],
             face_up_tail: 3,
         },
-        DealStep::Rest {
-            role: Stock,
-            face_up: false,
-        },
+        DealStep::REST,
     ];
     let pair = spec.pair.as_mut().expect("pairs of fourteen");
     pair.matching = PairMatch::Sum(13);

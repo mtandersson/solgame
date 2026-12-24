@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{finish_variant, variant};
+use super::builders::variant;
 use crate::engine::registry::{
     BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
     RuleText,
@@ -17,7 +17,7 @@ pub fn relaxed_spider() -> Arc<GameSpec> {
         .as_mut()
         .expect("Spider stock rows")
         .require_no_empty = false;
-    finish_variant(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, relaxed_spider, CatalogDetails {

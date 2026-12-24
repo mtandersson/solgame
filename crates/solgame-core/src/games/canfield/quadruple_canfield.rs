@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{finish, with_decks};
+use super::builders::with_decks;
 use super::classic::canfield;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -12,7 +12,7 @@ const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("quadruple-canfield", "Quadruple Canfield", None);
 
 pub fn quadruple_canfield() -> Arc<GameSpec> {
-    finish(with_decks(canfield(), IDENTITY, 4, 8, 39))
+    with_decks(canfield(), IDENTITY, 4, 8, 39).finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, quadruple_canfield, CatalogDetails {

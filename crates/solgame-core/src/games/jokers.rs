@@ -18,8 +18,7 @@ pub(crate) fn with_jokers(
     grid: (u8, u8),
 ) -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(game);
-    spec.id = GameId::new(identity.key);
-    spec.title = identity.title.into();
+    spec.rename(identity);
     spec.rules_revision = 1;
     spec.shuffle_revision = 1;
     spec.jokers = JOKERS;
@@ -51,6 +50,5 @@ pub(crate) fn with_jokers(
         role: Foundation,
         count: 52 * u16::from(spec.decks),
     };
-    spec.validate().expect("built-in joker game is valid");
-    Arc::new(spec)
+    spec.finish()
 }

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::cell_builders::{finish, ANY};
+use super::cell_builders::ANY;
 use super::table::{Table, ALL_TO_COLUMNS};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -36,7 +36,7 @@ pub(super) fn build(identity: BuiltinIdentity, step: RankStep) -> Arc<GameSpec> 
     // Nothing is built on the columns, and a card in a cell can only go home.
     spec.rules
         .retain(|rule| rule.to == Foundation || (rule.from, rule.to) == (Tableau, Cell));
-    finish(spec)
+    spec.finish()
 }
 
 pub(super) const LAYOUT: &str = "Four cards of any rank start the four foundations. The other 48 cards lie open in eight columns of six, and the two cells start empty.";

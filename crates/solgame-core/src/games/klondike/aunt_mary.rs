@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{keep_six_columns, single_pass, validated};
+use super::builders::{keep_six_columns, single_pass};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
@@ -17,7 +17,7 @@ pub fn aunt_mary() -> Arc<GameSpec> {
         role: ZoneRole::Tableau,
         columns: (1..=6).rev().map(|open| (6, open)).collect(),
     };
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, aunt_mary, CatalogDetails {

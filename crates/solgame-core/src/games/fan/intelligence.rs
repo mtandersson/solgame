@@ -8,18 +8,12 @@ use crate::engine::registry::{
 use crate::engine::{
     DealStep, GameSpec, GatherOrder, GatherRule, Link, RankStep, RefillRule, ZoneRole,
 };
-use crate::games::klondike::table::{equal, validated, SAME_SUIT};
+use crate::games::klondike::table::{equal, SAME_SUIT};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("intelligence", "Intelligence", None);
 
 pub fn intelligence() -> Arc<GameSpec> {
-    let rows = [
-        equal(18, 3, 3),
-        vec![DealStep::Rest {
-            role: ZoneRole::Stock,
-            face_up: false,
-        }],
-    ];
+    let rows = [equal(18, 3, 3), vec![DealStep::REST]];
     let mut spec = Redealt {
         onto: Link {
             rank: RankStep::Adjacent,
@@ -45,7 +39,7 @@ pub fn intelligence() -> Arc<GameSpec> {
         hidden: false,
         first: None,
     });
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, intelligence, CatalogDetails {

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{checked, row_stock_yukon};
+use super::builders::row_stock_yukon;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
@@ -17,7 +17,7 @@ pub fn milligan_yukon() -> Arc<GameSpec> {
             rule.empty = EmptyAccepts::Rank(Rank::King);
         }
     }
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, milligan_yukon, CatalogDetails {

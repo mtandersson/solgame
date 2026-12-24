@@ -1,21 +1,18 @@
 use std::sync::Arc;
 
-use super::builders::{tableau_rules, validated};
+use super::builders::tableau_rules;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
 };
-use crate::engine::{
-    EmptyAccepts, GameId, GameSpec, Layout, Redeals, StockPolicy, ZoneRole, ZoneSpec,
-};
+use crate::engine::{EmptyAccepts, GameSpec, Layout, Redeals, StockPolicy, ZoneRole, ZoneSpec};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("big-harp", "Big Harp", None);
 pub const BIG_HARP: &str = IDENTITY.key;
 
 pub fn big_harp() -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(crate::engine::double_klondike::double_klondike());
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     spec.stock = Some(StockPolicy {
         draw: 1,
         redeals: Redeals::Limited(0),
@@ -29,7 +26,7 @@ pub fn big_harp() -> Arc<GameSpec> {
     for rule in tableau_rules(&mut spec) {
         rule.empty = EmptyAccepts::Any;
     }
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, big_harp, CatalogDetails {

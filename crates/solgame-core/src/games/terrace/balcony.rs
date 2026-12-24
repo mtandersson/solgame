@@ -6,7 +6,6 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{GameSpec, Link, MoveRule, RankStep, ZoneRole};
-use crate::games::klondike::table::validated;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("balcony", "Balcony", None);
 
@@ -34,7 +33,7 @@ pub fn balcony() -> Arc<GameSpec> {
         },
         ..build
     });
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, balcony, CatalogDetails {

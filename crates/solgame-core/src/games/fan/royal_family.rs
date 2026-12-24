@@ -8,7 +8,7 @@ use crate::engine::registry::{
 use crate::engine::{
     EmptyAccepts, GameSpec, GatherOrder, GatherRule, Link, MaxRun, RankStep, ZoneRole,
 };
-use crate::games::klondike::table::{equal, homes_first, validated, SAME_SUIT};
+use crate::games::klondike::table::{equal, homes_first, SAME_SUIT};
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("royal-family", "Royal Family", None);
@@ -49,7 +49,7 @@ pub(super) fn family(
         hidden: false,
         first: None,
     });
-    validated(spec)
+    spec.finish()
 }
 
 pub fn royal_family() -> Arc<GameSpec> {

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{finish_variant, variant};
+use super::builders::variant;
 use crate::engine::registry::{
     BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
     RuleText,
@@ -16,7 +16,7 @@ pub fn black_widow() -> Arc<GameSpec> {
     let transfer = &mut spec.rules[0];
     transfer.max_run = MaxRun::Unlimited;
     transfer.run.suit = SuitRule::Any;
-    finish_variant(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, black_widow, CatalogDetails {

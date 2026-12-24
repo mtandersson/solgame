@@ -1,13 +1,11 @@
 use std::sync::Arc;
 
-use super::table::{equal, short_deck, validated, Feed, Table, ALTERNATING};
+use super::table::{equal, short_deck, Feed, Table, ALTERNATING};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{
-    EmptyAccepts, GameSpec, GatherOrder, GatherRule, Layout, MaxRun, ZoneRole, ZoneSpec,
-};
+use crate::engine::{EmptyAccepts, GameSpec, GatherOrder, GatherRule, MaxRun, ZoneSpec};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("strata", "Strata", None);
 
@@ -22,12 +20,7 @@ pub fn strata() -> Arc<GameSpec> {
     .spec(IDENTITY);
     short_deck(&mut spec);
     // Always empty: it only holds the redeals.
-    spec.zones.push(ZoneSpec::new(
-        "stock",
-        ZoneRole::Stock,
-        Layout::Pile,
-        (0, 0),
-    ));
+    spec.zones.push(ZoneSpec::stock((0, 0)));
     spec.gather = Some(GatherRule {
         redeals: 2,
         heights: vec![8; 8],
@@ -38,7 +31,7 @@ pub fn strata() -> Arc<GameSpec> {
         hidden: false,
         first: None,
     });
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, strata, CatalogDetails {

@@ -5,11 +5,10 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{
-    ColourRule, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
-    Rotation, SuitRule, Turned, ZoneRole, ZoneSpec,
+    ColourRule, DealStep, EmptyAccepts, GameSpec, Link, MaxRun, MoveRule, RankStep, Rotation,
+    SuitRule, Turned, ZoneRole, ZoneSpec,
 };
 use crate::games::freecell::table::{Table, SAME_SUIT};
-use crate::games::large::finish;
 use crate::{Card, Rank, Suit};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("crescent", "Crescent", None);
@@ -50,7 +49,7 @@ pub(super) fn aces_and_kings(spec: &mut GameSpec) {
 /// Sixteen open columns of six in an arc, one Ace and one King of every suit at
 /// home, and this many turns of all columns.
 pub(super) fn turning(identity: BuiltinIdentity, turns: u8) -> Arc<GameSpec> {
-    use ZoneRole::{Stock, Tableau};
+    use ZoneRole::Tableau;
     let deal = vec![DealStep::BatchEach {
         role: Tableau,
         count: 6,
@@ -70,13 +69,12 @@ pub(super) fn turning(identity: BuiltinIdentity, turns: u8) -> Arc<GameSpec> {
     .spec(identity);
     aces_and_kings(&mut spec);
     // Always empty: it only holds the turns.
-    spec.zones
-        .push(ZoneSpec::new("stock", Stock, Layout::Pile, (0, 0)));
+    spec.zones.push(ZoneSpec::stock((0, 0)));
     spec.rotations = Some(Rotation {
         times: turns,
         moves: Turned::BottomToTop,
     });
-    finish(spec)
+    spec.finish()
 }
 
 pub fn crescent() -> Arc<GameSpec> {

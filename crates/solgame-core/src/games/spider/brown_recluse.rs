@@ -5,7 +5,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{GameSpec, Link, RankStep, RefillRule, SuitRule, ZoneRole};
-use crate::games::spider::table::{checked, Finish, Table, ANY_SUIT, KINGS_ONLY, SAME_SUIT};
+use crate::games::spider::table::{Finish, Table, ANY_SUIT, KINGS_ONLY, SAME_SUIT};
 
 /// Down in rank, and a King lies on an Ace.
 const ROUND: Link = Link {
@@ -35,7 +35,7 @@ pub fn brown_recluse() -> Arc<GameSpec> {
         to: ZoneRole::Tableau,
         fallback: Some(ZoneRole::Stock),
     });
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, brown_recluse, CatalogDetails {

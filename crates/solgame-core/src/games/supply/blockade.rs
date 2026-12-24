@@ -5,7 +5,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::*;
-use crate::games::klondike::table::{equal, validated, Feed, Table, SAME_SUIT};
+use crate::games::klondike::table::{equal, Feed, Table, SAME_SUIT};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("blockade", "Blockade", None);
 
@@ -24,7 +24,7 @@ pub fn blockade() -> Arc<GameSpec> {
         to: ZoneRole::Tableau,
         fallback: None,
     });
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(

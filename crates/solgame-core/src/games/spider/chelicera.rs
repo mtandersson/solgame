@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use super::table::{checked, Finish, Table, SAME_SUIT};
+use super::table::{Finish, Table, SAME_SUIT};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{DealStep, GameSpec, Layout, RefillRule, ZoneRole, ZoneSpec};
+use crate::engine::{DealStep, GameSpec, RefillRule, ZoneRole, ZoneSpec};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("chelicera", "Chelicera", None);
 
@@ -16,19 +16,15 @@ pub fn chelicera() -> Arc<GameSpec> {
         ..Table::scorpion(1, [4, 4, 4, 4, 7, 7, 7].map(|n| (n, n)).into())
     }
     .spec(IDENTITY);
-    spec.zones
-        .push(ZoneSpec::new("stock", Stock, Layout::Pile, (0, 0)));
-    spec.deal.push(DealStep::Rest {
-        role: Stock,
-        face_up: false,
-    });
+    spec.zones.push(ZoneSpec::stock((0, 0)));
+    spec.deal.push(DealStep::REST);
     spec.refill = Some(RefillRule {
         count: 3,
         from: Stock,
         to: Tableau,
         fallback: None,
     });
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, chelicera, CatalogDetails {

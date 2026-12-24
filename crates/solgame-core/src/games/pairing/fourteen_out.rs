@@ -5,24 +5,15 @@ use crate::engine::registry::{
     Navigation, RuleText, Strip,
 };
 use crate::engine::{
-    DealStep, GameId, GameSpec, Layout, PairMatch, PairReach, PairRule, SingleRemoval, WinRule,
-    ZoneRole, ZoneSpec,
+    DealStep, GameSpec, Layout, PairMatch, PairReach, PairRule, SingleRemoval, WinRule, ZoneRole,
+    ZoneSpec,
 };
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("fourteen-out", "Fourteen Out", None);
 pub const FOURTEEN_OUT: &str = IDENTITY.key;
 
 pub fn fourteen_out() -> Arc<GameSpec> {
-    let mut zones = (0..12)
-        .map(|column| {
-            ZoneSpec::new(
-                format!("tableau{}", column + 1),
-                ZoneRole::Tableau,
-                Layout::FanDown,
-                (column, 1),
-            )
-        })
-        .collect::<Vec<_>>();
+    let mut zones = ZoneSpec::columns(12).collect::<Vec<_>>();
     zones.push(ZoneSpec::new(
         "discard",
         ZoneRole::Discard,
@@ -31,12 +22,6 @@ pub fn fourteen_out() -> Arc<GameSpec> {
     ));
 
     let spec = GameSpec {
-        id: GameId::new(IDENTITY.key),
-        title: IDENTITY.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![DealStep::Heights {
             role: ZoneRole::Tableau,
@@ -44,9 +29,6 @@ pub fn fourteen_out() -> Arc<GameSpec> {
             face_up_tail: 5,
         }],
         rules: Vec::new(),
-        stock: None,
-        deal_row: None,
-        collect: None,
         pair: Some(PairRule {
             matching: PairMatch::Sum(14),
             reach: PairReach::Any,
@@ -54,22 +36,10 @@ pub fn fourteen_out() -> Arc<GameSpec> {
             from: vec![ZoneRole::Tableau],
             to: ZoneRole::Discard,
         }),
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Discard),
+        ..GameSpec::named(IDENTITY)
     };
-    spec.validate()
-        .expect("built-in Fourteen Out rules are valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, fourteen_out, CatalogDetails {

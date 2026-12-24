@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
     RuleText,
 };
-use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
+use crate::engine::{EmptyAccepts, GameSpec, Link, MaxRun};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("sunrise-ridge", "Sunrise Ridge", None);
 pub const SUNRISE_RIDGE: &str = IDENTITY.key;
@@ -15,11 +15,7 @@ pub fn sunrise_ridge() -> Arc<GameSpec> {
         IDENTITY.key,
         IDENTITY.title,
         TableRules {
-            build: Link {
-                rank: RankStep::Ascending,
-                colour: ColourRule::Any,
-                suit: SuitRule::Same,
-            },
+            build: Link::UP_IN_SUIT,
             cells: 3,
             runs: MaxRun::Unlimited,
             empty: EmptyAccepts::Any,

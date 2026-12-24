@@ -1,12 +1,11 @@
 use std::sync::Arc;
 
-use super::builders::validated;
 use super::table::{Feed, Table};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{DealStep, GameSpec, GatherOrder, GatherRule, Layout, ZoneRole, ZoneSpec};
+use crate::engine::{DealStep, GameSpec, GatherOrder, GatherRule, ZoneRole, ZoneSpec};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("usk", "Usk", None);
 
@@ -22,12 +21,7 @@ pub fn usk() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     // Always empty: it only holds the redeal.
-    spec.zones.push(ZoneSpec::new(
-        "stock",
-        ZoneRole::Stock,
-        Layout::Pile,
-        (0, 0),
-    ));
+    spec.zones.push(ZoneSpec::stock((0, 0)));
     spec.gather = Some(GatherRule {
         redeals: 1,
         heights,
@@ -38,7 +32,7 @@ pub fn usk() -> Arc<GameSpec> {
         hidden: false,
         first: None,
     });
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, usk, CatalogDetails {

@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use super::cell_builders::finish;
 use super::table::{Table, OTHER_SUIT};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -32,7 +31,7 @@ pub fn chinese_freecell() -> Arc<GameSpec> {
         home.capacity = Some(13);
     }
     spec.run_suits = Some(suits);
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, chinese_freecell, CatalogDetails {

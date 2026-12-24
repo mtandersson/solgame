@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
     RuleText,
 };
-use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
+use crate::engine::{EmptyAccepts, GameSpec, Link, MaxRun};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("rainfall", "Rainfall", None);
 pub const RAINFALL: &str = IDENTITY.key;
@@ -15,11 +15,7 @@ pub fn rainfall() -> Arc<GameSpec> {
         IDENTITY.key,
         IDENTITY.title,
         TableRules {
-            build: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Alternating,
-                suit: SuitRule::Any,
-            },
+            build: Link::DOWN_ALTERNATING,
             cells: 2,
             runs: MaxRun::Unlimited,
             empty: EmptyAccepts::Any,

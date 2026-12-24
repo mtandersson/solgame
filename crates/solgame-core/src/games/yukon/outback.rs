@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use super::australian_patience::australian_patience;
-use super::builders::{checked, opening, renamed};
+use super::builders::{opening, renamed};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
@@ -12,7 +12,7 @@ use crate::Suit;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("outback", "Outback", None);
 
 pub fn outback() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Stock, Tableau, Waste};
+    use ZoneRole::{Foundation, Stock, Waste};
     let mut spec = renamed(australian_patience(), IDENTITY);
     spec.decks = 2;
     spec.zones = [(Stock, "stock"), (Waste, "waste")]
@@ -30,16 +30,9 @@ pub fn outback() -> Arc<GameSpec> {
         .fixed_suit(Suit::ALL[usize::from(i) % 4])
         .capacity(13)
     }));
-    spec.zones.extend((0..8).map(|i| {
-        ZoneSpec::new(
-            format!("tableau{}", i + 1),
-            Tableau,
-            Layout::FanDown,
-            (i, 1),
-        )
-    }));
+    spec.zones.extend(ZoneSpec::columns(8));
     spec.deal[0] = opening([(7, 7); 8]);
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, outback, CatalogDetails {

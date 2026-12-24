@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::two_way_homes::{finish, table, with_stock};
+use super::two_way_homes::{table, with_stock};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
@@ -35,7 +35,7 @@ pub fn tournament() -> Arc<GameSpec> {
         hidden: false,
         first: None,
     });
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, tournament, CatalogDetails {

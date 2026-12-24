@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{checked, renamed};
+use super::builders::renamed;
 use crate::engine::klondike;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
@@ -22,7 +22,7 @@ pub fn moosehide() -> Arc<GameSpec> {
             };
         }
     }
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, moosehide, CatalogDetails {

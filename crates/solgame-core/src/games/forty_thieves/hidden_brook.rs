@@ -5,9 +5,7 @@ use crate::engine::registry::{
     BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
     RuleText,
 };
-use crate::engine::{
-    ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule, ZoneRole,
-};
+use crate::engine::{EmptyAccepts, GameSpec, Link, MaxRun, ZoneRole};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("hidden-brook", "Hidden Brook", None);
 pub const HIDDEN_BROOK: &str = IDENTITY.key;
@@ -17,11 +15,7 @@ pub fn hidden_brook() -> Arc<GameSpec> {
         ZoneRole::Stock,
         IDENTITY,
         TableRules {
-            build: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Any,
-                suit: SuitRule::Same,
-            },
+            build: Link::DOWN_IN_SUIT,
             cells: 2,
             runs: MaxRun::Unlimited,
             empty: EmptyAccepts::Any,

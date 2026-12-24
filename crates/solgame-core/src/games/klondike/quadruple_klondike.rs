@@ -7,7 +7,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{GameSpec, Redeals, StockPolicy};
-use crate::games::large::{enlarge, finish};
+use crate::games::large::enlarge;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("quadruple-klondike", "Quadruple Klondike", None);
@@ -19,7 +19,7 @@ pub fn quadruple_klondike() -> Arc<GameSpec> {
         redeals: Redeals::Unlimited,
     });
     allow_takeback(&mut spec);
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, quadruple_klondike, CatalogDetails {

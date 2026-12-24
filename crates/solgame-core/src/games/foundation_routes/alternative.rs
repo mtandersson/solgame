@@ -7,7 +7,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{
-    EmptyAccepts, GameSpec, GatherOrder, GatherRule, Layout, RankStep, SuitRule, ZoneRole, ZoneSpec,
+    EmptyAccepts, GameSpec, GatherOrder, GatherRule, RankStep, SuitRule, ZoneRole, ZoneSpec,
 };
 use crate::{Rank, Suit};
 
@@ -30,12 +30,7 @@ pub fn alternative() -> Arc<GameSpec> {
         EmptyAccepts::None,
     ));
     // Always empty: it only holds the redeal.
-    spec.zones.push(ZoneSpec::new(
-        "stock",
-        ZoneRole::Stock,
-        Layout::Pile,
-        (0, 0),
-    ));
+    spec.zones.push(ZoneSpec::stock((0, 0)));
     spec.gather = Some(GatherRule {
         redeals: 1,
         heights: vec![3; 16],

@@ -6,7 +6,7 @@ use crate::engine::registry::{
 };
 use crate::engine::{DealStep, GameSpec, ZoneRole};
 use crate::games::klondike::yukon::yukon;
-use crate::games::large::{enlarge, finish};
+use crate::games::large::enlarge;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("quadruple-yukon", "Quadruple Yukon", None);
 
@@ -25,7 +25,7 @@ pub fn quadruple_yukon() -> Arc<GameSpec> {
             })
             .collect(),
     }];
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, quadruple_yukon, CatalogDetails {

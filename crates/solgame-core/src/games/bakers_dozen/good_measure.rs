@@ -5,7 +5,6 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{DealStep, EmptyAccepts, GameSpec, MaxRun, ZoneRole};
-use crate::games::freecell::cell_builders::finish;
 use crate::games::freecell::table::{Table, ANY_SUIT};
 use crate::Rank;
 
@@ -39,7 +38,7 @@ pub fn good_measure() -> Arc<GameSpec> {
     for zone in &mut spec.zones {
         zone.fixed_suit = None;
     }
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, good_measure, CatalogDetails {

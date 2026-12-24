@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use super::klondike;
-use super::table::validated;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
@@ -16,7 +15,7 @@ pub fn kingsley() -> Arc<GameSpec> {
     if let Some(stock) = &mut spec.stock {
         stock.redeals = Redeals::Limited(0);
     }
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, kingsley, CatalogDetails {

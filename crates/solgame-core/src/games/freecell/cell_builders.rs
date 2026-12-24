@@ -1,16 +1,10 @@
 //! Shared construction for cell games with custom deals and foundation rules.
 
-use std::sync::Arc;
-
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::Suit;
 
-pub(in crate::games) const ANY: Link = Link {
-    rank: RankStep::Any,
-    colour: ColourRule::Any,
-    suit: SuitRule::Any,
-};
+pub(in crate::games) const ANY: Link = Link::ANY;
 const DOWN: Link = Link {
     rank: RankStep::Descending,
     colour: ColourRule::Alternating,
@@ -27,42 +21,13 @@ const CLOSED: Link = Link {
 };
 
 pub(super) fn common(identity: BuiltinIdentity, decks: u8, columns: u8) -> GameSpec {
-    let zones = (0..columns)
-        .map(|column| {
-            ZoneSpec::new(
-                format!("tableau{}", column + 1),
-                ZoneRole::Tableau,
-                Layout::FanDown,
-                (column, 1),
-            )
-        })
-        .collect();
+    let zones = ZoneSpec::columns(columns).collect();
     GameSpec {
-        id: GameId::new(identity.key),
-        title: identity.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
         decks,
-        run_suits: None,
         zones,
         deal: Vec::new(),
         rules: Vec::new(),
-        stock: None,
-        deal_row: None,
-        collect: None,
-        pair: None,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
-        flip_exposed: false,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
+        ..GameSpec::named(identity)
     }
 }
 
@@ -144,9 +109,4 @@ pub(super) fn routes(
             ]
         })
         .collect()
-}
-
-pub(in crate::games) fn finish(spec: GameSpec) -> Arc<GameSpec> {
-    spec.validate().expect("built-in cell rules are valid");
-    Arc::new(spec)
 }

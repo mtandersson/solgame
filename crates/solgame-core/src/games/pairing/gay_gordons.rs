@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{DealStep, GameId, GameSpec, Layout, PairMatch, ZoneRole, ZoneSpec};
+use crate::engine::{DealStep, GameSpec, Layout, PairMatch, ZoneRole, ZoneSpec};
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("gay-gordons", "Gay Gordons", None);
@@ -14,8 +14,7 @@ pub fn gay_gordons() -> Arc<GameSpec> {
     use ZoneRole::{Reserve, Tableau};
     let mut game = fourteen_out();
     let spec = Arc::make_mut(&mut game);
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     let discard = spec.zones.pop().expect("a discard pile");
     spec.zones.truncate(10);
     spec.zones

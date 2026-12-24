@@ -5,7 +5,6 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{DealStep, GameSpec, MaxRun, ZoneRole};
-use crate::games::freecell::cell_builders::finish;
 use crate::games::freecell::table::Table;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("trevi-garden", "Trevi Garden", None);
@@ -29,7 +28,7 @@ pub fn trevi_garden() -> Arc<GameSpec> {
     }
     .spec(IDENTITY);
     spec.flip_exposed = true;
-    finish(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, trevi_garden, CatalogDetails {

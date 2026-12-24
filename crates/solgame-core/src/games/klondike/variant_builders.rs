@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use super::builders::{allow_takeback, single_pass, tableau_rules, validated, ANY_COLOUR_SUIT};
+use super::builders::{allow_takeback, single_pass, tableau_rules, ANY_COLOUR_SUIT};
 use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::Rank;
@@ -13,7 +13,7 @@ pub(super) fn two_deck_staircase(
     tableau_empty: EmptyAccepts,
 ) -> Arc<GameSpec> {
     let mut zones = vec![
-        ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
+        ZoneSpec::stock((0, 0)),
         ZoneSpec::new("waste", ZoneRole::Waste, Layout::FanRight, (1, 0)),
     ];
     zones.extend((0..8).map(|pile| {
@@ -25,25 +25,10 @@ pub(super) fn two_deck_staircase(
         )
         .capacity(13)
     }));
-    zones.extend((0..columns).map(|column| {
-        ZoneSpec::new(
-            format!("tableau{}", column + 1),
-            ZoneRole::Tableau,
-            Layout::FanDown,
-            (column, 1),
-        )
-    }));
+    zones.extend(ZoneSpec::columns(columns));
 
-    let alternating_down = Link {
-        rank: RankStep::Descending,
-        colour: ColourRule::Alternating,
-        suit: SuitRule::Any,
-    };
-    let ascending_suit = Link {
-        rank: RankStep::Ascending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
+    let alternating_down = Link::DOWN_ALTERNATING;
+    let ascending_suit = Link::UP_IN_SUIT;
     let rules = [
         (ZoneRole::Tableau, MaxRun::Unlimited),
         (ZoneRole::Waste, MaxRun::One),
@@ -71,43 +56,19 @@ pub(super) fn two_deck_staircase(
     })
     .collect();
     let mut spec = GameSpec {
-        id: GameId::new(identity.key),
-        title: identity.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
         decks: 2,
-        run_suits: None,
         zones,
-        deal: vec![
-            DealStep::Staircase(ZoneRole::Tableau),
-            DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            },
-        ],
+        deal: vec![DealStep::Staircase(ZoneRole::Tableau), DealStep::REST],
         rules,
         stock: Some(StockPolicy {
             draw: 1,
             redeals: Redeals::Limited(1),
         }),
-        deal_row: None,
-        collect: None,
-        pair: None,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
         flip_exposed: true,
-        win: WinRule::AllCardsIn(ZoneRole::Foundation),
+        ..GameSpec::named(identity)
     };
     allow_takeback(&mut spec);
-    validated(spec)
+    spec.finish()
 }
 
 pub(super) fn suited_staircase(
@@ -115,17 +76,12 @@ pub(super) fn suited_staircase(
     identity: BuiltinIdentity,
 ) -> Arc<GameSpec> {
     let spec = Arc::make_mut(&mut game);
-    spec.id = GameId::new(identity.key);
-    spec.title = identity.title.into();
+    spec.rename(identity);
     spec.stock = Some(StockPolicy {
         draw: 1,
         redeals: Redeals::Unlimited,
     });
-    let link = Link {
-        rank: RankStep::Descending,
-        colour: ColourRule::Any,
-        suit: SuitRule::Same,
-    };
+    let link = Link::DOWN_IN_SUIT;
     for rule in spec
         .rules
         .iter_mut()
@@ -172,7 +128,7 @@ pub(super) fn single_use_reserves(
         face_up: true,
     });
     spec.deal = deal;
-    validated(spec)
+    spec.finish()
 }
 
 pub(super) fn single_reserve_stack(
@@ -216,7 +172,7 @@ pub(super) fn single_reserve_stack(
             face_up_tail: 8,
         },
     ];
-    validated(spec)
+    spec.finish()
 }
 
 fn tableau_reserve_base(

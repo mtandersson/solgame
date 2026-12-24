@@ -6,7 +6,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::*;
-use crate::games::klondike::table::{equal, validated, Feed, Table, ANY_SUIT};
+use crate::games::klondike::table::{equal, Feed, Table, ANY_SUIT};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("barricade-a", "Barricade A", None);
 
@@ -31,7 +31,7 @@ pub fn barricade_a() -> Arc<GameSpec> {
     any_suit_homes(&mut spec);
     let waste = spec.first_of(ZoneRole::Waste).expect("one waste");
     spec.zones[waste.index()].capacity = Some(1);
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, barricade_a, CatalogDetails {

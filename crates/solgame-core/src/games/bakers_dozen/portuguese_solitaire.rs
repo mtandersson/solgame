@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
 };
-use crate::engine::{EmptyAccepts, GameId, GameSpec, ZoneRole};
+use crate::engine::{EmptyAccepts, GameSpec, ZoneRole};
 use crate::Rank;
 
 const IDENTITY: BuiltinIdentity =
@@ -15,8 +15,7 @@ pub const PORTUGUESE_SOLITAIRE: &str = IDENTITY.key;
 pub fn portuguese_solitaire() -> Arc<GameSpec> {
     let mut game = bakers_dozen();
     let spec = Arc::make_mut(&mut game);
-    spec.id = GameId::new(IDENTITY.key);
-    spec.title = IDENTITY.title.into();
+    spec.rename(IDENTITY);
     spec.deal.truncate(1);
     for rule in spec
         .rules

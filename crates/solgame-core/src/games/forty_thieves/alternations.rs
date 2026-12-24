@@ -5,21 +5,13 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
-use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, RankStep, SuitRule};
+use crate::engine::{EmptyAccepts, GameSpec, Link};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("alternations", "Alternations", None);
 pub const ALTERNATIONS: &str = IDENTITY.key;
 
 pub fn alternations() -> Arc<GameSpec> {
-    interchange_family(
-        IDENTITY,
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Alternating,
-            suit: SuitRule::Any,
-        },
-        EmptyAccepts::Any,
-    )
+    interchange_family(IDENTITY, Link::DOWN_ALTERNATING, EmptyAccepts::Any)
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, alternations, CatalogDetails {

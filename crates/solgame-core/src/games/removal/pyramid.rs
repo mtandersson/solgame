@@ -6,7 +6,7 @@ use crate::engine::registry::{
     RuleText,
 };
 use crate::engine::{
-    DealStep, GameId, GameSpec, Layout, PairMatch, PairReach, PairRule, Redeals, SingleRemoval,
+    DealStep, GameSpec, Layout, PairMatch, PairReach, PairRule, Redeals, SingleRemoval,
     StockPolicy, WinRule, ZoneRole, ZoneSpec,
 };
 use crate::Rank;
@@ -16,36 +16,25 @@ pub const PYRAMID: &str = IDENTITY.key;
 
 pub fn pyramid() -> Arc<GameSpec> {
     let mut zones = vec![
-        ZoneSpec::new("stock", ZoneRole::Stock, Layout::Pile, (0, 0)),
+        ZoneSpec::stock((0, 0)),
         ZoneSpec::new("waste", ZoneRole::Waste, Layout::Pile, (2, 0)),
         ZoneSpec::new("removed", ZoneRole::Discard, Layout::Pile, (4, 0)),
     ];
     add_pyramid(&mut zones);
     let spec = GameSpec {
-        id: GameId::new(IDENTITY.key),
-        title: IDENTITY.title.into(),
-        rules_revision: 1,
-        shuffle_revision: 1,
-        decks: 1,
-        run_suits: None,
         zones,
         deal: vec![
             DealStep::OneEach {
                 role: ZoneRole::Pyramid,
                 face_up: true,
             },
-            DealStep::Rest {
-                role: ZoneRole::Stock,
-                face_up: false,
-            },
+            DealStep::REST,
         ],
         rules: vec![],
         stock: Some(StockPolicy {
             draw: 1,
             redeals: Redeals::Limited(0),
         }),
-        deal_row: None,
-        collect: None,
         pair: Some(PairRule {
             matching: PairMatch::Sum(13),
             reach: PairReach::Any,
@@ -53,21 +42,10 @@ pub fn pyramid() -> Arc<GameSpec> {
             from: vec![ZoneRole::Pyramid, ZoneRole::Waste],
             to: ZoneRole::Discard,
         }),
-        flip_exposed: false,
-        compaction: None,
-        refill: None,
-        reach: None,
-        clock: None,
-        gather: None,
-        rotations: None,
-        jokers: 0,
-        left_out: Vec::new(),
-        raise_buried: false,
-        home_order: None,
         win: WinRule::ZonesEmpty(ZoneRole::Pyramid),
+        ..GameSpec::named(IDENTITY)
     };
-    spec.validate().expect("built-in spec is valid");
-    Arc::new(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, pyramid, CatalogDetails {

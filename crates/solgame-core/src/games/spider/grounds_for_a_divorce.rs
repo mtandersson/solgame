@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{finish_variant, variant};
+use super::builders::variant;
 use crate::engine::registry::{
     BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
     RuleText,
@@ -35,7 +35,7 @@ pub fn grounds_for_a_divorce() -> Arc<GameSpec> {
         per_pile: 1,
         redeals: 0,
     });
-    finish_variant(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, grounds_for_a_divorce, CatalogDetails {

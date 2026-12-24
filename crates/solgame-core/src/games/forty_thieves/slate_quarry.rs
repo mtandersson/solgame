@@ -5,7 +5,7 @@ use crate::engine::registry::{
     BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
     RuleText,
 };
-use crate::engine::{ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule};
+use crate::engine::{EmptyAccepts, GameSpec, Link, MaxRun};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("slate-quarry", "Slate Quarry", None);
 pub const SLATE_QUARRY: &str = IDENTITY.key;
@@ -15,11 +15,7 @@ pub fn slate_quarry() -> Arc<GameSpec> {
         IDENTITY.key,
         IDENTITY.title,
         TableRules {
-            build: Link {
-                rank: RankStep::Descending,
-                colour: ColourRule::Any,
-                suit: SuitRule::Same,
-            },
+            build: Link::DOWN_IN_SUIT,
             cells: 4,
             runs: MaxRun::One,
             empty: EmptyAccepts::None,

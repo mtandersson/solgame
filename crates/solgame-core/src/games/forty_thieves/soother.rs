@@ -5,9 +5,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{GameSpec, MaxRun, Redeals};
-use crate::games::klondike::table::{
-    equal, validated, with_cells, Feed, Table, ANY_SUIT, KINGS_ONLY,
-};
+use crate::games::klondike::table::{equal, with_cells, Feed, Table, ANY_SUIT, KINGS_ONLY};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("soother", "Soother", None);
 
@@ -29,7 +27,7 @@ pub fn soother() -> Arc<GameSpec> {
     };
     let mut spec = table.spec(IDENTITY);
     with_cells(&mut spec, 1, 8);
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, soother, CatalogDetails {

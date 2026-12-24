@@ -5,9 +5,7 @@ use crate::engine::registry::{
     BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family, Navigation,
     RuleText,
 };
-use crate::engine::{
-    ColourRule, EmptyAccepts, GameSpec, Link, MaxRun, RankStep, SuitRule, ZoneRole,
-};
+use crate::engine::{EmptyAccepts, GameSpec, Link, MaxRun, ZoneRole};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("evening-star", "Evening Star", None);
 pub const EVENING_STAR: &str = IDENTITY.key;
@@ -17,11 +15,7 @@ pub fn evening_star() -> Arc<GameSpec> {
         ZoneRole::Stock,
         IDENTITY,
         TableRules {
-            build: Link {
-                rank: RankStep::Ascending,
-                colour: ColourRule::Any,
-                suit: SuitRule::Same,
-            },
+            build: Link::UP_IN_SUIT,
             cells: 3,
             runs: MaxRun::OneWithEmptyBuffers,
             empty: EmptyAccepts::Any,

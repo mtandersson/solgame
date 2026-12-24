@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::builders::{add_triangle, finish, pairing, Supply};
+use super::builders::{add_triangle, pairing, Supply};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
@@ -11,7 +11,7 @@ use crate::Rank;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("eleven-triangle", "Eleven Triangle", None);
 
 pub fn eleven_triangle() -> Arc<GameSpec> {
-    finish(pairing(
+    pairing(
         IDENTITY,
         1,
         PairMatch::SumOrHighPair {
@@ -23,7 +23,8 @@ pub fn eleven_triangle() -> Arc<GameSpec> {
             redeals: 0,
         },
         |zones| add_triangle(zones, 7),
-    ))
+    )
+    .finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, eleven_triangle, CatalogDetails {

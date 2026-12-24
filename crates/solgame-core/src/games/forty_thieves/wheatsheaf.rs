@@ -5,7 +5,7 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{EmptyAccepts, GameSpec, Link, MaxRun, RankStep, Redeals};
-use crate::games::klondike::table::{equal, half_go_down, validated, Feed, Table, SAME_SUIT};
+use crate::games::klondike::table::{equal, half_go_down, Feed, Table, SAME_SUIT};
 
 /// One rank up or down in the same suit.
 const UP_OR_DOWN: Link = Link {
@@ -34,7 +34,7 @@ pub fn wheatsheaf() -> Arc<GameSpec> {
     };
     let mut spec = table.spec(IDENTITY);
     half_go_down(&mut spec);
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wheatsheaf, CatalogDetails {

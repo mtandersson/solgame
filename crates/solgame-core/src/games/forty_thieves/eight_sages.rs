@@ -5,26 +5,13 @@ use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Navigation, RuleText, Strip,
 };
-use crate::engine::{
-    ColourRule, DealStep, GameSpec, Link, MaxRun, RankStep, Redeals, StockPolicy, SuitRule,
-    ZoneRole,
-};
+use crate::engine::{DealStep, GameSpec, Link, MaxRun, Redeals, StockPolicy, ZoneRole};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("eight-sages", "Eight Sages", None);
 pub const EIGHT_SAGES: &str = IDENTITY.key;
 
 pub fn eight_sages() -> Arc<GameSpec> {
-    let mut game = classic_stock_game(
-        IDENTITY,
-        (8, 1),
-        Link {
-            rank: RankStep::Descending,
-            colour: ColourRule::Alternating,
-            suit: SuitRule::Any,
-        },
-        MaxRun::One,
-        false,
-    );
+    let mut game = classic_stock_game(IDENTITY, (8, 1), Link::DOWN_ALTERNATING, MaxRun::One, false);
     let spec = Arc::make_mut(&mut game);
     spec.rules
         .retain(|rule| rule.from != ZoneRole::Tableau || rule.to != ZoneRole::Tableau);

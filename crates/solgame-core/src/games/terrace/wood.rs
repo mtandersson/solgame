@@ -6,7 +6,6 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::{EmptyAccepts, GameSpec, ZoneRole};
-use crate::games::klondike::table::validated;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("wood", "Wood", None);
 
@@ -24,7 +23,7 @@ pub fn wood() -> Arc<GameSpec> {
             rule.empty = EmptyAccepts::None;
         }
     }
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, wood, CatalogDetails {

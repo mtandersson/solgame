@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
-use super::builders::{aces_home, builds, checked, game, homes, piles, stock_rest, up, ANY};
+use super::builders::{aces_home, builds, game, homes, piles, stock_rest, up, ANY};
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
 };
 use crate::engine::{
-    DealRowRule, DealRowWidth, EmptyAccepts, GameSpec, Layout, Link, RankStep, ZoneRole, ZoneSpec,
+    DealRowRule, DealRowWidth, EmptyAccepts, GameSpec, Link, RankStep, ZoneRole, ZoneSpec,
 };
 use crate::Rank;
 
@@ -14,9 +14,9 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("auld-lang-syne", "Auld L
 pub const AULD_LANG_SYNE: &str = IDENTITY.key;
 
 pub fn auld_lang_syne() -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Stock, Tableau};
+    use ZoneRole::{Foundation, Tableau};
     let mut spec = game(IDENTITY, 1);
-    spec.zones = vec![ZoneSpec::new("stock", Stock, Layout::Pile, (1, 0))];
+    spec.zones = vec![ZoneSpec::stock((1, 0))];
     spec.zones
         .extend(homes([(3, 0), (4, 0), (5, 0), (6, 0)], false));
     spec.zones.extend(piles(
@@ -43,7 +43,7 @@ pub fn auld_lang_syne() -> Arc<GameSpec> {
         per_pile: 1,
         redeals: 0,
     });
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, auld_lang_syne, CatalogDetails {

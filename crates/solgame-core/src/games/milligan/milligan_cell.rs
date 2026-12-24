@@ -6,14 +6,14 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::GameSpec;
-use crate::games::klondike::table::{validated, KINGS_ONLY};
+use crate::games::klondike::table::KINGS_ONLY;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("milligan-cell", "Milligan Cell", None);
 
 pub fn milligan_cell() -> Arc<GameSpec> {
     let mut spec = single_cards(2, 8, KINGS_ONLY).spec(IDENTITY);
     add_cells(&mut spec, 4);
-    validated(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, milligan_cell, CatalogDetails {

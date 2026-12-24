@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::grid_builders::{checked, grid};
+use super::grid_builders::grid;
 use crate::engine::registry::{
     BoardProfile, BuiltinIdentity, CatalogDetails, Definition, DesktopProfile, Difficulty, Family,
     Grid, Navigation, RuleText,
@@ -26,7 +26,7 @@ pub fn neighbour() -> Arc<GameSpec> {
         to: ZoneRole::Tableau,
         trigger: CompactionTrigger::AfterRemoval,
     });
-    checked(spec)
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, neighbour, CatalogDetails {

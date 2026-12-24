@@ -6,8 +6,8 @@ use crate::engine::registry::{
     Grid, Navigation, RuleText,
 };
 use crate::engine::spider::SpiderProfile;
-use crate::engine::GameSpec;
-use crate::games::large::{columns, enlarge, finish, REST};
+use crate::engine::{DealStep, GameSpec};
+use crate::games::large::{columns, enlarge};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("big-spider", "Big Spider", None);
 
@@ -18,8 +18,8 @@ pub fn big_spider() -> Arc<GameSpec> {
         3,
         13,
     );
-    spec.deal = vec![columns(vec![6; 13], 1), REST];
-    finish(spec)
+    spec.deal = vec![columns(vec![6; 13], 1), DealStep::REST];
+    spec.finish()
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, big_spider, CatalogDetails {

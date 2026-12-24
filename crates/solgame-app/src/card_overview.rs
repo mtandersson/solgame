@@ -43,7 +43,6 @@ pub fn locating() -> Option<Card> {
 
 #[derive(Default)]
 pub struct Overview {
-    open: bool,
     rank: usize,
     suit: usize,
     /// The panel sits at the bottom, or at the top when Tab moves it away
@@ -156,18 +155,7 @@ pub fn describe(game: &RuleGame, census: &Census, rank: usize, suit: usize) -> S
 }
 
 impl Overview {
-    pub fn open(&self) -> bool {
-        self.open
-    }
-
-    /// Open when `allowed` (no modal, deal animation or victory).
-    pub fn request(&mut self, allowed: bool) -> bool {
-        self.open |= allowed;
-        self.open
-    }
-
-    pub fn close(&mut self) {
-        self.open = false;
+    pub fn close(&self) {
         LOCATE.set(None);
     }
 
@@ -217,7 +205,7 @@ impl Overview {
 
     /// Mark the card to outline on the board for this frame, then the panel.
     pub fn locate(&self) {
-        LOCATE.set(self.open.then(|| card_at(self.rank, self.suit)));
+        LOCATE.set(Some(card_at(self.rank, self.suit)));
     }
 
     pub fn draw(&self, game: &RuleGame) {

@@ -223,16 +223,6 @@ fn scroll_input() -> Option<ScrollBy> {
 }
 
 impl RulesScroll {
-    #[cfg(test)]
-    pub fn start(&self) -> usize {
-        self.start
-    }
-
-    #[cfg(test)]
-    pub fn scroll_to(&mut self, start: usize) {
-        self.start = start;
-    }
-
     pub fn for_help(variant: SpecGame) -> Self {
         Self {
             wikipedia_failed: Default::default(),

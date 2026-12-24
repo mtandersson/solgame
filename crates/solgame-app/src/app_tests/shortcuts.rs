@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::history_dialog::{HISTORY_CLOSE, HISTORY_FILTER, HISTORY_GAME, HISTORY_VIEW};
 #[test]
 fn compact_chrome_leaves_playable_panels_clear_at_narrow_and_nominal_widths() {
     use solgame_app::board::{BoardLayout, TableauView};

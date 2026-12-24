@@ -35,12 +35,6 @@ pub(crate) fn help_panel_route(
     (next, shortcuts.then_some(Tab::Shortcuts))
 }
 
-pub(crate) fn help_clock_transition(current: Option<Panel>, next: Option<Panel>) -> Option<bool> {
-    let was_help = current == Some(Panel::Help);
-    let show_help = next == Some(Panel::Help);
-    (was_help != show_help).then_some(show_help)
-}
-
 pub(crate) fn active_rules(
     variant: SpecGame,
     mode: ScoringMode,
@@ -156,11 +150,11 @@ pub(crate) struct HelpOverlay {
 
 impl HelpOverlay {
     /// Start on the Rules tab, both tabs scrolled to the top.
-    pub(crate) fn reset(&mut self, variant: SpecGame) {
-        *self = Self {
+    pub(crate) fn open(variant: SpecGame) -> Self {
+        Self {
             rules: RulesScroll::for_help(variant),
             ..Self::default()
-        };
+        }
     }
 
     pub(crate) fn show(&mut self, tab: Tab) {
@@ -323,26 +317,4 @@ pub(crate) fn render_rules_dialog(
         );
         shortcut_button(projection.close(help_tab.is_none()), label, 20., mouse);
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reopening_help_starts_over_on_the_rules_tab() {
-        let variant = SpecGame::DRAW_ONE;
-        let mut help = HelpOverlay::default();
-        help.reset(variant);
-        help.show(Tab::Shortcuts);
-        help.rules.scroll_to(4);
-        help.shortcuts.scroll_to(7);
-        let mut preview = RulesScroll::default();
-        preview.scroll_to(3);
-
-        help.reset(variant);
-        assert!(help.tab == Tab::Rules);
-        assert_eq!((help.rules.start(), help.shortcuts.start()), (0, 0));
-        assert_eq!(preview.start(), 3, "the library preview scrolls on its own");
-    }
 }

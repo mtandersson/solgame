@@ -98,7 +98,8 @@ pub struct ZoneSpec {
     pub capacity: Option<u8>,
     /// Zones that cover this one: its cards are playable only once all of them are empty.
     pub blocked_by: Vec<ZoneId>,
-    /// A pocket: a cell that takes cards only once this stock has run out.
+    /// A pocket: a cell that takes cards only once this stock has run out. Or a
+    /// foundation that waits until this stock or waste is empty.
     pub opens_after: Option<ZoneId>,
 }
 
@@ -220,6 +221,10 @@ pub enum RankStep {
     DescendingByTwoWrap,
     /// Advance by the declared number of ranks, wrapping after King.
     Advance(RankAdvance),
+    /// Go back by the declared number of ranks, wrapping after Ace.
+    Retreat(RankAdvance),
+    /// As `Descending`, and this rank lies on an Ace to start over.
+    DescendingRoundFrom(Rank),
     /// The ranks are equal, regardless of suit.
     Equal,
     /// The ranks are equal, or the suits are (Accordion's match).
@@ -283,6 +288,8 @@ impl Link {
             RankStep::DescendingByTwo => u + 2 == l,
             RankStep::DescendingByTwoWrap => u + 2 == l || u == l + 11,
             RankStep::Advance(step) => u == (l - 1 + step.value()) % 13 + 1,
+            RankStep::Retreat(step) => l == (u - 1 + step.value()) % 13 + 1,
+            RankStep::DescendingRoundFrom(first) => u + 1 == l || (l == 1 && u == first.value()),
             RankStep::Equal => u == l,
             RankStep::SameRankOrSuit => u == l || upper.suit == lower.suit,
             RankStep::SuitedOrEqual => u == l || (u + 1 == l && upper.suit == lower.suit),
@@ -348,6 +355,11 @@ pub enum EmptyAccepts {
     BelowFoundationBase,
     /// This rank, in a colour that no other pile of the same role starts with.
     RankInNewColour(Rank),
+    /// This rank, in a suit that no other pile of the same role starts with.
+    RankInNewSuit(Rank),
+    /// The rank on which this home ends once it holds all thirteen ranks. The home
+    /// starts with a card from the deal and builds by [`RankStep::Advance`].
+    LastRankOf(ZoneId),
     /// This rank, until every card of it is at the bottom of a pile of the same
     /// role. From then on any card.
     RankFirst(Rank),
@@ -1156,10 +1168,14 @@ impl GameSpec {
                 return err("duplicate zone name");
             }
             if z.opens_after.is_some_and(|stock| {
-                z.role != ZoneRole::Cell
-                    || self.zones.get(stock.index()).map(|zone| zone.role) != Some(ZoneRole::Stock)
+                let supply = self.zones.get(stock.index()).map(|zone| zone.role);
+                !matches!(
+                    (z.role, supply),
+                    (ZoneRole::Cell | ZoneRole::Foundation, Some(ZoneRole::Stock))
+                        | (ZoneRole::Foundation, Some(ZoneRole::Waste))
+                )
             }) {
-                return err("only a cell can open, and only after a stock");
+                return err("only a cell or a foundation can open, and only after a stock");
             }
             if let Some(copies) = z.rank_groups {
                 if z.role != ZoneRole::Foundation

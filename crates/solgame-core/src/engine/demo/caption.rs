@@ -255,6 +255,14 @@ fn building(link: Link) -> Option<String> {
                 _ => format!("up by {step} at a time"),
             });
         }
+        RankStep::Retreat(step) => {
+            let step = step.value();
+            return Some(match step {
+                1 => "down by one".into(),
+                _ => format!("down by {step} at a time"),
+            });
+        }
+        RankStep::DescendingRoundFrom(_) => "down",
         RankStep::Equal => return Some("with cards of the same rank".into()),
         RankStep::SuitedOrEqual => {
             return Some("down in one suit or with cards of the same rank".into())

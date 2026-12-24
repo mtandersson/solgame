@@ -388,6 +388,11 @@ fn starts_a_home(game: &RuleGame, card: Card, to: ZoneId) -> bool {
     let Some(first) = size(to).flatten() else {
         return false;
     };
+    // Which suit starts at which rank is up to the player.
+    let picks_suit = spec.zones[to.index()]
+        .empty_override
+        .is_some_and(|empty| matches!(empty, EmptyAccepts::RankInNewSuit(_)))
+        && game.zone(to).is_empty();
     let one_way = spec
         .zones_of(ZoneRole::Foundation)
         .into_iter()
@@ -402,6 +407,7 @@ fn starts_a_home(game: &RuleGame, card: Card, to: ZoneId) -> bool {
         && spec.zones[to.index()].fixed_suit.is_none()
         && !game.zone(to).is_empty();
     one_way
+        && !picks_suit
         && !shared_home
         && start_of(game, to).is_some()
         && game.zone(to).len() < 2 * copies

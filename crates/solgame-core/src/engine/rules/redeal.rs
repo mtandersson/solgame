@@ -27,7 +27,12 @@ impl RuleGame {
         }
         if let Some(rule) = &self.spec.gather {
             let stock = self.spec.first_of(ZoneRole::Stock).expect("validated");
-            return if rule.with_stock || self.zone(stock).is_empty() {
+            // A card that waits beside the stock has to be played first.
+            let waiting = self
+                .spec
+                .first_of(ZoneRole::Waste)
+                .is_some_and(|waste| !self.zone(waste).is_empty());
+            return if rule.with_stock || self.zone(stock).is_empty() && !waiting {
                 Ok(())
             } else {
                 Err(IllegalMove::NotPlayable)

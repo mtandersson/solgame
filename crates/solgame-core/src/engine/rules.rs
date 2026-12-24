@@ -648,6 +648,17 @@ impl RuleGame {
         self.initial_foundation_base
     }
 
+    /// The rank that completes a home built in equal steps through all ranks.
+    fn last_rank_of(&self, home: ZoneId) -> Option<Rank> {
+        let first = self.zone(home).first()?.card.rank;
+        let link = self.spec.zones[home.index()].onto_override?;
+        let RankStep::Advance(step) = link.rank else {
+            return None;
+        };
+        let place = usize::from(first.value() - 1 + 13 - step.value()) % Rank::ALL.len();
+        Some(Rank::ALL[place])
+    }
+
     /// The rank immediately after a visible indicator for an empty paired home.
     pub fn indicator_start_rank(&self, home: ZoneId) -> Option<Rank> {
         let marker = self
@@ -730,7 +741,10 @@ impl RuleGame {
                     }
                     EmptyAccepts::InitialFoundationBase => self.initial_foundation_base().map(only),
                     EmptyAccepts::BelowFoundationBase => self.below_foundation_base().map(only),
-                    EmptyAccepts::RankInNewColour(rank) => Some(only(rank)),
+                    EmptyAccepts::RankInNewColour(rank) | EmptyAccepts::RankInNewSuit(rank) => {
+                        Some(only(rank))
+                    }
+                    EmptyAccepts::LastRankOf(home) => self.last_rank_of(home).map(only),
                     EmptyAccepts::RankFirst(rank) => Some(if self.all_first(rank, home.role) {
                         any
                     } else {
@@ -869,6 +883,16 @@ impl RuleGame {
                             .filter_map(|&pile| self.zone(pile).first())
                             .all(|first| first.card.suit.is_red() != base.suit.is_red())
                 }
+                EmptyAccepts::RankInNewSuit(rank) => {
+                    base.rank == rank
+                        && self
+                            .spec
+                            .zones_of(dest_spec.role)
+                            .iter()
+                            .filter_map(|&pile| self.zone(pile).first())
+                            .all(|first| first.card.suit != base.suit)
+                }
+                EmptyAccepts::LastRankOf(home) => self.last_rank_of(home) == Some(base.rank),
                 EmptyAccepts::RankFirst(rank) => {
                     base.rank == rank || self.all_first(rank, dest_spec.role)
                 }

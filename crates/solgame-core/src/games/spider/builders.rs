@@ -99,6 +99,7 @@ pub(super) fn build(
             link: same_suit_down,
         }),
         pair: None,
+        sides: Vec::new(),
         flip_exposed: true,
         compaction: None,
         refill: None,

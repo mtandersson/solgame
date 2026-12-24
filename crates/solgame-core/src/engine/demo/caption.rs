@@ -246,7 +246,12 @@ fn building(link: Link) -> Option<String> {
         | RankStep::DescendingWrap
         | RankStep::DescendingAceHigh => "down",
         RankStep::Ascending | RankStep::AscendingShort | RankStep::AscendingWrap => "up",
-        RankStep::Adjacent | RankStep::AdjacentWrap => "up or down",
+        RankStep::Adjacent | RankStep::AdjacentWrap | RankStep::AdjacentWithoutQueens => {
+            "up or down"
+        }
+        RankStep::UpInSuitOrDownInColour => {
+            return Some("up in one suit, down in one colour, or with the same rank".into())
+        }
         RankStep::DescendingByTwo | RankStep::DescendingByTwoWrap => "down two ranks at a time",
         RankStep::Advance(step) => {
             let step = step.value();

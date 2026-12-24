@@ -126,7 +126,8 @@ impl Together {
             | MaxRun::OneToEmpty
             | MaxRun::WholePile
             | MaxRun::WholeRun
-            | MaxRun::OneOrWholeRun => None,
+            | MaxRun::OneOrWholeRun
+            | MaxRun::WholeRunOfSeveral => None,
         }
     }
 

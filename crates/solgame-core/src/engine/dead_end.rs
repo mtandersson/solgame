@@ -309,6 +309,7 @@ impl Table {
             0
         });
         key.push(game.remaining_buried_draw().into());
+        key.push(game.last_side_played().map_or(0, |zone| zone.0 as u8 + 1));
         for group in &self.alike {
             let mut piles: Vec<Vec<u8>> = group
                 .iter()

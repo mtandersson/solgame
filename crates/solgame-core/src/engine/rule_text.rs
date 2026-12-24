@@ -535,6 +535,7 @@ fn target(spec: &GameSpec) -> Option<&MoveRule> {
         && spec.compaction.is_none()
         && spec.reach.is_none()
         && spec.clock.is_none()
+        && spec.sides.is_empty()
         && !spec.allows_buried_draw()
         && spec.zones.iter().all(|zone| {
             zone.empty_override.is_none()
@@ -1194,7 +1195,10 @@ fn runs(rule: &MoveRule) -> Option<String> {
             format!("Move {ordered} in one step if empty cells would let you move it card by card.")
         }
         MaxRun::OneWithZoneBuffers
-        | MaxRun::WholePile | MaxRun::WholeRun | MaxRun::OneOrWholeRun => return None,
+        | MaxRun::WholePile
+        | MaxRun::WholeRun
+        | MaxRun::OneOrWholeRun
+        | MaxRun::WholeRunOfSeveral => return None,
     })
 }
 

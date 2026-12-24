@@ -135,6 +135,50 @@ pub(super) fn replace_homes(spec: &mut GameSpec, kinds: impl IntoIterator<Item =
     }
 }
 
+/// Let every foundation take cards of any suit. The first of them, as many as
+/// `dealt` has ranks, start with a card.
+pub(super) fn whatever_the_suits(spec: &mut GameSpec, dealt: &[Rank]) {
+    for home in &mut spec.zones {
+        if home.role == Foundation {
+            home.fixed_suit = None;
+            if let Some(onto) = &mut home.onto_override {
+                onto.suit = SuitRule::Any;
+            }
+        }
+    }
+    if !dealt.is_empty() {
+        spec.deal.push(DealStep::RanksToPiles {
+            role: Foundation,
+            ranks: dealt.to_vec(),
+        });
+    }
+}
+
+/// `count` single cards in rows, and the waste or else the stock fills every gap.
+pub(super) fn singles(spec: &mut GameSpec, count: u8, per_row: u8) {
+    columns(spec, count, per_row, 1, 1);
+    at_most(spec, 1);
+    spec.refill = filled_from(Waste, Some(Stock));
+}
+
+/// Gather the columns once the stock is empty and deal one card to each again.
+pub(super) fn dealt_again(spec: &mut GameSpec, redeals: u8) {
+    spec.gather = Some(GatherRule {
+        redeals,
+        heights: vec![1; spec.zones_of(Tableau).len()],
+        order: GatherOrder::Rows,
+        cells: false,
+        shuffled: false,
+        with_stock: false,
+        hidden: false,
+        first: None,
+    });
+    spec.deal.push(DealStep::Rest {
+        role: Stock,
+        face_up: false,
+    });
+}
+
 /// `count` columns in rows, each dealt `cards` cards of which `open` are face up.
 pub(super) fn columns(spec: &mut GameSpec, count: u8, per_row: u8, cards: u8, open: u8) {
     spec.zones.extend((0..count).map(|i| {

@@ -1,8 +1,9 @@
 //! Safe single foundation moves, checked against the whole catalog.
 use solgame_core::engine::{
-    assist::{foundation_action, safe_foundation_action, safe_single_removal},
+    assist::{foundation_action, hints, safe_foundation_action, safe_single_removal},
     registry, Action, Event, Game as _, RankStep, RuleGame, SuitRule, ZoneId, ZoneRole,
 };
+use solgame_core::Rank;
 
 /// Small deterministic generator; the test needs variety, not quality.
 struct Lines(u64);
@@ -122,12 +123,13 @@ fn a_safe_card_is_never_wanted_as_a_support_in_any_game() {
 
 /// Games where Auto leaves the first or second card of a home to the player.
 /// Keep the reasons the same as in docs/auto-coverage.md.
-const WAITS: [(&str, &str); 33] = [
+const WAITS: [(&str, &str); 34] = [
     ("stalactites", "equal cards compete for homes of any suit"),
     (
         "stalactites-by-twos",
         "equal cards compete for homes of any suit",
     ),
+    ("s-patience", "equal cards compete for homes of any suit"),
     ("black-hole", "the only home goes up and down"),
     ("all-in-a-row", "the only home goes up and down"),
     ("binary-star", "the homes go up and down"),
@@ -503,7 +505,7 @@ fn safe_cards_go_home_at_once_in_games_that_redeal_the_piles() {
 /// three decks, and later an open ace.
 #[test]
 fn reported_aces_and_twos_on_the_waste_go_home() {
-    use solgame_core::{engine::save::SaveGame, Rank};
+    use solgame_core::engine::save::SaveGame;
     let reported: [(&[u8], Rank); 2] = [
         (
             include_bytes!("fixtures/auto/triple-klondike-two-on-waste.save"),
@@ -521,6 +523,155 @@ fn reported_aces_and_twos_on_the_waste_go_home() {
         let action = safe_foundation_action(&game).expect("a safe card is open");
         assert!(matches!(action, Action::Move { from, .. } if from == waste));
     }
+}
+
+/// Where homes go up and down, a Two goes on the bare Ace and not on the Three.
+#[test]
+fn a_two_goes_on_a_bare_ace_before_a_three() {
+    for id in ["patriarchs", "picture-patience", "windmill", "box-kite"] {
+        let mut chosen = 0;
+        for seed in 0..100 {
+            let mut game = registry::lookup_str(id).unwrap().start(seed).unwrap();
+            let mut lines = Lines(seed + 1);
+            for _ in 0..500 {
+                let mut actions = forward(&game);
+                // Twos wait for a Three, so that the choice comes up.
+                let two_on = |a: &Action, below: Rank, single: bool| {
+                    matches!(*a, Action::Move { from, to, .. } if is_home(&game, to)
+                        && game.zone(from).last().unwrap().card.rank == Rank::Two
+                        && game.zone(to).last().is_some_and(|top| top.card.rank == below)
+                        && (!single || game.zone(to).len() == 1))
+                };
+                for &play in actions.iter().filter(|a| two_on(a, Rank::Ace, true)) {
+                    let Action::Move { from, to, .. } = play else {
+                        unreachable!()
+                    };
+                    let other = actions.iter().any(|a| {
+                        two_on(a, Rank::Three, false)
+                            && matches!(*a, Action::Move { from: f, .. } if f == from)
+                    });
+                    if other {
+                        chosen += 1;
+                        for auto in [
+                            foundation_action(&game, from),
+                            safe_foundation_action(&game),
+                        ] {
+                            if let Some(Action::Move { from: f, to: t, .. }) = auto {
+                                assert!(
+                                    f != from || game.zone(t).len() == 1,
+                                    "{id}: {to:?}, {t:?}"
+                                );
+                            }
+                        }
+                    }
+                }
+                actions.retain(|a| !two_on(a, Rank::Ace, false));
+                let homes: Vec<_> = actions
+                    .iter()
+                    .filter(|a| matches!(**a, Action::Move { to, .. } if is_home(&game, to)))
+                    .collect();
+                let next = match (homes.is_empty(), actions.is_empty()) {
+                    (false, _) => *homes[lines.pick(homes.len())],
+                    (true, false) => actions[lines.pick(actions.len())],
+                    (true, true) => break,
+                };
+                game.apply(next).unwrap();
+            }
+        }
+        assert!(chosen > 0, "{id}");
+    }
+}
+
+/// The quick move and Auto choose the home with most cards still to come.
+#[test]
+fn a_long_home_gets_the_card_it_waits_for() {
+    for id in ["boudoir", "windmill"] {
+        let mut chosen = 0;
+        for seed in 0..60 {
+            let mut game = registry::lookup_str(id).unwrap().start(seed).unwrap();
+            let mut lines = Lines(seed + 1);
+            for _ in 0..500 {
+                let actions = forward(&game);
+                let home = |a: &Action| matches!(*a, Action::Move { to, .. } if is_home(&game, to));
+                for &play in actions.iter().filter(|a| home(a)) {
+                    let Action::Move { from, to, .. } = play else {
+                        unreachable!()
+                    };
+                    let card = game.zone(from).last().unwrap().card;
+                    // The long home: Boudoir's Ten waiting for a Jack, or the
+                    // great foundation showing a Queen.
+                    let long = match id {
+                        "boudoir" => card.rank == Rank::Jack && game.zone(to).len() == 10,
+                        _ => card.rank == Rank::King && game.zone(to).len() % 13 == 12,
+                    };
+                    let others = actions.iter().filter(|a| {
+                        home(a) && matches!(**a, Action::Move { from: f, .. } if f == from)
+                    });
+                    if long && others.count() > 1 {
+                        chosen += 1;
+                        assert_eq!(foundation_action(&game, from), Some(play), "{id}");
+                        if let Some(Action::Move { from: f, to: t, .. }) =
+                            safe_foundation_action(&game)
+                        {
+                            assert!(f != from || t == to, "{id}, deal {seed}");
+                        }
+                    }
+                }
+                // The places for a single Jack stay empty, so that the choice comes up.
+                let single = |a: &Action| {
+                    matches!(*a, Action::Move { to, .. }
+                        if game.spec().zones[to.index()].capacity == Some(1) && is_home(&game, to))
+                };
+                let kept: Vec<_> = actions.iter().filter(|a| !single(a)).collect();
+                let homes: Vec<_> = kept.iter().filter(|a| home(a)).collect();
+                let next = match (homes.is_empty(), kept.is_empty()) {
+                    (false, _) => **homes[lines.pick(homes.len())],
+                    (true, false) => *kept[lines.pick(kept.len())],
+                    (true, true) => break,
+                };
+                game.apply(next).unwrap();
+            }
+        }
+        assert!(chosen > 0, "{id}");
+    }
+}
+
+/// Hint points at the home that the quick move would choose.
+#[test]
+fn a_hint_and_the_quick_move_choose_the_same_home() {
+    let choices: usize = for_every_game(|entry| {
+        let mut choices = 0;
+        for seed in 0..2 {
+            let mut game = entry.start(seed).unwrap();
+            let mut lines = Lines(seed + 1);
+            for _ in 0..100 {
+                let mut seen = Vec::new();
+                for hint in hints(&game) {
+                    let Action::Move { from, count: 1, to } = hint else {
+                        continue;
+                    };
+                    if !is_home(&game, to) {
+                        continue;
+                    }
+                    if seen.contains(&from) {
+                        choices += 1;
+                        continue;
+                    }
+                    seen.push(from);
+                    let quick = foundation_action(&game, from);
+                    let joker = game.zone(from).last().unwrap().card.is_joker();
+                    assert!(joker || quick == Some(hint), "{}", entry.id().as_str());
+                }
+                if step(&mut game, &mut lines).is_none() {
+                    break;
+                }
+            }
+        }
+        choices
+    })
+    .into_iter()
+    .sum();
+    assert!(choices > 100, "{choices}");
 }
 
 /// In Neighbour the cards close up after a King, which can part a pair.

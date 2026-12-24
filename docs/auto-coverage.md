@@ -44,6 +44,8 @@ long before the finish. `assist::safe_foundation_action` reads the rules:
 - A later card stays while moving it would change what the stock or a refill
   brings out. A waste card stays while cards are turned several at a time and
   the waste can still be turned over.
+- Where several homes take the card, it goes to the one with most cards still to
+  come, such as a bare Ace before a home that only lacks a Two and an Ace. The quick move to a home chooses the same way.
 - After you undo a move or take a card back from a home, Auto waits for your
   next move.
 
@@ -77,6 +79,7 @@ fails when Auto leaves the first or second card of a home lying, except here:
 | Osmosis, Peek, Open Peek, Bridesmaids | Only the first card of a home: an earlier home waits for less, so you choose which suit gets it. The last suit has no choice and goes. |
 | Osmium, Open Osmium, Genesis, Genesis Plus | You choose the order of the ranks, so Auto only plays ranks that another home already has at that place. |
 | Stalactites, both ways of building | Homes take any suit, so cards of one rank compete for few places. Only the last card of a rank goes. |
+| S Patience | Homes of any suit start at different ranks, so a card fits several of them. Only the last card of a rank goes. |
 | River Junction, Spiral Court | A gap must be filled before the next row, and any card may be the one you want there. |
 | Floradora, Big Bertha | Only the Kings, which may still hold a Queen. |
 | Bisley, Gilbert, Box Kite and others where some homes go up and some down | Only a King or Queen that a lower card still out could be laid on. |

@@ -890,6 +890,19 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::spider::wake_robin_three_deck::DEFINITION,
     crate::games::spider::fechters_game::DEFINITION,
     crate::games::spider::double_russian_spider::DEFINITION,
+    crate::games::foundation_routes::windmill::DEFINITION,
+    crate::games::foundation_routes::patriarchs::DEFINITION,
+    crate::games::foundation_routes::picture_patience::DEFINITION,
+    crate::games::foundation_routes::khedive::DEFINITION,
+    crate::games::foundation_routes::desert_island::DEFINITION,
+    crate::games::foundation_routes::toni::DEFINITION,
+    crate::games::foundation_routes::two_rings::DEFINITION,
+    crate::games::foundation_routes::idle_aces::DEFINITION,
+    crate::games::foundation_routes::boudoir::DEFINITION,
+    crate::games::foundation_routes::s_patience::DEFINITION,
+    crate::games::foundation_routes::kingdom::DEFINITION,
+    crate::games::foundation_routes::royal_aids::DEFINITION,
+    crate::games::foundation_routes::thirty_two_cards::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1859,6 +1872,19 @@ mod tests {
             crate::games::spider::wake_robin_three_deck::wake_robin_three_deck(),
             crate::games::spider::fechters_game::fechters_game(),
             crate::games::spider::double_russian_spider::double_russian_spider(),
+            crate::games::foundation_routes::windmill::windmill(),
+            crate::games::foundation_routes::patriarchs::patriarchs(),
+            crate::games::foundation_routes::picture_patience::picture_patience(),
+            crate::games::foundation_routes::khedive::khedive(),
+            crate::games::foundation_routes::desert_island::desert_island(),
+            crate::games::foundation_routes::toni::toni(),
+            crate::games::foundation_routes::two_rings::two_rings(),
+            crate::games::foundation_routes::idle_aces::idle_aces(),
+            crate::games::foundation_routes::boudoir::boudoir(),
+            crate::games::foundation_routes::s_patience::s_patience(),
+            crate::games::foundation_routes::kingdom::kingdom(),
+            crate::games::foundation_routes::royal_aids::royal_aids(),
+            crate::games::foundation_routes::thirty_two_cards::thirty_two_cards(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

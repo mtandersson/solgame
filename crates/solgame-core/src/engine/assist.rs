@@ -28,8 +28,53 @@ pub fn foundation_action(game: &RuleGame, from: ZoneId) -> Option<Action> {
     game.spec()
         .zones_of(home)
         .into_iter()
-        .map(|to| Action::Move { from, count: 1, to })
-        .find(|&a| game.can_apply(a))
+        .map(|to| (Action::Move { from, count: 1, to }, to))
+        .filter(|&(action, _)| game.can_apply(action))
+        .min_by_key(|&(_, to)| std::cmp::Reverse(still_to_come(game, to)))
+        .map(|(action, _)| action)
+}
+
+/// How many cards the home still wants after its next one. Of the homes that take a
+/// card, the one with most to come needs it first: in Boudoir a Jack goes on its Ten
+/// rather than on a place for a single Jack, and a Two goes on a bare Ace rather than
+/// on a Three.
+fn still_to_come(game: &RuleGame, home: ZoneId) -> usize {
+    let capacity = game.spec().zones[home.index()].capacity;
+    capacity
+        .map_or(13, usize::from)
+        .saturating_sub(game.zone(home).len() + 1)
+}
+
+/// Whether homes of any suit that are built alike start at different ranks and are
+/// full before all ranks have been, as in S Patience. A card then fits several.
+fn unlike_starts_compete(game: &RuleGame) -> bool {
+    let homes: Vec<_> = game
+        .spec()
+        .zones_of(ZoneRole::Foundation)
+        .into_iter()
+        .filter_map(|home| {
+            let zone = &game.spec().zones[home.index()];
+            let onto = zone
+                .onto_override
+                .filter(|_| zone.capacity.is_some_and(|most| most < 13))?;
+            let any = onto.suit == SuitRule::Any && onto.colour == ColourRule::Any;
+            let start = start_of(game, home).filter(|_| any)?;
+            Some((home_advance(onto.rank)?, start, usize::from(zone.capacity?)))
+        })
+        .collect();
+    // Even and Odd is no such game: its two kinds of home never want the same rank.
+    let both_take = |a: &(u8, Rank, usize), b: &(u8, Rank, usize)| {
+        Rank::ALL.into_iter().any(|rank| {
+            [a, b].into_iter().all(|&(advance, start, most)| {
+                home_position(game.spec(), advance, start, rank).is_some_and(|place| place < most)
+            })
+        })
+    };
+    homes.iter().any(|a| {
+        homes
+            .iter()
+            .any(|b| a.0 == b.0 && a.1 != b.1 && both_take(a, b))
+    })
 }
 
 /// How far one card is from the next in a home, going round after the King, or
@@ -468,7 +513,10 @@ fn gap_wants_a_card(game: &RuleGame) -> bool {
 ///   and the waste can still be turned over.
 ///
 /// Where homes of any suit were started by the deal, as in Stalactites, equal
-/// cards compete for few places. There only the last card of a rank goes.
+/// cards compete for few places. There only the last card of a rank goes. The same
+/// holds where homes of any suit start at different ranks, as in S Patience.
+///
+/// Where several homes take the card, it goes to the one with most cards still to come.
 ///
 /// No card goes while a gap has to be filled before the next row.
 ///
@@ -492,7 +540,7 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
             && rule.onto.suit == SuitRule::Any
             && rule.onto.colour == ColourRule::Any
             && rule.empty == EmptyAccepts::None
-    });
+    }) || unlike_starts_compete(game);
     let turns_over = spec.stock.is_some_and(|stock| {
         stock.draw > 1
             && stock
@@ -512,27 +560,35 @@ pub fn safe_foundation_action(game: &RuleGame) -> Option<Action> {
             if competing && ranks_out(game, card.rank) > 1 {
                 return None;
             }
-            let mut plays = targets.iter().filter_map(|&to| {
-                let action = Action::Move { from, count: 1, to };
-                game.can_apply(action).then_some((action, to))
-            });
-            let first = plays.next()?;
+            let plays: Vec<_> = targets
+                .iter()
+                .map(|&to| (Action::Move { from, count: 1, to }, to))
+                .filter(|&(action, _)| game.can_apply(action))
+                .collect();
+            let best = *plays
+                .iter()
+                .min_by_key(|&&(_, to)| std::cmp::Reverse(still_to_come(game, to)))?;
             if refills_short(game, from) {
                 return None;
             }
-            if let Some((action, _)) = std::iter::once(first).chain(plays).find(|&(_, to)| {
+            if let Some(&early) = plays.iter().find(|&&(_, to)| {
                 starts_a_home(game, card, to)
                     || (game.zone(to).len() < 2 && follows_set_order(game, to))
             }) {
-                return Some(action);
+                let choice = if holds_later_card(game, card, best.1) {
+                    early
+                } else {
+                    best
+                };
+                return Some(choice.0);
             }
             let safe = !(role == Waste && turns_over)
                 && !emptying_matters(game, from)
-                && (follows_set_order(game, first.1)
+                && (follows_set_order(game, best.1)
                     || homes
                         .as_ref()
                         .is_some_and(|homes| homes.is_spare(card, &links, &mut Vec::new())));
-            safe.then_some(first.0)
+            safe.then_some(best.0)
         })
 }
 
@@ -1166,7 +1222,8 @@ pub fn forced_reveal_action(game: &RuleGame) -> Option<ForcedReveal> {
 /// moves and removals lead, then moves that turn up a face-down card, empty a pile,
 /// or play from the waste or a cell, then other tableau moves, free-cell parking
 /// (unless it reveals a card), a row deal and finally the stock draw. A move that only shifts a whole pile onto
-/// an equivalent empty one, or taking a card back off a foundation, is never suggested. Equal
+/// an equivalent empty one, or taking a card back off a foundation, is never suggested. A card
+/// that fits several homes is shown at the one with most cards still to come. Otherwise equal
 /// scores keep the engine's action order, so the list is deterministic. Never
 /// changes the position.
 pub fn hints(game: &RuleGame) -> Vec<Action> {
@@ -1242,5 +1299,18 @@ pub fn hints(game: &RuleGame) -> Vec<Action> {
         scored.push((score, action));
     }
     scored.sort_by_key(|&(score, _)| std::cmp::Reverse(score));
+    // Of the homes for one card, point at the one that Auto and the quick move choose.
+    let home_for = |action: Action| match action {
+        Action::Move { from, to, .. } if role(to) == ZoneRole::Foundation => Some((from, to)),
+        _ => None,
+    };
+    let same_card = |a: &(u8, Action), b: &(u8, Action)| {
+        home_for(a.1).is_some_and(|(from, _)| home_for(b.1).is_some_and(|(f, _)| f == from))
+    };
+    for choices in scored.chunk_by_mut(same_card) {
+        choices.sort_by_key(|&(_, action)| {
+            home_for(action).map(|(_, to)| std::cmp::Reverse(still_to_come(game, to)))
+        });
+    }
     scored.into_iter().map(|(_, action)| action).collect()
 }

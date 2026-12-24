@@ -166,6 +166,9 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "chelicera",
             "beehive",
             "joker-scorpion",
+            "inverted-spider-1suit",
+            "inverted-spider-2suit",
+            "inverted-spider-4suit",
         ]
     );
     for id in [

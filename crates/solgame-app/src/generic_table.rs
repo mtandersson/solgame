@@ -14,8 +14,8 @@ use solgame_core::engine::registry::{Activation, BoardProfile, Strip};
 use solgame_core::engine::{
     assist, klondike, registry,
     save::{SaveGame, MAX_ACTIONS},
-    Action, Event, Game as _, GroupSlots, Layout, MaxRun, PairMatch, RuleGame, ZoneId, ZoneRole,
-    MAX_GROUP_SLOTS,
+    Action, Event, Game as _, GroupSlots, Layout, MaxRun, PairMatch, RankStep, RuleGame, ZoneId,
+    ZoneRole, MAX_GROUP_SLOTS,
 };
 use solgame_core::scoring::{Mode as ScoringMode, Natural, Score};
 use solgame_core::DrawProfile;
@@ -210,7 +210,14 @@ impl GenericTable {
             group: Vec::new(),
             // A pyramid deal opens by saying what makes a pair.
             message: if matches!(profile.board, BoardProfile::Columns(Strip::CountedRuns(_))) {
-                "Move descending runs. Fill every column before dealing a stock row."
+                if spec
+                    .collect
+                    .is_some_and(|run| run.link.rank == RankStep::Ascending)
+                {
+                    "Move ascending runs. Fill every column before dealing a stock row."
+                } else {
+                    "Move descending runs. Fill every column before dealing a stock row."
+                }
             } else if crate::pyramid_board::layout(spec).is_some()
                 && spec
                     .pair

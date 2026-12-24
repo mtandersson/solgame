@@ -104,6 +104,7 @@ pub(super) fn grid(
         jokers: 0,
         left_out: Vec::new(),
         raise_buried: false,
+        home_order: None,
         flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Discard),
     }

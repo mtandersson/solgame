@@ -74,6 +74,8 @@ fails when Auto leaves the first or second card of a home lying, except here:
 | Calculation, Betsy Ross, Royal Rendezvous | The homes count in different steps, and a card fits several. |
 | Castle’s End, Chessboard, Lasker, Selective Castle, Selective FreeCell, Signora, Double Signora, Colonel, Roman | You choose the rank the homes start at. |
 | Carousel | Only the Aces: they share a home, red and black in turn, so which one goes is a choice. The last card of a column also stays while the waste holds one to three cards, since the column would get fewer than four. |
+| Osmosis, Peek, Open Peek, Bridesmaids | Only the first card of a home: an earlier home waits for less, so you choose which suit gets it. The last suit has no choice and goes. |
+| Osmium, Open Osmium, Genesis, Genesis Plus | You choose the order of the ranks, so Auto only plays ranks that another home already has at that place. |
 | Stalactites, both ways of building | Homes take any suit, so cards of one rank compete for few places. Only the last card of a rank goes. |
 | River Junction, Spiral Court | A gap must be filled before the next row, and any card may be the one you want there. |
 | Floradora, Big Bertha | Only the Kings, which may still hold a Queen. |

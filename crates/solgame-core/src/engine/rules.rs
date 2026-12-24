@@ -19,8 +19,8 @@ use super::model::{Action, CardState, Event, Events, Game, IllegalMove, Outcome,
 #[cfg(test)]
 use super::spec::SuitRule;
 use super::spec::{
-    ClockRule, DealId, EmptyAccepts, GameSpec, Link, MaxRun, MoveRule, PairMatch, RankStep,
-    Redeals, SpecError, Vacancy, WinRule, ZoneId, ZoneRole,
+    ClockRule, DealId, EmptyAccepts, GameSpec, HomeOrder, Link, MaxRun, MoveRule, PairMatch,
+    RankStep, Redeals, SpecError, Vacancy, WinRule, ZoneId, ZoneRole,
 };
 use crate::{Card, Rank, Suit};
 
@@ -667,8 +667,25 @@ impl RuleGame {
             .zones
             .get(zone.index())
             .filter(|_| self.is_open(zone))?;
+        // The first rank may be settled, or still missing, by the other homes.
+        let settled = match self
+            .spec
+            .home_order
+            .filter(|_| home.role == ZoneRole::Foundation)
+        {
+            Some(HomeOrder::AsBefore) => {
+                let homes = self.spec.zones_of(ZoneRole::Foundation);
+                let at = homes.iter().position(|&home| home == zone)?;
+                if at > 0 && self.zone(homes[at - 1]).is_empty() {
+                    return None;
+                }
+                None
+            }
+            Some(HomeOrder::AllAlike) => self.shared_foundation_base(),
+            None => None,
+        };
         let any = Vacancy {
-            rank: None,
+            rank: settled,
             or: None,
             suit: home.fixed_suit,
         };
@@ -727,6 +744,30 @@ impl RuleGame {
             .map(|base| Rank::ALL[(usize::from(base.value()) + 11) % 13])
     }
 
+    /// Whether the cards in the other foundations let `card` onto `to`.
+    fn follows_other_homes(&self, card: Card, to: ZoneId) -> bool {
+        let Some(order) = self.spec.home_order else {
+            return true;
+        };
+        let homes = self.spec.zones_of(ZoneRole::Foundation);
+        match order {
+            HomeOrder::AsBefore => match homes.iter().position(|&home| home == to) {
+                None | Some(0) => true,
+                Some(at) => self
+                    .zone(homes[at - 1])
+                    .iter()
+                    .any(|other| other.card.rank == card.rank),
+            },
+            HomeOrder::AllAlike => {
+                let next = self.zone(to).len();
+                homes
+                    .iter()
+                    .filter_map(|&home| self.zone(home).get(next))
+                    .all(|other| other.card.rank == card.rank)
+            }
+        }
+    }
+
     fn check_landing(
         &self,
         from: ZoneId,
@@ -767,6 +808,9 @@ impl RuleGame {
             } else {
                 Err(IllegalMove::DoesNotFit)
             };
+        }
+        if dest_spec.role == ZoneRole::Foundation && !self.follows_other_homes(base, to) {
+            return Err(IllegalMove::DoesNotFit);
         }
         let fits = match self.zone(to).last() {
             None if dest_spec.foundation_indicator.is_some() => {

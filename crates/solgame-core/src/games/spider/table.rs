@@ -242,6 +242,7 @@ impl Table {
             jokers: 0,
             left_out: Vec::new(),
             raise_buried: false,
+            home_order: None,
             win: match self.finish {
                 Finish::Columns(link) => WinRule::SortedColumns(link),
                 _ => WinRule::AllCardsIn(Foundation),

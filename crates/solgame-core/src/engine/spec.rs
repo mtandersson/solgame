@@ -718,6 +718,17 @@ pub enum GatherOrder {
     Columns,
 }
 
+/// Foundations that hold one suit each and look at each other for the ranks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HomeOrder {
+    /// Any rank that already lies on the foundation before it (Osmosis). The
+    /// first foundation takes its suit in any order.
+    AsBefore,
+    /// All foundations get their ranks in the same order: the fullest one sets
+    /// it for the others.
+    AllAlike,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WinRule {
     /// Every zone of this role is empty.
@@ -774,6 +785,8 @@ pub struct GameSpec {
     /// Once in the game a covered open card of a column may move to the top of
     /// that same column.
     pub raise_buried: bool,
+    /// How the cards in the other foundations decide what one of them takes.
+    pub home_order: Option<HomeOrder>,
     /// Turn a face-down card face up when a move exposes it, including covered zones
     /// (`blocked_by`) whose covering zones have just emptied.
     pub flip_exposed: bool,
@@ -988,6 +1001,18 @@ impl GameSpec {
                 .any(|zone| zone.onto_override.is_some_and(short));
         if steps_short && self.left_out != SHORT_DECK {
             return err("a Seven follows the Ace only where the Twos to Sixes are left out");
+        }
+        let in_suit =
+            |rule: &MoveRule| (rule.onto.rank, rule.onto.suit) == (RankStep::Any, SuitRule::Same);
+        if self.home_order.is_some()
+            && !self.rules.iter().all(|rule| {
+                rule.from != ZoneRole::Foundation
+                    && rule.to == ZoneRole::Foundation
+                    && in_suit(rule)
+                    || rule.to == ZoneRole::Cell
+            })
+        {
+            return err("foundations that follow each other take one suit and keep their cards");
         }
         // These count on whole suits from Ace to King.
         if !self.left_out.is_empty()

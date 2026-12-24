@@ -272,6 +272,11 @@ impl GenericTable {
             })
     }
 
+    /// A foundation whose cards all show, as the next one depends on them.
+    fn home_has_depth(&self, zone: ZoneId) -> bool {
+        self.role(zone) == ZoneRole::Foundation && self.is_fanned(zone)
+    }
+
     /// The stock of a game where its open top card can be paired.
     fn pairs_from_stock(&self, zone: ZoneId) -> bool {
         let pair = self.game.spec().pair.as_ref();
@@ -285,6 +290,7 @@ impl GenericTable {
             self.role(zone),
             ZoneRole::Tableau | ZoneRole::Waste | ZoneRole::Reserve
         ) || self.cell_has_depth(zone)
+            || self.home_has_depth(zone)
             || self.pairs_from_stock(zone)
         {
             self.game.zone(zone).len().saturating_sub(1)
@@ -393,6 +399,11 @@ impl GenericTable {
                 len.checked_sub(spot.index).filter(|&c| c > 0)?
             }
             ZoneRole::Stock => return None,
+            ZoneRole::Foundation
+                if self.home_has_depth(spot.zone) && len.checked_sub(1) != Some(spot.index) =>
+            {
+                return None
+            }
             ZoneRole::Reserve if len.checked_sub(1) != Some(spot.index) => return None,
             ZoneRole::Waste
                 if len.checked_sub(1) != Some(spot.index)
@@ -980,7 +991,10 @@ impl GenericTable {
     }
 
     pub fn change_depth(&mut self, step: i32) {
-        if self.role(self.focus.zone) != ZoneRole::Tableau && !self.cell_has_depth(self.focus.zone)
+        let zone = self.focus.zone;
+        if self.role(zone) != ZoneRole::Tableau
+            && !self.cell_has_depth(zone)
+            && !self.home_has_depth(zone)
         {
             return;
         }
@@ -2303,6 +2317,36 @@ mod tests {
             table.tick_finish();
         }
         assert!(table.game.is_won());
+    }
+
+    /// What the next foundation may take depends on every card of this one.
+    #[test]
+    fn the_keys_reach_every_card_of_a_fanned_foundation() -> io::Result<()> {
+        let mut table = GenericTable::new("osmosis", 1)?;
+        let home = table.game.spec().zones_of(ZoneRole::Foundation)[0];
+        for _ in 0..400 {
+            if table.game.zone(home).len() >= 3 {
+                break;
+            }
+            let to_home = assist::safe_foundation_action(&table.game)
+                .or_else(|| table.stock_action())
+                .expect("a way on");
+            assert!(table.apply(to_home));
+        }
+        let last = table.game.zone(home).len() - 1;
+        assert!(last >= 2);
+        table.focus = table.at(table.ordinal(Spot {
+            zone: home,
+            index: 0,
+        }));
+        assert_eq!(table.focus.index, last);
+        let top = table.announcement();
+        table.change_depth(-1);
+        assert_eq!(table.focus.index, last - 1);
+        assert_ne!(table.announcement(), top);
+        table.change_depth(1);
+        assert_eq!(table.focus.index, last);
+        Ok(())
     }
 
     #[test]

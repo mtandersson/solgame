@@ -229,6 +229,7 @@ pub(super) fn base(id: &str, title: &str) -> GameSpec {
         jokers: 0,
         left_out: Vec::new(),
         raise_buried: false,
+        home_order: None,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
     spec.validate()

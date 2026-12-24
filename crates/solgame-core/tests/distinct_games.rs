@@ -39,7 +39,7 @@ fn fingerprint(entry: &registry::Entry) -> String {
         "{} {:?} {:?} {piles:?} {rules:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
         spec.decks,
         spec.run_suits,
-        spec.left_out,
+        (&spec.left_out, spec.home_order),
         spec.stock,
         spec.deal_row,
         spec.collect,

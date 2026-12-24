@@ -74,6 +74,7 @@ pub(super) fn golf_profile(identity: BuiltinIdentity, tableau_deal: DealStep) ->
         jokers: 0,
         left_out: Vec::new(),
         raise_buried: false,
+        home_order: None,
         win: WinRule::ZonesEmpty(ZoneRole::Tableau),
     };
     spec.validate().expect("built-in spec is valid");

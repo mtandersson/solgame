@@ -122,7 +122,7 @@ fn a_safe_card_is_never_wanted_as_a_support_in_any_game() {
 
 /// Games where Auto leaves the first or second card of a home to the player.
 /// Keep the reasons the same as in docs/auto-coverage.md.
-const WAITS: [(&str, &str); 25] = [
+const WAITS: [(&str, &str); 33] = [
     ("stalactites", "equal cards compete for homes of any suit"),
     (
         "stalactites-by-twos",
@@ -164,6 +164,14 @@ const WAITS: [(&str, &str); 25] = [
         "castles-end",
         "the player chooses the rank the homes start at",
     ),
+    ("osmosis", "an earlier home waits for less"),
+    ("peek", "an earlier home waits for less"),
+    ("open-peek", "an earlier home waits for less"),
+    ("bridesmaids", "an earlier home waits for less"),
+    ("osmium", "the player chooses the order of the ranks"),
+    ("open-osmium", "the player chooses the order of the ranks"),
+    ("genesis", "the player chooses the order of the ranks"),
+    ("genesis-plus", "the player chooses the order of the ranks"),
     ("lasker", "the player chooses the rank the homes start at"),
     ("signora", "the player chooses the rank the homes start at"),
     ("colonel", "the player chooses the rank the homes start at"),

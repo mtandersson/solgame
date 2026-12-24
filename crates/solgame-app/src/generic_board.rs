@@ -5,6 +5,7 @@
 //! tables use today. Nothing here knows a game's rules.
 
 use crate::board::{BoardLayout, TableauView, Zone};
+use crate::clock_board;
 use crate::crescent;
 use crate::desktop;
 use crate::dial::{self, Dial};
@@ -89,14 +90,14 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         return None;
     };
     let spec = game.spec();
-    if matches!(grid, Grid::Large | Grid::Crescent) {
+    if matches!(grid, Grid::Large | Grid::Crescent | Grid::ClockFace) {
         let (x, width) = crate::board::visible_span();
         let bottom = crate::board::TABLEAU_BOTTOM + crate::board::extra_height();
         let area = Rect::new(x, large_board::TOP, width, bottom - large_board::TOP);
-        let piles = if grid == Grid::Crescent {
-            crescent::arrange(spec, area)
-        } else {
-            large_board::arrange(spec, area)
+        let piles = match grid {
+            Grid::Crescent => crescent::arrange(spec, area),
+            Grid::ClockFace => clock_board::arrange(spec, area),
+            _ => large_board::arrange(spec, area),
         };
         return Some(Free {
             slots: piles.slots,
@@ -149,7 +150,7 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         )
     });
     let (slots, step) = match grid {
-        Grid::Large | Grid::Crescent | Grid::Pyramids | Grid::Even => {
+        Grid::Large | Grid::Crescent | Grid::ClockFace | Grid::Pyramids | Grid::Even => {
             unreachable!("arranged above")
         }
         Grid::CentralTarget => (

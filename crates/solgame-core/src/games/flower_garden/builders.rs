@@ -120,6 +120,7 @@ pub(super) fn build_garden(identity: BuiltinIdentity, tableau_runs: bool) -> Arc
         jokers: 0,
         left_out: Vec::new(),
         raise_buried: false,
+        home_order: None,
         flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };

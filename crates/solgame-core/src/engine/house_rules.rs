@@ -1466,8 +1466,12 @@ mod tests {
                 let longest = format!("{}{SEPARATOR}d5-r9-ek-bs-m1", entry.id());
                 assert!(longest.len() <= 64, "{longest}");
                 let mut game = variant.start(7).unwrap();
+                let mut opened = game.clone();
+                if game.spec().opens_from.is_some() {
+                    opened.apply(game.legal_actions()[0]).unwrap();
+                }
                 assert!(
-                    choice.draw.is_none() || game.can_apply(Action::Draw),
+                    choice.draw.is_none() || opened.can_apply(Action::Draw),
                     "{} can never draw",
                     variant.id()
                 );

@@ -23,6 +23,35 @@ pub(super) fn suited_castle(identity: BuiltinIdentity) -> GameSpec {
     spec
 }
 
+/// One cell that takes any card.
+pub(super) fn with_cell(spec: &mut GameSpec) {
+    spec.zones
+        .push(ZoneSpec::new("cell1", ZoneRole::Cell, Layout::Pile, (0, 0)).capacity(1));
+    let tableau = spec.rules[0];
+    let home = spec.rules[1];
+    spec.rules.extend([
+        MoveRule {
+            to: ZoneRole::Cell,
+            max_run: MaxRun::One,
+            empty: EmptyAccepts::Any,
+            onto: Link {
+                rank: RankStep::Never,
+                ..tableau.onto
+            },
+            ..tableau
+        },
+        MoveRule {
+            from: ZoneRole::Cell,
+            max_run: MaxRun::One,
+            ..tableau
+        },
+        MoveRule {
+            from: ZoneRole::Cell,
+            ..home
+        },
+    ]);
+}
+
 pub(super) fn with_suited_homes(spec: Arc<GameSpec>) -> GameSpec {
     let mut spec = Arc::unwrap_or_clone(spec);
     for (home, suit) in spec

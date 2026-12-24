@@ -8,7 +8,7 @@ use crate::engine::{
     ColourRule, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
     Redeals, RefillRule, StockPolicy, SuitRule, ZoneRole, ZoneSpec,
 };
-use crate::games::klondike::table::{Feed, Table, ANY_SUIT};
+use crate::games::klondike::table::{play_from_reserves, Feed, Table, ANY_SUIT};
 use crate::games::large::enlarge;
 use crate::{Rank, Suit};
 
@@ -236,15 +236,6 @@ pub(super) fn athena_with_reserve(
     }
     .spec(identity);
     spec.zones.extend(reserves(1));
-    let from_waste: Vec<_> = spec
-        .rules
-        .iter()
-        .filter(|rule| rule.from == ZoneRole::Waste)
-        .map(|rule| MoveRule {
-            from: ZoneRole::Reserve,
-            ..*rule
-        })
-        .collect();
-    spec.rules.extend(from_waste);
+    play_from_reserves(&mut spec);
     spec.finish()
 }

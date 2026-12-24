@@ -118,6 +118,7 @@ pub(crate) fn build(
         pair: None,
         sides: Vec::new(),
         longest_run: None,
+        opens_from: None,
         flip_exposed: true,
         compaction: None,
         refill: None,

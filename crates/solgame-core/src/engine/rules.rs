@@ -160,10 +160,15 @@ impl RuleGame {
             .find(|r| r.from == from && r.to == to)
     }
 
+    /// Whether a zone that covers this one still holds cards.
+    pub fn is_covered(&self, zone: ZoneId) -> bool {
+        let covers = &self.spec.zones[zone.index()].blocked_by;
+        covers.iter().any(|&cover| !self.zone(cover).is_empty())
+    }
+
     /// A zone's top card can be played unless covering zones still hold cards.
     fn playable_top(&self, id: ZoneId) -> Option<Card> {
-        let spec = self.spec.zones.get(id.index())?;
-        if spec.blocked_by.iter().any(|&b| !self.zone(b).is_empty()) {
+        if id.index() >= self.spec.zones.len() || self.is_covered(id) {
             return None;
         }
         self.zone(id).last().map(|c| c.card)
@@ -444,27 +449,28 @@ impl RuleGame {
     }
 
     /// Turn up the top card of every covered zone whose covering zones are now all empty.
+    /// A card in a cell above a column turns the top card of that column down instead.
     fn flip_uncovered(&mut self, events: &mut Events) {
         if !self.spec.flip_exposed {
             return;
         }
         for (i, spec) in self.spec.zones.iter().enumerate() {
-            if spec.blocked_by.is_empty()
-                || spec
-                    .blocked_by
-                    .iter()
-                    .any(|&b| !self.state.zones[b.index()].is_empty())
-            {
+            let zone = ZoneId(i as u16);
+            let Some(&cover) = spec.blocked_by.first() else {
+                continue;
+            };
+            let face_up = !self.is_covered(zone);
+            if !face_up && self.role(cover) != Some(ZoneRole::Cell) {
                 continue;
             }
             let pile = &mut self.state.zones[i];
             if let Some(top) = pile.last_mut() {
-                if !top.face_up {
-                    top.face_up = true;
+                if top.face_up != face_up {
+                    top.face_up = face_up;
                     events.push(Event::CardFlipped {
-                        zone: ZoneId(i as u16),
+                        zone,
                         index: (pile.len() - 1) as u16,
-                        face_up: true,
+                        face_up,
                     });
                 }
             }
@@ -583,17 +589,19 @@ impl RuleGame {
             return self.check_clock(clock, from, count, to);
         }
         let from_role = self.role(from).ok_or(IllegalMove::UnknownZone)?;
-        if self.spec.zones[from.index()]
-            .blocked_by
-            .iter()
-            .any(|&b| !self.zone(b).is_empty())
-        {
+        if self.is_covered(from) {
             return Err(IllegalMove::NotPlayable);
         }
         if self.shares_side_with_last(from) {
             return Err(IllegalMove::NotPlayable);
         }
         let to_role = self.role(to).ok_or(IllegalMove::UnknownZone)?;
+        // A covered foundation still takes cards, but nothing goes on a covered column.
+        if self.waits_for_opening(from_role, to_role)
+            || (to_role == ZoneRole::Tableau && self.is_covered(to))
+        {
+            return Err(IllegalMove::NotPlayable);
+        }
         if from == to {
             return Err(IllegalMove::SameZone);
         }
@@ -738,11 +746,9 @@ impl RuleGame {
     /// What a move may put on `zone` when it holds no card. `None` when no move can
     /// land there: piles filled only by a deal, a refill or a completed run.
     pub fn vacancy(&self, zone: ZoneId) -> Option<Vacancy> {
-        let home = self
-            .spec
-            .zones
-            .get(zone.index())
-            .filter(|_| self.is_open(zone))?;
+        let home = self.spec.zones.get(zone.index()).filter(|home| {
+            self.is_open(zone) && (home.role != ZoneRole::Tableau || !self.is_covered(zone))
+        })?;
         // The first rank may be settled, or still missing, by the other homes.
         let settled = match self
             .spec
@@ -804,6 +810,7 @@ impl RuleGame {
                     } else {
                         only(rank)
                     }),
+                    EmptyAccepts::AnyAfter(role) => (self.cards_in(role) == 0).then_some(any),
                     EmptyAccepts::Any => Some(any),
                     EmptyAccepts::None => None,
                 }
@@ -830,6 +837,13 @@ impl RuleGame {
     fn below_foundation_base(&self) -> Option<Rank> {
         self.shared_foundation_base()
             .map(|base| Rank::ALL[(usize::from(base.value()) + 11) % 13])
+    }
+
+    /// Whether the game must be opened with another kind of move first.
+    fn waits_for_opening(&self, from: ZoneRole, to: ZoneRole) -> bool {
+        self.spec.opens_from.is_some_and(|role| {
+            (from, to) != (role, ZoneRole::Foundation) && self.cards_in(ZoneRole::Foundation) == 0
+        })
     }
 
     /// Whether every card of this rank is the first of a pile of this role.
@@ -969,6 +983,7 @@ impl RuleGame {
                 EmptyAccepts::RankFirst(rank) => {
                     base.rank == rank || self.all_first(rank, dest_spec.role)
                 }
+                EmptyAccepts::AnyAfter(role) => self.cards_in(role) == 0,
                 EmptyAccepts::Any => true,
                 EmptyAccepts::None => false,
             },
@@ -1066,17 +1081,13 @@ impl RuleGame {
             if !self.state.zones[to.index()].is_empty() {
                 continue;
             }
-            let Some(from) = self
-                .spec
-                .zones_of(rule.from)
-                .into_iter()
-                .chain(
-                    rule.fallback
-                        .into_iter()
-                        .flat_map(|role| self.spec.zones_of(role)),
-                )
-                .find(|&z| !self.state.zones[z.index()].is_empty())
-            else {
+            // The first of those that are equally full.
+            let fullest = |role| {
+                let sources = self.spec.zones_of(role).into_iter().rev();
+                let fullest = sources.max_by_key(|&zone| self.zone(zone).len());
+                fullest.filter(|&zone| !self.zone(zone).is_empty())
+            };
+            let Some(from) = fullest(rule.from).or_else(|| rule.fallback.and_then(fullest)) else {
                 return;
             };
             for _ in 0..rule.count {

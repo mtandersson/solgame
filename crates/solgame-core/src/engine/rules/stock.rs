@@ -79,6 +79,9 @@ impl RuleGame {
 
     pub(super) fn check_draw(&self) -> Result<(), IllegalMove> {
         let policy = self.spec.stock.ok_or(IllegalMove::NoStock)?;
+        if self.waits_for_opening(ZoneRole::Stock, ZoneRole::Waste) {
+            return Err(IllegalMove::NotPlayable);
+        }
         let stock = self
             .spec
             .first_of(ZoneRole::Stock)

@@ -480,6 +480,7 @@ impl<'a> Reach<'a> {
             EmptyAccepts::Any
             | EmptyAccepts::LastRankOf(_)
             | EmptyAccepts::RankFirst(_)
+            | EmptyAccepts::AnyAfter(_)
             | EmptyAccepts::FoundationBase
             | EmptyAccepts::SharedFoundationBase
             | EmptyAccepts::BelowFoundationBase => true,

@@ -314,9 +314,12 @@ fn generic(game: &RuleGame, zone: ZoneId) -> Option<Guidance> {
         ),
     };
     // Say "covered" only while a covering pile still has cards.
-    if spec.blocked_by.iter().any(|id| !game.zone(*id).is_empty()) {
+    if game.is_covered(zone) {
+        let cover = spec.blocked_by[0].index();
         rule = if spec.role == ZoneRole::Foundation {
             "Cards can go back when the stock has run out."
+        } else if game.spec().zones[cover].role == ZoneRole::Cell {
+            "Locked while the cell above it holds a card."
         } else {
             "Covered by other cards."
         }

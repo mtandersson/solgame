@@ -123,7 +123,7 @@ fn a_safe_card_is_never_wanted_as_a_support_in_any_game() {
 
 /// Games where Auto leaves the first or second card of a home to the player.
 /// Keep the reasons the same as in docs/auto-coverage.md.
-const WAITS: [(&str, &str); 36] = [
+const WAITS: [(&str, &str); 44] = [
     ("stalactites", "equal cards compete for homes of any suit"),
     (
         "stalactites-by-twos",
@@ -187,6 +187,17 @@ const WAITS: [(&str, &str); 36] = [
         "the player chooses the rank the homes start at",
     ),
     ("ace-of-hearts", "the four Twos compete for the only home"),
+    ("measure", "cards of one rank compete for the only home"),
+    ("circle-nine", "cards of one rank compete for the only home"),
+    ("napoleons-tomb", "cards of one rank compete for the middle"),
+    ("dimensions", "a card fits several homes"),
+    ("vague", "the player chooses the card that starts a suit"),
+    ("anno-domini", "the player chooses which suit starts where"),
+    ("one234", "a card fits homes that count in different steps"),
+    (
+        "appreciate",
+        "a card fits homes that count in different steps",
+    ),
     ("carousel", "the Aces share a home, red and black in turn"),
     ("floradora", "a King may still hold a Queen"),
     ("big-bertha", "a King may still hold a Queen"),

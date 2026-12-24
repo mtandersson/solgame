@@ -5,18 +5,25 @@ const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("auld-lang-syne", "Auld L
 pub const AULD_LANG_SYNE: &str = IDENTITY.key;
 
 pub fn auld_lang_syne() -> Arc<GameSpec> {
+    rows(IDENTITY, 4, true).finish()
+}
+
+/// Columns that get an open card each from the stock at a time, and give their
+/// cards only to four foundations of any suits.
+pub(super) fn rows(identity: BuiltinIdentity, columns: u8, aces: bool) -> GameSpec {
     use ZoneRole::{Foundation, Tableau};
-    let mut spec = game(IDENTITY, 1);
+    let mut spec = game(identity, 1);
     spec.zones = vec![ZoneSpec::stock((1, 0))];
+    // The foundations stand over the middle of the columns.
+    let first = 3 + (columns - 4) / 2;
     spec.zones
-        .extend(homes([(3, 0), (4, 0), (5, 0), (6, 0)], false));
-    spec.zones.extend(piles(
-        Tableau,
-        "tableau",
-        [(3, 1), (4, 1), (5, 1), (6, 1)],
-        None,
-    ));
-    spec.deal = vec![aces_home(false), up(Tableau), stock_rest()];
+        .extend(homes((first..first + 4).map(|column| (column, 0)), false));
+    let columns = (3..3 + columns).map(|column| (column, 1));
+    spec.zones.extend(piles(Tableau, "tableau", columns, None));
+    if aces {
+        spec.deal.push(aces_home(false));
+    }
+    spec.deal.extend([up(Tableau), stock_rest()]);
     spec.rules = builds(
         [Tableau],
         Foundation,
@@ -34,7 +41,7 @@ pub fn auld_lang_syne() -> Arc<GameSpec> {
         per_pile: 1,
         redeals: 0,
     });
-    spec.finish()
+    spec
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, auld_lang_syne, CatalogDetails {

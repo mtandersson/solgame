@@ -1,6 +1,7 @@
 //! The list of themes, tables, faces or backs opened from Options. Moving
 //! through it shows the choice on sample cards; only Enter or the button
 //! hands it back to Options, which saves on OK.
+use crate::toolkit::*;
 use crate::{
     appearance::Appearance,
     art::{card_back_themed, centered, face_themed, plate, rgb, words, BackTheme, FaceTheme},
@@ -11,7 +12,6 @@ use crate::{
     themes::{self, Theme, OWN, READY},
     viewport::ModalFrame,
 };
-use macroquad::prelude::*;
 use solgame_core::{Card, Rank, Suit};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

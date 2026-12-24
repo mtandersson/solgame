@@ -1,12 +1,12 @@
 //! Game > Back up and restore (#892): save everything the player keeps to one
 //! file, and add such a file to what is here. See `solgame_app::backup`.
+use crate::toolkit::*;
 use crate::{
     art::{fitted, rgb, shortened, words},
     daily, dialog_style,
     palette::palette,
     viewport::ModalFrame,
 };
-use macroquad::prelude::*;
 use solgame_app::{
     backup::{self, Backup, Folders, Summary},
     files as fs, platform,
@@ -359,7 +359,7 @@ impl Dialog {
     pub fn input(&mut self, clicked: bool) -> Outcome {
         use KeyCode::*;
         let mouse = frame().cursor();
-        let enter = crate::keys::confirm();
+        let enter = keys::confirm();
         let escape = is_key_pressed(Escape) || clicked && !PANEL.contains(mouse);
         self.take_files();
         if self.chosen.is_some() {
@@ -371,7 +371,7 @@ impl Dialog {
             return Outcome::Open;
         }
         let items = self.items();
-        let back = is_key_pressed(Up) || is_key_pressed(Tab) && crate::keys::shift();
+        let back = is_key_pressed(Up) || is_key_pressed(Tab) && keys::shift();
         if back {
             self.focus = (self.focus + items.len() - 1) % items.len();
         } else if is_key_pressed(Down) || is_key_pressed(Tab) {

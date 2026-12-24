@@ -1,5 +1,5 @@
 //! Keys that mean the same in every dialog.
-use macroquad::prelude::*;
+use super::*;
 
 /// Enter, on the main keys or the number pad.
 pub fn confirm() -> bool {

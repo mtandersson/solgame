@@ -1,10 +1,10 @@
 use crate::palette::palette;
+use crate::toolkit::*;
 use crate::{
     art::{fitted, plate, rgb, words},
     dialog_style,
     variant::Variant,
 };
-use macroquad::prelude::*;
 use solgame_core::scoring::Mode;
 
 /// Capped frame (#577): is centred in the window at its design size and
@@ -145,10 +145,10 @@ impl Picker {
         if is_key_pressed(KeyCode::Backspace) {
             self.edit(None);
         }
-        for c in crate::keys::typed().chars() {
+        for c in keys::typed().chars() {
             self.edit(Some(c));
         }
-        if random || crate::keys::confirm() || click && START.contains(mouse) {
+        if random || keys::confirm() || click && START.contains(mouse) {
             return self.submit(random, confirm);
         }
         Outcome::Waiting

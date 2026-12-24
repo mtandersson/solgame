@@ -1,11 +1,11 @@
 //! The "You won!" panel shown after the celebration, for every game.
 //! State is thread-local so any game loop can open it through `save_win`.
+use crate::toolkit::*;
 use crate::{
     art::{centered, rgb, strong},
     dialog_style,
     palette::palette,
 };
-use macroquad::prelude::*;
 use solgame_app::history::{RecordedScore, Win, WinStats};
 use solgame_core::scoring::Natural;
 use std::cell::RefCell;
@@ -167,7 +167,7 @@ pub fn input(pressed: bool) {
             Some(Choice::Close)
         } else if is_key_pressed(F5) {
             Some(Choice::Statistics)
-        } else if crate::keys::confirm() || is_key_pressed(Space) {
+        } else if keys::confirm() || is_key_pressed(Space) {
             Some(buttons(state.series)[state.focus].0)
         } else if pressed {
             buttons(state.series)
@@ -177,7 +177,7 @@ pub fn input(pressed: bool) {
                 .map(|(_, b)| b.0)
         } else {
             let tab = is_key_pressed(Tab);
-            let back = is_key_pressed(Left) || is_key_pressed(Up) || tab && crate::keys::shift();
+            let back = is_key_pressed(Left) || is_key_pressed(Up) || tab && keys::shift();
             if back || tab || is_key_pressed(Right) || is_key_pressed(Down) {
                 state.focus = navigate(state.focus, back);
             }

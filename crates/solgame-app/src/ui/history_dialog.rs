@@ -2,8 +2,8 @@
 
 use crate::art::{plate, rgb, words};
 use crate::palette::palette;
+use crate::toolkit::*;
 use crate::{art, dialog_style, history_replay, shortcut_button, statistics, viewport};
-use macroquad::prelude::*;
 use solgame_app::history::{Outcome, RecordedScore, Summary, Win};
 
 pub(crate) const HISTORY_CLOSE: Rect = Rect::new(707., 528., 102., 35.);

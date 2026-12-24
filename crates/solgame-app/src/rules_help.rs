@@ -2,7 +2,7 @@
 
 use crate::art::{plate, rgb, text_width, words};
 use crate::palette::palette;
-use macroquad::prelude::{is_key_pressed, mouse_wheel, KeyCode, Rect};
+use crate::toolkit::{is_key_pressed, mouse_wheel, KeyCode, Rect};
 use solgame_core::engine::registry::RuleText;
 
 const SIZE: f32 = 18.;
@@ -250,7 +250,7 @@ impl RulesScroll {
             rule,
             score,
             rect,
-            macroquad::prelude::screen_width() >= 1050.,
+            crate::toolkit::screen_width() >= 1050.,
             self.map.as_ref().map_or(0, |m| m.rows()),
             |s| text_width(s, SIZE),
         );
@@ -291,7 +291,7 @@ impl RulesScroll {
                 Row::Text(text) => words(text, x, y + 18., SIZE, rgb(p.ink)),
                 Row::Bullet(text, first) => {
                     if *first {
-                        macroquad::prelude::draw_circle(x + 7., y + 12., 3., rgb(p.accent));
+                        crate::toolkit::draw_circle(x + 7., y + 12., 3., rgb(p.accent));
                     }
                     words(text, x + 22., y + 18., SIZE, rgb(p.ink));
                 }
@@ -414,7 +414,7 @@ mod tests {
             .copied()
             .find(|v| v.title() == "Emperor")
             .unwrap();
-        let body = crate::HelpFrame::new(macroquad::prelude::vec2(640., 360.)).body();
+        let body = crate::HelpFrame::new(crate::toolkit::vec2(640., 360.)).body();
         let map_rows = crate::help_map::Map::opening(variant).unwrap().rows();
         let doc = layout(
             variant.metadata().rules,

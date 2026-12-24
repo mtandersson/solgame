@@ -1,5 +1,6 @@
 //! Small moving pictures that show what a setting in Options does (#983). Each
 //! plays over and over on a piece of table, in the look that is chosen.
+use crate::toolkit::*;
 use crate::{
     appearance::Appearance,
     appearance_panel as panel,
@@ -10,7 +11,6 @@ use crate::{
     palette::{self, palette, Palette},
     table_theme,
 };
-use macroquad::prelude::*;
 use solgame_core::{Card, Rank, Suit};
 
 /// Seconds for one round.

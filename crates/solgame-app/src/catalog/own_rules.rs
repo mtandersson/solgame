@@ -1,5 +1,6 @@
 //! The library's dialog for the player's own rules, and the file that keeps them.
 use super::Variant;
+use crate::toolkit::*;
 use crate::{
     appearance::{atomic_save, user_config},
     art::{plate, rgb, strong, text_width, words},
@@ -7,7 +8,6 @@ use crate::{
     palette::palette,
     viewport::ModalFrame,
 };
-use macroquad::prelude::*;
 use solgame_app::{
     own_rules::{self, Named, MAX_NAME},
     platform,
@@ -483,7 +483,7 @@ impl Editor {
             }
             return Outcome::Close;
         }
-        if crate::keys::confirm() {
+        if keys::confirm() {
             return self.save(path.as_deref());
         }
         crate::clipboard::settle(&mut self.note);
@@ -508,7 +508,7 @@ impl Editor {
         }
         // Some systems also report the letter of a shortcut as typed.
         let typed = if control { "" } else { typed };
-        let back = crate::keys::shift();
+        let back = keys::shift();
         let count = self.rows.len();
         if is_key_pressed(Down) || (is_key_pressed(Tab) && !back) {
             self.focus = (self.focus + 1) % count;

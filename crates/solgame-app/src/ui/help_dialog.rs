@@ -5,9 +5,9 @@ use crate::appearance_panel::{self, Panel};
 use crate::art::{self, frame, rgb, words};
 use crate::palette::palette;
 use crate::rules_help::{self, RulesScroll, Tab};
+use crate::toolkit::*;
 use crate::variant::Variant as CatalogVariant;
 use crate::{dialog_style, shortcut_button, viewport};
-use macroquad::prelude::*;
 use solgame_core::scoring::Mode as ScoringMode;
 
 pub(crate) const HELP_BODY: Rect = Rect::new(102., 114., 796., 468.);
@@ -234,106 +234,97 @@ pub(crate) fn render_rules_dialog(
     let mouse = projection.pointer(cursor);
     let body = projection.body();
     let origin = vec2(70., 36.);
-    let mut camera = projection.0.camera();
-    camera.target += origin;
-    let bounds = Rect {
-        x: projection.0.bounds().x + origin.x,
-        y: projection.0.bounds().y + origin.y,
-        ..projection.0.bounds()
-    };
-    push_camera_state();
-    set_camera(&camera);
-    draw_rectangle(bounds.x, bounds.y, bounds.w, bounds.h, dialog_style::SCRIM);
-    dialog_style::panel(Rect::new(
-        70.,
-        36.,
-        projection.0.size.x,
-        projection.0.size.y,
-    ));
-    let (heading, title_x) = if help_tab.is_some() {
-        ("Help", 184.)
-    } else {
-        ("Rules", 196.)
-    };
-    words(heading, 102., 86., 27., rgb(palette().muted));
-    let title = variant.title();
-    let size = art::fitted(title, 28., 636. - title_x);
-    words(title, title_x, 86., size, rgb(palette().ink));
-    if let Some(tab) = help_tab {
-        for (candidate, label, rect) in [
-            (Tab::Rules, "Rules", HELP_RULES),
-            (Tab::Shortcuts, "Shortcuts", HELP_SHORTCUTS),
-        ] {
-            shortcut_button(rect, label, 19., mouse);
-            if tab == candidate {
-                frame(rect, rgb(palette().accent));
-            }
-        }
-    }
-    match help_tab.unwrap_or(Tab::Rules) {
-        Tab::Rules => scroll.draw(active_rules(variant, mode), score_rule(variant, mode), body),
-        Tab::Shortcuts => {
-            let common = variant.common_shortcuts();
-            let specific = variant.specific();
-            let start = shortcuts.shortcut_start(common.len() + specific.len(), body);
-            for (index, &(key, action)) in common
-                .iter()
-                .chain(specific)
-                .skip(start)
-                .take(rules_help::shortcut_capacity(body))
-                .enumerate()
-            {
-                let y = body.y + 18. + index as f32 * rules_help::SHORTCUT_ROW;
-                let key_size = art::fitted(key, 18., 210.);
-                words(key, 102., y, key_size, rgb(palette().accent));
-                let size = art::fitted(action, 18., 556.);
-                words(action, 334., y, size, rgb(palette().ink));
-            }
-        }
-    }
-    let (hint, label) = match help_tab {
-        None => (
-            "Wheel or arrows: scroll · F2 or Esc: back to games",
-            "Back to games",
-        ),
-        Some(Tab::Rules) => (
-            "Tab: Shortcuts · Wheel or arrows: scroll · F1 or Esc: close",
-            "Close",
-        ),
-        Some(Tab::Shortcuts) => (
-            "Tab: Rules · Wheel or arrows: scroll · F1 or Esc: close",
-            "Close",
-        ),
-    };
-    let mut footer = hint.to_owned();
-    let mut right = projection.close(help_tab.is_none()).x;
-    if let Some(page) = crate::wikipedia::article(variant.favorite_key())
-        .filter(|_| help_tab != Some(Tab::Shortcuts))
-    {
-        let button = projection.wikipedia(help_tab.is_none());
-        right = button.x;
-        footer = if scroll
-            .wikipedia_failed
-            .load(std::sync::atomic::Ordering::Relaxed)
-        {
-            format!("Could not open en.wikipedia.org/wiki/{page}")
-        } else if help_tab.is_none() {
-            "Wheel or arrows: scroll · W: Wikipedia · F2 or Esc: back".into()
+    projection.0.moved(origin).show(|_| {
+        dialog_style::panel(Rect::new(
+            70.,
+            36.,
+            projection.0.size.x,
+            projection.0.size.y,
+        ));
+        let (heading, title_x) = if help_tab.is_some() {
+            ("Help", 184.)
         } else {
-            "Tab: Shortcuts · Arrows: scroll · W: Wikipedia · F1 or Esc: close".into()
+            ("Rules", 196.)
         };
-        shortcut_button(button, "Wikipedia ↗", 18., mouse);
-    }
-    let size = art::fitted(&footer, 17., right - 114.);
-    words(
-        &footer,
-        102.,
-        621. + projection.height_delta(),
-        size,
-        rgb(palette().muted),
-    );
-    shortcut_button(projection.close(help_tab.is_none()), label, 20., mouse);
-    pop_camera_state();
+        words(heading, 102., 86., 27., rgb(palette().muted));
+        let title = variant.title();
+        let size = art::fitted(title, 28., 636. - title_x);
+        words(title, title_x, 86., size, rgb(palette().ink));
+        if let Some(tab) = help_tab {
+            for (candidate, label, rect) in [
+                (Tab::Rules, "Rules", HELP_RULES),
+                (Tab::Shortcuts, "Shortcuts", HELP_SHORTCUTS),
+            ] {
+                shortcut_button(rect, label, 19., mouse);
+                if tab == candidate {
+                    frame(rect, rgb(palette().accent));
+                }
+            }
+        }
+        match help_tab.unwrap_or(Tab::Rules) {
+            Tab::Rules => scroll.draw(active_rules(variant, mode), score_rule(variant, mode), body),
+            Tab::Shortcuts => {
+                let common = variant.common_shortcuts();
+                let specific = variant.specific();
+                let start = shortcuts.shortcut_start(common.len() + specific.len(), body);
+                for (index, &(key, action)) in common
+                    .iter()
+                    .chain(specific)
+                    .skip(start)
+                    .take(rules_help::shortcut_capacity(body))
+                    .enumerate()
+                {
+                    let y = body.y + 18. + index as f32 * rules_help::SHORTCUT_ROW;
+                    let key_size = art::fitted(key, 18., 210.);
+                    words(key, 102., y, key_size, rgb(palette().accent));
+                    let size = art::fitted(action, 18., 556.);
+                    words(action, 334., y, size, rgb(palette().ink));
+                }
+            }
+        }
+        let (hint, label) = match help_tab {
+            None => (
+                "Wheel or arrows: scroll · F2 or Esc: back to games",
+                "Back to games",
+            ),
+            Some(Tab::Rules) => (
+                "Tab: Shortcuts · Wheel or arrows: scroll · F1 or Esc: close",
+                "Close",
+            ),
+            Some(Tab::Shortcuts) => (
+                "Tab: Rules · Wheel or arrows: scroll · F1 or Esc: close",
+                "Close",
+            ),
+        };
+        let mut footer = hint.to_owned();
+        let mut right = projection.close(help_tab.is_none()).x;
+        if let Some(page) = crate::wikipedia::article(variant.favorite_key())
+            .filter(|_| help_tab != Some(Tab::Shortcuts))
+        {
+            let button = projection.wikipedia(help_tab.is_none());
+            right = button.x;
+            footer = if scroll
+                .wikipedia_failed
+                .load(std::sync::atomic::Ordering::Relaxed)
+            {
+                format!("Could not open en.wikipedia.org/wiki/{page}")
+            } else if help_tab.is_none() {
+                "Wheel or arrows: scroll · W: Wikipedia · F2 or Esc: back".into()
+            } else {
+                "Tab: Shortcuts · Arrows: scroll · W: Wikipedia · F1 or Esc: close".into()
+            };
+            shortcut_button(button, "Wikipedia ↗", 18., mouse);
+        }
+        let size = art::fitted(&footer, 17., right - 114.);
+        words(
+            &footer,
+            102.,
+            621. + projection.height_delta(),
+            size,
+            rgb(palette().muted),
+        );
+        shortcut_button(projection.close(help_tab.is_none()), label, 20., mouse);
+    });
 }
 
 #[cfg(test)]

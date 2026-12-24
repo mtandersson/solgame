@@ -1,11 +1,11 @@
 //! The shared look of non-game screens (#459): one panel, button, rule and
 //! focus ring, all drawn from the window palette so every style and high
 //! contrast apply. Layout and input stay with each dialog.
+use crate::toolkit::*;
 use crate::{
     art::{centered, plate, rgb},
     palette::{palette, Palette},
 };
-use macroquad::prelude::*;
 
 /// Dims the table behind a modal dialog.
 pub const SCRIM: Color = Color::new(0.03, 0.06, 0.04, 0.83);

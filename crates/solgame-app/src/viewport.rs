@@ -194,6 +194,12 @@ impl ModalFrame {
         }
     }
 
+    /// The same frame for a dialog drawn this much further right and down.
+    pub fn moved(mut self, by: Vec2) -> Self {
+        self.bounds = self.bounds.offset(by);
+        self
+    }
+
     /// Run `draw` in this modal's coordinates, then restore the camera.
     pub fn paint(self, draw: impl FnOnce()) {
         push_camera_state();

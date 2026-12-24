@@ -4,13 +4,13 @@
 //! every deal of a patience, `notes/<game>@<deal>.txt` for one deal). Nothing
 //! else reads them, except a backup the player makes (#892): they never change a
 //! deal, and no save file or history record includes them.
+use crate::toolkit::*;
 use crate::{
     appearance::{atomic_save, user_config},
     art::{plate, rgb, words},
     daily, dialog_style,
     palette::palette,
 };
-use macroquad::prelude::*;
 use std::path::PathBuf;
 
 /// Longest note, in characters. Keeps the file and the panel small.
@@ -222,11 +222,11 @@ impl Notes {
     pub fn input(&mut self, clicked: bool) -> Outcome {
         use KeyCode::*;
         let mouse = frame().cursor();
-        self.push(&crate::keys::typed());
+        self.push(&keys::typed());
         if is_key_pressed(Backspace) {
             self.dirty |= self.text.pop().is_some();
         }
-        if crate::keys::confirm() {
+        if keys::confirm() {
             self.push("\n");
         }
         if is_key_pressed(Tab) {

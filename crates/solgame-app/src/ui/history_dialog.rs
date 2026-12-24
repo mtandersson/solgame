@@ -44,10 +44,21 @@ pub(crate) fn history_body(
     let left = if summary.is_some() { 62. } else { 184. };
     words(title, left - 1., 148., 36., rgb(palette().ink));
     let subtitle = match (summary, scores) {
-        (Some(Ok(summary)), _) => statistics
-            .scope()
-            .unwrap_or_else(|| overall_line(summary.overall())),
+        (Some(Ok(summary)), _) => statistics.scope().unwrap_or_else(|| {
+            let warned = match summary.warned_wins {
+                0 => String::new(),
+                1 => " · 1 win with the warning on".to_owned(),
+                n => format!(" · {n} wins with the warning on"),
+            };
+            overall_line(summary.overall()) + &warned
+        }),
+        (None, Some(game)) if statistics.warned.contains(&true) => {
+            format!("{} · * the warning about lost deals was on", game.title())
+        }
         (None, Some(game)) => game.title().to_owned(),
+        _ if statistics.warned.contains(&true) => {
+            "Local history only · * the warning about lost deals was on".to_owned()
+        }
         _ => "Local history only".to_owned(),
     };
     words(&subtitle, left, 178., 18., rgb(palette().muted));
@@ -153,6 +164,11 @@ pub(crate) fn history_body(
                                 .map_or(ended.into(), |s| format!("{ended} · {}", s.points()))
                         }
                         _ => win.score.map_or("Won".into(), RecordedScore::label),
+                    };
+                    let score = if statistics.warned.get(index) == Some(&true) {
+                        score + " *"
+                    } else {
+                        score
                     };
                     let size = art::fitted(&score, 16., 128.);
                     words(&score, 812., y, size, rgb(palette().ink));

@@ -127,7 +127,7 @@ enum Kind<'a> {
 fn kind(path: &str) -> Option<Kind<'_>> {
     if let Some(rest) = path.strip_prefix(HISTORY) {
         let (folder, name) = rest.split_once('/').unwrap_or(("", rest));
-        return (matches!(folder, "" | "lost" | "abandoned" | "helped")
+        return (matches!(folder, "" | "lost" | "abandoned" | "helped" | "warned")
             && AttemptId::parse_key(name).is_some())
         .then_some(Kind::Record { folder, name });
     }
@@ -260,7 +260,7 @@ impl Folders {
     pub fn backup(&self, table: Option<&SaveGame>) -> io::Result<Backup> {
         let made = crate::platform::wall_clock();
         let mut files = BTreeMap::new();
-        for folder in ["", "lost/", "abandoned/", "helped/"] {
+        for folder in ["", "lost/", "abandoned/", "helped/", "warned/"] {
             let prefix = format!("{HISTORY}{folder}");
             read_folder(&self.path(&prefix), &prefix, &mut files)?;
         }
@@ -533,7 +533,7 @@ impl Backup {
     /// Each deal once, however often it was left before it ended.
     fn attempts(&self) -> HashSet<Vec<u8>> {
         self.records()
-            .filter(|(folder, _)| *folder != "helped")
+            .filter(|(folder, _)| !matches!(*folder, "helped" | "warned"))
             .map(|(_, record)| record.attempt.to_bytes())
             .collect()
     }
@@ -558,7 +558,7 @@ impl Backup {
     /// What importing this would do to `here`, or why it cannot be done.
     pub fn compare(&self, here: &Self) -> Result<Summary, &'static str> {
         // History refuses to read a folder with more files than this.
-        for folder in ["", "lost", "abandoned", "helped"] {
+        for folder in ["", "lost", "abandoned", "helped", "warned"] {
             let names = |backup: &Self| -> HashSet<_> {
                 backup
                     .records()

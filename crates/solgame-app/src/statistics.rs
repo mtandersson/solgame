@@ -7,10 +7,11 @@ use crate::{
     shortcut_button,
 };
 use solgame_app::history::{
-    Entry, History, Outcome, RecordedScore, Summary, Variant, Win, WinStats,
+    AttemptId, Entry, History, Outcome, RecordedScore, Summary, Variant, Win, WinStats,
 };
 use solgame_app::platform::wall_clock;
 use std::cmp::Ordering;
+use std::collections::HashSet;
 use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -139,6 +140,8 @@ pub struct Statistics {
     pub dates: Vec<String>,
     /// How each listed attempt ended, parallel to the loaded list.
     pub outcomes: Vec<Outcome>,
+    /// Whether the warning about lost deals was on, parallel to the loaded list.
+    pub warned: Vec<bool>,
     /// Which outcomes the past-deals list shows (None = all).
     pub filter: Option<Outcome>,
     /// The patience on the board when the panel opened, and whether the list is limited to it.
@@ -263,18 +266,23 @@ impl Statistics {
     }
     /// The attempts to list under the current filter, newest start first.
     pub fn load(&mut self, history: &History) -> Result<Vec<Win>, String> {
+        let warned = history.warned();
         if let Some(game) = self.high_scores {
             let ranked = history.high_scores(game).map_err(|e| e.to_string())?;
-            return Ok(self.list(ranked));
+            return Ok(self.list(ranked, &warned));
         }
         let mut attempts = history.attempts(self.filter).map_err(|e| e.to_string())?;
         if let Some(variant) = self.current.filter(|_| self.only_current) {
             attempts.retain(|(win, _)| win.deal.variant == variant);
         }
-        Ok(self.list(attempts))
+        Ok(self.list(attempts, &warned))
     }
 
-    fn list(&mut self, attempts: Vec<(Win, Outcome)>) -> Vec<Win> {
+    fn list(&mut self, attempts: Vec<(Win, Outcome)>, warned: &HashSet<AttemptId>) -> Vec<Win> {
+        self.warned = attempts
+            .iter()
+            .map(|(win, _)| warned.contains(&win.attempt))
+            .collect();
         self.dates = attempts
             .iter()
             .map(|(w, _)| date(Some(w.attempt.started())))

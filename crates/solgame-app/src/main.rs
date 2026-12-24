@@ -37,6 +37,7 @@ mod hint_cue;
 mod hint_paint;
 mod history_replay;
 mod look_picker;
+mod lost_warning;
 mod motion_speed;
 mod notes;
 mod options_demo;
@@ -691,6 +692,9 @@ fn save_win(history: &std::io::Result<History>, win: Win, reduced_motion: bool) 
         recorded,
         series: series::note_win(&win, helped),
         helped,
+        warned: history
+            .as_ref()
+            .is_ok_and(|store| store.is_warned(win.attempt)),
     };
     win_dialog::open(win, how);
     ok
@@ -1329,6 +1333,7 @@ async fn main() {
     )> = None;
     let mut last_auto = None;
     let mut last_loss = None;
+    let mut lost_warning = lost_warning::Watch::default();
     let mut last_played = None;
     let mut hints = Hints::default();
     let mut last_slot: Option<(String, bool)> = None;
@@ -1405,6 +1410,8 @@ async fn main() {
                 return View::Board(
                     if table.game.outcome() == GenericOutcome::Won && !text.contains("You won") {
                         format!("You won! {text}")
+                    } else if lost_warning::showing() {
+                        said(lost_warning::TEXT, text)
                     } else {
                         said(table.message, text)
                     },
@@ -1414,6 +1421,14 @@ async fn main() {
             dialog
         });
         let stuck = (table.game.outcome() == GenericOutcome::Stuck).then(|| table.progress());
+        lost_warning.frame(
+            look.show_stuck && look.warn_lost && stuck.is_none(),
+            pause,
+            &table.game,
+            table.progress(),
+            &history,
+            || said(table.message, table.announcement()),
+        );
         // A preview of a win animation costs no time.
         table.set_clock_paused(pause || stuck.is_some() || deal_ui.cascade.active());
         if pause || stuck.is_some() {
@@ -2220,8 +2235,8 @@ async fn main() {
             _ => None,
         };
         let exit = if left_pressed
-            && stuck.is_some()
             && look.show_stuck
+            && (stuck.is_some() || lost_warning::showing())
             && !pause
             && !deal_motion.active()
         {

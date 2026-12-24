@@ -172,6 +172,7 @@ mod tests {
     #[test]
     fn each_deal_is_counted_in_the_span_it_ended_in() {
         let entry = |day, outcome| Entry {
+            warned: false,
             deal: Attempt::start(Deal {
                 variant: Variant::KLONDIKE_DRAW_ONE,
                 shuffle_version: 1,

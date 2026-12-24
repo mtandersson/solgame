@@ -31,6 +31,7 @@ struct State {
     saved: bool,
     series: bool,
     helped: bool,
+    warned: bool,
 }
 
 thread_local! {
@@ -93,6 +94,8 @@ pub struct Saved {
     pub series: bool,
     /// Its hidden cards were shown.
     pub helped: bool,
+    /// It was played with the warning about lost deals on.
+    pub warned: bool,
 }
 
 /// Open the panel for a fresh win.
@@ -112,6 +115,7 @@ pub fn open(win: Win, how: Saved) {
             saved: how.saved,
             series: how.series,
             helped: how.helped,
+            warned: how.warned,
         });
     });
 }
@@ -266,6 +270,8 @@ fn paint(mouse: Vec2) {
             Some(("New personal best: quickest time.", accent))
         } else if state.best_moves {
             Some(("New personal best: fewest moves.", accent))
+        } else if state.warned {
+            Some(("Won with the warning about lost deals on.", muted))
         } else {
             None
         };

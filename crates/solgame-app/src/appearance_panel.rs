@@ -226,15 +226,17 @@ fn usual_settings(page: Page, look: &Appearance) -> Vec<Setting> {
                 ],
                 look.show_timer,
             ),
-            switch(
+            choice(
                 STUCK,
-                "Say when no moves are left",
-                "So that you do not have to search for one.",
+                "Say when the deal is over",
+                "So that you do not play on for nothing.",
+                &["Never", "No moves left", "Can't be won"],
                 &[
                     "Nothing is said. You find out yourself.",
-                    "A notice tells you that the deal cannot go on.",
+                    "A notice tells you when there is nothing left to move.",
+                    "Also tells you when no order of the cards you have not seen can be won. Past deals are marked if this was on.",
                 ],
-                look.show_stuck,
+                usize::from(look.show_stuck) + usize::from(look.show_stuck && look.warn_lost),
             ),
             switch(
                 AUTO,
@@ -346,7 +348,7 @@ pub fn set(look: &mut Appearance, id: usize, index: usize) {
         MOTION => look.reduced_motion = on,
         CONFIRM => look.confirm_abandon = on,
         TIMER => look.show_timer = on,
-        STUCK => look.show_stuck = on,
+        STUCK => (look.show_stuck, look.warn_lost) = (index > 0, index == 2),
         AUTO => look.auto_move = on,
         FORCED_REVEALS => look.forced_reveals = on,
         DRAW => {

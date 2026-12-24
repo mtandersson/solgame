@@ -69,6 +69,7 @@ impl Appearance {
                 "right-tableau=on" => result.right_tableau = true,
                 "drop-hints=on" => result.drop_hints = true,
                 "stuck=off" => result.show_stuck = false,
+                "warn-lost=on" => result.warn_lost = true,
                 "timer=off" => result.show_timer = false,
                 "klondike-score=none" => result.scoring = ScoringMode::None,
                 "klondike-score=standard" => result.scoring = ScoringMode::Standard,
@@ -94,6 +95,7 @@ impl Appearance {
             self.right_foundation.map(on).unwrap_or("native"),self.double_foundation.map(on).unwrap_or("native"),on(self.double_tableau),on(self.right_tableau),on(self.drop_hints),
             on(self.confirm_abandon),on(self.show_timer),on(self.show_stuck),match self.scoring { ScoringMode::None => "none", ScoringMode::Standard => "standard", ScoringMode::Vegas => "vegas" },self.style.name(),self.mode.name(),if self.draw==DrawProfile::Three{3}else{1},if self.four_colour{"four-colour"}else{"two-colour"},match self.input{InputStyle::Click=>"click",InputStyle::Both=>"both",InputStyle::Drag=>"drag"},on(self.single)
         );
+        text += &format!("warn-lost={}\n", on(self.warn_lost));
         let Showing { fit, shade } = self.picture;
         text += &format!("picture-fit={}\npicture-shade={shade}\n", fit.key());
         for (place, theme) in self.own.iter().enumerate() {

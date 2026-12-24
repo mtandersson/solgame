@@ -104,7 +104,7 @@ pub fn text_width_bold(text: &str, size: f32) -> f32 {
     width(text, size, true)
 }
 
-/// The size at which the text is at most `max` wide, `size` where it fits.
+/// The whole size at which the text is at most `max` wide, `size` where it fits.
 pub fn fitted(text: &str, size: f32, max: f32) -> f32 {
     fitted_to(text_width(text, size), size, max)
 }
@@ -114,6 +114,12 @@ fn fitted_to(width: f32, size: f32, max: f32) -> f32 {
         return size;
     }
     (size * max / width).floor().max(1.)
+}
+
+/// Like `fitted`, but text is drawn at the nearest size, which can be a hair
+/// wider than `max`. For labels with some room around them.
+pub fn nearly_fitted(text: &str, size: f32, max: f32) -> f32 {
+    (size * max / text_width(text, size).max(1.)).min(size)
 }
 
 /// The text, cut with an ellipsis where it would be wider than `max`.

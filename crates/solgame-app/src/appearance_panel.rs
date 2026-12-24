@@ -1,7 +1,7 @@
 use crate::palette::{self, palette};
 use crate::{
     appearance::{Appearance, InputStyle},
-    art::{card_back_themed, centered, face_themed, fitted, plate, rgb, words},
+    art::{card_back_themed, centered, face_themed, nearly_fitted, plate, rgb, words},
     dialog_style,
 };
 use macroquad::prelude::*;
@@ -673,7 +673,7 @@ fn paint_setting(row: Rect, setting: &Setting, focused: bool, mouse: Vec2) {
             text,
             row.x,
             row.y + down,
-            fitted(text, size, room),
+            nearly_fitted(text, size, room),
             rgb(color),
         );
     }
@@ -755,7 +755,7 @@ fn paint_previews(look: Appearance, focus: usize, mouse: Vec2) {
                 text,
                 text_x,
                 r.y + down,
-                fitted(text, size, room),
+                nearly_fitted(text, size, room),
                 rgb(color),
             );
         }

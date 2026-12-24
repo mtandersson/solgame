@@ -224,7 +224,10 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
         );
     }
     assert_eq!(groups[&ProofRoute::FinalFan], ["trefoil"]);
-    assert_eq!(groups[&ProofRoute::PileMerge], ["accordion"]);
+    assert_eq!(
+        groups[&ProofRoute::PileMerge],
+        ["accordion", "twenty-three-skidoo", "accordions-revenge"]
+    );
     assert_eq!(groups[&ProofRoute::GapGrid], ["gaps"]);
     assert_eq!(
         groups[&ProofRoute::NoRoute],

@@ -47,6 +47,8 @@ pub struct RuleGame {
     initial_foundation_base: Option<Rank>,
     /// Cards (or piles) the deal starts with where the player must clear them.
     opening_goal: usize,
+    /// The card that must lie on top of the last pile.
+    last_card: Option<Card>,
     state: Snapshot,
     /// Full snapshots make undo atomic, including flips and recycling.
     history: crate::History<Snapshot>,
@@ -110,6 +112,7 @@ impl RuleGame {
             seed,
             initial_foundation_base,
             opening_goal: 0,
+            last_card: None,
             state: Snapshot {
                 zones,
                 redeals_used: 0,
@@ -120,11 +123,21 @@ impl RuleGame {
             history: crate::History::new(),
         };
         game.opening_goal = game.left_to_clear();
+        if game.spec.names_last_card {
+            let rows = game.spec.zones_of(ZoneRole::Tableau);
+            // The first two can only be covered or leave the front to another card.
+            let named = 2 + (seed % (rows.len() as u64 - 2)) as usize;
+            game.last_card = game.zone(rows[named]).last().map(|state| state.card);
+        }
         Ok(game)
     }
 
     pub fn spec(&self) -> &GameSpec {
         &self.spec
+    }
+    /// The card that must lie on top of the last pile, if the deal names one.
+    pub fn last_card(&self) -> Option<Card> {
+        self.last_card
     }
     pub fn seed(&self) -> u64 {
         self.seed
@@ -228,6 +241,7 @@ impl RuleGame {
             seed: self.seed,
             initial_foundation_base: self.initial_foundation_base,
             opening_goal: self.opening_goal,
+            last_card: self.last_card,
             state: self.state.clone(),
             history: crate::History::new(),
         }
@@ -321,12 +335,9 @@ impl RuleGame {
         Ok((atomic.state, events))
     }
 
-    fn compaction_plan(&self) -> Result<(ZoneId, Vec<ZoneId>), IllegalMove> {
+    fn compaction_plan(&self) -> Result<(Option<ZoneId>, Vec<ZoneId>), IllegalMove> {
         let rule = self.spec.compaction.ok_or(IllegalMove::NoRule)?;
-        let stock = self
-            .spec
-            .first_of(ZoneRole::Stock)
-            .ok_or(IllegalMove::NoStock)?;
+        let stock = self.spec.first_of(ZoneRole::Stock);
         let slots = self.spec.zones_of(rule.to);
         let mut hole = false;
         for &zone in &slots {
@@ -336,14 +347,14 @@ impl RuleGame {
                 return Ok((stock, slots));
             }
         }
-        if hole && !self.zone(stock).is_empty() {
+        if hole && stock.is_some_and(|stock| !self.zone(stock).is_empty()) {
             Ok((stock, slots))
         } else {
             Err(IllegalMove::NothingToFill)
         }
     }
 
-    fn fill(&mut self, stock: ZoneId, slots: Vec<ZoneId>, events: &mut Events) {
+    fn fill(&mut self, stock: Option<ZoneId>, slots: Vec<ZoneId>, events: &mut Events) {
         let piles = &mut self.state.zones;
         let mut next = 0;
         for &from in &slots {
@@ -360,6 +371,9 @@ impl RuleGame {
             }
             next += 1;
         }
+        let Some(stock) = stock else {
+            return;
+        };
         for &to in &slots[next..] {
             let Some(mut card) = piles[stock.index()].pop() else {
                 break;
@@ -1156,6 +1170,7 @@ impl RuleGame {
             seed: self.seed,
             initial_foundation_base: self.initial_foundation_base,
             opening_goal: self.opening_goal,
+            last_card: self.last_card,
             state: self.state.clone(),
             history: crate::History::new(),
         };
@@ -1306,7 +1321,9 @@ impl RuleGame {
     fn left_to_clear(&self) -> usize {
         match self.spec.win {
             WinRule::ZonesEmpty(role) => self.cards_in(role),
-            WinRule::OnePile(role) => self.piles_of(role).filter(|pile| !pile.is_empty()).count(),
+            WinRule::PilesLeft { role, .. } => {
+                self.piles_of(role).filter(|pile| !pile.is_empty()).count()
+            }
             _ => 0,
         }
     }
@@ -1317,7 +1334,7 @@ impl RuleGame {
     pub fn cards_home(&self) -> usize {
         match self.spec.win {
             WinRule::AllCardsIn(role) | WinRule::CountIn { role, .. } => self.cards_in(role),
-            WinRule::ZonesEmpty(_) | WinRule::OnePile(_) => {
+            WinRule::ZonesEmpty(_) | WinRule::PilesLeft { .. } => {
                 self.opening_goal.saturating_sub(self.left_to_clear())
             }
             WinRule::AllFaceUp => self
@@ -1362,15 +1379,12 @@ impl RuleGame {
             WinRule::SortedColumns(_) | WinRule::FoursInColumns => {
                 self.cards_home() == self.state.zones.iter().map(Vec::len).sum()
             }
-            WinRule::OnePile(role) => {
-                let filled = self
-                    .spec
-                    .zones
-                    .iter()
-                    .zip(&self.state.zones)
-                    .filter(|(z, cards)| z.role == role && !cards.is_empty())
-                    .count();
-                filled == 1
+            WinRule::PilesLeft { role, count } => {
+                let on_top = |card| {
+                    let mut piles = self.piles_of(role);
+                    piles.any(|pile| pile.last().is_some_and(|top| top.card == card))
+                };
+                self.left_to_clear() == usize::from(count) && self.last_card.is_none_or(on_top)
             }
             WinRule::CountIn { role, count } => {
                 self.spec
@@ -1565,12 +1579,7 @@ impl Game for RuleGame {
             Action::Remove(_) | Action::Pair(..) | Action::RemoveGroup(_) => {
                 let rule = self.spec.pair.as_ref().expect("checked");
                 let to = self.spec.first_of(rule.to).expect("validated");
-                let zones: Vec<ZoneId> = match action {
-                    Action::Remove(z) => vec![z],
-                    Action::Pair(a, b) => vec![a, b],
-                    Action::RemoveGroup(group) => group.as_slice().to_vec(),
-                    _ => unreachable!(),
-                };
+                let zones = self.removed_by(action);
                 for &from in &zones {
                     let c = self.state.zones[from.index()].pop().expect("checked");
                     self.state.zones[to.index()].push(c);

@@ -551,6 +551,8 @@ pub enum DealStep {
     /// One matching open card of each listed rank to successive zones of the role, from the first.
     /// The rest of the shuffled deck keeps its order.
     RanksToPiles { role: ZoneRole, ranks: Vec<Rank> },
+    /// Put this card on top of the deck or under it, so that it is dealt first or last.
+    CardToDeckEnd { card: Card, first: bool },
     /// Deal one card of this rank to each fixed-suit zone of the role.
     RankToSuitPiles { role: ZoneRole, rank: Rank },
     /// Put the sole remaining card into its fixed-suit target pile.
@@ -693,8 +695,26 @@ pub enum PairMatch {
     },
     SameSuit,
     SameSuitNonAce,
+    RankOrSuit,
+    /// Two cards stand for all cards of a row from the one to the other, which leave
+    /// together. Needs [`PairReach::InRow`].
+    Stretch(StretchRule),
     /// Multi-selection only: the Pair action is not accepted.
     Group(GroupRule),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StretchRule {
+    /// Two cards that lie between two others of the same rank or suit.
+    Enclosed,
+    /// Two to `most` cards that add up to a multiple of `unit`, at most `times` it.
+    Total {
+        unit: u8,
+        times: u8,
+        most: u8,
+        /// Jacks, Queens and Kings count as ten.
+        court_as_ten: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -726,6 +746,10 @@ pub enum PairReach {
     FromMemory,
     Any,
     RowOrColumn,
+    /// So many places from each other in a row that closes up.
+    Apart(&'static [u8]),
+    /// Anywhere in the same row, as [`PairMatch::Stretch`] says.
+    InRow,
     /// The two grid points share an edge or (when enabled) a corner.
     Neighbors {
         diagonal: bool,
@@ -736,6 +760,8 @@ pub enum PairReach {
 pub enum SingleRemoval {
     Never,
     Rank(Rank),
+    /// A card of a row between two others of the same rank or suit.
+    Enclosed,
     /// Another eligible pile has a higher exposed card of the same suit.
     Dominated {
         ace_high: bool,
@@ -874,8 +900,8 @@ pub enum WinRule {
     CountIn { role: ZoneRole, count: u16 },
     /// Every card is face up.
     AllFaceUp,
-    /// Exactly one zone of this role holds cards (all of them).
-    OnePile(ZoneRole),
+    /// Exactly this many zones of the role hold cards (all of them).
+    PilesLeft { role: ZoneRole, count: u8 },
     /// Every tableau zone is empty or holds one run of thirteen, from King down to
     /// Ace or for an ascending link from Ace up to King, linked like this, and nothing lies anywhere else.
     SortedColumns(Link),
@@ -949,6 +975,9 @@ pub struct GameSpec {
     /// The game starts with a card from a pile of this role to a foundation. Nothing
     /// else may be done before.
     pub opens_from: Option<ZoneRole>,
+    /// The deal names one card, never one of the first two, that must lie on top of
+    /// the last pile.
+    pub names_last_card: bool,
     /// Rows of cards that earn points as hands.
     pub hands: Option<HandRule>,
     /// Turn a face-down card face up when a move exposes it, including covered zones
@@ -1014,6 +1043,7 @@ impl GameSpec {
             sides: Vec::new(),
             longest_run: None,
             opens_from: None,
+            names_last_card: false,
             hands: None,
             flip_exposed: false,
             win: WinRule::AllCardsIn(ZoneRole::Foundation),
@@ -1423,7 +1453,8 @@ impl GameSpec {
         }
         if let Some(compaction) = self.compaction {
             let slots = self.zones_of(compaction.to);
-            if self.first_of(ZoneRole::Stock).is_none()
+            if (self.first_of(ZoneRole::Stock).is_none()
+                && compaction.trigger == CompactionTrigger::ManualFill)
                 || compaction.to == ZoneRole::Stock
                 || slots.is_empty()
                 || slots
@@ -1442,7 +1473,29 @@ impl GameSpec {
                 return err("automatic compaction needs a removal rule and no second refill");
             }
         }
+        if self.names_last_card && self.zones_of(ZoneRole::Tableau).len() < 3 {
+            return err("the last card is named among at least three piles");
+        }
         if let Some(pair) = &self.pair {
+            let in_row = matches!(pair.reach, PairReach::Apart(_) | PairReach::InRow)
+                || pair.single == SingleRemoval::Enclosed;
+            // The places of a row are counted from its first zone.
+            if in_row
+                && (pair.from.as_slice() != [ZoneRole::Tableau]
+                    || self.compaction.is_none_or(|rule| {
+                        rule.to != ZoneRole::Tableau
+                            || rule.trigger != CompactionTrigger::AfterRemoval
+                    })
+                    || !self
+                        .zones
+                        .windows(2)
+                        .all(|two| two[1].role != ZoneRole::Tableau || two[0].role == two[1].role))
+            {
+                return err("cards leave a row only if it lies first and closes up");
+            }
+            if matches!(pair.matching, PairMatch::Stretch(_)) != (pair.reach == PairReach::InRow) {
+                return err("a stretch of cards leaves a row");
+            }
             if self.first_of(pair.to).is_none() {
                 return err("a pair rule needs a destination zone");
             }
@@ -1716,6 +1769,7 @@ impl GameSpec {
                 }
             }
             let role = match step {
+                DealStep::CardToDeckEnd { .. } => continue,
                 DealStep::ShuffledFans { .. } | DealStep::OrderedFans { .. } => ZoneRole::Tableau,
                 DealStep::Staircase(r)
                 | DealStep::OpenStaircase(r)

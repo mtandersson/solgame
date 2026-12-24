@@ -764,7 +764,8 @@ fn removing_pairs(spec: &GameSpec, pair: &PairRule) -> Option<Vec<String>> {
             );
             return Some(lines);
         }
-        PairMatch::Never => return None,
+        PairMatch::RankOrSuit => format!("Remove {two} of the same rank or the same suit."),
+        PairMatch::Never | PairMatch::Stretch(_) => return None,
     }];
     match pair.single {
         SingleRemoval::Never => {}
@@ -774,10 +775,11 @@ fn removing_pairs(spec: &GameSpec, pair: &PairRule) -> Option<Vec<String>> {
         SingleRemoval::Rank(rank) => {
             lines.push(format!("Remove {} by itself.", with_article(rank)));
         }
-        SingleRemoval::Dominated { .. } => return None,
+        SingleRemoval::Dominated { .. } | SingleRemoval::Enclosed => return None,
     }
     match pair.reach {
         PairReach::Any => {}
+        PairReach::Apart(_) | PairReach::InRow => return None,
         PairReach::FromMemory => lines.extend([
             "All cards lie face down. Turn up two of them. If they make a pair, they leave the \
              table by themselves."

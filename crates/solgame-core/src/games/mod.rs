@@ -22,6 +22,7 @@ pub(crate) mod other;
 pub(crate) mod pairing;
 pub(crate) mod prelude;
 pub(crate) mod removal;
+pub(crate) mod row;
 pub(crate) mod spider;
 pub(crate) mod streets_and_alleys;
 pub(crate) mod supply;

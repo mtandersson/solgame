@@ -35,21 +35,37 @@ fn fingerprint(entry: &registry::Entry) -> String {
     }
     let mut rules: Vec<_> = spec.rules.iter().map(|rule| format!("{rule:?}")).collect();
     rules.sort();
-    // Cards that are moved to the bottom after the deal, such as Kings.
-    let sunk = |step: &&DealStep| matches!(step, DealStep::StableRankFirst { .. });
+    // Cards with a place of their own, such as Kings at the bottom.
+    let sunk = |step: &&DealStep| {
+        matches!(
+            step,
+            DealStep::StableRankFirst { .. } | DealStep::CardToDeckEnd { .. }
+        )
+    };
     let sunk: Vec<_> = spec.deal.iter().filter(sunk).collect();
     format!(
         "{} {:?} {:?} {sunk:?} {piles:?} {rules:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
         spec.decks,
         spec.run_suits,
-        (&spec.left_out, spec.home_order, spec.opens_from),
+        (
+            &spec.left_out,
+            spec.home_order,
+            spec.opens_from,
+            &spec.reach,
+        ),
         spec.stock,
         spec.deal_row,
         spec.collect,
         spec.pair,
         spec.refill,
         spec.compaction,
-        (&spec.gather, spec.rotations, spec.jokers, spec.hands),
+        (
+            &spec.gather,
+            spec.rotations,
+            spec.jokers,
+            spec.hands,
+            spec.names_last_card
+        ),
         (spec.allows_buried_draw(), spec.raise_buried),
     )
 }

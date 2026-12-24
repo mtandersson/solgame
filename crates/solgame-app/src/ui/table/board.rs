@@ -278,7 +278,7 @@ pub(crate) fn render_generic(
         &b,
         &board_render::Paint {
             selected_group: active.group_selection(),
-            locate: card_overview::locating(),
+            locate: card_overview::locating().or(game.last_card()),
             dimmed: &|zone, _| pyramid && pyramid::covered(game, zone),
             look,
             motion,

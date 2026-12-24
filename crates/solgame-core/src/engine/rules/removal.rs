@@ -1,7 +1,7 @@
 //! Which cards can be removed together or alone: pairs, singles and groups.
 
 use super::super::model::GroupSlots;
-use super::super::spec::{GroupRule, PairMatch, PairReach, SingleRemoval};
+use super::super::spec::{GroupRule, PairMatch, PairReach, SingleRemoval, StretchRule};
 use super::{Action, IllegalMove, RuleGame, ZoneId, ZoneRole};
 use crate::{Card, Rank};
 
@@ -11,7 +11,7 @@ impl PairMatch {
     /// Whether these two cards go together, wherever they lie.
     pub(in crate::engine) fn holds(self, a: Card, b: Card) -> bool {
         match self {
-            Self::Never | Self::Group(_) => false,
+            Self::Never | Self::Group(_) | Self::Stretch(_) => false,
             Self::Sum(sum) => a.rank.value() + b.rank.value() == sum,
             Self::EitherSum(one, other) => {
                 [one, other].contains(&(a.rank.value() + b.rank.value()))
@@ -35,6 +35,7 @@ impl PairMatch {
                 let apart = a.rank.value().abs_diff(b.rank.value());
                 apart == 1 || round && apart == 12
             }
+            Self::RankOrSuit => a.rank == b.rank || a.suit == b.suit,
             Self::SameSuit => a.suit == b.suit,
             Self::SameSuitNonAce => a.suit == b.suit && a.rank != Rank::Ace && b.rank != Rank::Ace,
         }
@@ -59,6 +60,7 @@ impl RuleGame {
             [a] => match rule.single {
                 SingleRemoval::Never => false,
                 SingleRemoval::Rank(rank) => a.rank == rank,
+                SingleRemoval::Enclosed => self.is_enclosed(zones[0], zones[0]),
                 SingleRemoval::Dominated { ace_high } => {
                     let source = zones[0];
                     let rank = |card: Card| {
@@ -84,11 +86,19 @@ impl RuleGame {
                 if zones[0] == zones[1] {
                     return Err(IllegalMove::SameZone);
                 }
-                let matches = rule.matching.holds(a, b);
+                let matches = match rule.matching {
+                    PairMatch::Stretch(stretch) => self.may_leave(stretch, zones[0], zones[1]),
+                    matching => matching.holds(a, b),
+                };
                 let reaches = match rule.reach {
                     PairReach::Any => true,
                     // Turning the second card already removes the pair.
                     PairReach::FromMemory => return Err(IllegalMove::NoRule),
+                    PairReach::InRow => true,
+                    PairReach::Apart(places) => {
+                        let apart = zones[0].index().abs_diff(zones[1].index());
+                        places.iter().any(|&place| usize::from(place) == apart)
+                    }
                     PairReach::RowOrColumn => {
                         let (ax, ay) = self.spec.zones[zones[0].index()].grid;
                         let (bx, by) = self.spec.zones[zones[1].index()].grid;
@@ -113,6 +123,70 @@ impl RuleGame {
             Ok(())
         } else {
             Err(IllegalMove::DoesNotFit)
+        }
+    }
+
+    /// The open card at this place of a row that closes up.
+    fn card_in_row(&self, place: usize) -> Option<Card> {
+        let zone = ZoneId(u16::try_from(place).ok()?);
+        (self.role(zone) == Some(ZoneRole::Tableau))
+            .then(|| self.playable_top(zone))
+            .flatten()
+    }
+
+    /// Whether the cards beside this stretch have the same rank or suit.
+    fn is_enclosed(&self, a: ZoneId, b: ZoneId) -> bool {
+        let (first, last) = (a.index().min(b.index()), a.index().max(b.index()));
+        let before = first.checked_sub(1).and_then(|at| self.card_in_row(at));
+        before
+            .zip(self.card_in_row(last + 1))
+            .is_some_and(|(one, other)| PairMatch::RankOrSuit.holds(one, other))
+    }
+
+    fn may_leave(&self, rule: StretchRule, a: ZoneId, b: ZoneId) -> bool {
+        let len = usize::from(a.0.abs_diff(b.0)) + 1;
+        match rule {
+            StretchRule::Enclosed => len == 2 && self.is_enclosed(a, b),
+            StretchRule::Total {
+                unit,
+                times,
+                most,
+                court_as_ten,
+            } => {
+                let worth = |zone: ZoneId| {
+                    let value = self.card_in_row(zone.index())?.rank.value();
+                    Some(u32::from(if court_as_ten { value.min(10) } else { value }))
+                };
+                let unit = u32::from(unit);
+                len <= usize::from(most)
+                    && self
+                        .stretch(a, b)
+                        .into_iter()
+                        .map(worth)
+                        .sum::<Option<u32>>()
+                        .is_some_and(|sum| sum % unit == 0 && sum / unit <= times.into())
+            }
+        }
+    }
+
+    /// Every place of the row from the one to the other.
+    fn stretch(&self, a: ZoneId, b: ZoneId) -> Vec<ZoneId> {
+        (a.0.min(b.0)..=a.0.max(b.0)).map(ZoneId).collect()
+    }
+
+    /// The piles from which this removal takes a card.
+    pub fn removed_by(&self, action: Action) -> Vec<ZoneId> {
+        let stretches = self
+            .spec
+            .pair
+            .as_ref()
+            .is_some_and(|rule| matches!(rule.matching, PairMatch::Stretch(_)));
+        match action {
+            Action::Remove(zone) => vec![zone],
+            Action::Pair(a, b) if stretches => self.stretch(a, b),
+            Action::Pair(a, b) => vec![a, b],
+            Action::RemoveGroup(group) => group.as_slice().to_vec(),
+            _ => Vec::new(),
         }
     }
 

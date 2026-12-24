@@ -472,7 +472,7 @@ fn suit_symbol(suit: Suit) -> char {
     }
 }
 
-fn card_label(card: Card) -> String {
+pub(super) fn card_label(card: Card) -> String {
     if card.is_joker() {
         return "Jok".into();
     }

@@ -134,6 +134,8 @@ pub enum Grid {
     /// squares of poker hands).
     Even,
     ReserveColumns,
+    /// Columns whose first cards overlap like a wall, each row on the one before.
+    Layers,
     PackedRows,
     Dial,
     Peaks,
@@ -1045,6 +1047,10 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::gap_rows::jungle::DEFINITION,
     crate::games::gap_rows::spaces_and_aces::DEFINITION,
     crate::games::gap_rows::maze::DEFINITION,
+    crate::games::layers::interlock::DEFINITION,
+    crate::games::layers::guardian::DEFINITION,
+    crate::games::layers::love_a_duck::DEFINITION,
+    crate::games::layers::sarlacc::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2162,6 +2168,10 @@ mod tests {
             crate::games::gap_rows::jungle::jungle(),
             crate::games::gap_rows::spaces_and_aces::spaces_and_aces(),
             crate::games::gap_rows::maze::maze(),
+            crate::games::layers::interlock::interlock(),
+            crate::games::layers::guardian::guardian(),
+            crate::games::layers::love_a_duck::love_a_duck(),
+            crate::games::layers::sarlacc::sarlacc(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

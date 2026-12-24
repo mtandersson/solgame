@@ -216,6 +216,16 @@ impl RuleGame {
         covers.iter().any(|&cover| !self.zone(cover).is_empty())
     }
 
+    /// Whether the whole pile `from` is all that lies on `to`, and may go down there.
+    fn drops_onto(&self, from: ZoneId, count: usize, to: ZoneId) -> bool {
+        let covers = &self.spec.zones[to.index()].blocked_by;
+        self.spec.drops_down
+            && count == self.zone(from).len()
+            && covers.contains(&from)
+            && covers.iter().all(|&c| c == from || self.zone(c).is_empty())
+            && self.zone(to).last().is_some_and(|top| top.face_up)
+    }
+
     /// A zone's top card can be played unless covering zones still hold cards.
     fn playable_top(&self, id: ZoneId) -> Option<Card> {
         if id.index() >= self.spec.zones.len() || self.is_covered(id) {
@@ -258,7 +268,10 @@ impl RuleGame {
                         MaxRun::WholePile | MaxRun::WholeRun => count == pile.len(),
                         MaxRun::OneOrWholeRun => count == 1 || count == pile.len(),
                         MaxRun::WholeRunOfSeveral => count > 1 && count == pile.len(),
-                        MaxRun::FreeCellsOnly => count <= self.empty_cell_count() + 1,
+                        MaxRun::FreeCellsOnly => {
+                            count <= self.empty_cell_count() + 1
+                                || self.spec.drops_down && count == pile.len()
+                        }
                         MaxRun::Unlimited
                         | MaxRun::UnlimitedWithEmptyBuffers
                         | MaxRun::FreeCells => true,
@@ -656,7 +669,9 @@ impl RuleGame {
         let to_role = self.role(to).ok_or(IllegalMove::UnknownZone)?;
         // A covered foundation still takes cards, but nothing goes on a covered column.
         if self.waits_for_opening(from_role, to_role)
-            || (to_role == ZoneRole::Tableau && self.is_covered(to))
+            || (to_role == ZoneRole::Tableau
+                && self.is_covered(to)
+                && !self.drops_onto(from, count.into(), to))
         {
             return Err(IllegalMove::NotPlayable);
         }
@@ -703,6 +718,7 @@ impl RuleGame {
             MaxRun::OneToEmpty if self.zone(to).is_empty() => 1,
             MaxRun::OneToEmpty => usize::MAX,
             MaxRun::FreeCells => self.free_cell_capacity(to),
+            MaxRun::FreeCellsOnly if self.drops_onto(from, count, to) => usize::MAX,
             MaxRun::FreeCellsOnly => self.empty_cell_count() + 1,
             MaxRun::WholePile | MaxRun::WholeRun if count != pile.len() => {
                 return Err(IllegalMove::CountOutOfRange)

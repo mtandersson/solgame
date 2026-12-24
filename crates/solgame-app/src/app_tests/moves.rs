@@ -1024,6 +1024,55 @@ fn games_with_pairs_and_moves_take_both_by_presses_and_by_dragging() {
     assert!(done.iter().all(|&count| count > 0), "{done:?}");
 }
 
+#[test]
+fn a_column_drops_onto_the_card_that_only_it_covers() {
+    let mut dropped = 0;
+    for (id, seed) in (1..=30).flat_map(|seed| [("love-a-duck", seed), ("sarlacc", seed)]) {
+        let mut table = GenericTable::new(id, seed).unwrap();
+        for step in 0..40_usize {
+            let actions = table.game.legal_actions();
+            let drop = actions.iter().find_map(|action| match *action {
+                EngineAction::Move { from, to, .. }
+                    if table.game.spec().zones[to.index()].role == ZoneRole::Tableau
+                        && table.game.is_covered(to) =>
+                {
+                    Some((*action, from, to))
+                }
+                _ => None,
+            });
+            if let Some((action, from, to)) = drop {
+                let mut expected = table.game.clone();
+                expected.apply(action).unwrap();
+                let board = GenericBoard::new(&table.game, generic_layout(&table));
+                // The strip that shows above the column which lies on it.
+                let hit = |zone, last: bool| {
+                    let rects = board.card_rects(&table.game, zone);
+                    let rect = if last {
+                        rects[rects.len() - 1]
+                    } else {
+                        rects[0]
+                    };
+                    let inside = [0.2, 0.5, 0.8].map(|x| rect.point() + vec2(rect.w * x, 6.));
+                    let mut hits = inside.iter().filter_map(|&at| generic_hit(&table, at));
+                    hits.find(|hit| hit.zone == zone).unwrap()
+                };
+                let (from, to) = (hit(from, false), hit(to, true));
+                if step % 2 == 0 {
+                    table.transfer(from, to);
+                } else {
+                    table.activate(from);
+                    table.activate(to);
+                }
+                assert_eq!(table.game, expected, "{id}");
+                dropped += 1;
+            } else if let Some(&action) = actions.get(step * 31 % actions.len().max(1)) {
+                table.execute(action).unwrap();
+            }
+        }
+    }
+    assert!(dropped > 10, "{dropped}");
+}
+
 fn cards_in(table: &GenericTable, role: ZoneRole) -> usize {
     let zone = table.game.spec().first_of(role).unwrap();
     table.game.zone(zone).len()

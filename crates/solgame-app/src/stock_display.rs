@@ -190,7 +190,9 @@ impl StockAmounts {
             use solgame_core::engine::DealRowWidth;
             let extra = match row.width {
                 DealRowWidth::Full => false,
-                DealRowWidth::OccupiedOnly | DealRowWidth::SkipKingRuns(_) => {
+                DealRowWidth::OccupiedOnly
+                | DealRowWidth::FirstOnly
+                | DealRowWidth::SkipKingRuns(_) => {
                     return Self {
                         current: Some(StockAmount::Cards(cards)),
                         recycles: None,

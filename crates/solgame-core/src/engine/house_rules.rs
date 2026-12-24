@@ -125,7 +125,8 @@ impl Together {
             MaxRun::OneWithZoneBuffers
             | MaxRun::OneToEmpty
             | MaxRun::WholePile
-            | MaxRun::WholeRun => None,
+            | MaxRun::WholeRun
+            | MaxRun::OneOrWholeRun => None,
         }
     }
 

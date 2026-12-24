@@ -22,7 +22,7 @@ pub fn strata() -> Arc<GameSpec> {
         cells: false,
         shuffled: false,
         with_stock: false,
-        hidden: false,
+        faces: GatherFaces::Open,
         first: None,
     });
     spec.finish()

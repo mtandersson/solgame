@@ -37,7 +37,7 @@ pub(super) fn family(
         cells: false,
         shuffled: false,
         with_stock: false,
-        hidden: false,
+        faces: GatherFaces::Open,
         first: None,
     });
     spec.finish()

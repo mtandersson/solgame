@@ -28,7 +28,7 @@ pub fn intelligence() -> Arc<GameSpec> {
         cells: false,
         shuffled: true,
         with_stock: true,
-        hidden: false,
+        faces: GatherFaces::Open,
         first: None,
     });
     spec.finish()

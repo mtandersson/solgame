@@ -1,6 +1,6 @@
 //! Validation and execution of manual redeals for gap rows and fans.
 
-use super::super::spec::{DealStep, GatherOrder, GatherRule, Rotation, Turned};
+use super::super::spec::{DealStep, GatherFaces, GatherOrder, GatherRule, Rotation, Turned};
 use super::opening::shuffle;
 use super::{CardState, IllegalMove, RuleGame, ZoneRole};
 
@@ -112,9 +112,18 @@ impl RuleGame {
         let mut targets = Vec::new();
         match rule.order {
             GatherOrder::Rows | GatherOrder::RowsFromRight => {
-                for row in 0..rule.heights.iter().copied().max().unwrap_or(0) {
-                    let reached = columns.iter().zip(&rule.heights);
-                    targets.extend(reached.filter(|(_, &height)| row < height).map(|(&z, _)| z));
+                let mut rows = |heights: &[u8]| {
+                    for row in 0..heights.iter().copied().max().unwrap_or(0) {
+                        let reached = columns.iter().zip(heights);
+                        targets.extend(reached.filter(|(_, &h)| row < h).map(|(&z, _)| z));
+                    }
+                };
+                if let GatherFaces::Under(hidden) = &rule.faces {
+                    rows(hidden);
+                    let above = rule.heights.iter().zip(hidden);
+                    rows(&above.map(|(all, under)| all - under).collect::<Vec<_>>());
+                } else {
+                    rows(&rule.heights);
                 }
             }
             GatherOrder::Columns => {
@@ -129,15 +138,19 @@ impl RuleGame {
             card.face_up = true;
             self.state.zones[target.index()].push(card);
         }
-        for column in columns {
+        for (i, column) in columns.into_iter().enumerate() {
             let pile = &mut self.state.zones[column.index()];
             if let Some(rank) = rule.first {
                 pile.sort_by_key(|card| card.card.rank != rank);
             }
-            if rule.hidden {
-                for card in pile.iter_mut().rev().skip(1) {
-                    card.face_up = false;
-                }
+            let above = pile.len().saturating_sub(1);
+            let hidden = match &rule.faces {
+                GatherFaces::Open => 0,
+                GatherFaces::LastOpen => above,
+                GatherFaces::Under(hidden) => above.min(hidden[i].into()),
+            };
+            for card in &mut pile[..hidden] {
+                card.face_up = false;
             }
         }
         // The next card dealt from a stock is its last one.

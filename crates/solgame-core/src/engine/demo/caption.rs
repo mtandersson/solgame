@@ -259,10 +259,13 @@ fn building(link: Link) -> Option<String> {
         RankStep::SuitedOrEqual => {
             return Some("down in one suit or with cards of the same rank".into())
         }
+        RankStep::EqualOrDescending => "down or with the same rank",
+        RankStep::DescendingBySuit => return Some("down in steps that depend on the suit".into()),
         RankStep::SameRankOrSuit | RankStep::Any | RankStep::Never => return None,
     };
     let cards = match (link.colour, link.suit) {
         (_, SuitRule::Same) => " in one suit",
+        (_, SuitRule::Next) => " from suit to suit in a fixed order",
         (_, SuitRule::Different) => " in different suits",
         (ColourRule::Alternating, _) => " in alternating colours",
         (ColourRule::Same, _) => " in one colour",

@@ -170,7 +170,7 @@ pub(super) fn dealt_again(spec: &mut GameSpec, redeals: u8) {
         cells: false,
         shuffled: false,
         with_stock: false,
-        hidden: false,
+        faces: GatherFaces::Open,
         first: None,
     });
     spec.deal.push(DealStep::REST);

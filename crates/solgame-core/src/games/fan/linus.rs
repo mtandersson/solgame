@@ -24,7 +24,7 @@ pub fn linus() -> Arc<GameSpec> {
         cells: false,
         shuffled: true,
         with_stock: false,
-        hidden: false,
+        faces: GatherFaces::Open,
         first: None,
     });
     spec.finish()

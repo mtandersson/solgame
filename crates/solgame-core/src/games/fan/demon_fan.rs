@@ -24,7 +24,7 @@ pub fn demon_fan() -> Arc<GameSpec> {
         cells: false,
         shuffled: false,
         with_stock: false,
-        hidden: true,
+        faces: GatherFaces::LastOpen,
         first: None,
     });
     spec.finish()

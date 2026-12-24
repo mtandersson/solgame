@@ -72,6 +72,7 @@ pub fn header() {
     note_shown(Tool::Series);
     note_shown(Tool::OwnGame);
     note_shown(Tool::Notes);
+    note_shown(Tool::PastDeals);
     note_shown(Tool::Backup);
     let (can_mark, can_return) = BOOKMARK.get();
     if can_mark {
@@ -305,7 +306,7 @@ impl MenuState {
             }
             return true;
         }
-        if ctrl || matches!(key, Key0 | T) {
+        if ctrl || matches!(key, Key0 | L | T) {
             let commands = Commands {
                 enabled: &self.shown,
                 toggles: &[],
@@ -676,6 +677,7 @@ fn glyph(tool: Tool, cx: f32, cy: f32, c: Color) {
         | Tool::Spacing
         | Tool::AutoStart
         | Tool::Notes
+        | Tool::PastDeals
         | Tool::Backup
         | Tool::Mark
         | Tool::ReturnToMark

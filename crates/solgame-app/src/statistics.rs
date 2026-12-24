@@ -136,7 +136,7 @@ pub struct Statistics {
     selected: usize,
     armed: Option<Option<Variant>>,
     failed: bool,
-    /// Start date (UTC) of each listed attempt.
+    /// Start date and time (UTC) of each listed attempt.
     pub dates: Vec<String>,
     /// How each listed attempt ended, parallel to the loaded list.
     pub outcomes: Vec<Outcome>,
@@ -170,6 +170,20 @@ fn date(time: Option<SystemTime>) -> String {
     };
     let (year, month, day) = civil(elapsed.as_secs() / 86400);
     format!("{year:04}-{month:02}-{day:02}")
+}
+
+fn date_and_time(time: SystemTime) -> String {
+    let minutes = time
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+        / 60;
+    format!(
+        "{} {:02}:{:02}",
+        date(Some(time)),
+        minutes / 60 % 24,
+        minutes % 60
+    )
 }
 
 impl Statistics {
@@ -285,7 +299,7 @@ impl Statistics {
             .collect();
         self.dates = attempts
             .iter()
-            .map(|(w, _)| date(Some(w.attempt.started())))
+            .map(|(w, _)| date_and_time(w.attempt.started()))
             .collect();
         self.outcomes = attempts.iter().map(|(_, o)| *o).collect();
         attempts.into_iter().map(|(w, _)| w).collect()
@@ -656,6 +670,10 @@ fn utc_dates_and_layout() {
     assert_eq!(
         date(Some(UNIX_EPOCH + std::time::Duration::from_secs(951782400))),
         "2000-02-29"
+    );
+    assert_eq!(
+        date_and_time(UNIX_EPOCH + std::time::Duration::from_secs(951782400 + 47_099)),
+        "2000-02-29 13:04"
     );
     assert!(row(ROWS - 1).y + row(ROWS - 1).h < 490.);
     assert!(!RESET.overlaps(&ALL));

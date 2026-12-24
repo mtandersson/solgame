@@ -2260,6 +2260,7 @@ async fn main() {
                 }
                 (mouse, false)
             }
+            Some(chrome::Tool::PastDeals) => (HISTORY_RECT.center(), true),
             Some(tool) => (tool.rect().center(), true),
             None => (mouse, left_pressed),
         };
@@ -2820,7 +2821,8 @@ async fn main() {
                 deal_ui.next_auto = get_time() + 0.22;
             } else if recent.is_none() {
                 stats.open(active_variant.history_variant());
-                history_summary = Some(load_totals(&history, &mut stats));
+                history_summary = (menu.tool != Some(chrome::Tool::PastDeals))
+                    .then(|| load_totals(&history, &mut stats));
                 recent = Some(load_past_deals(&history, &mut stats));
             } else if !escape
                 && shortcut(

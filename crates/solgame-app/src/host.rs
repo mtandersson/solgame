@@ -71,6 +71,8 @@ pub enum Command {
     OwnGame,
     /// Menu only: cycles what Auto does on a new deal.
     AutoStart,
+    /// Menu only: the list of played deals, which F5 opens behind the statistics.
+    PastDeals,
     /// Menu only: private notes on the patience or the deal.
     Notes,
     /// Keep the position of the deal on the board (#492).
@@ -111,6 +113,7 @@ impl Command {
             Self::Redo => ("Redo", KeyCode::Y, true),
             Self::Hint => ("Hint", KeyCode::H, false),
             Self::History => ("Stats", KeyCode::F5, false),
+            Self::PastDeals => ("Past deals", KeyCode::L, false),
             Self::Change => ("Change", KeyCode::F9, false),
             Self::Auto => ("Auto", KeyCode::F7, false),
             Self::Finish => ("Finish", KeyCode::F8, false),
@@ -220,6 +223,7 @@ pub const MENUS: [(&str, &[Command]); 5] = [
         "View",
         &[
             Command::History,
+            Command::PastDeals,
             Command::Overview,
             Command::Toolbar,
             Command::Status,

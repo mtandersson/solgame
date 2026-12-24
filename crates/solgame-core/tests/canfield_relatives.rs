@@ -2,12 +2,13 @@
 //! in every pass, checked against rules written out here rather than against
 //! the specs.
 
+mod shared;
+
+use shared::{first_win, start};
 use solgame_core::engine::{
-    registry, save::SaveGame, Action, CardState, Event, Game as _, IllegalMove, RuleGame, ZoneId,
-    ZoneRole,
+    save::SaveGame, Action, CardState, Event, Game as _, IllegalMove, RuleGame, ZoneId, ZoneRole,
 };
 use solgame_core::{Card, Rank};
-use std::hash::{Hash, Hasher};
 use ZoneRole::{Foundation, Reserve, Stock, Tableau, Waste};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -133,10 +134,6 @@ fn games() -> Vec<Written> {
             ..canfield("thieves-rush", 10, Suit, Aces, rush, false)
         },
     ]
-}
-
-fn start(id: &str, seed: u64) -> RuleGame {
-    registry::lookup_str(id).unwrap().start(seed).unwrap()
 }
 
 fn piles(game: &RuleGame, role: ZoneRole) -> Vec<Vec<CardState>> {
@@ -426,44 +423,10 @@ fn worth(game: &RuleGame, written: &Written) -> i64 {
 
 /// A player that follows the most promising lines side by side.
 fn wins(written: &Written, seed: u64, width: usize) -> bool {
-    let mut seen = std::collections::HashSet::new();
-    let mut lines = vec![start(written.id, seed)];
-    for _ in 0..600 {
-        let mut next = Vec::new();
-        for (line, game) in lines.iter_mut().enumerate() {
-            for action in game.legal_actions() {
-                if matches!(action, Action::CompoundMove { .. }) {
-                    continue;
-                }
-                game.apply(action).unwrap();
-                if game.is_won() {
-                    return true;
-                }
-                let mut hash = std::hash::DefaultHasher::new();
-                game.redeals_used().min(9).hash(&mut hash);
-                for zone in 0..game.spec().zones.len() {
-                    for state in game.zone(ZoneId(zone as u16)) {
-                        (zone, state.card).hash(&mut hash);
-                    }
-                }
-                if seen.insert(hash.finish()) {
-                    next.push((worth(game, written), line, action));
-                }
-                game.undo();
-            }
-        }
-        next.sort_by_key(|&(worth, ..)| std::cmp::Reverse(worth));
-        next.truncate(width);
-        lines = next
-            .into_iter()
-            .map(|(_, line, action)| {
-                let mut game = lines[line].clone();
-                game.apply(action).unwrap();
-                game
-            })
-            .collect();
-    }
-    false
+    first_win(start(written.id, seed), 600, width, |game| {
+        worth(game, written)
+    })
+    .is_some()
 }
 
 /// Seeds that the player above wins while it follows few lines.

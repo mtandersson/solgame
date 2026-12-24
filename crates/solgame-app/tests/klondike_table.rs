@@ -99,7 +99,10 @@ fn a_known_deal_is_won_with_the_keyboard_alone() {
     assert_eq!(win.deal.variant, SpecGame::DRAW_ONE);
     assert_eq!(win.moves, table.game.move_count() as u64);
     assert_eq!(table.observe_win(), None);
+    // The attempt has been won, so there is nothing to go on with later.
+    assert!(table.save().is_err());
     table.undo();
+    assert!(table.save().is_err());
     assert_eq!(table.observe_win(), None);
     table.redo();
     assert_eq!(table.observe_win(), Some(win));

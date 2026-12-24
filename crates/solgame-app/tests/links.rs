@@ -1,26 +1,15 @@
+mod shared;
+
+use shared::top;
 use solgame_app::{
     generic_board::GenericBoard,
     generic_table::{GenericTable, Spot},
     history::History,
 };
 use solgame_core::{
-    engine::{links::LINKS, save::SaveGame, Action, Game as _, IllegalMove, ZoneId, ZoneRole},
+    engine::{links::LINKS, save::SaveGame, Action, Game as _, IllegalMove, ZoneRole},
     Rank, Suit,
 };
-
-fn top(table: &GenericTable, board: &GenericBoard, zone: ZoneId) -> Spot {
-    let area = board
-        .card_rects(&table.game, zone)
-        .last()
-        .copied()
-        .unwrap_or_else(|| board.slot(zone).unwrap());
-    let hit = board.hit(&table.game, area.center()).unwrap();
-    assert_eq!(hit.zone, zone);
-    Spot {
-        zone,
-        index: hit.index,
-    }
-}
 
 #[test]
 fn links_matches_open_tops_from_tableau_and_waste_and_resumes() -> std::io::Result<()> {

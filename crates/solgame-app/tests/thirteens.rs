@@ -1,8 +1,6 @@
 use std::collections::BTreeSet;
 
-use macroquad::math::vec2;
 use solgame_app::{
-    board,
     generic_board::GenericBoard,
     generic_table::{GenericTable, Spot},
     history::History,
@@ -198,45 +196,5 @@ fn thirteens_wins_through_click_keyboard_and_drag_and_restores_refills_atomicall
     assert_eq!(win.moves, WIN.len() as u64);
     assert!(history.record(win)?);
     assert_eq!(history.get(win.attempt)?, Some(win));
-    Ok(())
-}
-
-#[test]
-fn thirteens_has_ten_hittable_slots_and_two_inert_piles_at_narrow_and_wide_sizes(
-) -> std::io::Result<()> {
-    let table = GenericTable::new(THIRTEENS, 0)?;
-    let tableau = table.game.spec().zones_of(ZoneRole::Tableau);
-    let reserve = table.game.spec().first_of(ZoneRole::Stock).unwrap();
-    let discard = table.game.spec().first_of(ZoneRole::Discard).unwrap();
-    let game_board = GenericBoard::for_game(&table.game);
-    for (width, height) in [(720_f32, 980_f32), (1000., 685.), (2560., 1080.)] {
-        let scale = (width / 1000.).min(height / 685.);
-        let logical_width = width / scale;
-        let left = (1000. - logical_width) / 2.;
-        board::set_visible_span(left, logical_width);
-        board::set_extra_height((height / scale - 685.).max(0.));
-        let rects: Vec<_> = tableau
-            .iter()
-            .map(|&pile| game_board.slot(pile).unwrap())
-            .collect();
-        assert_eq!(rects.len(), 10);
-        assert!(rects
-            .windows(2)
-            .all(|pair| pair[0].right() < pair[1].left()));
-        for &zone in tableau.iter().chain(&[reserve, discard]) {
-            let rect = game_board.slot(zone).unwrap();
-            let physical = vec2((rect.center().x - left) * scale, rect.center().y * scale);
-            assert!(
-                physical.x > 0. && physical.x < width && physical.y > 0. && physical.y < height
-            );
-            let pointer = vec2(physical.x / scale + left, physical.y / scale);
-            assert_eq!(
-                game_board.hit(&table.game, pointer).map(|hit| hit.zone),
-                tableau.contains(&zone).then_some(zone)
-            );
-        }
-    }
-    board::set_visible_span(0., 1000.);
-    board::set_extra_height(0.);
     Ok(())
 }

@@ -1,7 +1,10 @@
 //! Memory games (#885), checked against rules written out here.
 
+mod shared;
+
+use shared::start;
 use solgame_core::engine::{
-    assist, demo, registry, save::SaveGame, Action, Event, Game as _, RuleGame, ZoneId, ZoneRole,
+    assist, demo, save::SaveGame, Action, Event, Game as _, RuleGame, ZoneId, ZoneRole,
 };
 use solgame_core::{scoring::Natural, Card};
 
@@ -18,10 +21,6 @@ const GAMES: [(&str, usize, Pairs); 5] = [
     ("double-concentration", 104, |a, b| a == b),
     ("little-concentration", 26, |a, b| a.rank == b.rank),
 ];
-
-fn start(id: &str, seed: u64) -> RuleGame {
-    registry::lookup_str(id).unwrap().start(seed).unwrap()
-}
 
 fn cards(game: &RuleGame) -> Vec<Option<(Card, bool)>> {
     let grid = game.spec().zones_of(ZoneRole::Tableau).into_iter();

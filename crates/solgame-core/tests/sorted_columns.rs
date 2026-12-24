@@ -1,16 +1,14 @@
 //! The one-deck games of #1000 with moves of their own, checked against rules
 //! written out here, and a win in every game of that ticket.
+mod shared;
+
+use shared::start;
 use solgame_core::engine::{
-    assist::proven_finish, registry, save::SaveGame, Action, CardState, Game as _, RuleGame,
-    ZoneId, ZoneRole,
+    assist::proven_finish, save::SaveGame, Action, CardState, Game as _, RuleGame, ZoneId, ZoneRole,
 };
 use solgame_core::{Card, Rank};
 use std::hash::{Hash, Hasher};
 use ZoneRole::{Cell, Foundation, Reserve, Stock, Tableau};
-
-fn start(id: &str, seed: u64) -> RuleGame {
-    registry::lookup_str(id).unwrap().start(seed).unwrap()
-}
 
 fn heights(game: &RuleGame, role: ZoneRole) -> Vec<usize> {
     let zones = game.spec().zones_of(role);

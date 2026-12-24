@@ -77,29 +77,14 @@ pub fn red(p: Palette) -> u32 {
 
 #[test]
 fn red_and_button_text_are_readable_in_every_style() {
-    use crate::palette::{Style, HIGH_CONTRAST};
-    fn luminance(c: u32) -> f64 {
-        let linear = |shift: u32| {
-            let v = f64::from((c >> shift) & 255) / 255.;
-            if v <= 0.04045 {
-                v / 12.92
-            } else {
-                ((v + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
-    }
-    let ratio = |a: u32, b: u32| {
-        let (a, b) = (luminance(a), luminance(b));
-        (a.max(b) + 0.05) / (a.min(b) + 0.05)
-    };
+    use crate::palette::{contrast, Style, HIGH_CONTRAST};
     for p in Style::ALL
         .into_iter()
         .flat_map(|style| [false, true].map(|dark| style.colors(dark)))
         .chain([HIGH_CONTRAST])
     {
-        assert!(ratio(red(p), p.surface) >= 4.5);
-        assert!(ratio(0xffffff, p.button) >= 4.5);
-        assert!(ratio(p.ink, p.bar) >= 4.5);
+        assert!(contrast(red(p), p.surface) >= 4.5);
+        assert!(contrast(0xffffff, p.button) >= 4.5);
+        assert!(contrast(p.ink, p.bar) >= 4.5);
     }
 }

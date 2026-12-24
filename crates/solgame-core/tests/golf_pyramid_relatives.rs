@@ -1,13 +1,12 @@
 //! Openings and rules of the Golf and Pyramid relatives added in #877, checked
 //! against rules written out here rather than against the specs.
+mod shared;
+
+use shared::start;
 use solgame_core::engine::{
-    registry, save::SaveGame, Action, Game as _, Outcome, RuleGame, ZoneId, ZoneRole,
+    save::SaveGame, Action, Game as _, Outcome, RuleGame, ZoneId, ZoneRole,
 };
 use solgame_core::{Card, Rank, Suit};
-
-fn start(id: &str, seed: u64) -> RuleGame {
-    registry::lookup_str(id).unwrap().start(seed).unwrap()
-}
 
 fn zones(game: &RuleGame, role: ZoneRole) -> Vec<ZoneId> {
     game.spec().zones_of(role)

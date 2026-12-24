@@ -1,5 +1,8 @@
 //! Openings and rules of the Sir Tommy, Four Seasons and Little Billie relatives
 //! added in #880, checked against rules written out here rather than against the specs.
+mod shared;
+
+use shared::start;
 use std::collections::BTreeSet;
 
 use solgame_core::engine::{
@@ -140,10 +143,6 @@ fn cases() -> Vec<Case> {
             })
         },
     ]
-}
-
-fn start(id: &str, seed: u64) -> RuleGame {
-    registry::lookup_str(id).unwrap().start(seed).unwrap()
 }
 
 fn sizes(game: &RuleGame, role: ZoneRole) -> Vec<usize> {

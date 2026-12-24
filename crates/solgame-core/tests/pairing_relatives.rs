@@ -1,6 +1,9 @@
 //! Openings and rules of the games added in #878 that remove cards in pairs or
 //! groups, and of Beehive, checked against rules written out here rather than
 //! against the specs.
+mod shared;
+
+use shared::start;
 use std::collections::BTreeSet;
 
 use solgame_core::engine::{
@@ -9,10 +12,6 @@ use solgame_core::engine::{
 use solgame_core::{Card, Rank};
 
 use ZoneRole::{Discard, Foundation, Reserve, Stock, Tableau, Waste};
-
-fn start(id: &str, seed: u64) -> RuleGame {
-    registry::lookup_str(id).unwrap().start(seed).unwrap()
-}
 
 fn sizes(game: &RuleGame, role: ZoneRole) -> Vec<usize> {
     let zones = game.spec().zones_of(role);

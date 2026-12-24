@@ -1,8 +1,11 @@
 //! Osmosis and its relatives and Grandfather's Clock, checked
 //! against rules written out here rather than against the specs.
 
+mod shared;
+
+use shared::start;
 use solgame_core::engine::{
-    assist, registry, save::SaveGame, Action, CardState, Game as _, RuleGame, ZoneId, ZoneRole,
+    assist, save::SaveGame, Action, CardState, Game as _, RuleGame, ZoneId, ZoneRole,
 };
 use solgame_core::{Card, Rank, Suit};
 use std::collections::HashSet;
@@ -17,10 +20,6 @@ const CLOCK: &str = "grandfathers-clock";
 
 fn all() -> impl Iterator<Item = &'static str> {
     AS_BEFORE.into_iter().chain(ALL_ALIKE).chain([CLOCK])
-}
-
-fn start(id: &str, seed: u64) -> RuleGame {
-    registry::lookup_str(id).unwrap().start(seed).unwrap()
 }
 
 fn piles(game: &RuleGame, role: ZoneRole) -> Vec<Vec<CardState>> {

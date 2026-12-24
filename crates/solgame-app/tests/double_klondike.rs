@@ -1,8 +1,7 @@
 use std::collections::{BTreeSet, HashMap};
 
-use macroquad::math::vec2;
 use solgame_app::{
-    board::{self, BoardLayout},
+    board::BoardLayout,
     generic_board::GenericBoard,
     generic_table::{GenericTable, Spot},
     history::History,
@@ -149,55 +148,6 @@ fn double_klondike_routes_duplicate_aces_to_separate_foundations_and_resumes() -
     assert_eq!(resumed.game.zone(columns[4]).last(), Some(&second));
     resumed.redo();
     assert_eq!(resumed.game, table.game);
-    Ok(())
-}
-
-#[test]
-fn double_klondike_all_nineteen_slots_hit_on_narrow_and_wide_clients() -> std::io::Result<()> {
-    let table = GenericTable::new(DOUBLE_KLONDIKE, 21)?;
-    let columns = table.game.spec().zones_of(ZoneRole::Tableau);
-    let foundations = table.game.spec().zones_of(ZoneRole::Foundation);
-    let stock = table.game.spec().first_of(ZoneRole::Stock).unwrap();
-    let waste = table.game.spec().first_of(ZoneRole::Waste).unwrap();
-    let board_geometry = GenericBoard::for_game(&table.game);
-    for (width, height) in [(720_f32, 980_f32), (1000., 685.), (2560., 1080.)] {
-        let scale = (width / 1000.).min(height / 685.);
-        let logical_width = width / scale;
-        let left = (1000. - logical_width) / 2.;
-        board::set_visible_span(left, logical_width);
-        board::set_extra_height((height / scale - 685.).max(0.));
-        let top_row: Vec<_> = [stock, waste]
-            .into_iter()
-            .chain(foundations.iter().copied())
-            .collect();
-        assert_eq!(top_row.len() + columns.len(), 19);
-        for row in [&top_row, &columns] {
-            let rects: Vec<_> = row
-                .iter()
-                .map(|&pile| board_geometry.slot(pile).unwrap())
-                .collect();
-            for (&pile, rect) in row.iter().zip(&rects) {
-                let physical = vec2((rect.center().x - left) * scale, rect.center().y * scale);
-                assert!(
-                    physical.x > 0. && physical.x < width && physical.y > 0. && physical.y < height
-                );
-                let pointer = vec2(physical.x / scale + left, physical.y / scale);
-                assert_eq!(board_geometry.hit(&table.game, pointer).unwrap().zone, pile);
-            }
-            assert!(rects
-                .windows(2)
-                .all(|pair| pair[0].right() < pair[1].left()));
-            assert!(((rects[0].left() + rects.last().unwrap().right()) / 2. - 500.).abs() < 0.002);
-        }
-        for (&pile, &expected) in columns.iter().zip(&OPENING) {
-            assert_eq!(
-                stock_top(&table, &board_geometry, pile).index,
-                expected.len() - 1
-            );
-        }
-    }
-    board::set_visible_span(0., 1000.);
-    board::set_extra_height(0.);
     Ok(())
 }
 

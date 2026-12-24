@@ -11,6 +11,7 @@
         rust = pkgs.rustPackages_1_100;
         desktopLibs = with pkgs; [
           libglvnd libx11 libxi libxcursor libxkbcommon wayland alsa-lib
+          cairo pango
         ];
       in
       {

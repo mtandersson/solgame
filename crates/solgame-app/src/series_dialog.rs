@@ -1,7 +1,7 @@
 //! Choose, make, follow and replay a series of games (#890).
 use crate::toolkit::*;
 use crate::{
-    art::{plate, rgb, shortened, text_width, words},
+    art::{plate, rgb, shortened, text_end, words},
     catalog::{self, Catalog, CatalogAction},
     deal_picker::random_deal,
     dialog_style,
@@ -686,7 +686,7 @@ impl Draft {
         } else {
             words(&name, NAME.x + 10., NAME.y + 20., 16., ink);
         }
-        let caret = NAME.x + 11. + text_width(&name, 16.);
+        let caret = NAME.x + 11. + text_end(&name, 16.);
         draw_line(caret, NAME.y + 6., caret, NAME.bottom() - 6., 1.5, ink);
         words("Games", 610., 163., 16., ink);
         for (r, sign) in [(LESS, "◀"), (MORE, "▶")] {

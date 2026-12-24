@@ -2,8 +2,9 @@
 
 use std::cmp::Ordering;
 
-use super::super::spec::DealRowWidth;
+use super::super::spec::{DealRowWidth, Link};
 use super::{CardState, Event, Events, IllegalMove, RuleGame, Snapshot, ZoneId, ZoneRole};
+use crate::Rank;
 
 impl RuleGame {
     /// How many cards the next draw turns, unless the stock holds fewer.
@@ -173,6 +174,17 @@ impl RuleGame {
         events.push(Event::StockRecycled);
     }
 
+    /// Whether an open run that starts with a King reaches the end of this zone.
+    fn ends_in_king_run(&self, zone: ZoneId, link: Link) -> bool {
+        let cards = self.zone(zone);
+        let linked =
+            |i: &usize| *i + 1 == cards.len() || link.holds(cards[*i + 1].card, cards[*i].card);
+        (0..cards.len())
+            .rev()
+            .take_while(|i| cards[*i].face_up && linked(i))
+            .any(|i| cards[i].card.rank == Rank::King)
+    }
+
     fn deal_row_plan(&self) -> Result<(ZoneId, Vec<ZoneId>), IllegalMove> {
         let rule = self.spec.deal_row.ok_or(IllegalMove::NoStock)?;
         let stock = self
@@ -190,6 +202,9 @@ impl RuleGame {
             if targets.is_empty() {
                 targets.extend(first);
             }
+        }
+        if let DealRowWidth::SkipKingRuns(link) = rule.width {
+            targets.retain(|&zone| !self.ends_in_king_run(zone, link));
         }
         if let DealRowWidth::DivertFinalPartial { to } = rule.width {
             if remaining < targets.len() {

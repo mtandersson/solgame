@@ -5,7 +5,7 @@ use std::sync::Arc;
 use super::super::registry::RuleText;
 use super::super::{
     rule_text, CardState, DealRowWidth, DealStep, EmptyAccepts, Game as _, GameSpec, Layout,
-    MaxRun, MoveRule, RuleGame, ZoneId, ZoneRole, ZoneSpec,
+    MaxRun, MoveRule, RuleGame, WinRule, ZoneId, ZoneRole, ZoneSpec,
 };
 use super::between;
 use crate::Suit;
@@ -64,7 +64,11 @@ impl Size {
         let filled = |zone: &ZoneId| !game.zone(*zone).is_empty();
         let spec = game.spec();
         let dealt: usize = game.view().zones.iter().map(|zone| zone.cards.len()).sum();
+        // Every run from King to Ace ends up in a column of its own.
+        let room = !matches!(spec.win, WinRule::SortedColumns(_))
+            || spec.zones_of(Tableau).len() * 13 >= dealt;
         (dealt == 52 * usize::from(spec.decks)
+            && room
             && spec.zones_of(Tableau).iter().all(filled)
             && spec.zones_of(Stock).iter().all(filled)
             && spec.zones_of(Reserve).iter().all(filled))

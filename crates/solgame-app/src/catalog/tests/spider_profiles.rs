@@ -43,7 +43,7 @@ fn four_suit_catalog_save_continue_and_history_replay_share_one_profile() -> io:
     picker.favorites_only = false;
     picker.query = "spider four".into();
     picker.rebuild();
-    assert_eq!(picker.matches.len(), 2);
+    assert_eq!(picker.matches.len(), 3);
     assert!(picker.preview_input(true, false));
     assert_eq!(picker.preview, Some(spider_spec("spider-4suit")));
     picker.preview_input(false, true);

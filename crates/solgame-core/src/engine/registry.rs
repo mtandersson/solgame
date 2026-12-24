@@ -875,6 +875,21 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::osmosis::genesis::DEFINITION,
     crate::games::osmosis::genesis_plus::DEFINITION,
     crate::games::foundation_routes::grandfathers_clock::DEFINITION,
+    crate::games::spider::spider_four_deck::DEFINITION,
+    crate::games::spider::spider_3x3::DEFINITION,
+    crate::games::spider::york::DEFINITION,
+    crate::games::spider::big_york::DEFINITION,
+    crate::games::spider::big_divorce::DEFINITION,
+    crate::games::spider::very_big_divorce::DEFINITION,
+    crate::games::spider::freds_spider_three_deck::DEFINITION,
+    crate::games::spider::grandmothers_game::DEFINITION,
+    crate::games::spider::brush::DEFINITION,
+    crate::games::spider::brown_recluse::DEFINITION,
+    crate::games::spider::short_tail::DEFINITION,
+    crate::games::spider::wake_robin::DEFINITION,
+    crate::games::spider::wake_robin_three_deck::DEFINITION,
+    crate::games::spider::fechters_game::DEFINITION,
+    crate::games::spider::double_russian_spider::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1829,6 +1844,21 @@ mod tests {
             crate::games::osmosis::genesis::genesis(),
             crate::games::osmosis::genesis_plus::genesis_plus(),
             crate::games::foundation_routes::grandfathers_clock::grandfathers_clock(),
+            crate::games::spider::spider_four_deck::spider_four_deck(),
+            crate::games::spider::spider_3x3::spider_3x3(),
+            crate::games::spider::york::york(),
+            crate::games::spider::big_york::big_york(),
+            crate::games::spider::big_divorce::big_divorce(),
+            crate::games::spider::very_big_divorce::very_big_divorce(),
+            crate::games::spider::freds_spider_three_deck::freds_spider_three_deck(),
+            crate::games::spider::grandmothers_game::grandmothers_game(),
+            crate::games::spider::brush::brush(),
+            crate::games::spider::brown_recluse::brown_recluse(),
+            crate::games::spider::short_tail::short_tail(),
+            crate::games::spider::wake_robin::wake_robin(),
+            crate::games::spider::wake_robin_three_deck::wake_robin_three_deck(),
+            crate::games::spider::fechters_game::fechters_game(),
+            crate::games::spider::double_russian_spider::double_russian_spider(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

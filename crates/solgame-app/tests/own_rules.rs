@@ -103,3 +103,11 @@ fn the_shared_board_has_a_place_for_every_pile() {
     }
     assert!(problems.is_empty(), "{problems:#?}");
 }
+
+#[test]
+fn a_game_sorted_into_columns_keeps_one_for_every_run() {
+    let playable = |columns| registry::lookup_str(&format!("brown-recluse--c{columns}")).is_some();
+    assert!(!playable(7), "eight runs need eight columns");
+    assert!(playable(8));
+    assert!(playable(12));
+}

@@ -25,6 +25,7 @@ fn library_scopes_search_and_keeps_real_selection_on_sort() {
         [
             crate::spider_spec("spider-4suit"),
             crate::spider_spec("inverted-spider-4suit"),
+            crate::spider_spec("spider-four-deck"),
         ]
     );
     picker.query.clear();

@@ -1,5 +1,5 @@
 //! Openings, building rules, stock rows and finished runs of the Spider,
-//! Scorpion and Yukon relatives added in #870, checked against rules written
+//! Scorpion and Yukon relatives added in #870 and #1020, checked against rules written
 //! out here rather than against the specs.
 use solgame_core::engine::{
     registry, save::SaveGame, Action, CardState, Game as _, Outcome, RuleGame, ZoneId, ZoneRole,
@@ -11,15 +11,21 @@ enum Build {
     AnySuit,
     Suit,
     Alternating,
+    /// Any suit, and a King goes on an Ace.
+    Round,
+    /// The same in one suit.
+    SuitRound,
 }
-use Build::{Alternating, AnySuit, Suit as InSuit};
+use Build::{Alternating, AnySuit, Round, Suit as InSuit, SuitRound};
 
 impl Build {
     fn fits(self, card: Card, on: Card) -> bool {
-        card.rank.value() + 1 == on.rank.value()
+        let corner = matches!(self, Self::Round | Self::SuitRound)
+            && (card.rank, on.rank) == (Rank::King, Rank::Ace);
+        (corner || card.rank.value() + 1 == on.rank.value())
             && match self {
-                Self::AnySuit => true,
-                Self::Suit => card.suit == on.suit,
+                Self::AnySuit | Self::Round => true,
+                Self::Suit | Self::SuitRound => card.suit == on.suit,
                 Self::Alternating => card.suit.is_red() != on.suit.is_red(),
             }
     }
@@ -34,12 +40,17 @@ enum Rows {
     WhenFull,
     /// Onto the columns that hold cards.
     Occupied,
+    /// Onto every column but those that end in an alternating run from a King.
+    NotOnKingRuns,
     /// One card at a time to a waste, with this many redeals.
     Waste(usize),
 }
 
 struct Case {
     id: &'static str,
+    decks: usize,
+    /// Open cards are the even ones from the bottom, instead of the last ones.
+    by_turns: bool,
     /// Cards and open cards of each column.
     columns: Vec<(usize, usize)>,
     onto: Build,
@@ -49,14 +60,20 @@ struct Case {
     /// Runs that go home whole; `None` where single cards go home.
     runs: Option<Build>,
     rows: Rows,
-    /// Cells, and how many of them start with a card.
+    /// Cells, and how many cards they start with.
     cells: (usize, usize),
+    /// A cell takes any number of cards.
+    deep: bool,
+    /// The waste, or else the stock, fills empty columns.
+    refill: bool,
     reserves: usize,
 }
 
 fn cases() -> Vec<Case> {
     let spider = |id, columns: &[(usize, (usize, usize))], rows| Case {
         id,
+        decks: 1,
+        by_turns: false,
         columns: columns
             .iter()
             .flat_map(|&(n, column)| vec![column; n])
@@ -67,6 +84,8 @@ fn cases() -> Vec<Case> {
         runs: Some(InSuit),
         rows,
         cells: (0, 0),
+        deep: false,
+        refill: false,
         reserves: 0,
     };
     let scorpion = |id, columns: &[(usize, (usize, usize))], rows| Case {
@@ -107,7 +126,18 @@ fn cases() -> Vec<Case> {
     double_russian.extend(steps(7..=15, Some(6)));
     let square = [(3, 7), (1, 4), (1, 3), (1, 2), (1, 1)].map(|(n, open)| (n, (7, open)));
     let across = [5, 4, 3, 2, 1, 1, 2, 3, 4, 5].map(|open| (1, (5, open)));
-    vec![
+    let round = |case: Case| Case {
+        onto: Round,
+        group: Some(SuitRound),
+        runs: Some(SuitRound),
+        ..case
+    };
+    let any_suit = |case: Case| Case {
+        group: Some(AnySuit),
+        runs: Some(AnySuit),
+        ..case
+    };
+    let mut cases = vec![
         spider("beetle", &[(4, (6, 6)), (6, (5, 5))], Rows::WhenFull),
         Case {
             onto: AnySuit,
@@ -193,7 +223,85 @@ fn cases() -> Vec<Case> {
         russian("yukon-one-suit", &yukon, Rows::None),
         russian("outback", &[(8, (7, 7))], Rows::Waste(0)),
         russian("adelaide", &[(8, (7, 7))], Rows::Waste(1)),
-    ]
+        spider("spider-four-deck", &[(13, (6, 1))], Rows::WhenFull),
+        spider("spider-3x3", &[(13, (5, 1))], Rows::WhenFull),
+        round(spider(
+            "york",
+            &[(2, (8, 8)), (8, (9, 9)), (2, (8, 8))],
+            Rows::None,
+        )),
+        round(spider(
+            "big-york",
+            &[(1, (12, 12)), (12, (11, 11)), (1, (12, 12))],
+            Rows::None,
+        )),
+        round(spider("big-divorce", &[(13, (6, 1))], Rows::Occupied)),
+        round(spider("very-big-divorce", &[(12, (6, 1))], Rows::Occupied)),
+        Case {
+            runs: None,
+            ..spider("freds-spider-three-deck", &[(13, (5, 5))], Rows::All)
+        },
+        spider("grandmothers-game", &[(10, (6, 6))], Rows::All),
+        spider("brush", &[(10, (4, 4))], Rows::Waste(0)),
+        Case {
+            runs: None,
+            kings_only: true,
+            refill: true,
+            ..round(spider("brown-recluse", &[(10, (1, 1))], Rows::Waste(0)))
+        },
+        Case {
+            cells: (1, 2),
+            deep: true,
+            ..spider("short-tail", &[(8, (1, 1))], Rows::All)
+        },
+        any_suit(spider("wake-robin", &[(9, (4, 1))], Rows::All)),
+        any_suit(spider("wake-robin-three-deck", &[(13, (4, 1))], Rows::All)),
+        Case {
+            kings_only: true,
+            ..alternating(spider(
+                "fechters-game",
+                &[(12, (4, 1))],
+                Rows::NotOnKingRuns,
+            ))
+        },
+        scorpion("double-russian-spider", &double_russian, Rows::None),
+    ];
+    for case in &mut cases {
+        case.decks = match case.id {
+            "very-big-divorce" | "spider-four-deck" => 4,
+            // Chinese Spider: four decks without the clubs, 156 cards as in three decks.
+            "chinese-spider"
+            | "big-york"
+            | "big-divorce"
+            | "freds-spider-three-deck"
+            | "wake-robin-three-deck" => 3,
+            "beetle"
+            | "trillium"
+            | "lily"
+            | "freds-spider"
+            | "incompatibility"
+            | "simon-jester"
+            | "mrs-mop"
+            | "double-scorpion"
+            | "double-russian"
+            | "outback"
+            | "adelaide"
+            | "york"
+            | "grandmothers-game"
+            | "brush"
+            | "brown-recluse"
+            | "short-tail"
+            | "wake-robin"
+            | "fechters-game"
+            | "double-russian-spider" => 2,
+            _ => 1,
+        };
+        case.by_turns = matches!(
+            case.id,
+            "trillium" | "lily" | "wake-robin" | "wake-robin-three-deck" | "fechters-game"
+        );
+    }
+    cases
 }
 
 fn start(id: &str, seed: u64) -> RuleGame {
@@ -231,10 +339,10 @@ fn openings_match_the_written_rules() {
             let cards = game.zone(column);
             assert_eq!(cards.len(), height, "{}", case.id);
             for (i, card) in cards.iter().enumerate() {
-                let up = match case.id {
-                    // Hidden and open cards take turns.
-                    "trillium" | "lily" => i % 2 == 1,
-                    _ => i + open >= height,
+                let up = if case.by_turns {
+                    i % 2 == 1
+                } else {
+                    i + open >= height
                 };
                 assert_eq!(card.face_up, up, "{}: card {i} of {height}", case.id);
             }
@@ -243,17 +351,17 @@ fn openings_match_the_written_rules() {
         assert_eq!((cells.len(), cells.iter().sum()), case.cells, "{}", case.id);
         let reserves = sizes(&game, ZoneRole::Reserve);
         assert_eq!(reserves, vec![1; case.reserves], "{}", case.id);
-        let total = match case.id {
-            "chinese-spider" => 156,
-            "beetle" | "trillium" | "lily" | "freds-spider" | "incompatibility"
-            | "simon-jester" | "mrs-mop" | "double-scorpion" | "double-russian" | "outback"
-            | "adelaide" => 104,
-            _ => 52,
+        // Spider 3x3 has nine suits.
+        let total = if case.id == "spider-3x3" {
+            117
+        } else {
+            52 * case.decks
         };
         assert_eq!(all_cards(&game), total, "{}", case.id);
         assert_eq!(
             sizes(&game, ZoneRole::Foundation),
-            vec![0; total / 13],
+            // Brown Recluse sorts the cards in the columns.
+            vec![0; if case.refill { 0 } else { total / 13 }],
             "{}",
             case.id
         );
@@ -274,6 +382,11 @@ fn special_decks_hold_the_named_suits() {
             &[Suit::Spades, Suit::Hearts, Suit::Diamonds][..],
             4,
         ),
+        (
+            "spider-3x3",
+            &[Suit::Spades, Suit::Hearts, Suit::Diamonds],
+            3,
+        ),
         ("yukon-one-suit", &[Suit::Spades], 4),
     ] {
         let game = start(id, 9);
@@ -291,6 +404,14 @@ fn special_decks_hold_the_named_suits() {
             }
         }
     }
+}
+
+/// Whether the open cards on top are a run in alternating colours from a King.
+fn ends_in_king_run(cards: &[CardState]) -> bool {
+    let king = cards.iter().rposition(|card| card.card.rank == Rank::King);
+    king.is_some_and(|at| {
+        cards[at..].iter().all(|c| c.face_up) && ordered(&cards[at..], Alternating)
+    })
 }
 
 impl Case {
@@ -350,7 +471,7 @@ impl Case {
             }
             if on_table {
                 for &to in &cells {
-                    seen[3] += expect(from, to, 1, game.zone(to).is_empty());
+                    seen[3] += expect(from, to, 1, self.deep || game.zone(to).is_empty());
                 }
                 // Reserve cards leave but nothing takes their place.
                 for &to in &reserves {
@@ -387,6 +508,18 @@ impl Case {
         }
     }
 
+    /// No column stays empty while the waste or the stock can fill it.
+    fn check_refill(&self, game: &RuleGame) {
+        let supply = |role| sizes(game, role).iter().sum::<usize>();
+        if self.refill && supply(ZoneRole::Waste) + supply(ZoneRole::Stock) > 0 {
+            assert!(
+                sizes(game, ZoneRole::Tableau).iter().all(|&n| n > 0),
+                "{}",
+                self.id
+            );
+        }
+    }
+
     fn check_rows(&self, game: &RuleGame) {
         let columns = sizes(game, ZoneRole::Tableau);
         let stock: usize = sizes(game, ZoneRole::Stock).iter().sum();
@@ -394,6 +527,9 @@ impl Case {
             && match self.rows {
                 Rows::All | Rows::Occupied => true,
                 Rows::WhenFull => columns.iter().all(|&n| n > 0),
+                Rows::NotOnKingRuns => zones(game, ZoneRole::Tableau)
+                    .iter()
+                    .any(|&column| !ends_in_king_run(game.zone(column))),
                 Rows::None | Rows::Waste(_) => false,
             };
         assert_eq!(game.can_apply(Action::DealRow), legal, "{}", self.id);
@@ -410,8 +546,14 @@ impl Case {
         let mut left = stock;
         let expected: Vec<_> = columns
             .iter()
-            .map(|&n| {
-                let takes = left > 0 && (n > 0 || self.rows != Rows::Occupied);
+            .zip(zones(game, ZoneRole::Tableau))
+            .map(|(&n, column)| {
+                let takes = left > 0
+                    && match self.rows {
+                        Rows::Occupied => n > 0,
+                        Rows::NotOnKingRuns => !ends_in_king_run(game.zone(column)),
+                        _ => true,
+                    };
                 left -= usize::from(takes);
                 n + usize::from(takes)
             })
@@ -437,6 +579,7 @@ fn play_follows_the_written_rules() {
                 }
                 case.check_runs(&game);
                 case.check_rows(&game);
+                case.check_refill(&game);
                 let actions = game.legal_actions();
                 if actions.is_empty() || game.outcome() != Outcome::Playing {
                     break;
@@ -456,7 +599,12 @@ fn play_follows_the_written_rules() {
             while game.undo() {}
             assert_eq!(game.view(), opening.view(), "{}", case.id);
         }
-        let expected = [true, true, case.runs.is_none(), case.cells.0 > 0];
+        let expected = [
+            true,
+            true,
+            case.runs.is_none() && !case.refill,
+            case.cells.0 > 0,
+        ];
         assert_eq!(seen.map(|n| n > 0), expected, "{}: {seen:?}", case.id);
     }
 }
@@ -470,7 +618,7 @@ fn wastes_turn_over_as_often_as_written() {
         };
         let mut game = start(case.id, 0);
         for pass in 0..=redeals {
-            for _ in 0..48 {
+            for _ in 0..sizes(&game, ZoneRole::Stock)[0] {
                 game.apply(Action::Draw).unwrap();
             }
             assert_eq!(sizes(&game, ZoneRole::Stock), [0]);
@@ -516,9 +664,54 @@ fn play_joins(case: &Case, seed: u64) -> usize {
 
 #[test]
 fn whole_runs_go_home_in_the_written_order() {
-    for id in ["scorpion-tail", "farmers-wife", "wasp", "double-scorpion"] {
+    for id in [
+        "scorpion-tail",
+        "farmers-wife",
+        "wasp",
+        "double-scorpion",
+        "wake-robin",
+        "fechters-game",
+    ] {
         let case = cases().into_iter().find(|case| case.id == id).unwrap();
         let home = (0..400).map(|seed| play_joins(&case, seed)).max();
         assert!(home >= Some(13), "{id}: no run went home");
     }
+}
+
+#[test]
+fn a_new_row_leaves_runs_from_a_king_alone() {
+    let mut skipped = 0;
+    for seed in 0..40 {
+        let mut game = start("fechters-game", seed);
+        for _ in 0..200 {
+            let columns = zones(&game, ZoneRole::Tableau);
+            // Build on Kings where that is possible, and deal otherwise.
+            let on_king = |action: &Action| {
+                matches!(*action, Action::Move { from, to, count }
+                    if (ends_in_king_run(game.zone(to)) && !ends_in_king_run(game.zone(from)))
+                        || (game.zone(to).is_empty() && usize::from(count) < game.zone(from).len()))
+            };
+            let actions = game.legal_actions();
+            let Some(&action) = actions
+                .iter()
+                .find(|action| on_king(action))
+                .or_else(|| actions.iter().find(|action| **action == Action::DealRow))
+            else {
+                break;
+            };
+            let kept: Vec<_> = columns
+                .iter()
+                .filter(|&&column| ends_in_king_run(game.zone(column)))
+                .map(|&column| (column, game.zone(column).to_vec()))
+                .collect();
+            game.apply(action).unwrap();
+            if action == Action::DealRow {
+                skipped += kept.len();
+                for (column, cards) in kept {
+                    assert_eq!(game.zone(column), cards);
+                }
+            }
+        }
+    }
+    assert!(skipped > 0);
 }

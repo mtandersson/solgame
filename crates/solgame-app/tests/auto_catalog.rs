@@ -169,6 +169,20 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
             "inverted-spider-1suit",
             "inverted-spider-2suit",
             "inverted-spider-4suit",
+            "spider-four-deck",
+            "spider-3x3",
+            "york",
+            "big-york",
+            "big-divorce",
+            "very-big-divorce",
+            "grandmothers-game",
+            "brush",
+            "brown-recluse",
+            "short-tail",
+            "wake-robin",
+            "wake-robin-three-deck",
+            "fechters-game",
+            "double-russian-spider",
         ]
     );
     for id in [

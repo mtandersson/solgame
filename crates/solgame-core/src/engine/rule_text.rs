@@ -418,6 +418,9 @@ fn finished_run(spec: &GameSpec, collect: &CollectRule) -> Option<&'static str> 
             (RankStep::Descending, ColourRule::Any, SuitRule::Same) => {
                 "runs from King down to Ace, each in a single suit"
             }
+            (RankStep::Descending, ColourRule::Any, SuitRule::Any) => {
+                "runs from King down to Ace, whatever their suits"
+            }
             (RankStep::Descending, ColourRule::Alternating, SuitRule::Any) => {
                 "runs from King down to Ace, each in alternating colours"
             }
@@ -982,6 +985,10 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
                 "runs from King down to Ace" => {
                     "A full run from King to Ace goes to the foundations by itself."
                 }
+                "runs from King down to Ace, whatever their suits" => {
+                    "A full run from King to Ace goes to the foundations by itself, whatever its \
+                     suits."
+                }
                 "runs from Ace up to King" => {
                     "A full run from Ace to King goes to the foundations by itself."
                 }
@@ -1392,11 +1399,15 @@ fn side_piles(spec: &GameSpec) -> Option<Vec<String>> {
             (Cell | Reserve, most, EmptyAccepts::Any)
                 if zones.len() == 1 && into.iter().all(|rule| rule.onto.rank == RankStep::Any) =>
             {
+                let most = if usize::from(most) >= cards(spec)? {
+                    "any number of".to_owned()
+                } else {
+                    format!("up to {}", number(most.into()))
+                };
                 format!(
-                    "The {} holds up to {} cards, placed one at a time from {from}. Only the last \
+                    "The {} holds {most} cards, placed one at a time from {from}. Only the last \
                      one in can be played.",
                     if role == Cell { "cell" } else { "reserve" },
-                    number(most.into())
                 )
             }
             (Reserve, most, EmptyAccepts::Rank(rank))
@@ -1618,7 +1629,23 @@ fn stock(spec: &GameSpec) -> Option<String> {
                     .into(),
             )
         }
-        (_, DealRowWidth::DivertFinalPartial { .. } | DealRowWidth::OccupiedOnly) => return None,
+        (Tableau, DealRowWidth::SkipKingRuns(link))
+            if (link.rank, link.colour, link.suit)
+                == (RankStep::Descending, ColourRule::Alternating, SuitRule::Any) =>
+        {
+            return Some(
+                "Deal one open card onto each column, empty ones too, until the stock runs out. A \
+                 column that ends in a run in alternating colours from a King down gets no card. \
+                 There is no redeal."
+                    .into(),
+            )
+        }
+        (
+            _,
+            DealRowWidth::DivertFinalPartial { .. }
+            | DealRowWidth::OccupiedOnly
+            | DealRowWidth::SkipKingRuns(_),
+        ) => return None,
         (Tableau, _) if row.require_no_empty => {
             "Deal one open card onto each column. Every column must hold a card first.".to_owned()
         }

@@ -417,7 +417,9 @@ fn emptying_matters(game: &RuleGame, from: ZoneId) -> bool {
         let by_vacancy = match row.width {
             DealRowWidth::OccupiedOnly => row.to == role,
             DealRowWidth::DivertFinalPartial { to } => to == role,
-            DealRowWidth::Full | DealRowWidth::AllowFinalPartial => false,
+            DealRowWidth::Full
+            | DealRowWidth::AllowFinalPartial
+            | DealRowWidth::SkipKingRuns(_) => false,
         };
         (by_vacancy || (row.require_no_empty && row.to == role)) && holds_cards(ZoneRole::Stock)
     });

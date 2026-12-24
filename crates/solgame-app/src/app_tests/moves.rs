@@ -835,3 +835,36 @@ fn single_click_shared_uses_only_exact_legal_target() {
     assert_eq!(t.game.move_count(), 1);
     assert!(t.selected.is_none());
 }
+
+/// Midnight Clover: the second press on the same fan raises the card, and a press
+/// on another fan gives the choice up without blocking the clicks after it.
+#[test]
+fn shared_click_raises_a_covered_card_in_its_own_fan() {
+    for input in InputStyle::ALL {
+        let look = Appearance {
+            input,
+            ..Appearance::default()
+        };
+        let id = solgame_core::engine::registry::lookup_str("midnight-clover").unwrap();
+        let mut table = GenericTable::new(id.id().as_str(), 3).unwrap();
+        let board = GenericBoard::new(&table.game, generic_layout(&table));
+        let mut clicks = table_input::Clicks::default();
+        let mut press = |table: &mut GenericTable, zone: u16, index: usize, now: f64| {
+            let card = board.card_rects(&table.game, ZoneId(zone))[index];
+            let point = vec2(card.center().x, card.y + 3.);
+            let spot = generic_hit(table, point).unwrap();
+            assert_eq!((spot.zone, spot.index), (ZoneId(zone), index));
+            clicks.update(now, point, true, false);
+            shared_click(table, spot, point, &mut clicks, look);
+        };
+        let fan = table.game.zone(ZoneId(0)).to_vec();
+        press(&mut table, 0, 0, 0.);
+        press(&mut table, 1, 2, 5.);
+        assert_eq!(table.selected, None);
+        press(&mut table, 0, 0, 10.);
+        assert!(table.selected.is_some() && table.game.remaining_buried_draw());
+        press(&mut table, 0, 2, 15.);
+        assert_eq!(table.game.zone(ZoneId(0)), [fan[1], fan[2], fan[0]]);
+        assert!(!table.game.remaining_buried_draw());
+    }
+}

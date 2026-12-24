@@ -829,6 +829,15 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::spider::inverted_one_suit::DEFINITION,
     crate::games::spider::inverted_two_suits::DEFINITION,
     crate::games::spider::inverted_four_suits::DEFINITION,
+    crate::games::fan::royal_family::DEFINITION,
+    crate::games::fan::indefatigable::DEFINITION,
+    crate::games::fan::rainbow_fan::DEFINITION,
+    crate::games::fan::midnight_clover::DEFINITION,
+    crate::games::bakers_dozen::martha::DEFINITION,
+    crate::games::streets_and_alleys::chateau::DEFINITION,
+    crate::games::streets_and_alleys::castles_end::DEFINITION,
+    crate::games::forty_thieves::napoleons_quadrilateral::DEFINITION,
+    crate::games::forty_thieves::dieppe::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1739,6 +1748,15 @@ mod tests {
             crate::games::spider::inverted_one_suit::inverted_one_suit(),
             crate::games::spider::inverted_two_suits::inverted_two_suits(),
             crate::games::spider::inverted_four_suits::inverted_four_suits(),
+            crate::games::fan::royal_family::royal_family(),
+            crate::games::fan::indefatigable::indefatigable(),
+            crate::games::fan::rainbow_fan::rainbow_fan(),
+            crate::games::fan::midnight_clover::midnight_clover(),
+            crate::games::bakers_dozen::martha::martha(),
+            crate::games::streets_and_alleys::chateau::chateau(),
+            crate::games::streets_and_alleys::castles_end::castles_end(),
+            crate::games::forty_thieves::napoleons_quadrilateral::napoleons_quadrilateral(),
+            crate::games::forty_thieves::dieppe::dieppe(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

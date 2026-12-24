@@ -140,6 +140,7 @@ pub(crate) fn build(
         rotations: None,
         jokers: 0,
         left_out: Vec::new(),
+        raise_buried: false,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
     spec.validate().expect("built-in spec is valid");

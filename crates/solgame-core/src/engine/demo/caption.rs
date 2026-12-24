@@ -18,6 +18,10 @@ pub fn caption(game: &RuleGame, action: Action) -> String {
         Action::Move { from, count, to } | Action::CompoundMove { from, count, to } => {
             placed(game, from, usize::from(count), to)
         }
+        Action::ExtractBuried { from, index, to } if from == to => format!(
+            "Once in the game, a covered card may come to the top of its fan: {}.",
+            the(game.zone(from)[usize::from(index)].card)
+        ),
         Action::ExtractBuried { from, index, to } => {
             let card = game.zone(from)[usize::from(index)].card;
             let text = format!(
@@ -61,6 +65,9 @@ pub fn caption(game: &RuleGame, action: Action) -> String {
         }
         Action::Redeal if spec.gather.is_some() => {
             "The cards on the table are gathered and dealt again.".into()
+        }
+        Action::Redeal if spec.turns_down() => {
+            "Nothing more can be done here, so every top card goes to the bottom.".into()
         }
         Action::Redeal if spec.rotations.is_some() => {
             "Nothing more can be done here, so every bottom card comes to the top.".into()

@@ -259,6 +259,49 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     });
                 }
             }
+            DealStep::RowsSendingHome { role, rows, refill } => {
+                let columns = spec.zones_of(*role);
+                let homes = spec.zones_of(ZoneRole::Foundation);
+                let home_for = |zones: &[Vec<CardState>], card: Card| {
+                    homes.iter().copied().find(|&home| {
+                        let suit = spec.zones[home.index()].fixed_suit;
+                        match zones[home.index()].last() {
+                            Some(top) => {
+                                top.card.suit == card.suit
+                                    && top.card.rank.value() + 1 == card.rank.value()
+                            }
+                            None => {
+                                card.rank == Rank::Ace && suit.is_none_or(|suit| suit == card.suit)
+                            }
+                        }
+                    })
+                };
+                for _ in 0..*rows {
+                    for &column in &columns {
+                        let Some(mut card) = deck.pop() else {
+                            return Err(SpecError(format!("{}: too few cards", spec.id)));
+                        };
+                        card.face_up = true;
+                        let home = home_for(&zones, card.card).filter(|_| !*refill);
+                        zones[home.unwrap_or(column).index()].push(card);
+                    }
+                    // A card that goes home can let one further back follow it.
+                    while let Some((column, home)) = columns.iter().find_map(|&column| {
+                        let card = zones[column.index()].last()?.card;
+                        Some((column, home_for(&zones, card)?))
+                    }) {
+                        if !*refill {
+                            break;
+                        }
+                        let sent = zones[column.index()].pop().expect("found above");
+                        zones[home.index()].push(sent);
+                        if let Some(mut card) = deck.pop() {
+                            card.face_up = true;
+                            zones[column.index()].push(card);
+                        }
+                    }
+                }
+            }
             DealStep::ShuffledFans { batch, .. } | DealStep::OrderedFans { batch, .. } => {
                 let fans = spec.zones_of(ZoneRole::Tableau);
                 if deck.len() > fans.len() * usize::from(*batch)

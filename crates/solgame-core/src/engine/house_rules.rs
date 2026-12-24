@@ -122,7 +122,10 @@ impl Together {
                 Some(Self::Spaces)
             }
             MaxRun::Unlimited | MaxRun::UnlimitedWithEmptyBuffers => Some(Self::Runs),
-            MaxRun::OneWithZoneBuffers | MaxRun::WholePile | MaxRun::WholeRun => None,
+            MaxRun::OneWithZoneBuffers
+            | MaxRun::OneToEmpty
+            | MaxRun::WholePile
+            | MaxRun::WholeRun => None,
         }
     }
 
@@ -636,7 +639,9 @@ fn build(id: &str) -> Option<Entry> {
                     MaxRun::FreeCells
                 }
                 MaxRun::OneWithEmptyBuffers if empty != EmptyColumns::Any => MaxRun::One,
-                MaxRun::UnlimitedWithEmptyBuffers if empty != EmptyColumns::Any => {
+                MaxRun::UnlimitedWithEmptyBuffers | MaxRun::OneToEmpty
+                    if empty != EmptyColumns::Any =>
+                {
                     MaxRun::Unlimited
                 }
                 other => other,
@@ -911,7 +916,8 @@ fn together(spec: &GameSpec) -> Option<Together> {
     let rule = between(spec)?;
     // Moving runs needs cards that build on each other.
     column_build(spec)?;
-    Together::of(rule.max_run)
+    // A covered card to raise is pressed like the head of a run.
+    Together::of(rule.max_run).filter(|_| !spec.raise_buried)
 }
 
 /// Whether the columns follow the move rules alone.

@@ -1,6 +1,6 @@
 //! Validation and execution of manual redeals for gap rows and fans.
 
-use super::super::spec::{DealStep, GatherOrder, GatherRule};
+use super::super::spec::{DealStep, GatherOrder, GatherRule, Rotation, Turned};
 use super::opening::shuffle;
 use super::{CardState, IllegalMove, RuleGame, ZoneRole};
 
@@ -148,12 +148,15 @@ impl RuleGame {
     }
 
     /// Move the bottom card of every column to its top, in place.
-    pub(super) fn rotate_columns(&mut self) {
+    pub(super) fn rotate_columns(&mut self, turn: Rotation) {
         self.state.redeals_used += 1;
         for column in self.spec.zones_of(ZoneRole::Tableau) {
             let cards = &mut self.state.zones[column.index()];
             if !cards.is_empty() {
-                cards.rotate_left(1);
+                match turn.moves {
+                    Turned::BottomToTop => cards.rotate_left(1),
+                    Turned::TopToBottom => cards.rotate_right(1),
+                }
             }
         }
     }

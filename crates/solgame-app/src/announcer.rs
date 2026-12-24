@@ -241,7 +241,14 @@ pub fn move_phrase(game: &RuleGame, events: &[Event]) -> Option<String> {
                 }
             }
             Event::StockRecycled if game.spec().rotations.is_some() => {
-                parts.push("Turned the fans, bottom cards on top".into());
+                parts.push(
+                    if game.spec().turns_down() {
+                        "Turned the fans, top cards to the bottom"
+                    } else {
+                        "Turned the fans, bottom cards on top"
+                    }
+                    .into(),
+                );
             }
             Event::StockRecycled => parts.push("Stock recycled".into()),
             Event::RunCompleted { to, .. } => {

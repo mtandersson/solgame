@@ -215,6 +215,7 @@ pub(super) fn build_fan(identity: BuiltinIdentity, profile: FanRules) -> Arc<Gam
         rotations: None,
         jokers: 0,
         left_out: Vec::new(),
+        raise_buried: false,
         flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };

@@ -197,6 +197,7 @@ impl RuleGame {
                         MaxRun::One | MaxRun::OneWithEmptyBuffers | MaxRun::OneWithZoneBuffers => {
                             count == 1
                         }
+                        MaxRun::OneToEmpty => true,
                         MaxRun::WholePile | MaxRun::WholeRun => count == pile.len(),
                         MaxRun::FreeCellsOnly => count <= self.empty_cell_count() + 1,
                         MaxRun::Unlimited
@@ -579,6 +580,8 @@ impl RuleGame {
         let cap = match rule.max_run {
             MaxRun::One | MaxRun::OneWithEmptyBuffers | MaxRun::OneWithZoneBuffers => 1,
             MaxRun::Unlimited | MaxRun::UnlimitedWithEmptyBuffers => usize::MAX,
+            MaxRun::OneToEmpty if self.zone(to).is_empty() => 1,
+            MaxRun::OneToEmpty => usize::MAX,
             MaxRun::FreeCells => self.free_cell_capacity(to),
             MaxRun::FreeCellsOnly => self.empty_cell_count() + 1,
             MaxRun::WholePile | MaxRun::WholeRun if count != pile.len() => {
@@ -846,6 +849,13 @@ impl RuleGame {
             return Err(IllegalMove::NotPlayable);
         }
         let role = self.role(to).ok_or(IllegalMove::UnknownZone)?;
+        if self.spec.raise_buried {
+            return if from == to {
+                Ok(())
+            } else {
+                Err(IllegalMove::NoRule)
+            };
+        }
         if from == to {
             return Err(IllegalMove::SameZone);
         }
@@ -1298,8 +1308,8 @@ impl Game for RuleGame {
             Action::Redeal => {
                 if let Some(rule) = self.spec.gather.clone() {
                     self.redeal_gathered(&rule);
-                } else if self.spec.rotations.is_some() {
-                    self.rotate_columns();
+                } else if let Some(turn) = self.spec.rotations {
+                    self.rotate_columns(turn);
                 } else if let Some(batch) = self.spec.ordered_fans() {
                     self.redeal_ordered_fans(usize::from(batch));
                 } else if let Some((batch, _)) = self.spec.shuffled_fans() {

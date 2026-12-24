@@ -887,6 +887,13 @@ impl GameSpec {
         })
     }
 
+    /// Whether the manual redeals mix the cards.
+    pub(crate) fn redeals_shuffle(&self) -> bool {
+        self.gap_redeals().is_some()
+            || self.shuffled_fans().is_some()
+            || self.gather.as_ref().is_some_and(|rule| rule.shuffled)
+    }
+
     pub fn has_unlimited_redeal(&self) -> bool {
         self.ordered_fans().is_some()
     }

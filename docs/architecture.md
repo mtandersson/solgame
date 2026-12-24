@@ -116,6 +116,7 @@ solgame-tools     CLI: validate specs, run solver/random-playout smoke tests, pr
 - Spider (1 and 2 suits) is ported (`engine::spider::spider(two_suit)`; adds `Action::DealRow`, `CollectRule`, `DealStep::Heights`, custom `run_suits`).
 - Pyramid is ported (`engine::pyramid::pyramid()`; adds `Action::Remove`/`Pair`, `PairRule`, zone `blocked_by` exposure, `WinRule::ZonesEmpty`). A finished game accepts no further actions (`IllegalMove::GameOver`).
 - `engine::assist` provides `foundation_action`, `safe_foundation_action` and `finish_plan` over any spec.
+- `engine::dead_end` tells whether a deal can still be won, judged only by the cards the player has seen. `dead_end/reach.rs` restates the rules as an easier game, so a new kind of rule must be allowed for there; its tests run over the whole catalog.
 - `solgame_app::generic_table::GenericTable` is the shared-engine controller (focus, selection, undo, autoplay, finish, generic save) for stock/waste/foundation/cell/tableau games; `generic_board::GenericBoard` gives its geometry.
 - The generic save format lives in `engine::save` (`SaveGame`: `DealId` plus ordered `Action`s, length-prefixed, CRC-checked, schema version separate from rule revisions; replay refuses unknown games and changed revisions). `resume.rs` reads and writes only this format.
 - Every game in the app is a registry game on `generic_table::GenericTable`, and saves are written and read in the generic format only. The hand-written per-game engines that came first are gone (#366); each was matched move for move before it was removed.

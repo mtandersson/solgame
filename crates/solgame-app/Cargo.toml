@@ -12,6 +12,8 @@ path = "src/main.rs"
 [features]
 screen-reader = ["dep:accesskit", "dep:accesskit_unix", "dep:objc2-foundation", "objc2-app-kit/NSAccessibility", "objc2-app-kit/NSAccessibilityConstants", "objc2-app-kit/NSWindow", "objc2-app-kit/NSWorkspace"]
 accesskit = ["screen-reader"]
+# Play in a terminal with `solgame --tui`.
+tui = ["dep:ratatui"]
 
 [build-dependencies]
 flate2 = "1"
@@ -30,6 +32,7 @@ solgame-core = { path = "../solgame-core" }
 piet-common = "0.8"
 # Only for the time zone of the computer.
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
+ratatui = { version = "0.30", optional = true, default-features = false, features = ["crossterm"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 accesskit = { version = "0.25.1", optional = true }

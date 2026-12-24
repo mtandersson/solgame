@@ -83,6 +83,9 @@ another revision instead of guessing.
   draws the board.
 - `toolkit` and `ui` hold the dialogs. They reach Macroquad only through
   `toolkit/adapter.rs`, and a test guards that.
+- `tui`, behind the Cargo feature of that name, plays on the same `GenericTable` in
+  a terminal. `tui/board.rs` turns the places from `GenericBoard` into character
+  cells, so a new game needs nothing there either.
 - `art` draws cards and text. Text goes through `art::words` and its siblings.
 
 ### Files

@@ -67,6 +67,8 @@ mod table_input;
 mod table_theme;
 mod themes;
 mod toolkit;
+#[cfg(all(feature = "tui", not(target_arch = "wasm32")))]
+mod tui;
 mod ui;
 use solgame_app::table_motion::TableMotion;
 use table_input::{release, Gesture};
@@ -490,31 +492,39 @@ impl Hints {
         }
         if let Some(&hint) = self.actions.get(self.index) {
             draw_hint(game, layout, waste, hint);
-            chrome::message(if hint == EngineAction::Fill {
-                "Hint: Fill the grid (D)."
-            } else if matches!(hint, EngineAction::RemoveGroup(_)) {
-                "Hint: select the marked cards, then click Discard or press Enter."
-            } else if matches!(hint, EngineAction::TurnLastReserve(_)) {
-                "Hint: turn the last reserve card."
-            } else if hint == EngineAction::Redeal && game.spec().turns_down() {
-                "Hint: Put every top card at the bottom (D)."
-            } else if hint == EngineAction::Redeal && game.spec().rotations.is_some() {
-                "Hint: Bring every bottom card to the top (D)."
-            } else if hint == EngineAction::Redeal {
-                "Hint: Redeal the loose cards (D)."
-            } else if matches!(hint, EngineAction::ExtractBuried { from, to, .. } if from == to) {
-                "Hint: once in the game, bring the marked card to the top of its fan."
-            } else if matches!(hint, EngineAction::ExtractBuried { .. }) {
-                "Hint: select the buried card, then its destination to use your draw."
-            } else if matches!(hint, EngineAction::Draw | EngineAction::DealRow) {
-                "Hint: use the stock."
+        }
+        chrome::message(self.message(game));
+    }
+
+    /// How to play the hint shown, or why there is none.
+    fn message(&self, game: &RuleGame) -> &'static str {
+        let Some(&hint) = self.actions.get(self.index) else {
+            return if game.spec().is_memory() {
+                "No hints here: finding the pairs from memory is the game."
             } else {
-                "Hint: press H again for another move."
-            });
-        } else if game.spec().is_memory() {
-            chrome::message("No hints here: finding the pairs from memory is the game.");
+                "No legal moves left."
+            };
+        };
+        if hint == EngineAction::Fill {
+            "Hint: Fill the grid (D)."
+        } else if matches!(hint, EngineAction::RemoveGroup(_)) {
+            "Hint: select the marked cards, then click Discard or press Enter."
+        } else if matches!(hint, EngineAction::TurnLastReserve(_)) {
+            "Hint: turn the last reserve card."
+        } else if hint == EngineAction::Redeal && game.spec().turns_down() {
+            "Hint: Put every top card at the bottom (D)."
+        } else if hint == EngineAction::Redeal && game.spec().rotations.is_some() {
+            "Hint: Bring every bottom card to the top (D)."
+        } else if hint == EngineAction::Redeal {
+            "Hint: Redeal the loose cards (D)."
+        } else if matches!(hint, EngineAction::ExtractBuried { from, to, .. } if from == to) {
+            "Hint: once in the game, bring the marked card to the top of its fan."
+        } else if matches!(hint, EngineAction::ExtractBuried { .. }) {
+            "Hint: select the buried card, then its destination to use your draw."
+        } else if matches!(hint, EngineAction::Draw | EngineAction::DealRow) {
+            "Hint: use the stock."
         } else {
-            chrome::message("No legal moves left.");
+            "Hint: press H again for another move."
         }
     }
 }
@@ -1187,8 +1197,48 @@ async fn choose_opening_game(
     }
 }
 
-#[macroquad::main(settings)]
-async fn main() {
+/// Store an unfinished deal in its game's slot, to be continued at the next
+/// start. False if there is none.
+fn keep_open_deal(table: &GenericTable) -> Result<bool, String> {
+    if table.game.outcome() != GenericOutcome::Playing || table.attempt_state().1.is_none() {
+        return Ok(false);
+    }
+    let save = current_save(table)?;
+    let store = Store::for_game(save.deal.game.as_str()).map_err(|e| e.to_string())?;
+    autosave::keep(&store, &save)?;
+    autosave::remember(&save).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+/// What the player leaves behind on exit.
+fn keep_for_next_start(table: &GenericTable) {
+    if !view_options::current().autosave {
+        return;
+    }
+    let kept = keep_open_deal(table).unwrap_or_else(|error| {
+        eprintln!("Could not save on exit: {error}");
+        false
+    });
+    if !kept {
+        if let Err(error) = autosave::retire_readable_last() {
+            eprintln!("Could not retire the previous startup record: {error}");
+        }
+    }
+}
+
+fn main() {
+    #[cfg(all(feature = "tui", not(target_arch = "wasm32")))]
+    if std::env::args().skip(1).any(|arg| arg == "--tui") {
+        if let Err(error) = tui::run() {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    macroquad::Window::from_config(settings(), window());
+}
+
+async fn window() {
     #[cfg(screen_reader)]
     let mut reader = screen_reader::Reader::new();
     #[cfg(target_arch = "wasm32")]
@@ -3049,24 +3099,7 @@ async fn main() {
         board.draw(&input, &before, checkpoint_status.as_deref(), &mut hints);
         present().await;
     }
-    if view_options::current().autosave {
-        let rules = &table.game;
-        if rules.outcome() == GenericOutcome::Playing && table.attempt_state().1.is_some() {
-            let result = current_save(&table).and_then(|save| {
-                let store = Store::for_game(save.deal.game.as_str()).map_err(|e| e.to_string())?;
-                autosave::keep(&store, &save)?;
-                autosave::remember(&save).map_err(|e| e.to_string())
-            });
-            if let Err(e) = result {
-                eprintln!("Could not save on exit: {e}");
-                if let Err(error) = autosave::retire_readable_last() {
-                    eprintln!("Could not retire the previous startup record: {error}");
-                }
-            }
-        } else if let Err(e) = autosave::retire_readable_last() {
-            eprintln!("Could not retire the previous startup record: {e}");
-        }
-    }
+    keep_for_next_start(&table);
     if restart {
         solgame_app::platform::restart();
     }

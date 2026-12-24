@@ -198,7 +198,7 @@ impl Sort {
         }
     }
 }
-pub(super) const fn family_name(f: Family) -> &'static str {
+pub(crate) const fn family_name(f: Family) -> &'static str {
     match f {
         Family::BakersDozen => "Baker’s Dozen",
         Family::Calculation => "Calculation",
@@ -279,6 +279,21 @@ pub(super) fn closeness(game: SpecGame, query: &str) -> u8 {
     } else {
         2
     }
+}
+
+/// The games that fit what the player typed, best first.
+#[cfg(all(feature = "tui", not(target_arch = "wasm32")))]
+pub(crate) fn search(games: &[SpecGame], typed: &str) -> Vec<SpecGame> {
+    let query = plain(typed);
+    let all = games.iter().enumerate().map(|(i, &game)| (i, game, true));
+    let mut found: Vec<SpecGame> = match_indices(all, &query)
+        .into_iter()
+        .map(|i| games[i])
+        .collect();
+    if !query.trim().is_empty() {
+        found.sort_by_key(|&game| closeness(game, &query));
+    }
+    found
 }
 
 /// A game's title, with the other name that the search found it by.

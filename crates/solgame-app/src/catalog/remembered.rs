@@ -1,7 +1,7 @@
 //! The filters and the order of the library, kept from one visit to the next.
 use super::filters::{deck_counts, DIFFICULTIES};
 use super::{Catalog, Family, PlayStatus, Sort, FIRST_FAMILY};
-use crate::appearance::{atomic_save, user_config};
+use crate::appearance::{save_config, user_config};
 use solgame_app::history::History;
 use solgame_core::engine::registry::Difficulty;
 use std::{fmt::Debug, io};
@@ -66,11 +66,7 @@ impl Shown {
     }
 
     fn save(self) -> io::Result<()> {
-        let path = user_config(FILE).ok_or_else(|| io::Error::other("no config directory"))?;
-        if let Some(folder) = path.parent() {
-            solgame_app::files::create_dir_all(folder)?;
-        }
-        atomic_save(&path, self.encode().as_bytes())
+        save_config(FILE, &self.encode())
     }
 }
 

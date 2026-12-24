@@ -214,9 +214,6 @@ fn record(path: &Path, day: Day) -> std::io::Result<()> {
     for day in &days[skip..] {
         text.push_str(&format!("{day}\n"));
     }
-    if let Some(parent) = path.parent() {
-        solgame_app::files::create_dir_all(parent)?;
-    }
     atomic_save(path, text.as_bytes())
 }
 

@@ -60,9 +60,6 @@ fn change(path: &Path, old: Option<SpecGame>, new: Option<Named>) -> io::Result<
     if text.len() as u64 > MAX_BYTES {
         return Err(io::Error::other("Too many saved rules"));
     }
-    if let Some(parent) = path.parent() {
-        solgame_app::files::create_dir_all(parent)?;
-    }
     atomic_save(path, text.as_bytes())?;
     Ok(list)
 }

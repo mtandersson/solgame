@@ -1,6 +1,6 @@
 //! Optional sound effects. On Linux, ALSA playback runs on a single worker, never
 //! the UI thread. In the browser the page plays the same samples.
-use crate::appearance::{atomic_save, user_config};
+use crate::appearance::{save_config, user_config};
 use solgame_app::{
     feedback::{self, Cue},
     history::AttemptId,
@@ -51,10 +51,7 @@ impl Settings {
         format!("enabled={}\nvolume={}\n", self.enabled, self.volume)
     }
     fn save(self) -> io::Result<()> {
-        let path =
-            user_config("sound.conf").ok_or_else(|| io::Error::other("no config directory"))?;
-        solgame_app::files::create_dir_all(path.parent().unwrap())?;
-        atomic_save(&path, self.encode().as_bytes())
+        save_config("sound.conf", &self.encode())
     }
 }
 thread_local! {static OPTIONS:std::cell::Cell<Settings>=std::cell::Cell::new(Settings::default());}

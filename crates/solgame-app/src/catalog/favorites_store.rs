@@ -1,8 +1,8 @@
 //! On-disk format for favorite games in the catalog.
 
-use crate::appearance::atomic_save;
+use crate::appearance::{atomic_save, read_game_keys};
 use crate::variant::Variant;
-use std::io::{self, Read};
+use std::io;
 
 const HEADER: &str = "solgame-favorites-v1";
 /// Shared by the reader and the writer, and roomy enough for every game.
@@ -28,38 +28,7 @@ pub(super) fn read_favorites(path: &std::path::Path, games: &[Variant]) -> io::R
 
 /// The stored keys, including any this build does not know.
 fn read_keys(path: &std::path::Path) -> io::Result<Vec<String>> {
-    let metadata = match solgame_app::files::symlink_metadata(path) {
-        Ok(metadata) => metadata,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(error),
-    };
-    if !metadata.is_file() || metadata.len() > MAX_BYTES as u64 {
-        return Err(invalid());
-    }
-    let mut input = String::new();
-    solgame_app::files::File::open(path)?
-        .take(MAX_BYTES as u64 + 1)
-        .read_to_string(&mut input)?;
-    if input.len() > MAX_BYTES {
-        return Err(invalid());
-    }
-    if input.is_empty() {
-        return Ok(Vec::new());
-    }
-    let mut lines = input.lines();
-    if lines.next() != Some(HEADER) {
-        return Err(invalid());
-    }
-    let mut keys: Vec<String> = lines
-        .filter(|line| !line.is_empty())
-        .map(str::to_string)
-        .collect();
-    // An unfinished last line that names no game is a cut-off key, not a game
-    // from another build.
-    if !input.ends_with('\n') {
-        keys.pop_if(|key| Variant::from_favorite_key(key).is_none());
-    }
-    Ok(keys)
+    read_game_keys(path, HEADER, MAX_BYTES)
 }
 
 pub(super) fn save_favorites(
@@ -73,9 +42,6 @@ pub(super) fn save_favorites(
     unknown.retain(|key| {
         Variant::from_favorite_key(key).is_none_or(|variant| !games.contains(&variant))
     });
-    if let Some(parent) = path.parent() {
-        solgame_app::files::create_dir_all(parent)?;
-    }
     let mut text = format!("{HEADER}\n");
     let chosen = games
         .iter()

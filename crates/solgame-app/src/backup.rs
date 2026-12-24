@@ -157,6 +157,11 @@ fn kind(path: &str) -> Option<Kind<'_>> {
         .map(|(_, header)| Kind::List(header))
 }
 
+/// Whether backups hold this file from the settings folder.
+pub fn keeps(name: &str) -> bool {
+    kind(&format!("config/{name}")).is_some()
+}
+
 /// A game id that is safe in a file name.
 fn plain(id: &str) -> bool {
     (1..=64).contains(&id.len())

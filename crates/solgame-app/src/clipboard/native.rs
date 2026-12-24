@@ -23,9 +23,6 @@ pub fn copy(what: Copied, text: &str) -> String {
 fn fallback(what: &str, text: &str, path: Option<PathBuf>) -> String {
     let saved = path.ok_or_else(|| std::io::Error::other("No user directory"));
     let saved = saved.and_then(|path| {
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
         atomic_save(&path, text.as_bytes())?;
         Ok(path)
     });

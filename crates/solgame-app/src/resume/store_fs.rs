@@ -1,11 +1,11 @@
 //! Checkpoint slot paths, bounded filesystem reads, and atomic replacement.
 
 use super::{invalid, Store};
-use crate::files::{self as fs, File, OpenOptions};
+use crate::files::{self as fs, OpenOptions};
 use crate::spec_game::SpecGame;
 use solgame_core::engine::save;
 use std::{
-    io::{self, Read, Write},
+    io::{self, Write},
     path::{Path, PathBuf},
 };
 
@@ -82,19 +82,7 @@ impl Store {
     }
 
     pub(super) fn read(&self) -> io::Result<Option<Vec<u8>>> {
-        let meta = match fs::symlink_metadata(&self.0) {
-            Ok(meta) => meta,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(error),
-        };
-        if !meta.is_file() || meta.len() > save::MAX_FILE as u64 {
-            return Err(invalid("Not a bounded regular resume file"));
-        }
-        let mut bytes = Vec::new();
-        File::open(&self.0)?
-            .take(save::MAX_FILE as u64 + 1)
-            .read_to_end(&mut bytes)?;
-        Ok(Some(bytes))
+        fs::read_limited(&self.0, save::MAX_FILE as u64)
     }
 
     pub(super) fn write_atomic(&self, bytes: &[u8], label: &str) -> io::Result<()> {
@@ -141,7 +129,7 @@ impl Store {
         ready?;
         fs::rename(&scratch, &self.0)?;
         #[cfg(unix)]
-        File::open(dir)?.sync_all()?;
+        fs::File::open(dir)?.sync_all()?;
         Ok(())
     }
 }

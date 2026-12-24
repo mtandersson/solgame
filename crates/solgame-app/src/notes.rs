@@ -104,9 +104,6 @@ fn store(path: &Option<PathBuf>, text: &str) -> std::io::Result<()> {
             _ => Ok(()),
         };
     }
-    if let Some(parent) = path.parent() {
-        solgame_app::files::create_dir_all(parent)?;
-    }
     atomic_save(path, text.as_bytes())
 }
 

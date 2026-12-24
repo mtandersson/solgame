@@ -1,7 +1,7 @@
 //! Automatic slots are separate from the manual checkpoint. Only registered
 //! game IDs can select a slot, including Klondike's distinct Vegas profiles.
 use crate::{
-    appearance::{atomic_save, user_config},
+    appearance::{save_config, user_config},
     variant::{Variant, VARIANTS},
     PreparedCheckpoint,
 };
@@ -21,10 +21,7 @@ use solgame_core::{
     },
     scoring::Mode,
 };
-use std::{
-    io::{self, Read},
-    path::Path,
-};
+use std::{io, path::Path};
 
 pub fn id(variant: Variant, mode: Mode) -> &'static str {
     match (variant, mode) {
@@ -35,9 +32,7 @@ pub fn id(variant: Variant, mode: Mode) -> &'static str {
 }
 
 pub fn remember(save: &SaveGame) -> io::Result<()> {
-    let path = user_config("last-game").ok_or_else(|| io::Error::other("no config directory"))?;
-    solgame_app::files::create_dir_all(path.parent().unwrap())?;
-    atomic_save(&path, token(save).as_bytes())
+    save_config("last-game", &token(save))
 }
 
 const HEADER: &str = "solgame-last-v1";
@@ -54,22 +49,9 @@ fn token(save: &SaveGame) -> String {
 }
 
 fn read_record(path: &Path) -> io::Result<Option<String>> {
-    let meta = match fs::symlink_metadata(path) {
-        Ok(meta) => meta,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(e),
-    };
-    if !meta.is_file() || meta.len() > LIMIT as u64 {
-        return Err(io::Error::other("Invalid last-game record"));
-    }
-    let mut record = String::new();
-    fs::File::open(path)?
-        .take(LIMIT as u64 + 1)
-        .read_to_string(&mut record)?;
-    if record.len() > LIMIT {
-        return Err(io::Error::other("Invalid last-game record"));
-    }
-    Ok(Some(record))
+    fs::read_limited(path, LIMIT as u64)?
+        .map(|bytes| String::from_utf8(bytes).map_err(io::Error::other))
+        .transpose()
 }
 
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]

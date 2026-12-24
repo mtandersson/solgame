@@ -156,7 +156,8 @@ fn limits_and_future_schemas_are_enforced() {
 
 #[test]
 fn redo_reproduces_every_registered_playout() {
-    for entry in registry::entries() {
+    // Memory games have no undo.
+    for entry in registry::entries().iter().filter(|e| !e.spec().is_memory()) {
         for seed in [1, 42] {
             let (save, mut game) = playout(entry, seed, 120);
             let end = game.clone();

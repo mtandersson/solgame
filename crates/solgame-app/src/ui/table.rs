@@ -98,7 +98,9 @@ pub(crate) fn hint_rects(
         EngineAction::Draw | EngineAction::DealRow | EngineAction::Fill | EngineAction::Redeal => {
             stock().into_iter().collect()
         }
-        EngineAction::Remove(z) | EngineAction::TurnLastReserve(z) => top(z).into_iter().collect(),
+        EngineAction::Remove(z) | EngineAction::TurnLastReserve(z) | EngineAction::TurnUp(z) => {
+            top(z).into_iter().collect()
+        }
         EngineAction::Pair(a, b) => top(a).into_iter().chain(top(b)).collect(),
         EngineAction::RemoveGroup(group) => group
             .as_slice()

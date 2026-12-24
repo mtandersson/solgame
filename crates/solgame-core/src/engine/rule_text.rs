@@ -674,6 +674,15 @@ fn removing_pairs(spec: &GameSpec, pair: &PairRule) -> Option<Vec<String>> {
             values(11)
         ),
         PairMatch::EqualRank => format!("Remove {two} of the same rank, whatever the suits."),
+        PairMatch::RankAndColour => format!(
+            "Remove {two} of the same rank and the same colour, such as two red Sixes."
+        ),
+        PairMatch::RankOtherColour => {
+            format!("Remove {two} of the same rank, one red and one black.")
+        }
+        PairMatch::SameCard => {
+            format!("Remove {two} that are exactly alike, with the same rank and the same suit.")
+        }
         PairMatch::Near => format!(
             "Remove {two} of the same rank or of neighbouring ranks. King and Ace are not \
              neighbours."
@@ -712,6 +721,15 @@ fn removing_pairs(spec: &GameSpec, pair: &PairRule) -> Option<Vec<String>> {
     }
     match pair.reach {
         PairReach::Any => {}
+        PairReach::FromMemory => lines.extend([
+            "All cards lie face down. Turn up two of them. If they make a pair, they leave the \
+             table by themselves."
+                .into(),
+            "If they do not, look at them and remember them. They are turned down again when you \
+             turn up the next card."
+                .into(),
+            "There is no undo and no hint, because a card you have seen cannot be unseen.".into(),
+        ]),
         PairReach::RowOrColumn => {
             lines.push("The two cards must lie in the same row or the same column.".into());
         }

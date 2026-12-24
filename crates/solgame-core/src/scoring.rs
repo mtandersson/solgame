@@ -167,6 +167,8 @@ pub enum Natural {
     Golf,
     /// Five points per card cleared from the pyramid (waste cards don't count).
     Pyramid,
+    /// Five points per card found, less one for each turn without a pair.
+    Memory,
     /// Every other game: five points per card brought home, see
     /// [`RuleGame::cards_home`].
     Home,
@@ -178,6 +180,7 @@ impl Natural {
             SPIDER_1SUIT | SPIDER_2SUIT | SPIDER_4SUIT | SPIDERETTE => Self::Spider,
             GOLF_NON_WRAPPING => Self::Golf,
             PYRAMID => Self::Pyramid,
+            _ if spec.is_memory() => Self::Memory,
             _ => Self::Home,
         }
     }
@@ -190,7 +193,7 @@ impl Natural {
     /// Whether an unfinished deal's score says how well it went. In Spider the
     /// starting points would make barely touched deals look good.
     pub const fn ranks_unfinished(self) -> bool {
-        matches!(self, Self::Golf | Self::Pyramid | Self::Home)
+        matches!(self, Self::Golf | Self::Pyramid | Self::Home | Self::Memory)
     }
 
     /// Whether a recorded score is possible at all in a game with `decks` decks.
@@ -199,6 +202,7 @@ impl Natural {
             Self::Spider => points <= 1300,
             Self::Golf => 0 <= points && points <= 35,
             Self::Pyramid => 0 <= points && points <= 140 && points % 5 == 0,
+            Self::Memory => 0 <= points && points <= 260 * decks as i64,
             Self::Home => 0 <= points && points <= 260 * decks as i64 && points % 5 == 0,
         }
     }
@@ -218,6 +222,9 @@ impl Natural {
             Self::Spider => "Start with 500 points. Each move costs 1 point and each finished run earns 100.",
             Self::Golf => "The score is the number of cards left in the columns, so lower is better.",
             Self::Pyramid => "Each card cleared from the pyramid earns 5 points.",
+            Self::Memory => {
+                "Each card you find earns 5 points, and each turn of two cards without a pair costs 1."
+            }
             Self::Home => match spec.win {
                 WinRule::AllCardsIn(ZoneRole::Foundation)
                 | WinRule::CountIn {
@@ -263,6 +270,11 @@ impl Natural {
                     .filter(|zone| zone.role == ZoneRole::Pyramid)
                     .count() as i64;
                 5 * (cells - cards(ZoneRole::Pyramid))
+            }
+            Self::Memory => {
+                let found = game.cards_home() as i64;
+                let turns = game.move_count() as i64 / 2;
+                (5 * found - (turns - found / 2)).max(0)
             }
             Self::Home => 5 * game.cards_home() as i64,
         }
@@ -390,7 +402,7 @@ mod tests {
                     natural.points(&game)
                 );
             }
-            while let Some(points) = seen.pop() {
+            while let Some(points) = seen.pop().filter(|_| !entry.spec().is_memory()) {
                 assert_eq!(natural.points(&game), points, "{id}");
                 assert_eq!(game.undo(), !seen.is_empty(), "{id}");
             }

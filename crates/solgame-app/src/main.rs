@@ -504,6 +504,8 @@ impl Hints {
             } else {
                 "Hint: press H again for another move."
             });
+        } else if game.spec().is_memory() {
+            chrome::message("No hints here: finding the pairs from memory is the game.");
         } else {
             chrome::message("No legal moves left.");
         }
@@ -586,6 +588,9 @@ fn routed_left_presses(
     )
 }
 
+const FORGETS_TURNS: &str =
+    "You have turned more cards since that save, and they cannot be unseen.";
+
 /// A saved deal replayed and ready to take the table.
 struct PreparedCheckpoint(GenericTable);
 
@@ -613,6 +618,14 @@ impl PreparedCheckpoint {
         GenericTable::from_save(save, history)
             .map(Self)
             .map_err(|e| e.to_string())
+    }
+
+    /// Whether this would take back turns of the memory game on the table, which
+    /// has no undo for the same reason.
+    fn forgets_turns(&self, table: &GenericTable) -> bool {
+        table.game.spec().is_memory()
+            && self.0.attempt_state().0 == table.attempt_state().0
+            && self.0.game.move_count() < table.game.move_count()
     }
 
     fn install(self, table: &mut GenericTable) {
@@ -1801,10 +1814,12 @@ async fn main() {
             if !marked {
                 bookmark = None;
             }
-            chrome::set_bookmark(true, marked);
+            chrome::set_bookmark(!table.game.spec().is_memory(), marked);
         }
         if menu.tool == Some(chrome::Tool::Mark) {
-            if may_interrupt {
+            if table.game.spec().is_memory() {
+                chrome::message("No marks here: a card you have seen cannot be unseen.");
+            } else if may_interrupt {
                 let attempt = table.attempt_state().0;
                 chrome::message(match current_save(&table) {
                     Ok(save) => {
@@ -2508,8 +2523,12 @@ async fn main() {
                                 store.save_generic(&save).map_err(|e| e.to_string())?;
                             }
                             CheckpointCommand::Resume => {
-                                PreparedCheckpoint::load(store, &history, unrecorded_win)?
-                                    .install(&mut table);
+                                let saved =
+                                    PreparedCheckpoint::load(store, &history, unrecorded_win)?;
+                                if saved.forgets_turns(&table) {
+                                    return Err(FORGETS_TURNS.into());
+                                }
+                                saved.install(&mut table);
                                 table.inherit_autoplay(session_auto, false);
                                 deal_ui.cascade = victory::PileCascade::default();
                                 deal_motion = DealMotion::default();
@@ -2527,6 +2546,7 @@ async fn main() {
                                 CheckpointCommand::Resume if error == solgame_app::resume::TOO_OLD => {
                                     "That save is from an older Solgame and can't be opened."
                                 }
+                                CheckpointCommand::Resume if error == FORGETS_TURNS => FORGETS_TURNS,
                                 CheckpointCommand::Save => "Could not confirm the save. This deal is unchanged.",
                                 CheckpointCommand::Resume => "Could not resume a saved unfinished deal. This deal is unchanged.",
                             }

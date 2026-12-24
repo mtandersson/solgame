@@ -5,6 +5,8 @@ use super::super::spec::{GroupRule, PairMatch, PairReach, SingleRemoval};
 use super::{Action, IllegalMove, RuleGame, ZoneId, ZoneRole};
 use crate::{Card, Rank};
 
+mod memory;
+
 impl PairMatch {
     /// Whether these two cards go together, wherever they lie.
     pub(super) fn holds(self, a: Card, b: Card) -> bool {
@@ -25,6 +27,9 @@ impl PairMatch {
                 (a, b) => a.value() + b.value() == 11,
             },
             Self::EqualRank => a.rank == b.rank,
+            Self::RankAndColour => a.rank == b.rank && a.suit.is_red() == b.suit.is_red(),
+            Self::RankOtherColour => a.rank == b.rank && a.suit.is_red() != b.suit.is_red(),
+            Self::SameCard => a == b,
             Self::Near => a.rank.value().abs_diff(b.rank.value()) <= 1,
             Self::Next { round } => {
                 let apart = a.rank.value().abs_diff(b.rank.value());
@@ -82,6 +87,8 @@ impl RuleGame {
                 let matches = rule.matching.holds(a, b);
                 let reaches = match rule.reach {
                     PairReach::Any => true,
+                    // Turning the second card already removes the pair.
+                    PairReach::FromMemory => return Err(IllegalMove::NoRule),
                     PairReach::RowOrColumn => {
                         let (ax, ay) = self.spec.zones[zones[0].index()].grid;
                         let (bx, by) = self.spec.zones[zones[1].index()].grid;

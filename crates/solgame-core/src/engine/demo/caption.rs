@@ -53,6 +53,7 @@ pub fn caption(game: &RuleGame, action: Action) -> String {
                 }
             )
         }
+        Action::TurnUp(zone) => turned(game, zone),
         Action::TurnLastReserve(_) => "Turn the last card of the reserve.".into(),
         Action::Fill => "Close the gaps and fill the table up from the stock.".into(),
         Action::Redeal if spec.gather.as_ref().is_some_and(|rule| rule.shuffled) => {
@@ -107,6 +108,25 @@ pub fn caption(game: &RuleGame, action: Action) -> String {
             ),
             None => "Remove a group of cards that match.".into(),
         },
+    }
+}
+
+fn turned(game: &RuleGame, zone: ZoneId) -> String {
+    let card = game.zone(zone)[0].card;
+    match game.turned_up()[..] {
+        [(_, open)] if open == card => {
+            format!("This is {} again. The pair leaves.", the(card))
+        }
+        [(_, open)] if game.is_pair(open, card) => {
+            format!(
+                "{} goes with {}. The pair leaves.",
+                capital(&the(card)),
+                the(open)
+            )
+        }
+        [_] => "These two do not match, so both will be turned down again.".into(),
+        [] => "Turn up a card and look at it.".into(),
+        _ => "The two open cards are turned down, and a new one is turned up.".into(),
     }
 }
 

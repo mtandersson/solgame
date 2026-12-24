@@ -1,6 +1,7 @@
 //! A deal that plays itself, to show how a game goes. The moves are those that
 //! [`super::assist::hints`] suggests, so no game needs code of its own.
 mod caption;
+mod memory;
 
 use std::{
     cmp::Reverse,
@@ -73,6 +74,9 @@ impl Search {
     pub fn new(game: &RuleGame) -> Self {
         let mut game = game.clone();
         game.forget_history();
+        if game.spec().is_memory() {
+            return Self::with_line(memory::play(&game));
+        }
         let decks = usize::from(game.spec().decks);
         let turned = game.spec().stock.is_some();
         let zones = game.view().zones;
@@ -98,6 +102,33 @@ impl Search {
             left: Vec::new(),
             dealt: Vec::new(),
             idle: 0,
+        }
+    }
+
+    /// Nothing to look for: this is the way to play.
+    fn with_line((actions, end): (Vec<Action>, RuleGame)) -> Self {
+        let steps = actions.into_iter();
+        let last = steps.fold(None, |before, action| {
+            Some(Rc::new(Step { action, before }))
+        });
+        let len = std::iter::successors(last.as_ref(), |step| step.before.as_ref()).count();
+        Self {
+            front: Vec::new(),
+            left: Vec::new(),
+            dealt: Vec::new(),
+            best: Line {
+                value: value(&end),
+                last,
+                len,
+                game: end,
+            },
+            seen: HashSet::new(),
+            width: 0,
+            patience: 0,
+            idle: 0,
+            top: 0,
+            steps: 0,
+            done: true,
         }
     }
 

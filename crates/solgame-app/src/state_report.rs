@@ -40,13 +40,17 @@ fn card_name(card: Card) -> String {
     format!("{rank}{suit}")
 }
 
-fn pile(cards: &[CardState]) -> String {
+/// Cards that the player has to remember stay unnamed.
+fn pile(cards: &[CardState], memory: bool) -> String {
     if cards.is_empty() {
         return "empty".into();
     }
     cards
         .iter()
         .map(|state| {
+            if memory && !state.face_up {
+                return "[?]".into();
+            }
             let name = card_name(state.card);
             if state.face_up {
                 name
@@ -140,7 +144,7 @@ pub fn report(game: &RuleGame, save: Result<SaveGame, String>, context: &Context
             "{} ({}): {}",
             zone.name,
             cards.len(),
-            pile(cards)
+            pile(cards, game.spec().is_memory())
         ));
     }
     match replay_data(save) {
@@ -230,7 +234,12 @@ mod tests {
             let text = report(&game, Ok(save.clone()), &context(save.actions.len() as u64));
             for (index, zone) in game.spec().zones.iter().enumerate() {
                 let cards = game.zone(ZoneId(index as u16));
-                let line = format!("{} ({}): {}", zone.name, cards.len(), pile(cards));
+                let line = format!(
+                    "{} ({}): {}",
+                    zone.name,
+                    cards.len(),
+                    pile(cards, game.spec().is_memory())
+                );
                 assert!(text.lines().any(|l| l == line), "{id}: {line}");
             }
             let hidden = game

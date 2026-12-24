@@ -542,6 +542,12 @@ pub enum PairMatch {
     /// Ranks that add up to eleven, two Jacks, or a Queen and a King.
     ElevenOrCourt,
     EqualRank,
+    /// Equal ranks and both red or both black.
+    RankAndColour,
+    /// Equal ranks, one red and one black.
+    RankOtherColour,
+    /// Equal ranks and suits, from different decks.
+    SameCard,
     /// Equal ranks or neighbours. Ace and King are not neighbours.
     Near,
     /// Neighbours only; King and Ace are neighbours if it goes `round`.
@@ -579,6 +585,8 @@ pub enum SpecialGroup {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PairReach {
+    /// The cards lie face down and are turned up one at a time.
+    FromMemory,
     Any,
     RowOrColumn,
     /// The two grid points share an edge or (when enabled) a corner.
@@ -772,6 +780,14 @@ impl GameSpec {
             PairMatch::Group(rule) => Some(rule),
             _ => None,
         }
+    }
+
+    /// Whether the player looks for pairs among hidden cards and has to remember
+    /// them. Such a game has no undo and no hints.
+    pub fn is_memory(&self) -> bool {
+        self.pair
+            .as_ref()
+            .is_some_and(|pair| pair.reach == PairReach::FromMemory)
     }
 
     /// Whether this profile permits a manual stock action, even with no stock left.
@@ -1126,6 +1142,21 @@ impl GameSpec {
         if let Some(pair) = &self.pair {
             if self.first_of(pair.to).is_none() {
                 return err("a pair rule needs a destination zone");
+            }
+            if pair.reach == PairReach::FromMemory
+                && (pair.single != SingleRemoval::Never
+                    || pair.from.contains(&pair.to)
+                    || self.group_rule().is_some()
+                    || self.flip_exposed
+                    || self.compaction.is_some()
+                    || self.refill.is_some()
+                    || !self.rules.is_empty()
+                    || self.zones.iter().any(|zone| {
+                        pair.from.contains(&zone.role)
+                            && (zone.capacity != Some(1) || !zone.blocked_by.is_empty())
+                    }))
+            {
+                return err("a memory game only turns single, free cards");
             }
         }
         if let Some(group) = self.group_rule() {

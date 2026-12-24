@@ -68,6 +68,10 @@ pub fn zone_phrase(game: &RuleGame, zone: ZoneId) -> String {
         }
     };
     match z.role {
+        // In a grid of 52 cards the place has to be easy to find again.
+        ZoneRole::Tableau if spec.is_memory() => {
+            format!("row {}, card {}", z.grid.1 + 1, z.grid.0 + 1)
+        }
         ZoneRole::Tableau => format!("column {ordinal}"),
         ZoneRole::Foundation => z.fixed_suit.map_or_else(
             || numbered("foundation"),
@@ -172,6 +176,9 @@ pub fn move_phrase(game: &RuleGame, events: &[Event]) -> Option<String> {
         })
         .sum();
     let mut parts = Vec::new();
+    if game.spec().is_memory() {
+        return Some(turn_phrase(game, events));
+    }
     if dealt > 1 {
         parts.push(format!("Dealt {}", plural(dealt, "card", "cards")));
     }
@@ -247,6 +254,25 @@ pub fn move_phrase(game: &RuleGame, events: &[Event]) -> Option<String> {
     (!parts.is_empty()).then(|| parts.join(". "))
 }
 
+/// What turning a card up in a memory game showed.
+fn turn_phrase(game: &RuleGame, events: &[Event]) -> String {
+    if events.contains(&Event::Won) {
+        return "A pair, the last one. You won".into();
+    }
+    let removed = events.iter().find_map(|event| match *event {
+        Event::CardsMoved { to, .. } => game.zone(to).last_chunk::<2>(),
+        _ => None,
+    });
+    if let Some([a, b]) = removed {
+        return format!("A pair: {} and {}", card_name(a.card), card_name(b.card));
+    }
+    match game.turned_up()[..] {
+        [(_, a), (_, b)] => format!("Not a pair: {} and {}", card_name(a), card_name(b)),
+        [(_, card), ..] => format!("Turned up {}", card_name(card)),
+        [] => String::new(),
+    }
+}
+
 /// Whether `text` opens with a sentence about a move (see `move_phrase`), which
 /// already says what a table's own "Stock played." or "Moved." message would.
 pub fn tells_of_a_move(text: &str) -> bool {
@@ -255,6 +281,8 @@ pub fn tells_of_a_move(text: &str) -> bool {
         "Dealt ",
         "Moved ",
         "Turned up ",
+        "Not a pair",
+        "A pair",
         "Stock recycled",
         "Turned the fans",
         "Run completed",

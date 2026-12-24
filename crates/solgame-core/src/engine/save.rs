@@ -177,6 +177,10 @@ impl SaveGame {
                     body.push(10);
                     body.extend(zone.0.to_le_bytes());
                 }
+                Action::TurnUp(zone) => {
+                    body.push(12);
+                    body.extend(zone.0.to_le_bytes());
+                }
                 Action::DealRow => body.push(3),
                 Action::Fill => body.push(6),
                 Action::Redeal => body.push(7),
@@ -308,6 +312,7 @@ impl SaveGame {
                     }
                     Action::RemoveGroup(GroupSlots::new(selected).expect("validated slots"))
                 }
+                12 => Action::TurnUp(ZoneId(r.u16()?)),
                 _ => return Err(SaveError::Malformed("unknown action")),
             });
         }

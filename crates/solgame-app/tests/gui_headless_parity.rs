@@ -67,7 +67,7 @@ fn gesture(table: &mut GenericTable, action: Action) {
             });
             table.activate(spot(table, to, 0));
         }
-        Action::TurnLastReserve(z) => table.activate(spot(table, z, 1)),
+        Action::TurnUp(z) | Action::TurnLastReserve(z) => table.activate(spot(table, z, 1)),
         Action::RemoveGroup(group) => {
             for &zone in group.as_slice() {
                 table.activate(spot(table, zone, 1));
@@ -137,7 +137,7 @@ fn play(id: &str, seed: u64, steps: usize, differences: &mut Vec<String>) {
                 "step {step}: gesture for {action:?} did not match the engine"
             ));
         }
-        if step % 7 == 6 {
+        if step % 7 == 6 && !head.spec().is_memory() {
             // Undo then redo through the window's controls.
             let before = board(&head);
             assert!(head.undo());

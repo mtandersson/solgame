@@ -1021,6 +1021,9 @@ impl RuleGame {
         if self.check_draw().is_ok() {
             out.push(Action::Draw);
         }
+        if self.spec.is_memory() {
+            return self.turns();
+        }
         if let Some(rule) = self.spec.group_rule() {
             out.extend(
                 self.spec
@@ -1259,6 +1262,7 @@ impl Game for RuleGame {
             return Err(IllegalMove::GameOver);
         }
         match action {
+            Action::TurnUp(zone) => self.check_turn_up(zone),
             Action::Remove(z) => self.check_remove(&[z]),
             Action::Pair(a, b) => self.check_remove(&[a, b]),
             Action::RemoveGroup(group) => self.check_group(group),
@@ -1315,6 +1319,7 @@ impl Game for RuleGame {
                     face_up: true,
                 });
             }
+            Action::TurnUp(zone) => self.turn_up(zone, &mut events),
             Action::Draw => self.apply_checked_draw(&mut events),
             Action::Move { from, count, to } if self.spec.clock.is_some() => {
                 let mut card = self.state.zones[from.index()].pop().expect("checked");
@@ -1370,8 +1375,9 @@ impl Game for RuleGame {
         Ok(events)
     }
 
+    /// A card that was seen cannot be forgotten, so memory games have no undo.
     fn undo(&mut self) -> bool {
-        self.history.undo(&mut self.state)
+        !self.spec.is_memory() && self.history.undo(&mut self.state)
     }
     fn can_redo(&self) -> bool {
         !self.history.future.is_empty()

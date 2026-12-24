@@ -13,7 +13,7 @@ use crate::table_motion::SweptRun;
 use macroquad::prelude::{Rect, Vec2};
 use solgame_core::engine::{
     registry::{BoardProfile, DesktopProfile, Grid, Strip},
-    EmptyAccepts, Layout, RuleGame, ZoneId, ZoneRole,
+    EmptyAccepts, GameSpec, Layout, RuleGame, ZoneId, ZoneRole, ZoneSpec,
 };
 use solgame_core::Card;
 
@@ -48,6 +48,42 @@ const CARD: (f32, f32) = (86., 108.);
 /// First board row below the toolbar.
 const TABLE_TOP: f32 = 76.;
 
+/// Single cards in even rows, with the pile for removed cards to the right. A short
+/// last row lies in the middle.
+fn even_rows(spec: &GameSpec, area: Rect) -> Vec<Rect> {
+    const GAP: f32 = 1.1;
+    let cards = || {
+        let zones = spec.zones.iter();
+        zones.filter(|zone| zone.role != ZoneRole::Discard)
+    };
+    let columns = f32::from(cards().map(|zone| zone.grid.0).max().unwrap_or(0) + 1);
+    let last = cards().map(|zone| zone.grid.1).max().unwrap_or(0);
+    let rows = f32::from(last + 1);
+    let in_last = cards().filter(|zone| zone.grid.1 == last).count() as f32;
+    let shape = CARD.1 / CARD.0;
+    // The other pile is a little further away than a neighbour.
+    let across = columns * GAP + 0.3 + 1.;
+    let down = (rows - 1.) * GAP + 1.;
+    let width = (area.w / across)
+        .min(area.h / (down * shape))
+        .min(MAX_CARD_WIDTH);
+    let height = width * shape;
+    let left = area.x + (area.w - across * width) / 2.;
+    let top = area.y + (area.h - down * height) * 0.4;
+    let slot = |zone: &ZoneSpec| {
+        let (column, row) = zone.grid;
+        let mut x = f32::from(column) * GAP;
+        if zone.role == ZoneRole::Discard {
+            x += 0.3;
+        } else if row == last {
+            x += (columns - in_last) * GAP / 2.;
+        }
+        let y = f32::from(row) * GAP;
+        Rect::new(left + x * width, top + y * height, width, height)
+    };
+    spec.zones.iter().map(slot).collect()
+}
+
 fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
     let BoardProfile::Grid(grid) = profile.board else {
         return None;
@@ -73,12 +109,16 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
             floors: Some(piles.floors),
         });
     }
-    if grid == Grid::Pyramids {
+    if matches!(grid, Grid::Pyramids | Grid::Even) {
         let (x, width) = crate::board::visible_span();
         let bottom = crate::board::TABLEAU_BOTTOM + crate::board::extra_height();
         let area = Rect::new(x + 16., 92., width - 32., bottom - 92. - 8.);
         return Some(Free {
-            slots: crate::pyramid_board::arrange(spec, area),
+            slots: if grid == Grid::Even {
+                even_rows(spec, area)
+            } else {
+                crate::pyramid_board::arrange(spec, area)
+            },
             order: (0..spec.zones.len()).map(|i| ZoneId(i as u16)).collect(),
             step: (0., 0.),
             fan_all: false,
@@ -109,7 +149,9 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
         )
     });
     let (slots, step) = match grid {
-        Grid::Large | Grid::Crescent | Grid::Pyramids => unreachable!("arranged above"),
+        Grid::Large | Grid::Crescent | Grid::Pyramids | Grid::Even => {
+            unreachable!("arranged above")
+        }
         Grid::CentralTarget => (
             place(&|_, role, (column, row)| {
                 let column = f32::from(column);

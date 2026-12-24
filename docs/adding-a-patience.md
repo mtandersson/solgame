@@ -66,6 +66,13 @@ column a joker stands for any card that fits on the one below it; the rules for
 that are in `engine/rules/jokers.rs`. It never goes to a foundation, may be set
 aside at any time and is not needed for the win.
 
+## Memory games
+
+`games/memory/builders.rs` lays a whole deck face down in rows. With
+`PairReach::FromMemory` the only move is `Action::TurnUp`. Such a game has no undo
+and no hints, and nothing on screen may tell the player what a hidden card is:
+ask `GameSpec::is_memory` before you add something that reads the table.
+
 ## The player's own rules
 
 `solgame_core::engine::house_rules` changes a few settings of a built-in game:

@@ -24,6 +24,8 @@ pub enum Family {
     FreeCell,
     Golf,
     Klondike,
+    /// Find pairs among hidden cards.
+    Memory,
     /// Remove cards of equal rank.
     Pairs,
     /// Open reserve cards that can be played but not put back.
@@ -122,6 +124,8 @@ pub enum Grid {
     ThreeByThree,
     FiveByFive,
     FiveAcross,
+    /// Single cards in even rows, as large as the window allows (memory games).
+    Even,
     ReserveColumns,
     PackedRows,
     Dial,
@@ -815,6 +819,11 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::pairing::the_wish::DEFINITION,
     crate::games::klondike::strata::DEFINITION,
     crate::games::forty_thieves::junction::DEFINITION,
+    crate::games::memory::concentration::DEFINITION,
+    crate::games::memory::concentration_any_colour::DEFINITION,
+    crate::games::memory::zebra::DEFINITION,
+    crate::games::memory::double_concentration::DEFINITION,
+    crate::games::memory::little_concentration::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -1715,6 +1724,11 @@ mod tests {
             crate::games::pairing::the_wish::the_wish(),
             crate::games::klondike::strata::strata(),
             crate::games::forty_thieves::junction::junction(),
+            crate::games::memory::concentration::concentration(),
+            crate::games::memory::concentration_any_colour::concentration_any_colour(),
+            crate::games::memory::zebra::zebra(),
+            crate::games::memory::double_concentration::double_concentration(),
+            crate::games::memory::little_concentration::little_concentration(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

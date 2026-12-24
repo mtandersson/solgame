@@ -71,7 +71,9 @@ fn shared_games_expose_every_opening_action_to_pointer_and_keyboard() {
                         check(from, rules.zone(from).len() - usize::from(index));
                         check(to, 1);
                     }
-                    Action::Remove(z) | Action::TurnLastReserve(z) => check(z, 1),
+                    Action::Remove(z) | Action::TurnLastReserve(z) | Action::TurnUp(z) => {
+                        check(z, 1)
+                    }
                     Action::Pair(a, b) => {
                         check(a, 1);
                         check(b, 1);
@@ -99,8 +101,8 @@ fn registry_hints_stock_undo_and_shared_saves_round_trip() {
         let initial = entry.start(5).unwrap();
         let hints = assist::hints(&initial);
         assert!(
-            initial.legal_actions().is_empty() || !hints.is_empty(),
-            "{id} has no opening hint"
+            initial.legal_actions().is_empty() || hints.is_empty() == initial.spec().is_memory(),
+            "{id} has no opening hint, or one that tells too much"
         );
         assert!(hints.iter().all(|&a| initial.can_apply(a)), "{id}");
         let mut actions = hints.first().copied().into_iter().collect::<Vec<_>>();
@@ -130,10 +132,16 @@ fn registry_hints_stock_undo_and_shared_saves_round_trip() {
                 let mut restored =
                     GenericTable::from_save(table.save().unwrap(), &history).unwrap();
                 assert_eq!(restored.game, expected, "{id}");
+                if initial.spec().is_memory() {
+                    continue;
+                }
                 restored.undo();
                 assert_eq!(restored.game.view(), initial.view(), "{id}");
                 restored.redo();
                 assert_eq!(restored.game.view(), expected.view(), "{id}");
+            }
+            if initial.spec().is_memory() {
+                continue;
             }
             assert!(expected.undo());
             assert_eq!(expected.view(), initial.view(), "{id}");

@@ -50,6 +50,7 @@ fn label(game: &RuleGame, action: Action) -> String {
     match action {
         Action::Draw => "draw".into(),
         Action::TurnLastReserve(z) => format!("turn last reserve card at {}", zone(z)),
+        Action::TurnUp(z) => format!("turn up {}", zone(z)),
         Action::Fill => "fill grid".into(),
         Action::Redeal => "redeal loose cards".into(),
         Action::DealRow => "deal row".into(),

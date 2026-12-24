@@ -20,6 +20,7 @@ impl RuleGame {
             return false;
         };
         self.spec.clock.is_none()
+            && !self.spec.is_memory()
             && (self.spec.gap_redeals().is_some() && role == ZoneRole::Tableau
                 || self.spec.rules.iter().any(|rule| rule.to == role)
                 || self

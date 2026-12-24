@@ -712,6 +712,7 @@ mod tests {
     #[test]
     fn every_card_that_changes_piles_glides_in_every_game() {
         use crate::card_flight::{Flights, Show};
+        use solgame_core::engine::demo::Search;
         use solgame_core::engine::{registry, CardInstanceId, Game as _, RuleGame, ZoneId};
         use std::collections::HashMap;
 
@@ -755,8 +756,13 @@ mod tests {
             let mut game = entry.start(7).unwrap();
             let mut flights = Flights::default();
             let (mut now, mut moves, mut pick) = (0., 0, 11_usize);
-            for _ in 0..12 {
-                let actions = game.legal_actions();
+            // Chance rarely turns up a pair among so many hidden cards.
+            let known = game.spec().is_memory().then(|| Search::new(&game).moves());
+            for turn in 0..known.as_ref().map_or(12, Vec::len) {
+                let actions = match &known {
+                    Some(moves) => vec![moves[turn]],
+                    None => game.legal_actions(),
+                };
                 if actions.is_empty() {
                     break;
                 }
@@ -770,6 +776,9 @@ mod tests {
                 moves += check(id, &before, &after, flown);
                 now += 10.;
                 frame(&game, &mut flights, now);
+                if game.spec().is_memory() {
+                    continue;
+                }
                 assert!(game.undo());
                 now += 0.01;
                 let (back, flown) = frame(&game, &mut flights, now);

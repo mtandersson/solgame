@@ -69,6 +69,9 @@ pub enum Action {
     Draw,
     /// Explicitly turn the sole remaining face-down card of an opted-in reserve.
     TurnLastReserve(ZoneId),
+    /// Turn up a hidden card in a memory game. Two open cards that do not match
+    /// are turned down first; two that match are removed.
+    TurnUp(ZoneId),
     /// Remove the playable top card of a zone (a lone king in Pyramid).
     Remove(ZoneId),
     /// Remove the playable top cards of two zones together.

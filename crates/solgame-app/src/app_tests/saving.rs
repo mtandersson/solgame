@@ -525,3 +525,26 @@ fn every_catalog_choice_deals_anew_and_selects_exact_variant() {
     assert_eq!(table.klondike_draw(), Some(DrawProfile::One));
     assert_eq!(table.game.seed(), 8);
 }
+
+#[test]
+fn an_older_save_cannot_take_back_turns_of_a_memory_game() {
+    use solgame_core::engine::{Action as EngineAction, ZoneId};
+    let dir = std::env::temp_dir().join(format!("solgame-memory-{}", std::process::id()));
+    let history = Ok(History::new(dir));
+    let turn = |table: &mut GenericTable, zone| {
+        let action = EngineAction::TurnUp(ZoneId(zone));
+        table.execute(action).unwrap();
+    };
+    let mut table = GenericTable::new("concentration", 5).unwrap();
+    turn(&mut table, 0);
+    let save = table.save().unwrap();
+    let load = || PreparedCheckpoint::prepare(save.clone(), &history, false).unwrap();
+    assert!(!load().forgets_turns(&table));
+    turn(&mut table, 1);
+    assert!(load().forgets_turns(&table));
+    // Another deal on the table loses nothing.
+    let mut other = GenericTable::new("concentration", 6).unwrap();
+    turn(&mut other, 0);
+    turn(&mut other, 1);
+    assert!(!load().forgets_turns(&other));
+}

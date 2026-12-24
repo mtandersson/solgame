@@ -25,6 +25,9 @@ fn frame() -> crate::viewport::ModalFrame {
 /// One line per pile: what it is called, what it is for and how many cards
 /// it holds (face-up cards only, for tableau piles).
 pub fn lines(game: &RuleGame) -> Vec<String> {
+    if game.spec().is_memory() {
+        return rows(game);
+    }
     game.spec()
         .zones
         .iter()
@@ -42,6 +45,25 @@ pub fn lines(game: &RuleGame) -> Vec<String> {
             }
         })
         .collect()
+}
+
+/// Memory games have a pile for every card, so their rows are counted instead.
+fn rows(game: &RuleGame) -> Vec<String> {
+    let zones = || game.spec().zones.iter().enumerate();
+    let grid = || zones().filter(|(_, zone)| zone.role == ZoneRole::Tableau);
+    let last = grid().map(|(_, zone)| zone.grid.1).max().unwrap_or(0);
+    let mut lines: Vec<_> = (0..=last)
+        .map(|row| {
+            let left = grid()
+                .filter(|(index, zone)| {
+                    zone.grid.1 == row && !game.zone(ZoneId(*index as u16)).is_empty()
+                })
+                .count();
+            format!("Row {} · {left} left", row + 1)
+        })
+        .collect();
+    lines.push(format!("Found · {} cards", game.cards_home()));
+    lines
 }
 
 /// "tableau5" reads as "Tableau 5".
@@ -145,7 +167,9 @@ mod tests {
             let game = entry.start(11).expect("registry deals every game");
             let before = game.clone();
             let lines = lines(&game);
-            assert_eq!(lines.len(), game.spec().zones.len());
+            if !game.spec().is_memory() {
+                assert_eq!(lines.len(), game.spec().zones.len());
+            }
             assert!(lines.iter().all(|line| line.contains(" · ")));
             assert_eq!(game, before);
             most = most.max(lines.len());

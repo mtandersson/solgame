@@ -299,6 +299,9 @@ impl GenericTable {
         if !self.uses_pair_gestures() {
             return true;
         }
+        if self.game.spec().is_memory() {
+            return !self.game.zone(spot.zone).is_empty();
+        }
         match self.role(spot.zone) {
             // An empty stock can still close gaps (Monte Carlo).
             ZoneRole::Stock => {
@@ -398,6 +401,9 @@ impl GenericTable {
 
     /// Accept only the top exposed card of a zone participating in this pair rule.
     fn pair_card(&self, spot: Spot) -> bool {
+        if self.game.spec().is_memory() {
+            return false;
+        }
         let Some(rule) = self.game.spec().pair.as_ref() else {
             return false;
         };
@@ -432,6 +438,25 @@ impl GenericTable {
         self.refocus(to);
         self.message = "Pair removed.";
         true
+    }
+
+    fn turn_up(&mut self, spot: Spot) {
+        if self.role(spot.zone) == ZoneRole::Discard || self.game.zone(spot.zone).is_empty() {
+            return;
+        }
+        self.focus = spot;
+        if !self.apply(Action::TurnUp(spot.zone)) {
+            crate::feedback::rejected();
+            self.last_move.take();
+            self.message = "That card is already open. Turn up another one.";
+            return;
+        }
+        self.message = match self.game.turned_up().len() {
+            0 => "A pair!",
+            1 => "Now turn up the card that goes with it.",
+            _ => "Not a pair. Remember both, then turn up the next card.",
+        };
+        self.refocus(spot);
     }
 
     fn activate_pair(&mut self, spot: Spot) {
@@ -637,6 +662,10 @@ impl GenericTable {
     /// `to`, exactly as two clicks would.
     pub fn transfer(&mut self, from: Spot, to: Spot) {
         self.stop_autoplay();
+        if self.game.spec().is_memory() {
+            // A slip of the pointer: only a press on a card turns it.
+            return;
+        }
         if self.uses_pair_gestures() {
             self.selected = None;
             self.stop_finish();
@@ -1315,7 +1344,11 @@ impl GenericTable {
         self.pause_autoplay();
         self.selected = None;
         self.motions = vec![TableMotion::Reverted];
-        self.message = if self.game.undo() {
+        self.message = if self.game.spec().is_memory() {
+            // The last turn has been told; now this is what matters.
+            self.last_move.take();
+            "No undo here: a card you have seen cannot be unseen."
+        } else if self.game.undo() {
             "Move undone."
         } else {
             "Nothing to undo."
@@ -1411,6 +1444,10 @@ impl GenericTable {
             return;
         }
         if self.role(spot.zone) == ZoneRole::Stock && !self.game.spec().has_manual_stock() {
+            return;
+        }
+        if self.game.spec().is_memory() {
+            self.turn_up(spot);
             return;
         }
         if self.uses_pair_gestures() {

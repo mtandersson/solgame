@@ -1129,6 +1129,8 @@ pub fn hints(game: &RuleGame) -> Vec<Action> {
             // One of a few redeals that stay available: look for a move first.
             Action::Redeal if spec.gather.is_some() || spec.rotations.is_some() => 3,
             Action::DealRow | Action::Fill | Action::Redeal => 15,
+            // Finding the cards is the whole game.
+            Action::TurnUp(_) => continue,
             Action::Draw => 5,
             Action::TurnLastReserve(_) => 20,
             Action::Move { from, count, to } => {

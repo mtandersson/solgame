@@ -210,6 +210,7 @@ pub(super) const fn family_name(f: Family) -> &'static str {
         Family::FreeCell => "FreeCell",
         Family::Golf => "Golf",
         Family::Klondike => "Klondike",
+        Family::Memory => "Memory",
         Family::Pairs => "Pairs",
         Family::Reserves => "Reserves",
         Family::ShortPiles => "Short piles",

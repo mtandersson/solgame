@@ -704,6 +704,32 @@ fn a_hint_and_the_quick_move_choose_the_same_home() {
     assert!(choices > 100, "{choices}");
 }
 
+/// In Camelot every gap must be filled before more cards can leave.
+#[test]
+fn tens_stay_until_the_player_takes_them() {
+    let mut removable = 0;
+    for seed in 0..40 {
+        let mut game = registry::lookup_str("camelot")
+            .unwrap()
+            .start(seed)
+            .unwrap();
+        loop {
+            assert_eq!(safe_single_removal(&game), None);
+            let actions = game.legal_actions();
+            let place = |action: &&Action| matches!(action, Action::Move { .. });
+            removable += actions
+                .iter()
+                .filter(|a| matches!(a, Action::Remove(_)))
+                .count();
+            let Some(&action) = actions.iter().find(place) else {
+                break;
+            };
+            game.apply(action).unwrap();
+        }
+    }
+    assert!(removable > 0);
+}
+
 /// In Neighbour the cards close up after a King, which can part a pair.
 #[test]
 fn kings_stay_where_the_cards_would_close_up() {

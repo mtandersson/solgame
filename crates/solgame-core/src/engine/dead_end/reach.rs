@@ -476,11 +476,13 @@ impl<'a> Reach<'a> {
             EmptyAccepts::InitialFoundationBase => {
                 self.game.initial_foundation_base() == Some(card.rank)
             }
+            EmptyAccepts::AllBut(ranks) => !ranks.contains(&card.rank),
             EmptyAccepts::None => false,
             EmptyAccepts::Any
             | EmptyAccepts::LastRankOf(_)
             | EmptyAccepts::RankFirst(_)
             | EmptyAccepts::AnyAfter(_)
+            | EmptyAccepts::RunWithMates(_)
             | EmptyAccepts::FoundationBase
             | EmptyAccepts::SharedFoundationBase
             | EmptyAccepts::BelowFoundationBase => true,
@@ -571,6 +573,7 @@ impl<'a> Reach<'a> {
             SingleRemoval::Never => false,
             SingleRemoval::Enclosed => true,
             SingleRemoval::Rank(rank) => card.rank == rank,
+            SingleRemoval::From(rank) => card.rank.value() >= rank.value(),
             SingleRemoval::Dominated { ace_high } => {
                 let suit = card.suit as usize * 13;
                 let whole_suit: Kinds = 0x1fff << suit;

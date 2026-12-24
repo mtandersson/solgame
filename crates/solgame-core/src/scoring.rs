@@ -239,7 +239,9 @@ impl Natural {
                     role: ZoneRole::Foundation,
                     ..
                 } => "Each card on a foundation earns 5 points.",
-                WinRule::AllCardsIn(_) | WinRule::CountIn { .. } => {
+                WinRule::AllCardsIn(_)
+                | WinRule::CountIn { .. }
+                | WinRule::RestInPlace { .. } => {
                     "Each card removed from play earns 5 points."
                 }
                 WinRule::ZonesEmpty(ZoneRole::Stock) => {

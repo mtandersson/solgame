@@ -27,6 +27,7 @@ impl PairMatch {
                 (a, b) => a.value() + b.value() == 11,
             },
             Self::EqualRank => a.rank == b.rank,
+            Self::EqualUpTo(most) => a.rank == b.rank && a.rank.value() <= most.value(),
             Self::RankAndColour => a.rank == b.rank && a.suit.is_red() == b.suit.is_red(),
             Self::RankOtherColour => a.rank == b.rank && a.suit.is_red() != b.suit.is_red(),
             Self::SameCard => a == b,
@@ -45,6 +46,9 @@ impl PairMatch {
 impl RuleGame {
     pub(super) fn check_remove(&self, zones: &[ZoneId]) -> Result<(), IllegalMove> {
         let rule = self.spec.pair.as_ref().ok_or(IllegalMove::NoRule)?;
+        if self.spec.removes_when_full && !self.state.clearing {
+            return Err(IllegalMove::NotPlayable);
+        }
         let mut cards = Vec::new();
         for &z in zones {
             let role = self.role(z).ok_or(IllegalMove::UnknownZone)?;
@@ -60,6 +64,7 @@ impl RuleGame {
             [a] => match rule.single {
                 SingleRemoval::Never => false,
                 SingleRemoval::Rank(rank) => a.rank == rank,
+                SingleRemoval::From(rank) => a.rank.value() >= rank.value(),
                 SingleRemoval::Enclosed => self.is_enclosed(zones[0], zones[0]),
                 SingleRemoval::Dominated { ace_high } => {
                     let source = zones[0];

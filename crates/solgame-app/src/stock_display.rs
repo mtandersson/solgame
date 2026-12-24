@@ -176,6 +176,12 @@ impl StockAmounts {
             };
         }
         let cards = game.zone(stock).len();
+        if let Some(left) = game.draws_left() {
+            return Self {
+                current: Some(StockAmount::Draws(cards.min(left.into()))),
+                recycles: None,
+            };
+        }
         let used = game.redeals_used();
         // While there are rows to deal, they come before a redeal.
         let rows_first = spec.deal_row.is_some() && cards > 0;
@@ -201,6 +207,7 @@ impl StockAmounts {
                 DealRowWidth::Full => false,
                 DealRowWidth::OccupiedOnly
                 | DealRowWidth::FirstOnly
+                | DealRowWidth::EmptyFirst
                 | DealRowWidth::SkipKingRuns(_) => {
                     return Self {
                         current: Some(StockAmount::Cards(cards)),

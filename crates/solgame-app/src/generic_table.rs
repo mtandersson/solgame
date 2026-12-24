@@ -427,8 +427,19 @@ impl GenericTable {
             }
             _ => 1,
         };
-        (self.game.can_lift(spot.zone, count) || self.game.can_lift_compound(spot.zone, count))
-            .then_some((spot.zone, count))
+        (self.game.can_lift(spot.zone, count)
+            || self.game.can_lift_compound(spot.zone, count)
+            || (count == 1 && self.makes_pair(spot.zone)))
+        .then_some((spot.zone, count))
+    }
+
+    /// Whether the top card of this pile can leave together with another one.
+    fn makes_pair(&self, zone: ZoneId) -> bool {
+        self.game.spec().pair.is_some()
+            && (0..self.piles.len()).map(|i| self.at(i).zone).any(|other| {
+                let pair = Action::Pair(zone.min(other), zone.max(other));
+                self.game.can_apply(pair)
+            })
     }
 
     /// Accept only the top exposed card of a zone participating in this pair rule.
@@ -661,14 +672,20 @@ impl GenericTable {
         Some((zone, self.game.zone(zone).len() - count))
     }
 
+    /// Whether a press on this card takes it off the table.
+    fn takes_alone(&self, spot: Spot) -> bool {
+        let rule = self.game.spec().pair.as_ref();
+        rule.is_some_and(|rule| !rule.requires_discard_target())
+            && self.game.can_apply(Action::Remove(spot.zone))
+    }
+
     /// Keep mandatory click actions (including lone removals) in drag mode.
     pub fn needs_drag(&self, spot: Spot) -> bool {
         if self.role(spot.zone) == ZoneRole::Stock {
             return false;
         }
-        let alone = self.uses_pair_gestures()
-            && (self.game.can_apply(Action::Remove(spot.zone))
-                || self.role(spot.zone) == ZoneRole::Discard);
+        let alone = self.takes_alone(spot)
+            || self.uses_pair_gestures() && self.role(spot.zone) == ZoneRole::Discard;
         if alone {
             return false;
         }
@@ -710,7 +727,9 @@ impl GenericTable {
             }
             self.source(picked).is_some_and(|(_, n)| {
                 let count = n as u8;
-                self.game.can_apply(Action::Move { from, count, to })
+                self.game
+                    .can_apply(Action::Pair(from.min(to), from.max(to)))
+                    || self.game.can_apply(Action::Move { from, count, to })
                     || (self.game.can_lift_compound(from, n)
                         && self
                             .game
@@ -1540,14 +1559,17 @@ impl GenericTable {
             .then_some(index)
     }
 
-    /// In a game of hands, a press on an empty place puts the open card there.
+    /// Where the player fills a table, a press on an empty place puts the open card
+    /// there.
     fn place_next_card(&mut self, to: ZoneId) -> bool {
         let spec = self.game.spec();
         let Some(from) = spec.first_of(ZoneRole::Waste) else {
             return false;
         };
         let action = Action::Move { from, to, count: 1 };
-        spec.hands.is_some() && self.game.can_apply(action) && self.apply(action)
+        (spec.hands.is_some() || spec.removes_when_full)
+            && self.game.can_apply(action)
+            && self.apply(action)
     }
 
     pub fn activate(&mut self, spot: Spot) {
@@ -1627,7 +1649,9 @@ impl GenericTable {
             return;
         }
         let Some(picked) = self.selected else {
-            if self.source(spot).is_some() {
+            if self.takes_alone(spot) && self.apply(Action::Remove(spot.zone)) {
+                self.message = "Single card removed.";
+            } else if self.source(spot).is_some() {
                 self.selected = Some(spot);
                 self.message = "Choose a destination.";
             } else if self.buried_draw_index(spot).is_some() && self.game.spec().raise_buried {
@@ -1700,6 +1724,13 @@ impl GenericTable {
                 self.selected = None;
                 self.refocus(spot);
                 self.message = "Card moved.";
+                return;
+            }
+            // In some games cards are moved as well as paired.
+            if self.apply(Action::Pair(from.min(spot.zone), from.max(spot.zone))) {
+                self.selected = None;
+                self.refocus(spot);
+                self.message = "Pair removed.";
                 return;
             }
         }

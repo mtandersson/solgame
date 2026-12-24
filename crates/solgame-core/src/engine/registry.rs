@@ -1029,6 +1029,15 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::row::bayan::DEFINITION,
     crate::games::row::twenty_three_skidoo::DEFINITION,
     crate::games::row::accordions_revenge::DEFINITION,
+    crate::games::pairing::cover::DEFINITION,
+    crate::games::pairing::quatorze::DEFINITION,
+    crate::games::pairing::weddings::DEFINITION,
+    crate::games::pairing::hurricane::DEFINITION,
+    crate::games::pairing::triple_alliance::DEFINITION,
+    crate::games::pairing::camelot::DEFINITION,
+    crate::games::pairing::crispy::DEFINITION,
+    crate::games::pairing::eight_cards::DEFINITION,
+    crate::games::removal::russian_aces::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2132,6 +2141,15 @@ mod tests {
             crate::games::row::bayan::bayan(),
             crate::games::row::twenty_three_skidoo::twenty_three_skidoo(),
             crate::games::row::accordions_revenge::accordions_revenge(),
+            crate::games::pairing::cover::cover(),
+            crate::games::pairing::quatorze::quatorze(),
+            crate::games::pairing::weddings::weddings(),
+            crate::games::pairing::hurricane::hurricane(),
+            crate::games::pairing::triple_alliance::triple_alliance(),
+            crate::games::pairing::camelot::camelot(),
+            crate::games::pairing::crispy::crispy(),
+            crate::games::pairing::eight_cards::eight_cards(),
+            crate::games::removal::russian_aces::russian_aces(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

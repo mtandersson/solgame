@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use crate::engine::registry::{Activation, BoardProfile, BuiltinIdentity, DesktopProfile, Grid};
 use crate::engine::{
-    CompactionRule, CompactionTrigger, DealStep, GameSpec, Layout, PairMatch, PairReach, PairRule,
-    SingleRemoval, WinRule, ZoneRole, ZoneSpec,
+    CompactionOrder, CompactionRule, CompactionTrigger, DealStep, GameSpec, Layout, PairMatch,
+    PairReach, PairRule, SingleRemoval, WinRule, ZoneRole, ZoneSpec,
 };
 use crate::games::other::accordion::accordion;
 
@@ -55,6 +55,7 @@ pub(super) fn thinned(
         compaction: Some(CompactionRule {
             to: Tableau,
             trigger: CompactionTrigger::AfterRemoval,
+            order: CompactionOrder::CloseUp,
         }),
         win: match to_remove {
             52 => WinRule::AllCardsIn(Discard),

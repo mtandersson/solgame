@@ -749,7 +749,9 @@ mod tests {
 
         for entry in registry::entries() {
             let id = entry.id().as_str();
-            let mut game = entry.start(7).unwrap();
+            // Now and then a deal has no move at all.
+            let mut deals = (7..).map(|seed| entry.start(seed).unwrap());
+            let mut game = deals.find(|game| !game.legal_actions().is_empty()).unwrap();
             let mut flights = Flights::default();
             let (mut now, mut moves, mut pick) = (0., 0, 11_usize);
             // Chance rarely turns up a pair among so many hidden cards.

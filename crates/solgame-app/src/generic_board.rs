@@ -174,11 +174,17 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
             (0., 24.),
         ),
         Grid::Fans(width) => (
-            place(&|_, role, (column, row)| {
+            place(&|zone, role, (column, row)| {
                 let x = f32::from(column);
                 match role {
                     ZoneRole::Stock => (107., 96.),
-                    ZoneRole::Foundation => (307. + x * 100., 96.),
+                    ZoneRole::Foundation | ZoneRole::Cell | ZoneRole::Discard => {
+                        (307. + x * 100., 96.)
+                    }
+                    // Single cards beside the fans.
+                    ZoneRole::Tableau if spec.zones[zone].capacity == Some(1) => {
+                        (307. + x * 100., 96.)
+                    }
                     _ => {
                         let left = 507. - f32::from(width) * 50.;
                         (left + x * 100., 222. + f32::from(row) * 204.)
@@ -723,7 +729,7 @@ impl GenericBoard {
             || (spec.role == ZoneRole::Cell
                 && matches!(
                     self.profile.board,
-                    BoardProfile::Grid(Grid::StockLattice { .. })
+                    BoardProfile::Grid(Grid::StockLattice { .. } | Grid::Fans(_))
                 ))
             || (spec.role == ZoneRole::Discard
                 && (game.spec().group_rule().is_some() || game.spec().jokers > 0))

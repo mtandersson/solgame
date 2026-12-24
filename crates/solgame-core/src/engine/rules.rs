@@ -23,8 +23,8 @@ use super::model::{Action, CardState, Event, Events, Game, IllegalMove, Outcome,
 #[cfg(test)]
 use super::spec::SuitRule;
 use super::spec::{
-    ClockRule, CollectRule, DealId, EmptyAccepts, GameSpec, HomeOrder, Link, MaxRun, MoveRule,
-    PairMatch, RankStep, Redeals, SpecError, Vacancy, WinRule, ZoneId, ZoneRole,
+    ClockRule, CollectRule, CompactionOrder, DealId, EmptyAccepts, GameSpec, HomeOrder, Link,
+    MaxRun, MoveRule, PairMatch, RankStep, Redeals, SpecError, Vacancy, WinRule, ZoneId, ZoneRole,
 };
 use crate::{Card, Rank, Suit};
 
@@ -38,6 +38,10 @@ struct Snapshot {
     /// Sizes of the stock draws still lying in the waste, bottom to top, for games
     /// that draw more than one card. The top batch is the fan a player sees.
     waste_batches: Vec<u8>,
+    /// How often the player has drawn, where that is limited.
+    draws_used: u8,
+    /// Whether cards may be removed now, where that waits for a full table.
+    clearing: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,6 +56,17 @@ pub struct RuleGame {
     state: Snapshot,
     /// Full snapshots make undo atomic, including flips and recycling.
     history: crate::History<Snapshot>,
+}
+
+/// Whether these ranks are different and all in one run of this length, in which the
+/// Ace follows the King.
+fn fit_one_run(ranks: &[Rank], len: u8) -> bool {
+    let distinct = (1..ranks.len()).all(|i| !ranks[..i].contains(&ranks[i]));
+    distinct
+        && ranks.iter().any(|first| {
+            let after = |rank: &Rank| (rank.value() + 13 - first.value()) % 13;
+            ranks.iter().all(|rank| after(rank) < len)
+        })
 }
 
 impl RuleGame {
@@ -119,6 +134,8 @@ impl RuleGame {
                 buried_draw_used: false,
                 active,
                 waste_batches: Vec::new(),
+                draws_used: 0,
+                clearing: false,
             },
             history: crate::History::new(),
         };
@@ -335,56 +352,65 @@ impl RuleGame {
         Ok((atomic.state, events))
     }
 
-    fn compaction_plan(&self) -> Result<(Option<ZoneId>, Vec<ZoneId>), IllegalMove> {
+    /// The cards that fill the gaps, in order: from where to where.
+    fn compaction_plan(&self) -> Result<Vec<(ZoneId, ZoneId)>, IllegalMove> {
         let rule = self.spec.compaction.ok_or(IllegalMove::NoRule)?;
         let stock = self.spec.first_of(ZoneRole::Stock);
+        let mut left = stock.map_or(0, |stock| self.zone(stock).len());
         let slots = self.spec.zones_of(rule.to);
-        let mut hole = false;
-        for &zone in &slots {
-            if self.zone(zone).is_empty() {
-                hole = true;
-            } else if hole {
-                return Ok((stock, slots));
+        let mut held: Vec<_> = slots.iter().map(|&z| !self.zone(z).is_empty()).collect();
+        let mut plan = Vec::new();
+        let slide = |held: &mut Vec<bool>, plan: &mut Vec<_>, step: Option<usize>| {
+            for from in 0..slots.len() {
+                let mut to = from;
+                match step {
+                    _ if !held[from] => continue,
+                    None => to = held[..from].iter().position(|held| !held).unwrap_or(from),
+                    Some(step) => {
+                        while to >= step && !held[to - step] {
+                            to -= step;
+                        }
+                    }
+                }
+                if from != to {
+                    held.swap(from, to);
+                    plan.push((slots[from], slots[to]));
+                }
             }
+        };
+        let mut deal = |held: &mut Vec<bool>, plan: &mut Vec<_>| {
+            for (held, &to) in held.iter_mut().zip(&slots).filter(|(held, _)| !**held) {
+                if let Some(stock) = stock.filter(|_| left > 0) {
+                    left -= 1;
+                    *held = true;
+                    plan.push((stock, to));
+                }
+            }
+        };
+        match rule.order {
+            CompactionOrder::CloseUp => slide(&mut held, &mut plan, None),
+            CompactionOrder::Upwards { columns } => {
+                slide(&mut held, &mut plan, Some(columns.into()));
+            }
+            CompactionOrder::GapsFirst | CompactionOrder::GapsOnly => {}
         }
-        if hole && stock.is_some_and(|stock| !self.zone(stock).is_empty()) {
-            Ok((stock, slots))
-        } else {
+        deal(&mut held, &mut plan);
+        if rule.order == CompactionOrder::GapsFirst {
+            slide(&mut held, &mut plan, None);
+        }
+        if plan.is_empty() {
             Err(IllegalMove::NothingToFill)
+        } else {
+            Ok(plan)
         }
     }
 
-    fn fill(&mut self, stock: Option<ZoneId>, slots: Vec<ZoneId>, events: &mut Events) {
-        let piles = &mut self.state.zones;
-        let mut next = 0;
-        for &from in &slots {
-            if piles[from.index()].is_empty() {
-                continue;
-            }
-            let to = slots[next];
-            if from != to {
-                let card = piles[from.index()]
-                    .pop()
-                    .expect("occupied single-card slot");
-                piles[to.index()].push(card);
-                events.push(Event::CardsMoved { from, to, count: 1 });
-            }
-            next += 1;
-        }
-        let Some(stock) = stock else {
-            return;
-        };
-        for &to in &slots[next..] {
-            let Some(mut card) = piles[stock.index()].pop() else {
-                break;
-            };
+    fn fill(&mut self, plan: Vec<(ZoneId, ZoneId)>, events: &mut Events) {
+        for (from, to) in plan {
+            let mut card = self.state.zones[from.index()].pop().expect("planned");
             card.face_up = true;
-            piles[to.index()].push(card);
-            events.push(Event::CardsMoved {
-                from: stock,
-                to,
-                count: 1,
-            });
+            self.state.zones[to.index()].push(card);
+            events.push(Event::CardsMoved { from, to, count: 1 });
         }
     }
 
@@ -786,6 +812,7 @@ impl RuleGame {
             rank: settled,
             or: None,
             suit: home.fixed_suit,
+            not: &[],
         };
         let only = |rank| Vacancy {
             rank: Some(rank),
@@ -826,6 +853,8 @@ impl RuleGame {
                     } else {
                         only(rank)
                     }),
+                    EmptyAccepts::AllBut(not) => Some(Vacancy { not, ..any }),
+                    EmptyAccepts::RunWithMates(_) => Some(any),
                     EmptyAccepts::AnyAfter(role) => (self.cards_in(role) == 0).then_some(any),
                     EmptyAccepts::Any => Some(any),
                     EmptyAccepts::None => None,
@@ -998,6 +1027,12 @@ impl RuleGame {
                 EmptyAccepts::LastRankOf(home) => self.last_rank_of(home) == Some(base.rank),
                 EmptyAccepts::RankFirst(rank) => {
                     base.rank == rank || self.all_first(rank, dest_spec.role)
+                }
+                EmptyAccepts::AllBut(ranks) => !ranks.contains(&base.rank),
+                EmptyAccepts::RunWithMates(len) => {
+                    let mates = self.piles_of(dest_spec.role).filter_map(|pile| pile.last());
+                    let ranks = mates.map(|mate| mate.card.rank).chain([base.rank]);
+                    fit_one_run(&ranks.collect::<Vec<_>>(), len)
                 }
                 EmptyAccepts::AnyAfter(role) => self.cards_in(role) == 0,
                 EmptyAccepts::Any => true,
@@ -1317,6 +1352,23 @@ impl RuleGame {
             .map(|(_, cards)| cards)
     }
 
+    /// Whether every card in the tableau lies where its rank belongs.
+    fn rest_is_in_place(&self) -> bool {
+        self.spec
+            .zones
+            .iter()
+            .zip(&self.state.zones)
+            .filter(|(zone, _)| zone.role == ZoneRole::Tableau)
+            .flat_map(|(zone, cards)| cards.iter().map(move |card| (zone, card.card.rank)))
+            .all(|(zone, rank)| zone.empty_override == Some(EmptyAccepts::Rank(rank)))
+    }
+
+    /// What else decides how play can go on: the draws used and whether cards may be
+    /// removed now.
+    pub(super) fn flags(&self) -> u8 {
+        self.state.draws_used << 1 | u8::from(self.state.clearing)
+    }
+
     /// What must still go in games won by clearing something away.
     fn left_to_clear(&self) -> usize {
         match self.spec.win {
@@ -1333,7 +1385,9 @@ impl RuleGame {
     /// Where piles are gathered into one, each closed-up pile counts as a card.
     pub fn cards_home(&self) -> usize {
         match self.spec.win {
-            WinRule::AllCardsIn(role) | WinRule::CountIn { role, .. } => self.cards_in(role),
+            WinRule::AllCardsIn(role)
+            | WinRule::CountIn { role, .. }
+            | WinRule::RestInPlace { role, .. } => self.cards_in(role),
             WinRule::ZonesEmpty(_) | WinRule::PilesLeft { .. } => {
                 self.opening_goal.saturating_sub(self.left_to_clear())
             }
@@ -1378,6 +1432,9 @@ impl RuleGame {
             WinRule::AllFaceUp => self.state.zones.iter().flatten().all(|c| c.face_up),
             WinRule::SortedColumns(_) | WinRule::FoursInColumns => {
                 self.cards_home() == self.state.zones.iter().map(Vec::len).sum()
+            }
+            WinRule::RestInPlace { role, count } => {
+                self.cards_in(role) == usize::from(count) && self.rest_is_in_place()
             }
             WinRule::PilesLeft { role, count } => {
                 let on_top = |card| {
@@ -1539,8 +1596,8 @@ impl Game for RuleGame {
                 events.push(Event::StockRecycled);
             }
             Action::Fill => {
-                let (stock, slots) = self.compaction_plan().expect("checked");
-                self.fill(stock, slots, &mut events);
+                let plan = self.compaction_plan().expect("checked");
+                self.fill(plan, &mut events);
             }
             Action::TurnLastReserve(zone) => {
                 self.state.zones[zone.index()][0].face_up = true;
@@ -1592,8 +1649,8 @@ impl Game for RuleGame {
                 if self.spec.compaction.is_some_and(|rule| {
                     rule.trigger == super::spec::CompactionTrigger::AfterRemoval
                 }) {
-                    if let Ok((stock, slots)) = self.compaction_plan() {
-                        self.fill(stock, slots, &mut events);
+                    if let Ok(plan) = self.compaction_plan() {
+                        self.fill(plan, &mut events);
                     }
                 }
             }
@@ -1603,6 +1660,14 @@ impl Game for RuleGame {
         self.turn_crib(&mut events);
         self.refill(&mut events);
         self.track_waste_batches(&before);
+        if self.spec.removes_when_full {
+            let used_up = [ZoneRole::Stock, ZoneRole::Waste]
+                .into_iter()
+                .all(|role| self.cards_in(role) == 0);
+            let full = self.piles_of(ZoneRole::Tableau).all(|p| !p.is_empty());
+            let placed = matches!(action, Action::Move { .. });
+            self.state.clearing = used_up || full || self.state.clearing && !placed;
+        }
 
         self.history.push(before);
         if self.is_won() {

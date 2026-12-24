@@ -41,6 +41,7 @@ pub fn monte_carlo() -> Arc<GameSpec> {
         compaction: Some(CompactionRule {
             to: ZoneRole::Tableau,
             trigger: CompactionTrigger::ManualFill,
+            order: CompactionOrder::CloseUp,
         }),
         win: WinRule::AllCardsIn(ZoneRole::Discard),
         ..GameSpec::named(IDENTITY)

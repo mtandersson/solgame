@@ -973,6 +973,57 @@ fn a_card_that_can_leave_in_two_ways_asks_for_a_second_press() {
     assert!(tried > 0);
 }
 
+#[test]
+fn games_with_pairs_and_moves_take_both_by_presses_and_by_dragging() {
+    let spot = |table: &GenericTable, zone| solgame_app::generic_table::Spot {
+        zone,
+        index: table.game.zone(zone).len().saturating_sub(1),
+    };
+    let mut done = [0; 3];
+    for (id, seed) in (1..=40).flat_map(|seed| [("camelot", seed), ("crispy", seed)]) {
+        let mut table = GenericTable::new(id, seed).unwrap();
+        for step in 0..60_usize {
+            let actions = table.game.legal_actions();
+            let leaves = |a: &&EngineAction| !matches!(a, EngineAction::Fill);
+            let plays: Vec<_> = actions.iter().filter(leaves).copied().collect();
+            let Some(&action) = plays.get(step * 31 % plays.len().max(1)) else {
+                if actions.is_empty() {
+                    break;
+                }
+                table.draw();
+                continue;
+            };
+            let mut expected = table.game.clone();
+            expected.apply(action).unwrap();
+            let (from, to) = match action {
+                EngineAction::Move { from, to, .. } => (from, Some(to)),
+                EngineAction::Pair(a, b) => (a, Some(b)),
+                EngineAction::Remove(a) => (a, None),
+                other => panic!("{other:?}"),
+            };
+            done[to.map_or(0, |to| 1 + usize::from(table.game.zone(to).is_empty()))] += 1;
+            let ends = (spot(&table, from), to.map(|to| spot(&table, to)));
+            let hit = generic_hit(&table, {
+                let board = GenericBoard::new(&table.game, generic_layout(&table));
+                board.slot(to.unwrap_or(from)).unwrap().center()
+            });
+            assert_eq!(hit.map(|spot| spot.zone), Some(to.unwrap_or(from)), "{id}");
+            if let (Some(to), true) = (ends.1, step % 2 == 0) {
+                table.transfer(ends.0, to);
+            } else {
+                table.activate(ends.0);
+                ends.1.into_iter().for_each(|to| table.activate(to));
+            }
+            assert!(
+                table.game.view() == expected.view(),
+                "{id} {step} {action:?} {}",
+                table.message
+            );
+        }
+    }
+    assert!(done.iter().all(|&count| count > 0), "{done:?}");
+}
+
 fn cards_in(table: &GenericTable, role: ZoneRole) -> usize {
     let zone = table.game.spec().first_of(role).unwrap();
     table.game.zone(zone).len()

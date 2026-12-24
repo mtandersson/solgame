@@ -12,6 +12,16 @@ pub enum Closing {
     Loses = 2,
 }
 
+fn moved(time: SystemTime, seconds: i64) -> SystemTime {
+    let by = std::time::Duration::from_secs(seconds.unsigned_abs());
+    let moved = if seconds < 0 {
+        time.checked_sub(by)
+    } else {
+        time.checked_add(by)
+    };
+    moved.unwrap_or(time)
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
     use super::SystemTime;
@@ -19,6 +29,13 @@ mod native {
 
     pub fn wall_clock() -> SystemTime {
         SystemTime::now()
+    }
+
+    /// `time` moved by the offset of the player's time zone at that time, so that
+    /// reading it as UTC gives the local date and time. Only for showing it.
+    pub fn local_time(time: SystemTime) -> SystemTime {
+        let there = chrono::DateTime::<chrono::Local>::from(time);
+        super::moved(time, there.offset().local_minus_utc().into())
     }
 
     /// Tells attempts apart that start at the same time in two running copies.
@@ -109,6 +126,8 @@ mod web {
     unsafe extern "C" {
         safe fn solgame_monotonic_ms() -> f64;
         safe fn solgame_wall_ms() -> f64;
+        /// Seconds that local time is ahead of UTC at a time in milliseconds.
+        safe fn solgame_utc_offset(ms: f64) -> f64;
         safe fn solgame_random() -> u32;
         fn solgame_announce(text: *const u8, len: usize);
         fn solgame_copy(text: *const u8, len: usize);
@@ -196,6 +215,12 @@ mod web {
 
     pub fn wall_clock() -> SystemTime {
         UNIX_EPOCH + millis(solgame_wall_ms())
+    }
+
+    /// As on a desktop, in the time zone of the browser.
+    pub fn local_time(time: SystemTime) -> SystemTime {
+        let since = time.duration_since(UNIX_EPOCH).unwrap_or_default();
+        super::moved(time, solgame_utc_offset(since.as_secs_f64() * 1000.) as i64)
     }
 
     /// There are no processes, so each page load draws a random number.

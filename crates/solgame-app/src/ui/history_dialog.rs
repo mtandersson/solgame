@@ -101,7 +101,7 @@ pub(crate) fn history_body(
                 words("Deal", 370., 220., 20., rgb(palette().accent));
                 words("Time", 663., 220., 18., rgb(palette().accent));
                 words("Moves", 748., 220., 17., rgb(palette().accent));
-                words("Started (UTC)", 525., 220., 16., rgb(palette().accent));
+                words("Started", 525., 220., 16., rgb(palette().accent));
                 let last = if scores.is_some() {
                     "Result"
                 } else {

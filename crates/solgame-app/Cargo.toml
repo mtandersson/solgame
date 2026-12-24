@@ -29,6 +29,8 @@ solgame-core = { path = "../solgame-core" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 piet-common = "0.8"
+# Only for the time zone of the computer.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 accesskit = { version = "0.25.1", optional = true }

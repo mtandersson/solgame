@@ -114,6 +114,8 @@ pub struct Catalog {
     /// Games in the chosen category that fit the search, whatever their status.
     scope: Vec<usize>,
     first_visible: usize,
+    /// When the wheel last moved the list.
+    scrolled_at: f64,
     layout: GalleryLayout,
     query: String,
     caret: search_box::Caret,
@@ -217,6 +219,7 @@ impl Catalog {
             matches: Vec::new(),
             scope: Vec::new(),
             first_visible: 0,
+            scrolled_at: f64::NEG_INFINITY,
             layout: GalleryLayout::default(),
             query: String::new(),
             caret: search_box::Caret::default(),
@@ -338,21 +341,41 @@ impl Catalog {
         })
     }
 
+    /// The first game on screen when the list is scrolled to its end. The list
+    /// moves by whole rows, so that every game stays in its column.
+    fn last_start(&self) -> usize {
+        self.matches
+            .len()
+            .next_multiple_of(self.layout.columns())
+            .saturating_sub(self.layout.capacity())
+    }
+
     fn follow_selection(&mut self) {
-        self.first_visible = self
-            .first_visible
-            .min(self.matches.len().saturating_sub(self.layout.capacity()));
+        let columns = self.layout.columns();
+        self.first_visible = self.first_visible.min(self.last_start()) / columns * columns;
         if let Some(selected) = self
             .matches
             .iter()
             .position(|&index| index == self.selected)
         {
             if selected < self.first_visible {
-                self.first_visible = selected;
+                self.first_visible = selected / columns * columns;
             } else if selected >= self.first_visible + self.layout.capacity() {
-                self.first_visible = selected + 1 - self.layout.capacity();
+                self.first_visible =
+                    (selected + 1).next_multiple_of(columns) - self.layout.capacity();
             }
         }
+    }
+
+    /// Scroll, but not faster than the eye can follow: a trackpad reports a
+    /// small movement in every frame, a mouse wheel one for each notch.
+    fn scroll_at(&mut self, now: f64, mouse: Vec2, wheel_y: f32) -> bool {
+        const ROW_TIME: f64 = 0.05;
+        let scrolled = now - self.scrolled_at >= ROW_TIME && self.scroll(mouse, wheel_y);
+        if scrolled {
+            self.scrolled_at = now;
+        }
+        scrolled
     }
 
     fn scroll(&mut self, mouse: Vec2, wheel_y: f32) -> bool {
@@ -371,11 +394,11 @@ impl Catalog {
         else {
             return false;
         };
-        let last = self.matches.len() - self.layout.capacity();
+        let columns = self.layout.columns();
         self.first_visible = if wheel_y < 0. {
-            (self.first_visible + 1).min(last)
+            (self.first_visible + columns).min(self.last_start())
         } else {
-            self.first_visible.saturating_sub(1)
+            self.first_visible.saturating_sub(columns)
         };
         let end = (self.first_visible + self.layout.tiles()).min(self.matches.len());
         let selected = selected.clamp(self.first_visible, end - 1);
@@ -525,8 +548,7 @@ impl Catalog {
             .saturating_sub(self.first_visible)
             .min(self.layout.capacity() - 1);
         self.first_visible = if next {
-            (self.first_visible + self.layout.capacity())
-                .min(self.matches.len().saturating_sub(self.layout.capacity()))
+            (self.first_visible + self.layout.capacity()).min(self.last_start())
         } else {
             self.first_visible.saturating_sub(self.layout.capacity())
         };
@@ -847,7 +869,7 @@ impl Catalog {
             }
         }
         let wheel = mouse_wheel().1;
-        if self.scroll(mouse, wheel) || self.scroll_rail(mouse, wheel) {
+        if self.scroll_at(get_time(), mouse, wheel) || self.scroll_rail(mouse, wheel) {
             return CatalogAction::KeepOpen;
         }
         if is_key_pressed(F3) {

@@ -190,24 +190,18 @@ fn catalog_scroll_hit_window_follows_selection_and_clamps_after_filtering() {
     for _ in 0..SpecGame::all().len() {
         assert!(catalog.scroll(hit, -1.));
     }
-    assert_eq!(
-        catalog.first_visible,
-        SpecGame::all().len() - catalog.layout.capacity()
-    );
-    assert_eq!(
-        catalog.row_under_pointer(hit),
-        Some((catalog.layout.capacity() - 1, last))
-    );
+    assert_eq!(catalog.first_visible, catalog.last_start());
+    let slot = last - catalog.first_visible;
+    let end = catalog.layout.row(slot);
+    let hit = vec2(end.x + 5., end.y + 5.);
+    assert_eq!(catalog.row_under_pointer(hit), Some((slot, last)));
     let (_, selected) = catalog.row_under_pointer(hit).unwrap();
     catalog.select(selected);
     catalog.step(true);
     assert_eq!(catalog.first_visible, 0);
     assert_eq!(catalog.selected, 0);
     catalog.step(false);
-    assert_eq!(
-        catalog.row_under_pointer(hit),
-        Some((catalog.layout.capacity() - 1, last))
-    );
+    assert_eq!(catalog.row_under_pointer(hit), Some((slot, last)));
     let baker = SpecGame::all()
         .iter()
         .position(|v| *v == crate::spider_spec("bakers"))
@@ -247,7 +241,10 @@ fn a_partly_hidden_row_can_be_clicked_without_moving() {
     catalog.highlight(next);
     assert_eq!(catalog.first_visible, 0);
     assert!(catalog.scroll(inside, -1.));
-    assert_eq!((catalog.first_visible, catalog.selected), (1, next));
+    assert_eq!(
+        (catalog.first_visible, catalog.selected),
+        (layout.columns(), next)
+    );
     assert!(catalog.scroll(inside, 1.));
     assert_eq!((catalog.first_visible, catalog.selected), (0, next));
     catalog.select(next);
@@ -263,4 +260,55 @@ fn the_cut_off_part_of_a_row_stays_inside_the_panel() {
             assert!(layout.row(layout.tiles() - 1).bottom() < panel_bottom);
         }
     }
+}
+
+#[test]
+fn games_keep_their_column_however_the_list_moves() {
+    let mut catalog = Catalog::new(SpecGame::all()[0]);
+    for size in [vec2(1000., 685.), vec2(1600., 1040.), vec2(640., 480.)] {
+        catalog.resize(Frame::new(size));
+        let columns = catalog.layout.columns();
+        // An incomplete last row.
+        catalog.matches = (0..columns * 20 + 1).collect();
+        let last = columns * 20;
+        let pointer = catalog.layout.row(0).center();
+        for index in (0..=last).chain((0..=last).rev()) {
+            catalog.select(index);
+            assert_eq!(catalog.first_visible % columns, 0);
+            assert!(catalog.visible().any(|(_, &shown)| shown == index));
+        }
+        for wheel in [-1., 1.] {
+            for _ in 0..25 {
+                catalog.scroll(pointer, wheel);
+                assert_eq!(catalog.first_visible % columns, 0);
+            }
+            let end = if wheel < 0. { last } else { 0 };
+            assert!(catalog.visible().any(|(_, &shown)| shown == end));
+        }
+        for next in [true, false] {
+            for _ in 0..25 {
+                catalog.page(next);
+                assert_eq!(catalog.first_visible % columns, 0);
+            }
+        }
+        assert_eq!(catalog.first_visible, 0);
+    }
+}
+
+#[test]
+fn a_trackpad_swipe_does_not_move_a_row_in_every_frame() {
+    let mut catalog = Catalog::new(SpecGame::all()[0]);
+    let columns = catalog.layout.columns();
+    let pointer = catalog.layout.row(0).center();
+    for frame in 0..20 {
+        catalog.scroll_at(f64::from(frame) / 60., pointer, -0.5);
+    }
+    let rows = catalog.first_visible / columns;
+    assert!((4..=7).contains(&rows), "{rows} rows");
+
+    let before = catalog.first_visible;
+    for notch in 0..5 {
+        assert!(catalog.scroll_at(1. + f64::from(notch) * 0.1, pointer, -1.));
+    }
+    assert_eq!(catalog.first_visible, before + 5 * columns);
 }

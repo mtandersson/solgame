@@ -166,8 +166,8 @@ pub const PYRAMID_COMMON: &[(&str, &str)] = &[
         "Appearance panel / change table, faces, or backs (M: reduced motion)",
     ),
     (
-        "F5",
-        "Open statistics and past deals (F result, G this game)",
+        "F5 / L",
+        "Open statistics / past deals (F result, G this game)",
     ),
     SHORTCUTS_HELP,
     ("F9 / F10", "Open the game catalog"),
@@ -198,8 +198,8 @@ const GOLF_COMMON: &[(&str, &str)] = &[
         "Appearance panel / change table, faces, or backs",
     ),
     (
-        "F5",
-        "Open statistics and past deals (F result, G this game)",
+        "F5 / L",
+        "Open statistics / past deals (F result, G this game)",
     ),
     SHORTCUTS_HELP,
     ("F9 / F10", "Open the game catalog"),
@@ -228,8 +228,8 @@ pub const COMMON: &[(&str, &str)] = &[
         "Appearance panel / change table, faces, or backs (M: reduced motion)",
     ),
     (
-        "F5",
-        "Open statistics and past deals (F result, G this game)",
+        "F5 / L",
+        "Open statistics / past deals (F result, G this game)",
     ),
     SHORTCUTS_HELP,
     ("F9 / F10", "Change game / browse the game catalog"),
@@ -265,8 +265,8 @@ pub const PAIR_ROWS_COMMON: &[(&str, &str)] = &[
         "Appearance panel / change table, faces, or backs (M: reduced motion)",
     ),
     (
-        "F5",
-        "Open statistics and past deals (F result, G this game)",
+        "F5 / L",
+        "Open statistics / past deals (F result, G this game)",
     ),
     SHORTCUTS_HELP,
     ("F9 / F10", "Change game / browse the game catalog"),
@@ -318,7 +318,7 @@ mod tests {
             let common = variant.common_shortcuts();
             assert!(common.iter().any(|(key, _)| *key == "F11 / F12"));
             assert!(common.contains(&SHORTCUTS_HELP));
-            assert!(common.iter().any(|(key, _)| *key == "F5"));
+            assert!(common.iter().any(|(key, _)| *key == "F5 / L"));
             // Twenty rows at the renderer's 22 px spacing end at y559,
             // safely above the Help body bottom at y582.
             assert!(common.len() + variant.specific().len() <= 20);

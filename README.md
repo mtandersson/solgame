@@ -349,18 +349,6 @@ line replays the moves: it is a save file in base64. A won deal has no replay li
 If the desktop game cannot confirm that the text is on the clipboard, for either copy
 command, it says so and saves the text to `copied.txt` in its settings folder.
 
-### Play standard FreeCell in the terminal
-
-Run `cargo run --locked -p solgame-app --bin solgame-play -- --game freecell --seed 5`.
-Columns 1–8 show their exposed cards last. F1–F4 are cells and C, D, H, S
-are foundations. Try `4>1`, `4>F1`, then `quick 4`. For a sequence,
-`3.2>7` starts at the second card printed in column 3. The native controller
-checks available cells and spare columns. Use `legal`, `show`, `undo`,
-`redo`, `restart`, `help` or `quit`.
-
-Replay the winning fixture from the repository root with
-`cargo run --locked -p solgame-app --bin solgame-play -- --game freecell --seed 5 < crates/solgame-app/tests/fixtures/freecell-5.replay`.
-
 ### Options
 
 Open Options with **A**. It has four pages: **Appearance**,
@@ -596,23 +584,6 @@ Holding cells: 4. Build four suited foundations from Ace up to King.
 
 Build up in suit. Move single cards. Any card can lead into a space. Stock fills gaps automatically. Draw 2 at a time from 27 cards. No redeals.
 Holding cells: 3. Build four suited foundations from King down to Ace.
-
-### Play Forty Thieves in the terminal
-
-Run `cargo run --locked -p solgame-app --bin solgame-play -- --game forty-thieves --seed 5`.
-Use `legal` to list valid actions, `draw` (or `D`) for the stock,
-`1>F1` to move the top card of column 1 to foundation 1, or `W>10`
-to move the waste's top card to column 10. Foundations are F1–F8;
-each is a separate pile even when two hold the same suit. The stock
-shows only its count. `undo`, `redo`, and `restart` work without a display.
-
-### Play Golf in the terminal
-
-Run `cargo run --locked -p solgame-app --bin solgame-play -- --game golf --seed 5`.
-Use `legal` to see the playable columns and whether a draw is available.
-Use `play 3` (or just `3`) to play the exposed card from column 3, or
-`draw` (or `D`) to turn over the next stock card. Column ends are printed
-last. `undo`, `redo`, and `restart` work without a display.
 
 ### Playtest any registered engine variant
 

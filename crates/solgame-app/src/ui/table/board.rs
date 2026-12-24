@@ -17,6 +17,23 @@ use solgame_app::stock_display::{StockAmounts, StockDisplay};
 use solgame_core::engine::{Game as _, Outcome as GenericOutcome, RuleGame, ZoneRole};
 use solgame_core::DrawProfile;
 
+/// What each row and column is worth, at its end.
+fn hand_points(game: &RuleGame, board: &GenericBoard) {
+    let ink = crate::table_theme::caption();
+    for hand in game.hands() {
+        let Some(last) = hand.zones.last().and_then(|&zone| board.slot(zone)) else {
+            continue;
+        };
+        let points = hand.points.to_string();
+        if hand.upright {
+            centered(&points, last.center().x, last.bottom() + 18., 17., ink);
+        } else {
+            let text = hand.name.unwrap_or(&points);
+            words(text, last.right() + 10., last.center().y + 6., 17., ink);
+        }
+    }
+}
+
 pub(crate) fn empty(r: Rect, caption: Option<&str>) {
     if view_options::current().contrast {
         plate(r, 5., WHITE);
@@ -324,10 +341,12 @@ pub(crate) fn render_generic(
                                 "Closed"
                             }
                         }
+                        ZoneRole::Cell if game.spec().hands.is_some() => "Crib",
                         ZoneRole::Cell => "Cell",
                         // Board paint supplies the same stock status as native games.
                         ZoneRole::Stock => "",
                         ZoneRole::Waste if klondike => "",
+                        ZoneRole::Waste if game.spec().hands.is_some() => "Starter",
                         ZoneRole::Waste => "Waste",
                         ZoneRole::Discard if active.uses_group_selection() => "Confirm group",
                         ZoneRole::Discard if game.spec().jokers > 0 => "Jokers",
@@ -375,6 +394,7 @@ pub(crate) fn render_generic(
             }
         }
     }
+    hand_points(game, &b);
     if counter {
         run_clear::draw(get_time(), look);
     }
@@ -458,6 +478,8 @@ pub(crate) fn render_generic(
             let home: usize = homes.iter().map(|&zone| game.zone(zone).len()).sum();
             let cards = 52 * usize::from(game.spec().decks);
             Some(("Cards left", cards - home))
+        } else if let solgame_core::engine::WinRule::HandPoints(goal) = game.spec().win {
+            Some(("Goal", goal.into()))
         } else if pyramid || amounts.current.is_some() {
             None // The same finite amount is already shown at the control.
         } else if game.spec().has_unlimited_redeal() {

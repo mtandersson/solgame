@@ -477,6 +477,7 @@ impl App {
             time / 60,
             time % 60,
             match game.cards_home() {
+                _ if game.spec().hands.is_some() => format!("Points {}   ", game.hand_points()),
                 0 => String::new(),
                 home => format!("Home {home}   "),
             },

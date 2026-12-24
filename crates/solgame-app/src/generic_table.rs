@@ -1373,6 +1373,8 @@ impl GenericTable {
                 _ if self.deal_row_waits_for_a_gap() => {
                     "Fill every column before dealing a stock row."
                 }
+                _ if self.game.rounds_left() > Some(0) => "Finish this round first.",
+                _ if self.game.rounds_left().is_some() => "No rounds left.",
                 _ => "No cards to draw.",
             }
         };
@@ -1508,6 +1510,16 @@ impl GenericTable {
             .then_some(index)
     }
 
+    /// In a game of hands, a press on an empty place puts the open card there.
+    fn place_next_card(&mut self, to: ZoneId) -> bool {
+        let spec = self.game.spec();
+        let Some(from) = spec.first_of(ZoneRole::Waste) else {
+            return false;
+        };
+        let action = Action::Move { from, to, count: 1 };
+        spec.hands.is_some() && self.game.can_apply(action) && self.apply(action)
+    }
+
     pub fn activate(&mut self, spot: Spot) {
         self.stop_autoplay();
         if self.uses_group_selection() {
@@ -1594,6 +1606,8 @@ impl GenericTable {
             } else if self.buried_draw_index(spot).is_some() {
                 self.selected = Some(spot);
                 self.message = "Buried draw: choose a destination. Esc cancels.";
+            } else if self.place_next_card(spot.zone) {
+                self.message = "Card placed.";
             } else {
                 self.message = "No face-up card here.";
             }

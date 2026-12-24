@@ -24,6 +24,8 @@ pub enum Family {
     FreeCell,
     Golf,
     Klondike,
+    /// Rows of cards count as hands of poker or cribbage.
+    Hands,
     /// Find pairs among hidden cards.
     Memory,
     /// Remove cards of equal rank.
@@ -124,7 +126,8 @@ pub enum Grid {
     ThreeByThree,
     FiveByFive,
     FiveAcross,
-    /// Single cards in even rows, as large as the window allows (memory games).
+    /// Single cards in even rows, as large as the window allows (memory games and
+    /// squares of poker hands).
     Even,
     ReserveColumns,
     PackedRows,
@@ -1011,6 +1014,12 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::fan::fascination_fan::DEFINITION,
     crate::games::supply::turncoats::DEFINITION,
     crate::games::supply::simplicity::DEFINITION,
+    crate::games::hands::poker_squares::DEFINITION,
+    crate::games::hands::poker_shuffle::DEFINITION,
+    crate::games::hands::maverick::DEFINITION,
+    crate::games::hands::cribbage_square::DEFINITION,
+    crate::games::hands::cribbage_shuffle::DEFINITION,
+    crate::games::hands::cribbage_patience::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2101,6 +2110,12 @@ mod tests {
             crate::games::fan::fascination_fan::fascination_fan(),
             crate::games::supply::turncoats::turncoats(),
             crate::games::supply::simplicity::simplicity(),
+            crate::games::hands::poker_squares::poker_squares(),
+            crate::games::hands::poker_shuffle::poker_shuffle(),
+            crate::games::hands::maverick::maverick(),
+            crate::games::hands::cribbage_square::cribbage_square(),
+            crate::games::hands::cribbage_shuffle::cribbage_shuffle(),
+            crate::games::hands::cribbage_patience::cribbage_patience(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

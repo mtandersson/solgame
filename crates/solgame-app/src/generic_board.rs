@@ -55,15 +55,22 @@ fn even_rows(spec: &GameSpec, area: Rect) -> Vec<Rect> {
     const GAP: f32 = 1.1;
     let cards = || {
         let zones = spec.zones.iter();
-        zones.filter(|zone| zone.role != ZoneRole::Discard)
+        zones.filter(|zone| zone.role == ZoneRole::Tableau)
     };
     let columns = f32::from(cards().map(|zone| zone.grid.0).max().unwrap_or(0) + 1);
     let last = cards().map(|zone| zone.grid.1).max().unwrap_or(0);
     let rows = f32::from(last + 1);
     let in_last = cards().filter(|zone| zone.grid.1 == last).count() as f32;
     let shape = CARD.1 / CARD.0;
-    // The other pile is a little further away than a neighbour.
-    let across = columns * GAP + 0.3 + 1.;
+    // The other piles are a little further away than a neighbour. The worth of a
+    // hand is written at the end of its row and below its column.
+    let (aside, below) = if spec.hands.is_some() {
+        (1.15, 24.)
+    } else {
+        (0.3, 0.)
+    };
+    let area = Rect::new(area.x, area.y, area.w, area.h - below);
+    let across = columns * GAP + aside + 1.;
     let down = (rows - 1.) * GAP + 1.;
     let width = (area.w / across)
         .min(area.h / (down * shape))
@@ -74,8 +81,8 @@ fn even_rows(spec: &GameSpec, area: Rect) -> Vec<Rect> {
     let slot = |zone: &ZoneSpec| {
         let (column, row) = zone.grid;
         let mut x = f32::from(column) * GAP;
-        if zone.role == ZoneRole::Discard {
-            x += 0.3;
+        if zone.role != ZoneRole::Tableau {
+            x += aside;
         } else if row == last {
             x += (columns - in_last) * GAP / 2.;
         }

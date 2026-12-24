@@ -2,6 +2,7 @@
 
 mod compound;
 mod fits;
+mod hands;
 mod jokers;
 mod knowledge;
 mod opening;
@@ -12,6 +13,7 @@ mod stock;
 use std::sync::Arc;
 
 pub use fits::Fit;
+pub use hands::Hand;
 pub(super) use knowledge::Seen;
 use opening::deal;
 
@@ -924,7 +926,7 @@ impl RuleGame {
                 return Err(IllegalMove::DoesNotFit);
             }
         }
-        let room = dest_spec.capacity;
+        let room = dest_spec.capacity.filter(|_| !self.swaps(from, to));
         if room.is_some_and(|c| self.zone(to).len() + count > c as usize) {
             return Err(IllegalMove::DoesNotFit);
         }
@@ -1325,6 +1327,8 @@ impl RuleGame {
                 .flatten()
                 .filter(|card| card.face_up)
                 .count(),
+            // Points are not cards.
+            WinRule::HandPoints(_) => 0,
             WinRule::SuitedGapRows { .. } => (0..4).map(|row| self.gap_prefix(row)).sum(),
             WinRule::SortedColumns(link) => self
                 .piles_of(ZoneRole::Tableau)
@@ -1351,6 +1355,9 @@ impl RuleGame {
             WinRule::SuitedGapRows { .. } => (0..4).all(|row| {
                 self.gap_prefix(row) == 12 && self.state.zones[row * 13 + 12].is_empty()
             }),
+            WinRule::HandPoints(goal) => {
+                self.hands_are_full() && self.hand_points() >= u32::from(goal)
+            }
             WinRule::AllFaceUp => self.state.zones.iter().flatten().all(|c| c.face_up),
             WinRule::SortedColumns(_) | WinRule::FoursInColumns => {
                 self.cards_home() == self.state.zones.iter().map(Vec::len).sum()
@@ -1539,7 +1546,11 @@ impl Game for RuleGame {
                 events.push(Event::CardsMoved { from, to, count });
             }
             Action::Move { from, count, to } => {
+                let swaps = self.swaps(from, to);
                 self.shift_cards(from, count, to, &mut events);
+                if swaps {
+                    self.finish_swap(from, to, &mut events);
+                }
                 if !self.spec.sides.is_empty() {
                     self.state.active = Some(from);
                 }
@@ -1580,6 +1591,7 @@ impl Game for RuleGame {
             Action::DealRow => self.apply_checked_deal_row(&mut events),
         }
         self.settle(&mut events);
+        self.turn_crib(&mut events);
         self.refill(&mut events);
         self.track_waste_batches(&before);
 

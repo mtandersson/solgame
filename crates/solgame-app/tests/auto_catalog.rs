@@ -228,7 +228,17 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
     assert_eq!(groups[&ProofRoute::GapGrid], ["gaps"]);
     assert_eq!(
         groups[&ProofRoute::NoRoute],
-        ["clock", "trusty-twelve", "pile-on"]
+        [
+            "clock",
+            "trusty-twelve",
+            "pile-on",
+            "poker-squares",
+            "poker-shuffle",
+            "maverick",
+            "cribbage-square",
+            "cribbage-shuffle",
+            "cribbage-patience"
+        ]
     );
     for (route, ids) in &groups {
         println!("{route:?} ({}): {}", ids.len(), ids.join(", "));

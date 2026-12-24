@@ -604,9 +604,6 @@ pub fn add(set: NewSet) -> std::io::Result<u8> {
         .find(|place| !taken.contains(place))
         .ok_or_else(|| std::io::Error::other("No room for more cards"))?;
     let path = path(place).ok_or_else(|| std::io::Error::other("No user data directory"))?;
-    if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir)?;
-    }
     atomic_save(&path, &set.kept)?;
     names(|names| names[usize::from(place)] = Some(set.name));
     STATE.with(|state| {

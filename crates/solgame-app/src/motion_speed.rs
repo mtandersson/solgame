@@ -1,12 +1,8 @@
 //! Player-chosen animation speed (#498): how long card glides, turns, deals
 //! and foundation pulses take (the win celebration is not included). Purely visual - rules and the clock never
 //! read it, and Auto only does in Clock, which it plays through - and reduced motion still wins over any speed.
-use crate::appearance::{atomic_save, user_config};
-use std::{
-    cell::Cell,
-    io::{self, Read},
-    path::Path,
-};
+use crate::appearance::{atomic_save, read_choice, user_config};
+use std::{cell::Cell, io, path::Path};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Speed {
@@ -110,21 +106,10 @@ pub fn cycle() -> Speed {
 }
 
 fn read(path: &Path) -> Option<Speed> {
-    let mut text = String::new();
-    solgame_app::files::File::open(path)
-        .ok()?
-        .take(64)
-        .read_to_string(&mut text)
-        .ok()?;
-    let mut lines = text.lines();
-    (lines.next()? == HEADER).then_some(())?;
-    Speed::from_key(lines.next()?)
+    Speed::from_key(&read_choice(path, HEADER)?)
 }
 
 fn write(path: &Path, speed: Speed) -> io::Result<()> {
-    if let Some(parent) = path.parent() {
-        solgame_app::files::create_dir_all(parent)?;
-    }
     atomic_save(path, format!("{HEADER}\n{}\n", speed.key()).as_bytes())
 }
 

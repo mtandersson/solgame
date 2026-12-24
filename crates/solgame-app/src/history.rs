@@ -1,14 +1,14 @@
 //! Native, local completed attempts. A future importer should use a separate
 //! store: imported observations do not have a native attempt identity.
 use crate::{
-    files::{self as fs, File, OpenOptions},
+    files::{self as fs, OpenOptions},
     platform::{self, Instant},
     spec_game::SpecGame,
 };
 use solgame_core::scoring::Natural;
 use std::{
     collections::HashMap,
-    io::{self, Read, Write},
+    io::{self, Write},
     path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -855,22 +855,9 @@ const HELPED_MAGIC: &str = "SOLGAME-HELPED-1";
 const WARNED_MAGIC: &str = "SOLGAME-WARNED-1";
 
 fn read_record(path: &std::path::Path, id: AttemptId, magic: &str) -> io::Result<Option<Win>> {
-    let meta = match fs::symlink_metadata(path) {
-        Ok(meta) => meta,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error),
-    };
-    if !meta.is_file() || meta.len() > MAX_RECORD_BYTES {
-        return Err(bad_record());
-    }
-    let mut bytes = Vec::new();
-    File::open(path)?
-        .take(MAX_RECORD_BYTES + 1)
-        .read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > MAX_RECORD_BYTES {
-        return Err(bad_record());
-    }
-    decode(id, &bytes, magic).map(Some)
+    fs::read_limited(path, MAX_RECORD_BYTES)?
+        .map(|bytes| decode(id, &bytes, magic))
+        .transpose()
 }
 
 /// Check the content of a record from a backup. `folder` is empty for a win.
@@ -922,7 +909,7 @@ fn replace_record(dir: &std::path::Path, win: Win, magic: &str) -> io::Result<()
         return Err(error);
     }
     #[cfg(unix)]
-    File::open(dir)?.sync_all()?;
+    fs::File::open(dir)?.sync_all()?;
     Ok(())
 }
 
@@ -936,7 +923,7 @@ fn write_record(dir: &std::path::Path, win: Win, magic: &str) -> io::Result<bool
     match result {
         Ok(()) => {
             #[cfg(unix)]
-            File::open(dir)?.sync_all()?;
+            fs::File::open(dir)?.sync_all()?;
             Ok(true)
         }
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {

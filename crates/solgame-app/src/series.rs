@@ -287,9 +287,6 @@ pub fn change(edit: impl FnOnce(&mut Vec<Series>)) -> io::Result<()> {
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
             _ => {}
         }
-        if let Some(parent) = path.parent() {
-            solgame_app::files::create_dir_all(parent)?;
-        }
         atomic_save(&path, book.encode().as_bytes())
     })
 }

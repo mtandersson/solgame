@@ -1,6 +1,6 @@
 //! Window settings are independent of the appearance preview and its Cancel action.
 use crate::{
-    appearance::{atomic_save, user_config},
+    appearance::{save_config, user_config},
     chrome::Tool,
     victory::Style,
 };
@@ -146,11 +146,8 @@ impl View {
             // Not over the settings of whoever runs the tests.
             return Ok(());
         }
-        let path =
-            user_config("view.conf").ok_or_else(|| std::io::Error::other("no config directory"))?;
-        solgame_app::files::create_dir_all(path.parent().unwrap())?;
         let text = self.encode() + &ZOOMS.with_borrow(Zooms::encode);
-        atomic_save(&path, text.as_bytes())
+        save_config("view.conf", &text)
     }
 }
 pub fn load() {

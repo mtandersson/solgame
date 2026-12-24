@@ -150,9 +150,6 @@ fn read(path: &Path) -> Option<(Policy, BTreeMap<String, bool>)> {
 }
 
 fn write(path: &Path, policy: Policy, memory: &BTreeMap<String, bool>) -> io::Result<()> {
-    if let Some(parent) = path.parent() {
-        solgame_app::files::create_dir_all(parent)?;
-    }
     let mut text = format!("{HEADER}\n{}\n", policy.key());
     for (patience, on) in memory {
         text.push_str(&format!("{patience}={}\n", if *on { "on" } else { "off" }));

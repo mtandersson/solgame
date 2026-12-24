@@ -1,6 +1,6 @@
 mod config_fs;
 mod preferences_codec;
-pub(crate) use config_fs::{atomic_save, user_config};
+pub(crate) use config_fs::{atomic_save, read_choice, read_game_keys, save_config, user_config};
 use preferences_codec::uses_legacy_contrast;
 
 use crate::{
@@ -8,7 +8,8 @@ use crate::{
     own_picture::Showing,
     table_theme::TableTheme,
 };
-use std::path::PathBuf;
+
+const FILE: &str = "appearance.conf";
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::palette::{Mode, Style};
@@ -135,7 +136,7 @@ impl Appearance {
     pub fn load() -> Self {
         use std::io::Read;
         let mut input = String::new();
-        if path()
+        if user_config(FILE)
             .and_then(|path| solgame_app::files::File::open(path).ok())
             .is_some_and(|file| file.take(4096).read_to_string(&mut input).is_ok())
         {
@@ -154,16 +155,8 @@ impl Appearance {
     }
 
     pub fn save(self) -> std::io::Result<()> {
-        let path = path().ok_or_else(|| std::io::Error::other("No user data directory"))?;
-        if let Some(dir) = path.parent() {
-            solgame_app::files::create_dir_all(dir)?;
-        }
-        atomic_save(&path, self.encode().as_bytes())
+        save_config(FILE, &self.encode())
     }
-}
-
-fn path() -> Option<PathBuf> {
-    user_config("appearance.conf")
 }
 
 #[cfg(test)]

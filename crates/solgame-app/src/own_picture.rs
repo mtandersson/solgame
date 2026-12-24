@@ -642,17 +642,11 @@ pub fn save(used: impl Fn(Place) -> bool) -> std::io::Result<()> {
             choose(place, None);
             continue;
         };
-        let write = |path: &std::path::Path| {
-            if let Some(dir) = path.parent() {
-                fs::create_dir_all(dir)?;
-            }
-            atomic_save(path, &picture.kept)
-        };
         let result = path(place)
             .ok_or_else(|| std::io::Error::other("No user data directory"))
             .and_then(|path| {
                 let before = fs::read(&path).ok();
-                write(&path)?;
+                atomic_save(&path, &picture.kept)?;
                 written.push((path, before));
                 Ok(())
             });

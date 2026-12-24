@@ -9,7 +9,7 @@ use crate::engine::registry::BuiltinIdentity;
 use crate::engine::*;
 use crate::{Rank, Suit};
 
-use ZoneRole::{Foundation, Reserve, Stock, Tableau, Waste};
+use ZoneRole::{Cell, Foundation, Reserve, Stock, Tableau, Waste};
 
 pub(in crate::games) const ALTERNATING: Link = Link {
     rank: RankStep::Descending,
@@ -309,4 +309,56 @@ pub(in crate::games) fn waste_fills_gaps(mut spec: GameSpec) -> Arc<GameSpec> {
         }
     }
     validated(spec)
+}
+
+/// `count` cells of this size beside the columns. A card in one may go wherever
+/// the top of the waste may.
+pub(in crate::games) fn with_cells(spec: &mut GameSpec, count: u8, capacity: u8) {
+    let column = spec.zones_of(Tableau).len() as u8;
+    let layout = if capacity == 1 {
+        Layout::Pile
+    } else {
+        Layout::FanDown
+    };
+    spec.zones.extend((0..count).map(|i| {
+        ZoneSpec::new(format!("cell{}", i + 1), Cell, layout, (column + i, 1)).capacity(capacity)
+    }));
+    let exits = spec.rules.iter().filter(|rule| rule.from == Waste);
+    let exits: Vec<_> = exits
+        .map(|rule| MoveRule {
+            from: Cell,
+            ..*rule
+        })
+        .collect();
+    spec.rules.extend(exits);
+    spec.rules.extend([Tableau, Waste].map(|from| MoveRule {
+        from,
+        to: Cell,
+        max_run: MaxRun::One,
+        run: SAME_SUIT,
+        onto: Link {
+            rank: if capacity == 1 {
+                RankStep::Never
+            } else {
+                RankStep::Any
+            },
+            ..ANY_SUIT
+        },
+        empty: EmptyAccepts::Any,
+    }));
+}
+
+/// One foundation of each suit goes up from the Ace and one down from the King.
+pub(in crate::games) fn half_go_down(spec: &mut GameSpec) {
+    let homes = spec.zones.iter_mut().filter(|zone| zone.role == Foundation);
+    for (i, home) in homes.enumerate() {
+        home.fixed_suit = Some(Suit::ALL[i % 4]);
+        let (first, rank) = if i < 4 {
+            (Rank::Ace, RankStep::Ascending)
+        } else {
+            (Rank::King, RankStep::Descending)
+        };
+        home.onto_override = Some(Link { rank, ..SAME_SUIT });
+        home.empty_override = Some(EmptyAccepts::Rank(first));
+    }
 }

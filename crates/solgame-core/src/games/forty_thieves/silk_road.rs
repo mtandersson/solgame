@@ -51,4 +51,4 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         navigation: Navigation::Piles,
     },
 )
-.also_called(&["Josephine"]);
+.also_called(&["Josephine", "Forty Bandits"]);

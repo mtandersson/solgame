@@ -861,11 +861,13 @@ pub fn together_choices(spec: &GameSpec, chosen: HouseRules) -> Vec<Together> {
 }
 
 /// Whether the game has cells for any card. A run may not fit in cells that
-/// each take one suit.
+/// each take one suit, and a cell that holds a pile is not counted as room.
 fn has_cells(spec: &GameSpec) -> bool {
-    spec.zones
-        .iter()
-        .any(|zone| zone.role == ZoneRole::Cell && zone.fixed_suit.is_none())
+    spec.zones.iter().any(|zone| {
+        zone.role == ZoneRole::Cell
+            && zone.fixed_suit.is_none()
+            && zone.capacity.is_none_or(|most| most == 1)
+    })
 }
 
 /// Whether every card that may lie on another by `inner` may do so by `outer`.
@@ -1250,6 +1252,27 @@ mod tests {
             decks,
             ..HouseRules::default()
         }
+    }
+
+    #[test]
+    fn games_with_two_kinds_of_homes_take_more_decks() {
+        for id in ["fifteen", "wheatsheaf"] {
+            for decks in [1, 3, 4] {
+                assert!(sized(None, None, Some(decks)).apply(id).is_ok(), "{id}");
+            }
+        }
+    }
+
+    /// Only single cards fit in the room that a run is measured by.
+    #[test]
+    fn a_cell_that_holds_a_pile_does_not_carry_runs() {
+        let rules = HouseRules {
+            together: Some(Together::Spaces),
+            ..HouseRules::default()
+        };
+        assert!(rules.apply("squadron").is_err(), "it already does");
+        assert!(rules.apply("soother").is_err());
+        assert!(!has_cells(registry::lookup_str("soother").unwrap().spec()));
     }
 
     #[test]

@@ -28,4 +28,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, do
     difficulty: Difficulty::Moderate,
     tags: &["four decks", "same suit", "draw one", "no redeal"],
     navigation: Navigation::Piles,
-});
+})
+.also_called(&["Carnation"]);

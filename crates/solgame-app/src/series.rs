@@ -411,4 +411,32 @@ mod tests {
             assert_eq!(Series::decode(damaged), None, "{damaged}");
         }
     }
+
+    #[test]
+    fn series_are_loaded_changed_and_saved() -> io::Result<()> {
+        let folder = crate::appearance::TestFolder::new("series");
+        let file = folder.0.join(FILE);
+        let restart = || {
+            BOOK.take();
+            load();
+        };
+        restart();
+        assert_eq!(list(), []);
+        change(|list| list.push(series()))?;
+        let [first, second] = [0, 1].map(|leg| table(series().legs[leg]));
+        assert_eq!(caption(second.deal()).as_deref(), Some("Game 2 of 3"));
+        assert_eq!(find(table(leg("freecell", 9)).deal()), None);
+        assert!(!note_win(&second.progress(4), false), "not its turn yet");
+        let mut win = first;
+        assert!(note_win(&win.won(50), false));
+        restart();
+        assert_eq!(list()[0].won(), 1);
+        assert_eq!(find(second.deal()), Some((0, 1)));
+        // A file from another build stays as it is.
+        std::fs::write(&file, "solgame-series-v9\n")?;
+        assert!(change(Vec::clear).is_err());
+        assert_eq!(std::fs::read_to_string(&file)?, "solgame-series-v9\n");
+        BOOK.take();
+        Ok(())
+    }
 }

@@ -161,24 +161,30 @@ pub fn take_choice() -> Option<Choice> {
     PENDING.with(|p| p.borrow_mut().take())
 }
 
+fn button_at(series: bool, mouse: Vec2) -> Option<Choice> {
+    let hit = (0..BUTTONS.len()).find(|&i| button(i).contains(mouse))?;
+    Some(buttons(series)[hit].0)
+}
+
+fn close_with(choice: Choice) {
+    STATE.set(None);
+    PENDING.set(Some(choice));
+}
+
 pub fn input(pressed: bool) {
     use KeyCode::*;
     let mouse = frame().cursor();
-    STATE.with(|cell| {
+    let choice = STATE.with(|cell| {
         let mut slot = cell.borrow_mut();
-        let Some(state) = slot.as_mut() else { return };
-        let choice = if is_key_pressed(Escape) {
+        let state = slot.as_mut()?;
+        if is_key_pressed(Escape) {
             Some(Choice::Close)
         } else if is_key_pressed(F5) {
             Some(Choice::Statistics)
         } else if keys::confirm() || is_key_pressed(Space) {
             Some(buttons(state.series)[state.focus].0)
         } else if pressed {
-            buttons(state.series)
-                .iter()
-                .enumerate()
-                .find(|&(i, _)| button(i).contains(mouse))
-                .map(|(_, b)| b.0)
+            button_at(state.series, mouse)
         } else {
             let tab = is_key_pressed(Tab);
             let back = is_key_pressed(Left) || is_key_pressed(Up) || tab && keys::shift();
@@ -186,12 +192,11 @@ pub fn input(pressed: bool) {
                 state.focus = navigate(state.focus, back);
             }
             None
-        };
-        if let Some(choice) = choice {
-            *slot = None;
-            PENDING.with(|p| *p.borrow_mut() = Some(choice));
         }
     });
+    if let Some(choice) = choice {
+        close_with(choice);
+    }
 }
 
 pub fn draw() {
@@ -374,5 +379,31 @@ mod tests {
                 assert!(!button(i).overlaps(&button(i - 1)));
             }
         }
+    }
+
+    #[test]
+    fn a_choice_closes_the_panel_and_is_carried_out_once() {
+        let saved = |series| Saved {
+            before: None,
+            recorded: true,
+            saved: true,
+            series,
+            helped: false,
+            warned: false,
+        };
+        for (series, first) in [(false, Choice::New), (true, Choice::Series)] {
+            let choices = [first, Choice::Replay, Choice::Statistics, Choice::Close];
+            for (i, expected) in choices.into_iter().enumerate() {
+                open(win(5000, 90), saved(series));
+                assert!(pending() && take_choice().is_none());
+                let choice = button_at(series, button(i).center()).unwrap();
+                assert_eq!(choice, expected);
+                close_with(choice);
+                assert!(!pending());
+                assert_eq!(take_choice(), Some(expected));
+                assert_eq!(take_choice(), None);
+            }
+        }
+        assert_eq!(button_at(false, PANEL.point()), None);
     }
 }

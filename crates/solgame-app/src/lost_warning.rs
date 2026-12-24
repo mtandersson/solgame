@@ -49,6 +49,22 @@ impl Watch {
         history: &Store,
         said: impl FnOnce() -> String,
     ) {
+        let start = macroquad::time::get_time();
+        let in_time = || macroquad::time::get_time() - start < SHARE;
+        self.update(on, busy, game, deal, history, said, in_time);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn update(
+        &mut self,
+        on: bool,
+        busy: bool,
+        game: &RuleGame,
+        deal: Win,
+        history: &Store,
+        said: impl FnOnce() -> String,
+        in_time: impl Fn() -> bool,
+    ) {
         let moves = game.move_count();
         if !on || moves == 0 || game.is_won() {
             *self = Self {
@@ -58,8 +74,7 @@ impl Watch {
         } else if !busy {
             self.note(deal, moves, history);
             self.follow(deal.attempt, game);
-            let start = macroquad::time::get_time();
-            while macroquad::time::get_time() - start < SHARE && self.think(moves) {}
+            while in_time() && self.think(moves) {}
         }
         // Whoever plays on, or only picks another card, has read it and wants to
         // hear about that instead.
@@ -136,4 +151,112 @@ fn fingerprint(game: &RuleGame) -> u64 {
         }
     }
     hasher.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use solgame_app::generic_table::GenericTable;
+
+    fn is_lost(table: &GenericTable) -> bool {
+        DeadEndSearch::judge(&table.game) == Verdict::Dead
+    }
+
+    /// Golf's first legal moves, up to the one that loses the deal.
+    fn lost_deal() -> GenericTable {
+        let mut table = GenericTable::new("golf-non-wrapping", 0).unwrap();
+        while !is_lost(&table) {
+            let action = table.game.legal_actions()[0];
+            table.execute(action).unwrap();
+        }
+        table
+    }
+
+    fn look(watch: &mut Watch, table: &GenericTable, history: &Store, said: &str) -> bool {
+        let deal = table.progress();
+        watch.update(
+            true,
+            false,
+            &table.game,
+            deal,
+            history,
+            || said.into(),
+            || true,
+        );
+        showing()
+    }
+
+    #[test]
+    fn the_warning_comes_when_the_deal_is_lost_and_goes_with_undo() {
+        let dir = std::env::temp_dir().join(format!("solgame-lost-warning-{}", std::process::id()));
+        let history = Ok(History::new(dir.clone()));
+        let mut table = lost_deal();
+        let mut watch = Watch::default();
+        // Nothing is looked for while a dialog is open.
+        let deal = table.progress();
+        watch.update(true, true, &table.game, deal, &history, String::new, || {
+            true
+        });
+        assert!(!showing());
+        assert!(look(&mut watch, &table, &history, ""));
+        assert!(look(&mut watch, &table, &history, ""), "it stays");
+        assert!(!look(&mut watch, &table, &history, "Four of clubs"));
+        assert!(look(&mut watch, &table, &history, ""));
+        // One move back it may still be lost, now that the next card is known.
+        let lost = table.game.move_count();
+        while is_lost(&table) {
+            table.undo();
+            assert_eq!(look(&mut watch, &table, &history, ""), is_lost(&table));
+        }
+        assert!(table.game.move_count() > 0);
+        while table.game.move_count() < lost {
+            table.redo();
+        }
+        assert!(look(&mut watch, &table, &history, ""));
+        // Said once: whoever plays on has read it.
+        let action = table.game.legal_actions()[0];
+        table.execute(action).unwrap();
+        assert!(!look(&mut watch, &table, &history, ""));
+        watch.update(
+            false,
+            false,
+            &table.game,
+            deal,
+            &history,
+            String::new,
+            || true,
+        );
+        assert!(!showing());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_deal_played_with_the_warning_on_is_noted_after_the_first_move() {
+        let dir = std::env::temp_dir().join(format!("solgame-warned-{}", std::process::id()));
+        let history = Ok(History::new(dir.clone()));
+        let warned = |table: &GenericTable| {
+            let deal = table.progress();
+            history.as_ref().unwrap().is_warned(deal.attempt)
+        };
+        let mut table = GenericTable::new("freecell", 5).unwrap();
+        let mut watch = Watch::default();
+        look(&mut watch, &table, &history, "");
+        assert!(!warned(&table));
+        let action = table.game.legal_actions()[0];
+        table.execute(action).unwrap();
+        let deal = table.progress();
+        watch.update(
+            false,
+            false,
+            &table.game,
+            deal,
+            &history,
+            String::new,
+            || false,
+        );
+        assert!(!warned(&table), "the warning is off");
+        look(&mut watch, &table, &history, "");
+        assert!(warned(&table));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

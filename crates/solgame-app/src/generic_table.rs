@@ -2085,6 +2085,10 @@ mod tests {
             assert_eq!(t.game.move_count(), moves);
         }
         assert_eq!(t.message, "No proven safe automatic move.");
+        // The board is not judged again until it changes.
+        t.message = "";
+        run_ticks(&mut t, &mut now, 3);
+        assert_eq!(t.message, "");
         // A temporary input block neither pauses nor speeds up Auto.
         t.advance_autoplay(now + 0.3, true);
         assert!(t.autoplay_enabled() && t.autoplay);
@@ -2093,6 +2097,9 @@ mod tests {
         assert!(!t.autoplay_enabled() && !t.autoplay);
         t.toggle_autoplay();
         assert!(t.autoplay_enabled() && t.autoplay);
+        t.message = "";
+        run_ticks(&mut t, &mut now, 3);
+        assert_eq!(t.message, "No proven safe automatic move.");
     }
 
     #[test]

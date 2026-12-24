@@ -377,6 +377,7 @@ fn wrap(text: &str, width: f32, measure: impl Fn(&str) -> f32) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::appearance::TestFolder;
 
     fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("solgame-notes-{}-{name}", std::process::id()));
@@ -399,15 +400,53 @@ mod tests {
 
     #[test]
     fn golf_notes_written_under_the_old_key_still_open() -> std::io::Result<()> {
-        let dir = scratch("golf-old-key");
-        std::fs::create_dir_all(&dir)?;
-        // The loader falls back to the old key's file only when the new one is absent.
-        let old = Some(dir.join("golf.txt"));
-        std::fs::write(old.as_ref().unwrap(), "Draw early.")?;
-        assert_eq!(load(&old), "Draw early.");
-        assert!(solgame_app::spec_game::SpecGame::from_key("golf")
-            .is_some_and(|game| game.id() == "golf-non-wrapping"));
-        std::fs::remove_dir_all(dir)
+        let folder = TestFolder::new("golf-notes");
+        std::fs::create_dir(folder.0.join("notes"))?;
+        let old = folder.0.join("notes/golf.txt");
+        std::fs::write(&old, "Draw early.")?;
+        let mut notes = Notes::open("golf-non-wrapping", "Golf", 42);
+        assert_eq!(notes.text, "Draw early.");
+        // Clearing it must not bring the old note back.
+        notes.text.clear();
+        notes.dirty = true;
+        assert!(notes.save() && !old.exists());
+        assert_eq!(Notes::open("golf-non-wrapping", "Golf", 42).text, "");
+        Ok(())
+    }
+
+    #[test]
+    fn typed_text_is_saved_when_the_page_changes_or_closes() {
+        let folder = TestFolder::new("typed-notes");
+        let file = |name: &str| std::fs::read_to_string(folder.0.join("notes").join(name)).ok();
+        let mut notes = Notes::open("freecell", "FreeCell", 5);
+        notes.switch(Scope::Deal);
+        assert_eq!(file("freecell.txt"), None, "looking writes nothing");
+        notes.push("Hard");
+        notes.switch(Scope::Patience);
+        assert_eq!(file("freecell@5.txt").as_deref(), Some("Hard"));
+        assert_eq!(notes.text, "");
+        notes.push("Fun");
+        assert!(matches!(notes.finish(), Outcome::Close));
+        assert_eq!(file("freecell.txt").as_deref(), Some("Fun"));
+        let mut other = Notes::open("freecell", "FreeCell", 6);
+        assert_eq!(other.text, "Fun");
+        other.switch(Scope::Deal);
+        assert_eq!(other.text, "", "another deal has its own note");
+    }
+
+    #[test]
+    fn a_failed_save_keeps_the_text_until_it_is_given_up() {
+        let folder = TestFolder::new("failed-notes");
+        std::fs::write(folder.0.join("notes"), "a file in the way").unwrap();
+        let mut notes = Notes::open("freecell", "FreeCell", 5);
+        notes.push("Kept");
+        notes.switch(Scope::Deal);
+        assert!(notes.failed && notes.scope == Scope::Patience);
+        assert_eq!(notes.text, "Kept");
+        let mut notes = Notes::open("freecell", "FreeCell", 5);
+        notes.push("Kept");
+        assert!(matches!(notes.finish(), Outcome::Open));
+        assert!(matches!(notes.finish(), Outcome::Close));
     }
 
     #[test]
@@ -431,14 +470,11 @@ mod tests {
 
     #[test]
     fn scopes_use_separate_files_and_unsafe_keys_are_refused() {
+        let _folder = TestFolder::new("note-paths");
         let patience = path("double-klondike", Scope::Patience, 7);
         let deal = path("double-klondike", Scope::Deal, 7);
-        // Without a home folder both are None; with one they must differ.
-        assert_eq!(patience.is_some(), deal.is_some());
-        if let (Some(a), Some(b)) = (&patience, &deal) {
-            assert_ne!(a, b);
-            assert!(b.ends_with("notes/double-klondike@7.txt"));
-        }
+        assert!(patience.unwrap().ends_with("notes/double-klondike.txt"));
+        assert!(deal.unwrap().ends_with("notes/double-klondike@7.txt"));
         for bad in ["", "../x", "a/b", "a.b", "a b"] {
             assert_eq!(path(bad, Scope::Patience, 1), None, "{bad:?}");
         }

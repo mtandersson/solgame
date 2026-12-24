@@ -19,6 +19,16 @@ pub(in crate::games) const SAME_SUIT: Link = Link {
     suit: SuitRule::Same,
     ..ANY_SUIT
 };
+/// Down in one suit, and a King lies on an Ace.
+pub(in crate::games) const ROUND_IN_SUIT: Link = Link {
+    rank: RankStep::DescendingWrap,
+    ..SAME_SUIT
+};
+/// Down in any suit, and a King lies on an Ace.
+pub(in crate::games) const ROUND: Link = Link {
+    rank: RankStep::DescendingWrap,
+    ..LOOSE
+};
 pub(in crate::games) const ALTERNATING: Link = Link {
     colour: ColourRule::Alternating,
     ..ANY_SUIT
@@ -144,8 +154,10 @@ impl Table {
             role: Tableau,
             columns: self.columns,
         }];
+        // With a stock the cells start empty.
+        let dealt_cells = if stock { 0 } else { self.cells };
         deal.extend(
-            [(self.cells, Cell), (self.reserves, Reserve)]
+            [(dealt_cells, Cell), (self.reserves, Reserve)]
                 .into_iter()
                 .filter(|&(piles, _)| piles > 0)
                 .map(|(_, role)| DealStep::RoundRobin {
@@ -234,6 +246,26 @@ impl Table {
             ..GameSpec::named(identity)
         }
     }
+}
+
+/// A game whose only cell stands beside the columns, takes any number of cards
+/// and starts with some.
+pub(in crate::games) fn with_deep_cell(mut spec: GameSpec, cards: u8) -> Arc<GameSpec> {
+    let columns = spec.zones_of(Tableau).len() as u8;
+    let cell = spec.first_of(Cell).expect("the recipe has a cell");
+    let zone = &mut spec.zones[cell.index()];
+    zone.grid = (columns, 1);
+    zone.layout = Layout::FanDown;
+    zone.capacity = Some(52 * spec.decks);
+    spec.deal.insert(
+        1,
+        DealStep::BatchEach {
+            role: Cell,
+            count: cards,
+            face_up: true,
+        },
+    );
+    spec.finish()
 }
 
 /// Deal the columns row by row instead: a hidden row, an open one, and so on.

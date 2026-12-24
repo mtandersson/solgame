@@ -1,15 +1,5 @@
 use crate::games::prelude::*;
-use crate::games::spider::table::{Finish, Table, ANY_SUIT, KINGS_ONLY, SAME_SUIT};
-
-/// Down in rank, and a King lies on an Ace.
-const ROUND: Link = Link {
-    rank: RankStep::DescendingWrap,
-    ..ANY_SUIT
-};
-const ROUND_IN_SUIT: Link = Link {
-    suit: SuitRule::Same,
-    ..ROUND
-};
+use crate::games::spider::table::{Finish, Table, KINGS_ONLY, ROUND, ROUND_IN_SUIT, SAME_SUIT};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("brown-recluse", "Brown Recluse", None);
 

@@ -1,5 +1,5 @@
 //! Openings, building rules, stock rows and finished runs of the Spider,
-//! Scorpion and Yukon relatives added in #870 and #1020, checked against rules written
+//! Scorpion and Yukon relatives added in #870, #1000 and #1020, checked against rules written
 //! out here rather than against the specs.
 use solgame_core::engine::{
     registry, save::SaveGame, Action, CardState, Game as _, Outcome, RuleGame, ZoneId, ZoneRole,
@@ -64,6 +64,8 @@ struct Case {
     cells: (usize, usize),
     /// A cell takes any number of cards.
     deep: bool,
+    /// Nothing goes home: the cards are sorted in the columns.
+    sorted: bool,
     /// The waste, or else the stock, fills empty columns.
     refill: bool,
     reserves: usize,
@@ -85,6 +87,7 @@ fn cases() -> Vec<Case> {
         rows,
         cells: (0, 0),
         deep: false,
+        sorted: false,
         refill: false,
         reserves: 0,
     };
@@ -246,6 +249,7 @@ fn cases() -> Vec<Case> {
         Case {
             runs: None,
             kings_only: true,
+            sorted: true,
             refill: true,
             ..round(spider("brown-recluse", &[(10, (1, 1))], Rows::Waste(0)))
         },
@@ -265,6 +269,48 @@ fn cases() -> Vec<Case> {
             ))
         },
         scorpion("double-russian-spider", &double_russian, Rows::None),
+        scorpion("ukrainian-solitaire", &yukon, Rows::None),
+        Case {
+            kings_only: false,
+            ..scorpion("kiev", &[(7, (4, 1))], Rows::All)
+        },
+        Case {
+            onto: SuitRound,
+            kings_only: false,
+            ..scorpion("dnieper", &[(7, (4, 1))], Rows::All)
+        },
+        Case {
+            kings_only: false,
+            ..scorpion(
+                "sevastopol",
+                &[3, 4, 3, 4, 3, 4, 3].map(|height| (1, (height, 1))),
+                Rows::All,
+            )
+        },
+        scorpion("scorpion-ii", &[(3, (7, 4)), (4, (7, 7))], Rows::All),
+        Case {
+            group: Some(AnySuit),
+            ..spider("rachel", &[(6, (1, 1))], Rows::Waste(0))
+        },
+        Case {
+            group: Some(AnySuit),
+            ..spider("baby-spiderette", &steps(1..=7, Some(1)), Rows::WhenFull)
+        },
+        Case {
+            cells: (1, 2),
+            deep: true,
+            ..spider("long-tail", &[(5, (1, 1))], Rows::All)
+        },
+        Case {
+            cells: (1, 0),
+            ..spider("spider-web", &[(3, (4, 4)), (4, (3, 3))], Rows::All)
+        },
+        Case {
+            group: Some(Round),
+            runs: Some(AnySuit),
+            cells: (1, 0),
+            ..round(spider("manx", &[(4, (1, 1))], Rows::All))
+        },
     ];
     for case in &mut cases {
         case.decks = match case.id {
@@ -360,8 +406,7 @@ fn openings_match_the_written_rules() {
         assert_eq!(all_cards(&game), total, "{}", case.id);
         assert_eq!(
             sizes(&game, ZoneRole::Foundation),
-            // Brown Recluse sorts the cards in the columns.
-            vec![0; if case.refill { 0 } else { total / 13 }],
+            vec![0; if case.sorted { 0 } else { total / 13 }],
             "{}",
             case.id
         );
@@ -602,7 +647,7 @@ fn play_follows_the_written_rules() {
         let expected = [
             true,
             true,
-            case.runs.is_none() && !case.refill,
+            case.runs.is_none() && !case.sorted,
             case.cells.0 > 0,
         ];
         assert_eq!(seen.map(|n| n > 0), expected, "{}: {seen:?}", case.id);

@@ -1,40 +1,16 @@
 use crate::games::prelude::*;
-use crate::games::spider::table::{Table, ROWS};
+use crate::games::spider::table::{with_deep_cell, Table, ROWS};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("short-tail", "Short Tail", None);
 
 pub fn short_tail() -> Arc<GameSpec> {
-    let mut spec = Table {
+    let spec = Table {
         cells: 1,
         rows: Some(ROWS),
         ..Table::spider(2, vec![(1, 1); 8])
     }
     .spec(IDENTITY);
-    for zone in spec
-        .zones
-        .iter_mut()
-        .filter(|zone| zone.role == ZoneRole::Cell)
-    {
-        // Beside the eight columns.
-        zone.grid = (8, 1);
-        zone.layout = Layout::FanDown;
-        zone.capacity = Some(104);
-    }
-    let cell = spec.deal.iter_mut().find(|step| {
-        matches!(
-            step,
-            DealStep::RoundRobin {
-                role: ZoneRole::Cell,
-                ..
-            }
-        )
-    });
-    *cell.expect("the cell gets cards") = DealStep::BatchEach {
-        role: ZoneRole::Cell,
-        count: 2,
-        face_up: true,
-    };
-    spec.finish()
+    with_deep_cell(spec, 2)
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, short_tail, CatalogDetails {

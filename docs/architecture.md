@@ -79,6 +79,9 @@ another revision instead of guessing.
 - `host.rs` holds what the window shares with the table: the menu commands, the
   keys, the confirmation dialogs, and `Projection`, which turns window
   coordinates into board coordinates.
+- `main.rs` holds the window's loop. `open_dialog.rs` says what lies over the table:
+  one dialog at a time, which takes all input. `menu_frame.rs` carries out the menu
+  choices, and `deal_ledger.rs` writes down deals that were lost, given up or won.
 - `board_frame.rs` runs a frame as dispatch, tick and draw. `board_render.rs`
   draws the board.
 - `toolkit` and `ui` hold the dialogs. They reach Macroquad only through

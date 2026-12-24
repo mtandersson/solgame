@@ -43,9 +43,6 @@ impl Engine {
         let baseline = (pixels * 1.4).ceil();
         let width = (layout.width * pixels / LAID_OUT + 2. * room).ceil();
         let height = (pixels * 2.1).ceil();
-        if width > 8192. || height > 8192. {
-            return None;
-        }
         let size = (width as u16, height as u16);
         let start = vec2(room, baseline);
         let mut bytes = platform::paint_text(

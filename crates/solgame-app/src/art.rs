@@ -4,7 +4,6 @@ use solgame_core::{Card, Suit};
 
 mod backs;
 mod illustrated;
-#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
 mod letters;
 mod patterns;
 mod svg;
@@ -101,7 +100,6 @@ fn before_text(text: &str, size: f32, bold: bool) {
 
 /// Text width in logical units, using the same face as `words`.
 pub fn text_width(text: &str, size: f32) -> f32 {
-    #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
     if let Some(width) = letters::width(text, size, false) {
         return width;
     }
@@ -111,7 +109,6 @@ pub fn text_width(text: &str, size: f32) -> f32 {
 /// How far from the start of a text the caret after its last character stands:
 /// to the right of it, or to the left where the text runs from right to left.
 pub fn text_end(text: &str, size: f32) -> f32 {
-    #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
     if let Some(end) = letters::end(text, size) {
         return end;
     }
@@ -162,7 +159,6 @@ pub fn shortened(text: &str, size: f32, max: f32) -> std::borrow::Cow<'_, str> {
 
 /// Draw regular text; `y` is the baseline.
 pub fn words(text: &str, x: f32, y: f32, size: f32, color: Color) {
-    #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
     if letters::draw(text, vec2(x, y), size, color, false) {
         return;
     }
@@ -171,7 +167,6 @@ pub fn words(text: &str, x: f32, y: f32, size: f32, color: Color) {
 
 /// Draw bold text for headings and buttons.
 pub fn strong(text: &str, x: f32, y: f32, size: f32, color: Color) {
-    #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
     if letters::draw(text, vec2(x, y), size, color, true) {
         return;
     }

@@ -27,11 +27,13 @@ image-webp = "0.2"
 resvg = { version = "0.51", default-features = false, features = ["raster-images", "text"] }
 solgame-core = { path = "../solgame-core" }
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+piet-common = "0.8"
+
 [target.'cfg(target_os = "linux")'.dependencies]
 accesskit = { version = "0.25.1", optional = true }
 accesskit_unix = { version = "0.24", optional = true }
 pangocairo = "0.21"
-piet-common = "0.8"
 rustbus = "0.19"
 x11rb = { version = "0.14", features = ["randr", "res"] }
 

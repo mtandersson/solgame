@@ -1,10 +1,82 @@
-# Screen reader support: findings and plan (#183)
+# Screen reader support (#183, #1037)
 
-## Where we are
-Solgame draws everything itself with Macroquad (Miniquad underneath). There is no
-native widget tree, so platform screen readers (Orca/AT-SPI on Linux, VoiceOver on
-macOS, Narrator/NVDA on Windows) see one opaque window. Keyboard play already works
-for every game, which is the prerequisite for any screen reader story.
+## Desktop and browser preview
+
+On Linux start Orca, or on macOS enable VoiceOver. From the repository root
+run the following command (inside `nix develop` on Linux).
+
+```sh
+cargo run --locked --features screen-reader --bin solgame
+```
+
+The desktop feature is off by default. The original `accesskit` flag remains
+an alias. For a disposable Klondike Draw 1 deal append `-- --seed 5`.
+Without a seed, the opening chooser announces the selected game. Press
+Enter to start it. When a saved deal is offered, Enter continues it and N
+replaces it with a new deal.
+
+### Linux
+
+AccessKit publishes a window, dialog focus and a polite status region over
+the native AT-SPI bus. An initially empty region lets the first focus sentence
+arrive as a change. The adapter only requests game text while active and
+focused. Consecutive commands with identical results alternate an invisible
+word joiner in the label. Redraws alone leave the label unchanged.
+
+### macOS
+
+Solgame posts AppKit's `NSAccessibilityAnnouncementRequestedNotification`
+on the key window when VoiceOver is enabled. Each new command can post a
+fresh notification with the same text. No custom speech engine is needed.
+Miniquad 0.4.11 makes its view first responder and shows the window before
+Solgame runs. This is too late for AccessKit's macOS subclassing adapter.
+
+The native path has been type-checked for Apple Silicon and Intel. Test on a
+Mac with VoiceOver, including switching windows and enabling VoiceOver in
+the middle of a deal. Check that the selected game, each action and the
+return from Help are spoken once.
+
+### Browser
+
+Run `nix develop -c bash scripts/build-web.sh --serve` and open the local
+page. Web builds include a polite, atomic ARIA status region. It stays
+inside the fullscreen container while keyboard focus stays on the canvas.
+The page copies UTF-8 from Wasm into plain text. Deploy the new page and
+Wasm together. Run `node scripts/test-web-buffers.mjs` to check the imports.
+
+The game area has the ARIA application role so that Orca enters focus mode
+and passes game keys to the canvas. Chromium exposed the status region in
+its accessibility tree in windowed and fullscreen modes. With Chromium in
+Xvfb, Orca logged speech requests for the chooser, initial position, draw,
+cancellation, waste and a second draw after entering fullscreen.
+
+### Controls and scope
+
+Try D to draw, U to undo, Tab to move between piles, Up and Down to move
+within an exposed run, Enter to select, and Escape to cancel. F1 moves focus
+to the Help dialog. Dismissing it restores the board announcement.
+The keyboard stops at the first exposed card in a Klondike column. The
+announcer tests cover concealed cards that the keyboard cannot reach.
+
+The preview announces game state and dialog titles. Individual controls,
+piles and cards still need accessible nodes and bounds for mouse review.
+Windows is outside the scope of this preview.
+
+### Linux verification
+
+Orca 51.1 ran in an isolated Xvfb session with a private D-Bus and AT-SPI
+registry. A keyboard replay of `crates/solgame-core/tests/fixtures/seed-5.replay`
+won the deal. The initial position and 839 keystrokes produced 840 AT-SPI
+announcements. Each matched one Orca `SPEECH: Speak` entry in order. Separate
+checks covered undo, selection cancellation, Help and startup without a bus.
+
+This checks the text passed to speech synthesis. A player should still try a
+deal by ear on a regular desktop to assess pacing, interruptions and navigation.
+
+## Original assessment
+
+Solgame draws its own interface with Macroquad and Miniquad. Without an
+accessibility bridge, screen readers see one opaque window.
 
 ## Options considered
 1. **AccessKit adapters** (`accesskit_unix`, `accesskit_macos`, `accesskit_windows`).
@@ -48,14 +120,6 @@ shares that path directly. A move sentence replaces the table's own "Moved." or
 still show. Resuming a saved deal clears the remembered sentences so the last
 replayed move is not announced as new.
 
-## Follow-up tickets
-1. Announcer + status-bar text for focus and moves.
-2. AccessKit spike (Linux/AT-SPI first, since Linux is the primary platform).
-3. Model toolbar, piles and cards as accessible nodes.
-
-Note: this is an assessment from the libraries' documented designs, not yet verified
-against a prototype; the spike in step 2 should confirm Miniquad window-handle access.
-
 ## Desktop acceptance checks for the bridge
 
 Test with Orca on Linux and a disposable draw-one deal. Tab from stock to
@@ -73,8 +137,7 @@ focused node into view. The magnifier alone supplies no accessible tree.
 
 Checked against the vendored sources (`miniquad` 0.4.11 as locked, `macroquad` 0.4.16)
 and the published AccessKit crates (`accesskit_unix` 0.24, `accesskit_macos` 0.27,
-`accesskit_windows` 0.35). Nothing was run against a screen reader: this container has
-no AT-SPI session, so the Linux result below is from the APIs, not from Orca.
+`accesskit_windows` 0.35). The table below records the original API review. See the Linux verification above for the subsequent Orca run.
 
 **What Miniquad gives us.** The only native-handle accessor in `miniquad::window` is
 `apple_view()` (and `apple_view_ctrl()` on iOS), behind `target_vendor = "apple"`. There
@@ -84,20 +147,8 @@ is no public accessor for the X11 display/window, the Wayland surface or the Win
 | Platform | Adapter | What it needs | Verdict |
 |---|---|---|---|
 | Linux (AT-SPI) | `accesskit_unix::Adapter::new(activation, action, deactivation)` | No window handle. Optionally `set_root_window_bounds` (X11 only, for mouse review) and `update_window_focus_state` | **Go.** We can drive it from our own loop with the focus state we already track. Bounds can be skipped or approximated at first. |
-| macOS | `accesskit_macos::SubclassingAdapter::new(view, ...)` | An `NSView*` | **Go.** `miniquad::window::apple_view()` returns it. |
+| macOS | `accesskit_macos::SubclassingAdapter::new(view, ...)` | An `NSView*` | The view is available too late for safe subclassing. See the AppKit path above. |
 | Windows | `accesskit_windows::SubclassingAdapter::new(hwnd, ...)` | An `HWND`, and construction before the window is first shown (it panics if visible) | **No-go as is.** Miniquad exposes no `HWND`, and our code only runs after the window exists. Needs a small Miniquad patch or fork that exposes the handle (and ideally a hook before show), or the bridge is skipped on Windows until then. |
 
-**Recommended next steps.** (1) Behind an `accesskit` cargo feature, add a Linux adapter
-with a window root node and one polite live-region node whose name is the latest
-announcement text (`announcer`), updated only when the text changes; verify with Orca on
-a real GNOME session. (2) Reuse the same tree builder on macOS through `apple_view()`.
-(3) Open a separate ticket for the Windows handle. Modelling the toolbar, piles and
-cards as nodes stays the later ticket. The feature must stay off by default and off the
-hot path.
-
-**Risks to check in the prototype:** the AT-SPI bridge runs its own thread and D-Bus
-connection (it must not block the render loop and must degrade silently with no a11y
-bus); a live region needs a stable node id and a text change to be announced, so
-repeating the same sentence needs a counter in the node name; and macOS needs the
-adapter created on the main thread before the first frame.
-
+Next, expose toolbar controls, piles, cards and dialog contents with bounds
+that follow the magnifier. Verify native announcements with VoiceOver.

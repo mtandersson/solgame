@@ -8,6 +8,15 @@ fn git(args: &[&str]) -> Option<String> {
 }
 
 fn main() {
+    // The browser ships its live region with the page. Desktop bridges are opt-in.
+    println!("cargo:rustc-check-cfg=cfg(screen_reader)");
+    let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap();
+    if std::env::var("CARGO_CFG_TARGET_ARCH").unwrap() == "wasm32"
+        || (cfg!(feature = "screen-reader") && matches!(os.as_str(), "linux" | "macos"))
+    {
+        println!("cargo:rustc-cfg=screen_reader");
+    }
+
     println!("cargo:rerun-if-changed=build.rs");
     // The log of HEAD grows on every commit and checkout. Naming a missing file
     // would rebuild every time, so a source archive without git skips it.

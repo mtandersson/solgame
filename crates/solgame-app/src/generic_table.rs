@@ -55,6 +55,8 @@ pub struct GenericTable {
     last_move: std::cell::RefCell<Option<LastMove>>,
     /// Bumped on every move, undo and redo so a cached sentence never outlives its board.
     serial: u64,
+    #[cfg(screen_reader)]
+    command_pending: bool,
     motions: Vec<TableMotion>,
     /// A run being shown card by card, and how fast; zero shows none.
     supermove: Option<Supermove>,
@@ -198,6 +200,8 @@ impl GenericTable {
             announcer: Default::default(),
             last_move: Default::default(),
             serial: 0,
+            #[cfg(screen_reader)]
+            command_pending: false,
             motions: Vec::new(),
             supermove: None,
             supermove_speed: 0.,
@@ -1024,6 +1028,7 @@ impl GenericTable {
     }
 
     pub fn toggle_autoplay(&mut self) {
+        self.begin_command();
         self.stop_finish();
         self.inherit_autoplay(!self.auto.enabled, true);
         self.selected = None;
@@ -1402,6 +1407,28 @@ impl GenericTable {
         self.game.can_redo()
     }
 
+    /// Retire the last result before dispatch, even if the command ends up
+    /// leaving both the board and focus unchanged.
+    pub fn begin_command(&mut self) {
+        #[cfg(screen_reader)]
+        {
+            self.command_pending = true;
+        }
+        self.clear_feedback();
+    }
+
+    /// A modal takes focus away from the table without playing a move.
+    pub fn clear_feedback(&mut self) {
+        self.last_move.take();
+        self.message = "";
+    }
+
+    /// Consume once per frame so identical commands can be distinguished from redraws.
+    #[cfg(screen_reader)]
+    pub fn take_command(&mut self) -> bool {
+        std::mem::take(&mut self.command_pending)
+    }
+
     /// What a screen reader or the status bar says now: the last move while it is
     /// fresh, then where focus is. Rebuilt only when focus, selection or the
     /// board changes, so redraws and animation frames never repeat it.
@@ -1413,7 +1440,13 @@ impl GenericTable {
             match last.as_mut() {
                 Some(m) if m.moves == self.game.move_count() => {
                     let pinned = *m.focus.get_or_insert(self.focus);
-                    (pinned == self.focus).then(|| m.text.clone())
+                    if pinned == self.focus && self.selected.is_none() {
+                        Some(m.text.clone())
+                    } else {
+                        // Returning to this pile must not revive an old move.
+                        last.take();
+                        None
+                    }
                 }
                 _ => None,
             }
@@ -1933,6 +1966,20 @@ mod tests {
     }
 
     #[test]
+    fn a_dialog_or_menu_command_retires_the_last_draw() {
+        let mut t = table(42);
+        t.draw();
+        assert!(t.announcement().starts_with("Drew "));
+        t.clear_feedback();
+        assert_eq!(t.announcement(), "Stock, 23 cards");
+        t.draw();
+        assert!(t.announcement().starts_with("Drew "));
+        t.toggle_autoplay();
+        assert!(t.message.starts_with("Safe autoplay "));
+        assert_eq!(t.announcement(), "Stock, 22 cards");
+    }
+
+    #[test]
     fn announcement_follows_focus_and_moves_without_repeating() {
         let mut t = table(5);
         t.focus = column(&t, 2, 2);
@@ -1962,6 +2009,9 @@ mod tests {
         );
         assert!(said.contains("Turned up"), "{said}");
         t.change_pile(1);
+        assert!(!t.announcement().starts_with("Moved"));
+        t.change_pile(-1);
+        assert_eq!(t.focus.zone, foundation);
         assert!(!t.announcement().starts_with("Moved"));
     }
 

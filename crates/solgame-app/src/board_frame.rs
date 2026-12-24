@@ -146,6 +146,9 @@ impl BoardFrame<'_> {
         if pressed(Escape) || (action.is_some() && !input.left_pressed) {
             *self.keys = true;
         }
+        if pressed(Escape) || action.is_some() {
+            self.active.begin_command();
+        }
         if pressed(Escape) {
             if self.confirm.take().is_none() {
                 self.active.cancel();
@@ -195,6 +198,7 @@ impl BoardFrame<'_> {
                         shared_click(self.active, spot, input.mouse, self.clicks, *self.look);
                     }
                     Some(Gesture::Transfer(from, to)) if self.look.input != InputStyle::Click => {
+                        self.active.begin_command();
                         self.active.transfer(from, to)
                     }
                     _ => {}

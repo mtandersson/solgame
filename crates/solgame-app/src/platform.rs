@@ -110,6 +110,7 @@ mod web {
         safe fn solgame_monotonic_ms() -> f64;
         safe fn solgame_wall_ms() -> f64;
         safe fn solgame_random() -> u32;
+        fn solgame_announce(text: *const u8, len: usize);
         fn solgame_copy(text: *const u8, len: usize);
         /// 0 while the browser decides, 1 when copied, 2 when refused.
         safe fn solgame_copied() -> u32;
@@ -334,6 +335,12 @@ mod web {
             unsafe { solgame_picked_read(bytes.as_mut_ptr(), bytes.len()) };
             bytes
         })
+    }
+
+    #[expect(unsafe_code)]
+    pub fn announce(text: &str) {
+        // SAFETY: the page decodes this UTF-8 slice synchronously and retains no pointer.
+        unsafe { solgame_announce(text.as_ptr(), text.len()) };
     }
 
     /// Let the page ask before closing when something would be lost.

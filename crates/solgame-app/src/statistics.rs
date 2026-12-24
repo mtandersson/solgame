@@ -9,7 +9,7 @@ use crate::{
 use solgame_app::history::{
     AttemptId, Entry, History, Outcome, RecordedScore, Summary, Variant, Win, WinStats,
 };
-use solgame_app::platform::wall_clock;
+use solgame_app::platform::{local_time, wall_clock};
 use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::sync::OnceLock;
@@ -136,7 +136,7 @@ pub struct Statistics {
     selected: usize,
     armed: Option<Option<Variant>>,
     failed: bool,
-    /// Start date and time (UTC) of each listed attempt.
+    /// Start date and local time of each listed attempt.
     pub dates: Vec<String>,
     /// How each listed attempt ended, parallel to the loaded list.
     pub outcomes: Vec<Outcome>,
@@ -299,7 +299,7 @@ impl Statistics {
             .collect();
         self.dates = attempts
             .iter()
-            .map(|(w, _)| date_and_time(w.attempt.started()))
+            .map(|(w, _)| date_and_time(local_time(w.attempt.started())))
             .collect();
         self.outcomes = attempts.iter().map(|(_, o)| *o).collect();
         attempts.into_iter().map(|(w, _)| w).collect()

@@ -281,6 +281,7 @@ miniquad_add_plugin({
             },
             solgame_monotonic_ms: visibleMs,
             solgame_wall_ms: () => Date.now(),
+            solgame_utc_offset: ms => -60 * (new Date(ms).getTimezoneOffset() || 0),
             solgame_random: () => crypto.getRandomValues(new Uint32Array(1))[0],
             // Only descendants of the fullscreen element remain accessible.
             // Miniquad normally expands the canvas alone, excluding the live region.

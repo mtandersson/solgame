@@ -27,7 +27,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, th
     rules: RuleText {
         summary: "Play the open fans and use one draw to free a buried card.",
         layout: "Seventeen fans have three face-up cards and the last fan starts with one. All four foundations start empty.",
-        stock: "When no ordinary move remains, use Redeal (D) to shuffle the fan cards. You can redeal twice.",
+        stock: "Twice in the game, whenever you like, use Redeal (D) to shuffle the fan cards and deal them again.",
         tip: "Save your one draw for a buried card that opens several plays. A redeal does not restore it.",
         moves: &[
             "Move one top card at a time. Build down by one rank in the same suit. Empty fans cannot take cards.",

@@ -33,7 +33,8 @@ impl RuleGame {
                 Err(IllegalMove::NotPlayable)
             };
         }
-        if !self.actions_without_redeal().is_empty() {
+        // Fans can be shuffled at any time; the loose cards of a gap grid have to wait.
+        if self.spec.shuffled_fans().is_none() && !self.actions_without_redeal().is_empty() {
             return Err(IllegalMove::NotPlayable);
         }
         Ok(())

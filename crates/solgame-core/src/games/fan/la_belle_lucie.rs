@@ -23,7 +23,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, la
     rules: RuleText {
         summary: "Uncover Aces from eighteen open fans and shuffle the remaining fans when stuck.",
         layout: "Seventeen fans have three face-up cards and the last fan has one; all four foundations start empty.",
-        stock: "When no card move remains, use Redeal (D) to shuffle the fan cards. You can redeal twice.",
+        stock: "Twice in the game, whenever you like, use Redeal (D) to shuffle the fan cards and deal them again.",
         tip: "Try clearing the easiest path to an Ace before using a redeal.",
         ..RuleText::FROM_SPEC
     },

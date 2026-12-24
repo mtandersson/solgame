@@ -248,7 +248,7 @@ fn bear_river_only_refills_a_fan_that_started_short() -> std::io::Result<()> {
 #[test]
 fn la_belle_lucie_redeal_retains_homes_and_replays_identically() -> std::io::Result<()> {
     let mut table = GenericTable::new(LA_BELLE_LUCIE, 1)?;
-    assert!(!table.game.can_apply(Action::Redeal));
+    assert!(table.game.can_apply(Action::Redeal));
     for (from, to) in [
         (2, 18),
         (5, 20),

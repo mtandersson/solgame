@@ -9,7 +9,7 @@ mod memory;
 
 impl PairMatch {
     /// Whether these two cards go together, wherever they lie.
-    pub(super) fn holds(self, a: Card, b: Card) -> bool {
+    pub(in crate::engine) fn holds(self, a: Card, b: Card) -> bool {
         match self {
             Self::Never | Self::Group(_) => false,
             Self::Sum(sum) => a.rank.value() + b.rank.value() == sum,

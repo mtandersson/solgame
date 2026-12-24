@@ -3,6 +3,7 @@
 mod compound;
 mod fits;
 mod jokers;
+mod knowledge;
 mod opening;
 mod redeal;
 mod removal;
@@ -11,6 +12,7 @@ mod stock;
 use std::sync::Arc;
 
 pub use fits::Fit;
+pub(super) use knowledge::Seen;
 use opening::deal;
 
 #[cfg(test)]
@@ -210,7 +212,8 @@ impl RuleGame {
                 })
     }
 
-    fn proof_position(&self) -> Self {
+    /// This position without its undo history.
+    pub(super) fn proof_position(&self) -> Self {
         Self {
             spec: Arc::clone(&self.spec),
             seed: self.seed,

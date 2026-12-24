@@ -315,16 +315,6 @@ unfinished deals of a game, the ones already here stay. A damaged file, or one
 from a newer Solgame, changes nothing. The settings from before the last import
 stay in the list.
 
-### Play Klondike without graphics
-
-Run `cargo run --locked -p solgame-app --bin solgame-play -- --seed 5`.
-Use `draw` (or `D`), `legal`, `show`, `undo`, `redo`, `restart`, and `quit`.
-For a move, enter a source and destination such as `W>H` (waste to hearts)
-or `3.2>7` (the face-up run starting at card 2 in column 3, to column 7).
-Column/card positions are one-based; an omitted card position selects the top.
-The optional `--draw 3` changes the draw profile. The terminal client uses the
-native Klondike controller; it does not open a window or save to desktop history.
-
 ### Live status
 
 The status bar counts moves on the current line of play, just like history and saves. Undo subtracts a move and Redo restores it. Cards left excludes completed foundations and Spider runs. Golf and Pyramid show the remaining stock instead.
@@ -584,21 +574,6 @@ Holding cells: 4. Build four suited foundations from Ace up to King.
 
 Build up in suit. Move single cards. Any card can lead into a space. Stock fills gaps automatically. Draw 2 at a time from 27 cards. No redeals.
 Holding cells: 3. Build four suited foundations from King down to Ace.
-
-### Playtest any registered engine variant
-
-Run `cargo run --locked -p solgame-app --bin solgame-play -- --list-games`
-to discover the registered IDs. Start a deterministic deal, for example:
-
-```sh
-cargo run --locked -p solgame-app --bin solgame-play -- --game-id tripeaks-non-wrapping --seed 5
-```
-
-Use `legal` to print numbered choices and `play 1` (or just `1`) to pick one.
-Run `legal` again after any move, undo, redo, or restart. `show` prints
-public zone IDs, counts and visible cards; the stock is count-only and
-face-down cards elsewhere appear as `##`. This path tests rules and game
-state, not graphics or desktop input.
 
 ## Accessibility controls
 

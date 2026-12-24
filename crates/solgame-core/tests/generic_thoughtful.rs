@@ -4,13 +4,30 @@ use solgame_core::engine::{
     klondike::{klondike, thoughtful, whitehead, THOUGHTFUL, WHITEHEAD},
     Action, Game as _, Outcome, Redeals, RuleGame, ZoneId, ZoneRole,
 };
-use solgame_core::{Destination, DrawProfile, Source, Suit};
+use solgame_core::{DrawProfile, Suit};
 
 fn zone(g: &RuleGame, role: ZoneRole, index: usize) -> ZoneId {
     g.spec().zones_of(role)[index]
 }
 
 /// A recorded step: a transfer, or `None` to draw.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Source {
+    Waste,
+    Foundation(Suit),
+    /// A face-up sequence, starting at its bottom card.
+    Tableau {
+        column: usize,
+        index: usize,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Destination {
+    Tableau(usize),
+    Foundation(Suit),
+}
+
 type Step = Option<(Source, Destination)>;
 
 fn to_generic(g: &RuleGame, step: Step) -> Action {

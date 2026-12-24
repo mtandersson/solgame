@@ -1,6 +1,6 @@
 //! The desktop controller (`GenericTable`, driven by the same gestures the
 //! window turns clicks and drags into) must play every registry game exactly
-//! like the headless engine (`RuleGame`, as used by `solgame-play`).
+//! like the headless engine (`RuleGame`).
 //!
 //! For each game and seed, a deterministic policy picks one of the engine's
 //! legal actions; the headless game applies it directly while the table

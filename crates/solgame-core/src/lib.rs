@@ -79,23 +79,6 @@ impl Card {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Source {
-    Waste,
-    Foundation(Suit),
-    /// A face-up sequence, starting at its bottom card.
-    Tableau {
-        column: usize,
-        index: usize,
-    },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Destination {
-    Tableau(usize),
-    Foundation(Suit),
-}
-
 /// Stock rules for Klondike. Both profiles allow unlimited waste recycling.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DrawProfile {

@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("copper-gate", "Copper Gate", None);
-pub const COPPER_GATE: &str = IDENTITY.key;
 
 pub fn copper_gate() -> Arc<GameSpec> {
     build_table(

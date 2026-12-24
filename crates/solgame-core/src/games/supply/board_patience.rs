@@ -2,7 +2,6 @@ use super::builders::{builds, game, homes, piles, suited, ANY};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("board-patience", "Board Patience", None);
-pub const BOARD_PATIENCE: &str = IDENTITY.key;
 
 pub fn board_patience() -> Arc<GameSpec> {
     use ZoneRole::{Foundation, Tableau};

@@ -2,7 +2,6 @@ use super::builders::{refill_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("royal-fountain", "Royal Fountain", None);
-pub const ROYAL_FOUNTAIN: &str = IDENTITY.key;
 
 pub fn royal_fountain() -> Arc<GameSpec> {
     refill_table(

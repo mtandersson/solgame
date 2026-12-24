@@ -2,7 +2,6 @@ use super::table::{Table, ALL_TO_COLUMNS, SAME_SUIT, UP_SUITED_WRAP};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("opus", "Opus", None);
-pub const OPUS: &str = IDENTITY.key;
 
 pub fn opus() -> Arc<GameSpec> {
     use ZoneRole::Foundation;

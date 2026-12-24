@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("crosscurrent", "Crosscurrent", None);
-pub const CROSSCURRENT: &str = IDENTITY.key;
 
 pub fn crosscurrent() -> Arc<GameSpec> {
     build_table(

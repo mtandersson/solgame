@@ -3,7 +3,6 @@ use super::variant_builders::suited_staircase;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("double-trigon", "Double Trigon", None);
-pub const DOUBLE_TRIGON: &str = IDENTITY.key;
 
 pub fn double_trigon() -> Arc<GameSpec> {
     suited_staircase(double_klondike(), IDENTITY)

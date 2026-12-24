@@ -2,7 +2,6 @@ use super::table::{Table, ALL_TO_COLUMNS, UP_SUITED_WRAP};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("double-freecell", "Double FreeCell", None);
-pub const DOUBLE_FREECELL: &str = IDENTITY.key;
 
 pub fn double_freecell() -> Arc<GameSpec> {
     use ZoneRole::Foundation;

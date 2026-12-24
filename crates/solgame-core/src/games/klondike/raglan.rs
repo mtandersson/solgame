@@ -2,7 +2,6 @@ use super::variant_builders::single_use_reserves;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("raglan", "Raglan", None);
-pub const RAGLAN: &str = IDENTITY.key;
 
 pub fn raglan() -> Arc<GameSpec> {
     use ZoneRole::{Foundation, Tableau};

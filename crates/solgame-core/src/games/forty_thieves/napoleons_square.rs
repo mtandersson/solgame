@@ -3,7 +3,6 @@ use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("napoleons-square", "Napoleon's Square", None);
-pub const NAPOLEONS_SQUARE: &str = IDENTITY.key;
 
 pub fn napoleons_square() -> Arc<GameSpec> {
     let mut game = classic_stock_game(

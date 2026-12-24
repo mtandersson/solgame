@@ -2,7 +2,6 @@ use super::builders::playable_fan;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("free-fan", "Free Fan", None);
-pub const FREE_FAN: &str = IDENTITY.key;
 
 pub fn free_fan() -> Arc<GameSpec> {
     use ZoneRole::{Cell, Foundation, Tableau};

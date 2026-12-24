@@ -2,7 +2,6 @@ use super::table::{Feed, Table};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("endless-harp", "Endless Harp", None);
-pub const ENDLESS_HARP: &str = IDENTITY.key;
 
 pub fn endless_harp() -> Arc<GameSpec> {
     Table {

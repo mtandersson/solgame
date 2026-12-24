@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("high-meadow", "High Meadow", None);
-pub const HIGH_MEADOW: &str = IDENTITY.key;
 
 pub fn high_meadow() -> Arc<GameSpec> {
     build_table(

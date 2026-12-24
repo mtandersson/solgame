@@ -2,7 +2,6 @@ use super::table::{equal, Feed, Table};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lanes", "Lanes", None);
-pub const LANES: &str = IDENTITY.key;
 
 pub fn lanes() -> Arc<GameSpec> {
     Table {

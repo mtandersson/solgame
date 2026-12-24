@@ -2,7 +2,6 @@ use super::table::{Feed, Table, OTHER_SUIT};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("motley", "Motley", None);
-pub const MOTLEY: &str = IDENTITY.key;
 
 pub fn motley() -> Arc<GameSpec> {
     Table {

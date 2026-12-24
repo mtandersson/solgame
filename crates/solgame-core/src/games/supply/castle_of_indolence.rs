@@ -3,7 +3,6 @@ use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("castle-of-indolence", "Castle of Indolence", None);
-pub const CASTLE_OF_INDOLENCE: &str = IDENTITY.key;
 
 pub fn castle_of_indolence() -> Arc<GameSpec> {
     use ZoneRole::{Foundation, Reserve, Tableau};

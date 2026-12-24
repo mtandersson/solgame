@@ -2,7 +2,6 @@ use super::table::{Feed, Table};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("whitehorse", "Whitehorse", None);
-pub const WHITEHORSE: &str = IDENTITY.key;
 
 pub fn whitehorse() -> Arc<GameSpec> {
     let table = Table {

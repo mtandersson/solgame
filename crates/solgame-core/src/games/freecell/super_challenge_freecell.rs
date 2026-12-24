@@ -3,7 +3,6 @@ use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("super-challenge-freecell", "Super Challenge FreeCell", None);
-pub const SUPER_CHALLENGE_FREECELL: &str = IDENTITY.key;
 
 pub fn super_challenge_freecell() -> Arc<GameSpec> {
     use ZoneRole::Tableau;

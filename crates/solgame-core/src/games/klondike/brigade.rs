@@ -2,7 +2,6 @@ use super::variant_builders::single_use_reserves;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("brigade", "Brigade", None);
-pub const BRIGADE: &str = IDENTITY.key;
 
 pub fn brigade() -> Arc<GameSpec> {
     use ZoneRole::{Foundation, Tableau};

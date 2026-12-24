@@ -3,7 +3,6 @@ use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("eternal-triangle", "Eternal Triangle", None);
-pub const ETERNAL_TRIANGLE: &str = IDENTITY.key;
 
 pub fn eternal_triangle() -> Arc<GameSpec> {
     Table {

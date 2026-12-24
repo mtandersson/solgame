@@ -3,7 +3,6 @@ use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity =
     BuiltinIdentity::new("double-easthaven", "Double Easthaven", None);
-pub const DOUBLE_EASTHAVEN: &str = IDENTITY.key;
 
 pub fn double_easthaven() -> Arc<GameSpec> {
     Table {

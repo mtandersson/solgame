@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("dawn-chorus", "Dawn Chorus", None);
-pub const DAWN_CHORUS: &str = IDENTITY.key;
 
 pub fn dawn_chorus() -> Arc<GameSpec> {
     build_table(

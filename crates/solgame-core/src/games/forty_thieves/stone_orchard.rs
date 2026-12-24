@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("stone-orchard", "Stone Orchard", None);
-pub const STONE_ORCHARD: &str = IDENTITY.key;
 
 pub fn stone_orchard() -> Arc<GameSpec> {
     build_table(

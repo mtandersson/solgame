@@ -2,7 +2,6 @@ use super::monte_carlo::monte_carlo;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("simple-carlo", "Simple Carlo", None);
-pub const SIMPLE_CARLO: &str = IDENTITY.key;
 
 pub fn simple_carlo() -> Arc<GameSpec> {
     let mut game = monte_carlo();

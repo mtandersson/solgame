@@ -2,7 +2,6 @@ use super::table::{columns_then_cells, Table, SAME_SUIT};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("eight-on", "Eight On", None);
-pub const EIGHT_ON: &str = IDENTITY.key;
 
 pub fn eight_on() -> Arc<GameSpec> {
     use ZoneRole::Tableau;

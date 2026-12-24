@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("pocket-parade", "Pocket Parade", None);
-pub const POCKET_PARADE: &str = IDENTITY.key;
 
 pub fn pocket_parade() -> Arc<GameSpec> {
     build_table(

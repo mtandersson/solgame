@@ -3,7 +3,6 @@ use crate::freecell::Profile;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("king-cell", "KingCell", None);
-pub const KING_CELL: &str = IDENTITY.key;
 
 pub fn king_cell() -> Arc<GameSpec> {
     use ZoneRole::{Cell, Foundation, Tableau};

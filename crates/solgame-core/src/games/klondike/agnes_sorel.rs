@@ -2,7 +2,6 @@ use super::table::{Feed, Table, SAME_COLOUR, SAME_SUIT};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("agnes-sorel", "Agnes Sorel", None);
-pub const AGNES_SOREL: &str = IDENTITY.key;
 
 pub fn agnes_sorel() -> Arc<GameSpec> {
     let table = Table {

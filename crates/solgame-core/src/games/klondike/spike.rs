@@ -2,7 +2,6 @@ use super::table::{Feed, Table};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("spike", "Spike", None);
-pub const SPIKE: &str = IDENTITY.key;
 
 pub fn spike() -> Arc<GameSpec> {
     Table::new(1, 7, Feed::Wastes(3)).build(IDENTITY)

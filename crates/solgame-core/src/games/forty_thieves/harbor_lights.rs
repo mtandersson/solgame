@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("harbor-lights", "Harbor Lights", None);
-pub const HARBOR_LIGHTS: &str = IDENTITY.key;
 
 pub fn harbor_lights() -> Arc<GameSpec> {
     build_table(

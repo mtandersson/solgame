@@ -2,7 +2,6 @@ use super::table::{Feed, Table, OTHER_SUIT};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("morehead", "Morehead", None);
-pub const MOREHEAD: &str = IDENTITY.key;
 
 pub fn morehead() -> Arc<GameSpec> {
     Table {

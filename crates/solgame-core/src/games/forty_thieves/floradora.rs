@@ -2,7 +2,6 @@ use super::builders::classic_stock_game;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("floradora", "Floradora", None);
-pub const FLORADORA: &str = IDENTITY.key;
 
 pub fn floradora() -> Arc<GameSpec> {
     let mut game = classic_stock_game(

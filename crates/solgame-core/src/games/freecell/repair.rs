@@ -2,7 +2,6 @@ use super::table::{columns_then_cells, Table};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("repair", "Repair", None);
-pub const REPAIR: &str = IDENTITY.key;
 
 pub fn repair() -> Arc<GameSpec> {
     Table {

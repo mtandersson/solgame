@@ -2,7 +2,6 @@ use super::variant_builders::single_reserve_stack;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("needle", "Needle", None);
-pub const NEEDLE: &str = IDENTITY.key;
 
 pub fn needle() -> Arc<GameSpec> {
     single_reserve_stack(IDENTITY, Some(18))

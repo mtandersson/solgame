@@ -2,7 +2,6 @@ use super::batsford::batsford;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("batsford-again", "Batsford Again", None);
-pub const BATSFORD_AGAIN: &str = IDENTITY.key;
 
 pub fn batsford_again() -> Arc<GameSpec> {
     let mut spec = Arc::unwrap_or_clone(batsford());

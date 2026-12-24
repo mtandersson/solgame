@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("river-junction", "River Junction", None);
-pub const RIVER_JUNCTION: &str = IDENTITY.key;
 
 pub fn river_junction() -> Arc<GameSpec> {
     build_table(

@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("lantern-walk", "Lantern Walk", None);
-pub const LANTERN_WALK: &str = IDENTITY.key;
 
 pub fn lantern_walk() -> Arc<GameSpec> {
     build_table(

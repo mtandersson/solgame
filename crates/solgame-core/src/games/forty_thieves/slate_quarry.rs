@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("slate-quarry", "Slate Quarry", None);
-pub const SLATE_QUARRY: &str = IDENTITY.key;
 
 pub fn slate_quarry() -> Arc<GameSpec> {
     build_table(

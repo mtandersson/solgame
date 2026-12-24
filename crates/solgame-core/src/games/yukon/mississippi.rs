@@ -2,7 +2,6 @@ use super::builders::row_stock_yukon;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("mississippi", "Mississippi", None);
-pub const MISSISSIPPI: &str = IDENTITY.key;
 
 pub fn mississippi() -> Arc<GameSpec> {
     row_stock_yukon(IDENTITY, 7, false)

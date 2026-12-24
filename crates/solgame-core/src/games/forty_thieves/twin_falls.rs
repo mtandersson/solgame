@@ -2,7 +2,6 @@ use super::builders::{refill_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("twin-falls", "Twin Falls", None);
-pub const TWIN_FALLS: &str = IDENTITY.key;
 
 pub fn twin_falls() -> Arc<GameSpec> {
     refill_table(

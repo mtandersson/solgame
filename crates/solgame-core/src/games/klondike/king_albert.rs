@@ -2,7 +2,6 @@ use super::variant_builders::single_use_reserves;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("king-albert", "King Albert", None);
-pub const KING_ALBERT: &str = IDENTITY.key;
 
 pub fn king_albert() -> Arc<GameSpec> {
     use ZoneRole::Tableau;

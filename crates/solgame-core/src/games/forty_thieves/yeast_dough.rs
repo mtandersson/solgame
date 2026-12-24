@@ -2,7 +2,6 @@ use super::builders::packed_stock_rows;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("yeast-dough", "Yeast Dough", None);
-pub const YEAST_DOUGH: &str = IDENTITY.key;
 
 pub fn yeast_dough() -> Arc<GameSpec> {
     packed_stock_rows(IDENTITY, 3, 3, false)

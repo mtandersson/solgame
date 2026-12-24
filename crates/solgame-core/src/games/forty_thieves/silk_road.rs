@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("silk-road", "Silk Road", None);
-pub const SILK_ROAD: &str = IDENTITY.key;
 
 pub fn silk_road() -> Arc<GameSpec> {
     build_table(

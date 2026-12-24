@@ -2,7 +2,6 @@ use super::table::{equal, Feed, Table};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("irmgard", "Irmgard", None);
-pub const IRMGARD: &str = IDENTITY.key;
 
 pub fn irmgard() -> Arc<GameSpec> {
     Table {

@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("three-keys", "Three Keys", None);
-pub const THREE_KEYS: &str = IDENTITY.key;
 
 pub fn three_keys() -> Arc<GameSpec> {
     build_table(

@@ -2,7 +2,6 @@ use super::builders::{build_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("snow-bridge", "Snow Bridge", None);
-pub const SNOW_BRIDGE: &str = IDENTITY.key;
 
 pub fn snow_bridge() -> Arc<GameSpec> {
     build_table(

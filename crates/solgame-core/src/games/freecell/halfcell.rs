@@ -3,7 +3,6 @@ use super::table::Table;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("halfcell", "HalfCell", None);
-pub const HALFCELL: &str = IDENTITY.key;
 
 pub fn halfcell() -> Arc<GameSpec> {
     Table {

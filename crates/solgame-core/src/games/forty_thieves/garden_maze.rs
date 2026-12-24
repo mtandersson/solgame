@@ -2,7 +2,6 @@ use super::builders::{refill_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("garden-maze", "Garden Maze", None);
-pub const GARDEN_MAZE: &str = IDENTITY.key;
 
 pub fn garden_maze() -> Arc<GameSpec> {
     refill_table(

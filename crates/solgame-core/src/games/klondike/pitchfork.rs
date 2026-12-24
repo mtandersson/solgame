@@ -2,7 +2,6 @@ use super::variant_builders::single_reserve_stack;
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("pitchfork", "Pitchfork", None);
-pub const PITCHFORK: &str = IDENTITY.key;
 
 pub fn pitchfork() -> Arc<GameSpec> {
     single_reserve_stack(IDENTITY, None)

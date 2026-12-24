@@ -2,7 +2,6 @@ use super::builders::{refill_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("archipelago", "Archipelago", None);
-pub const ARCHIPELAGO: &str = IDENTITY.key;
 
 pub fn archipelago() -> Arc<GameSpec> {
     refill_table(

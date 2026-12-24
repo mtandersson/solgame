@@ -2,7 +2,6 @@ use super::builders::{refill_table, Supply, TableRules};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("echo-chamber", "Echo Chamber", None);
-pub const ECHO_CHAMBER: &str = IDENTITY.key;
 
 pub fn echo_chamber() -> Arc<GameSpec> {
     refill_table(

@@ -537,6 +537,7 @@ fn target(spec: &GameSpec) -> Option<&MoveRule> {
         && spec.clock.is_none()
         && spec.sides.is_empty()
         && spec.longest_run.is_none()
+        && spec.opens_from.is_none()
         && !spec.allows_buried_draw()
         && spec.zones.iter().all(|zone| {
             zone.empty_override.is_none()
@@ -1314,6 +1315,13 @@ fn refilled_singly(spec: &GameSpec, refill: RefillRule, then: Option<&str>) -> O
         role => pile(spec, role),
     };
     let (first, second) = (source(refill.from)?, refill.fallback);
+    if spec.zones_of(refill.from).len() > 1 {
+        let second = source(second?)?;
+        return Some(format!(
+            "An empty column is filled at once from {first}, the one with most cards. When those \
+             are empty, it is filled from {second}. When that is empty too, {rule}"
+        ));
+    }
     Some(match second {
         Some(role) => {
             let second = source(role)?;

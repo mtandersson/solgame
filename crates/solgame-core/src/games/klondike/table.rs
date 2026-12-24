@@ -271,6 +271,59 @@ pub(in crate::games) fn homes_first(
     std::iter::once(homes).chain(columns).collect()
 }
 
+/// The first card dealt starts its foundation and sets the rank for the others,
+/// which all go on from King to Ace.
+pub(in crate::games) fn dealt_base(spec: &mut GameSpec) {
+    let role = Foundation;
+    spec.deal.insert(0, DealStep::FirstCardToSuitPile { role });
+    homes_from(spec, EmptyAccepts::InitialFoundationBase);
+}
+
+/// The foundations start as `empty` says and go on from King to Ace.
+pub(in crate::games) fn homes_from(spec: &mut GameSpec, empty: EmptyAccepts) {
+    for rule in &mut spec.rules {
+        if rule.to == Foundation {
+            rule.onto.rank = RankStep::AscendingWrap;
+            rule.empty = empty;
+        }
+    }
+}
+
+/// `count` reserves with this many open cards each, dealt before the columns.
+pub(in crate::games) fn with_reserves(spec: &mut GameSpec, count: u8, cards: u8) {
+    spec.zones.extend((0..count).map(|i| {
+        ZoneSpec::new(
+            format!("reserve{}", i + 1),
+            Reserve,
+            Layout::FanDown,
+            (i, 1),
+        )
+    }));
+    let role = Reserve;
+    spec.deal.insert(
+        0,
+        DealStep::BatchEach {
+            role,
+            count: cards,
+            face_up: true,
+        },
+    );
+    play_from_reserves(spec);
+}
+
+/// A reserve card may go wherever the last card of a column may.
+pub(in crate::games) fn play_from_reserves(spec: &mut GameSpec) {
+    let from_columns = spec.rules.iter().filter(|rule| rule.from == Tableau);
+    let exits: Vec<_> = from_columns
+        .map(|rule| MoveRule {
+            from: Reserve,
+            max_run: MaxRun::One,
+            ..*rule
+        })
+        .collect();
+    spec.rules.extend(exits);
+}
+
 /// Vacant columns take the top of the waste and nothing else.
 pub(in crate::games) fn waste_fills_gaps(mut spec: GameSpec) -> Arc<GameSpec> {
     for rule in &mut spec.rules {

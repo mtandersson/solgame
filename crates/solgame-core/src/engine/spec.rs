@@ -388,6 +388,8 @@ pub enum EmptyAccepts {
     /// This rank, until every card of it is at the bottom of a pile of the same
     /// role. From then on any card.
     RankFirst(Rank),
+    /// Any card, once all piles of this role are empty.
+    AnyAfter(ZoneRole),
     Any,
     None,
 }
@@ -761,7 +763,7 @@ pub enum CompactionTrigger {
 }
 
 /// After every move, an empty zone of role `to` takes the top `count` cards of the
-/// first nonempty zone of role `from`, face up, or as many as it has.
+/// fullest zone of role `from`, face up, or as many as it has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RefillRule {
     pub count: u8,
@@ -926,6 +928,9 @@ pub struct GameSpec {
     pub sides: Vec<Vec<ZoneId>>,
     /// The most open cards in a row that may follow each other at the end of a column.
     pub longest_run: Option<u8>,
+    /// The game starts with a card from a pile of this role to a foundation. Nothing
+    /// else may be done before.
+    pub opens_from: Option<ZoneRole>,
     /// Turn a face-down card face up when a move exposes it, including covered zones
     /// (`blocked_by`) whose covering zones have just emptied.
     pub flip_exposed: bool,
@@ -988,6 +993,7 @@ impl GameSpec {
             home_order: None,
             sides: Vec::new(),
             longest_run: None,
+            opens_from: None,
             flip_exposed: false,
             win: WinRule::AllCardsIn(ZoneRole::Foundation),
         }

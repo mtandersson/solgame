@@ -1,5 +1,5 @@
 //! The catalogue has no game twice under two names.
-use solgame_core::engine::{registry, Game as _, MaxRun, ZoneRole};
+use solgame_core::engine::{registry, DealStep, Game as _, MaxRun, ZoneRole};
 
 /// Everything a player can tell a game by: its rules, piles and opening.
 fn fingerprint(entry: &registry::Entry) -> String {
@@ -35,11 +35,14 @@ fn fingerprint(entry: &registry::Entry) -> String {
     }
     let mut rules: Vec<_> = spec.rules.iter().map(|rule| format!("{rule:?}")).collect();
     rules.sort();
+    // Cards that are moved to the bottom after the deal, such as Kings.
+    let sunk = |step: &&DealStep| matches!(step, DealStep::StableRankFirst { .. });
+    let sunk: Vec<_> = spec.deal.iter().filter(sunk).collect();
     format!(
-        "{} {:?} {:?} {piles:?} {rules:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
+        "{} {:?} {:?} {sunk:?} {piles:?} {rules:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
         spec.decks,
         spec.run_suits,
-        (&spec.left_out, spec.home_order),
+        (&spec.left_out, spec.home_order, spec.opens_from),
         spec.stock,
         spec.deal_row,
         spec.collect,

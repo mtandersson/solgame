@@ -1,4 +1,4 @@
-use super::builders::{open_castle, with_suited_homes};
+use super::builders::{open_castle, with_cell, with_suited_homes};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("stronghold", "Stronghold", None);
@@ -11,31 +11,7 @@ pub fn stronghold() -> Arc<GameSpec> {
         RankStep::Descending,
         SuitRule::Any,
     ));
-    spec.zones
-        .push(ZoneSpec::new("cell1", ZoneRole::Cell, Layout::Pile, (0, 0)).capacity(1));
-    let tableau = spec.rules[0];
-    let home = spec.rules[1];
-    spec.rules.extend([
-        MoveRule {
-            to: ZoneRole::Cell,
-            max_run: MaxRun::One,
-            empty: EmptyAccepts::Any,
-            onto: Link {
-                rank: RankStep::Never,
-                ..tableau.onto
-            },
-            ..tableau
-        },
-        MoveRule {
-            from: ZoneRole::Cell,
-            max_run: MaxRun::One,
-            ..tableau
-        },
-        MoveRule {
-            from: ZoneRole::Cell,
-            ..home
-        },
-    ]);
+    with_cell(&mut spec);
     spec.finish()
 }
 

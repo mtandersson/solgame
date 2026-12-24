@@ -6,10 +6,12 @@ use crate::engine::{GameId, GameSpec, Redeals};
 use crate::KlondikeLayout;
 
 mod builders;
+pub(crate) mod can_can;
 pub(crate) mod cascade;
 pub(crate) mod doorway;
 pub(crate) mod dumfries;
 pub(crate) mod galloway;
+pub(crate) mod jane;
 pub(crate) mod joker_klondike;
 pub(in crate::games) mod table;
 mod variant_builders;

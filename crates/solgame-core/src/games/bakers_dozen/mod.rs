@@ -3,6 +3,7 @@
 pub(crate) mod bisley;
 pub(crate) mod classic;
 pub(crate) mod good_measure;
+pub(crate) mod mancunian;
 pub(crate) mod martha;
 pub(crate) mod portuguese_solitaire;
 pub(crate) mod realm;

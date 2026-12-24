@@ -1,16 +1,11 @@
-use super::table::{Feed, Table, SAME_COLOUR, SAME_SUIT};
+use super::table::{dealt_base, open_staircase, Feed, Table, SAME_COLOUR, SAME_SUIT};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("agnes-sorel", "Agnes Sorel", None);
 
 pub fn agnes_sorel() -> Arc<GameSpec> {
     let table = Table {
-        opening: vec![
-            DealStep::FirstCardToSuitPile {
-                role: ZoneRole::Foundation,
-            },
-            DealStep::OpenStaircase(ZoneRole::Tableau),
-        ],
+        opening: open_staircase(),
         onto: Link {
             rank: RankStep::DescendingWrap,
             ..SAME_COLOUR
@@ -23,12 +18,7 @@ pub fn agnes_sorel() -> Arc<GameSpec> {
         ..Table::new(1, 7, Feed::Rows)
     };
     let mut spec = table.spec(IDENTITY);
-    for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Foundation {
-            rule.onto.rank = RankStep::AscendingWrap;
-            rule.empty = EmptyAccepts::InitialFoundationBase;
-        }
-    }
+    dealt_base(&mut spec);
     spec.finish()
 }
 

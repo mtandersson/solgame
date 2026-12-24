@@ -1,4 +1,4 @@
-use super::table::{open_staircase, Feed, Table, ALTERNATING};
+use super::table::{dealt_base, open_staircase, Feed, Table, ALTERNATING};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("agnes-bernauer", "Agnes Bernauer", None);
@@ -8,24 +8,16 @@ pub fn agnes_bernauer() -> Arc<GameSpec> {
         rank: RankStep::DescendingWrap,
         ..ALTERNATING
     };
-    let first_home = DealStep::FirstCardToSuitPile {
-        role: ZoneRole::Foundation,
-    };
     let reserves = Feed::Reserves { count: 7, cards: 1 };
     let mut spec = Table {
-        opening: [vec![first_home], open_staircase()].concat(),
+        opening: open_staircase(),
         onto: down,
         run: down,
         empty: EmptyAccepts::BelowFoundationBase,
         ..Table::new(1, 7, reserves)
     }
     .spec(IDENTITY);
-    for rule in &mut spec.rules {
-        if rule.to == ZoneRole::Foundation {
-            rule.onto.rank = RankStep::AscendingWrap;
-            rule.empty = EmptyAccepts::InitialFoundationBase;
-        }
-    }
+    dealt_base(&mut spec);
     spec.finish()
 }
 

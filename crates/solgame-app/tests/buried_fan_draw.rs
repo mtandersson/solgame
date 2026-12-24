@@ -5,6 +5,7 @@ use solgame_app::{
     history::History,
 };
 use solgame_core::engine::{
+    assist,
     fan::{LA_BELLE_LUCIE, THREE_SHUFFLES_AND_A_DRAW},
     save::SaveGame,
     Action, Game as _, ZoneId,
@@ -138,6 +139,8 @@ fn optional_draw_does_not_block_redeal() -> std::io::Result<()> {
         .iter()
         .any(|action| matches!(action, Action::ExtractBuried { .. })));
     assert!(table.game.can_apply(Action::Redeal));
+    // The draw cannot be had again, so a hint keeps it for last.
+    assert_eq!(assist::hints(&table.game)[0], Action::Redeal);
     table.draw();
     assert_eq!(table.game.redeals_used(), 1);
     assert!(table.game.remaining_buried_draw());

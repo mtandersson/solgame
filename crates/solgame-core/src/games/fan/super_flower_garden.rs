@@ -24,7 +24,7 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, su
     rules: RuleText {
         summary: "Build down in any suit across open fans; shuffle them when you run out of moves.",
         layout: "Seventeen fans have three face-up cards and the last fan has one. The four suited foundations start empty.",
-        stock: "When no card move remains, use Redeal (D). You can reshuffle the remaining fan cards twice.",
+        stock: "Twice in the game, whenever you like, use Redeal (D) to shuffle the remaining fan cards and deal them again.",
         tip: "Use the flexibility of mixed suits to free a card whose own foundation is ready.",
         ..RuleText::FROM_SPEC
     },

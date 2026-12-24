@@ -1228,7 +1228,9 @@ impl Game for RuleGame {
             .spec
             .ordered_fans()
             .is_some_and(|batch| self.ordered_fans_change(usize::from(batch)))
-            || ((self.spec.gather.is_some() || self.spec.rotations.is_some())
+            || ((self.spec.gather.is_some()
+                || self.spec.rotations.is_some()
+                || self.spec.shuffled_fans().is_some())
                 && self.check_redeal().is_ok())
             || (out.is_empty()
                 && self.spec.rotations.is_none()

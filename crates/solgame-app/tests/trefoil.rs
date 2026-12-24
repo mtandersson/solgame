@@ -59,7 +59,7 @@ fn card_count(table: &GenericTable) {
 }
 
 #[test]
-fn trefoil_two_shuffles_only_when_stuck_keep_foundations_and_replay() -> std::io::Result<()> {
+fn trefoil_two_shuffles_keep_foundations_and_replay() -> std::io::Result<()> {
     let mut table = GenericTable::new(TREFOIL, 72)?;
     let spec = table.game.spec();
     assert_eq!(spec.zones_of(ZoneRole::Tableau).len(), 16);
@@ -78,11 +78,12 @@ fn trefoil_two_shuffles_only_when_stuck_keep_foundations_and_replay() -> std::io
     let geometry = GenericBoard::for_game(&table.game);
     assert!(table.game.check(action(5, 2, 11)).is_err());
     assert!(table.game.check(action(9, 1, 17)).is_err());
-    assert_eq!(
-        table.game.check(Action::Redeal),
-        Err(IllegalMove::NotPlayable)
-    );
+    // A redeal is there from the start, but never the first thing to try.
+    assert_eq!(table.game.check(Action::Redeal), Ok(()));
+    assert_ne!(assist::hints(&table.game)[0], Action::Redeal);
     table.draw();
+    assert_eq!(table.game.redeals_used(), 1);
+    table.undo();
     assert_eq!(table.game.move_count(), 0);
     for (from, to) in [(9, 16), (5, 11), (10, 9)] {
         transfer(&mut table, &geometry, from, to);

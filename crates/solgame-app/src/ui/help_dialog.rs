@@ -257,9 +257,7 @@ pub(crate) fn render_rules_dialog(
     };
     words(heading, 102., 86., 27., rgb(palette().muted));
     let title = variant.title();
-    let size = (28. * (636. - title_x) / art::text_width(title, 28.))
-        .min(28.)
-        .floor();
+    let size = art::fitted(title, 28., 636. - title_x);
     words(title, title_x, 86., size, rgb(palette().ink));
     if let Some(tab) = help_tab {
         for (candidate, label, rect) in [
@@ -286,12 +284,9 @@ pub(crate) fn render_rules_dialog(
                 .enumerate()
             {
                 let y = body.y + 18. + index as f32 * rules_help::SHORTCUT_ROW;
-                let key_size = (18. * 210. / art::text_width(key, 18.).max(1.))
-                    .min(18.)
-                    .floor();
+                let key_size = art::fitted(key, 18., 210.);
                 words(key, 102., y, key_size, rgb(palette().accent));
-                let width = art::text_width(action, 18.).max(1.);
-                let size = (18. * (556. / width).min(1.)).floor();
+                let size = art::fitted(action, 18., 556.);
                 words(action, 334., y, size, rgb(palette().ink));
             }
         }
@@ -329,7 +324,7 @@ pub(crate) fn render_rules_dialog(
         };
         shortcut_button(button, "Wikipedia ↗", 18., mouse);
     }
-    let size = (17. * ((right - 114.) / art::text_width(&footer, 17.)).min(1.)).floor();
+    let size = art::fitted(&footer, 17., right - 114.);
     words(
         &footer,
         102.,

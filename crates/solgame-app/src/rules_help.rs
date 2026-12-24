@@ -401,6 +401,13 @@ mod tests {
     const SCORE: &str = "Each card on a foundation earns 5 points.";
 
     #[test]
+    fn lines_break_at_spaces() {
+        let measure = |text: &str| text.len() as f32;
+        assert_eq!(wrap("one two three", 8., measure), ["one two", "three"]);
+        assert_eq!(wrap("unbroken", 3., measure), ["unbroken"]);
+    }
+
+    #[test]
     fn compact_help_scrolls_emperor_rules_and_shortcuts_independently() {
         let variant = crate::variant::VARIANTS
             .iter()

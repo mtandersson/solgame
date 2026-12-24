@@ -2,7 +2,7 @@ mod charts;
 
 use crate::palette::palette;
 use crate::{
-    art::{plate, rgb, text_width, words},
+    art::{fitted, plate, rgb, words},
     shortcut_button,
 };
 use macroquad::prelude::*;
@@ -557,7 +557,7 @@ pub(crate) fn row(i: usize) -> Rect {
 const WIDTHS: [f32; 11] = [164., 49., 42., 56., 37., 77., 82., 72., 84., 103., 121.];
 
 fn fit(text: &str, width: f32) -> f32 {
-    (16. * ((width - 6.) / text_width(text, 16.).max(1.)).min(1.)).floor()
+    fitted(text, 16., width - 6.)
 }
 
 /// The title of a column, which sorts by it.

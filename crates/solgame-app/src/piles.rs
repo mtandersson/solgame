@@ -2,7 +2,7 @@
 //! count (#494). It reads counts only: it never names a face-down or stock
 //! card, never invents a rule and never changes the board.
 use crate::{
-    art::{rgb, text_width, words},
+    art::{fitted, rgb, words},
     dialog_style,
     palette::palette,
 };
@@ -103,7 +103,7 @@ impl Piles {
     pub fn input(&mut self, clicked: bool) -> Outcome {
         let mouse = frame().cursor();
         if is_key_pressed(KeyCode::Escape)
-            || is_key_pressed(KeyCode::Enter)
+            || crate::keys::confirm()
             || (clicked && (CLOSE.contains(mouse) || !PANEL.contains(mouse)))
         {
             Outcome::Close
@@ -113,10 +113,7 @@ impl Piles {
     }
 
     pub fn draw(&self) {
-        let frame = frame();
-        let mouse = frame.cursor();
-        frame.paint(|| {
-            frame.scrim(dialog_style::SCRIM);
+        frame().show(|mouse| {
             let p = palette();
             dialog_style::panel(PANEL);
             words(
@@ -138,8 +135,7 @@ impl Piles {
                 let (column, row) = (i / ROWS, i % ROWS);
                 let x = LIST.x + column as f32 * COLUMN_W;
                 let y = LIST.y + 20. + row as f32 * ROW;
-                let size =
-                    (16. * ((COLUMN_W - 12.) / text_width(line, 16.).max(1.)).min(1.)).floor();
+                let size = fitted(line, 16., COLUMN_W - 12.);
                 words(line, x, y, size, rgb(p.ink));
             }
             if self.lines.len() > shown {

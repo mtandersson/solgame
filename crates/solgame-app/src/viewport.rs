@@ -164,6 +164,11 @@ impl ModalFrame {
         )
     }
 
+    /// The frame for a dialog that is this panel, in the panel's own coordinates.
+    pub fn around(panel: Rect) -> Self {
+        Self::for_window(panel.size(), panel.h, panel.point())
+    }
+
     pub fn pointer(self, cursor: Vec2) -> Vec2 {
         self.bounds.point() + cursor / self.scale
     }
@@ -195,6 +200,14 @@ impl ModalFrame {
         set_camera(&self.camera());
         draw();
         pop_camera_state();
+    }
+
+    /// Dim the table and draw a dialog over it, given where the pointer is.
+    pub fn show(self, draw: impl FnOnce(Vec2)) {
+        self.paint(|| {
+            self.scrim(crate::dialog_style::SCRIM);
+            draw(self.cursor());
+        });
     }
 
     /// Dim the whole client, whatever shape the window has.

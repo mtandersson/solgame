@@ -130,7 +130,7 @@ fn at<T: Copy>(all: &[T], index: usize, own: T) -> T {
 }
 
 fn frame() -> ModalFrame {
-    ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
+    ModalFrame::around(PANEL)
 }
 
 impl LookPicker {
@@ -302,10 +302,7 @@ impl LookPicker {
     }
 
     pub fn draw(self, look: Appearance) {
-        let frame = frame();
-        let mouse = frame.cursor();
-        frame.paint(|| {
-            frame.scrim(dialog_style::SCRIM);
+        frame().show(|mouse| {
             self.paint(look, mouse);
         });
     }
@@ -400,7 +397,7 @@ impl LookPicker {
             &label,
             left + room / 2.,
             r.center().y + 6.,
-            (18. * room / crate::art::text_width(&label, 18.).max(1.)).min(18.),
+            crate::art::fitted(&label, 18., room),
             rgb(match (selected, empty) {
                 (true, _) => 0xFFFFFF,
                 (_, true) => palette().muted,

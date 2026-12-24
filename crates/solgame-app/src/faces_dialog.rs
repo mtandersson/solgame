@@ -75,7 +75,7 @@ fn missing(set: &NewSet) -> Vec<String> {
 }
 
 fn frame() -> ModalFrame {
-    ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
+    ModalFrame::around(PANEL)
 }
 
 impl Dialog {
@@ -204,7 +204,7 @@ impl Dialog {
         if clicked {
             return self.point(frame().cursor());
         }
-        if is_key_pressed(Enter) || is_key_pressed(KpEnter) {
+        if crate::keys::confirm() {
             if cfg!(target_arch = "wasm32") || self.open_selected() {
                 return self.add();
             }
@@ -239,10 +239,7 @@ impl Dialog {
     }
 
     pub fn draw(&self, table: TableTheme) {
-        let frame = frame();
-        let mouse = frame.cursor();
-        frame.paint(|| {
-            frame.scrim(dialog_style::SCRIM);
+        frame().show(|mouse| {
             self.paint(table, mouse);
         });
     }

@@ -316,7 +316,7 @@ impl Demo {
         }
         let band = Rect::new(view.x, view.bottom() - 48., view.w, 48.);
         draw_rectangle(band.x, band.y, band.w, band.h, rgb(palette().surface));
-        let lines = wrap(line, band.w - 40., |text| art::text_width(text, 17.));
+        let lines = crate::rules_help::wrap(line, band.w - 40., |text| art::text_width(text, 17.));
         let first = band.y + if lines.len() > 1 { 20. } else { 30. };
         for (i, line) in lines.iter().enumerate() {
             centered(line, band.center().x, first + 20. * i as f32, 17., ink);
@@ -359,21 +359,6 @@ fn button(band: Rect, index: usize) -> Rect {
         width - 6.,
         height,
     )
-}
-
-/// Break a caption into lines that fit, at spaces.
-fn wrap(text: &str, room: f32, measure: impl Fn(&str) -> f32) -> Vec<String> {
-    let mut lines = vec![String::new()];
-    for word in text.split(' ') {
-        let line = lines.last_mut().expect("there is always a line");
-        let longer = format!("{line}{}{word}", if line.is_empty() { "" } else { " " });
-        if line.is_empty() || measure(&longer) <= room {
-            *line = longer;
-        } else {
-            lines.push(word.to_owned());
-        }
-    }
-    lines
 }
 
 #[cfg(test)]
@@ -439,10 +424,7 @@ mod tests {
     }
 
     #[test]
-    fn captions_break_at_spaces_and_buttons_do_not_overlap() {
-        let measure = |text: &str| text.len() as f32;
-        assert_eq!(wrap("one two three", 8., measure), ["one two", "three"]);
-        assert_eq!(wrap("unbroken", 3., measure), ["unbroken"]);
+    fn buttons_do_not_overlap() {
         let band = Rect::new(0., 0., 1000., 74.);
         for i in 0..5 {
             let here = button(band, i);

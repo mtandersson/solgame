@@ -1,7 +1,7 @@
 //! Game > Back up and restore (#892): save everything the player keeps to one
 //! file, and add such a file to what is here. See `solgame_app::backup`.
 use crate::{
-    art::{rgb, shortened, text_width, words},
+    art::{fitted, rgb, shortened, words},
     daily, dialog_style,
     palette::palette,
     viewport::ModalFrame,
@@ -30,7 +30,7 @@ fn row(index: usize) -> Rect {
 }
 
 fn frame() -> ModalFrame {
-    ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
+    ModalFrame::around(PANEL)
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -359,7 +359,7 @@ impl Dialog {
     pub fn input(&mut self, clicked: bool) -> Outcome {
         use KeyCode::*;
         let mouse = frame().cursor();
-        let enter = is_key_pressed(Enter) || is_key_pressed(KpEnter);
+        let enter = crate::keys::confirm();
         let escape = is_key_pressed(Escape) || clicked && !PANEL.contains(mouse);
         self.take_files();
         if self.chosen.is_some() {
@@ -371,8 +371,7 @@ impl Dialog {
             return Outcome::Open;
         }
         let items = self.items();
-        let back = is_key_pressed(Up)
-            || is_key_pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift));
+        let back = is_key_pressed(Up) || is_key_pressed(Tab) && crate::keys::shift();
         if back {
             self.focus = (self.focus + items.len() - 1) % items.len();
         } else if is_key_pressed(Down) || is_key_pressed(Tab) {
@@ -408,10 +407,7 @@ impl Dialog {
     }
 
     pub fn draw(&self) {
-        let frame = frame();
-        let mouse = frame.cursor();
-        frame.paint(|| {
-            frame.scrim(dialog_style::SCRIM);
+        frame().show(|mouse| {
             dialog_style::panel(PANEL);
             match &self.chosen {
                 Some(chosen) => self.paint_chosen(chosen, mouse),
@@ -432,7 +428,7 @@ impl Dialog {
         );
         if let Some((text, failed)) = &self.message {
             let color = if *failed { dialog_style::red(p) } else { p.ink };
-            let size = (15. * 580. / text_width(text, 15.).max(1.)).clamp(11., 15.);
+            let size = fitted(text, 15., 580.).max(11.);
             line(&shortened(text, size, 580.), 262., size, color);
         }
         dialog_style::rule(210., 276., 580.);

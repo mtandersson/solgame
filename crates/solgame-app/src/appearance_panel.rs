@@ -1,7 +1,7 @@
 use crate::palette::{self, palette};
 use crate::{
     appearance::{Appearance, InputStyle},
-    art::{card_back_themed, centered, face_themed, plate, rgb, words},
+    art::{card_back_themed, centered, face_themed, fitted, plate, rgb, words},
     dialog_style,
 };
 use macroquad::prelude::*;
@@ -26,7 +26,7 @@ const SHOWN: Rect = Rect::new(214., 450., 740., 162.);
 const PICTURE: Rect = Rect::new(214., 450., 330., 162.);
 
 fn frame() -> crate::viewport::ModalFrame {
-    crate::viewport::ModalFrame::for_window(OPTIONS.size(), OPTIONS.h, OPTIONS.point())
+    crate::viewport::ModalFrame::around(OPTIONS)
 }
 
 /// The pointer in the Options panel's coordinates.
@@ -526,10 +526,7 @@ const fn choice_focus(index: usize) -> usize {
 
 /// With `keyboard` the focus and not the pointer decides what is explained.
 pub fn draw(look: Appearance, page: Page, focus: usize, keyboard: bool, still: bool) {
-    let frame = frame();
-    let mouse = frame.cursor();
-    frame.paint(|| {
-        frame.scrim(dialog_style::SCRIM);
+    frame().show(|mouse| {
         paint(look, page, focus, mouse, keyboard, still);
     });
 }
@@ -667,15 +664,18 @@ fn paint_setting(row: Rect, setting: &Setting, focused: bool, mouse: Vec2) {
     }
     let choices = choices(row, setting);
     let room = choices[0].x - row.x - 14.;
-    let fit = |text: &str, size: f32| {
-        (size * room / crate::art::text_width(text, size).max(1.)).min(size)
-    };
     let lines = [
         (setting.title, 19., 16., palette().ink),
         (setting.about, 37., 13., palette().muted),
     ];
     for (text, down, size, color) in lines {
-        words(text, row.x, row.y + down, fit(text, size), rgb(color));
+        words(
+            text,
+            row.x,
+            row.y + down,
+            fitted(text, size, room),
+            rgb(color),
+        );
     }
     for (i, (r, label)) in choices.into_iter().zip(setting.choices).enumerate() {
         let on = i == setting.selected;
@@ -745,16 +745,19 @@ fn paint_previews(look: Appearance, focus: usize, mouse: Vec2) {
             _ => card_back_themed(picture, look.back),
         }
         let text_x = picture.right() + 8.;
-        let fit = |text: &str, size: f32| {
-            (size * (r.right() - text_x - 5.) / crate::art::text_width(text, size).max(1.))
-                .min(size)
-        };
+        let room = r.right() - text_x - 5.;
         for (text, down, size, color) in [
             (heading, 48., 18., palette().ink),
             (label, 74., 16., palette().muted),
             (&format!("Pick · {key}"), 100., 14., palette().accent),
         ] {
-            words(text, text_x, r.y + down, fit(text, size), rgb(color));
+            words(
+                text,
+                text_x,
+                r.y + down,
+                fitted(text, size, room),
+                rgb(color),
+            );
         }
     }
 }

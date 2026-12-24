@@ -679,9 +679,7 @@ impl Catalog {
         let mouse = frame.pointer(cursor);
         self.load_stats(history);
         if self.editor.is_some() {
-            let typed: String = std::iter::from_fn(get_char_pressed)
-                .filter(|c| !c.is_control() && !('\u{e000}'..='\u{f8ff}').contains(c))
-                .collect();
+            let typed = crate::keys::typed();
             self.editor_input(click, &typed);
             return CatalogAction::KeepOpen;
         }
@@ -842,9 +840,7 @@ impl Catalog {
             return CatalogAction::KeepOpen;
         }
         if is_key_pressed(Tab) {
-            self.focus = self
-                .focus
-                .next(is_key_down(LeftShift) || is_key_down(RightShift));
+            self.focus = self.focus.next(crate::keys::shift());
             self.armed = false;
             return CatalogAction::KeepOpen;
         }

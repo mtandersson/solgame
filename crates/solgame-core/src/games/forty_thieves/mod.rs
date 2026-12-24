@@ -49,6 +49,7 @@ pub(crate) mod high_meadow;
 pub(crate) mod indian;
 pub(crate) mod interchange;
 pub(crate) mod jacks_in_the_box;
+pub(crate) mod junction;
 pub(crate) mod kingfisher;
 pub(crate) mod kings_ferry;
 pub(crate) mod lady_palk;

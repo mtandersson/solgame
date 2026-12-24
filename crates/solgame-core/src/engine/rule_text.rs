@@ -445,6 +445,9 @@ fn foundations(spec: &GameSpec) -> Option<String> {
     };
     let course = match (onto.rank, first) {
         (RankStep::Ascending, Rank::Ace) => "up from Ace to King".to_owned(),
+        (RankStep::AscendingShort, Rank::Ace) => {
+            "up from Ace to King, with the Seven after the Ace".to_owned()
+        }
         (RankStep::Descending, Rank::King) => "down from King to Ace".to_owned(),
         (RankStep::AscendingWrap, first) if first != Rank::Ace => format!(
             "up from {} to {}, with the Ace after the King",
@@ -965,6 +968,7 @@ fn building(onto: Link, one_suit: bool) -> Option<String> {
     }
     let (direction, round) = match onto.rank {
         RankStep::Descending => ("down", ""),
+        RankStep::DescendingShort => ("down", " An Ace goes on a Seven."),
         RankStep::DescendingWrap => ("down", " A King goes on an Ace."),
         RankStep::DescendingAceHigh => (
             "down",

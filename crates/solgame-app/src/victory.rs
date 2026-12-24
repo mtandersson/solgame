@@ -191,6 +191,7 @@ impl PileCascade {
                 .copied()
                 .unwrap_or_else(solgame_app::pyramid_board::removed_rect);
             let ranks = Rank::ALL.into_iter().rev();
+            let ranks = ranks.filter(|rank| !game.spec().left_out.contains(rank));
             cards.extend(ranks.map(|rank| (Card { rank, suit }, home)));
         }
         Self::of(cards, style)

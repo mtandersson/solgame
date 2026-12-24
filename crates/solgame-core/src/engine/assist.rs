@@ -36,16 +36,28 @@ pub fn foundation_action(game: &RuleGame, from: ZoneId) -> Option<Action> {
 /// `None` when a home built this way leaves the player a choice of what to play.
 fn home_advance(step: RankStep) -> Option<u8> {
     match step {
-        RankStep::Ascending | RankStep::AscendingWrap => Some(1),
-        RankStep::Descending | RankStep::DescendingWrap => Some(12),
+        RankStep::Ascending | RankStep::AscendingWrap | RankStep::AscendingShort => Some(1),
+        RankStep::Descending | RankStep::DescendingWrap | RankStep::DescendingShort => Some(12),
         RankStep::DescendingByTwo | RankStep::DescendingByTwoWrap => Some(11),
         RankStep::Advance(by) => Some(by.value()),
         _ => None,
     }
 }
 
-/// The place of `rank` in a home that starts at `base`.
-fn home_position(advance: u8, base: Rank, rank: Rank) -> Option<usize> {
+/// The place of `rank` in a home that starts at `base`, counting the ranks the
+/// deck has.
+fn home_position(spec: &GameSpec, advance: u8, base: Rank, rank: Rank) -> Option<usize> {
+    if !spec.left_out.is_empty() {
+        let ranks: Vec<_> = spec.ranks().collect();
+        let index = |rank| ranks.iter().position(|&kept| kept == rank);
+        let (base, rank) = (index(base)?, index(rank)?);
+        let step = if advance > 6 {
+            ranks.len() - usize::from(13 - advance)
+        } else {
+            advance.into()
+        };
+        return (0..ranks.len()).find(|&i| (base + i * step) % ranks.len() == rank);
+    }
     let (base, rank) = (base.value() - 1, rank.value() - 1);
     (0..13)
         .find(|&i| (base + i * advance) % 13 == rank)
@@ -144,7 +156,8 @@ impl<'a> Homes<'a> {
     }
 
     fn position(&self, card: Card) -> Option<usize> {
-        home_position(self.advance, self.base, card.rank).filter(|&place| place < self.length)
+        home_position(self.game.spec(), self.advance, self.base, card.rank)
+            .filter(|&place| place < self.length)
     }
 
     /// Whether every card that can stand for `card` in a home is home, once the
@@ -318,7 +331,7 @@ fn starts_a_home(game: &RuleGame, card: Card, to: ZoneId) -> bool {
                 None => return Some(None),
             },
         };
-        let place = home_position(advance, base, card.rank)?;
+        let place = home_position(spec, advance, base, card.rank)?;
         (place < zone.capacity.map_or(13, usize::from)).then_some(Some(advance.min(13 - advance)))
     };
     let Some(first) = size(to).flatten() else {
@@ -367,7 +380,7 @@ fn holds_later_card(game: &RuleGame, card: Card, to: ZoneId) -> bool {
     let Some(base) = start_of(game, to).filter(|_| home.rank_groups.is_none()) else {
         return false;
     };
-    let place = home_position(advance, base, card.rank);
+    let place = home_position(spec, advance, base, card.rank);
     let links = support_links(spec);
     let mut out = spec
         .zones
@@ -376,7 +389,7 @@ fn holds_later_card(game: &RuleGame, card: Card, to: ZoneId) -> bool {
         .filter(|(_, zone)| zone.role != ZoneRole::Foundation)
         .flat_map(|(index, _)| game.zone(ZoneId(index as u16)));
     out.any(|other| {
-        home_position(advance, base, other.card.rank) > place
+        home_position(spec, advance, base, other.card.rank) > place
             && links.iter().any(|link| link.onto.holds(other.card, card))
     })
 }

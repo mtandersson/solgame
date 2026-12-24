@@ -898,6 +898,7 @@ fn column_build(spec: &GameSpec) -> Option<Build> {
             | RankStep::DescendingWrap
             | RankStep::DescendingAceHigh
             | RankStep::AscendingWrap
+            | RankStep::DescendingShort
     );
     let alike = column_rules(spec)
         .all(|other| other.onto == rule.onto || other.onto.rank == RankStep::Never);
@@ -934,7 +935,12 @@ fn column_rules(spec: &GameSpec) -> impl Iterator<Item = &MoveRule> {
 fn builds_down(spec: &GameSpec) -> bool {
     column_rules(spec)
         .filter(|rule| rule.from == ZoneRole::Tableau)
-        .all(|rule| matches!(rule.onto.rank, RankStep::Descending))
+        .all(|rule| {
+            matches!(
+                rule.onto.rank,
+                RankStep::Descending | RankStep::DescendingShort
+            )
+        })
 }
 
 /// The game's one rule for empty columns, unless it is entangled with another
@@ -1118,6 +1124,16 @@ mod tests {
         other.deal.game = GameId::new("klondike-draw1");
         other.actions.push(Action::DealRow);
         assert!(other.replay().is_err());
+    }
+
+    #[test]
+    fn kings_can_start_the_columns_of_a_short_deck() {
+        for id in ["strata--ek", "junction--ek"] {
+            let game = registry::lookup_str(id).unwrap();
+            assert!(
+                column_rules(game.spec()).all(|rule| rule.empty == EmptyAccepts::Rank(Rank::King))
+            );
+        }
     }
 
     #[test]

@@ -123,6 +123,7 @@ pub fn tripeaks() -> Arc<GameSpec> {
         gather: None,
         rotations: None,
         jokers: 0,
+        left_out: Vec::new(),
         flip_exposed: true,
         win: WinRule::ZonesEmpty(ZoneRole::Pyramid),
     };

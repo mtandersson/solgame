@@ -45,9 +45,10 @@ fn fingerprint(entry: &registry::Entry) -> String {
         )
     });
     format!(
-        "{} {:?} {piles:?} {rules:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {buried_draw}",
+        "{} {:?} {:?} {piles:?} {rules:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {buried_draw}",
         spec.decks,
         spec.run_suits,
+        spec.left_out,
         spec.stock,
         spec.deal_row,
         spec.collect,

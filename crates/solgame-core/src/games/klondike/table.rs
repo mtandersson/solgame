@@ -235,6 +235,7 @@ impl Table {
             gather: None,
             rotations: None,
             jokers: 0,
+            left_out: Vec::new(),
             flip_exposed: true,
             win: WinRule::AllCardsIn(Foundation),
         };
@@ -260,6 +261,20 @@ pub(in crate::games) fn equal(columns: u8, height: u8, open: u8) -> Vec<DealStep
 
 pub(in crate::games) fn open_staircase() -> Vec<DealStep> {
     vec![DealStep::OpenStaircase(Tableau)]
+}
+
+/// Leave out the Twos to Sixes, so that the Seven follows the Ace everywhere.
+pub(in crate::games) fn short_deck(spec: &mut GameSpec) {
+    spec.left_out = SHORT_DECK.to_vec();
+    for rule in &mut spec.rules {
+        for link in [&mut rule.onto, &mut rule.run] {
+            link.rank = match link.rank {
+                RankStep::Descending => RankStep::DescendingShort,
+                RankStep::Ascending => RankStep::AscendingShort,
+                other => other,
+            };
+        }
+    }
 }
 
 /// Every card of this rank starts a foundation, then `columns` are dealt.

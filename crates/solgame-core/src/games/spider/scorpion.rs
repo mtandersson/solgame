@@ -99,6 +99,7 @@ pub fn scorpion() -> Arc<GameSpec> {
         gather: None,
         rotations: None,
         jokers: 0,
+        left_out: Vec::new(),
         flip_exposed: true,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };

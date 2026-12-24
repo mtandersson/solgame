@@ -59,6 +59,7 @@ pub fn clock() -> Arc<GameSpec> {
         gather: None,
         rotations: None,
         jokers: 0,
+        left_out: Vec::new(),
         win: WinRule::AllFaceUp,
     };
     spec.validate().expect("built-in spec is valid");

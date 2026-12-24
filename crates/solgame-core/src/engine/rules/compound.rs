@@ -12,6 +12,7 @@ impl RuleGame {
                 if matches!(
                     rule.onto.rank,
                     RankStep::Descending
+                        | RankStep::DescendingShort
                         | RankStep::Ascending
                         | RankStep::Adjacent
                         | RankStep::DescendingWrap

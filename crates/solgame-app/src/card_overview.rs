@@ -128,6 +128,7 @@ fn cell(panel: Rect, rank: usize, suit: usize) -> Rect {
 pub fn describe(game: &RuleGame, census: &Census, rank: usize, suit: usize) -> String {
     let card = card_at(rank, suit);
     let zones = &census.spots[rank.min(12)][suit.min(3)];
+    let missing = game.spec().left_out.contains(&card.rank);
     let mut places: Vec<String> = Vec::new();
     for &zone in zones {
         let phrase = zone_phrase(game, zone);
@@ -135,7 +136,9 @@ pub fn describe(game: &RuleGame, census: &Census, rank: usize, suit: usize) -> S
             places.push(phrase);
         }
     }
-    let said = if zones.is_empty() {
+    let said = if missing {
+        format!("{}: not in this deck", card_name(card))
+    } else if zones.is_empty() {
         format!("{}: not visible", card_name(card))
     } else {
         let copies = if zones.len() > 1 {
@@ -274,6 +277,8 @@ impl Overview {
                     rgb(palette().button)
                 } else if here > 0 {
                     rgb(palette().selected)
+                } else if game.spec().left_out.contains(&Rank::ALL[rank]) {
+                    continue;
                 } else {
                     rgb(palette().bar)
                 };

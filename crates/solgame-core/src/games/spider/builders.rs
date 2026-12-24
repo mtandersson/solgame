@@ -124,6 +124,7 @@ pub(super) fn build(
         gather: None,
         rotations: None,
         jokers: 0,
+        left_out: Vec::new(),
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     };
     spec.validate().expect("built-in spec is valid");

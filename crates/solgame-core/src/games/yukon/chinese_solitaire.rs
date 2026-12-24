@@ -31,4 +31,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, ch
     difficulty: Difficulty::Moderate,
     tags: &["unordered groups", "alternating colours", "single stock row"],
     navigation: Navigation::Piles,
-});
+})
+.also_called(&["Chinese Discipline"]);

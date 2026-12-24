@@ -1,12 +1,12 @@
 //! Plain charts of the recorded deals. One colour does for everything, because
 //! each bar has its name and its number beside it.
 use super::{civil, date};
+use crate::toolkit::*;
 use crate::{
     art::{centered, rgb, words},
     dialog_style,
     palette::palette,
 };
-use macroquad::prelude::*;
 use solgame_app::history::{Entry, Outcome};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 

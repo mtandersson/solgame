@@ -1,10 +1,10 @@
 use crate::palette::{self, palette};
+use crate::toolkit::*;
 use crate::{
     appearance::{Appearance, InputStyle},
     art::{card_back_themed, centered, face_themed, nearly_fitted, plate, rgb, words},
     dialog_style,
 };
-use macroquad::prelude::*;
 use solgame_core::{scoring::Mode as ScoringMode, Card, Rank, Suit};
 
 pub const BUTTON: Rect = crate::chrome::Tool::Look.rect();

@@ -1,4 +1,5 @@
 //! Choose, make, follow and replay a series of games (#890).
+use crate::toolkit::*;
 use crate::{
     art::{plate, rgb, shortened, text_width, words},
     catalog::{self, Catalog, CatalogAction},
@@ -9,7 +10,6 @@ use crate::{
     variant::Variant,
     viewport::ModalFrame,
 };
-use macroquad::prelude::*;
 use solgame_app::{
     history::{History, Win},
     own_rules::MAX_NAME,
@@ -215,7 +215,7 @@ impl Dialog {
                 draft.browse(click, &self.history);
                 return Outcome::Open;
             }
-            let typed = crate::keys::typed();
+            let typed = keys::typed();
             draft.type_text(&typed, is_key_pressed(KeyCode::Backspace));
         }
         let mouse = frame().cursor();
@@ -311,7 +311,7 @@ impl Dialog {
                 if series::list().len() >= MAX_SERIES {
                     self.notice = Some("Ten series are kept. Delete one to make room.");
                 } else {
-                    crate::keys::discard_typed();
+                    keys::discard_typed();
                     self.screen = Screen::Draft(Draft::new(self.board, self.scoring));
                 }
             }
@@ -388,7 +388,7 @@ impl Dialog {
             }
             (Screen::Draft(_), Command::Back) => self.screen = Screen::List { selected: 0 },
             (Screen::Draft(draft), Command::Library) => {
-                crate::keys::discard_typed();
+                keys::discard_typed();
                 draft.browsing = true;
             }
             (Screen::Draft(draft), Command::Draw) => draft.fill(solgame_app::platform::random),

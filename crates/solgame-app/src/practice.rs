@@ -1,5 +1,6 @@
 //! A short Klondike lesson. A standalone engine has no attempt ID, clock,
 //! autosave or history, even if the player is already playing this deal.
+use crate::toolkit::*;
 use crate::{
     art::{centered, face_ink, pip, plate, rank_label, rgb},
     board_render, draw_hint,
@@ -7,7 +8,6 @@ use crate::{
     viewport::ModalFrame,
     Appearance, DealMotion,
 };
-use macroquad::prelude::*;
 use solgame_app::{
     board::{self, BoardLayout},
     generic_board::GenericBoard,

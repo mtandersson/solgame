@@ -1,12 +1,12 @@
 //! A read-only list of every pile of the patience with its name and card
 //! count (#494). It reads counts only: it never names a face-down or stock
 //! card, never invents a rule and never changes the board.
+use crate::toolkit::*;
 use crate::{
     art::{fitted, rgb, words},
     dialog_style,
     palette::palette,
 };
-use macroquad::prelude::*;
 use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
 
 const ORIGIN: Vec2 = vec2(100., 100.);
@@ -103,7 +103,7 @@ impl Piles {
     pub fn input(&mut self, clicked: bool) -> Outcome {
         let mouse = frame().cursor();
         if is_key_pressed(KeyCode::Escape)
-            || crate::keys::confirm()
+            || keys::confirm()
             || (clicked && (CLOSE.contains(mouse) || !PANEL.contains(mouse)))
         {
             Outcome::Close

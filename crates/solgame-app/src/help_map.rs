@@ -1,11 +1,11 @@
 //! Opening geometry of every game, read from the table itself, for the diagram
 //! in Help and the thumbnails in the game library. Neither live state nor card
 //! identities enter it.
+use crate::toolkit::*;
 use crate::{
     art::{centered, plate, rgb, words},
     variant::Variant,
 };
-use macroquad::prelude::*;
 use solgame_app::{board::at_nominal_size, dial, generic_board::GenericBoard, pyramid_board};
 use solgame_core::engine::{registry, ZoneRole};
 

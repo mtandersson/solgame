@@ -679,7 +679,7 @@ impl Catalog {
         let mouse = frame.pointer(cursor);
         self.load_stats(history);
         if self.editor.is_some() {
-            let typed = crate::keys::typed();
+            let typed = crate::toolkit::keys::typed();
             self.editor_input(click, &typed);
             return CatalogAction::KeepOpen;
         }
@@ -840,7 +840,7 @@ impl Catalog {
             return CatalogAction::KeepOpen;
         }
         if is_key_pressed(Tab) {
-            self.focus = self.focus.next(crate::keys::shift());
+            self.focus = self.focus.next(crate::toolkit::keys::shift());
             self.armed = false;
             return CatalogAction::KeepOpen;
         }

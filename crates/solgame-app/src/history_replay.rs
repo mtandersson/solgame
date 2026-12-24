@@ -1,4 +1,4 @@
-use macroquad::prelude::{Rect, Vec2};
+use crate::toolkit::{Rect, Vec2};
 use solgame_app::{
     history::{AttemptId, Deal, RecordedScore, Variant, Win},
     spec_game::SpecGame,

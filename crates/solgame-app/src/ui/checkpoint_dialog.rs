@@ -2,8 +2,8 @@
 
 use crate::art::{rgb, words};
 use crate::palette::palette;
+use crate::toolkit::*;
 use crate::{appearance, chrome, dialog_style, shortcut_button, viewport};
-use macroquad::prelude::*;
 use solgame_app::host::{self, CheckpointCommand, Dialogs};
 
 pub(crate) const SAVE_RECT: Rect = chrome::Tool::Save.rect();

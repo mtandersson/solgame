@@ -3,12 +3,12 @@
 //! Window focus loss and modal dialogs already stop the clock (#171). This is
 //! the player's own, additional pause: it survives regaining focus, freezes the
 //! clock, Auto and every gesture, and hides the cards until it is lifted.
+use crate::toolkit::*;
 use crate::{
     art::{centered, rgb},
     dialog_style,
     palette::palette,
 };
-use macroquad::prelude::*;
 
 #[derive(Default)]
 pub struct Pause {
@@ -52,7 +52,7 @@ impl Pause {
         let mouse = frame().cursor();
         let ctrl = is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl);
         (is_key_pressed(KeyCode::P) && !ctrl)
-            || crate::keys::confirm()
+            || keys::confirm()
             || is_key_pressed(KeyCode::Space)
             || (pressed && BUTTON.contains(mouse))
     }

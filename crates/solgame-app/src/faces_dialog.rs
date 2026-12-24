@@ -1,6 +1,7 @@
 //! Adding a set of card faces of the player's own (#895), opened from the list
 //! of card faces. A desktop shows zips and folders here; a browser asks for a
 //! zip itself. Nothing is stored before the button is pressed.
+use crate::toolkit::*;
 use crate::{
     art::{centered, plate, rgb, shortened, words},
     dialog_style,
@@ -10,7 +11,6 @@ use crate::{
     table_theme::TableTheme,
     viewport::ModalFrame,
 };
-use macroquad::prelude::*;
 #[cfg(target_arch = "wasm32")]
 use solgame_app::platform;
 use std::path::PathBuf;
@@ -204,7 +204,7 @@ impl Dialog {
         if clicked {
             return self.point(frame().cursor());
         }
-        if crate::keys::confirm() {
+        if keys::confirm() {
             if cfg!(target_arch = "wasm32") || self.open_selected() {
                 return self.add();
             }

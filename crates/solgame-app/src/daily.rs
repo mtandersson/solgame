@@ -6,6 +6,7 @@
 //! Attempts are one line per started day in `daily.conf`; a win is read back
 //! from the normal local history (the same patience and deal number, however
 //! it was started), so nothing else is stored.
+use crate::toolkit::*;
 use crate::{
     appearance::{atomic_save, user_config},
     art::{centered, plate, rgb, shortened, words},
@@ -13,7 +14,6 @@ use crate::{
     palette::palette,
     variant::Variant,
 };
-use macroquad::prelude::*;
 use solgame_app::history::Variant as HistoryVariant;
 use std::path::Path;
 
@@ -297,7 +297,7 @@ impl Daily {
         if is_key_pressed(Home) {
             self.selected = self.today;
         }
-        if crate::keys::confirm() {
+        if keys::confirm() {
             return Outcome::Play(self.selected);
         }
         if clicked {

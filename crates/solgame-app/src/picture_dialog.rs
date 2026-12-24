@@ -1,6 +1,7 @@
 //! Choosing the player's own picture for the table or the card back (#893),
 //! opened from the lists of tables and backs. A desktop shows the picture
 //! folder here; a browser asks for the file itself.
+use crate::toolkit::*;
 use crate::{
     appearance::Appearance,
     art::{card_back_themed, centered, face_themed, plate, rgb, words, BackTheme},
@@ -11,7 +12,6 @@ use crate::{
     table_theme::{self, TableTheme},
     viewport::ModalFrame,
 };
-use macroquad::prelude::*;
 #[cfg(target_arch = "wasm32")]
 use solgame_app::platform;
 use solgame_core::{Card, Rank, Suit};
@@ -164,7 +164,7 @@ impl Dialog {
         }
         let outcome = if clicked {
             self.point(frame().cursor(), look)
-        } else if crate::keys::confirm() {
+        } else if keys::confirm() {
             if cfg!(target_arch = "wasm32") {
                 Outcome::Use
             } else {

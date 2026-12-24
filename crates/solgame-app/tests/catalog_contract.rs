@@ -1,7 +1,10 @@
 //! Exercise the real shared desktop path for every spec-only declaration.
 use solgame_app::{
-    board::set_visible_span, generic_board::GenericBoard, generic_table::GenericTable,
-    history::History, spec_game::SpecGame,
+    board::{set_extra_height, set_visible_span, TABLEAU_BOTTOM},
+    generic_board::GenericBoard,
+    generic_table::GenericTable,
+    history::History,
+    spec_game::SpecGame,
 };
 use solgame_core::engine::{assist, registry, Action, Game as _, ZoneId, ZoneRole};
 
@@ -14,12 +17,7 @@ fn shared_games_expose_every_opening_action_to_pointer_and_keyboard() {
             let id = game.id();
             let mut table = GenericTable::new(id, 5).unwrap();
             let board = GenericBoard::for_game(&table.game);
-            let mut reachable = Vec::new();
-            while !reachable.contains(&table.focus.zone) {
-                reachable.push(table.focus.zone);
-                table.change_pile(1);
-            }
-            assert_eq!(table.focus.zone, reachable[0], "{id}");
+            let reachable = reachable(&mut table);
             let rules = &table.game;
             for i in 0..rules.spec().zones.len() {
                 let z = ZoneId(i as u16);
@@ -90,6 +88,72 @@ fn shared_games_expose_every_opening_action_to_pointer_and_keyboard() {
         }
         set_visible_span(0., 1000.);
     }
+}
+
+/// Every zone that Left and Right stop at.
+fn reachable(table: &mut GenericTable) -> Vec<ZoneId> {
+    let mut reachable = Vec::new();
+    while !reachable.contains(&table.focus.zone) {
+        reachable.push(table.focus.zone);
+        table.change_pile(1);
+    }
+    assert_eq!(table.focus.zone, reachable[0], "{}", table.game.spec().id);
+    reachable
+}
+
+/// In a tall, a normal and a wide window every pile is inside, and a press on its
+/// top card finds it. Only a passive pile, which the keyboard passes by, takes none.
+#[test]
+fn every_pile_can_be_pressed_in_every_window_shape() {
+    for (width, height) in [(720_f32, 980_f32), (1000., 685.), (2560., 1080.)] {
+        let scale = (width / 1000.).min(height / 685.);
+        let (span, extra) = (width / scale, (height / scale - 685.).max(0.));
+        let left = (1000. - span) / 2.;
+        set_visible_span(left, span);
+        set_extra_height(extra);
+        for game in SpecGame::all() {
+            let id = game.id();
+            let mut table = GenericTable::new(id, 5).unwrap();
+            let reachable = reachable(&mut table);
+            let board = GenericBoard::for_game(&table.game);
+            let role = |zone: ZoneId| table.game.spec().zones[zone.index()].role;
+            for zone in (0..table.game.spec().zones.len()).map(|i| ZoneId(i as u16)) {
+                let Some(slot) = board.slot(zone) else {
+                    continue; // The test above says which piles have no place.
+                };
+                let cards = board.card_rects(&table.game, zone);
+                let top = cards.last().copied().unwrap_or(slot);
+                assert!(
+                    top.x >= left
+                        && top.right() <= left + span
+                        && top.y >= 0.
+                        && top.bottom() <= TABLEAU_BOTTOM + extra + 0.01,
+                    "{id}: {zone:?} at {top:?} leaves a window of {width} x {height}"
+                );
+                let hit = board.hit(&table.game, top.center()).map(|hit| hit.zone);
+                let fits = match hit {
+                    // Written out here, so that no other pile can fall silent. The
+                    // test above presses every stock that has something to do.
+                    None => {
+                        let passive = match role(zone) {
+                            ZoneRole::Discard | ZoneRole::Stock => true,
+                            ZoneRole::Waste => id == "golf-non-wrapping",
+                            _ => false,
+                        };
+                        passive && !reachable.contains(&zone)
+                    }
+                    // The cards of a pyramid lie under others at first.
+                    Some(other) => other == zone || role(zone) == ZoneRole::Pyramid,
+                };
+                assert!(
+                    fits,
+                    "{id}: a press on {zone:?} finds {hit:?} at {width} x {height}"
+                );
+            }
+        }
+    }
+    set_visible_span(0., 1000.);
+    set_extra_height(0.);
 }
 
 #[test]

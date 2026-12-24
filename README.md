@@ -58,6 +58,19 @@ What differs from the desktop lives in `web/index.html` and, in
 and copied to browser storage).
 Use `files` instead of `std::fs` for anything the player keeps. Phones and tablets are not supported.
 
+### In a terminal
+
+Built with the feature `tui`, Solgame can also be played in a terminal:
+
+```sh
+cargo run --locked -p solgame-app --features tui -- --tui
+```
+
+It plays every game, with keyboard or mouse, and shares its saved deals, history
+and settings with the window. Press **?** for the keys. The terminal needs 256
+colours and UTF-8, and 80 by 24 characters or more. Large tables scroll. Without
+the feature, nothing of this is built.
+
 ### Window name in development builds
 
 The window title is `Solgame`. On Linux the window also sets its X11 `WM_CLASS`
@@ -86,6 +99,8 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 cargo build --locked -p solgame-app
 cargo check --locked --target wasm32-unknown-unknown -p solgame-app --bin solgame
+cargo clippy --locked -p solgame-app --features tui --all-targets -- -D warnings
+cargo test --locked -p solgame-app --features tui --bin solgame tui::
 ```
 
 Cargo forbids unsafe code in solgame-core and denies it by default in

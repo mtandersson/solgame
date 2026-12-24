@@ -17,6 +17,8 @@ mod remembered;
 mod search_box;
 use favorites_store::{read_favorites, save_favorites};
 use gallery::*;
+#[cfg(all(feature = "tui", not(target_arch = "wasm32")))]
+pub(crate) use gallery::{family_name, search};
 pub use layout::Frame;
 use layout::Layout as GalleryLayout;
 pub use own_rules::load as load_own_rules;

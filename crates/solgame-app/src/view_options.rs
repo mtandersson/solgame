@@ -151,6 +151,14 @@ impl View {
     }
 }
 pub fn load() {
+    load_quietly();
+    if current().fullscreen {
+        macroquad::window::set_fullscreen(true);
+    }
+}
+
+/// Read the settings without a window to apply them to.
+pub fn load_quietly() {
     let text = user_config("view.conf")
         .and_then(|p| solgame_app::files::read_to_string(p).ok())
         .unwrap_or_default();
@@ -158,9 +166,6 @@ pub fn load() {
     let zooms = Zooms::parse(&text);
     view.zoom = zooms.level(view.zoom_per_game);
     ZOOMS.set(zooms);
-    if view.fullscreen {
-        macroquad::window::set_fullscreen(true);
-    }
     CURRENT.with(|c| c.set(view));
 }
 /// Turn high contrast on, for preferences saved with the old 'Contrast' window style.

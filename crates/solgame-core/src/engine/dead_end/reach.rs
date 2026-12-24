@@ -465,7 +465,9 @@ impl<'a> Reach<'a> {
     fn may_start(&self, zone: &ZoneSpec, accepts: EmptyAccepts, card: Card) -> bool {
         let suit = zone.fixed_suit.is_none_or(|suit| suit == card.suit);
         suit && match accepts {
-            EmptyAccepts::Rank(rank) | EmptyAccepts::RankInNewColour(rank) => card.rank == rank,
+            EmptyAccepts::Rank(rank)
+            | EmptyAccepts::RankInNewColour(rank)
+            | EmptyAccepts::RankInNewSuit(rank) => card.rank == rank,
             EmptyAccepts::Card(first) => card == first,
             EmptyAccepts::EitherRank(rank, other) => card.rank == rank || card.rank == other,
             EmptyAccepts::InitialFoundationBase => {
@@ -473,6 +475,7 @@ impl<'a> Reach<'a> {
             }
             EmptyAccepts::None => false,
             EmptyAccepts::Any
+            | EmptyAccepts::LastRankOf(_)
             | EmptyAccepts::RankFirst(_)
             | EmptyAccepts::FoundationBase
             | EmptyAccepts::SharedFoundationBase

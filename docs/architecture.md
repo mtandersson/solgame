@@ -14,8 +14,7 @@ needs no new code in the app.
 | `solgame-core` | Cards, shuffling, rules, the games, scoring, the save format, hints and Auto's safe moves | Reads the clock, the disk or the screen |
 | `solgame-app` | Window, input, drawing, animation, sound, dialogs, files, history and statistics | Decides whether a move is legal |
 
-`solgame-app` builds two programs: `solgame`, the graphical game for the desktop
-and the browser, and `solgame-play`, which plays in a terminal.
+`solgame-app` builds one program, `solgame`, for the desktop and the browser.
 
 ## A game is data
 

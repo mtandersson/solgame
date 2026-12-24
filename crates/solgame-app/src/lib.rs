@@ -22,7 +22,6 @@ pub mod own_rules;
 pub mod platform;
 pub mod pyramid_board;
 pub mod resume;
-pub mod session;
 pub mod spec_game;
 pub mod stock_display;
 #[doc(hidden)]

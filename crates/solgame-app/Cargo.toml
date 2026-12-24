@@ -3,7 +3,6 @@ license = "GPL-3.0-only"
 name = "solgame-app"
 version = "0.1.0"
 edition = "2021"
-default-run = "solgame"
 publish = false
 
 [[bin]]

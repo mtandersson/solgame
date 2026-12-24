@@ -22,7 +22,7 @@ only the face-up columns, the waste top and pile counts.
 ## Saving
 
 Golf deals are saved like every other game, as the deal and its ordered moves
-(see `architecture.md`). Terminal Golf deals are not saved.
+(see `architecture.md`).
 
 ## Local outcomes
 

@@ -33,4 +33,5 @@ pub(crate) const DEFINITION: Definition = Definition::from_identity(
         tags: &["six foundations", "wrapping", "no stock"],
         navigation: Navigation::Piles,
     },
-);
+)
+.also_called(&["Take Away"]);

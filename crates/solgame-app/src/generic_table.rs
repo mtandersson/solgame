@@ -1413,7 +1413,13 @@ impl GenericTable {
             match last.as_mut() {
                 Some(m) if m.moves == self.game.move_count() => {
                     let pinned = *m.focus.get_or_insert(self.focus);
-                    (pinned == self.focus).then(|| m.text.clone())
+                    if pinned == self.focus && self.selected.is_none() {
+                        Some(m.text.clone())
+                    } else {
+                        // Returning to this pile must not revive an old move.
+                        last.take();
+                        None
+                    }
                 }
                 _ => None,
             }
@@ -1962,6 +1968,9 @@ mod tests {
         );
         assert!(said.contains("Turned up"), "{said}");
         t.change_pile(1);
+        assert!(!t.announcement().starts_with("Moved"));
+        t.change_pile(-1);
+        assert_eq!(t.focus.zone, foundation);
         assert!(!t.announcement().starts_with("Moved"));
     }
 

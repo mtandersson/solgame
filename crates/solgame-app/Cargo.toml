@@ -10,6 +10,9 @@ publish = false
 name = "solgame"
 path = "src/main.rs"
 
+[features]
+accesskit = ["dep:accesskit", "dep:accesskit_unix"]
+
 [dependencies]
 macroquad = { version = "0.4", default-features = false }
 # The version Macroquad uses, so that it is built once.
@@ -20,6 +23,8 @@ resvg = { version = "0.51", default-features = false, features = ["raster-images
 solgame-core = { path = "../solgame-core" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+accesskit = { version = "0.25.1", optional = true }
+accesskit_unix = { version = "0.24", optional = true }
 rustbus = "0.19"
 x11rb = { version = "0.14", features = ["randr", "res"] }
 

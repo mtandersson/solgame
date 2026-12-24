@@ -52,6 +52,8 @@ mod recent_games;
 mod render_gl;
 mod rules_help;
 mod run_clear;
+#[cfg(all(feature = "accesskit", target_os = "linux"))]
+mod screen_reader;
 mod series;
 mod series_dialog;
 mod shortcut_help;
@@ -1158,6 +1160,8 @@ async fn choose_opening_game(
 
 #[macroquad::main(settings)]
 async fn main() {
+    #[cfg(all(feature = "accesskit", target_os = "linux"))]
+    let mut reader = screen_reader::Reader::new();
     #[cfg(target_arch = "wasm32")]
     solgame_app::files::load();
     // Before any setting, record or saved deal is read.
@@ -1333,6 +1337,45 @@ async fn main() {
                 || deal_ui.confirm.is_some()
                 || switching,
         );
+        #[cfg(all(feature = "accesskit", target_os = "linux"))]
+        reader.update(window.focused, |focus_only| {
+            use screen_reader::View;
+            if let Some(panel) = panel {
+                View::Dialog(match panel {
+                    Panel::Help => "Help",
+                    Panel::Appearance => "Options",
+                })
+            } else if manual_pause.active() {
+                View::Dialog("Paused")
+            } else if catalog.is_some() {
+                View::Dialog("Games")
+            } else if recent.is_some() {
+                View::Dialog("Recent games")
+            } else if deal_ui.confirm.is_some() {
+                View::Dialog("Repeat the command to confirm or Esc to cancel.")
+            } else if let Some(command) = pending_checkpoint {
+                View::Dialog(command.prompt())
+            } else if history_summary.is_some() {
+                View::Dialog("Statistics")
+            } else if play_panel.is_some() {
+                View::Dialog("Play")
+            } else if overview.open() {
+                View::Dialog("Overview")
+            } else if picker.is_some() || peek.is_some() {
+                View::Dialog("Dialog")
+            } else {
+                let text = table.announcement();
+                View::Board(
+                    if table.game.outcome() == GenericOutcome::Won && !text.contains("You won") {
+                        format!("You won! {text}")
+                    } else if focus_only {
+                        text
+                    } else {
+                        said(table.message, text)
+                    },
+                )
+            }
+        });
         let stuck = (table.game.outcome() == GenericOutcome::Stuck).then(|| table.progress());
         // A preview of a win animation costs no time.
         table.set_clock_paused(pause || stuck.is_some() || deal_ui.cascade.active());
@@ -2954,6 +2997,10 @@ async fn main() {
             unrecorded_win: &mut unrecorded_win,
         };
         let before = board.dispatch(&input, prev_held);
+        #[cfg(all(feature = "accesskit", target_os = "linux"))]
+        if let Some(focus_only) = before.reader_command {
+            reader.command(focus_only);
+        }
         board.tick(&input, &before, &history);
         board.draw(&input, &before, checkpoint_status.as_deref(), &mut hints);
         present().await;

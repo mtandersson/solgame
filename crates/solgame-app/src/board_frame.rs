@@ -53,6 +53,8 @@ pub(super) struct BoardInput {
 }
 
 pub(super) struct MoveFrame {
+    #[cfg(all(feature = "accesskit", target_os = "linux"))]
+    pub(super) reader_command: Option<bool>,
     klondike: bool,
     progress: Win,
     foundations: [usize; 4],
@@ -146,6 +148,8 @@ impl BoardFrame<'_> {
         if pressed(Escape) || (action.is_some() && !input.left_pressed) {
             *self.keys = true;
         }
+        #[cfg(all(feature = "accesskit", target_os = "linux"))]
+        let mut reader_command = (pressed(Escape) || action.is_some()).then_some(false);
         if pressed(Escape) {
             if self.confirm.take().is_none() {
                 self.active.cancel();
@@ -159,6 +163,14 @@ impl BoardFrame<'_> {
             }
         } else if self.confirm.is_none() {
             let effect = shared_keys(self.active, pressed, crate::toolkit::keys::shift());
+            #[cfg(all(feature = "accesskit", target_os = "linux"))]
+            if effect.handled() {
+                use solgame_app::host::{navigation, Navigation};
+                reader_command = Some(matches!(
+                    navigation(pressed, false),
+                    Some(Navigation::Pile(_) | Navigation::Depth(_))
+                ));
+            }
             if !effect.apply_focus_visibility(self.keys) {
                 if input.right_allowed {
                     let plays = self.look.input != InputStyle::Drag;
@@ -218,6 +230,8 @@ impl BoardFrame<'_> {
             ));
         }
         MoveFrame {
+            #[cfg(all(feature = "accesskit", target_os = "linux"))]
+            reader_command,
             klondike,
             progress: before_move,
             foundations: before_foundations,

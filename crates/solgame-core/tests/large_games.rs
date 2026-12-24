@@ -1,8 +1,9 @@
 //! Openings, legal moves, endings and replays of the three- and four-deck games.
 
-use solgame_core::engine::{
-    registry, save::SaveGame, Action, Game as _, RuleGame, ZoneId, ZoneRole,
-};
+mod shared;
+
+use shared::start;
+use solgame_core::engine::{save::SaveGame, Action, Game as _, RuleGame, ZoneId, ZoneRole};
 use solgame_core::Rank;
 
 /// ID, decks, foundations, columns, cells, and cards left in the stock.
@@ -37,10 +38,6 @@ const GAMES: [(&str, u8, usize, usize, usize, usize); 29] = [
     ("castle-mount", 3, 12, 12, 0, 0),
     ("triple-fourteens", 3, 0, 24, 0, 0),
 ];
-
-fn start(id: &str, seed: u64) -> RuleGame {
-    registry::lookup_str(id).unwrap().start(seed).unwrap()
-}
 
 fn held(game: &RuleGame, role: ZoneRole) -> usize {
     let zones = game.spec().zones_of(role);

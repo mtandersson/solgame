@@ -1,10 +1,10 @@
+mod shared;
+
 use macroquad::math::vec2;
+use shared::top;
 use solgame_app::stock_display::StockDisplay;
 use solgame_app::{
-    board,
-    generic_board::GenericBoard,
-    generic_table::{GenericTable, Spot},
-    history::History,
+    board, generic_board::GenericBoard, generic_table::GenericTable, history::History,
 };
 use solgame_core::{
     engine::{
@@ -13,20 +13,6 @@ use solgame_core::{
     },
     Rank, Suit,
 };
-
-fn top(table: &GenericTable, board: &GenericBoard, zone: ZoneId) -> Spot {
-    let area = board
-        .card_rects(&table.game, zone)
-        .last()
-        .copied()
-        .unwrap_or_else(|| board.slot(zone).unwrap());
-    let hit = board.hit(&table.game, area.center()).unwrap();
-    assert_eq!(hit.zone, zone);
-    Spot {
-        zone,
-        index: hit.index,
-    }
-}
 
 #[test]
 fn monte_carlo_pairs_real_neighbors_and_allows_early_stable_fill() -> std::io::Result<()> {

@@ -1,28 +1,15 @@
+mod shared;
+
+use shared::top;
 use solgame_app::{
     generic_board::GenericBoard,
     generic_table::{GenericTable, Spot},
     history::History,
 };
 use solgame_core::{
-    engine::{
-        aces_up::ACES_UP, assist, save::SaveGame, Action, Game as _, Outcome, ZoneId, ZoneRole,
-    },
+    engine::{aces_up::ACES_UP, assist, save::SaveGame, Action, Game as _, Outcome, ZoneRole},
     Rank, Suit,
 };
-
-fn top(table: &GenericTable, board: &GenericBoard, zone: ZoneId) -> Spot {
-    let rect = board
-        .card_rects(&table.game, zone)
-        .last()
-        .copied()
-        .unwrap_or_else(|| board.slot(zone).unwrap());
-    let hit = board.hit(&table.game, rect.center()).unwrap();
-    assert_eq!(hit.zone, zone);
-    Spot {
-        zone,
-        index: hit.index,
-    }
-}
 
 #[test]
 fn aces_up_requires_an_explicit_choice_between_discard_and_vacancy() -> std::io::Result<()> {

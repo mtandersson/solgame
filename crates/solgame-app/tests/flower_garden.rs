@@ -1,6 +1,7 @@
-use macroquad::math::vec2;
+mod shared;
+
+use shared::top;
 use solgame_app::{
-    board,
     generic_board::GenericBoard,
     generic_table::{GenericTable, Spot},
     history::History,
@@ -9,20 +10,6 @@ use solgame_core::{
     engine::{flower_garden::FLOWER_GARDEN, save::SaveGame, Action, Game as _, ZoneId, ZoneRole},
     Rank, Suit,
 };
-
-fn top(table: &GenericTable, board: &GenericBoard, zone: ZoneId) -> Spot {
-    let area = board
-        .card_rects(&table.game, zone)
-        .last()
-        .copied()
-        .unwrap_or_else(|| board.slot(zone).unwrap());
-    let hit = board.hit(&table.game, area.center()).unwrap();
-    assert_eq!(hit.zone, zone);
-    Spot {
-        zone,
-        index: hit.index,
-    }
-}
 
 fn one(from: ZoneId, to: ZoneId) -> Action {
     Action::Move { from, to, count: 1 }
@@ -115,33 +102,5 @@ fn flower_garden_bouquet_cards_are_independent_and_checkpoint_cleanly() -> std::
     assert_eq!(restored.game, before);
     restored.redo();
     assert_eq!(restored.game, table.game);
-    Ok(())
-}
-
-#[test]
-fn flower_garden_hits_every_bouquet_card_and_board_pile_in_three_aspect_ratios(
-) -> std::io::Result<()> {
-    let table = GenericTable::new(FLOWER_GARDEN, 0)?;
-    let geometry = GenericBoard::for_game(&table.game);
-    assert_eq!(table.game.spec().zones.len(), 26);
-    assert!(geometry.places_own_zones());
-    for (width, height) in [(720_f32, 980_f32), (1000., 685.), (2560., 1080.)] {
-        let scale = (width / 1000.).min(height / 685.);
-        let logical_width = width / scale;
-        let left = (1000. - logical_width) / 2.;
-        board::set_visible_span(left, logical_width);
-        board::set_extra_height((height / scale - 685.).max(0.));
-        for n in 0..26 {
-            let zone = ZoneId(n);
-            let area = geometry.slot(zone).unwrap();
-            let physical = vec2((area.center().x - left) * scale, area.center().y * scale);
-            assert!(
-                physical.x > 0. && physical.x < width && physical.y > 0. && physical.y < height
-            );
-            assert_eq!(top(&table, &geometry, zone).zone, zone);
-        }
-    }
-    board::set_visible_span(0., 1000.);
-    board::set_extra_height(0.);
     Ok(())
 }

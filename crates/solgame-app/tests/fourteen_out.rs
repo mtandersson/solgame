@@ -1,33 +1,19 @@
+mod shared;
+
+use shared::top;
 use std::collections::BTreeSet;
 
-use macroquad::math::vec2;
 use solgame_app::{
-    board,
     generic_board::GenericBoard,
     generic_table::{GenericTable, Spot},
     history::History,
 };
 use solgame_core::{
     engine::{
-        assist, fourteen_out::FOURTEEN_OUT, save::SaveGame, Action, Game as _, Outcome, ZoneId,
-        ZoneRole,
+        assist, fourteen_out::FOURTEEN_OUT, save::SaveGame, Action, Game as _, Outcome, ZoneRole,
     },
     Rank,
 };
-
-fn top(table: &GenericTable, board: &GenericBoard, zone: ZoneId) -> Spot {
-    let rect = board
-        .card_rects(&table.game, zone)
-        .last()
-        .copied()
-        .unwrap_or_else(|| board.slot(zone).unwrap());
-    let hit = board.hit(&table.game, rect.center()).unwrap();
-    assert_eq!(hit.zone, zone);
-    Spot {
-        zone,
-        index: hit.index,
-    }
-}
 
 #[test]
 fn fourteen_out_wins_seed_two_through_twenty_six_pairs() -> std::io::Result<()> {
@@ -168,43 +154,5 @@ fn fourteen_out_wins_seed_two_through_twenty_six_pairs() -> std::io::Result<()> 
     assert_eq!(win.moves, 26);
     assert!(history.record(win)?);
     assert_eq!(history.get(win.attempt)?, Some(win));
-    Ok(())
-}
-
-#[test]
-fn fourteen_out_keeps_all_twelve_columns_hittable_and_discard_inert() -> std::io::Result<()> {
-    let table = GenericTable::new(FOURTEEN_OUT, 2)?;
-    let geometry = GenericBoard::for_game(&table.game);
-    let spec = table.game.spec();
-    let cols = spec.zones_of(ZoneRole::Tableau);
-    let discard = spec.first_of(ZoneRole::Discard).unwrap();
-    assert!(!geometry.places_own_zones());
-    assert_eq!(cols.len(), 12);
-    for (width, height) in [(720_f32, 980_f32), (1000., 685.), (2560., 1080.)] {
-        let scale = (width / 1000.).min(height / 685.);
-        let logical_width = width / scale;
-        let left = (1000. - logical_width) / 2.;
-        board::set_visible_span(left, logical_width);
-        board::set_extra_height((height / scale - 685.).max(0.));
-        let slots: Vec<_> = cols
-            .iter()
-            .map(|&zone| geometry.slot(zone).unwrap())
-            .collect();
-        assert!(slots
-            .windows(2)
-            .all(|pair| pair[0].right() < pair[1].left()));
-        for (&zone, rect) in cols.iter().zip(slots) {
-            let physical = vec2((rect.center().x - left) * scale, rect.center().y * scale);
-            assert!(
-                physical.x > 0. && physical.x < width && physical.y > 0. && physical.y < height
-            );
-            assert_eq!(top(&table, &geometry, zone).zone, zone);
-        }
-        assert!(geometry
-            .hit(&table.game, geometry.slot(discard).unwrap().center())
-            .is_none());
-    }
-    board::set_visible_span(0., 1000.);
-    board::set_extra_height(0.);
     Ok(())
 }

@@ -139,48 +139,43 @@ fn only_system_mode_asks_the_system() {
     }
 }
 
+/// Relative luminance, as WCAG defines it.
+#[cfg(test)]
+pub fn luminance(c: u32) -> f64 {
+    let linear = |shift: u32| {
+        let v = f64::from((c >> shift) & 255) / 255.;
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
+}
+
+/// How well one colour stands out from another: 1 to 21.
+#[cfg(test)]
+pub fn contrast(a: u32, b: u32) -> f64 {
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
 #[test]
 fn high_contrast_text_meets_aaa() {
     let p = HIGH_CONTRAST;
-    let lum = |c: u32| {
-        let l = |s: u32| {
-            let v = f64::from((c >> s) & 255) / 255.;
-            if v <= 0.04045 {
-                v / 12.92
-            } else {
-                ((v + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * l(16) + 0.7152 * l(8) + 0.0722 * l(0)
-    };
     for bg in [p.surface, p.bar, p.selected] {
         for fg in [p.ink, p.muted, p.accent] {
-            let (a, b) = (lum(fg), lum(bg));
-            assert!(
-                (a.max(b) + 0.05) / (a.min(b) + 0.05) >= 7.,
-                "{fg:x} on {bg:x}"
-            );
+            assert!(contrast(fg, bg) >= 7., "{fg:x} on {bg:x}");
         }
     }
 }
 
 #[test]
 fn text_contrast_meets_aa() {
-    fn luminance(c: u32) -> f64 {
-        let linear = |shift: u32| {
-            let v = f64::from((c >> shift) & 255) / 255.;
-            if v <= 0.04045 {
-                v / 12.92
-            } else {
-                ((v + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
-    }
     for ink in [
         0x14692e, 0x1b4fb0, 0xc0262d, 0x89132b, 0x111820, 0xa22d3d, 0x243b3d, 0x1a1a1a,
     ] {
-        assert!((luminance(0xfffbef) + 0.05) / (luminance(ink) + 0.05) >= 4.5);
+        assert!(contrast(0xfffbef, ink) >= 4.5);
     }
     for (fg, bg) in [
         (0xffffff, 0),
@@ -188,8 +183,7 @@ fn text_contrast_meets_aa() {
         (0xffff00, 0),
         (HIGH_CONTRAST.border, HIGH_CONTRAST.surface),
     ] {
-        let (a, b) = (luminance(fg), luminance(bg));
-        assert!((a.max(b) + 0.05) / (a.min(b) + 0.05) >= 3.);
+        assert!(contrast(fg, bg) >= 3.);
     }
     for p in Style::ALL
         .into_iter()
@@ -201,12 +195,7 @@ fn text_contrast_meets_aa() {
             .flat_map(|bg| [p.ink, p.muted, p.accent].map(|fg| (fg, bg)))
             .chain([(0xffffff, p.button)])
         {
-            let a = luminance(fg);
-            let b = luminance(bg);
-            assert!(
-                (a.max(b) + 0.05) / (a.min(b) + 0.05) >= 4.5,
-                "{fg:x} {bg:x}"
-            );
+            assert!(contrast(fg, bg) >= 4.5, "{fg:x} {bg:x}");
         }
     }
 }

@@ -1,8 +1,11 @@
 //! Openings, building rules, stock rows and finished runs of the Spider,
 //! Scorpion and Yukon relatives added in #870, #1000, #1001 and #1020, checked against rules written
 //! out here rather than against the specs.
+mod shared;
+
+use shared::start;
 use solgame_core::engine::{
-    registry, save::SaveGame, Action, CardState, Game as _, Outcome, RuleGame, ZoneId, ZoneRole,
+    save::SaveGame, Action, CardState, Game as _, Outcome, RuleGame, ZoneId, ZoneRole,
 };
 use solgame_core::{Card, Rank, Suit};
 
@@ -386,10 +389,6 @@ fn cases() -> Vec<Case> {
         );
     }
     cases
-}
-
-fn start(id: &str, seed: u64) -> RuleGame {
-    registry::lookup_str(id).unwrap().start(seed).unwrap()
 }
 
 fn zones(game: &RuleGame, role: ZoneRole) -> Vec<ZoneId> {

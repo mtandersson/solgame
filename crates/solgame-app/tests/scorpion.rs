@@ -1,26 +1,15 @@
+mod shared;
+
+use shared::top;
 use solgame_app::{
     generic_board::GenericBoard,
     generic_table::{GenericTable, Spot},
     history::History,
 };
 use solgame_core::{
-    engine::{save::SaveGame, scorpion::SCORPION, Action, Game as _, ZoneId, ZoneRole},
+    engine::{save::SaveGame, scorpion::SCORPION, Action, Game as _, ZoneRole},
     Rank, Suit,
 };
-
-fn top(table: &GenericTable, board: &GenericBoard, zone: ZoneId) -> Spot {
-    let target = board
-        .card_rects(&table.game, zone)
-        .last()
-        .copied()
-        .unwrap_or_else(|| board.slot(zone).unwrap());
-    let hit = board.hit(&table.game, target.center()).unwrap();
-    assert_eq!(hit.zone, zone);
-    Spot {
-        zone,
-        index: hit.index,
-    }
-}
 
 #[test]
 fn scorpion_moves_an_unordered_tail_and_releases_the_single_three_card_stock_row(

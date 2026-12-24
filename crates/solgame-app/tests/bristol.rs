@@ -1,28 +1,14 @@
+mod shared;
+
 use macroquad::math::vec2;
+use shared::top;
 use solgame_app::{
-    board,
-    generic_board::GenericBoard,
-    generic_table::{GenericTable, Spot},
-    history::History,
+    board, generic_board::GenericBoard, generic_table::GenericTable, history::History,
 };
 use solgame_core::{
     engine::{assist, bristol::BRISTOL, save::SaveGame, Action, Game as _, ZoneId, ZoneRole},
     Rank, Suit,
 };
-
-fn top(table: &GenericTable, board: &GenericBoard, zone: ZoneId) -> Spot {
-    let area = board
-        .card_rects(&table.game, zone)
-        .last()
-        .copied()
-        .unwrap_or_else(|| board.slot(zone).unwrap());
-    let hit = board.hit(&table.game, area.center()).unwrap();
-    assert_eq!(hit.zone, zone);
-    Spot {
-        zone,
-        index: hit.index,
-    }
-}
 
 fn one(from: ZoneId, to: ZoneId) -> Action {
     Action::Move { from, to, count: 1 }

@@ -1,9 +1,11 @@
 //! Openings, building rules and stocks of the Klondike relatives added in #868
 //! and #1001 and the Forty Thieves and Busy Aces relatives added in #871 and #872,
 //! checked against rules written out here rather than against the specs.
+mod shared;
+
+use shared::start;
 use solgame_core::engine::{
-    registry, save::SaveGame, Action, CardState, Event, Game as _, Redeals, RuleGame, ZoneId,
-    ZoneRole,
+    save::SaveGame, Action, CardState, Event, Game as _, Redeals, RuleGame, ZoneId, ZoneRole,
 };
 use solgame_core::Card;
 
@@ -661,10 +663,6 @@ fn cases() -> Vec<Case> {
             Waste(1, Limited(1)),
         ),
     ]
-}
-
-fn start(id: &str, seed: u64) -> RuleGame {
-    registry::lookup_str(id).unwrap().start(seed).unwrap()
 }
 
 fn zones(game: &RuleGame, role: ZoneRole) -> Vec<ZoneId> {

@@ -1,22 +1,18 @@
 //! Apophis, Anubis, Demons and Thieves and Carousel, checked against rules
 //! written out here rather than against the specs.
 
+mod shared;
+
+use shared::{first_win, start};
 use solgame_core::engine::{
     assist::{safe_foundation_action, safe_single_removal},
-    registry,
     save::SaveGame,
     Action, Game as _, IllegalMove, RuleGame, ZoneId, ZoneRole,
 };
 use solgame_core::{Card, Rank};
-use std::collections::HashSet;
-use std::hash::{Hash, Hasher};
 use ZoneRole::{Discard, Foundation, Pyramid, Reserve, Stock, Tableau, Waste};
 
 const PYRAMIDS: [(&str, usize, usize); 2] = [("apophis", 28, 24), ("anubis", 45, 59)];
-
-fn start(id: &str, seed: u64) -> RuleGame {
-    registry::lookup_str(id).unwrap().start(seed).unwrap()
-}
 
 fn faces(game: &RuleGame, role: ZoneRole) -> Vec<Vec<Card>> {
     let zones = game.spec().zones_of(role).into_iter();
@@ -267,47 +263,7 @@ fn worth(game: &RuleGame) -> i64 {
 
 /// A player that follows the most promising lines side by side.
 fn wins(id: &str, seed: u64, width: usize) -> bool {
-    let mut seen = HashSet::new();
-    let mut lines = vec![start(id, seed)];
-    for _ in 0..400 {
-        let mut next = Vec::new();
-        for (line, game) in lines.iter_mut().enumerate() {
-            for action in game.legal_actions() {
-                game.apply(action).unwrap();
-                if game.is_won() {
-                    return true;
-                }
-                let mut hash = std::hash::DefaultHasher::new();
-                game.redeals_used().hash(&mut hash);
-                for role in [Tableau, Pyramid, Waste, Reserve, Foundation] {
-                    for pile in faces(game, role) {
-                        for card in pile {
-                            (card.rank.value(), card.suit as u8).hash(&mut hash);
-                        }
-                        0_u8.hash(&mut hash);
-                    }
-                }
-                if seen.insert(hash.finish()) {
-                    next.push((worth(game), line, action));
-                }
-                game.undo();
-            }
-        }
-        if next.is_empty() {
-            return false;
-        }
-        next.sort_by_key(|&(worth, ..)| std::cmp::Reverse(worth));
-        next.truncate(width);
-        lines = next
-            .into_iter()
-            .map(|(_, line, action)| {
-                let mut game = lines[line].clone();
-                game.apply(action).unwrap();
-                game
-            })
-            .collect();
-    }
-    false
+    first_win(start(id, seed), 400, width, worth).is_some()
 }
 
 #[test]

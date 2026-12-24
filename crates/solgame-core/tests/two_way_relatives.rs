@@ -1,7 +1,10 @@
 //! Openings and rules of the games of #879 and the plain ones of #1011, whose foundations build in several
 //! ways, checked against rules written out here rather than against the specs.
+mod shared;
+
+use shared::start;
 use solgame_core::engine::{
-    demo::caption, registry, save::SaveGame, Action, Game as _, Outcome, RuleGame, ZoneId, ZoneRole,
+    demo::caption, save::SaveGame, Action, Game as _, Outcome, RuleGame, ZoneId, ZoneRole,
 };
 use solgame_core::{Card, Rank, Suit};
 
@@ -479,10 +482,6 @@ fn each_rank_first() -> &'static [(&'static str, &'static [Suit], bool)] {
 
 fn letter(rank: Rank) -> char {
     UP.as_bytes()[usize::from(rank.value()) - 1].into()
-}
-
-fn start(id: &str, seed: u64) -> RuleGame {
-    registry::lookup_str(id).unwrap().start(seed).unwrap()
 }
 
 fn sizes(game: &RuleGame, role: ZoneRole) -> Vec<usize> {

@@ -1,4 +1,7 @@
+mod shared;
+
 use macroquad::math::vec2;
+use shared::top;
 use solgame_app::{
     board,
     generic_board::GenericBoard,
@@ -8,20 +11,6 @@ use solgame_app::{
 use solgame_core::engine::{
     assist, nestor::NESTOR, save::SaveGame, Action, DealStep, Game as _, RuleGame, ZoneId, ZoneRole,
 };
-
-fn top(table: &GenericTable, board: &GenericBoard, zone: ZoneId) -> Spot {
-    let area = board
-        .card_rects(&table.game, zone)
-        .last()
-        .copied()
-        .unwrap_or_else(|| board.slot(zone).unwrap());
-    let hit = board.hit(&table.game, area.center()).unwrap();
-    assert_eq!(hit.zone, zone);
-    Spot {
-        zone,
-        index: hit.index,
-    }
-}
 
 #[test]
 fn nestor_rectifies_and_preserves_every_card_for_many_deals() {

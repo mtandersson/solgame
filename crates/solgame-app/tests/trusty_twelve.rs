@@ -1,4 +1,7 @@
+mod shared;
+
 use macroquad::math::vec2;
+use shared::top;
 use solgame_app::stock_display::StockDisplay;
 use solgame_app::{
     board,
@@ -13,20 +16,6 @@ use solgame_core::{
     },
     Rank, Suit,
 };
-
-fn top(table: &GenericTable, geometry: &GenericBoard, zone: ZoneId) -> Spot {
-    let area = geometry
-        .card_rects(&table.game, zone)
-        .last()
-        .copied()
-        .unwrap_or_else(|| geometry.slot(zone).unwrap());
-    let hit = geometry.hit(&table.game, area.center()).unwrap();
-    assert_eq!(hit.zone, zone);
-    Spot {
-        zone,
-        index: hit.index,
-    }
-}
 
 fn one(from: ZoneId, to: ZoneId) -> Action {
     Action::Move { from, to, count: 1 }

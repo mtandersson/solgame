@@ -1,6 +1,9 @@
 //! The games of #926, checked against rules written out here rather than
 //! against the specs.
 
+mod shared;
+
+use shared::start;
 use solgame_core::engine::{
     assist::hints, registry, save::SaveGame, Action, CardState, Game as _, IllegalMove, MaxRun,
     RuleGame, ZoneId, ZoneRole,
@@ -145,10 +148,6 @@ fn games() -> Vec<Written> {
         ),
         runs(game("dieppe", 1, 2, vec![3; 8], Any, Gap::Any, 0)),
     ]
-}
-
-fn start(id: &str, seed: u64) -> RuleGame {
-    registry::lookup_str(id).unwrap().start(seed).unwrap()
 }
 
 fn piles(game: &RuleGame, role: ZoneRole) -> Vec<Vec<CardState>> {

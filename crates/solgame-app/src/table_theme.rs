@@ -338,17 +338,7 @@ mod tests {
     /// 3:1 is the guideline for graphics, 4.5:1 for text.
     #[test]
     fn everything_on_the_table_is_readable_in_both_versions() {
-        fn luminance(c: u32) -> f64 {
-            let linear = |shift: u32| {
-                let v = f64::from((c >> shift) & 255) / 255.;
-                if v <= 0.04045 {
-                    v / 12.92
-                } else {
-                    ((v + 0.055) / 1.055).powf(2.4)
-                }
-            };
-            0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
-        }
+        use crate::palette::luminance;
         let ratio = |a: u32, b: u32| (luminance(a) + 0.05) / (luminance(b) + 0.05);
         for theme in TableTheme::ALL {
             let [light, dark] = [false, true].map(|dark| theme.colors(dark));

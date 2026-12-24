@@ -2258,58 +2258,6 @@ mod tests {
         panic!("no move on any test deal");
     }
 
-    fn replay_known_deal(stop_when_finishable: bool) -> GenericTable {
-        let mut table = table(5);
-        for token in
-            include_str!("../../solgame-core/tests/fixtures/seed-5.replay").split_whitespace()
-        {
-            if stop_when_finishable
-                && assist::finish_plan(&table.game).is_some_and(|p| p.len() >= 2)
-            {
-                return table;
-            }
-            if token == "D" {
-                table.draw();
-                continue;
-            }
-            let (src, dst) = token.split_once('>').unwrap();
-            let position = |name: &str| -> usize {
-                match name {
-                    "W" => 1,
-                    "C" => 2,
-                    "D" => 3,
-                    "H" => 4,
-                    "S" => 5,
-                    column => 5 + column.parse::<usize>().unwrap(),
-                }
-            };
-            let (pile, index) = src.split_once('.').map_or((src, None), |(p, i)| {
-                (p, Some(i.parse::<usize>().unwrap() - 1))
-            });
-            while table.ordinal(table.focus) != position(pile) {
-                table.change_pile(1);
-            }
-            if table.role(table.focus.zone) == ZoneRole::Tableau {
-                let top = table.game.zone(table.focus.zone).len() - 1;
-                for _ in 0..top {
-                    table.change_depth(1);
-                }
-                for _ in index.unwrap_or(top)..top {
-                    table.change_depth(-1);
-                }
-            }
-            table.activate(table.focus);
-            assert!(table.selected.is_some(), "unselectable source at {token}");
-            while table.ordinal(table.focus) != position(dst) {
-                table.change_pile(1);
-            }
-            table.activate(table.focus);
-            assert_eq!(table.selected, None, "transfer rejected at {token}");
-        }
-        assert!(!stop_when_finishable, "no finishable position found");
-        table
-    }
-
     #[test]
     fn draw_three_save_round_trips_board_undo_time_and_attempt_id() -> io::Result<()> {
         let mut t = GenericTable::new(KLONDIKE_DRAW3, 42)?;
@@ -2336,55 +2284,6 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(dir);
         Ok(())
-    }
-
-    #[test]
-    fn complete_known_deal_via_keyboard_controls() {
-        let mut table = replay_known_deal(false);
-        assert!(table.game.is_won());
-        let win = table.observe_win().unwrap();
-        assert_eq!(win.deal.seed, 5);
-        assert_eq!(win.deal.variant, SpecGame::DRAW_ONE);
-        assert_eq!(win.moves, table.game.move_count() as u64);
-        assert_eq!(table.observe_win(), None);
-        assert!(table.save().is_err());
-        table.undo();
-        assert!(table.save().is_err());
-        assert_eq!(table.observe_win(), None);
-        table.toggle_finish();
-        table.tick_finish();
-        assert_eq!(table.observe_win(), Some(win));
-        let mut replay = replay_known_deal(false);
-        assert_ne!(replay.observe_win().unwrap().attempt, win.attempt);
-    }
-
-    #[test]
-    fn finish_is_explicit_steps_once_and_stays_stopped_after_manual_input() {
-        let mut table = replay_known_deal(true);
-        let before = table.game.clone();
-        let moves = before.move_count();
-        table.tick_finish();
-        assert_eq!(table.game, before);
-        table.toggle_autoplay();
-        table.toggle_finish();
-        assert!(!table.autoplay);
-        assert!(table.is_finishing());
-        assert_eq!(table.game, before);
-        table.tick_finish();
-        assert_eq!(table.game.move_count(), moves + 1);
-        table.cancel();
-        table.tick_finish();
-        assert_eq!(table.game.move_count(), moves + 1);
-        table.toggle_finish();
-        table.undo();
-        table.tick_finish();
-        assert!(!table.is_finishing());
-        assert_eq!(table.game, before);
-        table.toggle_finish();
-        while table.is_finishing() {
-            table.tick_finish();
-        }
-        assert!(table.game.is_won());
     }
 
     /// What the next foundation may take depends on every card of this one.

@@ -1,12 +1,14 @@
 //! Klondike, FreeCell and Spider turned around, checked against rules written out
 //! here rather than against the specs.
 
+mod shared;
+
+use shared::{first_win, start};
 use solgame_core::engine::{
-    registry, save::SaveGame, Action, CardState, Game as _, RuleGame, ZoneId, ZoneRole,
+    save::SaveGame, Action, CardState, Game as _, RuleGame, ZoneId, ZoneRole,
 };
 use solgame_core::{Card, Rank, Suit};
 use std::collections::HashSet;
-use std::hash::{Hash, Hasher};
 use ZoneRole::{Cell, Foundation, Stock, Tableau, Waste};
 
 const KLONDIKE: &str = "kingsley";
@@ -16,10 +18,6 @@ const SPIDERS: [&str; 3] = [
     "inverted-spider-2suit",
     "inverted-spider-4suit",
 ];
-
-fn start(id: &str, seed: u64) -> RuleGame {
-    registry::lookup_str(id).unwrap().start(seed).unwrap()
-}
 
 fn all() -> impl Iterator<Item = &'static str> {
     [KLONDIKE, FREECELL].into_iter().chain(SPIDERS)
@@ -241,40 +239,7 @@ fn worth(game: &RuleGame, id: &str) -> i64 {
 
 /// A player that follows the most promising lines side by side.
 fn wins(id: &str, seed: u64, width: usize) -> bool {
-    let mut seen = HashSet::new();
-    let mut lines = vec![start(id, seed)];
-    for _ in 0..400 {
-        let mut next = Vec::new();
-        for (line, game) in lines.iter_mut().enumerate() {
-            for action in game.legal_actions() {
-                game.apply(action).unwrap();
-                if game.is_won() {
-                    return true;
-                }
-                let mut hash = std::hash::DefaultHasher::new();
-                for zone in 0..game.spec().zones.len() {
-                    for state in game.zone(ZoneId(zone as u16)) {
-                        (zone, state.card).hash(&mut hash);
-                    }
-                }
-                if seen.insert(hash.finish()) {
-                    next.push((worth(game, id), line, action));
-                }
-                game.undo();
-            }
-        }
-        next.sort_by_key(|&(worth, ..)| std::cmp::Reverse(worth));
-        next.truncate(width);
-        lines = next
-            .into_iter()
-            .map(|(_, line, action)| {
-                let mut game = lines[line].clone();
-                game.apply(action).unwrap();
-                game
-            })
-            .collect();
-    }
-    false
+    first_win(start(id, seed), 400, width, |game| worth(game, id)).is_some()
 }
 
 #[test]

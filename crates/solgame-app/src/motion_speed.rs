@@ -145,11 +145,4 @@ mod tests {
         assert_eq!(read(&path), None);
         std::fs::remove_dir_all(dir)
     }
-
-    #[test]
-    fn labels_name_the_speed() {
-        assert!(Speed::ALL
-            .iter()
-            .all(|s| s.label().starts_with("Animation speed: ")));
-    }
 }

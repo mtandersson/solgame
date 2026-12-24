@@ -232,8 +232,9 @@ mod tests {
             })
         );
     }
-    use crate::history::{History, Variant};
+    use crate::history::History;
     use crate::resume::Store;
+    use crate::spec_game::SpecGame;
     use solgame_core::engine::{Action, Game as _, Outcome};
     use std::io;
 
@@ -288,7 +289,7 @@ mod tests {
         play(&mut resumed, "0+28");
         assert_eq!(resumed.game.outcome(), Outcome::Won);
         let win = resumed.observe_win().unwrap();
-        assert_eq!(win.deal.variant, Variant::from_game_id(PYRAMID).unwrap());
+        assert_eq!(win.deal.variant, SpecGame::from_game_id(PYRAMID).unwrap());
         assert_eq!(win.deal.seed, 48);
         assert_eq!(win.moves, save.actions.len() as u64 + 1);
         assert!(history.record(win)?);

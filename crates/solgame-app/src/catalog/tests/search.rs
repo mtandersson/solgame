@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn library_scopes_search_and_keeps_real_selection_on_sort() {
-    let mut picker = Catalog::new(Variant::DRAW_ONE);
+    let mut picker = Catalog::new(SpecGame::DRAW_ONE);
     let spider = FIRST_FAMILY
         + picker
             .families
@@ -13,14 +13,14 @@ fn library_scopes_search_and_keeps_real_selection_on_sort() {
     assert!(picker
         .matches
         .iter()
-        .all(|i| VARIANTS[*i].metadata().family == Family::Spider));
+        .all(|i| SpecGame::all()[*i].metadata().family == Family::Spider));
     picker.query = "four".into();
     picker.rebuild();
     assert_eq!(
         picker
             .matches
             .iter()
-            .map(|&i| VARIANTS[i])
+            .map(|&i| SpecGame::all()[i])
             .collect::<Vec<_>>(),
         [
             crate::spider_spec("spider-4suit"),
@@ -32,15 +32,15 @@ fn library_scopes_search_and_keeps_real_selection_on_sort() {
     picker.sort = Sort::Name;
     picker.rebuild();
     assert_eq!(
-        VARIANTS[picker.selected],
+        SpecGame::all()[picker.selected],
         crate::spider_spec("spider-4suit")
     );
     assert!(picker
         .matches
         .windows(2)
-        .all(|pair| VARIANTS[pair[0]].title() <= VARIANTS[pair[1]].title()));
+        .all(|pair| SpecGame::all()[pair[0]].title() <= SpecGame::all()[pair[1]].title()));
     picker.choose_filter(0);
-    assert_eq!(picker.matches.len(), VARIANTS.len());
+    assert_eq!(picker.matches.len(), SpecGame::all().len());
     assert!(!picker.armed);
 }
 
@@ -66,26 +66,26 @@ fn golf_search_keeps_rush_and_classic_identities_separate() {
     let mut picker = Catalog::new(golf());
     picker.query = "golf".into();
     picker.rebuild();
-    let games: Vec<_> = picker.matches.iter().map(|&i| VARIANTS[i]).collect();
+    let games: Vec<_> = picker.matches.iter().map(|&i| SpecGame::all()[i]).collect();
     assert!(games.contains(&golf()));
     let rush = games
         .into_iter()
         .find(|game| game.spec().id.as_str() == "golf-rush")
         .unwrap();
-    assert_eq!(golf().favorite_key(), "golf-non-wrapping");
-    assert_eq!(Variant::from_favorite_key("golf"), Some(golf()));
+    assert_eq!(golf().id(), "golf-non-wrapping");
+    assert_eq!(SpecGame::from_key("golf"), Some(golf()));
     assert_eq!(golf().spec().id.as_str(), "golf-non-wrapping");
-    assert_ne!(rush.spec_game(), golf().spec_game());
-    assert_ne!(rush.history_variant(), golf().history_variant());
+    assert_ne!(rush, golf());
+    assert_ne!(rush, golf());
 }
 
 #[test]
 fn recent_view_keeps_order_and_combines_search_and_favorites() {
-    let mut catalog = Catalog::new(Variant::DRAW_ONE);
+    let mut catalog = Catalog::new(SpecGame::DRAW_ONE);
     catalog.recent = vec![
-        Variant::from_favorite_key("pyramid").unwrap(),
-        Variant::DRAW_THREE,
-        Variant::DRAW_ONE,
+        SpecGame::from_key("pyramid").unwrap(),
+        SpecGame::DRAW_THREE,
+        SpecGame::DRAW_ONE,
     ];
     catalog.recent_only = true;
     catalog.favorites[0] = true;
@@ -103,9 +103,9 @@ fn recent_view_keeps_order_and_combines_search_and_favorites() {
     assert_eq!(
         catalog.recent,
         [
-            Variant::from_favorite_key("pyramid").unwrap(),
-            Variant::DRAW_THREE,
-            Variant::DRAW_ONE
+            SpecGame::from_key("pyramid").unwrap(),
+            SpecGame::DRAW_THREE,
+            SpecGame::DRAW_ONE
         ]
     );
     for rect in [FILTER, GalleryLayout::default().rail(1)] {
@@ -125,26 +125,26 @@ fn favorites_round_trip_without_overwriting_bad_data() -> std::io::Result<()> {
     let result = (|| {
         let path = dir.join("favorites.conf");
         assert_eq!(
-            read_favorites(&path, &VARIANTS)?,
-            vec![false; VARIANTS.len()]
+            read_favorites(&path, SpecGame::all())?,
+            vec![false; SpecGame::all().len()]
         );
-        let favorites: Vec<bool> = VARIANTS
+        let favorites: Vec<bool> = SpecGame::all()
             .iter()
             .map(|variant| {
-                *variant == Variant::DRAW_ONE || *variant == crate::spider_spec("spider-1suit")
+                *variant == SpecGame::DRAW_ONE || *variant == crate::spider_spec("spider-1suit")
             })
             .collect();
         std::fs::write(&path, "solgame-favorites-v1\nklondike-one\nspider-one\n")?;
-        assert_eq!(read_favorites(&path, &VARIANTS)?, favorites);
-        save_favorites(&path, &VARIANTS, &favorites)?;
-        assert_eq!(read_favorites(&path, &VARIANTS)?, favorites);
-        let all = vec![true; VARIANTS.len()];
-        save_favorites(&path, &VARIANTS, &all)?;
-        assert_eq!(read_favorites(&path, &VARIANTS)?, all);
+        assert_eq!(read_favorites(&path, SpecGame::all())?, favorites);
+        save_favorites(&path, SpecGame::all(), &favorites)?;
+        assert_eq!(read_favorites(&path, SpecGame::all())?, favorites);
+        let all = vec![true; SpecGame::all().len()];
+        save_favorites(&path, SpecGame::all(), &all)?;
+        assert_eq!(read_favorites(&path, SpecGame::all())?, all);
         for corrupt in [b"invalid".to_vec(), vec![b'x'; 4097]] {
             std::fs::write(&path, &corrupt)?;
             assert_eq!(
-                save_favorites(&path, &VARIANTS, &favorites)
+                save_favorites(&path, SpecGame::all(), &favorites)
                     .unwrap_err()
                     .kind(),
                 io::ErrorKind::InvalidData
@@ -154,11 +154,13 @@ fn favorites_round_trip_without_overwriting_bad_data() -> std::io::Result<()> {
         let nonregular = dir.join("not-a-file");
         std::fs::create_dir(&nonregular)?;
         assert_eq!(
-            read_favorites(&nonregular, &VARIANTS).unwrap_err().kind(),
+            read_favorites(&nonregular, SpecGame::all())
+                .unwrap_err()
+                .kind(),
             io::ErrorKind::InvalidData
         );
         assert_eq!(
-            save_favorites(&nonregular, &VARIANTS, &favorites)
+            save_favorites(&nonregular, SpecGame::all(), &favorites)
                 .unwrap_err()
                 .kind(),
             io::ErrorKind::InvalidData
@@ -166,15 +168,15 @@ fn favorites_round_trip_without_overwriting_bad_data() -> std::io::Result<()> {
         assert!(nonregular.is_dir());
         #[cfg(unix)]
         {
-            save_favorites(&dir.join("regular.conf"), &VARIANTS, &favorites)?;
+            save_favorites(&dir.join("regular.conf"), SpecGame::all(), &favorites)?;
             let link = dir.join("symlink.conf");
             std::os::unix::fs::symlink(dir.join("regular.conf"), &link)?;
             assert_eq!(
-                read_favorites(&link, &VARIANTS).unwrap_err().kind(),
+                read_favorites(&link, SpecGame::all()).unwrap_err().kind(),
                 io::ErrorKind::InvalidData
             );
             assert_eq!(
-                save_favorites(&link, &VARIANTS, &favorites)
+                save_favorites(&link, SpecGame::all(), &favorites)
                     .unwrap_err()
                     .kind(),
                 io::ErrorKind::InvalidData
@@ -188,7 +190,7 @@ fn favorites_round_trip_without_overwriting_bad_data() -> std::io::Result<()> {
 
 #[test]
 fn games_are_found_by_their_other_names() {
-    let mut picker = Catalog::new(Variant::DRAW_ONE);
+    let mut picker = Catalog::new(SpecGame::DRAW_ONE);
     for (query, title) in [
         ("josephine", "Silk Road"),
         ("old carlton", "Lexington Harp"),
@@ -200,7 +202,7 @@ fn games_are_found_by_their_other_names() {
         let found: Vec<_> = picker
             .matches
             .iter()
-            .map(|&i| VARIANTS[i].title())
+            .map(|&i| SpecGame::all()[i].title())
             .collect();
         assert_eq!(found, [title], "{query}");
     }
@@ -208,22 +210,22 @@ fn games_are_found_by_their_other_names() {
 
 #[test]
 fn a_whole_title_comes_before_titles_with_the_same_words() {
-    let mut picker = Catalog::new(Variant::DRAW_ONE);
+    let mut picker = Catalog::new(SpecGame::DRAW_ONE);
     for query in ["seven by", "Seven by Seven"] {
         picker.query = query.into();
         picker.rebuild();
     }
     assert!(picker.matches.len() > 1);
-    assert_eq!(VARIANTS[picker.matches[0]].title(), "Seven by Seven");
+    assert_eq!(SpecGame::all()[picker.matches[0]].title(), "Seven by Seven");
     assert_eq!(picker.selected, picker.matches[0]);
 }
 
 #[test]
 fn other_names_are_real_names_that_no_other_game_has_as_its_title() {
-    for game in VARIANTS.iter() {
+    for game in SpecGame::all().iter() {
         for other in game.metadata().other_names {
             assert_eq!(other.trim(), *other);
-            let titled = VARIANTS
+            let titled = SpecGame::all()
                 .iter()
                 .find(|v| v.title().eq_ignore_ascii_case(other));
             assert!(titled.is_none(), "{other} is a game of its own");
@@ -233,8 +235,13 @@ fn other_names_are_real_names_that_no_other_game_has_as_its_title() {
 
 #[test]
 fn a_title_comes_before_another_name() {
-    let mut picker = Catalog::new(Variant::DRAW_ONE);
-    let at = |title| VARIANTS.iter().position(|v| v.title() == title).unwrap();
+    let mut picker = Catalog::new(SpecGame::DRAW_ONE);
+    let at = |title| {
+        SpecGame::all()
+            .iter()
+            .position(|v| v.title() == title)
+            .unwrap()
+    };
     for (query, title, other) in [
         ("carlton", "Carlton", "Lexington Harp"),
         ("roosevelt", "Roosevelt", "Forty Thieves"),

@@ -12,6 +12,6 @@ mod search;
 mod spider_profiles;
 mod yukon_profiles;
 
-fn golf() -> Variant {
-    Variant::from_favorite_key("golf-non-wrapping").unwrap()
+fn golf() -> SpecGame {
+    SpecGame::from_key("golf-non-wrapping").unwrap()
 }

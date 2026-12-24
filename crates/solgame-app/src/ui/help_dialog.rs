@@ -6,8 +6,8 @@ use crate::art::{self, frame, rgb, words};
 use crate::palette::palette;
 use crate::rules_help::{self, RulesScroll, Tab};
 use crate::toolkit::*;
-use crate::variant::Variant as CatalogVariant;
 use crate::{dialog_style, shortcut_button, viewport};
+use solgame_app::spec_game::SpecGame;
 use solgame_core::scoring::Mode as ScoringMode;
 
 pub(crate) const HELP_BODY: Rect = Rect::new(102., 114., 796., 468.);
@@ -42,14 +42,14 @@ pub(crate) fn help_clock_transition(current: Option<Panel>, next: Option<Panel>)
 }
 
 pub(crate) fn active_rules(
-    variant: CatalogVariant,
+    variant: SpecGame,
     mode: ScoringMode,
 ) -> solgame_core::engine::registry::RuleText {
     let mut rules = variant.metadata().rules;
     if mode == ScoringMode::Vegas {
         let stock = match variant {
-            CatalogVariant::DRAW_ONE => Some("Turn one card at a time. Vegas allows one pass through the stock, with no recycling."),
-            CatalogVariant::DRAW_THREE => Some("Turn up to three cards at a time. Vegas allows three passes through the stock, including the first pass."),
+            SpecGame::DRAW_ONE => Some("Turn one card at a time. Vegas allows one pass through the stock, with no recycling."),
+            SpecGame::DRAW_THREE => Some("Turn up to three cards at a time. Vegas allows three passes through the stock, including the first pass."),
             _ => None,
         };
         if let Some(stock) = stock {
@@ -61,11 +61,8 @@ pub(crate) fn active_rules(
 }
 
 /// How this deal is scored, for the rules help.
-pub(crate) fn score_rule(variant: CatalogVariant, mode: ScoringMode) -> &'static str {
-    let classic = matches!(
-        variant,
-        CatalogVariant::DRAW_ONE | CatalogVariant::DRAW_THREE
-    );
+pub(crate) fn score_rule(variant: SpecGame, mode: ScoringMode) -> &'static str {
+    let classic = matches!(variant, SpecGame::DRAW_ONE | SpecGame::DRAW_THREE);
     match mode {
         ScoringMode::Standard if classic => {
             "Each card to a foundation earns 10 points, each card from the waste to a column 5 and each revealed card 5. Taking a card back from a foundation costs 15, every ten seconds cost 2 and extra passes through the stock cost points too."
@@ -74,7 +71,7 @@ pub(crate) fn score_rule(variant: CatalogVariant, mode: ScoringMode) -> &'static
             "Vegas money has its own running total. It is not part of the high scores or the overall score."
         }
         _ => {
-            let spec = variant.spec_game().entry().spec();
+            let spec = variant.entry().spec();
             solgame_core::scoring::Natural::of(spec).describe(spec)
         }
     }
@@ -121,7 +118,7 @@ impl HelpFrame {
     pub(crate) fn wikipedia_input(
         self,
         scroll: &mut RulesScroll,
-        variant: CatalogVariant,
+        variant: SpecGame,
         cursor: Vec2,
         pressed: bool,
         picker: bool,
@@ -132,7 +129,7 @@ impl HelpFrame {
             self.pointer(cursor),
             self.wikipedia(picker),
         ) {
-            if let Some(page) = crate::wikipedia::article(variant.favorite_key()) {
+            if let Some(page) = crate::wikipedia::article(variant.id()) {
                 // A late failure from an earlier attempt belongs to its own dialog.
                 scroll.wikipedia_failed = Default::default();
                 solgame_app::platform::open_wikipedia(page, scroll.wikipedia_failed.clone());
@@ -159,7 +156,7 @@ pub(crate) struct HelpOverlay {
 
 impl HelpOverlay {
     /// Start on the Rules tab, both tabs scrolled to the top.
-    pub(crate) fn reset(&mut self, variant: CatalogVariant) {
+    pub(crate) fn reset(&mut self, variant: SpecGame) {
         *self = Self {
             rules: RulesScroll::for_help(variant),
             ..Self::default()
@@ -173,7 +170,7 @@ impl HelpOverlay {
     /// One frame of input while Help was open already.
     pub(crate) fn input(
         &mut self,
-        variant: CatalogVariant,
+        variant: SpecGame,
         mode: ScoringMode,
         frame: HelpFrame,
         cursor: Vec2,
@@ -197,7 +194,8 @@ impl HelpOverlay {
             );
         } else {
             self.shortcuts.input_shortcuts(
-                variant.common_shortcuts().len() + variant.specific().len(),
+                crate::shortcut_help::common(variant).len()
+                    + crate::shortcut_help::specific(variant).len(),
                 frame.body(),
             );
         }
@@ -205,7 +203,7 @@ impl HelpOverlay {
 
     pub(crate) fn draw(
         &self,
-        variant: CatalogVariant,
+        variant: SpecGame,
         mode: ScoringMode,
         cursor: Vec2,
         frame: HelpFrame,
@@ -223,7 +221,7 @@ impl HelpOverlay {
 }
 
 pub(crate) fn render_rules_dialog(
-    variant: CatalogVariant,
+    variant: SpecGame,
     mode: ScoringMode,
     help_tab: Option<Tab>,
     scroll: &RulesScroll,
@@ -264,8 +262,8 @@ pub(crate) fn render_rules_dialog(
         match help_tab.unwrap_or(Tab::Rules) {
             Tab::Rules => scroll.draw(active_rules(variant, mode), score_rule(variant, mode), body),
             Tab::Shortcuts => {
-                let common = variant.common_shortcuts();
-                let specific = variant.specific();
+                let common = crate::shortcut_help::common(variant);
+                let specific = crate::shortcut_help::specific(variant);
                 let start = shortcuts.shortcut_start(common.len() + specific.len(), body);
                 for (index, &(key, action)) in common
                     .iter()
@@ -298,8 +296,8 @@ pub(crate) fn render_rules_dialog(
         };
         let mut footer = hint.to_owned();
         let mut right = projection.close(help_tab.is_none()).x;
-        if let Some(page) = crate::wikipedia::article(variant.favorite_key())
-            .filter(|_| help_tab != Some(Tab::Shortcuts))
+        if let Some(page) =
+            crate::wikipedia::article(variant.id()).filter(|_| help_tab != Some(Tab::Shortcuts))
         {
             let button = projection.wikipedia(help_tab.is_none());
             right = button.x;
@@ -333,7 +331,7 @@ mod tests {
 
     #[test]
     fn reopening_help_starts_over_on_the_rules_tab() {
-        let variant = CatalogVariant::DRAW_ONE;
+        let variant = SpecGame::DRAW_ONE;
         let mut help = HelpOverlay::default();
         help.reset(variant);
         help.show(Tab::Shortcuts);

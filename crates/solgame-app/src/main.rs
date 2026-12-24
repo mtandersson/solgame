@@ -84,7 +84,6 @@ use ui::play_overlay::{self, PlayOverlay};
 use ui::table::board::{draw_foundation_motion, paint_dealt, render_generic};
 use ui::table::draw_hint;
 use ui::table::spider;
-mod variant;
 mod victory;
 mod view_options;
 mod viewport;
@@ -111,7 +110,6 @@ use solgame_app::history::{AttemptId, History, RecordedScore, Summary, Win};
 use solgame_app::resume::Store;
 use solgame_app::spec_game::SpecGame;
 use solgame_core::DrawProfile;
-use variant::Variant as CatalogVariant;
 use viewport::Viewport;
 
 const W: f32 = 1000.;
@@ -835,15 +833,15 @@ fn start_seed() -> u64 {
 fn apply_auto_policy(table: &mut GenericTable, session_auto: &mut bool) {
     let patience = catalog_for_table(table);
     let current = table.autoplay_enabled();
-    if let Some(wanted) = auto_policy::change_for_new_deal(patience.favorite_key(), current) {
+    if let Some(wanted) = auto_policy::change_for_new_deal(patience.id(), current) {
         *session_auto = wanted;
         table.inherit_autoplay(wanted, true);
     }
 }
 
-fn replace_catalog_deal(table: &mut GenericTable, variant: CatalogVariant) {
+fn replace_catalog_deal(table: &mut GenericTable, variant: SpecGame) {
     let seed = deal_picker::random_deal(Some(table.game.seed()));
-    launch_deal(table, variant.spec_game(), seed);
+    launch_deal(table, variant, seed);
 }
 
 /// The active deal in the generic save format, whichever table holds it.
@@ -910,7 +908,7 @@ impl DealSwitchUi {
 #[allow(clippy::too_many_arguments)]
 fn switch_game_with_autosave(
     table: &mut GenericTable,
-    variant: CatalogVariant,
+    variant: SpecGame,
     history: &std::io::Result<History>,
     unrecorded_win: bool,
     slot: &dyn Fn(&str) -> std::io::Result<Store>,
@@ -964,13 +962,13 @@ fn switch_game_with_autosave(
 fn loses_a_deal(table: &GenericTable, play: series_dialog::Play) -> bool {
     let deal = table.progress().deal;
     let begun = table.game.outcome() == GenericOutcome::Playing && table.counts_as_played();
-    let wanted = solgame_app::history::Variant::Spec(play.game);
+    let wanted = play.game;
     if begun && deal.variant == wanted && deal.seed == play.seed {
         return false;
     }
     let autosave = view_options::current().autosave;
     let replaced = begun && !play.given_up && (deal.variant == wanted || !autosave);
-    let target = autosave::id(CatalogVariant::Spec(play.game), table.next_scoring());
+    let target = autosave::id(play.game, table.next_scoring());
     let slot = Store::for_game(target).map_err(|error| error.to_string());
     let saved = slot.and_then(|slot| autosave::read(&slot, target));
     let other = |save: &solgame_core::engine::save::SaveGame| {
@@ -990,7 +988,7 @@ fn open_series_deal(
     store_for: &dyn Fn(&str) -> std::io::Result<Store>,
 ) -> Result<Option<SwitchOutcome>, String> {
     let deal = table.progress().deal;
-    let same_game = deal.variant == solgame_app::history::Variant::Spec(play.game);
+    let same_game = deal.variant == play.game;
     if same_game && deal.seed == play.seed && !table.game.is_won() && !play.given_up {
         return Ok(None);
     }
@@ -1010,7 +1008,7 @@ fn open_series_deal(
             let ended = table.attempt_state().0;
             autosave::discard_attempt(&slot(own.as_str())?, own.as_str(), ended)?;
         }
-        let target = autosave::id(CatalogVariant::Spec(play.game), table.next_scoring());
+        let target = autosave::id(play.game, table.next_scoring());
         let store = slot(target)?;
         let waiting = autosave::read(&store, target).unwrap_or_else(|error| {
             eprintln!("Unreadable save: {error}");
@@ -1031,8 +1029,8 @@ fn open_series_deal(
     Ok(Some(outcome))
 }
 
-fn catalog_for_table(active: &GenericTable) -> CatalogVariant {
-    CatalogVariant::from_history(active.variant()).expect("generic game has a catalog identity")
+fn catalog_for_table(active: &GenericTable) -> SpecGame {
+    active.variant()
 }
 
 fn launch_deal(table: &mut GenericTable, game: SpecGame, seed: u64) {
@@ -1070,13 +1068,11 @@ async fn choose_opening_game(
     history: &std::io::Result<History>,
     resume_failed: bool,
     imported: Option<&str>,
-) -> Option<(Option<PreparedCheckpoint>, Option<CatalogVariant>)> {
+) -> Option<(Option<PreparedCheckpoint>, Option<SpecGame>)> {
     // Without a deal to resume (zero moves, finished, or resume disabled) the
     // picker still opens on the patience played last, not on Klondike.
-    let default = recent_games::opening_choice(
-        &recent_games::load(),
-        CatalogVariant::from_klondike(look.draw),
-    );
+    let default =
+        recent_games::opening_choice(&recent_games::load(), SpecGame::klondike(look.draw));
     let opening_picker = || {
         let mut picker = Catalog::opening(default);
         picker.load_slots(look.scoring);
@@ -1271,7 +1267,7 @@ async fn main() {
     if let Some(saved) = checkpoint {
         saved.install(&mut table);
     } else {
-        if let Some(profile) = selection.map(CatalogVariant::spec_game) {
+        if let Some(profile) = selection {
             let seed = table.game.seed();
             launch_deal(&mut table, profile, seed);
         }
@@ -1443,14 +1439,14 @@ async fn main() {
             }
         }
         let active_variant = catalog_for_table(&table);
-        view_options::follow(active_variant.favorite_key());
+        view_options::follow(active_variant.id());
         // Per-patience Auto memory (#506): note only a change the player made on
         // the same patience, never what a table merely started with.
         let auto_now = table.autoplay_enabled();
         chrome::set_auto(auto_now);
         if let Some((patience, before)) = last_auto {
             if patience == active_variant && before != auto_now {
-                auto_policy::remember(active_variant.favorite_key(), auto_now);
+                auto_policy::remember(active_variant.id(), auto_now);
             }
         }
         last_auto = Some((active_variant, auto_now));
@@ -1654,7 +1650,7 @@ async fn main() {
                 }
                 play_overlay::Outcome::Play(day) => {
                     let (variant, seed) = daily::challenge(day);
-                    daily_launch = Some((variant.spec_game(), seed, None));
+                    daily_launch = Some((variant, seed, None));
                     if daily_launch.is_some() {
                         daily::note_attempt(day);
                     }
@@ -1769,7 +1765,7 @@ async fn main() {
                 generic_down = None;
                 held::take();
                 clicks = table_input::Clicks::default();
-                let (game, scoring) = (active_variant.spec_game(), table.next_scoring());
+                let (game, scoring) = (active_variant, table.next_scoring());
                 demo = Some(demo::Demo::new(
                     active_variant.title().into(),
                     move |seed| new_table(game, seed, scoring),
@@ -1976,7 +1972,7 @@ async fn main() {
         if menu.tool == Some(chrome::Tool::Notes) {
             if may_interrupt {
                 play_panel = Some(PlayOverlay::Notes(notes::Notes::open(
-                    active_variant.favorite_key(),
+                    active_variant.id(),
                     active_variant.title(),
                     table.game.seed(),
                 )));
@@ -2743,9 +2739,7 @@ async fn main() {
             render_generic(&table, keys, deal_ui.confirm, look, DealMotion::default());
             crate::toolkit::keys::discard_typed();
             let mut picker = Catalog::new(match mode {
-                CatalogVariant::DRAW_ONE | CatalogVariant::DRAW_THREE => {
-                    CatalogVariant::from_klondike(look.draw)
-                }
+                SpecGame::DRAW_ONE | SpecGame::DRAW_THREE => SpecGame::klondike(look.draw),
                 other => other,
             });
             picker.load_slots(table.next_scoring());
@@ -2801,7 +2795,7 @@ async fn main() {
                         deal_picker::Outcome::Cancel => picker = None,
                         deal_picker::Outcome::Waiting => {}
                         deal_picker::Outcome::Start(seed) => {
-                            launch = Some((active_variant.spec_game(), seed, None));
+                            launch = Some((active_variant, seed, None));
                             picker = None;
                         }
                     }
@@ -2820,7 +2814,7 @@ async fn main() {
                 history_selection = history_replay::Selection::default();
                 deal_ui.next_auto = get_time() + 0.22;
             } else if recent.is_none() {
-                stats.open(active_variant.history_variant());
+                stats.open(active_variant);
                 history_summary = (menu.tool != Some(chrome::Tool::PastDeals))
                     .then(|| load_totals(&history, &mut stats));
                 recent = Some(load_past_deals(&history, &mut stats));

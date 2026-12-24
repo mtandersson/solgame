@@ -287,11 +287,12 @@ fn paint(mouse: Vec2) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solgame_app::history::{Attempt, Deal, Variant};
+    use solgame_app::history::{Attempt, Deal};
+    use solgame_app::spec_game::SpecGame;
 
     fn win(ms: u64, moves: u64) -> Win {
         let mut attempt = Attempt::start(Deal {
-            variant: Variant::KLONDIKE_DRAW_ONE,
+            variant: SpecGame::DRAW_ONE,
             shuffle_version: 1,
             seed: 7,
         });

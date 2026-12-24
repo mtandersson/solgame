@@ -14,7 +14,7 @@ const NARROW: Shown = Shown {
 
 #[test]
 fn the_file_keeps_every_choice() {
-    let picker = Catalog::new(Variant::DRAW_ONE);
+    let picker = Catalog::new(SpecGame::DRAW_ONE);
     let read = |shown: Shown| Shown::parse(&shown.encode(), &picker.families);
     assert_eq!(read(NARROW), NARROW);
     for &family in &picker.families {
@@ -40,7 +40,7 @@ fn the_file_keeps_every_choice() {
 
 #[test]
 fn unknown_choices_in_the_file_show_all_games() {
-    let picker = Catalog::new(Variant::DRAW_ONE);
+    let picker = Catalog::new(SpecGame::DRAW_ONE);
     for text in [
         "",
         "rubbish",
@@ -52,7 +52,7 @@ fn unknown_choices_in_the_file_show_all_games() {
 
 #[test]
 fn a_remembered_filter_is_in_force_at_once_and_keeps_the_game() {
-    let mut picker = Catalog::new(Variant::DRAW_ONE);
+    let mut picker = Catalog::new(SpecGame::DRAW_ONE);
     let double = picker
         .games
         .iter()
@@ -73,7 +73,7 @@ fn a_remembered_filter_is_in_force_at_once_and_keeps_the_game() {
 
 #[test]
 fn one_step_shows_all_games_again() {
-    let mut picker = Catalog::new(Variant::DRAW_ONE);
+    let mut picker = Catalog::new(SpecGame::DRAW_ONE);
     assert!(!picker.narrowed());
     picker.sort = Sort::Name;
     assert!(!picker.narrowed(), "the order hides nothing");
@@ -90,7 +90,7 @@ fn one_step_shows_all_games_again() {
 #[test]
 fn the_button_for_all_games_has_its_own_space() {
     for size in [(1000., 685.), (1600., 1065.), (640., 360.), (720., 1100.)] {
-        let mut picker = Catalog::new(Variant::DRAW_ONE);
+        let mut picker = Catalog::new(SpecGame::DRAW_ONE);
         picker.resize(Frame::new(size.into()));
         picker.set_shown(NARROW);
         for query in ["", "xyzzy"] {
@@ -111,7 +111,7 @@ fn the_button_for_all_games_has_its_own_space() {
 
 #[test]
 fn all_games_go_back_to_the_current_game_that_a_filter_hid() {
-    let current = Variant::DRAW_THREE;
+    let current = SpecGame::DRAW_THREE;
     for status in [None, Some(PlayStatus::InProgress)] {
         let mut picker = Catalog::new(current);
         picker.start_with(Shown { status, ..NARROW });

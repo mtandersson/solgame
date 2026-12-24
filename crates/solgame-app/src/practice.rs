@@ -4,10 +4,10 @@ use crate::toolkit::*;
 use crate::{
     art::{centered, face_ink, pip, plate, rank_label, rgb},
     board_render, draw_hint,
-    variant::Variant,
     viewport::ModalFrame,
     Appearance, DealMotion,
 };
+use solgame_app::spec_game::SpecGame;
 use solgame_app::{
     board::{self, BoardLayout},
     generic_board::GenericBoard,
@@ -72,7 +72,7 @@ pub struct Practice {
 }
 impl Practice {
     pub fn new() -> Self {
-        let game = registry::lookup(&Variant::DRAW_ONE.spec().id)
+        let game = registry::lookup(&SpecGame::DRAW_ONE.spec().id)
             .unwrap()
             .start(5)
             .unwrap();

@@ -108,7 +108,7 @@ fn opening_and_in_game_launch_buttons_are_visible_and_hittable_at_common_scales(
 
 #[test]
 fn resizing_library_keeps_selection_pages_pointer_and_nested_rules_in_sync() {
-    let mut picker = Catalog::opening(Variant::DRAW_ONE);
+    let mut picker = Catalog::opening(SpecGame::DRAW_ONE);
     picker.rebuild();
     let selected = picker.matches[52];
     picker.select(selected);
@@ -154,10 +154,10 @@ fn resizing_library_keeps_selection_pages_pointer_and_nested_rules_in_sync() {
         picker.select(selected);
 
         assert!(picker.preview_input(true, false));
-        assert_eq!(picker.preview, Some(VARIANTS[selected]));
+        assert_eq!(picker.preview, Some(SpecGame::all()[selected]));
         assert!(picker.start().is_none());
         picker.resize(Frame::new(vec2(width + 10., height + 5.)));
-        assert_eq!(picker.preview, Some(VARIANTS[selected]));
+        assert_eq!(picker.preview, Some(SpecGame::all()[selected]));
         assert!(picker.preview_input(false, true));
         assert_eq!(picker.selected, selected);
     }
@@ -178,8 +178,8 @@ fn visible_variant_rows_fit_before_catalog_controls() {
 
 #[test]
 fn catalog_scroll_hit_window_follows_selection_and_clamps_after_filtering() {
-    let mut catalog = Catalog::new(Variant::DRAW_ONE);
-    let last = VARIANTS.len() - 1;
+    let mut catalog = Catalog::new(SpecGame::DRAW_ONE);
+    let last = SpecGame::all().len() - 1;
     let bottom = catalog.layout.row(catalog.layout.capacity() - 1);
     let hit = vec2(bottom.x + 5., bottom.y + 5.);
     assert_eq!(
@@ -187,12 +187,12 @@ fn catalog_scroll_hit_window_follows_selection_and_clamps_after_filtering() {
         Some((catalog.layout.capacity() - 1, catalog.layout.capacity() - 1))
     );
     assert!(!catalog.scroll(vec2(0., 0.), -1.));
-    for _ in 0..VARIANTS.len() {
+    for _ in 0..SpecGame::all().len() {
         assert!(catalog.scroll(hit, -1.));
     }
     assert_eq!(
         catalog.first_visible,
-        VARIANTS.len() - catalog.layout.capacity()
+        SpecGame::all().len() - catalog.layout.capacity()
     );
     assert_eq!(
         catalog.row_under_pointer(hit),
@@ -208,13 +208,13 @@ fn catalog_scroll_hit_window_follows_selection_and_clamps_after_filtering() {
         catalog.row_under_pointer(hit),
         Some((catalog.layout.capacity() - 1, last))
     );
-    let baker = VARIANTS
+    let baker = SpecGame::all()
         .iter()
         .position(|v| *v == crate::spider_spec("bakers"))
         .unwrap();
     catalog.query = "Baker's Game".into();
     catalog.rebuild();
-    let king_only = VARIANTS
+    let king_only = SpecGame::all()
         .iter()
         .position(|v| v.spec().id.as_str() == solgame_core::engine::cell_games::KING_ONLY_BAKERS)
         .unwrap();

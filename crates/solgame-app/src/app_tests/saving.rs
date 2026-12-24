@@ -38,7 +38,7 @@ fn catalog_and_series_share_the_post_switch_reset() -> std::io::Result<()> {
     ui.confirm = Some(Action::Restart);
     ui.history_save_failed = true;
     let play = series_dialog::Play {
-        game: CatalogVariant::DRAW_ONE.spec_game(),
+        game: SpecGame::DRAW_ONE,
         seed: 5,
         given_up: false,
     };
@@ -70,7 +70,7 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
     let slot = |id: &str| Store::in_dir(&dir.join("slots"), id);
     let mut table = GenericTable::classic(DrawProfile::Three, 5, ScoringMode::Vegas)?;
     let variant = catalog_for_table(&table);
-    assert_eq!(variant, CatalogVariant::DRAW_THREE);
+    assert_eq!(variant, SpecGame::DRAW_THREE);
     assert_eq!(
         deal_picker::current_identity(variant, table.game.seed(), table.scoring_mode()),
         "Klondike Vegas · Draw 3 #5"
@@ -85,11 +85,9 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
         "Klondike Standard · Draw 3"
     );
 
-    assert!(
-        active_rules(CatalogVariant::DRAW_THREE, table.scoring_mode())
-            .stock
-            .contains("three passes")
-    );
+    assert!(active_rules(SpecGame::DRAW_THREE, table.scoring_mode())
+        .stock
+        .contains("three passes"));
     table.draw();
     let vegas = table.save()?;
     assert_eq!(vegas.deal.game.as_str(), VEGAS_DRAW3);
@@ -114,7 +112,7 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
     table.set_next_scoring(ScoringMode::Standard);
     let change = switch_game_with_autosave(
         &mut table,
-        CatalogVariant::DRAW_THREE,
+        SpecGame::DRAW_THREE,
         &history,
         false,
         &slot,
@@ -157,7 +155,7 @@ fn vegas_options_select_the_same_catalog_game_and_restore_its_own_slot() -> std:
     .unwrap();
     let change = switch_game_with_autosave(
         &mut table,
-        CatalogVariant::DRAW_THREE,
+        SpecGame::DRAW_THREE,
         &history,
         false,
         &slot,
@@ -243,7 +241,7 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
     assert_eq!(table.game.spec().id.as_str(), "freecell");
     assert!(slot(klondike.deal.game.as_str())?.exists());
     // An untouched deal is not worth keeping.
-    let second = go!(CatalogVariant::DRAW_ONE);
+    let second = go!(SpecGame::DRAW_ONE);
     assert_eq!(
         second,
         SwitchOutcome {
@@ -260,7 +258,7 @@ fn switching_games_keeps_each_deal_in_its_own_slot_and_never_abandons_it() -> st
         "resumed slot is cleared"
     );
     // Choosing the game already on the table is a fresh deal, not a resume.
-    let same = go!(CatalogVariant::DRAW_ONE);
+    let same = go!(SpecGame::DRAW_ONE);
     assert_eq!(same, SwitchOutcome::default());
     assert_ne!(current_save(&table).unwrap(), klondike);
     assert!(Store::in_dir(&dir, "../escape").is_err());
@@ -282,7 +280,7 @@ fn continuing_the_game_on_the_table_never_loses_a_deal() -> std::io::Result<()> 
     let klondike = |seed| drawn("klondike-draw1", seed);
     let golf = |seed| drawn("golf-non-wrapping", seed);
     let pairs = [
-        (CatalogVariant::DRAW_ONE, klondike(5), klondike(6)),
+        (SpecGame::DRAW_ONE, klondike(5), klondike(6)),
         (spider_spec("golf-non-wrapping"), golf(5), golf(6)),
     ];
     for (variant, mut table, other) in pairs {
@@ -359,7 +357,7 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
     let history = Ok(History::new(root.join("history")));
     let store = Store::new(root.join("checkpoint"));
     let mut legacy = GenericTable::new("klondike-draw1", 0).unwrap();
-    replace_catalog_deal(&mut legacy, CatalogVariant::Spec(forty_thieves()));
+    replace_catalog_deal(&mut legacy, forty_thieves());
     assert_eq!(legacy.game.seed(), 1);
     launch_deal(&mut legacy, forty_thieves(), 33);
     let active = &mut legacy;
@@ -375,7 +373,7 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
     assert_eq!(active.game.move_count(), 1);
     assert_eq!(active.save()?.attempt, save.attempt);
     let deal = Deal {
-        variant: Variant::Spec(forty_thieves()),
+        variant: forty_thieves(),
         seed: 33,
         shuffle_version: 1,
     };
@@ -410,16 +408,13 @@ fn forty_thieves_catalog_numbered_deal_save_resume_and_history_share_an_identity
 #[test]
 fn own_rules_on_the_board_have_a_catalog_identity() {
     let own = GenericTable::new("klondike-draw1--d2-r1", 5).unwrap();
-    assert_eq!(
-        catalog_for_table(&own).favorite_key(),
-        "klondike-draw1--d2-r1"
-    );
+    assert_eq!(catalog_for_table(&own).id(), "klondike-draw1--d2-r1");
 }
 
 #[cfg(test)]
 #[test]
 fn two_suit_history_replay_starts_fresh_attempt_and_abandons_only_the_old_one() {
-    use solgame_app::history::{Attempt, Deal, Variant};
+    use solgame_app::history::{Attempt, Deal};
 
     let mut table = GenericTable::new("spider-2suit", 73).unwrap();
     let active = &mut table;
@@ -428,7 +423,7 @@ fn two_suit_history_replay_starts_fresh_attempt_and_abandons_only_the_old_one() 
     active.draw();
     let played = active.attempt_state();
     assert_eq!(played.0, untouched.0);
-    let variant = Variant::from_game_id("spider-2suit").unwrap();
+    let variant = SpecGame::from_game_id("spider-2suit").unwrap();
     assert_eq!(played.1.unwrap().deal.variant, variant);
     assert!(abandoned_on_replacement(Some(played), Some(played)).is_none());
 
@@ -457,11 +452,11 @@ fn two_suit_history_replay_starts_fresh_attempt_and_abandons_only_the_old_one() 
 #[cfg(test)]
 #[test]
 fn history_replay_launches_exact_historical_profile_seed_and_fresh_attempt() {
-    use solgame_app::history::{Attempt, Deal, Variant};
+    use solgame_app::history::{Attempt, Deal};
     let mut table = GenericTable::new("klondike-draw3", 42).unwrap();
     table.draw();
     let previous = table.save().unwrap();
-    let golf = Variant::from_game_id(solgame_core::engine::golf::GOLF_NON_WRAPPING)
+    let golf = SpecGame::from_game_id(solgame_core::engine::golf::GOLF_NON_WRAPPING)
         .expect("Golf is a registered game");
     let original = Attempt::start(Deal {
         variant: golf,
@@ -499,10 +494,10 @@ fn every_catalog_choice_deals_anew_and_selects_exact_variant() {
     assert_eq!(table.game.seed(), 1);
     replace_catalog_deal(&mut table, spider_spec("freecell"));
     assert_eq!(table.game.seed(), 2);
-    replace_catalog_deal(&mut table, CatalogVariant::DRAW_ONE);
+    replace_catalog_deal(&mut table, SpecGame::DRAW_ONE);
     assert_eq!(table.game.seed(), 3);
     assert_eq!(table.klondike_draw(), Some(DrawProfile::One));
-    replace_catalog_deal(&mut table, CatalogVariant::DRAW_THREE);
+    replace_catalog_deal(&mut table, SpecGame::DRAW_THREE);
     assert_eq!(table.game.seed(), 4);
     assert_eq!(table.klondike_draw(), Some(DrawProfile::Three));
     let new_attempt = table.save().unwrap();
@@ -511,17 +506,17 @@ fn every_catalog_choice_deals_anew_and_selects_exact_variant() {
     assert!(new_attempt.actions.is_empty());
     replace_catalog_deal(
         &mut table,
-        CatalogVariant::from_favorite_key("pyramid").expect("the old Pyramid key still resolves"),
+        SpecGame::from_key("pyramid").expect("the old Pyramid key still resolves"),
     );
     assert_eq!(table.game.seed(), 5);
     replace_catalog_deal(&mut table, spider_spec("spider-1suit"));
     assert_eq!(table.game.seed(), 6);
     replace_catalog_deal(
         &mut table,
-        CatalogVariant::from_favorite_key("golf").expect("the old Golf key still resolves"),
+        SpecGame::from_key("golf").expect("the old Golf key still resolves"),
     );
     assert_eq!(table.game.seed(), 7);
-    replace_catalog_deal(&mut table, CatalogVariant::DRAW_ONE);
+    replace_catalog_deal(&mut table, SpecGame::DRAW_ONE);
     assert_eq!(table.klondike_draw(), Some(DrawProfile::One));
     assert_eq!(table.game.seed(), 8);
 }

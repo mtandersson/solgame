@@ -2,8 +2,8 @@
 use super::gallery::{family_name, Focus};
 use super::layout::Layout;
 use super::{Catalog, FIRST_FAMILY};
-use crate::variant::VARIANTS;
 use macroquad::prelude::{vec2, Rect, Vec2};
+use solgame_app::spec_game::SpecGame;
 use solgame_core::engine::registry::{is_for_beginners, Difficulty};
 
 pub(super) const DIFFICULTIES: [Difficulty; 3] =
@@ -11,7 +11,7 @@ pub(super) const DIFFICULTIES: [Difficulty; 3] =
 
 /// Every number of decks in the library, smallest first.
 pub(super) fn deck_counts() -> Vec<u8> {
-    let mut decks: Vec<_> = VARIANTS.iter().map(|v| v.spec().decks).collect();
+    let mut decks: Vec<_> = SpecGame::all().iter().map(|v| v.spec().decks).collect();
     decks.sort_unstable();
     decks.dedup();
     decks

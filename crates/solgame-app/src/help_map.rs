@@ -1,11 +1,9 @@
 //! Opening geometry of every game, read from the table itself, for the diagram
 //! in Help and the thumbnails in the game library. Neither live state nor card
 //! identities enter it.
+use crate::art::{centered, plate, rgb, words};
 use crate::toolkit::*;
-use crate::{
-    art::{centered, plate, rgb, words},
-    variant::Variant,
-};
+use solgame_app::spec_game::SpecGame;
 use solgame_app::{board::at_nominal_size, dial, generic_board::GenericBoard, pyramid_board};
 use solgame_core::engine::{registry, ZoneRole};
 
@@ -59,11 +57,11 @@ fn label(role: ZoneRole) -> &'static str {
 }
 
 impl Map {
-    pub fn opening(variant: Variant) -> Option<Self> {
+    pub fn opening(variant: SpecGame) -> Option<Self> {
         at_nominal_size(|| Self::deal(variant))
     }
 
-    fn deal(variant: Variant) -> Option<Self> {
+    fn deal(variant: SpecGame) -> Option<Self> {
         use ZoneRole::*;
         let game = registry::lookup_str(variant.spec().id.as_str())?
             .start(0)
@@ -301,7 +299,7 @@ mod tests {
 
     #[test]
     fn clock_opens_as_a_ring_of_turned_piles() {
-        let clock = Variant::from_favorite_key("clock").unwrap();
+        let clock = SpecGame::from_key("clock").unwrap();
         let map = Map::opening(clock).unwrap();
         assert_eq!(map.piles().len(), 13);
         let middle = map.piles()[12].bounds().center();
@@ -317,7 +315,7 @@ mod tests {
     fn the_map_does_not_depend_on_the_window() {
         use solgame_app::board::{extra_height, set_extra_height, set_visible_span, visible_span};
         for key in ["clock", "klondike-one", "spider-four", "golf"] {
-            let Some(v) = Variant::from_favorite_key(key) else {
+            let Some(v) = SpecGame::from_key(key) else {
                 panic!("{key}")
             };
             let nominal = Map::opening(v).unwrap().bounds();
@@ -345,7 +343,7 @@ mod tests {
 
     #[test]
     fn whitehead_text_describes_the_strip_in_order() {
-        let map = Map::opening(Variant::from_favorite_key("whitehead").unwrap()).unwrap();
+        let map = Map::opening(SpecGame::from_key("whitehead").unwrap()).unwrap();
         assert_eq!(
             map.description(),
             "Top from left — Stock, Waste, Foundations (4) · Bottom — Tableau (7)"
@@ -354,7 +352,7 @@ mod tests {
 
     #[test]
     fn previews_only_label_present_zones() {
-        for &v in crate::variant::VARIANTS.iter() {
+        for &v in SpecGame::all().iter() {
             if let Some(map) = Map::opening(v) {
                 for Pile { role, cards, .. } in map.piles {
                     assert!(v.spec().first_of(role).is_some(), "{v:?} {role:?}");
@@ -369,7 +367,7 @@ mod tests {
         use ZoneRole::*;
         for (v, roles) in [
             (
-                Variant::from_favorite_key("whitehead").unwrap(),
+                SpecGame::from_key("whitehead").unwrap(),
                 vec![Stock, Waste, Foundation, Tableau],
             ),
             (
@@ -377,7 +375,7 @@ mod tests {
                 vec![Cell, Foundation, Tableau],
             ),
             (
-                Variant::from_favorite_key("pyramid").unwrap(),
+                SpecGame::from_key("pyramid").unwrap(),
                 vec![Stock, Waste, Discard, Pyramid],
             ),
         ] {

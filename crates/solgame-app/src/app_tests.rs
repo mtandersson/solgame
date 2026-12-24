@@ -7,8 +7,8 @@ use crate::ui::checkpoint_dialog::{
 use crate::ui::history_dialog::HISTORY_PANEL;
 use crate::ui::table::{board::DEALING, hint_rects};
 use crate::*;
-use solgame_app::history::Variant;
 use solgame_app::host::PlayKeyEffect;
+use solgame_app::spec_game::SpecGame;
 use solgame_core::scoring::Mode as ScoringMode;
 
 mod dealing_and_keys;
@@ -19,8 +19,8 @@ mod saving;
 mod shortcuts;
 mod table;
 
-pub(crate) fn spider_spec(id: &str) -> CatalogVariant {
-    CatalogVariant::Spec(solgame_app::spec_game::SpecGame::from_id(id).unwrap())
+pub(crate) fn spider_spec(id: &str) -> SpecGame {
+    solgame_app::spec_game::SpecGame::from_id(id).unwrap()
 }
 
 pub(crate) fn column_spot(table: &GenericTable, column: usize, index: usize) -> GenericSpot {

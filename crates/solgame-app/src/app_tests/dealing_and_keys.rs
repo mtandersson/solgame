@@ -126,7 +126,7 @@ fn rules_require_confirmation_and_replay_keeps_profile() {
         None,
         "a restarted deal is untouched"
     );
-    assert_eq!(table.progress().deal.variant, Variant::KLONDIKE_DRAW_THREE);
+    assert_eq!(table.progress().deal.variant, SpecGame::DRAW_THREE);
     assert_eq!(table.progress().deal.seed, 43);
     assert!(table.game.zone(waste).is_empty());
 }

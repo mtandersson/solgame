@@ -2,8 +2,8 @@ use super::*;
 
 #[test]
 fn rules_preview_consumes_input_and_preserves_filters_but_disarms_start() {
-    let mut catalog = Catalog::new(Variant::DRAW_THREE);
-    catalog.recent = vec![Variant::DRAW_THREE, Variant::DRAW_ONE];
+    let mut catalog = Catalog::new(SpecGame::DRAW_THREE);
+    catalog.recent = vec![SpecGame::DRAW_THREE, SpecGame::DRAW_ONE];
     catalog.recent_only = true;
     catalog.favorites[0] = true;
     catalog.favorites[1] = true;
@@ -14,7 +14,7 @@ fn rules_preview_consumes_input_and_preserves_filters_but_disarms_start() {
     assert!(catalog.start().is_none());
     assert!(catalog.armed);
     assert!(catalog.preview_input(true, false));
-    assert_eq!(catalog.preview, Some(Variant::DRAW_THREE));
+    assert_eq!(catalog.preview, Some(SpecGame::DRAW_THREE));
     assert!(!catalog.armed);
     assert!(catalog.preview_input(false, false));
     assert!(catalog.start().is_none());
@@ -25,7 +25,7 @@ fn rules_preview_consumes_input_and_preserves_filters_but_disarms_start() {
     assert_eq!(catalog.query, "klondike");
     assert!(catalog.recent_only && catalog.favorites_only);
     assert!(catalog.start().is_none());
-    assert_eq!(catalog.start(), Some(Variant::DRAW_THREE));
+    assert_eq!(catalog.start(), Some(SpecGame::DRAW_THREE));
     assert!(!RULES_BUTTON.overlaps(&BACK) && !RULES_BUTTON.overlaps(&START));
 }
 
@@ -33,15 +33,15 @@ fn rules_preview_consumes_input_and_preserves_filters_but_disarms_start() {
 fn rules_dialog_captures_selected_aces_up_in_both_pickers() {
     for opening in [false, true] {
         let mut catalog = if opening {
-            Catalog::opening(Variant::DRAW_THREE)
+            Catalog::opening(SpecGame::DRAW_THREE)
         } else {
-            Catalog::new(Variant::DRAW_THREE)
+            Catalog::new(SpecGame::DRAW_THREE)
         };
         catalog.query = "aces up".into();
         catalog.rebuild();
         let index = catalog.matches[0];
         catalog.select(index);
-        let selected = VARIANTS[index];
+        let selected = SpecGame::all()[index];
         assert_eq!(selected.title(), "Aces Up");
         let first_visible = catalog.first_visible;
         let focus = catalog.focus;
@@ -49,7 +49,7 @@ fn rules_dialog_captures_selected_aces_up_in_both_pickers() {
         // F2 describes both directions; the initial press only opens.
         assert!(catalog.preview_input(true, true));
         assert_eq!(catalog.preview, Some(selected));
-        assert_eq!(catalog.current, Variant::DRAW_THREE);
+        assert_eq!(catalog.current, SpecGame::DRAW_THREE);
         assert!(catalog.last_tile.is_none());
         assert!(catalog.preview_scroll.has_board_guide());
         assert!(catalog.start().is_none());
@@ -67,8 +67,8 @@ fn rules_dialog_captures_selected_aces_up_in_both_pickers() {
 
 #[test]
 fn shared_rules_accept_every_picker_variant_with_or_without_a_board_guide() {
-    let mut catalog = Catalog::new(Variant::DRAW_ONE);
-    for (index, &variant) in VARIANTS.iter().enumerate() {
+    let mut catalog = Catalog::new(SpecGame::DRAW_ONE);
+    for (index, &variant) in SpecGame::all().iter().enumerate() {
         catalog.selected = index;
         assert!(catalog.preview_input(true, false));
         assert_eq!(catalog.preview, Some(variant));
@@ -88,15 +88,15 @@ fn shared_rules_accept_every_picker_variant_with_or_without_a_board_guide() {
 #[test]
 fn previews_cover_each_variant_and_its_distinctive_rule() {
     let cases = [
-        (Variant::DRAW_ONE, "turn one card"),
-        (Variant::DRAW_THREE, "turn up to three"),
+        (SpecGame::DRAW_ONE, "turn one card"),
+        (SpecGame::DRAW_THREE, "turn up to three"),
         (crate::spider_spec("freecell"), "reserve cells start empty"),
         (
             crate::spider_spec("spider-1suit"),
             "both decks use one suit",
         ),
         (
-            Variant::from_favorite_key("pyramid").unwrap(),
+            SpecGame::from_key("pyramid").unwrap(),
             "remove an uncovered king",
         ),
         (
@@ -105,23 +105,23 @@ fn previews_cover_each_variant_and_its_distinctive_rule() {
         ),
         (crate::spider_spec("spider-4suit"), "two decks are split"),
         (
-            Variant::from_favorite_key("thoughtful").unwrap(),
+            SpecGame::from_key("thoughtful").unwrap(),
             "stock remains hidden",
         ),
         (
-            Variant::from_favorite_key("whitehead").unwrap(),
+            SpecGame::from_key("whitehead").unwrap(),
             "an ordered run of one suit",
         ),
         (
-            Variant::from_favorite_key("easthaven").unwrap(),
+            SpecGame::from_key("easthaven").unwrap(),
             "a last one of three",
         ),
         (
-            Variant::from_favorite_key("yukon").unwrap(),
+            SpecGame::from_key("yukon").unwrap(),
             "in whatever order they lie",
         ),
         (
-            Variant::from_favorite_key("russian").unwrap(),
+            SpecGame::from_key("russian").unwrap(),
             "down in the same suit",
         ),
         (crate::spider_spec("bakers"), "down in the same suit"),
@@ -134,7 +134,7 @@ fn previews_cover_each_variant_and_its_distinctive_rule() {
     ];
     // The cases are listed in catalog order.
     assert_eq!(
-        VARIANTS
+        SpecGame::all()
             .iter()
             .filter(|variant| cases.iter().any(|(case, _)| case == *variant))
             .copied()
@@ -158,7 +158,7 @@ fn previews_cover_each_variant_and_its_distinctive_rule() {
             variant.title(),
         );
     }
-    let mut catalog = Catalog::new(Variant::from_favorite_key("pyramid").unwrap());
+    let mut catalog = Catalog::new(SpecGame::from_key("pyramid").unwrap());
     catalog.query = "unmatched".to_owned();
     catalog.rebuild();
     assert!(catalog.preview_input(true, false));

@@ -3,6 +3,7 @@
 use crate::art::{plate, rgb, text_width, words};
 use crate::palette::palette;
 use crate::toolkit::{is_key_pressed, mouse_wheel, KeyCode, Rect};
+use solgame_app::spec_game::SpecGame;
 use solgame_core::engine::registry::RuleText;
 
 const SIZE: f32 = 18.;
@@ -232,7 +233,7 @@ impl RulesScroll {
         self.start = start;
     }
 
-    pub fn for_help(variant: crate::variant::Variant) -> Self {
+    pub fn for_help(variant: SpecGame) -> Self {
         Self {
             wikipedia_failed: Default::default(),
             start: 0,
@@ -409,7 +410,7 @@ mod tests {
 
     #[test]
     fn compact_help_scrolls_emperor_rules_and_shortcuts_independently() {
-        let variant = crate::variant::VARIANTS
+        let variant = SpecGame::all()
             .iter()
             .copied()
             .find(|v| v.title() == "Emperor")
@@ -430,7 +431,8 @@ mod tests {
         assert_eq!(rules.start, doc.rows.len() - capacity(body));
 
         let mut shortcuts = RulesScroll::default();
-        let shortcut_count = variant.common_shortcuts().len() + variant.specific().len();
+        let shortcut_count = crate::shortcut_help::common(variant).len()
+            + crate::shortcut_help::specific(variant).len();
         let lines = shortcut_capacity(body);
         assert_eq!(shortcuts.shortcut_start(shortcut_count, body), 0);
         shortcuts.shift(ScrollBy::End, shortcut_count, lines);
@@ -470,7 +472,7 @@ mod tests {
     #[test]
     fn layout_wraps_bullets_and_places_diagram_above_or_beside_layout() {
         let rect = crate::ui::help_dialog::HELP_BODY;
-        for &v in crate::variant::VARIANTS.iter() {
+        for &v in SpecGame::all().iter() {
             let rule = v.metadata().rules;
             for wide in [false, true] {
                 let doc = layout(rule, SCORE, rect, wide, 6, |s| {
@@ -524,7 +526,7 @@ mod tests {
 
     #[test]
     fn evening_star_moves_begin_next_to_the_real_diagram_without_blank_rows() {
-        let variant = crate::variant::VARIANTS
+        let variant = SpecGame::all()
             .iter()
             .copied()
             .find(|v| v.title() == "Evening Star")

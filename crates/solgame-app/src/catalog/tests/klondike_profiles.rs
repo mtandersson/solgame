@@ -11,8 +11,8 @@ use solgame_app::{
 use solgame_core::engine::{Game as _, RuleGame, ZoneRole};
 
 /// Search the library for `id`, preview it and start it.
-pub(super) fn pick(from: Variant, id: &str) -> Variant {
-    let wanted = Variant::from_favorite_key(id).unwrap();
+pub(super) fn pick(from: SpecGame, id: &str) -> SpecGame {
+    let wanted = SpecGame::from_key(id).unwrap();
     let mut picker = Catalog::new(from);
     picker.recent_only = false;
     picker.favorites_only = false;
@@ -22,7 +22,7 @@ pub(super) fn pick(from: Variant, id: &str) -> Variant {
         .matches
         .iter()
         .copied()
-        .find(|&i| VARIANTS[i] == wanted)
+        .find(|&i| SpecGame::all()[i] == wanted)
         .expect("the game matches its own name");
     picker.select(at);
     assert!(picker.preview_input(true, false));
@@ -34,7 +34,7 @@ pub(super) fn pick(from: Variant, id: &str) -> Variant {
 
 /// A fresh deal of `id` as the library starts it over a Klondike table.
 pub(super) fn start(id: &str, after: u64) -> GenericTable {
-    let chosen = pick(Variant::DRAW_ONE, id);
+    let chosen = pick(SpecGame::DRAW_ONE, id);
     let mut table = GenericTable::classic(
         solgame_core::DrawProfile::One,
         after,
@@ -68,7 +68,7 @@ pub(super) fn round_trip(table: &mut GenericTable, id: &str) -> io::Result<()> {
     let board = table.game.clone();
     let checkpoint = table.save()?;
     assert_eq!(checkpoint.deal.game.as_str(), id);
-    let variant = NativeVariant::from_game_id(id).unwrap();
+    let variant = SpecGame::from_game_id(id).unwrap();
     let dir = std::env::temp_dir().join(format!("solgame-{id}-route-{:?}", checkpoint.attempt));
     let store = Store::new(dir.join("checkpoint"));
     let history = Ok(History::new(dir.join("history")));
@@ -95,10 +95,7 @@ pub(super) fn round_trip(table: &mut GenericTable, id: &str) -> io::Result<()> {
     assert!(history_ref.record(win)?);
     let summary = history_ref.summary()?;
     assert_eq!(summary.for_variant(variant).wins, 1);
-    for other in [
-        NativeVariant::KLONDIKE_DRAW_ONE,
-        NativeVariant::KLONDIKE_DRAW_THREE,
-    ] {
+    for other in [SpecGame::DRAW_ONE, SpecGame::DRAW_THREE] {
         assert_eq!(summary.for_variant(other).wins, 0);
     }
     let wins = history_ref.recent()?;

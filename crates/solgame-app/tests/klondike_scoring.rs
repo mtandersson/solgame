@@ -1,8 +1,9 @@
 //! Standard and Vegas scoring on the shared table.
 
+use solgame_app::spec_game::SpecGame;
 use solgame_app::{
     generic_table::GenericTable,
-    history::{History, RecordedScore, Variant},
+    history::{History, RecordedScore},
 };
 use solgame_core::engine::{save::SaveGame, Action, ZoneId, ZoneRole};
 use solgame_core::{scoring::Mode, DrawProfile};
@@ -150,7 +151,7 @@ fn a_scored_win_is_recorded_once_with_frozen_points() {
         history
             .summary()
             .unwrap()
-            .for_variant(Variant::KLONDIKE_DRAW_ONE)
+            .for_variant(SpecGame::DRAW_ONE)
             .best_score,
         win.score
     );

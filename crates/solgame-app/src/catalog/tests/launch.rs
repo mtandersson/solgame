@@ -5,8 +5,11 @@ fn surprise_filters_native_wins_and_arms_the_normal_replace_path() {
     let mut picker = Catalog::new(crate::spider_spec("freecell"));
     picker.query = "spider".into();
     picker.rebuild();
-    let relaxed = Variant::from_favorite_key("relaxed-spider").unwrap();
-    assert!(picker.matches.iter().any(|&i| VARIANTS[i] == relaxed));
+    let relaxed = SpecGame::from_key("relaxed-spider").unwrap();
+    assert!(picker
+        .matches
+        .iter()
+        .any(|&i| SpecGame::all()[i] == relaxed));
 
     // Use the ordinary Favorites filter to give the scripted draw a stable
     // four-game pool, without narrowing what the real gallery search matches.
@@ -16,12 +19,15 @@ fn surprise_filters_native_wins_and_arms_the_normal_replace_path() {
         crate::spider_spec("spider-4suit"),
         crate::spider_spec("spiderette"),
     ];
-    picker.favorites = VARIANTS.iter().map(|v| native_spider.contains(v)).collect();
+    picker.favorites = SpecGame::all()
+        .iter()
+        .map(|v| native_spider.contains(v))
+        .collect();
     picker.choose_filter(1);
     assert!(picker
         .matches
         .iter()
-        .map(|&i| VARIANTS[i])
+        .map(|&i| SpecGame::all()[i])
         .eq(native_spider));
 
     // These pools have two or three eligible variants. Six is an accepted
@@ -34,21 +40,21 @@ fn surprise_filters_native_wins_and_arms_the_normal_replace_path() {
         }
     };
     picker.arm_surprise(
-        Ok([NativeVariant::from_game_id("spider-1suit").unwrap()]
+        Ok([SpecGame::from_game_id("spider-1suit").unwrap()]
             .into_iter()
             .collect()),
         first(),
     );
     assert_eq!(picker.surprise, Some(Surprise::Picked));
     assert_eq!(
-        VARIANTS[picker.selected],
+        SpecGame::all()[picker.selected],
         crate::spider_spec("spider-2suit")
     );
     // Only a subsequent normal Start accepts the already highlighted pick.
     assert_eq!(picker.start(), Some(crate::spider_spec("spider-2suit")));
 
     picker.arm_surprise(
-        Ok([NativeVariant::from_game_id("spider-1suit").unwrap()]
+        Ok([SpecGame::from_game_id("spider-1suit").unwrap()]
             .into_iter()
             .collect()),
         first(),
@@ -58,8 +64,8 @@ fn surprise_filters_native_wins_and_arms_the_normal_replace_path() {
     assert!(!picker.armed && picker.surprise.is_none());
 
     let won_old_profiles = [
-        NativeVariant::from_game_id("spider-1suit").unwrap(),
-        NativeVariant::from_game_id("spider-2suit").unwrap(),
+        SpecGame::from_game_id("spider-1suit").unwrap(),
+        SpecGame::from_game_id("spider-2suit").unwrap(),
     ];
     picker.arm_surprise(Ok(won_old_profiles.into_iter().collect()), first());
     assert_eq!(picker.start(), Some(crate::spider_spec("spider-4suit")));
@@ -68,8 +74,8 @@ fn surprise_filters_native_wins_and_arms_the_normal_replace_path() {
         Ok(won_old_profiles
             .into_iter()
             .chain([
-                NativeVariant::from_game_id("spider-4suit").unwrap(),
-                NativeVariant::from_game_id("spiderette").unwrap(),
+                SpecGame::from_game_id("spider-4suit").unwrap(),
+                SpecGame::from_game_id("spiderette").unwrap(),
             ])
             .collect()),
         || panic!("empty pool must not draw"),
@@ -106,7 +112,7 @@ fn random_index_has_injected_words_and_rejects_a_biased_prefix() {
 
 #[test]
 fn filter_disarms_confirmation_and_cannot_start_empty_results() {
-    let mut picker = Catalog::new(Variant::DRAW_ONE);
+    let mut picker = Catalog::new(SpecGame::DRAW_ONE);
     assert!(picker.start().is_none());
     picker.query = "sPiDer suit".into();
     picker.rebuild();
@@ -119,21 +125,21 @@ fn filter_disarms_confirmation_and_cannot_start_empty_results() {
     picker.rebuild();
     assert!(picker.matches.is_empty());
     assert!(picker.start().is_none());
-    assert_eq!(picker.current, Variant::DRAW_ONE);
+    assert_eq!(picker.current, SpecGame::DRAW_ONE);
 }
 
 #[test]
 fn current_attempt_selected_and_replacement_requires_confirmation() {
-    let mut catalog = Catalog::new(Variant::DRAW_THREE);
+    let mut catalog = Catalog::new(SpecGame::DRAW_THREE);
     assert!(catalog.start().is_none());
-    assert_eq!(catalog.start(), Some(Variant::DRAW_THREE));
+    assert_eq!(catalog.start(), Some(SpecGame::DRAW_THREE));
     // Every other entry, wrapping around, needs one press to select and one to start.
-    for &next in VARIANTS[2..].iter().chain(&VARIANTS[..1]) {
+    for &next in SpecGame::all()[2..].iter().chain(&SpecGame::all()[..1]) {
         catalog.step(true);
         assert!(catalog.start().is_none());
         assert_eq!(catalog.start(), Some(next));
     }
-    assert_eq!(catalog.current, Variant::DRAW_THREE);
+    assert_eq!(catalog.current, SpecGame::DRAW_THREE);
 }
 
 #[test]
@@ -142,7 +148,7 @@ fn classic_stock_variants_search_preview_and_launch_from_opening_picker() {
         DIPLOMAT, LIMITED, LUCAS, MARIA, NAPOLEONS_SHOULDER,
     };
 
-    let mut picker = Catalog::opening(Variant::DRAW_ONE);
+    let mut picker = Catalog::opening(SpecGame::DRAW_ONE);
     let mut table = solgame_app::generic_table::GenericTable::new("klondike-draw1", 0).unwrap();
     for (name, id) in [
         ("limited", LIMITED),
@@ -201,30 +207,27 @@ fn own_rules_follow_their_original_in_the_library() {
     let two = own("klondike-draw1--d2");
     let kings = own("freecell--ek");
     let games = catalog_games(
-        Variant::Spec(kings),
+        kings,
         vec![Named::new(two, "Two at a time").unwrap()],
         vec![two, own("alaska--ea")],
     );
-    assert_eq!(games.len(), VARIANTS.len() + 3);
-    assert_eq!(games[..2], [Variant::DRAW_ONE, Variant::Spec(two)]);
+    assert_eq!(games.len(), SpecGame::all().len() + 3);
+    assert_eq!(games[..2], [SpecGame::DRAW_ONE, two]);
     // Rules on the table stay listed even when they are not saved.
     let cell = games
         .iter()
-        .position(|v| *v == Variant::from_favorite_key("freecell").unwrap())
+        .position(|v| *v == SpecGame::from_key("freecell").unwrap())
         .unwrap();
-    assert_eq!(games[cell + 1], Variant::Spec(kings));
+    assert_eq!(games[cell + 1], kings);
 
     // Deleted rules without a deal are not brought back at the next launch.
+    assert_eq!(still_listed(kings), SpecGame::from_key("freecell").unwrap());
     assert_eq!(
-        still_listed(Variant::Spec(kings)),
-        Variant::from_favorite_key("freecell").unwrap()
-    );
-    assert_eq!(
-        still_listed(Variant::from_favorite_key("yukon").unwrap()),
-        Variant::from_favorite_key("yukon").unwrap()
+        still_listed(SpecGame::from_key("yukon").unwrap()),
+        SpecGame::from_key("yukon").unwrap()
     );
 
-    let picker = Catalog::new(Variant::Spec(kings));
-    assert_eq!(picker.games[picker.selected], Variant::Spec(kings));
+    let picker = Catalog::new(kings);
+    assert_eq!(picker.games[picker.selected], kings);
     assert_eq!(picker.saved.len(), picker.games.len());
 }

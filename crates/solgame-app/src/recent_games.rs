@@ -1,7 +1,5 @@
-use crate::{
-    appearance::{atomic_save, read_game_keys, user_config},
-    variant::Variant,
-};
+use crate::appearance::{atomic_save, read_game_keys, user_config};
+use solgame_app::spec_game::SpecGame;
 use std::io;
 use std::path::Path;
 
@@ -10,7 +8,7 @@ const HEADER: &str = "solgame-recent-v1";
 /// be readable. Roomy enough for every game in the catalog.
 const MAX_BYTES: usize = 64 * 1024;
 
-pub fn load() -> Vec<Variant> {
+pub fn load() -> Vec<SpecGame> {
     user_config("recent-games.conf")
         .and_then(|path| read(&path).ok())
         .map(|keys| known(&keys))
@@ -19,12 +17,12 @@ pub fn load() -> Vec<Variant> {
 
 /// The patience to preselect when the app opens without a deal to resume:
 /// the last one played, or `fallback` on a first launch.
-pub fn opening_choice(recent: &[Variant], fallback: Variant) -> Variant {
+pub fn opening_choice(recent: &[SpecGame], fallback: SpecGame) -> SpecGame {
     recent.first().copied().unwrap_or(fallback)
 }
 
 /// Observe the variant currently on the board, not the catalog selection.
-pub fn observe_launch(previous: &mut Option<Variant>, variant: Variant) {
+pub fn observe_launch(previous: &mut Option<SpecGame>, variant: SpecGame) {
     if previous.replace(variant) != Some(variant) {
         if let Some(path) = user_config("recent-games.conf") {
             if let Err(error) = record(&path, variant) {
@@ -40,12 +38,9 @@ fn read(path: &Path) -> io::Result<Vec<String>> {
 }
 
 /// The games this build knows, each once, at its most recent position.
-fn known(keys: &[String]) -> Vec<Variant> {
+fn known(keys: &[String]) -> Vec<SpecGame> {
     let mut recent = Vec::new();
-    for variant in keys
-        .iter()
-        .filter_map(|key| Variant::from_favorite_key(key))
-    {
+    for variant in keys.iter().filter_map(|key| SpecGame::from_key(key)) {
         if !recent.contains(&variant) {
             recent.push(variant);
         }
@@ -53,17 +48,17 @@ fn known(keys: &[String]) -> Vec<Variant> {
     recent
 }
 
-fn record(path: &Path, variant: Variant) -> io::Result<()> {
+fn record(path: &Path, variant: SpecGame) -> io::Result<()> {
     // Refuse to overwrite a file in another format. Like favorites, this
     // uses atomic replacement but does not serialize concurrent writers.
     let mut keys = read(path)?;
-    if keys.first().map(String::as_str) == Some(variant.favorite_key()) {
+    if keys.first().map(String::as_str) == Some(variant.id()) {
         return Ok(());
     }
     // An older key for the same game goes too; keys unknown here are kept, since
     // another build may know them.
-    keys.retain(|key| Variant::from_favorite_key(key) != Some(variant));
-    keys.insert(0, variant.favorite_key().to_string());
+    keys.retain(|key| SpecGame::from_key(key) != Some(variant));
+    keys.insert(0, variant.id().to_string());
     atomic_save(path, encode(&keys).as_bytes())
 }
 
@@ -83,10 +78,9 @@ fn encode(keys: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::variant::VARIANTS;
 
-    fn pyramid() -> Variant {
-        Variant::from_favorite_key("pyramid").expect("the old Pyramid key still resolves")
+    fn pyramid() -> SpecGame {
+        SpecGame::from_key("pyramid").expect("the old Pyramid key still resolves")
     }
 
     /// Runs `test` with a path in a fresh directory that is removed afterwards.
@@ -106,7 +100,7 @@ mod tests {
         result
     }
 
-    fn recent(path: &Path) -> io::Result<Vec<Variant>> {
+    fn recent(path: &Path) -> io::Result<Vec<SpecGame>> {
         read(path).map(|keys| known(&keys))
     }
 
@@ -116,9 +110,9 @@ mod tests {
         with_list("order", |path| {
             assert!(read(path)?.is_empty());
             for variant in [
-                Variant::DRAW_ONE,
+                SpecGame::DRAW_ONE,
                 pyramid(),
-                Variant::DRAW_ONE,
+                SpecGame::DRAW_ONE,
                 crate::spider_spec("freecell"),
                 crate::spider_spec("freecell"),
             ] {
@@ -126,7 +120,11 @@ mod tests {
             }
             assert_eq!(
                 recent(path)?,
-                [crate::spider_spec("freecell"), Variant::DRAW_ONE, pyramid()]
+                [
+                    crate::spider_spec("freecell"),
+                    SpecGame::DRAW_ONE,
+                    pyramid()
+                ]
             );
             let unknown = b"solgame-recent-v2\nfuture-variant\n";
             std::fs::write(path, unknown)?;
@@ -150,9 +148,9 @@ mod tests {
             let before = recent(path)?;
             assert_eq!(before.len(), 23);
             assert_eq!(before[0], crate::spider_spec("freecell"));
-            record(path, Variant::from_favorite_key("yukon").unwrap())?;
+            record(path, SpecGame::from_key("yukon").unwrap())?;
             let after = recent(path)?;
-            assert_eq!(after[0], Variant::from_favorite_key("yukon").unwrap());
+            assert_eq!(after[0], SpecGame::from_key("yukon").unwrap());
             assert_eq!(after[1..], before);
             Ok(())
         })
@@ -201,9 +199,9 @@ mod tests {
 
     #[test]
     fn the_whole_catalog_fits_and_the_writer_stays_within_the_read_limit() {
-        let all: Vec<String> = VARIANTS
+        let all: Vec<String> = SpecGame::all()
             .iter()
-            .map(|variant| variant.favorite_key().to_string())
+            .map(|variant| variant.id().to_string())
             .collect();
         assert_eq!(encode(&all).lines().count(), all.len() + 1);
         let many: Vec<String> = (0..20_000).map(|n| format!("game-{n}")).collect();
@@ -214,11 +212,11 @@ mod tests {
 
     #[test]
     fn opening_choice_is_the_last_played_patience_or_the_fallback() {
-        assert_eq!(opening_choice(&[], Variant::DRAW_ONE), Variant::DRAW_ONE);
+        assert_eq!(opening_choice(&[], SpecGame::DRAW_ONE), SpecGame::DRAW_ONE);
         assert_eq!(
             opening_choice(
                 &[pyramid(), crate::spider_spec("freecell")],
-                Variant::DRAW_ONE
+                SpecGame::DRAW_ONE
             ),
             pyramid()
         );

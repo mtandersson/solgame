@@ -14,9 +14,10 @@ const PANEL: Rect = Rect::new(100., 100., 800., 480.);
 const CLOSE: Rect = Rect::new(780., 530., 100., 34.);
 const LIST: Rect = Rect::new(120., 170., 760., 340.);
 const ROW: f32 = 22.;
-const COLUMN_W: f32 = 190.;
 const ROWS: usize = 14;
+/// Few games have more piles than fit in four columns.
 const COLUMNS: usize = 4;
+const MOST_COLUMNS: usize = 5;
 
 fn frame() -> crate::viewport::ModalFrame {
     crate::viewport::ModalFrame::for_window(PANEL.size(), PANEL.h, ORIGIN)
@@ -145,12 +146,15 @@ impl Piles {
                 15.,
                 rgb(p.muted),
             );
-            let shown = ROWS * COLUMNS;
+            let columns = self.lines.len().div_ceil(ROWS);
+            let columns = columns.clamp(COLUMNS, MOST_COLUMNS);
+            let column_w = LIST.w / columns as f32;
+            let shown = ROWS * columns;
             for (i, line) in self.lines.iter().take(shown).enumerate() {
                 let (column, row) = (i / ROWS, i % ROWS);
-                let x = LIST.x + column as f32 * COLUMN_W;
+                let x = LIST.x + column as f32 * column_w;
                 let y = LIST.y + 20. + row as f32 * ROW;
-                let size = fitted(line, 16., COLUMN_W - 12.);
+                let size = fitted(line, 16., column_w - 12.);
                 words(line, x, y, size, rgb(p.ink));
             }
             if self.lines.len() > shown {
@@ -185,7 +189,10 @@ mod tests {
             assert_eq!(game, before);
             most = most.max(lines.len());
         }
-        assert!(most <= ROWS * COLUMNS, "{most} piles do not fit the panel");
+        assert!(
+            most <= ROWS * MOST_COLUMNS,
+            "{most} piles do not fit the panel"
+        );
     }
 
     #[test]
@@ -201,7 +208,6 @@ mod tests {
         for part in parts {
             assert!(PANEL.contains(part.point()) && PANEL.contains(part.point() + part.size()));
         }
-        assert!(LIST.x + COLUMNS as f32 * COLUMN_W <= LIST.right() + 10.);
         assert!(LIST.y + 20. + ROWS as f32 * ROW <= LIST.bottom() + ROW);
         crate::viewport::assert_modal_fits(
             |client| crate::viewport::ModalFrame::at(client, PANEL.size(), PANEL.h, ORIGIN),

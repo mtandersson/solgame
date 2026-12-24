@@ -1055,6 +1055,9 @@ pub struct GameSpec {
     /// The game starts with a card from a pile of this role to a foundation. Nothing
     /// else may be done before.
     pub opens_from: Option<ZoneRole>,
+    /// A pile that is all that lies on another one may go down onto that pile as a
+    /// whole, if it fits there.
+    pub drops_down: bool,
     /// Cards are removed only once every tableau zone holds a card, and from then on
     /// until the next card is placed. Once the supply is used up they always can be.
     pub removes_when_full: bool,
@@ -1128,6 +1131,7 @@ impl GameSpec {
             sides: Vec::new(),
             longest_run: None,
             opens_from: None,
+            drops_down: false,
             removes_when_full: false,
             most_draws: None,
             names_last_card: false,
@@ -1569,6 +1573,15 @@ impl GameSpec {
             {
                 return err("automatic compaction needs a removal rule and no second refill");
             }
+        }
+        if self.drops_down
+            && (self.collect.is_some()
+                || self.zones.iter().any(|zone| {
+                    let on = |cover: &ZoneId| self.zones[cover.index()].role != ZoneRole::Tableau;
+                    zone.role == ZoneRole::Tableau && zone.blocked_by.iter().any(on)
+                }))
+        {
+            return err("piles only drop onto columns that other columns cover");
         }
         if self.names_last_card && self.zones_of(ZoneRole::Tableau).len() < 3 {
             return err("the last card is named among at least three piles");

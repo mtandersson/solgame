@@ -16,6 +16,7 @@ pub(crate) mod inverted;
 pub(crate) mod jokers;
 pub(crate) mod klondike;
 pub(crate) mod large;
+pub(crate) mod layers;
 pub(crate) mod memory;
 pub(crate) mod milligan;
 pub(crate) mod osmosis;

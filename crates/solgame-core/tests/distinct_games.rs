@@ -67,7 +67,8 @@ fn fingerprint(entry: &registry::Entry) -> String {
             spec.names_last_card,
             spec.removes_when_full,
             spec.most_draws,
-            spec.gap_grid()
+            spec.gap_grid(),
+            spec.drops_down
         ),
         (spec.allows_buried_draw(), spec.raise_buried),
     )

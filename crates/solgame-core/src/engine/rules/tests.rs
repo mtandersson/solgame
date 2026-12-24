@@ -1096,7 +1096,16 @@ fn vacancy_matches_the_cards_every_game_accepts_on_an_empty_pile() {
         for index in 0..dealt.spec.zones.len() {
             let zone = ZoneId(index as u16);
             let mut game = dealt.clone();
-            game.state.zones[index].clear();
+            // Nothing can lie on a column that is empty.
+            let mut emptied = vec![index];
+            while let Some(index) = emptied.pop() {
+                game.state.zones[index].clear();
+                let on_top = dealt.spec.zones[index].blocked_by.iter();
+                let columns = on_top
+                    .map(|cover| cover.index())
+                    .filter(|&cover| dealt.spec.zones[cover].role == ZoneRole::Tableau);
+                emptied.extend(columns);
+            }
             let role = game.spec.zones[index].role;
             let vacancy = game.vacancy(zone);
             for card in Suit::ALL

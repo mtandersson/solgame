@@ -356,10 +356,10 @@ impl<'a> Reach<'a> {
 
     /// Whether the pile can be used: nothing lies across it any more.
     fn is_uncovered(&self, zone: usize) -> bool {
-        self.spec.zones[zone]
-            .blocked_by
-            .iter()
-            .all(|blocker| self.can_empty[blocker.index()])
+        let covers = self.spec.zones[zone].blocked_by.iter();
+        let stays = covers.filter(|blocker| !self.can_empty[blocker.index()]);
+        // The last pile on top may go down onto this one.
+        stays.count() <= usize::from(self.spec.drops_down)
     }
 
     /// Whether the card can lie on top of its pile, for others to use.

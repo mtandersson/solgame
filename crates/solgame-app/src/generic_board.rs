@@ -204,6 +204,29 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
             }),
             (0., 22.),
         ),
+        Grid::Layers => {
+            let widest = spec
+                .zones
+                .iter()
+                .filter(|zone| zone.role == ZoneRole::Tableau);
+            let widest = f32::from(widest.map(|zone| zone.grid.0).max().unwrap_or(0)) / 2. + 1.;
+            let left = |places: f32| 500. - places * 44. + 1.;
+            let top = widest.max(7.);
+            (
+                place(&|_, role, (column, row)| {
+                    let x = f32::from(column);
+                    match role {
+                        // Half a place is one step.
+                        ZoneRole::Tableau => {
+                            (left(widest) + x * 44., 214. + (f32::from(row) - 1.) * 30.)
+                        }
+                        ZoneRole::Foundation => (left(top) + (top - 4. + x) * 88., 92.),
+                        _ => (left(top) + x * 88., 92.),
+                    }
+                }),
+                (0., 24.),
+            )
+        }
         Grid::PyramidWithSides => (
             place(&|_, role, (column, row)| {
                 let (x, y) = (f32::from(column), f32::from(row));
@@ -358,7 +381,10 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
                 .zones
                 .iter()
                 .any(|zone| matches!(zone.layout, Layout::FanDown));
-        free.fit(fans, matches!(grid, Grid::Peaks | Grid::PyramidWithSides));
+        free.fit(
+            fans,
+            matches!(grid, Grid::Peaks | Grid::PyramidWithSides | Grid::Layers),
+        );
     }
     Some(free)
 }
@@ -720,6 +746,12 @@ impl GenericBoard {
     /// Whether an empty pile is worth drawing as an outline.
     pub fn shows_empty(&self, game: &RuleGame, zone: ZoneId) -> bool {
         let spec = &game.spec().zones[zone.index()];
+        if spec.role == ZoneRole::Tableau
+            && self.profile.board == BoardProfile::Grid(Grid::Layers)
+            && spec.empty_override == Some(EmptyAccepts::None)
+        {
+            return false;
+        }
         self.free.is_none()
             || self.is_large()
             || matches!(
@@ -729,7 +761,7 @@ impl GenericBoard {
             || (spec.role == ZoneRole::Cell
                 && matches!(
                     self.profile.board,
-                    BoardProfile::Grid(Grid::StockLattice { .. } | Grid::Fans(_))
+                    BoardProfile::Grid(Grid::StockLattice { .. } | Grid::Fans(_) | Grid::Layers)
                 ))
             || (spec.role == ZoneRole::Discard
                 && (game.spec().group_rule().is_some() || game.spec().jokers > 0))

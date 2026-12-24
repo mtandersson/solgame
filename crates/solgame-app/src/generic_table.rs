@@ -455,10 +455,7 @@ impl GenericTable {
         };
         let cards = self.game.zone(spot.zone);
         rule.from.contains(&zone.role)
-            && zone
-                .blocked_by
-                .iter()
-                .all(|&cover| self.game.zone(cover).is_empty())
+            && !self.game.is_covered(spot.zone)
             && cards.len().checked_sub(1) == Some(spot.index)
             && cards.last().is_some_and(|card| card.face_up)
     }

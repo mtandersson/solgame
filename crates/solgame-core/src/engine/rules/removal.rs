@@ -38,6 +38,11 @@ impl PairMatch {
             }
             Self::RankOrSuit => a.rank == b.rank || a.suit == b.suit,
             Self::SameSuit => a.suit == b.suit,
+            Self::CourtInSuit => {
+                let ranks = (a.rank.max(b.rank), a.rank.min(b.rank));
+                a.suit == b.suit
+                    && matches!(ranks, (Rank::King, Rank::Queen) | (Rank::Jack, Rank::Ace))
+            }
             Self::SameSuitNonAce => a.suit == b.suit && a.rank != Rank::Ace && b.rank != Rank::Ace,
         }
     }

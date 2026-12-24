@@ -1051,6 +1051,17 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::layers::guardian::DEFINITION,
     crate::games::layers::love_a_duck::DEFINITION,
     crate::games::layers::sarlacc::DEFINITION,
+    crate::games::both_ways::der_kleine_napoleon::DEFINITION,
+    crate::games::both_ways::napoleon::DEFINITION,
+    crate::games::both_ways::master::DEFINITION,
+    crate::games::both_ways::the_little_corporal::DEFINITION,
+    crate::games::homes::ladies_battle::DEFINITION,
+    crate::games::homes::hospital_patience::DEFINITION,
+    crate::games::homes::four_winds::DEFINITION,
+    crate::games::homes::dial::DEFINITION,
+    crate::games::homes::german_clock::DEFINITION,
+    crate::games::homes::kings_audience::DEFINITION,
+    crate::games::spider::fire_and_ice::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2172,6 +2183,17 @@ mod tests {
             crate::games::layers::guardian::guardian(),
             crate::games::layers::love_a_duck::love_a_duck(),
             crate::games::layers::sarlacc::sarlacc(),
+            crate::games::both_ways::der_kleine_napoleon::der_kleine_napoleon(),
+            crate::games::both_ways::napoleon::napoleon(),
+            crate::games::both_ways::master::master(),
+            crate::games::both_ways::the_little_corporal::the_little_corporal(),
+            crate::games::homes::ladies_battle::ladies_battle(),
+            crate::games::homes::hospital_patience::hospital_patience(),
+            crate::games::homes::four_winds::four_winds(),
+            crate::games::homes::dial::dial(),
+            crate::games::homes::german_clock::german_clock(),
+            crate::games::homes::kings_audience::kings_audience(),
+            crate::games::spider::fire_and_ice::fire_and_ice(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

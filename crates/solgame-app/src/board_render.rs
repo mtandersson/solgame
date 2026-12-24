@@ -22,7 +22,7 @@ use solgame_core::engine::{RuleGame, ZoneId, ZoneRole};
 /// dragged or flying off. Pictures what it takes, or else shows `label`.
 fn vacant(game: &RuleGame, zone: ZoneId, slot: Rect, label: Option<&str>) {
     match game
-        .vacancy(zone)
+        .awaited(zone)
         .filter(|&takes| empty_pile::is_specific(takes))
     {
         Some(takes) => {

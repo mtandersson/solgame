@@ -27,6 +27,7 @@ pub(crate) mod double_scorpion;
 pub(crate) mod fair_maids;
 pub(crate) mod farmers_wife;
 pub(crate) mod fechters_game;
+pub(crate) mod fire_and_ice;
 pub(crate) mod flourish;
 pub(crate) mod flow;
 pub(crate) mod four_stacks;

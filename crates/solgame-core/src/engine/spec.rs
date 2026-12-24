@@ -99,6 +99,8 @@ pub struct ZoneSpec {
     pub capacity: Option<u8>,
     /// Zones that cover this one: its cards are playable only once all of them are empty.
     pub blocked_by: Vec<ZoneId>,
+    /// One empty zone among `blocked_by` is enough to free this one.
+    pub freed_by_any: bool,
     /// A pocket: a cell that takes cards only once this stock has run out. Or a
     /// foundation that waits until this stock or waste is empty.
     pub opens_after: Option<ZoneId>,
@@ -136,11 +138,18 @@ impl ZoneSpec {
             manual_last_reveal: false,
             capacity: None,
             blocked_by: Vec::new(),
+            freed_by_any: false,
             opens_after: None,
         }
     }
     pub fn blocked_by(mut self, zones: Vec<ZoneId>) -> Self {
         self.blocked_by = zones;
+        self
+    }
+    /// Locked for as long as all of these hold cards.
+    pub fn locked_by(mut self, zones: Vec<ZoneId>) -> Self {
+        self.blocked_by = zones;
+        self.freed_by_any = true;
         self
     }
     pub fn opens_after(mut self, stock: ZoneId) -> Self {
@@ -711,6 +720,10 @@ pub enum PairMatch {
     },
     SameSuit,
     SameSuitNonAce,
+    /// A King and a Queen, or a Jack and an Ace, of one suit. They go to the
+    /// foundation of their suit: the first two to one that holds only two cards, the
+    /// other two to the one with more room, the Jack on top.
+    CourtInSuit,
     RankOrSuit,
     /// Two cards stand for all cards of a row from the one to the other, which leave
     /// together. Needs [`PairReach::InRow`].
@@ -921,6 +934,12 @@ pub enum HomeOrder {
     /// All foundations get their ranks in the same order: the fullest one sets
     /// it for the others.
     AllAlike,
+    /// All foundations are built up, or all down. The first card that is placed on
+    /// another one decides which.
+    OneWay,
+    /// All foundations hold one rank each and get their suits in the same order. The
+    /// fullest one sets it for the others.
+    SuitsAlike,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -936,6 +955,9 @@ pub enum WinRule {
     /// This many cards are in the role, and every card in the tableau is of the rank
     /// that its zone takes when empty.
     RestInPlace { role: ZoneRole, count: u16 },
+    /// Every red card is in the first half of the zones of this role, and every black
+    /// one in the second half.
+    ColoursApart(ZoneRole),
     /// Exactly this many zones of the role hold cards (all of them).
     PilesLeft { role: ZoneRole, count: u8 },
     /// Every tableau zone is empty or holds one run of thirteen, from King down to
@@ -1352,17 +1374,19 @@ impl GameSpec {
         if steps_short && self.left_out != SHORT_DECK {
             return err("a Seven follows the Ace only where the Twos to Sixes are left out");
         }
-        let in_suit =
-            |rule: &MoveRule| (rule.onto.rank, rule.onto.suit) == (RankStep::Any, SuitRule::Same);
+        let wanted = match self.home_order {
+            Some(HomeOrder::OneWay) => (RankStep::AdjacentWrap, SuitRule::Same),
+            Some(HomeOrder::SuitsAlike) => (RankStep::Equal, SuitRule::Any),
+            _ => (RankStep::Any, SuitRule::Same),
+        };
+        let in_order = |rule: &MoveRule| (rule.onto.rank, rule.onto.suit) == wanted;
         if self.home_order.is_some()
             && !self.rules.iter().all(|rule| {
-                rule.from != ZoneRole::Foundation
-                    && rule.to == ZoneRole::Foundation
-                    && in_suit(rule)
-                    || rule.to == ZoneRole::Cell
+                let home = rule.to == ZoneRole::Foundation;
+                rule.from != ZoneRole::Foundation && (!home || in_order(rule))
             })
         {
-            return err("foundations that follow each other take one suit and keep their cards");
+            return err("foundations that follow each other keep their cards and need the link that goes with their order");
         }
         // These count on whole suits from Ace to King.
         if !self.left_out.is_empty()

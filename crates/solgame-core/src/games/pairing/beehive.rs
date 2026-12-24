@@ -1,22 +1,10 @@
+use super::fours::{same_rank, send_fours};
 use crate::games::prelude::*;
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("beehive", "Beehive", None);
 
 pub fn beehive() -> Arc<GameSpec> {
     use ZoneRole::{Foundation, Reserve, Tableau, Waste};
-    let equal = Link {
-        rank: RankStep::Equal,
-        colour: ColourRule::Any,
-        suit: SuitRule::Any,
-    };
-    let to_columns = |from, max_run| MoveRule {
-        from,
-        to: Tableau,
-        max_run,
-        run: equal,
-        onto: equal,
-        empty: EmptyAccepts::Any,
-    };
     let mut zones = vec![
         ZoneSpec::stock((0, 0)),
         ZoneSpec::new("waste", Waste, Layout::FanRight, (1, 0)),
@@ -54,20 +42,15 @@ pub fn beehive() -> Arc<GameSpec> {
             DealStep::REST,
         ],
         rules: vec![
-            to_columns(Tableau, MaxRun::Unlimited),
-            to_columns(Waste, MaxRun::One),
-            to_columns(Reserve, MaxRun::One),
+            same_rank(Tableau, MaxRun::Unlimited, EmptyAccepts::Any),
+            same_rank(Waste, MaxRun::One, EmptyAccepts::Any),
+            same_rank(Reserve, MaxRun::One, EmptyAccepts::Any),
         ],
         stock: Some(StockPolicy {
             draw: 3,
             redeals: Redeals::Unlimited,
         }),
-        collect: Some(CollectRule {
-            from: Tableau,
-            to: Foundation,
-            len: 4,
-            link: equal,
-        }),
+        collect: Some(send_fours(Tableau)),
         flip_exposed: true,
         ..GameSpec::named(IDENTITY)
     };

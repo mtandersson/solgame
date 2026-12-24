@@ -21,8 +21,8 @@ use super::model::{Action, CardState, Event, Events, Game, IllegalMove, Outcome,
 #[cfg(test)]
 use super::spec::SuitRule;
 use super::spec::{
-    ClockRule, DealId, EmptyAccepts, GameSpec, HomeOrder, Link, MaxRun, MoveRule, PairMatch,
-    RankStep, Redeals, SpecError, Vacancy, WinRule, ZoneId, ZoneRole,
+    ClockRule, CollectRule, DealId, EmptyAccepts, GameSpec, HomeOrder, Link, MaxRun, MoveRule,
+    PairMatch, RankStep, Redeals, SpecError, Vacancy, WinRule, ZoneId, ZoneRole,
 };
 use crate::{Card, Rank, Suit};
 
@@ -373,6 +373,10 @@ impl RuleGame {
             return;
         };
         let len = rule.len as usize;
+        if rule.across {
+            self.collect_across(rule, events);
+            return;
+        }
         for from in self.spec.zones_of(rule.from) {
             loop {
                 let pile = &self.state.zones[from.index()];
@@ -387,12 +391,7 @@ impl RuleGame {
                 {
                     break;
                 }
-                let Some(to) = self
-                    .spec
-                    .zones_of(rule.to)
-                    .into_iter()
-                    .find(|&t| self.state.zones[t.index()].is_empty())
-                else {
+                let Some(to) = self.home_with_room(rule) else {
                     break;
                 };
                 let run: Vec<_> = self.state.zones[from.index()].drain(start..).collect();
@@ -409,6 +408,38 @@ impl RuleGame {
                 });
                 self.flip_top(from, events);
             }
+        }
+    }
+
+    /// Where the next finished run goes.
+    fn home_with_room(&self, rule: CollectRule) -> Option<ZoneId> {
+        self.spec.zones_of(rule.to).into_iter().find(|&to| {
+            let held = self.zone(to).len();
+            held == 0
+                || self.spec.zones[to.index()]
+                    .capacity
+                    .is_some_and(|most| held + usize::from(rule.len) <= usize::from(most))
+        })
+    }
+
+    /// Collect the cards on top of all piles once they fit each other.
+    fn collect_across(&mut self, rule: CollectRule, events: &mut Events) {
+        let piles = self.spec.zones_of(rule.from);
+        let tops: Vec<_> = piles
+            .iter()
+            .filter_map(|&pile| self.zone(pile).last())
+            .filter(|top| top.face_up)
+            .map(|top| top.card)
+            .collect();
+        let whole = tops.len() == usize::from(rule.len)
+            && tops.windows(2).all(|two| rule.link.holds(two[1], two[0]));
+        let Some(to) = self.home_with_room(rule).filter(|_| whole) else {
+            return;
+        };
+        for from in piles {
+            let card = self.state.zones[from.index()].pop().expect("has a top");
+            self.state.zones[to.index()].push(card);
+            events.push(Event::CardsMoved { from, to, count: 1 });
         }
     }
 
@@ -831,6 +862,18 @@ impl RuleGame {
         }
     }
 
+    /// How many open cards at the end of the pile follow each other like this.
+    fn open_run(&self, zone: ZoneId, link: Link) -> usize {
+        let pile = self.zone(zone);
+        let open = pile.iter().rev().take_while(|card| card.face_up).count();
+        let linked = pile[pile.len() - open..]
+            .windows(2)
+            .rev()
+            .take_while(|two| link.holds(two[1].card, two[0].card))
+            .count();
+        (linked + 1).min(open)
+    }
+
     fn check_landing(
         &self,
         from: ZoneId,
@@ -859,6 +902,13 @@ impl RuleGame {
             }
         } else if rule.from == ZoneRole::Reserve && self.spec.indicator_home(from).is_some() {
             return Err(IllegalMove::NotPlayable);
+        }
+        if let Some(most) = self.spec.longest_run {
+            if dest_spec.role == ZoneRole::Tableau
+                && self.open_run(to, rule.onto) + count > usize::from(most)
+            {
+                return Err(IllegalMove::DoesNotFit);
+            }
         }
         let room = dest_spec.capacity;
         if room.is_some_and(|c| self.zone(to).len() + count > c as usize) {
@@ -1270,6 +1320,12 @@ impl RuleGame {
                 .filter(|pile| is_whole_run(pile, link))
                 .map(Vec::len)
                 .sum(),
+            WinRule::FoursInColumns => self
+                .piles_of(ZoneRole::Tableau)
+                .filter(|pile| pile.len() == 4)
+                .filter(|pile| pile.iter().all(|c| c.card.rank == pile[0].card.rank))
+                .map(Vec::len)
+                .sum(),
         }
     }
 
@@ -1285,7 +1341,7 @@ impl RuleGame {
                 self.gap_prefix(row) == 12 && self.state.zones[row * 13 + 12].is_empty()
             }),
             WinRule::AllFaceUp => self.state.zones.iter().flatten().all(|c| c.face_up),
-            WinRule::SortedColumns(_) => {
+            WinRule::SortedColumns(_) | WinRule::FoursInColumns => {
                 self.cards_home() == self.state.zones.iter().map(Vec::len).sum()
             }
             WinRule::OnePile(role) => {

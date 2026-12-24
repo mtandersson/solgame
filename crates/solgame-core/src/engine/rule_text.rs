@@ -536,6 +536,7 @@ fn target(spec: &GameSpec) -> Option<&MoveRule> {
         && spec.reach.is_none()
         && spec.clock.is_none()
         && spec.sides.is_empty()
+        && spec.longest_run.is_none()
         && !spec.allows_buried_draw()
         && spec.zones.iter().all(|zone| {
             zone.empty_override.is_none()

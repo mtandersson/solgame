@@ -284,7 +284,8 @@ impl Table {
             // An unlimited count would make every pass look new.
             counts_redeals: spec
                 .stock
-                .is_none_or(|policy| policy.redeal_limit().is_some()),
+                .is_none_or(|policy| policy.redeal_limit().is_some())
+                && !spec.has_unlimited_redeal(),
         }
     }
 

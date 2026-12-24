@@ -585,6 +585,13 @@ pub enum DealStep {
         rows: u8,
         refill: bool,
     },
+    /// The whole deck in open piles of `size` cards, one pile after the other. A card
+    /// of `rank` goes to a foundation instead, which leaves its pile short.
+    PilesWithoutRank {
+        role: ZoneRole,
+        size: u8,
+        rank: Rank,
+    },
     /// All remaining cards, in deck order, to the first zone of the role.
     Rest { role: ZoneRole, face_up: bool },
 }
@@ -633,13 +640,16 @@ pub struct DealRowRule {
 }
 
 /// Move a finished run (`len` cards, each `link`-ed on the one below, all face up)
-/// from the top of a zone of role `from` to the first empty zone of role `to`.
+/// from the top of a zone of role `from` to the first zone of role `to` that is empty
+/// or that its capacity leaves enough room in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CollectRule {
     pub from: ZoneRole,
     pub to: ZoneRole,
     pub len: u8,
     pub link: Link,
+    /// The run lies side by side, as the top cards of all zones of role `from`.
+    pub across: bool,
 }
 
 /// Removal from open pile tops, either by matching a pair or playing a single.
@@ -784,6 +794,7 @@ pub struct ClockRule {
 /// columns and cells do not take becomes the stock. Allowed once the stock is empty.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GatherRule {
+    /// How often, or [`GatherRule::NO_LIMIT`].
     pub redeals: u8,
     /// How many cards each column gets.
     pub heights: Vec<u8>,
@@ -797,6 +808,10 @@ pub struct GatherRule {
     pub faces: GatherFaces,
     /// Cards of this rank go to the bottom of the column they were dealt to.
     pub first: Option<Rank>,
+}
+
+impl GatherRule {
+    pub const NO_LIMIT: u8 = u8::MAX;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -861,6 +876,8 @@ pub enum WinRule {
     /// Every tableau zone is empty or holds one run of thirteen, from King down to
     /// Ace or for an ascending link from Ace up to King, linked like this, and nothing lies anywhere else.
     SortedColumns(Link),
+    /// Every tableau zone is empty or holds the four cards of one rank.
+    FoursInColumns,
     /// Four 13-slot rows each hold a suited Two through King and a final gap.
     SuitedGapRows { redeals: u8 },
 }
@@ -907,6 +924,8 @@ pub struct GameSpec {
     /// Sides of the table, which may share zones at the corners. No card may be
     /// played from a side that the last played card also came from.
     pub sides: Vec<Vec<ZoneId>>,
+    /// The most open cards in a row that may follow each other at the end of a column.
+    pub longest_run: Option<u8>,
     /// Turn a face-down card face up when a move exposes it, including covered zones
     /// (`blocked_by`) whose covering zones have just emptied.
     pub flip_exposed: bool,
@@ -968,6 +987,7 @@ impl GameSpec {
             raise_buried: false,
             home_order: None,
             sides: Vec::new(),
+            longest_run: None,
             flip_exposed: false,
             win: WinRule::AllCardsIn(ZoneRole::Foundation),
         }
@@ -1059,6 +1079,10 @@ impl GameSpec {
 
     pub fn has_unlimited_redeal(&self) -> bool {
         self.ordered_fans().is_some()
+            || self
+                .gather
+                .as_ref()
+                .is_some_and(|rule| rule.redeals == GatherRule::NO_LIMIT)
     }
 
     pub fn has_manual_redeal(&self) -> bool {
@@ -1070,6 +1094,7 @@ impl GameSpec {
         self.gap_redeals()
             .or_else(|| self.shuffled_fans().map(|(_, limit)| limit))
             .or_else(|| self.gather.as_ref().map(|rule| rule.redeals))
+            .filter(|&limit| limit != GatherRule::NO_LIMIT)
             .or(self.rotations.map(|turn| turn.times))
     }
 
@@ -1689,6 +1714,7 @@ impl GameSpec {
                 | DealStep::StableRankFirst { role: r, .. }
                 | DealStep::SwapMiddleOfRank { role: r, .. }
                 | DealStep::RowsSendingHome { role: r, .. }
+                | DealStep::PilesWithoutRank { role: r, .. }
                 | DealStep::Rest { role: r, .. } => *r,
             };
             let other = match step {

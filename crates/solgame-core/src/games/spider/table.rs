@@ -211,6 +211,7 @@ impl Table {
                 to: Foundation,
                 len: 13,
                 link,
+                across: false,
             }),
             Finish::Columns(_) => None,
             Finish::Singles => {

@@ -38,6 +38,7 @@ pub fn simple_simon() -> Arc<GameSpec> {
             to: ZoneRole::Foundation,
             len: 13,
             link: same_suit_down,
+            across: false,
         }),
         ..GameSpec::named(IDENTITY)
     };

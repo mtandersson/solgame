@@ -1126,6 +1126,23 @@ pub fn hints(game: &RuleGame) -> Vec<Action> {
     for action in game.legal_actions() {
         let score = match action {
             Action::CompoundMove { .. } => continue, // Manual shortcut, not a hint.
+            Action::ExtractBuried { from, to, .. } if from == to => {
+                // The only raise: first for a card that can go home, then to another pile.
+                let mut raised = game.clone();
+                let applied = raised.apply(action).is_ok();
+                let goes_to = |wanted: ZoneRole| {
+                    spec.zones_of(wanted)
+                        .into_iter()
+                        .any(|to| applied && raised.can_apply(Action::Move { from, count: 1, to }))
+                };
+                if goes_to(ZoneRole::Foundation) {
+                    12
+                } else if goes_to(ZoneRole::Tableau) {
+                    11
+                } else {
+                    1
+                }
+            }
             Action::ExtractBuried { .. } => 12,
             Action::Pair(..) | Action::RemoveGroup(_) => 95,
             Action::Remove(_) => 90,

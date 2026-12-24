@@ -1307,6 +1307,9 @@ impl GenericTable {
             match action {
                 Action::DealRow => "Stock row dealt.",
                 Action::Fill => "Grid filled.",
+                Action::Redeal if self.game.spec().turns_down() => {
+                    "The top cards are at the bottom."
+                }
                 Action::Redeal if self.game.spec().rotations.is_some() => {
                     "The bottom cards are on top."
                 }
@@ -1330,7 +1333,7 @@ impl GenericTable {
                     "Redeal would leave the fans unchanged."
                 }
                 Action::Redeal if self.game.spec().rotations.is_some() => {
-                    "No pile has a card to bring up."
+                    "No pile has cards that can change places."
                 }
                 Action::Redeal => "Play the available moves before redealing.",
                 _ if self.vegas_stock_exhausted() => "All Vegas stock passes used.",
@@ -1524,6 +1527,9 @@ impl GenericTable {
             if self.source(spot).is_some() {
                 self.selected = Some(spot);
                 self.message = "Choose a destination.";
+            } else if self.buried_draw_index(spot).is_some() && self.game.spec().raise_buried {
+                self.selected = Some(spot);
+                self.message = "Press this fan again to bring the card to the top. Esc cancels.";
             } else if self.buried_draw_index(spot).is_some() {
                 self.selected = Some(spot);
                 self.message = "Buried draw: choose a destination. Esc cancels.";
@@ -1532,6 +1538,27 @@ impl GenericTable {
             }
             return;
         };
+        let raises = self
+            .buried_draw_index(picked)
+            .filter(|_| self.game.spec().raise_buried);
+        if let (true, Some(index)) = (Self::same_pile(picked, spot), raises) {
+            let (from, to) = (picked.zone, picked.zone);
+            if self.apply(Action::ExtractBuried { from, index, to }) {
+                self.selected = None;
+                self.refocus(spot);
+                self.message = "The card is on top. That was the only time in this game.";
+            }
+            return;
+        }
+        if raises.is_some() {
+            // Another pile means something else than the one raise. A card that
+            // can be dragged is not picked up here, as clicks may not drop it.
+            self.cancel();
+            if self.source(spot).is_none() {
+                self.activate(spot);
+            }
+            return;
+        }
         if Self::same_pile(picked, spot) {
             self.cancel();
             return;

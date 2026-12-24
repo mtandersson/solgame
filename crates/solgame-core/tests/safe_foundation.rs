@@ -122,7 +122,7 @@ fn a_safe_card_is_never_wanted_as_a_support_in_any_game() {
 
 /// Games where Auto leaves the first or second card of a home to the player.
 /// Keep the reasons the same as in docs/auto-coverage.md.
-const WAITS: [(&str, &str); 23] = [
+const WAITS: [(&str, &str); 24] = [
     ("stalactites", "equal cards compete for homes of any suit"),
     (
         "stalactites-by-twos",
@@ -158,6 +158,10 @@ const WAITS: [(&str, &str); 23] = [
     ("spiral-court", "a gap must be filled before the next row"),
     (
         "selective-castle",
+        "the player chooses the rank the homes start at",
+    ),
+    (
+        "castles-end",
         "the player chooses the rank the homes start at",
     ),
     ("lasker", "the player chooses the rank the homes start at"),

@@ -240,6 +240,7 @@ impl Table {
             rotations: None,
             jokers: 0,
             left_out: Vec::new(),
+            raise_buried: false,
             win: match self.finish {
                 Finish::Columns(link) => WinRule::SortedColumns(link),
                 _ => WinRule::AllCardsIn(Foundation),

@@ -9,7 +9,7 @@ use super::registry::{Family, RuleText};
 use super::{
     CollectRule, ColourRule, CompactionTrigger, DealRowRule, DealRowWidth, EmptyAccepts, GameSpec,
     GroupRule, Link, MaxRun, MoveRule, PairMatch, PairReach, PairRule, RankAdvance, RankStep,
-    Redeals, RefillRule, RuleGame, SingleRemoval, SpecialGroup, SuitRule, WinRule, ZoneId,
+    Redeals, RefillRule, RuleGame, SingleRemoval, SpecialGroup, SuitRule, Turned, WinRule, ZoneId,
     ZoneRole,
 };
 use crate::{Rank, Suit};
@@ -827,7 +827,7 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
         || spec.zones.iter().any(|zone| zone.manual_last_reveal)
         || spec.compaction.is_some()
         || spec.clock.is_some()
-        || spec.allows_buried_draw()
+        || (spec.allows_buried_draw() && !spec.raise_buried)
     {
         return None;
     }
@@ -966,6 +966,13 @@ fn moves(spec: &GameSpec) -> Option<Vec<String>> {
     } else if spec.first_of(Foundation).is_some() {
         return None;
     }
+    if spec.raise_buried {
+        lines.push(
+            "Once in the game you can bring a covered card to the top of its own column: press \
+             it, then press the same column again."
+                .into(),
+        );
+    }
     if hides_cards(spec)? {
         lines.push("A hidden card turns up as soon as nothing lies on it.".into());
     }
@@ -1069,6 +1076,12 @@ fn runs(rule: &MoveRule) -> Option<String> {
             "An ordered run moves as one, whole or only the end of it.".into()
         }
         MaxRun::Unlimited => format!("Several cards move together only as {ordered}."),
+        MaxRun::OneToEmpty if rule.run == rule.onto => {
+            "An ordered run moves as one between columns, whole or only the end of it.".into()
+        }
+        MaxRun::OneToEmpty => {
+            format!("Several cards move together between columns only as {ordered}.")
+        }
         MaxRun::UnlimitedWithEmptyBuffers => format!(
             "Several cards move together as {ordered}. A mixed run also moves if empty columns \
              would let you move it part by part."
@@ -1080,7 +1093,8 @@ fn runs(rule: &MoveRule) -> Option<String> {
         MaxRun::FreeCellsOnly => {
             format!("Move {ordered} in one step if empty cells would let you move it card by card.")
         }
-        MaxRun::OneWithZoneBuffers | MaxRun::WholePile | MaxRun::WholeRun => return None,
+        MaxRun::OneWithZoneBuffers
+        | MaxRun::WholePile | MaxRun::WholeRun => return None,
     })
 }
 
@@ -1112,6 +1126,9 @@ fn empty_columns(spec: &GameSpec, between: &MoveRule) -> Option<String> {
                 "only {}, with all the cards on top of it, can fill an empty column.",
                 with_article(rank)
             ),
+            EmptyAccepts::Any if between.max_run == MaxRun::OneToEmpty => {
+                "any card can fill an empty column, but only one card at a time.".to_owned()
+            }
             EmptyAccepts::Any if several => "any card or run can fill an empty column.".to_owned(),
             EmptyAccepts::Any => "any card can fill an empty column.".to_owned(),
             EmptyAccepts::None if spec.deal_row.is_some_and(|row| row.to == Tableau) => {
@@ -1444,11 +1461,19 @@ fn stock(spec: &GameSpec) -> Option<String> {
     if spec.gather.is_some() {
         return None;
     }
-    if let Some(times) = spec.rotations {
+    if let Some(turn) = spec.rotations {
+        let supply = match spec.refill {
+            Some(refill) if refill.from == Stock => "The stock only fills empty columns.",
+            _ => "There is no stock.",
+        };
+        let moves = match turn.moves {
+            Turned::BottomToTop => "the bottom card of every column moves to its top",
+            Turned::TopToBottom => "the top card of every column moves to its bottom",
+        };
         return Some(format!(
-            "There is no stock. {}, whenever you like, you can turn the columns (D): the bottom \
-             card of every column moves to its top, and the other cards keep their order.",
-            match times {
+            "{supply} {}, whenever you like, you can turn the columns (D): {moves}, and the other \
+             cards keep their order.",
+            match turn.times {
                 1 => "Once".to_owned(),
                 2 => "Twice".to_owned(),
                 times => format!("{} times", capital(&number(times.into()))),

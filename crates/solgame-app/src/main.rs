@@ -493,10 +493,14 @@ impl Hints {
                 "Hint: select the marked cards, then click Discard or press Enter."
             } else if matches!(hint, EngineAction::TurnLastReserve(_)) {
                 "Hint: turn the last reserve card."
+            } else if hint == EngineAction::Redeal && game.spec().turns_down() {
+                "Hint: Put every top card at the bottom (D)."
             } else if hint == EngineAction::Redeal && game.spec().rotations.is_some() {
                 "Hint: Bring every bottom card to the top (D)."
             } else if hint == EngineAction::Redeal {
                 "Hint: Redeal the loose cards (D)."
+            } else if matches!(hint, EngineAction::ExtractBuried { from, to, .. } if from == to) {
+                "Hint: once in the game, bring the marked card to the top of its fan."
             } else if matches!(hint, EngineAction::ExtractBuried { .. }) {
                 "Hint: select the buried card, then its destination to use your draw."
             } else if matches!(hint, EngineAction::Draw | EngineAction::DealRow) {

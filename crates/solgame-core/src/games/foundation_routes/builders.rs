@@ -66,6 +66,7 @@ pub(super) fn stock_game(identity: BuiltinIdentity, decks: u8, redeals: u8) -> G
         rotations: None,
         jokers: 0,
         left_out: Vec::new(),
+        raise_buried: false,
         flip_exposed: false,
         win: WinRule::AllCardsIn(ZoneRole::Foundation),
     }

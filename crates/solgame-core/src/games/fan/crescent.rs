@@ -6,7 +6,7 @@ use crate::engine::registry::{
 };
 use crate::engine::{
     ColourRule, DealStep, EmptyAccepts, GameSpec, Layout, Link, MaxRun, MoveRule, RankStep,
-    SuitRule, ZoneRole, ZoneSpec,
+    Rotation, SuitRule, Turned, ZoneRole, ZoneSpec,
 };
 use crate::games::freecell::table::{Table, SAME_SUIT};
 use crate::games::large::finish;
@@ -14,12 +14,12 @@ use crate::{Card, Rank, Suit};
 
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("crescent", "Crescent", None);
 
-/// Sixteen open columns of six in an arc, one Ace and one King of every suit at
-/// home, and this many turns of all columns.
-pub(super) fn turning(identity: BuiltinIdentity, turns: u8) -> Arc<GameSpec> {
-    use ZoneRole::{Foundation, Stock, Tableau};
+/// One Ace and one King of every suit start the eight foundations: four build up
+/// and four down.
+pub(super) fn aces_and_kings(spec: &mut GameSpec) {
+    use ZoneRole::{Foundation, Tableau};
     let bases = [Rank::Ace, Rank::King];
-    let mut deal: Vec<_> = bases
+    let seeds: Vec<_> = bases
         .iter()
         .flat_map(|&rank| {
             Suit::ALL.map(|suit| DealStep::SpecificCard {
@@ -29,23 +29,7 @@ pub(super) fn turning(identity: BuiltinIdentity, turns: u8) -> Arc<GameSpec> {
             })
         })
         .collect();
-    deal.push(DealStep::BatchEach {
-        role: Tableau,
-        count: 6,
-        face_up: true,
-    });
-    let mut spec = Table {
-        deal,
-        build: Link {
-            rank: RankStep::AdjacentWrap,
-            colour: ColourRule::Any,
-            suit: SuitRule::Same,
-        },
-        max_run: MaxRun::One,
-        empty: EmptyAccepts::None,
-        ..Table::new(2, 16, 0)
-    }
-    .spec(identity);
+    spec.deal.splice(0..0, seeds);
     let homes = spec.zones.iter_mut().filter(|zone| zone.role == Foundation);
     for home in homes.skip(4) {
         home.empty_override = Some(EmptyAccepts::Rank(Rank::King));
@@ -61,10 +45,37 @@ pub(super) fn turning(identity: BuiltinIdentity, turns: u8) -> Arc<GameSpec> {
         from: Foundation,
         ..home
     });
+}
+
+/// Sixteen open columns of six in an arc, one Ace and one King of every suit at
+/// home, and this many turns of all columns.
+pub(super) fn turning(identity: BuiltinIdentity, turns: u8) -> Arc<GameSpec> {
+    use ZoneRole::{Stock, Tableau};
+    let deal = vec![DealStep::BatchEach {
+        role: Tableau,
+        count: 6,
+        face_up: true,
+    }];
+    let mut spec = Table {
+        deal,
+        build: Link {
+            rank: RankStep::AdjacentWrap,
+            colour: ColourRule::Any,
+            suit: SuitRule::Same,
+        },
+        max_run: MaxRun::One,
+        empty: EmptyAccepts::None,
+        ..Table::new(2, 16, 0)
+    }
+    .spec(identity);
+    aces_and_kings(&mut spec);
     // Always empty: it only holds the turns.
     spec.zones
         .push(ZoneSpec::new("stock", Stock, Layout::Pile, (0, 0)));
-    spec.rotations = Some(turns);
+    spec.rotations = Some(Rotation {
+        times: turns,
+        moves: Turned::BottomToTop,
+    });
     finish(spec)
 }
 

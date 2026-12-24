@@ -36,6 +36,11 @@ impl StockDisplay {
                     }
                     _ => Self::Cards,
                 }
+            } else if spec.rotations.is_some() {
+                match game.check(Action::Redeal) {
+                    Ok(()) => Self::Blocked("Turn (D)"),
+                    Err(_) => Self::Blocked("No turns"),
+                }
             } else if spec.gather.as_ref().is_some_and(|rule| rule.with_stock) {
                 match game.check(Action::Redeal) {
                     Ok(()) => Self::Blocked("Redeal (D)"),

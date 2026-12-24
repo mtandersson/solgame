@@ -320,6 +320,8 @@ pub enum MaxRun {
     Unlimited,
     /// Unlimited ordinary runs, with an explicit shortcut using empty tableau buffers.
     UnlimitedWithEmptyBuffers,
+    /// Unlimited ordinary runs, but an empty destination takes one card at a time.
+    OneToEmpty,
     /// (empty cells + 1) << (other empty zones of the destination's role).
     FreeCells,
     /// Number of empty cells plus one; vacant columns provide no capacity.
@@ -467,6 +469,15 @@ pub enum DealStep {
         role: ZoneRole,
         rank: Rank,
         with: ZoneRole,
+    },
+    /// `rows` open cards to each zone of the role, one row at a time. A card that
+    /// fits a foundation goes there instead: while it is dealt, which leaves its
+    /// column short, or with `refill` after its row, when the next card of the
+    /// deck takes its place until no card at the end of a column fits.
+    RowsSendingHome {
+        role: ZoneRole,
+        rows: u8,
+        refill: bool,
     },
     /// All remaining cards, in deck order, to the first zone of the role.
     Rest { role: ZoneRole, face_up: bool },
@@ -676,6 +687,22 @@ pub struct GatherRule {
     pub first: Option<Rank>,
 }
 
+/// How often the player may turn all columns, and which way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rotation {
+    pub times: u8,
+    /// The card that changes places.
+    pub moves: Turned,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Turned {
+    /// Every bottom card comes to the top.
+    BottomToTop,
+    /// Every top card goes to the bottom.
+    TopToBottom,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GatherOrder {
     /// One card to each column in turn.
@@ -732,14 +759,16 @@ pub struct GameSpec {
     pub clock: Option<ClockRule>,
     /// Gather the columns and deal them again without a shuffle.
     pub gather: Option<GatherRule>,
-    /// How often the player may move the bottom card of every column to its top
-    /// (Crescent). Counts as a redeal.
-    pub rotations: Option<u8>,
+    /// Turning all columns by one card (Crescent). Counts as a redeal.
+    pub rotations: Option<Rotation>,
     /// How many jokers are shuffled in with the deck, red and black in turn. In a
     /// column a joker stands for any card that fits there.
     pub jokers: u8,
     /// Ranks the deck does not have, lowest first.
     pub left_out: Vec<Rank>,
+    /// Once in the game a covered open card of a column may move to the top of
+    /// that same column.
+    pub raise_buried: bool,
     /// Turn a face-down card face up when a move exposes it, including covered zones
     /// (`blocked_by`) whose covering zones have just emptied.
     pub flip_exposed: bool,
@@ -818,15 +847,16 @@ impl GameSpec {
     }
 
     pub fn allows_buried_draw(&self) -> bool {
-        self.deal.iter().any(|step| {
-            matches!(
-                step,
-                DealStep::ShuffledFans {
-                    one_buried_draw: true,
-                    ..
-                }
-            )
-        })
+        self.raise_buried
+            || self.deal.iter().any(|step| {
+                matches!(
+                    step,
+                    DealStep::ShuffledFans {
+                        one_buried_draw: true,
+                        ..
+                    }
+                )
+            })
     }
 
     pub(crate) fn ordered_fans(&self) -> Option<u8> {
@@ -849,7 +879,13 @@ impl GameSpec {
         self.gap_redeals()
             .or_else(|| self.shuffled_fans().map(|(_, limit)| limit))
             .or_else(|| self.gather.as_ref().map(|rule| rule.redeals))
-            .or(self.rotations)
+            .or(self.rotations.map(|turn| turn.times))
+    }
+
+    /// Whether a turn of the columns puts their top cards at the bottom.
+    pub fn turns_down(&self) -> bool {
+        self.rotations
+            .is_some_and(|turn| turn.moves == Turned::TopToBottom)
     }
 
     /// Zones of a role, in spec order.
@@ -1252,8 +1288,8 @@ impl GameSpec {
                 "jokers need columns to build on, a place of their own and a win without them",
             );
         }
-        if let Some(times) = self.rotations {
-            if times == 0
+        if let Some(turn) = self.rotations {
+            if turn.times == 0
                 || self.first_of(ZoneRole::Tableau).is_none()
                 || self.zones_of(ZoneRole::Stock).len() != 1
                 || self.stock.is_some()
@@ -1382,6 +1418,28 @@ impl GameSpec {
                     return err("opening promotions need one standard deck and four suited homes");
                 }
             }
+            if let DealStep::RowsSendingHome { role, rows, .. } = step {
+                let suited_from_ace = |rule: &MoveRule| {
+                    (rule.onto.rank, rule.onto.suit) == (RankStep::Ascending, SuitRule::Same)
+                        && rule.empty == EmptyAccepts::Rank(Rank::Ace)
+                };
+                let mut to_homes = self
+                    .rules
+                    .iter()
+                    .filter(|rule| rule.to == ZoneRole::Foundation)
+                    .peekable();
+                if *rows == 0
+                    || *role != ZoneRole::Tableau
+                    || to_homes.peek().is_none()
+                    || !to_homes.all(suited_from_ace)
+                    || self.zones.iter().any(|zone| {
+                        zone.role == ZoneRole::Foundation
+                            && (zone.onto_override.is_some() || zone.empty_override.is_some())
+                    })
+                {
+                    return err("a deal that sends cards home needs rows and suited foundations that start with Aces");
+                }
+            }
             let role = match step {
                 DealStep::ShuffledFans { .. } | DealStep::OrderedFans { .. } => ZoneRole::Tableau,
                 DealStep::Staircase(r)
@@ -1406,6 +1464,7 @@ impl GameSpec {
                 | DealStep::RankToColourPiles { role: r, .. }
                 | DealStep::StableRankFirst { role: r, .. }
                 | DealStep::SwapMiddleOfRank { role: r, .. }
+                | DealStep::RowsSendingHome { role: r, .. }
                 | DealStep::Rest { role: r, .. } => *r,
             };
             let other = match step {

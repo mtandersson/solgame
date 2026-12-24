@@ -60,6 +60,7 @@ pub fn gaps() -> Arc<GameSpec> {
         rotations: None,
         jokers: 0,
         left_out: Vec::new(),
+        raise_buried: false,
         flip_exposed: false,
         win: WinRule::SuitedGapRows { redeals: 2 },
     };

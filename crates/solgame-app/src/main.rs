@@ -38,6 +38,7 @@ mod hint_paint;
 mod history_replay;
 mod look_picker;
 mod lost_warning;
+mod menu_frame;
 mod motion_speed;
 mod notes;
 mod open_dialog;
@@ -1323,12 +1324,7 @@ async fn window() {
     let mut clicks = table_input::Clicks::default();
     let mut overview = card_overview::Overview::default();
     let mut daily_launch = None;
-    // A marked position of the deal on the board (#492): the attempt it
-    // belongs to and its save. Returning swaps it with where the player was.
-    let mut bookmark: Option<(
-        solgame_app::history::AttemptId,
-        solgame_core::engine::save::SaveGame,
-    )> = None;
+    let mut bookmark = menu_frame::Bookmark::default();
     let mut last_auto = None;
     let mut last_loss = None;
     let mut lost_warning = lost_warning::Watch::default();
@@ -1705,46 +1701,7 @@ async fn window() {
             raw_press,
             dialog.is_none() && (!pause || deal_ui.confirm.is_some()) && !victory_busy,
         );
-        let pause_menu = menu.tool == Some(chrome::Tool::Pause);
-        let overview_menu = menu.tool == Some(chrome::Tool::Overview);
         let may_interrupt = !pause && !victory_busy && !deal_motion.active() && stuck.is_none();
-        if menu.tool == Some(chrome::Tool::Practice)
-            || (may_interrupt
-                && !menu.pauses_auto
-                && practice::shortcut(chrome::Tool::Practice.code()))
-        {
-            draw_board!();
-            if may_interrupt && !card_flight::with(|f| f.active()) {
-                generic_down = None;
-                held::take();
-                clicks = table_input::Clicks::default();
-                dialog = Some(Dialog::Practice(practice::Practice::new()));
-            } else {
-                chrome::message("Can't start practice right now.");
-            }
-            present().await;
-            continue;
-        }
-        if menu.tool == Some(chrome::Tool::Demo)
-            || (may_interrupt && !menu.pauses_auto && practice::shortcut(chrome::Tool::Demo.code()))
-        {
-            draw_board!();
-            // A stuck deal is a good time to see how the game is played.
-            if !pause && !victory_busy && !deal_motion.active() {
-                generic_down = None;
-                held::take();
-                clicks = table_input::Clicks::default();
-                let (game, scoring) = (active_variant, table.next_scoring());
-                dialog = Some(Dialog::Demo(demo::Demo::new(
-                    active_variant.title().into(),
-                    move |seed| new_table(game, seed, scoring),
-                )));
-            } else {
-                chrome::message("Can't start the demo right now.");
-            }
-            present().await;
-            continue;
-        }
         // The hidden cards, while S is held (#898). The deal is marked first, so
         // that closing the window cannot undo it. Hints and Auto never see them.
         let ctrl = is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl);
@@ -1830,336 +1787,47 @@ async fn window() {
                 }
             }
         }
-        if overview_menu || (!menu.pauses_auto && card_overview::Overview::key_pressed()) {
-            if may_interrupt {
-                dialog = Some(Dialog::Overview);
-                overview.locate();
-                generic_down = None;
-                held::take();
-                hints.clear();
+        let idle = !pause && !victory_busy && !deal_motion.active();
+        let identity_click =
+            raw_press && idle && !menu.consumed && !menu.pauses_auto && chrome::identity_hit(mouse);
+        let keys_allowed = may_interrupt && !menu.pauses_auto;
+        let choice = menu
+            .tool
+            .or_else(|| keys_allowed.then(menu_frame::key_choice).flatten())
+            // The game and deal at the bottom left is a button for the whole position.
+            .or(identity_click.then_some(chrome::Tool::CopyState));
+        let outcome = menu_frame::MenuFrame {
+            table: &mut table,
+            dialog: &mut dialog,
+            overview: &overview,
+            bookmark: &mut bookmark,
+            deal_ui: &mut deal_ui,
+            deal_motion: &mut deal_motion,
+            foundation_motion: &mut foundation_motion,
+            generic_down: &mut generic_down,
+            audio: &mut audio,
+            status: &mut checkpoint_status,
+            history: &history,
+            unrecorded_win,
+            session_auto,
+            reduced_motion,
+            look,
+            idle,
+            mouse,
+            client,
+        }
+        .choose(choice, keys_allowed && context_menu::open_requested());
+        match outcome {
+            menu_frame::Outcome::Pass => {}
+            menu_frame::Outcome::Exit => break,
+            menu_frame::Outcome::Done => {
                 draw_board!();
-                present().await;
-                continue;
-            }
-            if overview_menu {
-                draw_board!();
-                chrome::message("Can't open the card overview right now.");
-                present().await;
-                continue;
-            }
-        }
-        if context_menu::open_requested() && may_interrupt && !menu.pauses_auto {
-            dialog = Some(Dialog::Play(PlayOverlay::Menu(
-                context_menu::ContextMenu::open(mouse),
-            )));
-            generic_down = None;
-            held::take();
-            hints.clear();
-            draw_board!();
-            present().await;
-            continue;
-        }
-        if menu.tool == Some(chrome::Tool::Piles) {
-            if may_interrupt {
-                dialog = Some(Dialog::Play(PlayOverlay::Piles(piles::Piles::open(
-                    active_variant.title(),
-                    &table.game,
-                ))));
-                generic_down = None;
-                held::take();
-                hints.clear();
-            } else {
-                chrome::message("Can't list the piles right now.");
-            }
-            draw_board!();
-            present().await;
-            continue;
-        }
-        {
-            let attempt = table.attempt_state().0;
-            let marked = bookmark.as_ref().is_some_and(|(id, _)| *id == attempt);
-            if !marked {
-                bookmark = None;
-            }
-            chrome::set_bookmark(!table.game.spec().is_memory(), marked);
-        }
-        if menu.tool == Some(chrome::Tool::Mark) {
-            if table.game.spec().is_memory() {
-                chrome::message("No marks here: a card you have seen cannot be unseen.");
-            } else if may_interrupt {
-                let attempt = table.attempt_state().0;
-                chrome::message(match current_save(&table) {
-                    Ok(save) => {
-                        bookmark = Some((attempt, save));
-                        "Position marked. Return to mark brings you back."
-                    }
-                    Err(_) => "Can't mark this position.",
-                });
-            } else {
-                chrome::message("Can't mark right now.");
-            }
-            draw_board!();
-            present().await;
-            continue;
-        }
-        if menu.tool == Some(chrome::Tool::ReturnToMark) {
-            let result: Result<(), String> = if may_interrupt {
-                (|| {
-                    let (attempt, saved) = bookmark.clone().ok_or("No mark on this deal")?;
-                    if table.attempt_state().0 != attempt {
-                        return Err("The mark belongs to another deal".to_owned());
-                    }
-                    let here = current_save(&table)?;
-                    PreparedCheckpoint::prepare(saved, &history, unrecorded_win)?
-                        .install(&mut table);
-                    {
-                        table.stop_finish();
-                        table.inherit_autoplay(session_auto, false);
-                    }
-                    deal_ui.cascade = victory::PileCascade::default();
-                    deal_motion = DealMotion::default();
-                    foundation_motion.clear();
-                    deal_ui.history_save_failed = false;
-                    generic_down = None;
-                    held::take();
-                    hints.clear();
-                    // Where the player was becomes the mark, so returning again undoes the jump.
-                    bookmark = Some((attempt, here));
-                    Ok(())
-                })()
-            } else {
-                Err("Can't return right now.".into())
-            };
-            chrome::message(match result {
-                Ok(()) => "Returned to the mark. Return again to come back here.",
-                Err(error) => {
-                    eprintln!("Return to mark: {error}");
-                    "Could not return to the mark. This deal is unchanged."
+                if let Some(status) = &checkpoint_status {
+                    checkpoint_message(status);
                 }
-            });
-            draw_board!();
-            present().await;
-            continue;
-        }
-        if menu.tool == Some(chrome::Tool::Notes) {
-            if may_interrupt {
-                dialog = Some(Dialog::Play(PlayOverlay::Notes(notes::Notes::open(
-                    active_variant.id(),
-                    active_variant.title(),
-                    table.game.seed(),
-                ))));
-                crate::toolkit::keys::discard_typed();
-                generic_down = None;
-                held::take();
-                hints.clear();
-            } else {
-                chrome::message("Can't open notes right now.");
-            }
-            draw_board!();
-            present().await;
-            continue;
-        }
-        if menu.tool == Some(chrome::Tool::Daily) {
-            if may_interrupt {
-                let wins = history
-                    .as_ref()
-                    .ok()
-                    .and_then(|store| store.all_wins().ok())
-                    .unwrap_or_default();
-                dialog = Some(Dialog::Play(PlayOverlay::Daily(daily::Daily::new(
-                    daily::today(),
-                    daily::Record::new(
-                        daily::load_attempts(),
-                        wins.iter().map(|w| (w.deal.variant, w.deal.seed)).collect(),
-                    ),
-                ))));
-                generic_down = None;
-                held::take();
-                hints.clear();
-            } else {
-                chrome::message("Can't open the daily patience right now.");
-            }
-            draw_board!();
-            present().await;
-            continue;
-        }
-        if menu.tool == Some(chrome::Tool::Series) {
-            // A stuck deal may be given up here.
-            if !pause && !victory_busy && !deal_motion.active() {
-                let record = table.attempt_state().1.filter(|_| table.counts_as_played());
-                dialog = Some(Dialog::Play(PlayOverlay::Series(Box::new(
-                    series_dialog::Dialog::open(
-                        active_variant,
-                        table.progress().deal,
-                        record,
-                        table.next_scoring(),
-                    ),
-                ))));
-                generic_down = None;
-                held::take();
-                hints.clear();
-            } else {
-                chrome::message("Can't open the series right now.");
-            }
-            draw_board!();
-            present().await;
-            continue;
-        }
-        if menu.tool == Some(chrome::Tool::Backup) {
-            if may_interrupt {
-                let playing = table.game.outcome() == GenericOutcome::Playing
-                    && table.attempt_state().1.is_some();
-                dialog = Some(Dialog::Play(PlayOverlay::Backup(Box::new(
-                    backup_dialog::Dialog::open(
-                        playing.then(|| current_save(&table)),
-                        view_options::current().autosave,
-                    ),
-                ))));
-                generic_down = None;
-                held::take();
-                hints.clear();
-            } else {
-                chrome::message("Can't back up right now.");
-            }
-            draw_board!();
-            present().await;
-            continue;
-        }
-        if pause_menu || (!menu.pauses_auto && pause::key_pressed()) {
-            if may_interrupt {
-                dialog = Some(Dialog::Paused);
-                generic_down = None;
-                held::take();
-                hints.clear();
-                draw_board!();
                 present().await;
                 continue;
             }
-            if pause_menu {
-                // Refused: say so and leave any drag or hint alone.
-                draw_board!();
-                chrome::message("Can't pause right now.");
-                present().await;
-                continue;
-            }
-        }
-        // The game and deal at the bottom left is a button for the whole position.
-        let identity_click = raw_press
-            && !pause
-            && !victory_busy
-            && !deal_motion.active()
-            && !menu.consumed
-            && !menu.pauses_auto
-            && menu.tool.is_none()
-            && chrome::identity_hit(mouse);
-        if identity_click || menu.tool == Some(chrome::Tool::CopyState) {
-            let view = view_options::current();
-            let on = |value: bool| if value { "On" } else { "Off" };
-            let text = state_report::report(
-                &table.game,
-                current_save(&table),
-                &state_report::Context {
-                    title: active_variant.title(),
-                    progress: table.progress(),
-                    settings: vec![
-                        format!("Auto: {}", on(auto_now)),
-                        format!("Safe moves after each move: {}", on(look.auto_move)),
-                        format!("Auto may turn hidden cards: {}", on(look.forced_reveals)),
-                        format!("Input: {:?}", look.input),
-                        format!("Reduced motion: {}", on(reduced_motion)),
-                        motion_speed::current().label().into(),
-                        solgame_app::card_spacing::current().label().into(),
-                        format!(
-                            "Window: {}x{}, zoom {}%, toolbar {}, status bar {}, high contrast {}",
-                            client.x,
-                            client.y,
-                            view.zoom,
-                            on(view.toolbar),
-                            on(view.status),
-                            on(view.contrast)
-                        ),
-                    ],
-                },
-            );
-            let copied = clipboard::Copied::GameState.copy(&text);
-            generic_down = None;
-            held::take();
-            clicks = table_input::Clicks::default();
-            draw_board!();
-            chrome::message(&copied);
-            // Shown until the next key or click, like Copy deal.
-            checkpoint_status = Some(copied);
-            present().await;
-            continue;
-        }
-        match menu.tool {
-            Some(chrome::Tool::Exit) => break,
-            Some(chrome::Tool::Speed) => {
-                chrome::message(motion_speed::cycle().label());
-                draw_board!();
-                present().await;
-                continue;
-            }
-            Some(chrome::Tool::WinStyle) => {
-                view_options::toggle(chrome::Tool::WinStyle);
-                if reduced_motion {
-                    checkpoint_status =
-                        Some("Reduced motion is on, so no win animation is shown.".into());
-                } else if !victory_busy {
-                    let style = view_options::current().win;
-                    generic_down = None;
-                    held::take();
-                    deal_ui.cascade =
-                        victory::PileCascade::preview(&table.game, generic_layout(&table), style);
-                }
-                draw_board!();
-                present().await;
-                continue;
-            }
-            Some(chrome::Tool::Spacing) => {
-                chrome::message(spacing_setting::cycle().label());
-                draw_board!();
-                present().await;
-                continue;
-            }
-            Some(chrome::Tool::AutoStart) => {
-                chrome::message(auto_policy::cycle().label());
-                draw_board!();
-                present().await;
-                continue;
-            }
-            Some(tool @ (chrome::Tool::Sound | chrome::Tool::Volume)) => {
-                audio.change(tool == chrome::Tool::Volume);
-                draw_board!();
-                present().await;
-                continue;
-            }
-            Some(
-                tool @ (chrome::Tool::Autosave
-                | chrome::Tool::Toolbar
-                | chrome::Tool::Status
-                | chrome::Tool::Fullscreen
-                | chrome::Tool::Contrast
-                | chrome::Tool::ZoomIn
-                | chrome::Tool::ZoomOut
-                | chrome::Tool::ZoomReset
-                | chrome::Tool::ZoomPerGame
-                | chrome::Tool::Reveal),
-            ) => {
-                view_options::toggle(tool);
-                if tool == chrome::Tool::ZoomPerGame {
-                    let per_game = view_options::current().zoom_per_game;
-                    checkpoint_status = Some(if per_game {
-                        "Each game remembers its own zoom.".into()
-                    } else {
-                        "All games have the same zoom.".into()
-                    });
-                }
-                draw_board!();
-                present().await;
-                continue;
-            }
-            _ => {}
         }
         if menu.pauses_auto {
             // Menus consume the entire frame, including dismissal; their Auto
@@ -2210,6 +1878,8 @@ async fn window() {
             && look.show_stuck
             && (stuck.is_some() || lost_warning::showing())
             && !pause
+            // A message covers the buttons.
+            && checkpoint_status.is_none()
             && !deal_motion.active()
         {
             chrome::stuck_tool(mouse)

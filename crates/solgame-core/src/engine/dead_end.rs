@@ -237,6 +237,7 @@ impl Table {
         let order_matters = spec.gather.is_some()
             || spec.rotations.is_some()
             || spec.has_manual_redeal()
+            || spec.gap_grid().is_some()
             || spec.reach.is_some()
             || spec.clock.is_some()
             || spec.compaction.is_some()

@@ -239,10 +239,8 @@ fn value(game: &RuleGame) -> i32 {
         _ => false,
     };
     let mut total = 2 * in_order(game) as i32;
-    if spec.gap_redeals().is_some() {
-        total += (0..4)
-            .map(|row| 4 * game.gap_prefix(row) as i32)
-            .sum::<i32>();
+    if spec.gap_grid().is_some() {
+        total += 4 * game.cards_home() as i32;
     }
     for zone in game.view().zones {
         let cards = zone.cards.len() as i32;

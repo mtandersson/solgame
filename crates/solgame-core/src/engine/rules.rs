@@ -23,8 +23,9 @@ use super::model::{Action, CardState, Event, Events, Game, IllegalMove, Outcome,
 #[cfg(test)]
 use super::spec::SuitRule;
 use super::spec::{
-    ClockRule, CollectRule, CompactionOrder, DealId, EmptyAccepts, GameSpec, HomeOrder, Link,
-    MaxRun, MoveRule, PairMatch, RankStep, Redeals, SpecError, Vacancy, WinRule, ZoneId, ZoneRole,
+    ClockRule, CollectRule, CompactionOrder, DealId, EmptyAccepts, GameSpec, GapFit, HomeOrder,
+    Link, MaxRun, MoveRule, PairMatch, RankStep, Redeals, SpecError, Vacancy, WinRule, ZoneId,
+    ZoneRole,
 };
 use crate::{Card, Rank, Suit};
 
@@ -88,12 +89,29 @@ impl RuleGame {
                 spec.id
             )));
         }
-        if spec.gap_redeals().is_some() {
-            // Deal all cards before removing the Aces, so their positions form the initial gaps.
-            for index in 0..52 {
-                if zones[index][0].card.rank == Rank::Ace {
-                    let ace = zones[index].pop().expect("validated one-card deal");
-                    zones[53].push(ace);
+        if let Some(grid) = spec.gap_grid() {
+            // The cards leave after the deal, so their positions form the first gaps.
+            let of_rank = |zones: &[Vec<CardState>], index: usize, rank| {
+                zones[index].first().is_some_and(|c| c.card.rank == rank)
+            };
+            if let Some(rank) = grid.aside {
+                let aside = spec.first_of(ZoneRole::Discard).expect("validated");
+                for index in 0..grid.slots() {
+                    if of_rank(&zones, index, rank) {
+                        let card = zones[index].pop().expect("holds a card");
+                        zones[aside.index()].push(card);
+                    }
+                }
+            }
+            if grid.firsts_left {
+                let first = grid.ranks.0;
+                let columns = usize::from(grid.columns);
+                for left in (0..grid.slots()).step_by(columns) {
+                    let loose =
+                        (0..grid.slots()).find(|&i| i % columns > 0 && of_rank(&zones, i, first));
+                    if let Some(from) = loose.filter(|_| !of_rank(&zones, left, first)) {
+                        zones.swap(from, left);
+                    }
                 }
             }
         }
@@ -221,7 +239,7 @@ impl RuleGame {
                 return count == 1 && self.check_move(from, 1, home).is_ok();
             }
         }
-        if self.spec.gap_redeals().is_some() {
+        if self.spec.gap_grid().is_some() {
             return role == ZoneRole::Tableau && count == 1 && pile[0].face_up;
         }
         let run = &pile[pile.len() - count..];
@@ -606,7 +624,7 @@ impl RuleGame {
     }
 
     fn check_move(&self, from: ZoneId, count: u8, to: ZoneId) -> Result<(), IllegalMove> {
-        if self.spec.gap_redeals().is_some() {
+        if self.spec.gap_grid().is_some() {
             if self.role(from) != Some(ZoneRole::Tableau)
                 || self.role(to) != Some(ZoneRole::Tableau)
             {
@@ -618,10 +636,8 @@ impl RuleGame {
             if count != 1 {
                 return Err(IllegalMove::CountOutOfRange);
             }
-            let target = self.gap_requirement(to).ok_or(IllegalMove::DoesNotFit)?;
             let card = self.zone(from).first().ok_or(IllegalMove::Empty)?.card;
-            return if target.0 == card.rank.value() && target.1.is_none_or(|suit| suit == card.suit)
-            {
+            return if self.fits_gap(card, to) {
                 Ok(())
             } else {
                 Err(IllegalMove::DoesNotFit)
@@ -1222,28 +1238,43 @@ impl RuleGame {
             }
         }
     }
-    /// The empty destination's required rank, and its suit except at a row's left edge.
-    fn gap_requirement(&self, to: ZoneId) -> Option<(u8, Option<Suit>)> {
+    /// Whether the card may go into this place of a gap grid.
+    fn fits_gap(&self, card: Card, to: ZoneId) -> bool {
+        let grid = self.spec.gap_grid().expect("a gap grid");
+        let (first, last) = grid.ranks;
         if !self.zone(to).is_empty() {
-            return None;
+            return false;
         }
-        if to.index().is_multiple_of(13) {
-            return Some((2, None));
+        let (slots, columns) = (grid.slots(), usize::from(grid.columns));
+        let column = to.index() % columns;
+        if column == 0 && !grid.ring {
+            return card.rank == first;
         }
-        let left = self.zone(ZoneId(to.0 - 1)).first()?.card;
-        (left.rank != Rank::King).then_some((left.rank.value() + 1, Some(left.suit)))
+        let at = |index: usize| self.state.zones[index % slots].first().map(|c| c.card);
+        let next = |low: Card, high: Card| low.rank.value() + 1 == high.rank.value();
+        let left = at(to.index() + slots - 1).is_some_and(|left| match grid.fit {
+            GapFit::After | GapFit::AfterOrBefore => {
+                left.suit == card.suit && next(left, card)
+                    || grid.ring && left.rank == last && card.rank == first
+            }
+            GapFit::AfterAnySuit => next(left, card),
+            GapFit::Higher => left.suit == card.suit && left.rank.value() < card.rank.value(),
+        });
+        let has_right = grid.ring || column + 1 < columns;
+        let right = grid.fit == GapFit::AfterOrBefore
+            && has_right
+            && at(to.index() + 1).is_some_and(|right| right.suit == card.suit && next(card, right));
+        left || right
     }
 
     fn gap_moves(&self) -> Vec<Action> {
+        let slots = self.spec.gap_grid().map_or(0, |grid| grid.slots());
+        let zones = || (0..slots as u16).map(ZoneId);
         let mut out = Vec::new();
-        for to in (0..52).map(ZoneId) {
-            let Some((rank, suit)) = self.gap_requirement(to) else {
-                continue;
-            };
-            for from in (0..52).map(ZoneId) {
-                if self.zone(from).first().is_some_and(|c| {
-                    c.card.rank.value() == rank && suit.is_none_or(|s| s == c.card.suit)
-                }) {
+        for to in zones().filter(|&to| self.zone(to).is_empty()) {
+            for from in zones() {
+                let card = self.zone(from).first();
+                if card.is_some_and(|c| self.fits_gap(c.card, to)) {
                     out.push(Action::Move { from, count: 1, to });
                 }
             }
@@ -1251,24 +1282,35 @@ impl RuleGame {
         out
     }
 
-    /// Keep only the left-anchored suited prefix of each row.
-    pub(super) fn gap_prefix(&self, row: usize) -> usize {
-        let cards = &self.state.zones[row * 13..(row + 1) * 13];
-        let suit = cards[0].first().map(|c| c.card.suit);
-        cards
-            .iter()
-            .take(12)
-            .enumerate()
-            .take_while(|(i, slot)| {
-                slot.first().is_some_and(|c| {
-                    Some(c.card.suit) == suit && usize::from(c.card.rank.value()) == i + 2
+    /// How many cards lie in order at the start of each row, all of one suit. In a ring
+    /// each suit counts from where its first card lies.
+    pub(super) fn gap_runs(&self) -> Vec<usize> {
+        let Some(grid) = self.spec.gap_grid() else {
+            return Vec::new();
+        };
+        let (slots, first) = (grid.slots(), grid.ranks.0);
+        let at = |index: usize| self.state.zones[index % slots].first().map(|c| c.card);
+        let run = |start: usize| {
+            let suit = at(start).map(|card| card.suit);
+            let fits = |i: &usize| {
+                at(start + i).is_some_and(|card| {
+                    Some(card.suit) == suit
+                        && usize::from(card.rank.value()) == usize::from(first.value()) + i
                 })
-            })
-            .count()
+            };
+            (0..grid.length()).take_while(fits).count()
+        };
+        if grid.ring {
+            let start = |suit| (0..slots).find(|&i| at(i) == Some(Card { rank: first, suit }));
+            let starts = Suit::ALL.into_iter().map(start);
+            starts.map(|start| start.map_or(0, run)).collect()
+        } else {
+            (0..slots).step_by(grid.columns.into()).map(run).collect()
+        }
     }
 
     fn actions_without_redeal(&self) -> Vec<Action> {
-        if self.spec.gap_redeals().is_some() {
+        if self.spec.gap_grid().is_some() {
             return self.gap_moves();
         }
         let mut out = Vec::new();
@@ -1400,7 +1442,7 @@ impl RuleGame {
                 .count(),
             // Points are not cards.
             WinRule::HandPoints(_) => 0,
-            WinRule::SuitedGapRows { .. } => (0..4).map(|row| self.gap_prefix(row)).sum(),
+            WinRule::SuitedGapRows(_) => self.gap_runs().into_iter().sum(),
             WinRule::SortedColumns(link) => self
                 .piles_of(ZoneRole::Tableau)
                 .filter(|pile| is_whole_run(pile, link))
@@ -1423,9 +1465,7 @@ impl RuleGame {
                 .iter()
                 .zip(&self.state.zones)
                 .all(|(z, cards)| z.role != role || cards.is_empty()),
-            WinRule::SuitedGapRows { .. } => (0..4).all(|row| {
-                self.gap_prefix(row) == 12 && self.state.zones[row * 13 + 12].is_empty()
-            }),
+            WinRule::SuitedGapRows(grid) => self.gap_runs().iter().all(|&run| run == grid.length()),
             WinRule::HandPoints(goal) => {
                 self.hands_are_full() && self.hand_points() >= u32::from(goal)
             }

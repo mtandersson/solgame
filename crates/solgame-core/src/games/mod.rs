@@ -9,6 +9,7 @@ pub(crate) mod flower_garden;
 pub(crate) mod forty_thieves;
 pub(crate) mod foundation_routes;
 pub(crate) mod freecell;
+pub(crate) mod gap_rows;
 pub(crate) mod golf;
 pub(crate) mod hands;
 pub(crate) mod inverted;

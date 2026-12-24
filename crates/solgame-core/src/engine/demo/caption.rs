@@ -1,8 +1,8 @@
 //! Says which rule a move of the demo uses.
 use crate::{
     engine::{
-        Action, ColourRule, EmptyAccepts, Link, PairMatch, RankStep, RuleGame, SingleRemoval,
-        SuitRule, WinRule, ZoneId, ZoneRole,
+        Action, ColourRule, EmptyAccepts, GapFit, Link, PairMatch, RankStep, RuleGame,
+        SingleRemoval, SuitRule, WinRule, ZoneId, ZoneRole,
     },
     Card, Suit,
 };
@@ -163,9 +163,15 @@ fn placed(game: &RuleGame, from: ZoneId, count: usize, to: ZoneId) -> String {
     let (Some(first), Some(last)) = (run.first(), run.last()) else {
         return String::new();
     };
-    if matches!(spec.win, WinRule::SuitedGapRows { .. }) {
+    if let WinRule::SuitedGapRows(grid) = spec.win {
         let card = capital(&the(first.card));
-        return format!("{card} fills the gap, next to the card before it in its suit.");
+        let place = match grid.fit {
+            GapFit::After => "next to the card before it in its suit",
+            GapFit::AfterOrBefore => "beside its neighbour in the suit",
+            GapFit::AfterAnySuit => "next to a card one rank lower",
+            GapFit::Higher => "next to a lower card of its suit",
+        };
+        return format!("{card} fills the gap, {place}.");
     }
     if spec.reach.is_some() {
         if let Some(target) = game.zone(to).last() {

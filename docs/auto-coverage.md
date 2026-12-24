@@ -20,7 +20,7 @@ finish; the games added since are not in its counts. During play it also sends
 | Shared target route | 3 | Golf, Golf Rush, and non-wrapping TriPeaks: prove a complete visible, empty-stock finish using moves to one target. |
 | Shared collection route | 34 | Prove a complete visible, empty-stock finish of runs that leave when they are whole or stay as the finished columns, by moves that each join cards belonging together. Runs may be in suit or alternate in colour, and cards may come from cells and reserves. |
 | Shared pile-merge route | 1 | Accordion: prove a complete visible finish via whole-pile merges without losing cards. |
-| Shared gap-grid route | 1 | Gaps: prove a complete visible finish by extending suited rows without undoing completed prefixes or redealing. |
+| Shared gap-grid route | 6 | Gaps, Free Parking, Galary, Jungle, Spaces and Aces, Maze: prove a complete visible finish by extending suited rows without undoing completed prefixes or redealing. |
 | Shared, no safe route | 3 | Clock is played through turn by turn (see below). Trusty Twelve has no default action that avoids exposing a hidden card. PileOn has no foundations, and the player sorts the piles. |
 
 The shared test derives families from the registry and checks the actual

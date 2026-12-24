@@ -67,7 +67,7 @@ fn classify(spec: &GameSpec) -> ProofRoute {
         ProofRoute::Target
     } else if assist::supports_pile_merge_finish(spec) {
         ProofRoute::PileMerge
-    } else if spec.gap_redeals().is_some() {
+    } else if spec.gap_grid().is_some() {
         ProofRoute::GapGrid
     } else {
         ProofRoute::NoRoute
@@ -229,7 +229,17 @@ fn shared_desktop_auto_toggles_and_audits_every_current_registry_entry() {
         groups[&ProofRoute::PileMerge],
         ["accordion", "twenty-three-skidoo", "accordions-revenge"]
     );
-    assert_eq!(groups[&ProofRoute::GapGrid], ["gaps"]);
+    assert_eq!(
+        groups[&ProofRoute::GapGrid],
+        [
+            "gaps",
+            "free-parking",
+            "galary",
+            "jungle",
+            "spaces-and-aces",
+            "maze"
+        ]
+    );
     assert_eq!(
         groups[&ProofRoute::NoRoute],
         [

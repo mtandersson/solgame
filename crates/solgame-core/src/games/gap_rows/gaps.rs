@@ -1,54 +1,15 @@
+use super::builders::{gap_rows, DESKTOP, WITHOUT_ACES};
 use crate::games::prelude::*;
 const IDENTITY: BuiltinIdentity = BuiltinIdentity::new("gaps", "Gaps", None);
 pub const GAPS: &str = IDENTITY.key;
 
 pub fn gaps() -> Arc<GameSpec> {
-    let mut zones = (0..52)
-        .map(|i| {
-            ZoneSpec::new(
-                format!("grid{}", i + 1),
-                ZoneRole::Tableau,
-                Layout::Pile,
-                (i % 13, i / 13),
-            )
-            .capacity(1)
-        })
-        .collect::<Vec<_>>();
-    // The vacant Stock slot is the shared manual redeal control, not a card supply.
-    zones.push(ZoneSpec::new(
-        "redeal",
-        ZoneRole::Stock,
-        Layout::Pile,
-        (0, 4),
-    ));
-    zones.push(ZoneSpec::new(
-        "aces",
-        ZoneRole::Discard,
-        Layout::Pile,
-        (12, 4),
-    ));
-
-    let spec = GameSpec {
-        zones,
-        deal: vec![DealStep::OneEach {
-            role: ZoneRole::Tableau,
-            face_up: true,
-        }],
-        rules: vec![],
-        win: WinRule::SuitedGapRows { redeals: 2 },
-        ..GameSpec::named(IDENTITY)
-    };
-    spec.finish()
+    gap_rows(IDENTITY, WITHOUT_ACES, None)
 }
 
 pub(crate) const DEFINITION: Definition = Definition::from_identity(IDENTITY, gaps, CatalogDetails {
-    desktop: DesktopProfile {
-        board: BoardProfile::Grid(Grid::FourByThirteen),
-        activation: Activation::SelectThenPlace,
-        focus: FocusPolicy::ColumnsAndStock,
-        ..DesktopProfile::DEFAULT
-    },
-    family: Family::Other,
+    desktop: DESKTOP,
+    family: Family::Gaps,
     rules: RuleText {
         summary: "Slide cards into gaps and make four suited rows.",
         layout: "Thirteen open slots per row, four rows. The Aces are set aside, leaving four gaps.",

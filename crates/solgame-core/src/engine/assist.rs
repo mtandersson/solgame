@@ -1143,7 +1143,7 @@ pub fn pile_merge_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
 /// from any existing prefix. Never redeal or return an unfinished line.
 pub fn gap_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     if game.is_won()
-        || game.spec().gap_redeals().is_none()
+        || game.spec().gap_grid().is_none()
         || game.view().zones.iter().any(|zone| {
             (zone.role == ZoneRole::Stock && !zone.cards.is_empty())
                 || zone.cards.iter().any(|card| !card.face_up)
@@ -1151,34 +1151,23 @@ pub fn gap_finish_plan(game: &RuleGame) -> Option<Vec<Action>> {
     {
         return None;
     }
-    // The suited-grid rule validates four rows of thirteen slots, with
-    // twelve protected cards per completed row and a trailing gap.
     let mut sim = game.clone();
-    let mut previous: [usize; 4] = std::array::from_fn(|row| sim.gap_prefix(row));
+    let mut previous = sim.gap_runs();
     let mut plan = Vec::new();
-    for _ in previous.iter().sum::<usize>()..48 {
-        let action = sim.legal_actions().into_iter().find(|action| {
-            matches!(
-                *action,
-                Action::Move { from, to, count: 1 }
-                    if from.index() < 52 && to.index() < 52
-                        && from.index() % 13 >= previous[from.index() / 13]
-                        && to.index() % 13 == previous[to.index() / 13]
-                        && to.index() % 13 < 12
-            )
+    while !sim.is_won() {
+        // Every step makes one of the runs longer and none shorter.
+        let (action, next) = sim.legal_actions().into_iter().find_map(|action| {
+            sim.apply(action).ok()?;
+            let next = sim.gap_runs();
+            sim.undo();
+            let kept = next.iter().zip(&previous).all(|(n, p)| n >= p);
+            (kept && next != previous).then_some((action, next))
         })?;
         sim.apply(action).ok()?;
-        let next: [usize; 4] = std::array::from_fn(|row| sim.gap_prefix(row));
-        if next == previous || next.iter().zip(previous).any(|(&n, p)| n < p) {
-            return None;
-        }
         plan.push(action);
-        if sim.is_won() {
-            return Some(plan);
-        }
         previous = next;
     }
-    None
+    Some(plan)
 }
 
 /// An automatic action that will expose exactly one card while playing.
@@ -1298,7 +1287,7 @@ pub fn hints(game: &RuleGame) -> Vec<Action> {
                 if empties
                     && game.zone(to).is_empty()
                     && role(from) == role(to)
-                    && spec.gap_redeals().is_none()
+                    && spec.gap_grid().is_none()
                 {
                     continue;
                 }

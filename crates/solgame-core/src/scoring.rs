@@ -19,8 +19,9 @@ use crate::engine::{
     klondike::{KLONDIKE_DRAW1, KLONDIKE_DRAW3, VEGAS_DRAW1, VEGAS_DRAW3},
     pyramid::PYRAMID,
     spider::{SPIDERETTE, SPIDER_1SUIT, SPIDER_2SUIT, SPIDER_4SUIT},
-    Event, Game as _, GameSpec, RuleGame, WinRule, ZoneId, ZoneRole,
+    Event, Game as _, GameSpec, GapGrid, RuleGame, WinRule, ZoneId, ZoneRole,
 };
+use crate::Rank;
 use std::time::Duration;
 
 /// Per-deal calculations currently supported by the core.
@@ -253,7 +254,13 @@ impl Natural {
                 WinRule::FoursInColumns => "Each finished pile of four cards earns 20 points.",
                 WinRule::PilesLeft { .. } => "Each pile moved onto another earns 5 points.",
                 WinRule::HandPoints(_) => "The score is what the hands are worth together.",
-                WinRule::SuitedGapRows { .. } => {
+                WinRule::SuitedGapRows(GapGrid { ring: true, .. }) => {
+                    "Each card that follows its Ace in suit without a gap, and the Ace, earns 5 points."
+                }
+                WinRule::SuitedGapRows(GapGrid { ranks: (Rank::Ace, _), .. }) => {
+                    "Each card in its right place, in suit from the Ace at the left of a row, earns 5 points."
+                }
+                WinRule::SuitedGapRows(_) => {
                     "Each card in its right place, in suit from the 2 at the left of a row, earns 5 points."
                 }
             },

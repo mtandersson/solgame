@@ -177,6 +177,17 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                     });
                 }
             }
+            DealStep::Slots { role, vacant } => {
+                for id in spec.zones_of(*role) {
+                    if Some(spec.zones[id.index()].grid.0) != *vacant {
+                        let card = deck.pop();
+                        zones[id.index()].extend(card.map(|card| CardState {
+                            face_up: true,
+                            ..card
+                        }));
+                    }
+                }
+            }
             DealStep::BatchEach {
                 role,
                 count,

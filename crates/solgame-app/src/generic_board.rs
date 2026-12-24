@@ -226,21 +226,21 @@ fn free_layout(game: &RuleGame, profile: DesktopProfile) -> Option<Free> {
             }),
             (0., 22.),
         ),
-        Grid::FourByThirteen => (
-            spec.zones
-                .iter()
-                .map(|zone| {
-                    let (column, row) = zone.grid;
-                    Rect::new(
-                        33. + f32::from(column) * 72.,
-                        103. + f32::from(row) * 103.,
-                        66.,
-                        84.,
-                    )
-                })
-                .collect(),
-            (0., 0.),
-        ),
+        Grid::FourByThirteen => {
+            let columns = spec.zones.iter().map(|zone| zone.grid.0 + 1).max();
+            // Thirteen cards side by side at full size, or more that are smaller.
+            let size = 13. / f32::from(columns.unwrap_or(13).max(13));
+            let slot = |zone: &ZoneSpec| {
+                let (column, row) = zone.grid;
+                Rect::new(
+                    33. + f32::from(column) * 72. * size,
+                    103. + f32::from(row) * 103. * size,
+                    66. * size,
+                    84. * size,
+                )
+            };
+            (spec.zones.iter().map(slot).collect(), (0., 0.))
+        }
         Grid::ReserveAndHomes => (
             place(&|_, role, (column, _)| {
                 let x = f32::from(column);
@@ -744,7 +744,7 @@ impl GenericBoard {
                 .spec()
                 .compaction
                 .is_some_and(|rule| rule.to == spec.role)
-            || (game.spec().gap_redeals().is_some() && spec.role == ZoneRole::Tableau)
+            || (game.spec().gap_grid().is_some() && spec.role == ZoneRole::Tableau)
             || self.free.as_ref().is_some_and(|free| free.fan_all)
     }
 

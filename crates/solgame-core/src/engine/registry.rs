@@ -28,6 +28,8 @@ pub enum Family {
     Hands,
     /// All cards lie in one row that closes up.
     Row,
+    /// Single cards that move into the gaps of a grid.
+    Gaps,
     /// Find pairs among hidden cards.
     Memory,
     /// Remove cards of equal rank.
@@ -428,7 +430,7 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::pairing::nestor::DEFINITION,
     crate::games::forty_thieves::westcliff::DEFINITION,
     crate::games::removal::giza::DEFINITION,
-    crate::games::other::gaps::DEFINITION,
+    crate::games::gap_rows::gaps::DEFINITION,
     crate::games::streets_and_alleys::fortress::DEFINITION,
     crate::games::pairing::simple_pairs::DEFINITION,
     crate::games::fan::trefoil::DEFINITION,
@@ -1038,6 +1040,11 @@ static DEFINITIONS: &[Definition] = &[
     crate::games::pairing::crispy::DEFINITION,
     crate::games::pairing::eight_cards::DEFINITION,
     crate::games::removal::russian_aces::DEFINITION,
+    crate::games::gap_rows::free_parking::DEFINITION,
+    crate::games::gap_rows::galary::DEFINITION,
+    crate::games::gap_rows::jungle::DEFINITION,
+    crate::games::gap_rows::spaces_and_aces::DEFINITION,
+    crate::games::gap_rows::maze::DEFINITION,
 ];
 
 static BUILT_INS: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -2150,6 +2157,11 @@ mod tests {
             crate::games::pairing::crispy::crispy(),
             crate::games::pairing::eight_cards::eight_cards(),
             crate::games::removal::russian_aces::russian_aces(),
+            crate::games::gap_rows::free_parking::free_parking(),
+            crate::games::gap_rows::galary::galary(),
+            crate::games::gap_rows::jungle::jungle(),
+            crate::games::gap_rows::spaces_and_aces::spaces_and_aces(),
+            crate::games::gap_rows::maze::maze(),
         ];
         assert_eq!(DEFINITIONS.len(), direct.len());
         for (entry, expected) in entries().iter().zip(direct) {

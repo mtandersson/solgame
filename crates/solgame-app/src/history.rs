@@ -707,9 +707,29 @@ impl History {
         Ok(())
     }
 
-    /// Every recorded attempt (wins, losses, abandoned deals), newest start
-    /// first, optionally only one outcome. Read-only: no record is rewritten.
+    /// Every deal once, by its best ending, newest start first, optionally only
+    /// one outcome. Read-only: no record is rewritten.
     pub fn attempts(&self, only: Option<Outcome>) -> io::Result<Vec<(Win, Outcome)>> {
+        let mut found = self.records(only)?;
+        let helped = self.helped()?;
+        // A deal that was played on after it was lost or left has a record of
+        // each ending, and only the best one is listed.
+        found.retain(|(deal, listed)| {
+            Outcome::RECORDED.into_iter().find_map(|best| {
+                let path = self.folder(best).0.join(deal.attempt.key());
+                fs::symlink_metadata(&path).ok()?;
+                Some(if helped.covers(deal, changed(&path)) {
+                    Outcome::Helped
+                } else {
+                    best
+                })
+            }) == Some(*listed)
+        });
+        Ok(found)
+    }
+
+    /// Every record of how a deal ended, newest start first.
+    fn records(&self, only: Option<Outcome>) -> io::Result<Vec<(Win, Outcome)>> {
         let mut found = Vec::new();
         let helped = self.helped()?;
         let mut listed = std::collections::HashSet::new();
@@ -750,7 +770,7 @@ impl History {
         let mut ranked = Vec::new();
         // A win supersedes a loss, and both supersede leaving the deal.
         for outcome in Outcome::RECORDED {
-            for (record, _) in self.attempts(Some(outcome))? {
+            for (record, _) in self.records(Some(outcome))? {
                 if record.deal.variant != variant || !counted.insert(record.attempt.key()) {
                     continue;
                 }
@@ -781,7 +801,7 @@ impl History {
         // A win supersedes a loss, and both supersede leaving the deal. Help
         // cannot earn money, nor save the player from losing it.
         for outcome in Outcome::ALL {
-            for (record, _) in self.attempts(Some(outcome))? {
+            for (record, _) in self.records(Some(outcome))? {
                 if let Some(RecordedScore::Vegas(points)) = record.score {
                     let points = if outcome == Outcome::Helped {
                         points.min(0)
@@ -1332,6 +1352,12 @@ mod tests {
         assert_eq!((row.wins, row.abandoned, row.played()), (4, 1, 5));
         assert_eq!((row.current_streak, row.best_streak), (2, 2));
         assert_eq!(history.recent()?.len(), 4);
+        // The list agrees: the resumed deal is there once, as a win.
+        assert_eq!(history.attempts(None)?.len(), 5);
+        assert_eq!(
+            history.attempts(Some(Outcome::Abandoned))?,
+            [(gone, Outcome::Abandoned)]
+        );
         std::fs::remove_dir_all(dir)
     }
 
@@ -1612,6 +1638,65 @@ mod tests {
         assert_eq!(history.attempts(Some(Outcome::Won))?.len(), 2);
         assert!(history.helped()?.covers(&win, None));
         fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn help_after_a_vegas_loss_does_not_win_the_money_back() -> io::Result<()> {
+        let dir = std::env::temp_dir().join(format!("solgame-helped-{}", AttemptId::new().key()));
+        let history = History::new(dir.clone());
+        let vegas = |points, attempt: &Attempt| Win {
+            score: Some(RecordedScore::Vegas(points)),
+            ..attempt.progress(9)
+        };
+        let open = Attempt::start(deal());
+        history.record_lost(vegas(-32, &open))?;
+        // The same deal once more, with its cards shown, and then the first go
+        // is taken up again and won.
+        std::thread::sleep(Duration::from_millis(50));
+        history.record_helped(Attempt::start(deal()).progress(3))?;
+        std::thread::sleep(Duration::from_millis(50));
+        history.record(vegas(208, &open))?;
+        assert_eq!(history.attempts(None)?[0].1, Outcome::Helped);
+        assert_eq!(history.vegas_total(AttemptId::new())?, -32);
+        fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn a_win_from_before_the_help_is_listed_once() -> io::Result<()> {
+        let dir = std::env::temp_dir().join(format!("solgame-before-{}", AttemptId::new().key()));
+        let history = History::new(dir.clone());
+        let mut open = Attempt::start(deal());
+        let saved = open.progress(4);
+        let win = open.won(20);
+        history.record(win)?;
+        // The same deal with its cards shown, then the old save is loaded and left.
+        std::thread::sleep(Duration::from_millis(50));
+        history.record_helped(Attempt::start(deal()).progress(3))?;
+        std::thread::sleep(Duration::from_millis(50));
+        history.record_abandoned(saved)?;
+        assert_eq!(history.attempts(None)?, [(win, Outcome::Won)]);
+        assert!(history.attempts(Some(Outcome::Helped))?.is_empty());
+        assert_eq!(history.summary()?.total.played(), 1);
+        fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn a_bad_record_does_not_hide_other_endings() -> io::Result<()> {
+        for bad in Outcome::RECORDED {
+            let dir = std::env::temp_dir().join(format!("solgame-bad-{}", AttemptId::new().key()));
+            let history = History::new(dir.clone());
+            history.record(Attempt::start(deal()).won(11))?;
+            history.record_lost(Attempt::start(deal()).progress(3))?;
+            history.record_abandoned(Attempt::start(deal()).progress(1))?;
+            fs::write(history.folder(bad).0.join(AttemptId::new().key()), b"bad")?;
+            for outcome in Outcome::RECORDED {
+                let listed = history.attempts(Some(outcome));
+                assert_eq!(listed.is_err(), outcome == bad, "{outcome:?}, bad {bad:?}");
+            }
+            assert!(history.attempts(None).is_err());
+            fs::remove_dir_all(dir)?;
+        }
+        Ok(())
     }
 
     #[test]

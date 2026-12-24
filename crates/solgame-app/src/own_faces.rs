@@ -505,10 +505,6 @@ thread_local! {
 }
 
 fn path(place: u8) -> Option<PathBuf> {
-    // Tests must not depend on what the one who runs them has added.
-    if cfg!(test) {
-        return None;
-    }
     user_config(&format!("own-faces-{}.zip", place + 1))
 }
 
@@ -599,13 +595,7 @@ pub fn has_room() -> bool {
 
 /// Store a set in a free place.
 pub fn add(set: NewSet) -> std::io::Result<u8> {
-    let taken = places();
-    let place = (0..PLACES as u8)
-        .find(|place| !taken.contains(place))
-        .ok_or_else(|| std::io::Error::other("No room for more cards"))?;
-    let path = path(place).ok_or_else(|| std::io::Error::other("No user data directory"))?;
-    atomic_save(&path, &set.kept)?;
-    names(|names| names[usize::from(place)] = Some(set.name));
+    let place = store(set.name, &set.kept)?;
     STATE.with(|state| {
         let decks = &mut state.borrow_mut().decks;
         // What was known about this place is out of date.
@@ -615,6 +605,17 @@ pub fn add(set: NewSet) -> std::io::Result<u8> {
         decks.swap(0, 1);
         decks[0] = Some((place, Some(set.deck)));
     });
+    Ok(place)
+}
+
+fn store(name: String, kept: &[u8]) -> std::io::Result<u8> {
+    let taken = places();
+    let place = (0..PLACES as u8)
+        .find(|place| !taken.contains(place))
+        .ok_or_else(|| std::io::Error::other("No room for more cards"))?;
+    let path = path(place).ok_or_else(|| std::io::Error::other("No user data directory"))?;
+    atomic_save(&path, kept)?;
+    names(|names| names[usize::from(place)] = Some(name));
     Ok(place)
 }
 
@@ -769,5 +770,41 @@ mod tests {
         assert!(refused(&zip("AS.png", b"text"))
             .message()
             .starts_with("AS.png is not"));
+    }
+
+    #[test]
+    fn sets_are_kept_in_free_places_until_they_are_removed() -> std::io::Result<()> {
+        let folder = crate::appearance::TestFolder::new("faces");
+        let forget = || STATE.with(|state| state.borrow_mut().names = None);
+        let file = |place: u8| folder.0.join(format!("own-faces-{}.zip", place + 1));
+        forget();
+        assert_eq!(places(), []);
+        for place in 0..PLACES as u8 {
+            assert!(has_room());
+            let name = unused_name("Mine");
+            let kept = zip::write(&[("AS.svg".into(), vec![place])], &name);
+            assert_eq!(store(name, &kept)?, place);
+            assert_eq!(stored(place), Some(kept));
+        }
+        assert!(!has_room());
+        assert!(store("More".into(), b"").is_err());
+        // The names are read from the files when the game starts again.
+        forget();
+        assert_eq!(
+            [0, 1, 2, 3].map(name),
+            ["Mine", "Mine 2", "Mine 3", "Mine 4"]
+        );
+        remove(1)?;
+        remove(1)?;
+        assert!(!file(1).exists() && file(2).exists());
+        assert_eq!(places(), [0, 2, 3]);
+        // A damaged file keeps its place, so that nothing is written over it.
+        std::fs::write(file(2), "oops")?;
+        forget();
+        assert_eq!(name(2), "Damaged cards");
+        assert_eq!(store("New".into(), b"new")?, 1);
+        assert_eq!(std::fs::read(file(2))?, b"oops");
+        forget();
+        Ok(())
     }
 }

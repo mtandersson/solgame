@@ -1,5 +1,7 @@
 mod config_fs;
 mod preferences_codec;
+#[cfg(test)]
+pub(crate) use config_fs::test_folder::TestFolder;
 pub(crate) use config_fs::{atomic_save, read_choice, read_game_keys, save_config, user_config};
 use preferences_codec::uses_legacy_contrast;
 

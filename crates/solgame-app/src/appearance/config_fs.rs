@@ -38,7 +38,47 @@ pub(crate) fn user_config(name: &str) -> Option<PathBuf> {
         backup::keeps(name) || matches!(name, "last-game" | "copied.txt"),
         "backup.rs must list {name}, or it is missing from backups"
     );
-    Some(files::config_dir()?.join(name))
+    #[cfg(test)]
+    let folder = test_folder::get();
+    #[cfg(not(test))]
+    let folder = files::config_dir();
+    Some(folder?.join(name))
+}
+
+/// Tests never touch the settings of whoever runs them. One that needs a folder
+/// asks for its own.
+#[cfg(test)]
+pub(crate) mod test_folder {
+    use std::{cell::RefCell, path::PathBuf};
+
+    thread_local! {
+        static FOLDER: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+    }
+
+    pub fn get() -> Option<PathBuf> {
+        FOLDER.with_borrow(Clone::clone)
+    }
+
+    /// The folder is there for this thread until this is dropped.
+    pub struct TestFolder(pub PathBuf);
+
+    impl TestFolder {
+        pub fn new(name: &str) -> Self {
+            let id = std::process::id();
+            let path = std::env::temp_dir().join(format!("solgame-settings-{id}-{name}"));
+            let _ = std::fs::remove_dir_all(&path);
+            std::fs::create_dir_all(&path).unwrap();
+            FOLDER.set(Some(path.clone()));
+            Self(path)
+        }
+    }
+
+    impl Drop for TestFolder {
+        fn drop(&mut self) {
+            FOLDER.set(None);
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
 }
 
 pub(crate) fn save_config(name: &str, text: &str) -> io::Result<()> {

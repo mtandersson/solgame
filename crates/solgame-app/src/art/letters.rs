@@ -223,11 +223,20 @@ fn whiten(premultiplied: &mut [u8]) {
 mod tests {
     use super::*;
 
+    /// Only Linux is tested on, and there a computer without fonts must not pass
+    /// for one where the text is right.
+    fn lines() -> Option<Lines> {
+        let lines = Lines::start();
+        assert!(
+            lines.is_some() || !cfg!(target_os = "linux"),
+            "install a font to run these tests"
+        );
+        lines
+    }
+
     #[test]
     fn a_line_is_drawn_as_wide_as_it_is_measured() {
-        let Some(mut lines) = Lines::start() else {
-            return; // No fonts here.
-        };
+        let Some(mut lines) = lines() else { return };
         for text in ["Klondike · Draw 1", "日本語", "العربية"] {
             let Some((layout, _)) = lines.line(text, false) else {
                 continue; // No such letters here.
@@ -254,9 +263,7 @@ mod tests {
 
     #[test]
     fn the_caret_stands_where_the_text_ends() {
-        let Some(mut lines) = Lines::start() else {
-            return; // No fonts here.
-        };
+        let Some(mut lines) = lines() else { return };
         let (layout, _) = lines.line("Name ", false).unwrap();
         assert!((layout.end - layout.width).abs() < 1.);
         #[cfg(target_os = "linux")]
@@ -268,18 +275,14 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_text_with_letters_that_no_font_has_is_left_to_the_bundled_font() {
-        let Some(mut lines) = Lines::start() else {
-            return; // No fonts here.
-        };
+        let Some(mut lines) = lines() else { return };
         assert!(lines.line("Name \u{10ffff}", false).is_none());
         assert!(lines.line("Name", false).is_some());
     }
 
     #[test]
     fn a_line_break_does_not_start_a_new_line() {
-        let Some(mut lines) = Lines::start() else {
-            return; // No fonts here.
-        };
+        let Some(mut lines) = lines() else { return };
         let (layout, _) = lines.line("a\nb\r\u{85}c\u{2028}d", false).unwrap();
         assert_eq!(layout.line_count(), 1);
     }
@@ -292,7 +295,7 @@ mod tests {
 
     #[test]
     fn an_engine_that_cannot_paint_leaves_all_text_to_the_bundled_font() {
-        if let Some(mut lines) = Lines::start() {
+        if let Some(mut lines) = lines() {
             lines.broken = true;
             assert!(lines.line("Name", false).is_none());
         }
@@ -300,9 +303,7 @@ mod tests {
 
     #[test]
     fn lines_not_used_lately_are_forgotten() {
-        let Some(mut lines) = Lines::start() else {
-            return; // No fonts here.
-        };
+        let Some(mut lines) = lines() else { return };
         lines.line("old", false).unwrap();
         lines.now = IDLE - 0.5;
         lines.line("new", false).unwrap();

@@ -205,6 +205,8 @@ pub enum RankStep {
     Adjacent,
     /// Adjacent ranks in either direction, including king and ace.
     AdjacentWrap,
+    /// As `AdjacentWrap` in a deck without queens: jack and king are neighbours.
+    AdjacentWithoutQueens,
     /// As `Descending`, and a king lies on an ace.
     DescendingWrap,
     /// Aces are high: a king lies on an ace, and an ace on nothing.
@@ -232,6 +234,10 @@ pub enum RankStep {
     /// One rank down in the same suit, or the same rank in any suit. Cards move
     /// together only if they are all linked in the same one of these ways.
     SuitedOrEqual,
+    /// One rank up in the same suit, one rank down in the other suit of the same
+    /// colour, or the same rank in the other colour, round the corner in a deck
+    /// without Twos to Sixes (Sticko).
+    UpInSuitOrDownInColour,
     /// The ranks are equal, or the placed card is one rank below.
     EqualOrDescending,
     /// Down in one suit and round from Ace to King, by one rank in clubs, two in
@@ -271,6 +277,11 @@ fn short_step(low: u8, high: u8) -> bool {
     (low >= 7 && low + 1 == high) || (low == 1 && high == 7)
 }
 
+/// The same with the Ace also following the King, so that the ranks go round.
+fn round_short_deck(low: u8, high: u8) -> bool {
+    short_step(low, high) || (low == 13 && high == 1)
+}
+
 impl Link {
     /// Whether `upper` may lie on `lower`.
     pub fn holds(self, upper: Card, lower: Card) -> bool {
@@ -280,6 +291,20 @@ impl Link {
             RankStep::Ascending => u == l + 1,
             RankStep::Adjacent => u.abs_diff(l) == 1,
             RankStep::AdjacentWrap => matches!(u.abs_diff(l), 1 | 12),
+            RankStep::AdjacentWithoutQueens => {
+                // The place among the twelve ranks that are left.
+                let place = |rank: u8| if rank == 13 { 11 } else { rank - 1 };
+                u != 12 && l != 12 && matches!(place(u).abs_diff(place(l)), 1 | 11)
+            }
+            RankStep::UpInSuitOrDownInColour => {
+                if upper.suit == lower.suit {
+                    round_short_deck(l, u)
+                } else if upper.suit.is_red() == lower.suit.is_red() {
+                    round_short_deck(u, l)
+                } else {
+                    u == l
+                }
+            }
             RankStep::DescendingWrap => u + 1 == l || (u == 13 && l == 1),
             RankStep::DescendingAceHigh => (u > 1 && u + 1 == l) || (u == 13 && l == 1),
             RankStep::AscendingWrap => u == l + 1 || (u == 1 && l == 13),
@@ -406,6 +431,8 @@ pub enum MaxRun {
     WholeRun,
     /// The last card alone, or as `WholeRun`.
     OneOrWholeRun,
+    /// As `WholeRun`, but never a single card.
+    WholeRunOfSeveral,
 }
 
 /// Moves from any zone of role `from` to any zone of role `to`.
@@ -529,6 +556,9 @@ pub enum DealStep {
     FirstCardToSuitPile { role: ZoneRole },
     /// Leave the next card in the deck and send the others of its rank to their homes.
     MatesOfNextCardToSuitPiles { role: ZoneRole },
+    /// The first card of each suit in the deck, whatever its rank, to successive
+    /// zones of the role.
+    FirstOfEachSuit { role: ZoneRole },
     /// Deal one card of each suit at the specified rank, without fixing target suits.
     RankToUnsuitedPiles { role: ZoneRole, rank: Rank },
     /// Distribute a standard deck by suit into the first four zones of this role.
@@ -874,6 +904,9 @@ pub struct GameSpec {
     pub raise_buried: bool,
     /// How the cards in the other foundations decide what one of them takes.
     pub home_order: Option<HomeOrder>,
+    /// Sides of the table, which may share zones at the corners. No card may be
+    /// played from a side that the last played card also came from.
+    pub sides: Vec<Vec<ZoneId>>,
     /// Turn a face-down card face up when a move exposes it, including covered zones
     /// (`blocked_by`) whose covering zones have just emptied.
     pub flip_exposed: bool,
@@ -934,6 +967,7 @@ impl GameSpec {
             left_out: Vec::new(),
             raise_buried: false,
             home_order: None,
+            sides: Vec::new(),
             flip_exposed: false,
             win: WinRule::AllCardsIn(ZoneRole::Foundation),
         }
@@ -1127,7 +1161,9 @@ impl GameSpec {
         let short = |link: Link| {
             matches!(
                 link.rank,
-                RankStep::DescendingShort | RankStep::AscendingShort
+                RankStep::DescendingShort
+                    | RankStep::AscendingShort
+                    | RankStep::UpInSuitOrDownInColour
             )
         };
         let steps_short = self
@@ -1508,6 +1544,11 @@ impl GameSpec {
                     );
                 }
             }
+            if let DealStep::FirstOfEachSuit { role } = step {
+                if self.zones_of(*role).len() != Suit::ALL.len() || self.run_suits.is_some() {
+                    return err("a card of each suit needs four piles");
+                }
+            }
             if let DealStep::RanksToPiles { role, ranks } = step {
                 let targets = self.zones_of(*role);
                 if ranks.is_empty()
@@ -1636,6 +1677,7 @@ impl GameSpec {
                 | DealStep::SpecificCard { role: r, .. }
                 | DealStep::OneEachWithRank { role: r, .. }
                 | DealStep::RanksToPiles { role: r, .. }
+                | DealStep::FirstOfEachSuit { role: r }
                 | DealStep::PileWithRankHome { role: r, .. }
                 | DealStep::RankToSuitPiles { role: r, .. }
                 | DealStep::MatesOfNextCardToSuitPiles { role: r }

@@ -530,7 +530,7 @@ impl GenericTable {
         self.selected = None;
         let zone = spot.zone;
         let playable = match self.role(zone) {
-            ZoneRole::Tableau => spot.index + 1 == self.game.zone(zone).len(),
+            ZoneRole::Tableau | ZoneRole::Reserve => spot.index + 1 == self.game.zone(zone).len(),
             ZoneRole::Pyramid => self.game.can_lift(zone, 1),
             _ => false,
         };
@@ -543,15 +543,16 @@ impl GenericTable {
             };
             return;
         }
-        let action =
-            self.game.legal_actions().into_iter().find(
-                |action| matches!(action, Action::Move { from, count: 1, .. } if *from == zone),
-            );
+        let action = self
+            .game
+            .legal_actions()
+            .into_iter()
+            .find(|action| matches!(action, Action::Move { from, .. } if *from == zone));
         if action.is_some_and(|action| self.apply(action)) {
             self.message = "Card moved.";
         } else {
             crate::feedback::rejected();
-            self.message = "Choose a card one rank above or below the last one played.";
+            self.message = "That card does not fit on the last one played.";
         }
     }
 

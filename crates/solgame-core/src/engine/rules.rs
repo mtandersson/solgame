@@ -202,6 +202,7 @@ impl RuleGame {
                         MaxRun::OneToEmpty => true,
                         MaxRun::WholePile | MaxRun::WholeRun => count == pile.len(),
                         MaxRun::OneOrWholeRun => count == 1 || count == pile.len(),
+                        MaxRun::WholeRunOfSeveral => count > 1 && count == pile.len(),
                         MaxRun::FreeCellsOnly => count <= self.empty_cell_count() + 1,
                         MaxRun::Unlimited
                         | MaxRun::UnlimitedWithEmptyBuffers
@@ -461,6 +462,19 @@ impl RuleGame {
         self.spec.clock.and(self.state.active)
     }
 
+    /// The zone of the last played card, where the next one must come from another side.
+    pub fn last_side_played(&self) -> Option<ZoneId> {
+        self.state.active.filter(|_| !self.spec.sides.is_empty())
+    }
+
+    /// Whether the last played card came from a side that `zone` is part of.
+    fn shares_side_with_last(&self, zone: ZoneId) -> bool {
+        self.last_side_played().is_some_and(|last| {
+            let mut sides = self.spec.sides.iter();
+            sides.any(|side| side.contains(&last) && side.contains(&zone))
+        })
+    }
+
     /// Clock still has a face-down active card, without resolving its rank.
     pub fn clock_can_turn(&self) -> bool {
         self.spec.clock.is_some()
@@ -545,6 +559,9 @@ impl RuleGame {
         {
             return Err(IllegalMove::NotPlayable);
         }
+        if self.shares_side_with_last(from) {
+            return Err(IllegalMove::NotPlayable);
+        }
         let to_role = self.role(to).ok_or(IllegalMove::UnknownZone)?;
         if from == to {
             return Err(IllegalMove::SameZone);
@@ -596,7 +613,13 @@ impl RuleGame {
             MaxRun::OneOrWholeRun if count > 1 && count != pile.len() => {
                 return Err(IllegalMove::CountOutOfRange)
             }
-            MaxRun::WholePile | MaxRun::WholeRun | MaxRun::OneOrWholeRun => usize::MAX,
+            MaxRun::WholeRunOfSeveral if count == 1 || count != pile.len() => {
+                return Err(IllegalMove::CountOutOfRange)
+            }
+            MaxRun::WholePile
+            | MaxRun::WholeRun
+            | MaxRun::OneOrWholeRun
+            | MaxRun::WholeRunOfSeveral => usize::MAX,
         };
         if count > cap {
             return Err(IllegalMove::RunTooLong);
@@ -1448,7 +1471,12 @@ impl Game for RuleGame {
                 self.state.active = Some(to);
                 events.push(Event::CardsMoved { from, to, count });
             }
-            Action::Move { from, count, to } => self.shift_cards(from, count, to, &mut events),
+            Action::Move { from, count, to } => {
+                self.shift_cards(from, count, to, &mut events);
+                if !self.spec.sides.is_empty() {
+                    self.state.active = Some(from);
+                }
+            }
             Action::ExtractBuried { from, index, to } => {
                 let card = self.state.zones[from.index()].remove(usize::from(index));
                 self.state.zones[to.index()].push(card);

@@ -374,6 +374,19 @@ pub(super) fn deal(spec: &GameSpec, seed: u64) -> Result<Vec<Vec<CardState>>, Sp
                 let state = extract_opening_card(spec, &mut deck, *card, *face_up)?;
                 zones[id.index()].push(state);
             }
+            DealStep::FirstOfEachSuit { role } => {
+                for (id, suit) in spec.zones_of(*role).into_iter().zip(Suit::ALL) {
+                    let index = deck
+                        .iter()
+                        .rposition(|state| state.card.suit == suit)
+                        .ok_or_else(|| {
+                            SpecError(format!("{}: a suit is no longer in the deck", spec.id))
+                        })?;
+                    let mut state = deck.remove(index);
+                    state.face_up = true;
+                    zones[id.index()].push(state);
+                }
+            }
             DealStep::RanksToPiles { role, ranks } => {
                 for (id, rank) in spec.zones_of(*role).into_iter().zip(ranks) {
                     let index = deck

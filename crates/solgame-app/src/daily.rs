@@ -8,7 +8,7 @@
 //! it was started), so nothing else is stored.
 use crate::{
     appearance::{atomic_save, user_config},
-    art::{centered, plate, rgb, words},
+    art::{centered, plate, rgb, shortened, words},
     dialog_style,
     palette::palette,
     variant::Variant,
@@ -232,7 +232,7 @@ const PANEL: Rect = Rect::new(250., 90., 500., 510.);
 /// The panel is centred in the window at its design size and shrinks to
 /// fit a small one, with its own pointer mapping (#578).
 fn frame() -> crate::viewport::ModalFrame {
-    crate::viewport::ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
+    crate::viewport::ModalFrame::around(PANEL)
 }
 const PREV: Rect = Rect::new(270., 144., 40., 30.);
 const NEXT: Rect = Rect::new(690., 144., 40., 30.);
@@ -297,7 +297,7 @@ impl Daily {
         if is_key_pressed(Home) {
             self.selected = self.today;
         }
-        if is_key_pressed(Enter) {
+        if crate::keys::confirm() {
             return Outcome::Play(self.selected);
         }
         if clicked {
@@ -431,7 +431,7 @@ impl Daily {
             rgb(p.accent),
         );
         words(
-            &fit(variant.details(), 460., 13.),
+            &shortened(variant.details(), 13., 460.),
             270.,
             516.,
             13.,
@@ -450,21 +450,6 @@ impl Daily {
 }
 
 /// `text` cut with an ellipsis so it fits `width` at `size`.
-fn fit(text: &str, width: f32, size: f32) -> String {
-    if crate::art::text_width(text, size) <= width {
-        return text.to_string();
-    }
-    let mut cut: Vec<char> = text.chars().collect();
-    while !cut.is_empty() {
-        cut.pop();
-        let line: String = cut.iter().collect::<String>() + "…";
-        if crate::art::text_width(&line, size) <= width {
-            return line;
-        }
-    }
-    String::new()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

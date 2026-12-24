@@ -45,7 +45,7 @@ const GAMES: usize = 5;
 const FEWEST: usize = 2;
 
 fn frame() -> ModalFrame {
-    ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
+    ModalFrame::around(PANEL)
 }
 
 /// The first series on the page with `selected`: a restored backup can bring
@@ -215,9 +215,7 @@ impl Dialog {
                 draft.browse(click, &self.history);
                 return Outcome::Open;
             }
-            let typed: String = std::iter::from_fn(get_char_pressed)
-                .filter(|c| !c.is_control() && !('\u{e000}'..='\u{f8ff}').contains(c))
-                .collect();
+            let typed = crate::keys::typed();
             draft.type_text(&typed, is_key_pressed(KeyCode::Backspace));
         }
         let mouse = frame().cursor();
@@ -313,7 +311,7 @@ impl Dialog {
                 if series::list().len() >= MAX_SERIES {
                     self.notice = Some("Ten series are kept. Delete one to make room.");
                 } else {
-                    while get_char_pressed().is_some() {}
+                    crate::keys::discard_typed();
                     self.screen = Screen::Draft(Draft::new(self.board, self.scoring));
                 }
             }
@@ -390,7 +388,7 @@ impl Dialog {
             }
             (Screen::Draft(_), Command::Back) => self.screen = Screen::List { selected: 0 },
             (Screen::Draft(draft), Command::Library) => {
-                while get_char_pressed().is_some() {}
+                crate::keys::discard_typed();
                 draft.browsing = true;
             }
             (Screen::Draft(draft), Command::Draw) => draft.fill(solgame_app::platform::random),
@@ -423,10 +421,7 @@ impl Dialog {
                 return;
             }
         }
-        let frame = frame();
-        let mouse = frame.cursor();
-        frame.paint(|| {
-            frame.scrim(dialog_style::SCRIM);
+        frame().show(|mouse| {
             self.paint(mouse);
         });
     }

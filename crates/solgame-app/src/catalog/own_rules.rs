@@ -90,7 +90,7 @@ const STARTS: [&str; 6] = [
 ];
 
 fn frame() -> ModalFrame {
-    ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
+    ModalFrame::around(PANEL)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -483,7 +483,7 @@ impl Editor {
             }
             return Outcome::Close;
         }
-        if is_key_pressed(Enter) || is_key_pressed(KpEnter) {
+        if crate::keys::confirm() {
             return self.save(path.as_deref());
         }
         crate::clipboard::settle(&mut self.note);
@@ -508,7 +508,7 @@ impl Editor {
         }
         // Some systems also report the letter of a shortcut as typed.
         let typed = if control { "" } else { typed };
-        let back = is_key_down(LeftShift) || is_key_down(RightShift);
+        let back = crate::keys::shift();
         let count = self.rows.len();
         if is_key_pressed(Down) || (is_key_pressed(Tab) && !back) {
             self.focus = (self.focus + 1) % count;

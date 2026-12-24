@@ -36,6 +36,7 @@ mod help_map;
 mod hint_cue;
 mod hint_paint;
 mod history_replay;
+mod keys;
 mod look_picker;
 mod motion_speed;
 mod notes;
@@ -312,8 +313,7 @@ fn redo_pressed() -> bool {
     use KeyCode::*;
     (is_key_down(LeftControl) || is_key_down(RightControl))
         && (is_key_pressed(chrome::Tool::Redo.code())
-            || ((is_key_down(LeftShift) || is_key_down(RightShift))
-                && is_key_pressed(chrome::Tool::Undo.code())))
+            || (crate::keys::shift() && is_key_pressed(chrome::Tool::Undo.code())))
 }
 fn toolbar(
     can_redo: bool,
@@ -1885,7 +1885,7 @@ async fn main() {
                     active_variant.title(),
                     table.game.seed(),
                 )));
-                while get_char_pressed().is_some() {}
+                crate::keys::discard_typed();
                 generic_down = None;
                 held::take();
                 hints.clear();
@@ -2376,9 +2376,7 @@ async fn main() {
                 } else if modal_pressed || appearance_panel::cursor() != options_keys.1 {
                     options_keys.0 = false;
                 }
-                let back = pressed(Left)
-                    || pressed(Up)
-                    || (pressed(Tab) && (is_key_down(LeftShift) || is_key_down(RightShift)));
+                let back = pressed(Left) || pressed(Up) || (pressed(Tab) && crate::keys::shift());
                 let sideways = pressed(Left) || pressed(Right);
                 if let Some(index) = [F2, F3, F4, M].into_iter().position(pressed) {
                     options_page = Page::of(index);
@@ -2646,7 +2644,7 @@ async fn main() {
             let mode = active_variant;
             generic_down = None;
             render_generic(&table, keys, deal_ui.confirm, look, DealMotion::default());
-            while get_char_pressed().is_some() {}
+            crate::keys::discard_typed();
             let mut picker = Catalog::new(match mode {
                 CatalogVariant::DRAW_ONE | CatalogVariant::DRAW_THREE => {
                     CatalogVariant::from_klondike(look.draw)
@@ -2711,7 +2709,7 @@ async fn main() {
                         }
                     }
                 } else if open_picker {
-                    while get_char_pressed().is_some() {}
+                    crate::keys::discard_typed();
                     checkpoint_status = None;
                     picker = Some(deal_picker::Picker::new(seed));
                 } else {

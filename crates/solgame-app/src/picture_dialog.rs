@@ -59,7 +59,7 @@ fn segment(group: usize, index: usize) -> Rect {
 }
 
 fn frame() -> ModalFrame {
-    ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
+    ModalFrame::around(PANEL)
 }
 
 impl Dialog {
@@ -164,7 +164,7 @@ impl Dialog {
         }
         let outcome = if clicked {
             self.point(frame().cursor(), look)
-        } else if is_key_pressed(Enter) || is_key_pressed(KpEnter) {
+        } else if crate::keys::confirm() {
             if cfg!(target_arch = "wasm32") {
                 Outcome::Use
             } else {
@@ -230,10 +230,7 @@ impl Dialog {
     }
 
     pub fn draw(&self, look: Appearance) {
-        let frame = frame();
-        let mouse = frame.cursor();
-        frame.paint(|| {
-            frame.scrim(dialog_style::SCRIM);
+        frame().show(|mouse| {
             self.paint(look, mouse);
         });
     }

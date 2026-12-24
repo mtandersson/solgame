@@ -11,11 +11,7 @@ pub(crate) const RESUME_RECT: Rect = chrome::Tool::Resume.rect();
 pub(crate) const CHECKPOINT_PANEL: Rect = Rect::new(240., 246., 520., 193.);
 
 pub(crate) fn checkpoint_frame() -> viewport::ModalFrame {
-    viewport::ModalFrame::for_window(
-        CHECKPOINT_PANEL.size(),
-        CHECKPOINT_PANEL.h,
-        CHECKPOINT_PANEL.point(),
-    )
+    viewport::ModalFrame::around(CHECKPOINT_PANEL)
 }
 pub(crate) const CHECKPOINT_CANCEL: Rect = Rect::new(265., 374., 142., 40.);
 pub(crate) const CHECKPOINT_CONFIRM: Rect = Rect::new(547., 374., 188., 40.);
@@ -75,10 +71,7 @@ pub(crate) fn checkpoint_input(
 }
 
 pub(crate) fn checkpoint_dialog(request: CheckpointCommand) {
-    let frame = checkpoint_frame();
-    let mouse = frame.cursor();
-    frame.paint(|| {
-        frame.scrim(dialog_style::SCRIM);
+    checkpoint_frame().show(|mouse| {
         checkpoint_body(request, mouse);
     });
 }

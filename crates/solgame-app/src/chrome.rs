@@ -1,6 +1,6 @@
 //! Window chrome: a toolbar of icon buttons across the top and a status bar at the bottom.
 //! Every button is a fixed slot, so hit testing is the same for every game.
-use crate::art::{centered, rgb, words};
+use crate::art::{centered, fitted, rgb, words};
 use crate::palette::palette;
 use macroquad::prelude::*;
 use std::cell::RefCell;
@@ -754,17 +754,18 @@ pub fn message_with_supply(text: &str, supply: Option<&str>) {
         let room = end - v.x - 28.;
         let supply_w = crate::art::text_width(supply, 14.).min(room * 0.6);
         let x = end - supply_w - 14.;
-        let fit = |label: &str, size: f32, width: f32| {
-            (size * (width / crate::art::text_width(label, size).max(1.)).min(1.))
-                .floor()
-                .max(1.)
-        };
-        words(supply, x, y, fit(supply, 14., supply_w), rgb(palette().ink));
+        words(
+            supply,
+            x,
+            y,
+            fitted(supply, 14., supply_w),
+            rgb(palette().ink),
+        );
         words(
             text,
             v.x + 14.,
             y,
-            fit(text, 17., (x - v.x - 26.).max(1.)),
+            fitted(text, 17., x - v.x - 26.),
             rgb(palette().accent),
         );
     } else {
@@ -865,8 +866,8 @@ pub fn status(
     for (fraction, label) in cells {
         let width = (v.w - 28.) * fraction;
         if !label.is_empty() {
-            let size = 14. * ((width - 8.) / crate::art::text_width(&label, 14.).max(1.)).min(1.);
-            words(&label, x, top + 14., size.floor(), rgb(palette().ink));
+            let size = fitted(&label, 14., width - 8.);
+            words(&label, x, top + 14., size, rgb(palette().ink));
         }
         x += width;
     }

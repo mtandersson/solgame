@@ -104,6 +104,18 @@ pub fn text_width_bold(text: &str, size: f32) -> f32 {
     width(text, size, true)
 }
 
+/// The size at which the text is at most `max` wide, `size` where it fits.
+pub fn fitted(text: &str, size: f32, max: f32) -> f32 {
+    fitted_to(text_width(text, size), size, max)
+}
+
+fn fitted_to(width: f32, size: f32, max: f32) -> f32 {
+    if width <= max {
+        return size;
+    }
+    (size * max / width).floor().max(1.)
+}
+
 /// The text, cut with an ellipsis where it would be wider than `max`.
 pub fn shortened(text: &str, size: f32, max: f32) -> std::borrow::Cow<'_, str> {
     if text_width(text, size) <= max {
@@ -1262,4 +1274,13 @@ fn only_a_glyph_that_was_not_asked_for_before_counts_as_added() {
     assert!(!glyphs.added);
     glyphs.note("lead", 15);
     assert!(glyphs.added);
+}
+
+#[test]
+fn text_shrinks_only_as_much_as_it_must() {
+    assert_eq!(fitted_to(80., 16., 100.), 16.);
+    assert_eq!(fitted_to(100., 16.5, 100.), 16.5);
+    assert_eq!(fitted_to(200., 16., 100.), 8.);
+    assert_eq!(fitted_to(150., 16., 100.), 10.);
+    assert_eq!(fitted_to(150., 16., -5.), 1.);
 }

@@ -158,11 +158,7 @@ impl BoardFrame<'_> {
                 *self.history_save_failed = false;
             }
         } else if self.confirm.is_none() {
-            let effect = shared_keys(
-                self.active,
-                pressed,
-                is_key_down(LeftShift) || is_key_down(RightShift),
-            );
+            let effect = shared_keys(self.active, pressed, crate::keys::shift());
             if !effect.apply_focus_visibility(self.keys) {
                 if input.right_allowed {
                     let plays = self.look.input != InputStyle::Drag;

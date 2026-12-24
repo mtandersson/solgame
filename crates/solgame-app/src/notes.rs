@@ -222,15 +222,11 @@ impl Notes {
     pub fn input(&mut self, clicked: bool) -> Outcome {
         use KeyCode::*;
         let mouse = frame().cursor();
-        while let Some(c) = get_char_pressed() {
-            if !c.is_control() && !('\u{e000}'..='\u{f8ff}').contains(&c) {
-                self.push(&c.to_string());
-            }
-        }
+        self.push(&crate::keys::typed());
         if is_key_pressed(Backspace) {
             self.dirty |= self.text.pop().is_some();
         }
-        if is_key_pressed(Enter) || is_key_pressed(KpEnter) {
+        if crate::keys::confirm() {
             self.push("\n");
         }
         if is_key_pressed(Tab) {
@@ -261,10 +257,7 @@ impl Notes {
     }
 
     pub fn draw(&self) {
-        let frame = frame();
-        let mouse = frame.cursor();
-        frame.paint(|| {
-            frame.scrim(dialog_style::SCRIM);
+        frame().show(|mouse| {
             self.paint(mouse);
         });
     }

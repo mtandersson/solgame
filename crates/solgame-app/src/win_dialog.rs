@@ -45,7 +45,7 @@ const PANEL: Rect = Rect::new(280., 210., 440., 268.);
 /// Floats centred at its design size and shrinks to fit a small window,
 /// with its own pointer mapping (#578).
 fn frame() -> crate::viewport::ModalFrame {
-    crate::viewport::ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
+    crate::viewport::ModalFrame::around(PANEL)
 }
 const BUTTONS: [(Choice, &str); 4] = [
     (Choice::New, "New game"),
@@ -167,7 +167,7 @@ pub fn input(pressed: bool) {
             Some(Choice::Close)
         } else if is_key_pressed(F5) {
             Some(Choice::Statistics)
-        } else if is_key_pressed(Enter) || is_key_pressed(KpEnter) || is_key_pressed(Space) {
+        } else if crate::keys::confirm() || is_key_pressed(Space) {
             Some(buttons(state.series)[state.focus].0)
         } else if pressed {
             buttons(state.series)
@@ -177,9 +177,7 @@ pub fn input(pressed: bool) {
                 .map(|(_, b)| b.0)
         } else {
             let tab = is_key_pressed(Tab);
-            let back = is_key_pressed(Left)
-                || is_key_pressed(Up)
-                || tab && (is_key_down(LeftShift) || is_key_down(RightShift));
+            let back = is_key_pressed(Left) || is_key_pressed(Up) || tab && crate::keys::shift();
             if back || tab || is_key_pressed(Right) || is_key_pressed(Down) {
                 state.focus = navigate(state.focus, back);
             }
@@ -241,8 +239,7 @@ fn paint(mouse: Vec2) {
         for (i, (label, value)) in fields.into_iter().enumerate() {
             let x = PANEL.x + 30. + width * (i as f32 + 0.5);
             centered(label, x, PANEL.y + 118., 13., muted);
-            let size =
-                (24. * ((width - 10.) / crate::art::text_width(&value, 24.)).min(1.)).floor();
+            let size = crate::art::fitted(&value, 24., width - 10.);
             strong(
                 &value,
                 x - crate::art::text_width(&value, size) / 2.,

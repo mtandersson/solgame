@@ -1,6 +1,6 @@
 use crate::palette::palette;
 use crate::{
-    art::{plate, rgb, text_width, words},
+    art::{fitted, plate, rgb, words},
     dialog_style,
     variant::Variant,
 };
@@ -12,7 +12,7 @@ use solgame_core::scoring::Mode;
 const PANEL: Rect = Rect::new(210., 192., 580., 254.);
 
 fn frame() -> crate::viewport::ModalFrame {
-    crate::viewport::ModalFrame::for_window(PANEL.size(), PANEL.h, PANEL.point())
+    crate::viewport::ModalFrame::around(PANEL)
 }
 
 const START: Rect = Rect::new(240., 379., 158., 38.);
@@ -145,25 +145,16 @@ impl Picker {
         if is_key_pressed(KeyCode::Backspace) {
             self.edit(None);
         }
-        while let Some(c) = get_char_pressed() {
-            if !c.is_control() {
-                self.edit(Some(c));
-            }
+        for c in crate::keys::typed().chars() {
+            self.edit(Some(c));
         }
-        if random
-            || is_key_pressed(KeyCode::Enter)
-            || is_key_pressed(KeyCode::KpEnter)
-            || click && START.contains(mouse)
-        {
+        if random || crate::keys::confirm() || click && START.contains(mouse) {
             return self.submit(random, confirm);
         }
         Outcome::Waiting
     }
     pub fn draw(&self, title: &str) {
-        let frame = frame();
-        let mouse = frame.cursor();
-        frame.paint(|| {
-            frame.scrim(dialog_style::SCRIM);
+        frame().show(|mouse| {
             self.paint(title, mouse);
         });
     }
@@ -171,7 +162,7 @@ impl Picker {
     fn paint(&self, title: &str, mouse: Vec2) {
         dialog_style::panel(PANEL);
         let heading = format!("Select deal · {title}");
-        let size = (26. * (520. / text_width(&heading, 26.).max(1.)).min(1.)).floor();
+        let size = fitted(&heading, 26., 520.);
         words(&heading, 240., 239., size, rgb(palette().ink));
         plate(
             Rect::new(240., 259., 520., 47.),

@@ -189,9 +189,7 @@ pub fn stock_caption(
     ink: macroquad::prelude::Color,
 ) {
     let room = (slot.w - 8.).max(1.);
-    let size = (nominal * room / art::text_width(label, nominal).max(1.))
-        .clamp(1., nominal)
-        .floor();
+    let size = art::fitted(label, nominal, room).floor();
     crate::centered(label, slot.center().x, y, size, ink);
 }
 
@@ -310,9 +308,7 @@ fn blocked_stock(slot: Rect, label: &str) {
     } else {
         art::plate(band, 3., rgb(0x182b29));
     }
-    let size = (15. * (band.w - 6.).max(1.) / art::text_width(label, 15.).max(1.))
-        .min(15.)
-        .floor();
+    let size = art::fitted(label, 15., band.w - 6.);
     crate::centered(label, band.center().x, band.center().y + 4., size, WHITE);
 }
 

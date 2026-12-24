@@ -52,7 +52,7 @@ impl Pause {
         let mouse = frame().cursor();
         let ctrl = is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl);
         (is_key_pressed(KeyCode::P) && !ctrl)
-            || is_key_pressed(KeyCode::Enter)
+            || crate::keys::confirm()
             || is_key_pressed(KeyCode::Space)
             || (pressed && BUTTON.contains(mouse))
     }

@@ -255,9 +255,7 @@ impl Map {
             let y = area.center().y + (i as f32 - (key.len() - 1) as f32 / 2.) * 23.;
             badge(vec2(x, y), i + 1);
             if y - 10. >= clip.y && y + 10. <= clip.bottom() {
-                let size = (16. * 128. / crate::art::text_width(name, 16.))
-                    .min(16.)
-                    .floor();
+                let size = crate::art::fitted(name, 16., 128.);
                 words(name, x + 15., y + 5., size, WHITE);
             }
         }

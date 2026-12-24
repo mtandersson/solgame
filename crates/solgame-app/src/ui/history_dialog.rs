@@ -16,7 +16,7 @@ pub(crate) const HISTORY_GAME: Rect = Rect::new(819., 124., 130., 36.);
 /// Capped frames (#577): each screen is centred in the window at its design
 /// size and shrinks to fit a small one, with its own pointer mapping.
 pub(crate) fn history_frame() -> viewport::ModalFrame {
-    viewport::ModalFrame::for_window(HISTORY_PANEL.size(), HISTORY_PANEL.h, HISTORY_PANEL.point())
+    viewport::ModalFrame::around(HISTORY_PANEL)
 }
 
 pub(crate) fn render_history(
@@ -25,10 +25,7 @@ pub(crate) fn render_history(
     summary: Option<&Result<Summary, String>>,
     replay: &history_replay::Selection,
 ) {
-    let frame = history_frame();
-    let mouse = frame.cursor();
-    frame.paint(|| {
-        frame.scrim(dialog_style::SCRIM);
+    history_frame().show(|mouse| {
         history_body(statistics, recent, summary, replay, mouse);
     });
 }
@@ -138,7 +135,7 @@ pub(crate) fn history_body(
                         &seed,
                         370.,
                         y,
-                        (16. * (155. / art::text_width(&seed, 16.).max(1.)).min(1.)).floor(),
+                        art::fitted(&seed, 16., 155.),
                         rgb(palette().ink),
                     );
                     if let Some(date) = statistics.dates.get(index) {
@@ -162,8 +159,7 @@ pub(crate) fn history_body(
                         }
                         _ => win.score.map_or("Won".into(), RecordedScore::label),
                     };
-                    let size =
-                        (16. * (128. / art::text_width(&score, 16.).max(1.)).min(1.)).floor();
+                    let size = art::fitted(&score, 16., 128.);
                     words(&score, 812., y, size, rgb(palette().ink));
                 }
             }

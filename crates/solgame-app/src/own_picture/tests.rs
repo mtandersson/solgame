@@ -131,6 +131,17 @@ fn webp_pictures_are_read_and_their_size_is_checked_first() {
     assert_eq!(decode(&pixels).unwrap_err(), Error::TooLarge);
 }
 
+/// Some programs store one colour for every three pixels in a row.
+#[test]
+fn photos_with_coarse_colours_are_read() {
+    let picture = decode(include_bytes!("sampled_3x1.jpg"))
+        .unwrap()
+        .into_rgb8();
+    assert_eq!(picture.dimensions(), (48, 32));
+    assert!(picture.get_pixel(20, 1).0[0] > 200);
+    assert!(picture.get_pixel(20, 30).0[2] > 200);
+}
+
 #[test]
 fn see_through_parts_become_white() {
     let clear = RgbaImage::from_pixel(8, 8, image::Rgba([0, 0, 0, 0]));
@@ -157,6 +168,8 @@ fn files_that_are_no_use_are_refused_with_a_reason() {
     assert_eq!(refused(b"just some words"), Error::NotAPicture);
     let good = file(halves(64, 64), image::ImageOutputFormat::Png);
     assert_eq!(refused(&good[..good.len() / 2]), Error::Damaged);
+    let photo = file(halves(64, 64), image::ImageOutputFormat::Jpeg(95));
+    assert_eq!(refused(&photo[..photo.len() * 3 / 4]), Error::Damaged);
     assert_eq!(refused(b"<svg><g></svg>"), Error::Damaged);
     assert_eq!(refused(&[0x1f, 0x8b, 1, 2, 3]), Error::Damaged);
     // A small file that unpacks to a very large one.

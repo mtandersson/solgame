@@ -2,5 +2,13 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
+  ],
+  "packageRules": [
+    {
+      "description": "Stay on the version Macroquad uses. 0.25 also takes cut-off JPEGs for whole pictures and refuses some whole ones; see the tests in own_picture.",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["image"],
+      "allowedVersions": "<0.25"
+    }
   ]
 }
